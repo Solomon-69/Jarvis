@@ -59,4 +59,4 @@ An attached AI that uses the tools outside a task of the command bar has nobody 
 ## Limits
 
 The rules read what macOS says about a button. A button with no name, such as one drawn inside a game, can only be judged by the
-description the AI used for it. Button words in other languages than English, French and Spanish are not recognised yet.
+description the AI used for it. Button words in other languages than English, French and Spanish are not recognised yet. What a Shortcut of yours does once it runs is not seen by these rules.

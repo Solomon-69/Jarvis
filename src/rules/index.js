@@ -4,6 +4,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { logPopup } from "../agent/popup-log.js";
+import { REPLY } from "./words.js";
 import { judgeKey, judgePress, judgeType, RuleError, ruleText, runsCommands } from "./judge.js";
 
 export { RuleError, ruleText };
@@ -17,19 +18,22 @@ function refuse(hit, answer = "") {
   if (run && !run.skipped.some((s) => s.what === hit.what)) run.skipped.push(hit);
   throw new RuleError(hit, { answer });
 }
+const PRESSED = new Set(["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXCheckBox"]);
 const BROWSER_WAIT_MS = 700; // Chrome and Firefox ignore a press in the first half second of their boxes
+/** The same run's rules when `fn` is started later, from elsewhere. */
+export const keepRules = (fn) => { const rules = store.getStore(); return rules ? (...a) => store.run(rules, () => fn(...a)) : fn; };
 /** Lets the input through, asks the person, or throws. `again` reads the place anew after a yes: it must still be the same. */
-async function settle(hit, { app, probe: p = {}, again = null, subject = async () => "" } = {}) {
+async function settle(hit, { app, probe: p = {}, again = null, subject = async () => "", seen = {} } = {}) {
   if (!hit) return;
   const s = store.getStore();
   if (hit.how !== "ask" || !s?.run?.askPerson) refuse(hit);
-  const about = await subject();
+  const about = await subject(), window = p.window, dialog = p.dialog;
   const how = await s.run.askPerson({ ...hit, app: p.app_name ?? app, window: p.window, dialog: [p.dialog, about].filter(Boolean).join("\n") });
   logPopup({ app: p.bundle_id ?? app, name: p.app_name, title: p.window, text: p.dialog }, { how: "ask", why: hit.rule, button: hit.button, result: `the person: ${how}` });
   if (how === "stopped") throw new Error("stopped while the person was asked");
   if (how !== "yes") refuse(hit, how);
   if (hit.rule === "allow") await new Promise((ok) => setTimeout(ok, BROWSER_WAIT_MS));
-  if (again) { const now = await again(); if (now?.what !== hit.what || now?.rule !== hit.rule || (await subject()) !== about) throw new RuleError(hit, { answer: "changed" }); }
+  if (again) { const now = await again(); if (now?.what !== hit.what || now?.rule !== hit.rule || (await subject()) !== about || (seen.window ?? "") !== (window ?? "") || (seen.dialog ?? "") !== (dialog ?? "")) throw new RuleError(hit, { answer: "changed" }); }
 }
 const said = () => store.getStore()?.said ?? [];
 
@@ -54,7 +58,20 @@ export async function checkInput(x, app, method, args) {
     if (method === "click" || method === "clickPoint") {
       p = await probe(x, app, method === "clickPoint" ? { global: args[0] } : args[0]);
       const option = args[1]?.option;
+      if ((p.labels ?? []).some((l) => REPLY.test(l)) && typeof x.subject === "function") p.written = !!(await x.subject(app))?.text?.trim();
       return judgePress({ ...p, bundle: p.bundle_id ?? app, labels: [...(option ? [option] : []), ...(p.labels ?? [])] }, said());
+    }
+    // A drag that ends where it began is a click, and one that begins on a button and ends near it presses it too.
+    if (method === "drag" || method === "dragPoints" || method === "drawFront") {
+      for (const [from, to] of method === "drawFront" ? (args[0] ?? []).map((l) => [l[0], l.at(-1)]) : [[args[0], args[1]]]) {
+        const near = !Array.isArray(from) || !Array.isArray(to) || (Math.abs(from[0] - to[0]) < 300 && Math.abs(from[1] - to[1]) < 60);
+        for (const at of near ? [from, to] : [to]) {
+          p = await probe(x, app, method === "dragPoints" ? { global: at } : at);
+          const hit = PRESSED.has(p.role) || !near ? judgePress({ ...p, bundle: p.bundle_id ?? app }, said()) : null;
+          if (hit) return hit;
+        }
+      }
+      return null;
     }
     // A pop-up the helper read: it is pressed only while it is still the same one, so its own words are the place.
     if (method === "popupPress") { p = { bundle_id: args[0].app, app_name: args[0].name, window: args[0].title, dialog: args[0].text }; return judgePress({ ...p, bundle: args[0].app, role: "AXButton", labels: [args[1]] }, said()); }
@@ -64,8 +81,16 @@ export async function checkInput(x, app, method, args) {
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };
-  await settle(await judge(), { app, probe: p, again: judge, subject: () => subjectOf(x, app) });
+  const first = await judge(), seen = {};
+  await settle(first, { app, probe: p, again: async () => { const now = await judge(); Object.assign(seen, { window: p.window, dialog: p.dialog }); return now; }, seen, subject: () => subjectOf(x, app) });
 }
+
+/** A web element found by a word: judged by its own label, which may say more than the word did. */
+export const checkLabel = (app, label) => settle(judgePress({ labels: [label], role: "AXButton", bundle: app }, said()), { app });
+// Files that run by themselves later: login items, and what a shell or an AI tool reads as it starts.
+const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Scripting ?Additions|Input Methods|Application Scripts|Services|QuickLook|PreferencePanes)\/|\/\.[^/]+(?:\/|$)/i;
+/** Before a file is put somewhere by a tool: a place from which it would run by itself is asked about. */
+export const checkPlace = async (file) => { if (STARTS.test(String(file))) await askBefore("install", `writing ${file}`, { app: "Finder", window: String(file), button: "Put it there" }); };
 
 /** For a tool that does such a thing without a press (it writes over a file, say): asks the person, and throws unless they say yes. */
 export const askBefore = (rule, what, { app = "", window = "", button } = {}) => settle({ rule, what, how: "ask", button }, { app, probe: { window } });

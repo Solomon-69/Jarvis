@@ -76,7 +76,7 @@ test('thread "new" sends no earlier context and says so', async () => {
   assert.notEqual(fresh.threadId, first.threadId);
   assert.match(a[1].text, /^New command-bar conversation[\s\S]*Earlier command-bar tasks are not part of this one/);
   // The thread id is a random UUID, which may contain "42": only a standalone 42 is earlier context.
-  assert.doesNotMatch(a[1].text, /\b42\b|thread-memory|12\+30/);
+  assert.doesNotMatch(a[1].text.replace(/^\[now:.*$/m, ""), /\b42\b|thread-memory|12\+30/);
 });
 
 test("the memory block goes once per agent session, again to a new one, not on a reattach", async () => {

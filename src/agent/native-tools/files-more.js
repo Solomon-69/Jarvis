@@ -1,5 +1,6 @@
 // More of the files tool: find files by words, read a document as text, make a folder and move files into one. Inside the home
 // folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
+import { checkPlace } from "../../rules/index.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
@@ -76,6 +77,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   if (!pick.length) return { text: `error: nothing in ${short(dir, home)} matches ${list.join(", ")}` };
   const taken = pick.filter((n) => existsSync(join(target, n)));
   if (taken.length) return { text: `error: already in ${short(target, home)}: ${taken.join(", ")}` };
+  for (const n of pick) await checkPlace(join(target, n));
   mkdirSync(target, { recursive: true });
   for (const n of pick) renameSync(join(dir, n), join(target, n));
   const done = `ok: moved ${pick.length} to ${short(target, home)}: ${pick.join(", ")}`;

@@ -1,6 +1,6 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { askBefore } from "../../rules/index.js";
+import { askBefore, checkOpen, checkPlace } from "../../rules/index.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
 
@@ -164,6 +164,8 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
   if (args.save_path) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
+    if (args.open_with) checkOpen(String(args.open_with), target);
+    await checkPlace(target);
     mkdirSync(dirname(target), { recursive: true });
     if (existsSync(target) && readFileSync(target, "utf8") !== args.text) await askBefore("replace", `writing over ${target}`, { app: "TextEdit", window: target, button: "Replace" });
     writeFileSync(target, args.text, "utf8");

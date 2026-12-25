@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgeKey, judgePress, judgeType, runsCommands } from "../src/rules/judge.js";
-import { checkOpen, checkRead, rulesOf, withRules, withSkipped } from "../src/rules/index.js";
+import { checkOpen, checkPlace, checkRead, keepRules, rulesOf, withRules, withSkipped } from "../src/rules/index.js";
 import { answer, askPerson } from "../src/rules/ask.js";
 import { guardInputs } from "../src/executor/guard.js";
 
@@ -97,6 +97,23 @@ const mail = (place) => {
 };
 const SEND_PLACE = { bundle_id: "com.apple.mail", labels: ["Send"], role: "AXButton", window: "New Message" };
 
+test("other ways to send and delete are asked about too", () => {
+  for (const l of ["Send Again", "Send Later…", "Send to Anna"]) assert.equal(hit(l, []), "ask send", l);
+  for (const l of ["Send to Back", "Send Backward"]) assert.equal(hit(l, []), null, l);
+  assert.equal(hit("Reply", [], { ...SAFARI, written: true }), "ask send");
+  assert.equal(hit("Reply", [], SAFARI), null, "it only opens the box");
+  const web = (labels, role = "AXTextArea") => ({ bundle_id: "com.apple.Safari", role, labels });
+  assert.equal(judgeKey("cmd+Return", web(["Message Body"]))?.rule, "send");
+  assert.equal(judgeKey("Return", web(["Write a comment…"]))?.rule, "send");
+  assert.equal(judgeKey("shift+Return", web(["Write a comment…"])), null);
+  for (const l of ["Search", "Search messages", "Rechercher", "Address and Search"]) assert.equal(judgeKey("Return", web([l], "AXTextField")), null, l);
+  assert.equal(judgeType("hello\n", web(["Reply to Ben"]))?.rule, "send");
+  for (const l of ["Clear History…", "Clear All"]) assert.equal(hit(l, []), "ask delete", l);
+  assert.equal(hit("Remove", [], { dialog: "Remove Anna from the list?" }), "ask delete");
+  assert.equal(judgeKey("cmd+d", { bundle_id: "com.apple.TextEdit", dialog: "Do you want to keep this new document? Save" })?.rule, "delete");
+  assert.equal(judgeKey("cmd+d", { bundle_id: "com.apple.Safari" }), null);
+});
+
 test("a yes lets one press through, a no none, and nobody to ask is a no", async () => {
   const { x, sent } = mail(() => SEND_PLACE), asked = [];
   let say = "yes";
@@ -148,4 +165,33 @@ test("only the app's own answer, with its key, answers a question", async () => 
   assert.equal(await q, "yes");
   assert.equal(answer({ id, ok: true, key: "k3y" }, "k3y"), false, "once");
   assert.equal(await askPerson({ emit() {} }, { rule: "pay", what: "x" }, { ms: 5 }), "late");
+});
+test("a drag that is really a click, a changed price and a waiting lane do not get round the question", async () => {
+  const sent = [], place = { ...SEND_PLACE };
+  const x = guardInputs({ probe: async (_a, at) => (at?.[0] === 900 ? { role: "AXButton", labels: ["Trash"], bundle_id: "com.apple.dock" } : place), drag: async () => sent.push("drag"), drawFront: async () => sent.push("draw") , click: async () => sent.push("click") }, { resolve: null, notice: false });
+  await assert.rejects(x.drag("Mail", [5, 5], [5, 5]), /asked before anything is sent/);
+  await assert.rejects(x.drag("Mail", [5, 5], [30, 6]), /asked before anything is sent/);
+  await assert.rejects(x.drag("Finder", [5, 5], [900, 700]), /asked before anything is deleted/);
+  await assert.rejects(x.drawFront("Mail", [[[1, 1], [400, 400]], [[5, 5], [6, 5]]]), /asked before anything is sent/);
+  assert.deepEqual(sent, []);
+  const run = { askPerson: async () => { place.dialog = "Total 900 €"; return "yes"; } };
+  await assert.rejects(withRules(rulesOf([], run), () => x.click("Mail", 1)), /changed before the press/);
+  let kept;
+  withRules(rulesOf([], { askPerson: async () => "yes" }), () => { kept = keepRules(() => x.click("Mail", 1)); });
+  await kept();
+  assert.deepEqual(sent, ["click"]);
+});
+
+test("words that send, delete or agree in other ways", () => {
+  for (const [l, want] of [["Done and send", "ask send"], ["No, delete", "ask delete"], ["Remove", "ask delete"], ["Unsubscribe", "ask send"], ["Merge pull request", "ask send"], ["Overwrite", "ask delete"], ["Close account", "never wipe"], ["Order", "ask pay"], ["Confirm", "ask allow"]]) assert.equal(hit(l, []), want, l);
+  for (const l of ["Remove Formatting", "Merge Cells", "Share", "Forward", "Done"]) assert.equal(hit(l, []), null, l);
+  assert.equal(hit("Share", [], { written: true }), "ask send");
+  assert.equal(judgeKey("cmd+Return", { bundle_id: "com.microsoft.Outlook", role: "AXTextArea" })?.rule, "send");
+  assert.equal(judgeType("hi\r", {}, [], "WhatsApp")?.rule, "send");
+  assert.equal(judgeType("1234\n", { role: "AXTextField", default_button: "Pay now" })?.rule, "pay");
+});
+
+test("a file that would run by itself later is asked about", async () => {
+  for (const f of ["/Users/a/Library/LaunchAgents/z.plist", "/Users/a/.zshenv", "/Users/a/.ssh/config"]) await assert.rejects(checkPlace(f), /asked before anything is installed/, f);
+  await checkPlace("/Users/a/Documents/letter.txt");
 });

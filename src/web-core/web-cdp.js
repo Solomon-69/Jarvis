@@ -104,9 +104,11 @@ export class WebPage {
     }
   }
   // Click the element named `text`: {label, tag} or null when the page has none.
-  async clickText(text) {
+  /** `check(label)` sees the whole label of what was found, and throws when it may not be pressed. */
+  async clickText(text, check) {
     const hit = await this.call(FIND, text);
     if (!hit) return null;
+    await check?.(hit.label);
     await this.clickAt(Math.round(hit.x), Math.round(hit.y));
     return hit;
   }

@@ -1,4 +1,5 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
+import { checkPlace } from "../../rules/index.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
@@ -90,18 +91,20 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     if (all?.error) return { text: `error: ${all.error}` };
     const pairs = all ?? args.renames;
     if (!Array.isArray(pairs) || !pairs.length) return { text: "error: renames must be a non-empty array of {from, to}" };
-    const fromSet = new Set(), toSet = new Set();
+    const fromSet = new Set(), toSet = new Set(), taken = new Set(); // the disk takes a.txt and A.txt for one name
     for (const p of pairs) {
       if (!validName(p?.from) || !validName(p?.to)) return { text: `error: invalid filename in rename pair ${JSON.stringify(p)}` };
       if (!existsSync(join(dir, p.from))) return { text: `error: source file not found: ${p.from}` };
       if (fromSet.has(p.from)) return { text: `error: duplicate source filename: ${p.from}` };
-      if (toSet.has(p.to)) return { text: `error: duplicate target filename: ${p.to}` };
+      if (taken.has(p.to.normalize().toLowerCase())) return { text: `error: duplicate target filename: ${p.to}` };
       fromSet.add(p.from);
       toSet.add(p.to);
+      taken.add(p.to.normalize().toLowerCase());
     }
     for (const to of toSet) {
       if (!fromSet.has(to) && existsSync(join(dir, to))) return { text: `error: target file already exists: ${to}` };
     }
+    for (const to of toSet) await checkPlace(join(dir, to));
     // Two-phase rename via temporary names avoids collisions when swapping or shifting names.
     const tag = `.osd-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const staged = [];

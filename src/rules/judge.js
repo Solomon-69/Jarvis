@@ -42,7 +42,7 @@ const RULES = {
 const no = (rule, what) => ({ rule, what, how: "never" }), hand = (rule, what) => ({ rule, what, how: "hand" }), ask = (rule, what, button) => ({ rule, what, how: "ask", button });
 
 /** What pressing something with these words would do: {rule, what} when a rule forbids it, else null. */
-export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "" }, said = []) {
+export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false }, said = []) {
   const id = String(bundle).toLowerCase(), words = labels.map((l) => String(l).replace(/[\u200b-\u200f\u2060]/g, "").trim()).filter(Boolean);
   const first = words[0] ?? "", named = first ? `“${first.slice(0, 60)}”` : "a button";
   if (id === OWN) return no("own", `pressing ${named} in Jarvis's own window`);
@@ -56,15 +56,17 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   const about = (rule, re) => (hit(re) ? ask(rule, `pressing “${hit(re)}”`, hit(re)) : null);
   const found = about("pay", W.PAY) ?? about("destroy", W.DESTROY)
     ?? (dialog && W.NO_WAY_BACK.test(dialog) && hit(W.DELETE_BUTTON) ? ask("destroy", `pressing ${named} (its dialog says it cannot be undone)`, first) : null)
-    ?? about("delete", W.DELETE) ?? (dialog ? about("replace", W.REPLACE) : null);
+    ?? about("delete", W.DELETE) ?? about("delete", W.CLEAR) ?? (dialog && /^(?:remove|retirer|quitar)\b/i.test(first) ? about("delete", W.DELETE_BUTTON) : null) ?? (dialog ? about("replace", W.REPLACE) : null);
   if (found) return found;
   if (BROWSER.test(id) && hit(W.INSTALL) && (W.EXTENSION.test(`${first} ${dialog}`) || /^add to /i.test(first))) return hand("extension", `pressing ${named}`);
   const yes = about("allow", W.ALLOW) ?? about("allow", W.CONNECT) ?? (BROWSER.test(id) ? about("allow", W.AGREE) : null) ?? about("install", W.INSTALL);
   if (yes && (yes.rule !== "allow" || !W.NOT_ACCESS.test(first))) return yes;
   if (id === SETTINGS && W.SECURITY_PAGE.test(window) && !CONTENT.has(role) && words.length && !W.SAFE_IN_SETTINGS.test(first)) return ask("security", `changing ${named} in ${window}`, first);
-  return about("send", W.SEND);
+  return about("send", W.SEND) ?? (written ? about("send", W.REPLY) : null);
 }
 
+const isMessage = (probe) => !/search|recherch|buscar/i.test((probe.labels ?? []).join(" ")) && (probe.labels ?? []).some((l) => l.length < 80 && W.MESSAGE_FIELD.test(l));
+const MAIL = /mail|outlook|spark|mimestream|superhuman|thunderbird|canary/i;
 const KEEPERS = /^(?:com\.apple\.(?:mail|notes|reminders|ical|photos|mobilesms|addressbook|voicememos|music|freeform)|mail|notes|reminders|calendar|photos|messages|contacts|voice memos|music|freeform)$/i;
 const WRITING = /^AX(?:TextArea|TextField|ComboBox|WebArea)$/;
 const parts = (key) => { const k = String(key).toLowerCase().split("+").map((s) => s.trim()); const has = (...n) => n.some((x) => k.slice(0, -1).includes(x)); return { last: k.at(-1), cmd: has("cmd", "command", "super", "meta"), alt: has("alt", "option", "opt"), shift: has("shift") }; };
@@ -79,10 +81,15 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
   if (del && cmd && /^(?:com\.apple\.finder|finder)$/.test(id)) return ask(alt || shift ? "destroy" : "delete", `pressing ${key} in Finder`);
   // In a list the key deletes what is selected; in a text field it is only typing.
   if (del && KEEPERS.test(id) && !WRITING.test(probe.role ?? "")) return ask("delete", `pressing ${key} in ${app || id}`);
+  // The keys of "Don't Save" while an app asks about it.
+  if (cmd && (del || last === "d") && probe.dialog && W.UNSAVED.test(probe.dialog)) return ask("delete", `pressing ${key} (Don't Save)`);
   if (cmd && shift && last === "d" && /^(?:com\.apple\.mail|mail)$/.test(id)) return ask("send", `pressing ${key} in Mail`);
   if (["return", "enter", "kp_enter"].includes(last)) {
     if (PASSWORD_AGENTS.has(id)) return hand("password", "answering a password window");
     const field = probe.role === "AXTextArea";
+    if (cmd && MAIL.test(`${id} ${app}`)) return ask("send", `pressing ${key} in ${app || id}`);
+    // In web mail cmd+Return sends; in a chat or comment box of a web site Return does.
+    if (BROWSER.test(id) && ["AXTextArea", "AXTextField", "AXComboBox"].includes(probe.role) && ((cmd && field) || (!shift && isMessage(probe)))) return ask("send", `pressing ${key} in ${(probe.labels ?? [])[0] ?? "a message"}`);
     if (chatApp(app) && (field || !probe.role) && !shift) return ask("send", `sending a message in ${app}`);
     // A focused button or link takes Return itself; else the default button does.
     if (["AXButton", "AXLink", "AXMenuItem"].includes(probe.role)) return judgePress({ ...at, labels: probe.labels, role: probe.role }, said);
@@ -98,7 +105,12 @@ export function judgeType(text, probe = {}, said = [], app = "") {
   const id = String(probe.bundle_id ?? app).toLowerCase();
   if (PASSWORD_AGENTS.has(id) || probe.subrole === "AXSecureTextField") return no("password", "typing in a password field");
   if (id === OWN) return no("own", "typing in Jarvis's own window");
-  if (/\n/.test(text) && chatApp(app)) return ask("send", `sending a message in ${app}`);
+  if (/[\r\n]/.test(text)) {
+    if (chatApp(app) || (BROWSER.test(id) && isMessage(probe))) return ask("send", `sending a message in ${app}`);
+    // In a field of one line a line break is the Return key.
+    const pressed = probe.role && probe.role !== "AXTextArea" ? judgeKey("return", probe, said, app) : null;
+    if (pressed) return pressed;
+  }
   if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s))) return no("note", "typing into a note that is already there");
   return null;
 }
