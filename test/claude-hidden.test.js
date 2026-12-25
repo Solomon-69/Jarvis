@@ -119,3 +119,22 @@ test("an answer that got lost is asked for again, but never while a tool works",
   assert.equal(h.open, 0);
   h.stop();
 });
+
+test("a used-up plan: no session until it has room again, what comes next goes to the free model, and another model is tried at once", async () => {
+  const f = fake(), { h, joined, settings } = make(f), told = [];
+  h.channel.spent = (until) => told.push(until);
+  await h.sync();
+  const resetsAt = Math.round(Date.now() / 1000) + 7200, say = (info) => f.sessions[0].stdout.write(`${JSON.stringify({ type: "rate_limit_event", rate_limit_info: { resetsAt, unifiedWindows: { five_hour: { utilization: 0.97 }, seven_day: { utilization: 0.4 } }, ...info } })}\n`);
+  say({ status: "allowed" });
+  await tick();
+  assert.deepEqual([h.state, h.plan.hours, h.plan.week], ["ready", 0.97, 0.4]);
+  say({ status: "rejected" });
+  await tick(30);
+  assert.deepEqual([h.state, told, joined.length, h.channel.lastDetach], ["spent", [resetsAt * 1000], 0, 0]);
+  await h.sync();
+  assert.equal(f.sessions.length, 1);
+  settings.claudeModel = "haiku";
+  await h.sync();
+  assert.deepEqual([h.state, f.sessions.length], ["ready", 2]);
+  h.stop();
+});

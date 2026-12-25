@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 export const BIN = fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url));
 const QUICK_EXIT_MS = 10000; // a session that ends sooner than this never worked
 const MAX_QUICK_EXITS = 3;
+const SPENT_MS = 30 * 60_000; // tried again after this long when the program does not say when the plan has room
 
 /** The first place of the usual ones where the program is installed, or null. */
 export function findBin(name, env = process.env, exists = existsSync, more = []) {
@@ -24,7 +25,8 @@ export class HiddenAgent {
   // settings: () => the agent settings now; port: () => the service's port.
   constructor({ channel, settings, port, log = () => {}, env = process.env, run = spawn, dir = this.constructor.dir(), retryMs = 2000 }) {
     Object.assign(this, { channel, settings, port, log, env, run, dir, retryMs });
-    this.state = "off"; // off | missing | signin | ready | error
+    this.state = "off"; // off | missing | signin | ready | error | spent (the plan is used up until this.until)
+    this.plan = null; // {hours, week}: how full the plan is, 0 to 1, and resetsAt, as the program itself says
     this.child = null;
     this.quick = 0;
     this.used = 0;
@@ -42,6 +44,7 @@ export class HiddenAgent {
   // Brings the session in line with the settings: started, stopped, or started again with another model or effort.
   async sync() {
     if (!this.wanted()) { this.stop(); this.state = "off"; return this.state; }
+    if (this.state === "spent" && this.until > Date.now() && this.spentKey === this.key(this.settings())) return this.state;
     if (this.child && this.running === this.key(this.settings())) return this.state;
     this.stop();
     this.quick = 0;
@@ -113,6 +116,20 @@ export class HiddenAgent {
 
   /** Signed out while it ran: nothing more until the person has signed in. */
   signedOut(child) { this.state = "signin"; child.kill(); }
+
+  /** The person's plan is used up: the task is not left hanging, what comes next goes to the free model on this Mac, and the session comes
+   *  back by itself once the plan has room again. */
+  spent(child, until = Date.now() + SPENT_MS) {
+    if (this.child !== child || this.state === "spent") return;
+    Object.assign(this, { until: Math.max(until, Date.now() + 60_000), spentKey: this.key(this.settings()) });
+    this.log(`${this.name}: the plan is used up until ${new Date(this.until).toISOString()}`);
+    this.channel.spent?.(this.until);
+    this.stop();
+    this.state = "spent";
+    this.channel.lastDetach = 0; // nobody to wait for
+    this.retry = setTimeout(() => { if (!this.child && this.wanted()) this.start(); }, Math.min(this.until - Date.now(), 2 ** 31 - 1));
+    this.retry.unref?.();
+  }
 
   /** Between tasks, once the history only makes each step slower. */
   renew() { this.log(`${this.name}: history is long, starting afresh`); this.stop(); this.start(); }

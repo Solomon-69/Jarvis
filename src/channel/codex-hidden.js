@@ -87,6 +87,7 @@ export class HiddenCodex extends HiddenAgent {
     if (e.id !== undefined) { child.stdin.write(`${JSON.stringify({ id: e.id, error: { code: -32601, message: "not available" } })}\n`); return; }
     const p = e.params ?? {};
     if (e.method === "thread/tokenUsage/updated") this.last = p.tokenUsage?.last?.inputTokens ?? this.last;
+    if (e.method === "account/rateLimits/updated") this.plan = { hours: (p.rateLimits?.primary?.usedPercent ?? 0) / 100, week: (p.rateLimits?.secondary?.usedPercent ?? 0) / 100, resetsAt: p.rateLimits?.primary?.resetsAt ? p.rateLimits.primary.resetsAt * 1000 : null };
     if (e.method === "error") this.failed(child, p.error, p.willRetry);
     if (e.method !== "turn/completed") return;
     this.active = null;
@@ -99,6 +100,7 @@ export class HiddenCodex extends HiddenAgent {
   failed(child, error, retrying = false) {
     const why = String(error?.message ?? "");
     this.log(`codex: ${why.slice(0, 300)}`);
+    if (!retrying && (error?.codexErrorInfo === "usageLimitExceeded" || /usage limit/i.test(why))) return this.spent(child, this.plan?.resetsAt ?? undefined);
     if (!retrying && (error?.codexErrorInfo === "unauthorized" || /\b401\b|unauthorized|log ?in again/i.test(why))) this.signedOut(child);
   }
 }

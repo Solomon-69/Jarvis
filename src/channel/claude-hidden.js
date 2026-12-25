@@ -106,6 +106,11 @@ export class HiddenClaude extends HiddenAgent {
       child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: GO_ON } })}\n`);
       return this.heard(child);
     }
+    if (e.type === "rate_limit_event") {
+      const i = e.rate_limit_info ?? {}, w = i.unifiedWindows ?? {};
+      this.plan = { hours: w.five_hour?.utilization ?? null, week: w.seven_day?.utilization ?? null, resetsAt: i.resetsAt ? i.resetsAt * 1000 : null };
+      if (i.status === "rejected" && !i.isUsingOverage) return this.spent(child, this.plan.resetsAt ?? undefined);
+    }
     this.spoke = child;
     this.heard(child, this.lost);
     if (e.type === "stream_event") return;
@@ -119,7 +124,8 @@ export class HiddenClaude extends HiddenAgent {
     if (!this.open) clearTimeout(this.silence);
     const u = e.usage ?? {};
     this.used = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-    this.log(`claude turn ${e.is_error ? "failed" : "done"} ${e.duration_ms ?? "?"}ms, ${e.num_turns ?? "?"} steps, ${this.used} tokens read (${u.cache_read_input_tokens ?? 0} kept, ${u.cache_creation_input_tokens ?? 0} new, ${u.output_tokens ?? 0} written), $${Number(e.total_cost_usd ?? 0).toFixed(4)} so far`);
+    this.log(`claude turn ${e.is_error ? "failed" : "done"} ${e.duration_ms ?? "?"}ms, ${e.num_turns ?? "?"} steps, ${this.used} tokens read (${u.cache_read_input_tokens ?? 0} kept, ${u.cache_creation_input_tokens ?? 0} new, ${u.output_tokens ?? 0} written), $${Number(e.total_cost_usd ?? 0).toFixed(4)} so far${this.plan ? `, plan ${Math.round((this.plan.hours ?? 0) * 100)} % of 5 h, ${Math.round((this.plan.week ?? 0) * 100)} % of the week` : ""}`);
+    if (e.is_error && /(?:hit|reached) your .{0,30}limit|usage limit/i.test(String(e.result ?? ""))) return this.spent(child, this.plan?.resetsAt ?? undefined);
     if (e.is_error && /not logged in|\/login|authenticat/i.test(String(e.result ?? ""))) return this.signedOut(child);
     if (this.child === child && !this.open && !e.is_error) this.plainEnd(child, String(e.result ?? "").trim()).then(() => this.afresh(child, e), () => {});
     else this.afresh(child, e);

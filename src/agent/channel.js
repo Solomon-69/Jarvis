@@ -98,6 +98,15 @@ export class Channel {
     if (!(await this.waitAttach())) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
   }
 
+  /** The plan of the deciding agent is used up: its task ends with words that say so and what happens now. */
+  spent(until) {
+    const run = this.runs.active;
+    if (!(run instanceof DelegateRun) || run.result) return;
+    const at = new Date(until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const free = this.runs.plannerUsable?.() !== false;
+    run.finish(false, `Your plan is used up until ${at}. ${free ? "Until then I work with the free model on this Mac: say it again." : "Add the free model in Settings, under Model, to go on without it."}`, "error");
+  }
+
   label() {
     const b = this.attached();
     if (!b) return "MCP agent";

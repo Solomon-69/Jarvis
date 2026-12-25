@@ -63,11 +63,15 @@ const REPLY = { name: "reply", description: "Your answer to the user; ends the t
 const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked). Without args it answers how to use the topic.`,
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
+// These do something: the final words can come with the call (agent/delegate.js withSay), which saves a round.
+const DOES = new Set(["new_note", "calendar", "reminders", "document", "textedit", "pages", "numbers", "files", "notes", "keynote", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front"]);
+const withSay = (name, schema) => (DOES.has(name) ? { ...schema, properties: { ...schema.properties, say: { type: "string" } } } : schema);
+
 let made = null;
 export function fastTools() {
   if (made) return made;
   const byName = new Map(nativeTools().map((t) => [t.function.name, t.function]));
-  const jobs = Object.entries(JOBS).filter(([n]) => byName.has(n)).map(([name, description]) => ({ name, description, inputSchema: lean(byName.get(name).parameters) }));
+  const jobs = Object.entries(JOBS).filter(([n]) => byName.has(n)).map(([name, description]) => ({ name, description, inputSchema: withSay(name, lean(byName.get(name).parameters)) }));
   return (made = [ACT, OBSERVE, ...jobs, OWN_TOOL, REPLY]);
 }
 export const isFastTool = (name) => fastTools().some((t) => t.name === name);

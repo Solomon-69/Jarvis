@@ -43,6 +43,7 @@ export function deciderInfo(runs) {
     bridges: runs.channel.bridgesInfo(),
     claude_name: claudeName(runs.claude?.answers ?? claudeModelId(s.claudeModel)), // the model that really answers, as people write it
     claude: runs.claude?.state ?? "off", // the hidden Claude Code session (src/channel/claude-hidden.js)
+    plan: runs.agents?.list.find((a) => a.plan && a.state !== "off")?.plan ?? null, // how full the person's plan is
     agents: runs.agents?.states() ?? {}, // every agent the service can keep out of sight (src/channel/hidden.js)
     providers,
   };

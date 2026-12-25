@@ -38,6 +38,7 @@ export class HiddenGemini extends HiddenAgent {
     this.open = Math.max(0, this.open - 1);
     const why = String(e.result?.error ?? "");
     this.log(`gemini turn ${e.result?.status ?? "done"} ${e.result?.duration_seconds ?? "?"} s${why && `: ${why.slice(0, 300)}`}`);
+    if (/quota|usage limit|resource.?exhausted/i.test(why)) return this.spent(child);
     if (/not (signed|logged) in|unauthenticated|\b401\b/i.test(why)) this.signedOut(child);
   }
 }

@@ -19,6 +19,7 @@ import { agentSettings } from "./settings.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
+import { answerBox } from "./box-words.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js"; import { placeBar } from "./barplace.js";
@@ -71,6 +72,7 @@ export class DelegateRun {
       if (after) await after.catch(() => {});
       if (this.result) return;
       const fresh = this.joinThread();
+      if (await answerBox(this).catch(() => false) || this.result) return; // a box and the button they mean: no agent is asked
       // Wait for a bridge only when one dropped lately (a restart); with none, say so at once.
       if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
       if (this.result) return;
@@ -182,11 +184,21 @@ export class DelegateRun {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];
     }
-    const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : await this.execute(name, args);
+    const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
     if (result.said) return result;
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     return this.stopped ? text("The user stopped this task. Do not continue it.", true) : this.withInbox(result);
+  }
+
+  // The words for the user come with the call and go out by themselves when it worked: one round trip to the agent less.
+  async withSay(name, { say, ...args }) {
+    const result = await this.execute(name, args);
+    if (!say || result.isError || this.stopped || this.inbox.length) return result;
+    this.outcome.note(name, args, result);
+    if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
+    const shown = this.reply(String(say), true);
+    return shown.content[0].text === "Shown to the user." ? { ...result, content: [...result.content, ...shown.content], said: true } : result;
   }
 
   async execute(name, args) {
