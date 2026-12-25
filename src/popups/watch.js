@@ -3,7 +3,8 @@
 import { clearPopups } from "./clear.js";
 import { isPage, wayOut } from "./page.js";
 
-const FIRST_MS = 500, LATE_MS = 9000, LATE_EVERY = 900, ALL_MS = 4000;
+const FIRST_MS = 0, // looked at once; what comes later is caught by the watch below, or in what the agent reads next
+  LATE_MS = 9000, LATE_EVERY = 900, ALL_MS = 4000;
 const WANTED = /\b(?:sign|log)(?:ging|ning)?[ -]?(?:in|up|on)\b|\baccount\b|\bsubscri|\bnewsletter|\bcookies?\b|\bconnexion|connecte|inscri|abonne|\bcompte\b|anmeld|iniciar sesi/i;
 const note = (r) => (r.done.length ? ` Cleared from the page by itself: ${r.done.join("; ")}.` : "") + (r.stuck ? ` Still open over the page: ${r.stuck}.` : "");
 const watching = new Map(); // app -> the watch that goes on, one for each browser

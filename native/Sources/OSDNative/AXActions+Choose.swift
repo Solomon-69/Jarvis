@@ -31,10 +31,10 @@ extension AXActions {
         // A pop-up button always opens a menu, a busy app only later: wait longer for one, and never
         // leave a late menu open (its loop would defer the app's Apple events).
         let popUp = AXHelpers.str(el, kAXRoleAttribute) == "AXPopUpButton"
-        guard let menu = openMenu(of: el, tries: popUp ? 80 : 20) else {
+        guard let menu = openMenu(of: el, tries: popUp ? (option == nil ? 30 : 80) : 20) else {
             if popUp {
                 _ = MenuGuard.closeOpen(pid: pid)
-                throw NativeError.failed("the pop-up's menu did not open within 2 s (the app may be busy); nothing was chosen, try again")
+                throw NativeError.failed("the pop-up's menu did not open; nothing was chosen. Name the choice in the same step, with option")
             }
             if let option { throw NativeError.notFound("element \(index) was pressed but opened no menu to choose \"\(option)\" from") }
             return [:]

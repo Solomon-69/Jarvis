@@ -155,17 +155,6 @@ export async function awaitLoaded(app, was, target, { page, timeoutMs = 9000, no
   return null;
 }
 
-// Not "Untitled": a page without a title is called that too, and may hold something.
-const EMPTY = /^(?:start page|page de départ|new tab|nouvel onglet|起始页|起始頁)$/i;
-
-/** Safari puts each page it is given in a tab of its own. An empty tab in front (cmd+t was pressed for it) would stay behind, and clearing
- * it away afterwards took a comparison of two pages 20 s: it is closed first. Only a tab that shows nothing at all. */
-export async function closeEmptyTab(app, x, os = platform.name) {
-  if (os !== "darwin" || !/^(?:safari|com\.apple\.safari)$/i.test(app) || typeof x?.ax !== "function" || typeof x.key !== "function") return false;
-  const title = /^Window: "([^"]*)"/.exec(String(await x.ax(app).catch(() => "")))?.[1]?.trim();
-  if (!EMPTY.test(title ?? "")) return false;
-  return x.key(app, "cmd+w").then(() => true, () => false);
-}
 
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the address bar on macOS), or null.
@@ -174,12 +163,12 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   const bg = await background(app, target.url).catch(() => null);
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const quick = os === "darwin" && typeof x?.page === "function" ? (a) => x.page(a) : null;
-  await closeEmptyTab(app, x, os);
+  // An empty tab in front stays where it is: reading and closing Safari's start page took 2.5 s of every opening.
   const was = quick ? (await quick(app).catch(() => null))?.url ?? "" : "";
-  const before = await titles(app, os);
+  const names = titles(app, os).catch(() => []), before = quick ? null : await names; // only the slower way needs them
   await open(os === "win32" ? winImage(app) : app, { url: target.url });
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);
-  const page = (quick && await awaitLoaded(app, was, target, { page: quick, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
+  const page = (quick && await awaitLoaded(app, was, target, { page: quick, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before ?? await names, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
   const what = target.query ? `the search for "${target.query}"` : target.url;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";

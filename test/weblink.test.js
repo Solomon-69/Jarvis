@@ -1,7 +1,7 @@
 // Opening a web address or search in a browser (src/agent/weblink.js) and the open_app tool's plan.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeEmptyTab, webTarget, searchUrl, landedTitle, awaitLoaded, awaitPage, openWeb, winImage, winTitles, movedTitles, isBrowser } from "../src/agent/weblink.js";
+import { webTarget, searchUrl, landedTitle, awaitLoaded, awaitPage, openWeb, winImage, winTitles, movedTitles, isBrowser } from "../src/agent/weblink.js";
 import { toPlan } from "../src/agent/tools.js";
 
 test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
@@ -90,17 +90,6 @@ test("Windows titles are read as UTF-8 from the browser's image (a Chinese syste
   assert.deepEqual(await winTitles("Microsoft Edge", run), ["Pinterest - 搜索 - Microsoft Edge"]);
   assert.equal(seen.cmd, "powershell.exe");
   assert.match(seen.script, /^\[Console\]::OutputEncoding = \[Text\.Encoding\]::UTF8; Get-Process -Name 'msedge'/);
-});
-
-test("an empty Safari tab in front is closed before a page is opened, a page never", async () => {
-  const at = async (title, app = "Safari") => {
-    const keys = [], x = { ax: async () => `Window: "${title}", App: Safari.`, key: async (_a, k) => { keys.push(k); } };
-    await closeEmptyTab(app, x, "darwin");
-    return keys;
-  };
-  assert.deepEqual(await at("Start Page"), ["cmd+w"]);
-  for (const t of ["Ada Lovelace - Wikipedia", "", "Untitled", "Untitled form - Google Forms"]) assert.deepEqual(await at(t), [], t);
-  assert.deepEqual(await at("Start Page", "Notes"), []);
 });
 
 test("a page counts as open once the browser has it: the new address with a name, loaded or in use", async () => {
