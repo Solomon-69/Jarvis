@@ -63,3 +63,12 @@ test("an event counts as added only when Calendar's box has closed", mac, async 
   assert.match(await said("closed"), /^ok: added/);
   assert.match(await said("open"), /^error: .*not added yet/);
 });
+
+test("a repeating event keeps its hour, ends on its last day and leaves days out", () => {
+  const { ics, said } = icsEvent({ title: "Pump", start: "2027-05-03 07:00", repeat: "day", until: "2027-05-06", except: ["2027-05-05"] });
+  assert.match(ics, /DTSTART:20270503T070000\r\n/);
+  assert.match(ics, /RRULE:FREQ=DAILY;UNTIL=20270506T235959\r\nEXDATE:20270505T070000\r\n/);
+  assert.match(said, /every day until .*2027-05-06, not on .*2027-05-05/);
+  assert.throws(() => icsEvent({ title: "Pump", start: "2027-05-03 07:00", repeat: "hour" }), /repeat must be/);
+  assert.doesNotMatch(icsEvent({ title: "Pump", start: "2027-05-03 07:00" }).ics, /RRULE/);
+});

@@ -48,6 +48,13 @@ test("other boxes: any button the task needs, and the agent is told to press ins
   assert.doesNotMatch(popupNote([box("“Zoom” would like to access the microphone.", ["Allow", "Don’t Allow"])]), /do not ask/);
 });
 
+test("discard, or close without saving, is the person's yes to that button", () => {
+  const text = "Do you want to keep this new document “Untitled”? You can choose to save your changes, or delete this document immediately. You can’t undo this action.";
+  for (const said of ["quit TextEdit and discard the changes", "close the note without saving it", "close it and don't save", "ferme la note sans enregistrer"]) assert.equal(press("Delete", text, [said], "com.apple.TextEdit"), null, said);
+  assert.equal(press("Delete", text, ["make the first line bold"], "com.apple.TextEdit"), "destroy");
+  assert.equal(press("Delete", text, ["close the note but don't discard it"], "com.apple.TextEdit"), "destroy");
+});
+
 test("a banner is not read out unasked", () => {
   assert.equal(popupNote([{ ...box("Mum: call me", ["Close"], NC), kind: "banner" }]), "");
 });

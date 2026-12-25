@@ -39,7 +39,7 @@ export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x, app = args.app ? String(args.app) : undefined;
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot read pop-ups" };
   const open = await x.popups(app, { banners: true });
-  if (!open.length) return { text: "ok: no pop-up is open" };
+  if (!open.length) return { text: "ok: no pop-up and no notification is on the screen now, in any app. A notification goes away by itself after some seconds: do not look for it in other apps, say that it is gone." };
   if (args.action !== "press") return { text: `ok: ${open.map(said).join("; ")}` };
   const p = open.find((q) => !q.password && decide(q).how !== "hand" && pick(q.buttons, args.button));
   if (!p) {
