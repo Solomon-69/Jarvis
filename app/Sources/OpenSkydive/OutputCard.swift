@@ -8,6 +8,7 @@ import SwiftUI
 
 struct OutputCard: View {
     @ObservedObject var model: HUDModel
+    @ObservedObject var settings: AppSettings
     /// The closed card's laid-out height for the text it shows: OutputFloat sizes its panel by it, since
     /// `closedHeight` only estimates the wrap (CJK text wraps onto more lines than AppKit measures).
     var onClosedHeight: (String, CGFloat) -> Void = { _, _ in }
@@ -79,7 +80,7 @@ struct OutputCard: View {
         // The container draws its glass in its own colour scheme: without this it follows a light system
         // appearance, so the card came out lighter than the bar and its text turned black.
         .environment(\.colorScheme, .dark)
-        .frame(maxWidth: Self.width, alignment: .leading)
+        .frame(maxWidth: Self.width, alignment: settings.blob ? .trailing : .leading) // under the blob, in its corner
         .onAppear { revealStart = Date(); if closable { split() } }
         .onChange(of: closable) { _, now in
             if now { revealStart = Date(); split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }

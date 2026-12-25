@@ -69,7 +69,7 @@ final class OutputFloat {
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         let view = ScaledContent(scale: contentScale) {
-            OutputCard(model: model, onClosedHeight: { [weak self] text, height in
+            OutputCard(model: model, settings: settings, onClosedHeight: { [weak self] text, height in
                 // After this layout pass: resizing the panel inside it would lay the card out again at once.
                 DispatchQueue.main.async { self?.measuredClosed(text, height) }
             })
@@ -77,7 +77,7 @@ final class OutputFloat {
                 // Glass pixels are drawn by the compositor and would pass clicks through: this fill keeps the
                 // card clickable. It covers the card only, so the space beside a short line or under a short transcript stays click-through.
                 .background(Color.black.opacity(0.01))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: settings.blob ? .topTrailing : .topLeading)
         }
         panel.contentView = NSHostingView(rootView: LocalizedRoot { view })
         panel.setContentSize(size())
@@ -152,7 +152,9 @@ final class OutputFloat {
     private func barSlot(_ size: NSSize) -> NSRect {
         let bar = barFrame()
         let under = barVisible() ? bar.minY : bar.maxY - scaled(settings.blob ? Blob.reach : RunBadge.reach)
-        return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
+        // Under the blob the card's right edge is the blob's: both sit in the corner.
+        let x = settings.blob ? Blob.screen.visibleFrame.maxX - scaled(Blob.inset - Self.margin) - size.width : bar.midX - size.width / 2
+        return clamped(NSRect(x: x, y: under - size.height + scaled(Self.margin),
                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
     }
 

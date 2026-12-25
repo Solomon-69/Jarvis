@@ -11,6 +11,7 @@ import { KEYNOTE_HELP, KEYNOTE_PROPERTIES, runKeynote, wantsKeynote } from "./ke
 import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSettings } from "./macsettings.js";
 import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
 import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
+import { runPressNamed } from "./press-named.js";
 import { NOTES_HELP, NOTES_PROPERTIES, runNotes, wantsNotes } from "./notes.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
@@ -38,7 +39,10 @@ const SPECS = [
   { name: "keynote", os: "darwin", wants: wantsKeynote, help: KEYNOTE_HELP, props: KEYNOTE_PROPERTIES, req: ["action"], run: runKeynote },
 ];
 
-const BY_NAME = new Map(SPECS.map((s) => [s.name, s]));
+// Run by instant requests only (instant.js): no model is offered it.
+const INSTANT_ONLY = [{ name: "press_named", os: "darwin", run: runPressNamed }];
+
+const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 
 export const nativeTools = (os = platform.name) =>
   SPECS.filter((s) => s.os === "both" || s.os === os).map((s) => fn(s.name, s.help, s.props, s.req));

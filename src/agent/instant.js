@@ -67,6 +67,16 @@ function single(t, find, prev) {
   if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|open skydive)$/i.test(m[1]) && paneId(m[1])) {
     return { rounds: [[call("mac_settings", { page: m[1].toLowerCase() })]], check: done(`System Settings shows ${m[1]}.`), app: "System Settings" };
   }
+  // A switch in System Settings: "turn on play sound on startup in sound settings".
+  if ((m = /^(?:turn|switch) (on|off) (?:the )?(.+) (?:in|on|under) (?:the )?(?:system )?(.+?) settings$/i.exec(t) ?? /^(?:in|on|under) (?:the )?(.+?) settings,?\s+(?:turn|switch) (on|off) (?:the )?(.+)$/i.exec(t))) {
+    const [on, name, page] = /^(?:turn|switch)/i.test(t) ? [m[1], m[2], m[3]] : [m[2], m[3], m[1]];
+    return { rounds: [[call("press_named", { page: page.toLowerCase(), name, on: on.toLowerCase() === "on" })]], check: last("Done."), app: "System Settings" };
+  }
+  // A control by its name: "click Save in Pages", "in Pages, press the Save button".
+  if ((m = /^(?:click|press|tap|hit)(?: on)? (?:the )?["“]?(.+?)["”]?(?: (?:button|link|tab|checkbox))? (?:in|on|inside) (?:the )?(.+?)(?: app| window)?$/i.exec(t) ?? /^(?:in|on) (?:the )?(.+?)(?: app| window)?,?\s+(?:click|press|tap|hit)(?: on)? (?:the )?["“]?(.+?)["”]?(?: (?:button|link|tab|checkbox))?$/i.exec(t))) {
+    const [name, where] = /^(?:click|press|tap|hit)/i.test(t) ? [m[1], m[2]] : [m[2], m[1]], app = appNamed(where, find);
+    if (app && !/\b(?:key|enter|return|escape|space|first|second|third|last|next to|it|that|this)\b/i.test(name)) return { rounds: [[call("press_named", { app, name })]], check: last("Done."), app };
+  }
   // A macOS pop-up: "press allow", "allow it", "say no to the pop-up".
   const pop = "(?:\\s+(?:it|that|this))?(?:\\s+(?:on|in|to|for)?\\s*(?:the|that|this)?\\s*(?:pop.?up|dialog|prompt|alert|request|question|message|warning|window))?";
   if ((m = new RegExp(`^(?:press|click|hit|tap|say|choose|answer)?\\s*["“]?(allow|yes|ok|okay|accept|don['’]?t allow|do not allow|deny|refuse|no|cancel)["”]?${pop}$`, "i").exec(t)) && !/^(?:yes|no|ok|okay|cancel)$/i.test(t)) {
@@ -162,6 +172,9 @@ export class InstantBrain {
       const n = this.plan.rounds[this.round - 1].length, results = req.messages.filter((m) => m.role === "tool").slice(-n).map((m) => String(m.content));
       this.texts.push(...results);
       const bad = results.find((t) => /^(?:error|failed|cancelled)/i.test(t));
+      // A fixed rule said no: that is the answer, and no model is asked to find another way.
+      const rule = bad && /rule: (.*?)(?: Do not try|$)/m.exec(bad)?.[1];
+      if (rule) return { text: `NOT DONE: ${rule.replace(/\.?$/, ".")}`, toolCalls: [], ms: Date.now() - t0 };
       if (bad) return this.handOver(req, bad.split("\n")[0]);
     }
     if (this.round < this.plan.rounds.length) {
