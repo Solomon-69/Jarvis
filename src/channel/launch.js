@@ -21,7 +21,8 @@ import { systemPrompt } from "./instructions.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const SERVER = "jarvis";
-export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply", ...DIRECT].map((t) => `mcp__${SERVER}__${t}`);
+// Every tool the session is offered, but forward_points: that one hands pictures of the screen to other apps and agents.
+export const ALLOWED = ["mark_screen", "product_docs", "list_apps", "search_actions", "get_action_guide", "observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply", ...DIRECT].map((t) => `mcp__${SERVER}__${t}`);
 
 // The value of --<flag> in extra (as "--flag v" or "--flag=v"), or "".
 export function extractFlag(extra = [], flag) {

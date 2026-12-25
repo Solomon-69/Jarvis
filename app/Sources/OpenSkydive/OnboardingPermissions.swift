@@ -9,7 +9,7 @@ struct PermissionsPage: View {
     @State private var start = Date()
 
     var body: some View {
-        OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once and it can do anything you ask, without stopping to ask you again. You can take them back any time in System Settings.")) {
+        OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once, and it can do what you ask without asking again.")) {
             HStack(alignment: .center, spacing: 24) {
                 TimelineView(.animation) { ctx in
                     PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
@@ -79,7 +79,7 @@ struct PermissionRow: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 9)
     }
 }
 

@@ -37,6 +37,9 @@ while (( $# )); do
   shift
 done
 
+# An installed app without its helper cannot click, type or see: it opens, then fails at the first task.
+if (( INSTALL && ! EMBED_NATIVE )); then print -u2 -- "--install needs the helper: leave out --no-native"; exit 2; fi
+
 # 1. Compile. The compiler also lists every localizable string (String(localized:), SwiftUI literals) for the
 #    l10n check in step 3.
 LOC_KEYS="$APP_DIR/build/localized-strings"
@@ -145,6 +148,7 @@ if (( INSTALL )); then
   rm -rf "$DEST"
   ditto "$OUT" "$DEST"
   codesign --verify --deep --strict "$DEST"
+  [[ -x "$DEST/Contents/Helpers/JarvisHelper.app/Contents/MacOS/"*(#qN[1]) ]] || { print -u2 "installed without its helper"; exit 1; }
   print "installed $DEST"
   OUT=$DEST
 fi

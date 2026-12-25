@@ -10,7 +10,7 @@ test("long web addresses go, short ones stay", () => {
 });
 
 test("a failure only a programmer could read says nothing; a plain one stays", () => {
-  for (const t of ["HTTP 400", "TypeError: x is undefined", "connect ECONNREFUSED 127.0.0.1:18950", "open_app failed with code -1712"]) assert.equal(humanFinal(t, false), "", t);
+  for (const t of ["HTTP 400", "TypeError: x is undefined", "connect ECONNREFUSED 127.0.0.1:18950", "open_app failed with code -1712", "Allow mark_screen in Claude's permissions and ask me again.", "JarvisHelper.app is missing"]) assert.equal(humanFinal(t, false), "", t);
   assert.equal(humanFinal("There is no folder called Trips.", false), "There is no folder called Trips.");
   assert.equal(isTechnical("The meeting is at 4."), false);
 });

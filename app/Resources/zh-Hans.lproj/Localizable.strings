@@ -1243,3 +1243,9 @@
 "Inside your apps" = "在你的应用中";
 "Finds and opens anything on this Mac. In System Settings it is called Full Disk Access." = "查找并打开这台 Mac 上的任何内容。在系统设置中叫“完全磁盘访问权限”。";
 "Notes, Calendar, Mail and the rest. macOS asks once for each app; press Allow each time." = "备忘录、日历、邮件等。macOS 会对每个应用询问一次，每次都点“允许”。";
+"Allow these once, and it can do what you ask without asking again." = "只需允许一次，它就能完成你的要求，不再询问。";
+"Sees the window it is working in." = "查看它正在操作的窗口。";
+"Clicks, types and reads what is on the screen." = "点击、输入并读取屏幕内容。";
+"Hears you. Speech becomes text on this Mac." = "听你说话。语音在这台 Mac 上转成文字。";
+"Finds and opens anything. In the list: Full Disk Access." = "查找并打开任何内容。列表名称：完全磁盘访问权限。";
+"Notes, Mail and the rest. Press Allow for each one." = "备忘录、邮件等。每个应用都点“允许”。";
