@@ -109,11 +109,23 @@ final class HUDModel: ObservableObject {
 
     // MARK: Sending
 
+    /// The words of the last task when they were spoken, nil when they were typed.
+    private var spoken: String?
+    /// Whether the command bar is on the screen (HUDController).
+    var isBarUp: () -> Bool = { false }
+
+    /// Whether a run's end needs the card: always for a failure, typed words or an open bar; a spoken task shows only what is worth reading.
+    private func shows(_ ok: Bool, _ reply: String) -> Bool {
+        guard settings.blob, ok, let spoken, !isBarUp() else { return true }
+        return SpokenReply.isWorthReading(asked: spoken, reply: reply)
+    }
+
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
     func submit(_ said: String? = nil, point: [String: Any]? = nil) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
+        spoken = said
         if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
@@ -386,10 +398,12 @@ final class HUDModel: ObservableObject {
     private func finish(_ run: String?, ok: Bool, text: String) {
         guard phase == .running else { return }
         markEnded(runID ?? run)
-        phase = ok ? .finished(true) : .failed(text)
+        let shown = shows(ok, text) // decided first: a card that came up only to go again would blink
+        if shown { phase = ok ? .finished(true) : .failed(text) }
         activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
         note(activity)
         recall.record(activity, ok: ok)
+        if !shown { phase = .idle; activity = "" }
         onRunEnded?(activeAgentID)
         activeAgentID = nil
         // Corrections typed before the run's id arrived, for a run that ended that fast.

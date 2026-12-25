@@ -9,10 +9,9 @@ struct BlobView: View {
     @ObservedObject var supervisor: ServiceSupervisor
     @ObservedObject var state: BlobState
     @ObservedObject var settings: AppSettings
-    /// Opens the bar: listening, or for typing only.
+    /// Listens in the corner, or opens the bar for typing.
     var talk: () -> Void
     var type: () -> Void
-    var openBar: () -> Void
     var openSettings: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -72,7 +71,7 @@ struct BlobView: View {
     private var modelRow: some View {
         let name = Self.modelName(supervisor)
         return HStack(spacing: 10) {
-            Button(action: openBar) {
+            Button(action: type) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: name.title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                     HStack(spacing: 5) {
@@ -84,7 +83,7 @@ struct BlobView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Open the command bar")
+            .help("Type to Jarvis")
             HStack(spacing: 2) {
                 BlobButton(symbol: "waveform", help: "Talk to Jarvis", action: talk)
                 BlobButton(symbol: "keyboard", help: "Type to Jarvis", action: type)
@@ -116,13 +115,13 @@ struct BlobView: View {
     }
 
     private func mark(_ face: Face, _ busy: Bool) -> some View {
-        Button(action: openBar) {
+        Button(action: talk) {
             LiveMark(active: busy, still: reduceMotion).frame(width: face == .rest ? 56 : 46, height: face == .rest ? 56 : 46)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("Open the command bar")
+        .help("Talk to Jarvis")
     }
 
     /// The model in use, in the words of the command bar's Agent capsule, and whether it can take a task.

@@ -1,6 +1,6 @@
-// "Hey Jarvis" opens a conversation: the bar comes up in the middle of the screen with the words as they are heard, and steps
-// aside once the task starts. Listening goes on, so the user can add to the task or ask for the next one, until nobody
-// has gone on for a while (HUDModel.patience), or "thanks", or Esc twice.
+// "Hey Jarvis" opens a conversation without opening anything on the screen: the mark in the corner pulses while it listens and works
+// (AppSettings.blob; without it the bar comes up). Listening goes on, so the user can add to the task or ask for the next one, until
+// nobody has gone on for a while (HUDModel.patience), or "thanks", or Esc twice.
 import AppKit
 import Combine
 
@@ -21,9 +21,14 @@ extension HUDController {
 
     private func called(at: Date) {
         SpeechOutput.shared.stop()
-        // A task goes on: the bar stays away, and what is said now joins it.
-        if model.phase != .running, !isVisible { show(takeKey: false) }
+        // What is said during a task joins it.
+        if !settings.blob, model.phase != .running, !isVisible { show(takeKey: false) }
         model.startVoice(continuous: true, calledAt: at)
+    }
+
+    /// The mark, the blob's Talk button and a tap of the voice key: starts listening, or ends it and sends what was heard.
+    func toggleVoice() {
+        model.isListening ? model.toggleListening() : startVoice()
     }
 
     /// Esc twice within a second stops the task and the listening, whatever app is in front.

@@ -1,6 +1,7 @@
 // The blob: Jarvis is one glass dot in the top-right corner of the Mac (Solomon 2026-12-25), there as long as the app is
 // open. At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
-// left, to the model in use and a few buttons; a click opens the bar in the middle of the screen. AppSettings.blob off brings back the original
+// left, to the model in use and a few buttons; a click on the
+// mark talks to it, right there; only typing opens the bar in the middle of the screen. AppSettings.blob off brings back the original
 // layout: a bar at the top centre, RunBadge, and agent cursors.
 import AppKit
 import Combine
@@ -52,7 +53,7 @@ final class Blob {
     /// How far down the blob reaches: a result card shows under it (OutputFloat).
     static let reach: CGFloat = inset + dot
 
-    init(model: HUDModel, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void, openBar: @escaping () -> Void,
+    init(model: HUDModel, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void,
          openSettings: @escaping () -> Void) {
         self.model = model
         self.settings = settings
@@ -67,7 +68,7 @@ final class Blob {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let view = ScaledContent(scale: contentScale) {
-            BlobView(model: model, supervisor: supervisor, state: state, settings: settings, talk: talk, type: type, openBar: openBar, openSettings: openSettings)
+            BlobView(model: model, supervisor: supervisor, state: state, settings: settings, talk: talk, type: type, openSettings: openSettings)
         }
         let host = BlobHost(rootView: LocalizedRoot { view })
         host.onHover = { [weak self] in self?.hover($0) }

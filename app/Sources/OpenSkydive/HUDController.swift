@@ -78,10 +78,11 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
-        blob = Blob(model: model, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.show(listen: true) },
-                    type: { [weak self] in self?.show(listen: false) }, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
+        blob = Blob(model: model, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
+                    type: { [weak self] in self?.show(listen: false) },
                     openSettings: { [weak self] in self?.onOpenSettings?() })
         badge.blob = blob
+        model.isBarUp = { [weak self] in self?.panel.isVisible ?? false }
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
@@ -208,7 +209,7 @@ final class HUDController {
                 self.model.stopRunAndVoice()
                 return
             }
-            self.model.isListening ? self.model.toggleListening() : self.startVoice()
+            self.toggleVoice()
         }
         voiceKey.onHoldStart = { [weak self] in
             guard let self, !self.model.isListening else { return }
@@ -231,10 +232,10 @@ final class HUDController {
         voiceKey.watch(key)
     }
 
-    /// Brings the bar up (it keeps its place when already open) and starts listening.
-    private func startVoice(continuous: Bool = true) {
-        // During a run the bar stays put away: RunBadge's capsule shows what is heard, and a take steers the run.
-        if !isVisible, model.phase == .running {
+    /// Starts listening, in the bar when it is open. With the blob on nothing comes up for it: the mark in the corner shows it.
+    func startVoice(continuous: Bool = true) {
+        // During a run the bar stays put away too: a take steers the run.
+        if !isVisible, settings.blob || model.phase == .running {
             model.startVoice(continuous: continuous)
             return
         }

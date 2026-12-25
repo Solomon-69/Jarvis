@@ -90,9 +90,14 @@ final class OutputFloat {
         }
         // @Published sinks run before the property changes, so they pass the new value on.
         model.$phase.removeDuplicates().sink { [weak self] phase in
-            Task { @MainActor in
-                if phase == .running { self?.lastTip = nil }
-                phase == .idle || phase == .running ? self?.vanish() : self?.appear()
+            // It goes before its words do, or an empty card shows for a frame; it comes once they are there.
+            if phase == .idle || phase == .running {
+                MainActor.assumeIsolated {
+                    if phase == .running { self?.lastTip = nil }
+                    self?.vanish()
+                }
+            } else {
+                Task { @MainActor in if self?.model.phase == phase { self?.appear() } }
             }
         }.store(in: &subs)
         // A reply shown again (ReplyRecall): the card comes back, or stays with a fresh countdown.
