@@ -16,10 +16,23 @@ const COPY = /^(?:the|that|this) (?:copy|duplicate)$/i;
 const fail = (m) => { throw new Error(m); };
 
 const selected = async (run) => (await osascript(`tell application id "com.apple.finder" to if (count of (selection as list)) is 1 then return POSIX path of (selection as alias)`, 5000, run).catch(() => "")).trim().replace(/\/$/, "");
+const PICTURE = /^(?:this|that|the) (?:picture|image|photo|png|jpe?g)$/i, IMAGE = /\.(?:png|jpe?g|heic|tiff?|gif|webp|bmp)$/i;
+/** "This picture": the last file when it is one, else the one selected in the Finder, else the newest one in the folder at hand. */
+async function shownPicture(run) {
+  const last = subject("file"), dir = subject("folder");
+  if (last && IMAGE.test(last) && existsSync(last)) return last;
+  const mine = await selected(run);
+  if (IMAGE.test(mine)) return mine;
+  const all = dir && existsSync(dir) ? readdirSync(dir).filter((n) => IMAGE.test(n)).map((n) => join(dir, n)) : [];
+  return all.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] ?? null;
+}
+/** How much of a text is the word looked for: the note that says it comes before the long list that mentions it. */
+const share = (f, q) => { const t = readFileSync(f, "utf8").toLowerCase(); return ((t.split(q).length - 1) * q.length) / Math.max(1, t.length); };
 /** The one file or folder the words mean. */
 async function find(words, run) {
   const w = String(words ?? "it").trim();
   if (COPY.test(w)) return subject("copy") ?? fail("no copy was made yet");
+  if (PICTURE.test(w)) { const p = await shownPicture(run); if (p) return p; }
   if (IT.test(w)) { const f = subject("file"); return (f && existsSync(f) ? f : null) ?? (await selected(run) || fail("which file is not clear: name it")); }
   if (/^(?:the|that|this) folder$/i.test(w)) { const f = subject("folder"); return f && existsSync(f) ? f : fail("which folder is not clear: name it"); }
   const direct = resolveHomePath(w, { searchDesktop: true });
@@ -184,7 +197,7 @@ const sortFolder = ({ path }) => {
 };
 const search = async ({ query, inside }, { run }) => {
   const q = String(query).replace(/["\\*]/g, "").trim(), here = subject("folder");
-  const near = here && inside ? readdirSync(here).filter((n) => /\.(?:txt|md|csv)$/i.test(n) && readFileSync(join(here, n), "utf8").toLowerCase().includes(q.toLowerCase())).map((n) => join(here, n)) : [];
+  const near = here && inside ? readdirSync(here).filter((n) => /\.(?:txt|md|csv)$/i.test(n) && readFileSync(join(here, n), "utf8").toLowerCase().includes(q.toLowerCase())).map((n) => join(here, n)).sort((a, b) => share(b, q.toLowerCase()) - share(a, q.toLowerCase())) : [];
   const hits = near.length ? near : (await run("/usr/bin/mdfind", ["-onlyin", homedir(), inside ? `kMDItemTextContent == "${q}"cd` : `kMDItemFSName == "*${q}*"cd`], { timeout: 8000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/"));
   if (!hits.length) return { text: `error: nothing found for ${q}` };
   setSubject({ file: hits[0] });
@@ -195,9 +208,9 @@ const DO = { make_folder: makeFolder, make_file: makeFile, rename, copy, move, b
 export const FILE_DOES = Object.keys(DO);
 export const MAC_FILES_HELP = `args: {do, path, ...}; path is a full path, a name, or "it" (the last file). make_folder {name, in?}; make_file {name, in?, text?}; rename {path, name}; copy {path, to?: folder}; move {path, to: folder};
 bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder}; search {query, inside?}.`;
-export async function runMacFiles(args = {}, { run = exec, os = platform.name } = {}) {
+export async function runMacFiles(args = {}, { run = exec, rt, os = platform.name } = {}) {
   if (os !== "darwin") return { text: "error: mac_files is for macOS" };
   const f = Object.hasOwn(DO, args.do) ? DO[args.do] : null;
   if (!f) return { text: `error: mac_files does ${FILE_DOES.join(", ")}` };
-  try { return await f(args, { run }); } catch (e) { return { text: `error: ${e.message}` }; }
+  try { return await f(args, { run, rt }); } catch (e) { return { text: `error: ${e.message}` }; }
 }

@@ -18,7 +18,8 @@ enum WindowList {
                   width > 200, height > 150 else { continue }
             let app = (w[kCGWindowOwnerName as String] as? String) ?? ""
             let title = (w[kCGWindowName as String] as? String) ?? ""
-            out.append(["app": app, "title": title])
+            let at = ["X", "Y", "Width", "Height"].map { String(Int((b[$0] as? NSNumber)?.doubleValue ?? 0)) }.joined(separator: ",")
+            out.append(["app": app, "title": title, "frame": at])
         }
         return out
     }

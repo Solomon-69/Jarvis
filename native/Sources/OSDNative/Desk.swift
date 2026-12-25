@@ -47,6 +47,7 @@ enum Desk {
             case "ctrl": flags.insert(.maskControl)
             case "cmd": flags.insert(.maskCommand)
             case "shift": flags.insert(.maskShift)
+            case "alt": flags.insert(.maskAlternate)
             default: throw NativeError.invalidArgs("unknown modifier \(m)")
             }
         }

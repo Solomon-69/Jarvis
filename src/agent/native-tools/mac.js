@@ -83,6 +83,12 @@ async function arrange({ left, right, app, place }, { rt }) {
   return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : `The window is on the ${place ?? (left ? "left" : "right")}.`);
 }
 
+/** Every window on the screen, front first, with its place: what a second look at "side by side" needs. */
+async function windows(_a, { rt }) {
+  const [list, [w, h]] = await Promise.all([helper(rt)("windows", {}), jxa(`ObjC.import("AppKit"); const f = $.NSScreen.mainScreen.frame.size; JSON.stringify([f.width, f.height])`, 5000).then(JSON.parse)]);
+  return ok(`the screen is ${w} x ${h}. Front first: ${list.windows.map((x) => { const [l, t, a, b] = String(x.frame).split(","); return `${x.app} "${x.title}" from (${l}, ${t}), ${a} x ${b}`; }).join("; ")}`);
+}
+
 async function nextWindow({ app }, { rt }) {
   const name = app ?? (await frontApp())?.name;
   return ok(`${(await helper(rt)("nextwindow", { app: name })).title || "The next window"} is in front.`);
@@ -97,12 +103,13 @@ const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 
 
 const setting = (read, write, on, off) => async ({ state }, { run, rt }) => {
   const was = (await read(run)) === true, want = state === "toggle" || !state ? !was : state === "on";
-  await write(run, want, rt);
+  if (was !== want) await write(run, want, rt);
   for (let i = 0; i < 10 && (await read(run)) !== want; i++) await wait(80);
   return (await read(run)) === want ? ok(want ? on : off) : { text: "error: the setting did not change" };
 };
 const pref = (domain, key) => async (run) => /^(?:1|true|yes)$/i.test(await run("/usr/bin/defaults", ["read", domain, key]).catch(() => "0"));
-const dock = setting(async (run) => (await events("return autohide of dock preferences", run)) === "true", (run, v) => events(`set autohide of dock preferences to ${v}`, run), "The Dock hides by itself.", "The Dock stays on the screen.");
+const dockHides = pref("com.apple.dock", "autohide");
+const dock = setting(dockHides, (_run, _v, rt) => systemKey(2, ["cmd", "alt"], rt), "The Dock hides by itself.", "The Dock stays on the screen."); // its own shortcut
 const stageManager = setting(pref("com.apple.WindowManager", "GloballyEnabled"), (run, v) => run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "GloballyEnabled", "-bool", String(v)]), "Stage Manager is on.", "Stage Manager is off.");
 const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v, rt) => {
   if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, ["cmd", "shift"], rt);
@@ -190,10 +197,10 @@ const font = async ({ name }, { run }) => {
 };
 const emoji = async (_a, { rt }) => { await systemKey(49, ["ctrl", "cmd"], rt); return ok("The emoji picker is open."); };
 
-const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, next_window: nextWindow, views, desktop, dock, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, windows, next_window: nextWindow, views, desktop, dock, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
-export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard: no more args, they answer. hide {app} or {others: true}; force_quit {app};
+export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
 arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; next_window {app?}; views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;

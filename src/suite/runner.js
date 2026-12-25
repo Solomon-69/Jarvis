@@ -16,9 +16,9 @@ const ONCE = /\b(?:send|reply|text|email|call|facetime|delete|bin|trash|rename|n
 const NEEDS = /password|touch id|permission|not allowed|may not control|does not let|sign(?:ed)? in|log(?:ged)? in|grant|settings ›/i;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-export const CHECK = (t, answer) => `Check only: change nothing, press nothing that changes something. A moment ago Jarvis was asked "${t.say}" and answered "${String(answer).slice(0, 300)}". The test passes when: ${t.passes}. ` +
-  "Look at the real thing yourself (the window, the file, the setting; own with topic mac or mac_files answers much without the screen). What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. " +
-  "Reply with done: true and a text that begins with PASS or FAIL, then the reason in at most 15 words.";
+export const CHECK = (t, answer, did = []) => `Check only: change nothing, press nothing that changes something. A moment ago Jarvis was asked "${t.say}" and answered "${String(answer).slice(0, 300)}". The test passes when: ${t.passes}. ` +
+  `Look at the real thing yourself (the window, the file, the setting; own with topic mac, for example do: windows, or mac_files answers much without the screen). ${did.length ? `Its tools read back on the way: ${did.join(" | ").slice(0, 900)}. That is proof for a step that is over (first on, then off), not for how things are now. ` : ""}What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. ` +
+  "Reply with done: true and a text that begins with PASS (you saw it), FAIL (it is not so) or UNSURE (it cannot be seen), then the reason in at most 15 words. Never PASS on a guess.";
 
 export class SuiteRun {
   constructor(runs, ask, instruction) {
@@ -33,9 +33,12 @@ export class SuiteRun {
   /** One request, from the words to its last word: {ok, text, ms, method}. `agent`: past the direct commands and saved routines. */
   async say(words, { agent = false, tried, limit = TEST_MS, thread = "same", rules = true } = {}) {
     const t0 = Date.now(), context = { ...(rules && this.ask.rules && { suite: this.ask.rules }), ...(tried && { tried }) };
+    const did = [];
     let off, child;
     const end = new Promise((ok) => {
-      off = this.runs.subscribe((e) => { if (e.type === "final" && child && e.run_id === child.id) ok(e); }, this.runs.seq);
+      off = this.runs.subscribe((e) => {
+        if (e.type === "tool" && e.note && child && e.run_id === child.id) did.push(String(e.note).split("\n")[0].slice(0, 160));
+        if (e.type === "final" && child && e.run_id === child.id) ok(e); }, this.runs.seq);
       child = agent ? this.runs.delegate(words, { context, thread }) : this.runs.start(words, { context, thread, suite: true });
       if (child.result) ok({ ok: child.result.ok, text: child.result.text });
     });
@@ -47,13 +50,13 @@ export class SuiteRun {
     const now = this.runs.runs.get(child.id) ?? child, ms = Date.now() - t0;
     if (!e) { now.stop?.(); return { ok: false, text: `not finished after ${limit / 1000} seconds`, ms, method: "Claude" }; }
     const method = now.instant ? "direct" : now.replayed ? "saved routine" : now.stats ? `Claude, ${now.stats.tool_calls} step${now.stats.tool_calls === 1 ? "" : "s"}` : "direct";
-    return { ok: !!e.ok, text: String(e.text ?? ""), ms, method };
+    return { ok: !!e.ok, text: String(e.text ?? ""), ms, method, did };
   }
 
-  async check(t, answer) {
-    const r = await this.say(CHECK(t, answer), { agent: true, limit: CHECK_MS, rules: false });
-    const pass = /^\W*PASS\b/i.test(r.text);
-    return { pass, note: r.text.replace(/^\W*(?:PASS|FAIL)\W*/i, "").slice(0, 200) || (pass ? "" : "the check gave no answer") };
+  async check(t, answer, did) {
+    const r = await this.say(CHECK(t, answer, did), { agent: true, limit: CHECK_MS, rules: false });
+    const pass = /^\W*PASS\b/i.test(r.text), unsure = /^\W*UNSURE\b/i.test(r.text);
+    return { pass, unsure, note: r.text.replace(/^\W*(?:PASS|FAIL|UNSURE)\W*/i, unsure ? "not proven: " : "").slice(0, 200) || (pass ? "" : "the check gave no answer") };
   }
 
   async one(t, { round = 0 } = {}) {
@@ -64,9 +67,9 @@ export class SuiteRun {
     for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
       r = await this.say(t.say, i ? { agent: true, tried } : { thread: "same" });
       if (this.halted) return null;
-      c = r.ok || !/^not finished/.test(r.text) ? await this.check(t, r.text) : { pass: false, note: r.text };
+      c = r.ok || !/^not finished/.test(r.text) ? await this.check(t, r.text, r.did) : { pass: false, note: r.text };
       if (NEEDS.test(`${r.text} ${c.pass ? "" : c.note}`)) { this.needs.push(`${t.id} ${t.test}: ${(c.pass ? r.text : c.note || r.text).slice(0, 180)}`); if (!c.pass) break; }
-      if (c.pass) break;
+      if (c.pass || c.unsure) break; // doing it again would show no more
       tried = `${r.text.slice(0, 120)} (${c.note.slice(0, 120)})`;
     }
     return r ? { ...t, pass: c.pass, ms: r.ms, method: r.method, note: c.note, round } : null;
