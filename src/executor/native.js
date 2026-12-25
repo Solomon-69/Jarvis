@@ -12,7 +12,7 @@ import { scaleDown } from "./native/scale.js";
 import { Quits, notRunning } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
 import { noteHelper, launchHint } from "./native/launch-status.js";
-import { createHash } from "node:crypto";
+import { existsSync } from "node:fs"; import { join } from "node:path"; import { createHash } from "node:crypto";
 import { platform } from "../platform/index.js";
 import { hands } from "../hands.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
@@ -21,6 +21,9 @@ const READS = new Set(["ax", "frame", "hash", "window", "element"]);
 const ACTIONS = new Set(["click", "type", "key", "drag", "scroll", "menu"]);
 const NO_LAUNCH = new Set(["pid", "reset", "quit"]);
 const PID_TTL_MS = 10000;
+
+// Where the time of a click goes: a file named time-ops in the state folder writes each step of the helper to the log.
+const TIMED = existsSync(join(platform.stateDir(), "time-ops"));
 
 export class NativeExecutor {
   constructor({ socket = DEFAULT_SOCKET, nativeApp, timeoutMs = 30000, launchWaitMs = 15000 } = {}, log = () => {}, deps = {}) {
@@ -69,7 +72,8 @@ export class NativeExecutor {
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
     try {
-      const r = await this.client.call(op, args, { timeoutMs });
+      const t0 = Date.now(), r = await this.client.call(op, args, { timeoutMs });
+      if (TIMED) this.log(`op ${op} ${Date.now() - t0} ms, begun ${t0 % 1e6}`);
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
     } catch (e) {

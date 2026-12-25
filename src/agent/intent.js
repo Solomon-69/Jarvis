@@ -94,6 +94,8 @@ export function plainRequestElsewhere(text) {
 const QUESTION = /^\W*(?:(?:and|so|ok(?:ay)?|et|y)[\s,]+)?(?:open|close|what(?:'s|’s)?|who(?:'s|’s)?|when|where(?:'s|’s)?|which|how|why|quel(?:le)?s?|qui|quand|combien|comment|pourquoi|qu'est-ce|que|qué|quién|cuándo|cuánto|cómo|dónde)\s+(?!.*\b(?:he|she|we|they|him|her|did you)\b)\S+/i;
 const SHORT_REPLY = /^\W*(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|do it|go on|go ahead|both|all of them|(?:the )?(?:first|second|third|last|other)(?: one)?|oui|non|d'accord|vas-y|si|vale)\b/i;
 const CORRECTS = /^\W*(?:no\b|not (?:that|the|this)\b|actually\b|wait\b|instead\b|i meant?\b|sorry\b|also\b|and (?:then|also)\b|undo\b|again\b|never ?mind\b|non\b|plutot\b|en fait\b)/i;
+/** Words that put right what was just asked ("no, the other one"). */
+export const corrects = (text) => CORRECTS.test(String(text ?? ""));
 
 /**
  * A take after the first one of a conversation, with no model to judge it: the microphone also hears talk that is meant for somebody

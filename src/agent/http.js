@@ -94,7 +94,7 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/steer") {
       await assertCanRun(runs, runs.runs.get(body.run_id)?.provider);
       const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
-      const run = await runs.steer(body.run_id, body.text, context);
+      const run = await runs.said(body.run_id, body.text, context);
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {

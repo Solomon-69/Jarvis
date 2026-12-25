@@ -119,7 +119,7 @@ export class HiddenClaude extends HiddenAgent {
     if (!this.open) clearTimeout(this.silence);
     const u = e.usage ?? {};
     this.used = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-    this.log(`claude turn ${e.is_error ? "failed" : "done"} ${e.duration_ms ?? "?"}ms, ${e.num_turns ?? "?"} steps, ${this.used} tokens read`);
+    this.log(`claude turn ${e.is_error ? "failed" : "done"} ${e.duration_ms ?? "?"}ms, ${e.num_turns ?? "?"} steps, ${this.used} tokens read (${u.cache_read_input_tokens ?? 0} kept, ${u.cache_creation_input_tokens ?? 0} new, ${u.output_tokens ?? 0} written), $${Number(e.total_cost_usd ?? 0).toFixed(4)} so far`);
     if (e.is_error && /not logged in|\/login|authenticat/i.test(String(e.result ?? ""))) return this.signedOut(child);
     if (this.child === child && !this.open && !e.is_error) this.plainEnd(child, String(e.result ?? "").trim()).then(() => this.afresh(child, e), () => {});
     else this.afresh(child, e);

@@ -52,13 +52,14 @@ struct AgentClient {
     }
 
     /// Joins a running run's inbox, or continues a finished one as a new run on the same thread.
+    /// Something else than the running task waits for it to end, and the answer with it (src/agent/next.js).
     /// Returns the run that now carries the text, or nil when the service does not know the run.
     @discardableResult
     func steer(_ runID: String?, _ text: String, context: [String: Any]? = nil) async -> String? {
         var body: [String: Any] = ["text": text]
         if let runID { body["run_id"] = runID }
         if let context { body["context"] = context }
-        guard let (status, json) = try? await post("agent/steer", body), (200..<300).contains(status) else { return nil }
+        guard let (status, json) = try? await post("agent/steer", body, timeout: 3600), (200..<300).contains(status) else { return nil }
         return json["run_id"] as? String
     }
 

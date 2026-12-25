@@ -42,6 +42,7 @@ final class PopupWatcher: @unchecked Sendable {
             guard let layers = shown[app.processIdentifier], let id = Self.name(app) else { continue }
             if Self.passwords.contains(id) { out.append(["app": id, "password": true, "kind": "password", "signer": signer(app)]); continue }
             guard let kind = kind(app, id, layers, work), banners || kind != "banner" else { continue }
+            lock.withLock { seen[app.processIdentifier] = kind }
             for p in popups(app, id, kind) { out.append(describe(p, app)) }
         }
         return out
@@ -173,6 +174,9 @@ final class PopupWatcher: @unchecked Sendable {
 
     static func sort(_ bundle: String) -> String { bundle == banners ? "banner" : hosts.contains(bundle) ? "system" : "app" }
 
+    /// The kind each program was last listed as.
+    private var seen: [pid_t: String] = [:]
+
     // MARK: Pressing
 
     /// Presses `button` (its whole name) in the popup that was read as `id`. The box is read anew first: another process, other words or
@@ -180,8 +184,9 @@ final class PopupWatcher: @unchecked Sendable {
     func press(id: String, button: String) -> [String: Any] {
         guard let pid = pid_t(id.split(separator: "-").first ?? ""), let app = NSRunningApplication(processIdentifier: pid), let bundle = Self.name(app) else { return ["result": "gone"] }
         guard !Self.passwords.contains(bundle), !Self.furniture.contains(bundle) else { return ["result": "refused"] }
-        lock.withLock { _ = dirty.insert(pid) }
-        guard let p = popups(app, bundle, Self.sort(bundle)).first(where: { $0.id == id }) else { return ["result": "changed"] }
+        // The same kind it was listed as: the kind decides which of its windows count as a box.
+        let kind = lock.withLock { () -> String in dirty.insert(pid); return seen[pid] ?? Self.sort(bundle) }
+        guard let p = popups(app, bundle, kind).first(where: { $0.id == id }) else { return ["result": "changed"] }
         let fits = p.buttons.filter { $0.title == button }
         guard fits.count == 1, let b = fits.first else { return ["result": fits.isEmpty ? "changed" : "unclear"] }
         guard bundle == Self.banners || Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
@@ -190,7 +195,7 @@ final class PopupWatcher: @unchecked Sendable {
         for _ in 0..<16 {
             usleep(60_000)
             lock.withLock { _ = dirty.insert(pid) }
-            if !popups(app, bundle, Self.sort(bundle)).contains(where: { $0.id == id }) { return ["result": "closed"] }
+            if !popups(app, bundle, kind).contains(where: { $0.id == id }) { return ["result": "closed"] }
         }
         return ["result": said == .success ? "open" : "failed"]
     }

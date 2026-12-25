@@ -22,6 +22,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
+import { apart, going } from "./next.js";
 import { besideRun, pointed, readsAsRequest, startInstant } from "./instant.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
@@ -58,6 +59,7 @@ export class RunManager {
     this.memory = new AgentMemory(rt.cfg.logDir);
     this.threads = new Threads(this.memory);
     this.channel = new Channel(rt, this);
+    this.line = []; // requests said during a task that ask for something else (next.js), done one after the other
     this.heldTake = new HeldTake(); // a voice take left out, which the next one may continue (intent.js)
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
@@ -309,8 +311,24 @@ export class RunManager {
     return run;
   }
 
+  // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
+  // Resolves with the run that carries the words; null when "stop" came first.
+  said(id, text, context) {
+    const busy = going(this.active) ? this.active : null;
+    if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
+    this.talkedAt = Date.now();
+    this.rt.log?.(`agent next in line (${this.line.length + 1})`);
+    const next = { stopped: false };
+    const before = this.line.at(-1)?.over ?? busy.closed.catch(() => {});
+    const begun = before.then(() => (next.stopped ? null : this.start(text, { context, thread: "same", speak: busy.speak, after: delay(ADOPT_MS) })));
+    next.over = begun.then((run) => run?.closed).catch(() => {}).then(() => { this.line = this.line.filter((x) => x !== next); });
+    this.line.push(next);
+    return begun;
+  }
+
   stop(id) {
     const run = this.find(id);
+    if (!id || run === this.active) for (const n of this.line) n.stopped = true; // "stop" means what waits as well
     if (run && !run.result) run.stop();
     return run;
   }
