@@ -21,6 +21,13 @@ enum PageKeys {
         if AXUIElementSetAttributeValue(page, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { usleep(200_000) } // the page takes the first press only once it has the keyboard
     }
 
+    /// The page in the window of a browser: its address, name and whether it has loaded. nil when there is none to read yet.
+    static func page(pid: pid_t) -> [String: Any]? {
+        guard let win = AXHelpers.mainWindowElement(pid: pid), let page = AXSettle.webArea(win, depth: 0) else { return nil }
+        let url = (AXHelpers.attr(page, "AXURL") as? URL)?.absoluteString ?? ""
+        return ["url": url, "title": AXHelpers.str(win, kAXTitleAttribute), "loaded": AXHelpers.bool(page, "AXLoaded") ?? true]
+    }
+
     private static func element(_ el: AXUIElement, _ name: String) -> AXUIElement? {
         guard let v = AXHelpers.attr(el, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement)

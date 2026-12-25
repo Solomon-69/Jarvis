@@ -215,8 +215,8 @@ export class DelegateRun {
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) })))
-          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) }));
+        : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.stepped(s, cursor) })))
+          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s) }));
       // A cookie question over the page is answered here, so no step of the agent is spent on it (src/popups/).
       if ((name === "observe" || name === "act") && args.app && !signal.aborted && await clearInResult(this.rt, String(args.app), result.content?.map((c) => c.text ?? "").join("\n"))) {
         result = name === "observe" ? await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal }))
@@ -332,11 +332,11 @@ export class DelegateRun {
 
   // Step event in global screen points, with the attached channel agent's name; a plan of
   // act_together adds its cursor name, so each plan has its own cursor on screen.
+  stepped(step, cursor) { this.onStep(step, cursor).catch(() => {}); } // told alongside: no step waits for being shown
   async onStep(step, cursor) {
     this.stages.step();
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     const raw = this.hub.label();
     this.emit({ ...ev, agent: cursor ? `${agentName(raw)} · ${cursor}` : agentName(raw), agent_id: `channel:${raw}${cursor ? `#${cursor}` : ""}` });
-    if (!cursor) await stageOf(this).travel(ev);
   }
 }

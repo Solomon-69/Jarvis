@@ -1,7 +1,7 @@
 // Opening a web address or search in a browser (src/agent/weblink.js) and the open_app tool's plan.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeEmptyTab, webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, winTitles, movedTitles, isBrowser } from "../src/agent/weblink.js";
+import { closeEmptyTab, webTarget, searchUrl, landedTitle, awaitLoaded, awaitPage, openWeb, winImage, winTitles, movedTitles, isBrowser } from "../src/agent/weblink.js";
 import { toPlan } from "../src/agent/tools.js";
 
 test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
@@ -101,4 +101,16 @@ test("an empty Safari tab in front is closed before a page is opened, a page nev
   assert.deepEqual(await at("Start Page"), ["cmd+w"]);
   for (const t of ["Ada Lovelace - Wikipedia", "", "Untitled", "Untitled form - Google Forms"]) assert.deepEqual(await at(t), [], t);
   assert.deepEqual(await at("Start Page", "Notes"), []);
+});
+
+test("a page counts as open once the browser has it: the new address with a name, loaded or in use", async () => {
+  let t = 0;
+  const run = (seq, was, target) => { t = 0; let i = 0; return awaitLoaded("Safari", was, target, { page: async () => seq[Math.min(i++, seq.length - 1)], timeoutMs: 3000, now: () => t, sleep: async (ms) => { t += ms; } }); };
+  const target = { url: "https://github.com/x/releases/latest" }, old = { url: "https://a.com/", title: "A", loaded: true }, page = { url: "https://github.com/x/releases/tag/1", title: "Release 1" };
+  assert.deepEqual(await run([old, {}, { ...page, title: "", loaded: false }, { ...page, loaded: true }], old.url, target), { title: "Release 1" });
+  assert.ok(t <= 200);
+  assert.deepEqual(await run([{ ...page, loaded: false }], old.url, target), { title: "Release 1" });
+  assert.ok(t > 600 && t < 800);
+  assert.equal(await run([old], old.url, target), null);
+  assert.deepEqual(await run([{ url: target.url, title: "Same", loaded: true }], target.url, target), { title: "Same" }); // opened again in a new tab
 });

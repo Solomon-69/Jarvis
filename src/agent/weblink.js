@@ -137,6 +137,24 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
   }
 }
 
+// The page as the browser itself has it (the helper's page op: address, name, loaded), asked for every 50 ms: far cheaper than reading the
+// window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read.
+export async function awaitLoaded(app, was, target, { page, timeoutMs = 9000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const t0 = now(), same = (u) => u.replace(/\/$/, "") === target.url.replace(/\/$/, "");
+  let since = null;
+  while (now() - t0 < timeoutMs) {
+    const p = await page(app).catch(() => null), url = p?.url ?? "";
+    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700));
+    if (!fresh || !p.title) since = null;
+    else {
+      since ??= now();
+      if (p.loaded || now() - since > 600) return { title: p.title }; // a page whose advertisements still load can be used already
+    }
+    await sleep(50);
+  }
+  return null;
+}
+
 // Not "Untitled": a page without a title is called that too, and may hold something.
 const EMPTY = /^(?:start page|page de départ|new tab|nouvel onglet|起始页|起始頁)$/i;
 
@@ -155,11 +173,13 @@ export async function closeEmptyTab(app, x, os = platform.name) {
 export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
   const bg = await background(app, target.url).catch(() => null);
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
+  const quick = os === "darwin" && typeof x?.page === "function" ? (a) => x.page(a) : null;
   await closeEmptyTab(app, x, os);
+  const was = quick ? (await quick(app).catch(() => null))?.url ?? "" : "";
   const before = await titles(app, os);
   await open(os === "win32" ? winImage(app) : app, { url: target.url });
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);
-  const page = await awaitPage(app, before, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
+  const page = (quick && await awaitLoaded(app, was, target, { page: quick, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
   const what = target.query ? `the search for "${target.query}"` : target.url;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";

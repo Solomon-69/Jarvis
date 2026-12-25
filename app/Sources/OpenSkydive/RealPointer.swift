@@ -8,6 +8,8 @@ import AppKit
 final class RealPointer: NSObject {
     /// Seconds since the last movement of the mouse or trackpad before the pointer may move by itself.
     static let quiet: TimeInterval = 0.7
+    /// No arrow any more: the work itself is what the person sees, and it waits for nothing (Solomon 2026-12-25). `defaults write … showPointer -bool YES` brings it back.
+    static let wanted = UserDefaults.standard.bool(forKey: "showPointer")
     /// How long the pointer takes over `d` points; stage.js waits as long.
     static func travel(_ d: CGFloat) -> TimeInterval { 0.16 + min(0.26, Double(d) * 0.00032) }
     /// How long the pointer stays blue after a step when no task of the bar is running (an outside agent's step).
@@ -25,7 +27,7 @@ final class RealPointer: NSObject {
     /// `point` in top-left global screen points, as the service reports it.
     /// `click`: the step presses there, which the pointer shows as it arrives.
     func glide(to point: CGPoint, speed: Double = 1, click: Bool = false) {
-        guard !QuietHarness.on, !theirs(within: Self.quiet), NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
+        guard Self.wanted, !QuietHarness.on, !theirs(within: Self.quiet), NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
         stop()
         stepped = CACurrentMediaTime()
         acted = true

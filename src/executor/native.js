@@ -225,6 +225,7 @@ export class NativeExecutor {
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }) }, 2000)).popups ?? []; } catch { return []; } }
+  async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
   async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).ok === true; } catch { return false; } }
   /** Presses one button of a pop-up as popups() read it: {result: "closed" | "open" | "changed" | "covered" | ...} (native PopupWatcher). */
   popupPress(_app, popup, button) { return this.op("popup_press", { app: popup.app, popup: popup.id, button, ...(/terminal|iterm/i.test(popup.app) && { sheet: "terminal" }) }, 5000); }

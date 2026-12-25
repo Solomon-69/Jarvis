@@ -42,9 +42,6 @@ export function showsAt(name, args = {}, out = {}) {
 const quiet = (cmd, args, run) => new Promise((ok) => run(cmd, args, { timeout: 8000 }, (e) => ok(!e)));
 const NOTE = "function run([id]) { const n = Application('Notes'); n.notes.byId(id).show(); n.activate(); }";
 
-/** How long the pointer takes over `d` points: quick for a hop, never slow (RealPointer.travel). */
-export const travelMs = (d) => (d < 3 ? 0 : Math.round(160 + Math.min(260, d * 0.32)));
-
 export class Stage {
   constructor(rt, { on = worksInFront(rt), run = execFile, raise, hands = theHands } = {}) {
     Object.assign(this, { rt, on, run, hands, app: null, last: Promise.resolve() });
@@ -59,19 +56,6 @@ export class Stage {
     // The person is busy, or went to an app of their own a moment ago: the work goes on behind it.
     if (this.hands.apart) return false;
     return this.raise(name);
-  }
-
-  /**
-   * The pointer is on its way to a target the user watches: the action waits until it is there, so a click is seen where it
-   * lands. The app (RealPointer.swift) takes the same time for the same distance.
-   */
-  async travel(ev, wait = (ms) => new Promise((ok) => setTimeout(ok, ms))) {
-    if (!this.on || !ev?.point || !/click/.test(ev.action ?? "")) return 0; // typing and filling need no journey
-    const [x, y] = ev.point, d = this.at ? Math.hypot(x - this.at[0], y - this.at[1]) : 700;
-    this.at = [x, y];
-    const ms = travelMs(d);
-    if (ms) await wait(ms);
-    return ms;
   }
 
   /** How a web page opens (weblink.js openWeb): in the browser in front, or as before without the stage. */

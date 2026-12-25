@@ -324,7 +324,7 @@ export class AgentRun {
   }
 
   async plan(plan, signal, slot = 0, skipState = null) {
-    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) });
+    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => { this.onStep(s, slot).catch(() => {}); }, ...(skipState && { skipState }) });
     const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
     const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
@@ -334,6 +334,5 @@ export class AgentRun {
   async onStep(step, slot = 0) {
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     this.emit({ ...ev, agent: slot ? `${this.agent} ${slot + 1}` : this.agent, agent_id: `planner:${this.agent}${slot ? `#${slot + 1}` : ""}` });
-    if (!slot) await stageOf(this).travel(ev);
   }
 }

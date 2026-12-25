@@ -54,6 +54,8 @@ final class PopupWatcher: @unchecked Sendable {
         if Self.hosts.contains(id) { return "system" }
         if Self.furniture.contains(id) { return nil }
         if app.processIdentifier == work { return "app" }
+        // Many small programs of macOS exist only to ask one thing (a disk in use: UnmountAssistantAgent). Their dialogs float over all windows.
+        if id.hasPrefix("com.apple."), app.bundleURL?.path.hasPrefix("/System/") == true, layers.contains(where: { (1...19).contains($0) }) { return "system" }
         // An alert that floats above everything (any window level over the normal one) of an app that has no Dock icon or is not in front.
         return app.activationPolicy != .prohibited && layers.contains { $0 > 0 } ? "floating" : nil
     }

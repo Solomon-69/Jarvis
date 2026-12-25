@@ -10,7 +10,7 @@ import { HiddenCodex, codexArgs, codexBin, threadParams } from "../src/channel/c
 import { HiddenGemini } from "../src/channel/gemini-hidden.js";
 import { HiddenAgents } from "../src/channel/hidden.js";
 import { saveAgentSettings } from "../src/agent/settings.js";
-import { travelMs, Stage } from "../src/agent/stage.js";
+import { Stage } from "../src/agent/stage.js";
 
 const tick = (ms = 15) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -137,17 +137,3 @@ test("one agent at a time: picking one stops the other", async () => {
   all.stop();
 });
 
-test("an action waits for the pointer the user watches, no longer than the pointer takes", async () => {
-  assert.equal(travelMs(1), 0);
-  assert.equal(travelMs(100), 192);
-  assert.equal(travelMs(5000), 420);
-  const waits = [], wait = async (ms) => { waits.push(ms); };
-  const on = new Stage({}, { on: true, raise: async () => true }), off = new Stage({}, { on: false });
-  await on.travel({ action: "click", point: [100, 100] }, wait);
-  await on.travel({ action: "click", point: [100, 200] }, wait);
-  await on.travel({ action: "click", point: [100, 200] }, wait);
-  await on.travel({ action: "click" }, wait);
-  await on.travel({ action: "type", point: [900, 900] }, wait);
-  await off.travel({ action: "click", point: [5, 5] }, wait);
-  assert.deepEqual(waits, [384, 192]);
-});
