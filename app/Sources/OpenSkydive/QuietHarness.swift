@@ -24,11 +24,12 @@ extension NSWindow {
     @objc func osd_quietMakeKey(_ sender: Any?) { osd_park(); orderBack(nil) }
     @objc func osd_quietKey() {}
 
-    /// Below every ordinary window and past the right edge of the screens.
+    /// Below every ordinary window and past the right edge of the screens, but for one point.
     private func osd_park() {
         level = NSWindow.Level(rawValue: -1)
         ignoresMouseEvents = true
         let right = NSScreen.screens.map(\.frame.maxX).max() ?? 0
-        if frame.minX < right { setFrameOrigin(NSPoint(x: right + 40, y: frame.minY)) }
+        // A one-point sliver stays on the screen: macOS cannot capture a glass panel that is wholly outside it.
+        if frame.minX < right - 1 { setFrameOrigin(NSPoint(x: right - 1, y: frame.minY)) }
     }
 }
