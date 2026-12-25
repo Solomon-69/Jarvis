@@ -1,4 +1,5 @@
 // Exact arithmetic for the planner: a model adds up a column of prices wrongly now and then, this never does.
+import { plainKind, plainlyOther } from "./spend-kinds.js";
 import { evaluate } from "../math.js";
 
 export const MATH_HELP = "Add up amounts found in notes or files: put every one in items, with kind as its own text says (a restaurant is food), also those not asked for; kind beside items is the one asked for, and only those are added. Or: "+
@@ -19,9 +20,11 @@ export function runMath({ expression, items, kind } = {}) {
 // The kinds are named by the model, item by item: a dinner is then seen to be food before it is counted as travel.
 let doubted = "";
 function addUp(items, kind) {
-  const list = items.map((x) => ({ what: String(x?.what ?? ""), kind: String(x?.kind ?? "").trim().toLowerCase(), amount: Number(String(x?.amount ?? "").replace(/[^\d.-]/g, "")) }));
+  let list = items.map((x) => ({ what: String(x?.what ?? ""), kind: String(x?.kind ?? "").trim().toLowerCase(), amount: Number(String(x?.amount ?? "").replace(/[^\d.-]/g, "")) }));
   if (list.some((x) => !Number.isFinite(x.amount))) return { text: "error: every item needs an amount as a number" };
-  const want = String(kind ?? "").trim().toLowerCase(), in_ = list.filter((x) => !want || want === "all" || x.kind === want), out = list.filter((x) => !in_.includes(x));
+  const want = String(kind ?? "").trim().toLowerCase();
+  list = list.map((x) => (x.kind === want && plainlyOther(x.what, want) ? { ...x, kind: plainKind(x.what) } : x));
+  const in_ = list.filter((x) => !want || want === "all" || x.kind === want), out = list.filter((x) => !in_.includes(x));
   if (!in_.length) return { text: `error: no item is of the kind ${want}; the kinds are ${[...new Set(list.map((x) => x.kind))].join(", ")}` };
   // All of one kind, as asked: a hurried model names a dinner "travel" too. It looks at each once more; the same answer again counts.
   const same = JSON.stringify([want, list]);

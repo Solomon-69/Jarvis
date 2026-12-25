@@ -140,6 +140,7 @@ test("POST /agent/early leaves out a partial that echoes spoken feedback", async
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
+    runs.warmedAt = Date.now(); // a cold local model is woken by the first words (runs.wake): not what this looks at
     runs.voice.runOf = () => "r1"; // a live planner of run r1 says this aloud (voiceout.js)
     runs.voice.hear({}, { serverContent: { outputTranscription: { text: "好的，正在打开相册" } } });
     assert.deepEqual(await (await post(base, "/agent/early", { take: "t1", text: "正在打开相册" })).json(), { app: null, echo: true });

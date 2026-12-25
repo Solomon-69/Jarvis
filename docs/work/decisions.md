@@ -20,3 +20,8 @@ Three advisors (Red Team, First Principles, Executor), one round, with the numbe
    Not tested: Solomon's real voice.
 3. **Speaking: Supertonic 3, after one 129 MB download, with the Mac's own voices until then.** 0.27 s for a line. Dissent: Red Team and
    Executor worry about the microphone hearing the app's own voice; the echo filter that was already there covers it, in tests only.
+
+## The app checks what a small brain adds up (25 December 2026)
+Qwen3.5 4B called a dinner "travel" and stood by it when asked again, so a wrong total reached the note. Better wording did not cure it.
+Decision, by the working session and not the council: the app knows plain words (dinner is food, train is travel), leaves the wrong
+kind out and says what it left out. Result: 4 of 4 right, 17 to 34 s.

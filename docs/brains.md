@@ -29,14 +29,18 @@ Claude was not measured: it needs its owner's sign-in. The 35B models were not r
 
 ## In the real app
 
-Spoken-style tasks on real Notes and files (own test data), Qwen3.5 4B, time from the last word to the answer, 0.9 s pause included:
+Spoken-style tasks on real Notes and files (own test data), Qwen3.5 4B, the installed app, time from the last word to the answer with
+the 0.9 s pause included. Last round, 25 December 2026, on battery and warm:
 
 | Task | First run | Now | Right |
 |---|---|---|---|
-| Find the trip notes, table in a new document, say which clash | 44.8 s | 19 to 24 s | every time |
-| Add up only the travel receipts, add the total to a note | 44.7 s | 16 to 24 s | about 3 of 4 |
-| Put the beach photos in a new folder, count the rest | 19.4 s (put it beside the folder) | about 21 s | the last 2 times |
+| Find the trip notes, table in a new document, say which clash | 44.8 s | 19.5 and 31.0 s | 2 of 2 |
+| Add up only the travel receipts, add the total to a note | 44.7 s | 17.4 to 33.6 s | 4 of 4 |
+| Put the beach photos in a new folder, count the rest | 19.4 s (folder in the wrong place) | 19.6 and 31.8 s | 2 of 2 |
 
-What is left is the writing speed of the model on this laptop, 13 to 25 words' parts a second; copying ahead (llama.cpp's ngram modes)
-did not help. Skydive's own everyday tasks take about 10 s (`docs/work/skydive-speed.md`). Not tested: Claude (needs its sign-in),
-a real voice, Calendar and Reminders in the real apps.
+First action after 3 to 12 s. The receipts were right only some of the time until the app itself knew that a dinner is food
+(`native-tools/spend-kinds.js`). A receipt whose name says nothing, such as a restaurant's own name, still depends on the model.
+
+What is left is the writing speed of the model on this laptop, 13 to 25 tokens a second; copying ahead (llama.cpp's ngram-mod) did not
+help. Skydive's own everyday tasks take about 10 s (`docs/work/skydive-speed.md`), so this brain is two to three times slower. Not
+tested: Claude (needs its sign-in), a real voice, Calendar and Reminders in the real apps.

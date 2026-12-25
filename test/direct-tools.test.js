@@ -84,7 +84,10 @@ test("only the amounts of the kind asked for are added", () => {
   assert.match(runMath({ items, kind: "travel" }).text, /^ok: 161\.35 for travel .*left out: dinner 31\.2, food$/);
   assert.match(runMath({ items }).text, /^ok: 192\.55 /);
   const all = items.map((x) => ({ ...x, kind: "travel" }));
-  assert.match(runMath({ items: all, kind: "travel" }).text, /^error: not added yet.*dinner/);
-  assert.match(runMath({ items: all, kind: "travel" }).text, /^ok: 192\.55 for travel/);
+  assert.match(runMath({ items: all, kind: "travel" }).text, /^ok: 161\.35 for travel .*left out: dinner 31\.2, food$/, "a dinner is food whatever the model calls it");
+  const vague = [{ what: "Marlowe", kind: "travel", amount: 5 }, { what: "Quill", kind: "travel", amount: 6 }];
+  assert.match(runMath({ items: vague, kind: "travel" }).text, /^error: not added yet.*Marlowe/);
+  assert.match(runMath({ items: vague, kind: "travel" }).text, /^ok: 11 for travel/);
+  assert.match(runMath({ items: [{ what: "hotel", kind: "travel", amount: 80 }, { what: "lunch", kind: "food", amount: 9 }], kind: "travel" }).text, /^ok: 80 /);
   assert.match(runMath({ items, kind: "rent" }).text, /^error: no item/);
 });
