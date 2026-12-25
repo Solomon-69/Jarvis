@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parseList, parseRecipes, suiteAsked } from "../src/suite/list.js";
 import { Results, median, summary } from "../src/suite/report.js";
 import { SuiteRun } from "../src/suite/runner.js";
+import { putInPlace, sceneOf } from "../src/suite/stage.js";
 
 const LIST = `# List\n\n## 4. Menu bar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 4.1 | Volume | Set volume to 30% | Volume reads 30 | Direct |\n| 4.2 | Dark | Switch to dark | It is dark | Direct |\n
 ## 10. Calendar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 10.1 | New event | Add Test tomorrow at 3 | Event on right day | Direct |\n
@@ -75,4 +76,26 @@ test("results go to disk test by test, and a run goes on where it was", () => {
   r.add({ ...T, pass: true, ms: 420, method: "direct", note: "reads 30, as asked" });
   assert.equal(readFileSync(join(dir, "results.csv"), "utf8"), 'id,test,pass or fail,seconds,method,note\n4.1,Volume,pass,0.42,direct,"reads 30, as asked"\n');
   assert.deepEqual([...new Results(dir, { goOn: true }).done], ["4.1"]);
+});
+
+test("what cannot be seen is no pass", async () => {
+  const runs = fakeRuns((w) => (/^Check only/.test(w) ? [true, "UNSURE the camera cannot be seen"] : [true, "Done."]));
+  const r = await new SuiteRun(runs, { dir: tmpdir(), rules: "" }, "x").one(T);
+  assert.equal(r.pass, false); assert.match(r.note, /^not proven: the camera/); assert.equal(runs.said_.length, 2);
+});
+
+test("a phrase about what is in front gets a file of the test run in front of it", async () => {
+  const typing = "7. Typing and clipboard", scene = (cat, say) => sceneOf({ cat, say });
+  for (const say of ["Undo that", "Fix the spelling in this note", "Type: hello", "Replace test with check"]) assert.ok(scene(typing, say), say);
+  assert.equal(scene(typing, "What's on my clipboard?"), null);
+  assert.ok(scene("12. Preview and PDFs", "Rotate this page")); assert.equal(scene("4. Menu bar", "Set volume to 30%"), null);
+  const runs = fakeRuns(() => [true, "Done."]), r = await new SuiteRun(runs, { dir: join(tmpdir(), "no-such-folder"), rules: "" }, "x").one({ ...T, cat: typing, say: "Undo that" });
+  assert.equal(r.pass, null); assert.equal(runs.said_.length, 0, "without its file the test is not run on something else");
+});
+
+test("files a test sorted away come back", () => {
+  const dir = mkdtempSync(join(tmpdir(), "suite-"));
+  mkdirSync(join(dir, "Documents")); writeFileSync(join(dir, "Documents", "list.md"), "x");
+  putInPlace(dir, ["list.md"]);
+  assert.equal(readFileSync(join(dir, "list.md"), "utf8"), "x");
 });

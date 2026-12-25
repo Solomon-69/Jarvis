@@ -1,5 +1,5 @@
 // results.csv (one row for each try) and summary.md of a test run.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const HEAD = ["id", "test", "pass or fail", "seconds", "method", "note"];
@@ -13,8 +13,9 @@ export class Results {
     this.done = new Set();
     if (goOn && existsSync(this.file)) for (const l of readFileSync(this.file, "utf8").split("\n").slice(1)) { const id = /^(\d+\.\d+),/.exec(l)?.[1]; if (id && !/,skipped,/.test(l)) this.done.add(id); }
     else writeFileSync(this.file, `${HEAD.join(",")}\n`);
+    this.text = readFileSync(this.file, "utf8");
   }
-  add(r) { this.rows.push(r); appendFileSync(this.file, `${csvRow(r)}\n`); return r; }
+  add(r) { this.rows.push(r); writeFileSync(this.file, (this.text += `${csvRow(r)}\n`)); return r; } // whole each time: a test may have moved the file
 }
 
 export const median = (list) => { const a = [...list].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };

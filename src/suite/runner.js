@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { helper } from "../agent/native-tools/mac.js";
-import { exec } from "../agent/native-tools/sh.js";
 import { setSubject } from "../agent/subject.js";
 import { readList, recipesIn, suiteAsked } from "./list.js";
 import { Results, median, summary } from "./report.js";
 import { makeFiles } from "./setup.js";
+import { putInPlace, setScene } from "./stage.js";
 
 const TEST_MS = 75_000, CHECK_MS = 45_000, PAINT_MS = 420_000, SLOWEST = 20, ROUNDS = 4, BETTER = 0.95, FULL = 0.95;
 const ONCE = /\b(?:send|reply|text|email|call|facetime|delete|bin|trash|rename|new|add|make|create|eject|force|quit|restart|log ?out|move)\b/i; // twice is not the same
@@ -62,7 +62,7 @@ export class SuiteRun {
   async one(t, { round = 0 } = {}) {
     setSubject({ folder: this.ask.dir });
     if (/^stop$/i.test(t.say)) return this.stopTest(t);
-    await this.prepare(t);
+    try { await setScene(t, this.ask.dir); } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
     let tried = "", r, c;
     for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
       r = await this.say(t.say, i ? { agent: true, tried } : { thread: "same" });
@@ -86,10 +86,6 @@ export class SuiteRun {
     await pause(1200);
     const still = run.stats.tool_calls !== steps || !run.result;
     return { ...t, pass: !still, ms: still ? 1200 : Math.max(1, run.result.ms - (t0 - run.stats.started)), method: "direct", note: still ? "it went on after stop" : "" };
-  }
-
-  async prepare(t) {
-    if (/\beject\b/i.test(t.say)) await exec("/usr/bin/hdiutil", ["attach", "-quiet", "-noverify", join(this.ask.dir, "Jarvis Test disk.dmg")], { timeout: 30_000 }).catch(() => {});
   }
 
   full() {
@@ -118,7 +114,7 @@ export class SuiteRun {
   }
 
   async paint() {
-    for (const p of recipesIn(this.ask)) {
+    for (const p of this.recipes) {
       if (this.halted || this.full()) return;
       this.emit({ type: "status", state: "acting", message: `Painting ${p.title}` });
       const name = `Jarvis Test ${p.title}.png`, file = join(this.ask.dir, name);
@@ -143,6 +139,8 @@ export class SuiteRun {
     this.emit({ type: "status", state: "acting", message: "Making the test files" });
     const made = await makeFiles(this.ask.dir);
     for (const m of made.missing) this.needs.push(`${m.file} could not be made: ${m.why}`);
+    this.recipes = recipesIn(this.ask);
+    const keep = readdirSync(this.ask.dir);
     const tests = readList(this.ask).filter((t) => !this.results.done.has(t.id)), first = tests.filter((t) => !t.last);
     let cat = "";
     for (const [i, t] of first.entries()) {
@@ -150,6 +148,7 @@ export class SuiteRun {
       if (t.cat !== cat) { cat = t.cat; this.runs.threads?.pick?.("new"); }
       this.emit({ type: "status", state: "acting", message: `Test ${i + 1} of ${first.length}: ${t.id} ${t.test}` });
       try { const r = await this.one(t); if (r) this.results.add(r); } catch (e) { this.results.add({ ...t, pass: false, ms: 0, method: "", note: e.message }); }
+      putInPlace(this.ask.dir, keep);
       if (i % 10 === 9) this.report();
     }
     if (!this.ask.ids) { await this.rounds_(this.results.rows.filter((r) => !r.round)); await this.paint(); }

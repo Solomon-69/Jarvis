@@ -18,7 +18,7 @@ test("the same request in other clothes has one key", () => {
 });
 
 test("questions, news, and what sends, buys or deletes are never kept", () => {
-  for (const w of ["what is on my screen", "open the latest invoice", "send it to anna", "delete the old notes", "buy the blue one", "weather in paris", "email me the top headline"]) assert.equal(mayKeep(keyOf(w)), false, w);
+  for (const w of ["show what opens at login", "what is on my screen", "open the latest invoice", "send it to anna", "delete the old notes", "buy the blue one", "weather in paris", "email me the top headline"]) assert.equal(mayKeep(keyOf(w)), false, w);
   for (const w of ["rotate this page", "make a three column table in pages", "new pages document"]) assert.equal(mayKeep(keyOf(w)), true, w);
 });
 
@@ -36,7 +36,7 @@ test("a job that worked is kept, and the words find it again after a restart", (
   r.trail = { calls: [], looked: false, spoiled: "", front: "com.apple.Preview" };
   note(r, "observe", { app: "Preview" }, {}, null);
   note(r, "act", { app: "Preview", steps: [{ press: 1 }], say: "Rotated." }, {}, TREE);
-  assert.ok(keep(r, "Rotated."));
+  assert.equal(keep(r, "Rotated; a pop-up is still waiting for you").answer, "Rotated.");
   reloadRoutines();
   assert.deepEqual(routineFor("please rotate this page", "com.apple.Preview").calls, [["act", { app: "Preview", steps: [{ click: "Rotate" }] }]]);
   assert.equal(routineFor("rotate this page", "com.apple.Safari"), null, "it points at another app now");

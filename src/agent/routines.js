@@ -33,7 +33,7 @@ export const routineCount = () => Object.keys(load()).length;
 export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ")
   .replace(/^\s*(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|will you|now|just)\s+)+/, "").replace(/\s+(?:please|for me|now|thanks|thank you)\s*$/, "").replace(/\s+/g, " ").trim();
 
-const QUESTION = /^(?:what|which|who|whose|when|where|why|how|is|are|do|does|did|was|were|tell|read|summari[sz]e|compare|check|explain|list|quel|quelle|qui|quand|comment|combien|que|cual)\b/;
+const QUESTION = /^(?:what|which|who|whose|when|where|why|how|is|are|do|does|did|was|were|tell|read|summari[sz]e|compare|check|explain|list|quel|quelle|qui|quand|comment|combien|que|cual)\b|\b(?:what|which|who|how (?:many|much|long|big))\b/;
 const CHANGING = /\b(?:today|tonight|tomorrow|yesterday|now|current|currently|latest|newest|last|recent|recently|next|top|trending|weather|forecast|price|prices|news|headline|headlines|unread|new (?:mail|messages?|emails?)|aujourd hui|demain|hier|dernier|derniere)\b/;
 const ONCE = /\b(?:send|reply|post|publish|submit|share|text|message|email|call|facetime|buy|order|pay|purchase|checkout|book|delete|remove|erase|bin|trash|empty|cancel|unsubscribe|envoie|envoyer|supprime|supprimer|achete|payer)\b/;
 const POINTS = /\b(?:this|that|it|these|those|them|here|ce|cette|ceci|cela)\b/;
@@ -81,6 +81,9 @@ export function note(run, name, args, result, before) {
   t.calls.push([name, { ...rest, steps }]);
 }
 
+/** What was done, without what else was seen that day ("…; a pop-up is still waiting"). */
+const firstPart = (s) => { const t = String(s).split(/;\s|\n|(?<=[.!])\s/)[0].trim().slice(0, 200); return /[.!]$/.test(t) ? t : `${t}.`; };
+
 /** After a job that worked: is it one to keep? Returns the row, or null with the reason in the log. */
 export function keep(run, answer, now = Date.now()) {
   const t = run.trail, key = keyOf(run.instruction);
@@ -90,7 +93,7 @@ export function keep(run, answer, now = Date.now()) {
   const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : "");
   if (why) { run.rt?.log?.(`routine not kept: ${why}`); return null; }
   load();
-  all[key] = { calls: t.calls, answer: String(answer).slice(0, 300), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };
+  all[key] = { calls: t.calls, answer: firstPart(answer), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };
   store();
   run.rt?.log?.(`routine kept: ${size} steps`);
   return all[key];
