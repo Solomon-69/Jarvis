@@ -44,14 +44,16 @@ export async function setScene(t, dir) {
 }
 
 // A test that leaves something changed is followed by the words that change it back.
-const BACK = [[/\bfull screen\b/i, "Leave full screen"], [/\bbrightness up\b/i, "Turn brightness down"], [/\bbrightness down\b/i, "Turn brightness up"]];
+const BACK = [[/\bfull screen\b/i, "Leave full screen"]];
 const SOUND = /\bvolume\b|\bmute\b|\bsound\b|\blouder\b|\bquieter\b/i;
 /** What a test may leave changed, noted before it runs: the returned function puts it back. `say` runs a phrase. */
-export async function putBackLater(t, say, script = applescript) {
+export async function putBackLater(t, say, { script = applescript, op = async () => null } = {}) {
+  const light = /\bbrightness\b/i.test(t.say) ? (await op("brightness", { step: 0 }).catch(() => null))?.now ?? null : null;
   const words = BACK.find(([re]) => re.test(t.say))?.[1];
   const was = SOUND.test(t.say) ? /(\d+)\|(true|false)/.exec(await script('set v to get volume settings\nreturn (output volume of v as text) & "|" & (output muted of v as text)', { timeout: 4000 }).catch(() => "")) : null;
   return async () => {
     if (was) await script(`set volume output volume ${was[1]} output muted ${was[2]}`, { timeout: 4000 }).catch(() => {});
+    if (light !== null) { const now = (await op("brightness", { step: 0 })).now; await op("brightness", { step: light - now }); }
     if (words) await say(words);
   };
 }

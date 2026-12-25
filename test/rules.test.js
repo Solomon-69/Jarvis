@@ -1,4 +1,5 @@
 // The fixed rules (src/rules/, docs/rules.md): decided in code before an input is sent, whichever AI asked.
+import { forgetSubject, setSubject } from "../src/agent/subject.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgeKey, judgePress, judgeType, runsCommands } from "../src/rules/judge.js";
@@ -133,4 +134,12 @@ test("other ways to send count as sending", async () => {
 test("a file that would run by itself later is not written", () => {
   for (const f of ["/Users/a/Library/LaunchAgents/z.plist", "/Users/a/.zshenv"]) assert.throws(() => checkWrite(f), /rule: writing/, f);
   checkWrite("/Users/a/Documents/letter.txt");
+});
+
+test("\"add milk to it\" may write in the note Jarvis made just now, and in no other", () => {
+  const at = (starts) => judgeType("milk", { bundle_id: "com.apple.Notes", role: "AXTextArea", starts }, ["add milk to it"], "Notes");
+  forgetSubject(); assert.equal(at("Jarvis Test")?.rule, "note");
+  setSubject({ note: "Jarvis Test" });
+  assert.equal(at("Jarvis Test\n"), null); assert.equal(at("Bank details\nJarvis Test")?.rule, "note"); assert.equal(at("")?.rule, "note");
+  forgetSubject();
 });

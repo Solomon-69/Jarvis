@@ -20,6 +20,7 @@ import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { answerBox } from "./box-words.js";
+import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
@@ -161,6 +162,8 @@ export class DelegateRun {
     clearTimeout(this.idle);
     clearTimeout(this.push);
     const ms = Date.now() - this.stats.started;
+    const made = ok && /^(?:please )?(?:make|create|add|start|write) (?:a |me a )?(?:new )?note (?:called|named|titled) ["“]?(.{2,80}?)["”]?[.!]?$/i.exec(this.instruction.trim());
+    if (made) setSubject({ note: made[1] }); // "add milk to it" comes next
     const t = this.thread;
     if (t && this.runStart !== undefined) {
       t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answer }, { kind: "answer", run: this.id });

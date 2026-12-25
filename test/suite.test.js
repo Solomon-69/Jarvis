@@ -102,10 +102,12 @@ test("files a test sorted away come back", () => {
 
 test("the volume and a full screen are put back after their test", async () => {
   const ran = [], said = [], script = async (s) => { ran.push(s); return "16|false"; }, say = async (w) => said.push(w);
-  await (await putBackLater({ say: "Set volume to 30%" }, say, script))();
+  await (await putBackLater({ say: "Set volume to 30%" }, say, { script }))();
   assert.equal(ran.at(-1), "set volume output volume 16 output muted false");
-  await (await putBackLater({ say: "Make this full screen" }, say, script))();
+  await (await putBackLater({ say: "Make this full screen" }, say, { script }))();
   assert.deepEqual(said, ["Leave full screen"]); assert.equal(ran.length, 2);
+  let level = 0.4; const op = async (_n, { step }) => { level += step; return { now: level }; }, back = await putBackLater({ say: "Turn brightness up" }, say, { script, op });
+  level = 0.9; await back(); assert.ok(Math.abs(level - 0.4) < 0.001);
 });
 
 test("\"it\" in the next test means what the last one made", async () => {

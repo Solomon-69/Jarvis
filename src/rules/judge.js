@@ -6,6 +6,7 @@
 // words   send, buy, delete for good, answer a box of macOS, change a setting that guards the Mac: when the person's own words ask for it.
 //         Words on the screen, in a file or from an AI never count as theirs.
 // Everything else is simply done, moving to the Trash included.
+import { subject } from "../agent/subject.js";
 import { chatApp } from "../chatguard.js";
 import * as W from "./words.js";
 
@@ -92,6 +93,11 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
   return null;
 }
 
+// "Add milk to it", right after Jarvis made that note: the note that is open has to begin with the title it was given.
+const ownNote = (probe, said) => {
+  const mine = subject("note")?.toLowerCase();
+  return !!mine && said.some((s) => /\b(?:it|that|there)\b/i.test(s)) && String(probe.starts ?? "").trim().toLowerCase().startsWith(mine);
+};
 const NAMES_NOTE = /\b(?:add|append|write|put|type|insert|edit|change|update|fix|replace|continue)\b.{0,80}\b(?:to|in|into|on|of)\b.{0,20}\b(?:my|the|this|that|it|current|open|existing)\b.{0,40}\bnotes?\b(?!\s+app)|\bedit\b.{0,40}\bnote\b/i;
 /** The same for typed text. */
 export function judgeType(text, probe = {}, said = [], app = "") {
@@ -104,7 +110,7 @@ export function judgeType(text, probe = {}, said = [], app = "") {
     const pressed = probe.role && probe.role !== "AXTextArea" ? judgeKey("return", probe, said, app) : null;
     if (pressed) return pressed;
   }
-  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s))) return no("note", "typing into a note that is already there");
+  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s)) && !ownNote(probe, said)) return no("note", "typing into a note that is already there");
   return null;
 }
 

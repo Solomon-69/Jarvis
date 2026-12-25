@@ -67,7 +67,7 @@ export class SuiteRun {
     const picture = /\bpaint\b.*\brecipe\b/i.test(t.say) && this.recipes?.find((p) => p.title.toLowerCase().split(/\W+/).some((w) => w.length > 4 && t.say.toLowerCase().includes(w)));
     if (picture) { const r = await this.paintOne(picture); return { ...t, pass: r.ok, ms: r.ms, method: r.method, note: r.ok ? "the picture is in the folder" : r.text.slice(0, 200), round }; }
     try { await setScene(t, this.ask.dir); } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
-    const putBack = await putBackLater(t, (words) => this.say(words, { limit: 15_000 }));
+    const putBack = await putBackLater(t, (words) => this.say(words, { limit: 15_000 }), { op: (name, args) => helper(this.runs.rt)(name, args) });
     let tried = "", r, c;
     for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
       r = await this.say(t.say, i ? { agent: true, tried } : { thread: "same" });
