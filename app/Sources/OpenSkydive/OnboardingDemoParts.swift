@@ -35,7 +35,9 @@ struct DemoWindow<Content: View>: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: frame.width, height: frame.height)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.975)))
+        .background(Color(white: 0.975))
+        // The content too: a sidebar that reaches the edge would leave a square corner.
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.1)))
         .shadow(color: .black.opacity(0.28), radius: 16, y: 8)
         .position(x: frame.midX, y: frame.midY)
