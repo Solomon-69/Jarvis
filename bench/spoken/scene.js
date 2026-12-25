@@ -26,6 +26,8 @@ async function tool(name, args) {
 }
 /** What the front window of an app shows, as text. */
 export const look = (app) => tool("observe", { app });
+/** The table in front in Numbers, which its window does not show as text. */
+export const table = async () => (await import("../../src/agent/native-tools/iwork.js")).runNumbers({ action: "read_table" }).then((r) => r.text);
 /** The name of the page or document in front. */
 export const title = async (app) => /^Window: "(.*)", App:/m.exec(await look(app))?.[1] ?? "";
 /** Where the front window of an app is: {x, width}, from the list macOS keeps of all windows. */

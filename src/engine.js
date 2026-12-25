@@ -5,7 +5,7 @@
 // actions (typing, multi-page scrolls, strokes, draw), inside waits and in-flight vision calls;
 // `onStep({app, action, point, size, label})` fires just before each action runs, with the
 // target in frame pixels when the step has one (the HUD's cursor companion moves there).
-import { countingTowards } from "./counting.js"; import { shiftStep } from "./shift.js";
+import { countingTowards } from "./counting.js"; import { isOnScreen } from "./on-screen.js"; import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
@@ -215,7 +215,7 @@ export class Engine {
       if ("ax_contains" in cond || "ax_absent" in cond) {
         const s = await this.x.ax(app);
         this.lastDumps.set(app, s); counts = isMoving(s); if (s !== seen) { seen = s; since = Date.now(); }
-        if ("ax_contains" in cond ? s.includes(cond.ax_contains) : !s.includes(cond.ax_absent)) return `held after ${polls} poll(s)`;
+        if ("ax_contains" in cond ? isOnScreen(s, cond.ax_contains) : !isOnScreen(s, cond.ax_absent)) return `held after ${polls} poll(s)`;
       } else if (cond.screen_changed) {
         if ((await this.x.hash(app)) !== baseline) return `screen changed after ${polls} poll(s)`;
       } else if ("vision" in cond) {

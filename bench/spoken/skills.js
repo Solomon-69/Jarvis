@@ -2,7 +2,7 @@
 // `say` holds two wordings of the same job. `then` is said while the work is under way. The real result is looked at, never the answer alone.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { closePages, DIR, look, page, put, read, sh, show, title } from "./scene.js";
+import { closePages, DIR, look, page, put, read, sh, show, title, table } from "./scene.js";
 
 const titles = () => title("Safari"); // the page in front
 const left = () => readdirSync(DIR).filter((n) => !n.startsWith("."));
@@ -63,7 +63,7 @@ export const TASKS = {
   sheet: { skill: "a file into a table with sums",
     say: ["Put the costs from my Spoken folder into a Numbers table, dearest first, with a total at the bottom", "Turn the costs file in Spoken into a spreadsheet, sorted from most to least expensive, and add it all up"],
     set: () => put("costs.txt", "Timber 184.20\nNails 12.75\nPaint 96.40\nHinges 23.10\nGlass 240.00\n"),
-    right: async () => { const t = await look("Numbers"); return inOrder(t, ["Glass", "Timber", "Paint", "Hinges", "Nails"]) && /556[.,]45/.test(t); } },
+    right: async () => { const t = await table(); return inOrder(t, ["Glass", "Timber", "Paint", "Hinges", "Nails"]) && /556[.,]45/.test(t); } },
   picture: { skill: "reading a picture",
     say: ["Make a text file called sign in my Spoken folder with the opening hours from the picture in that folder", "There's a photo of a shop sign in Spoken. Write its opening times into a file named sign"],
     set: () => sh("/usr/bin/osascript", ["-l", "JavaScript", "-e", SIGN, join(DIR, "shop.png")]),
