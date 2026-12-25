@@ -110,3 +110,34 @@ extension Router {
         return out
     }
 }
+
+/// `popups`: the macOS questions open now, whichever app caused them: permission prompts and alerts
+/// (UserNotificationCenter), "downloaded from the internet" and other Gatekeeper windows (CoreServicesUIAgent), the
+/// accessibility prompt. Password windows are named only, never read further. Reads only; nothing is launched.
+enum SystemPopups {
+    static let hosts = ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn"]
+    static let passwords = ["com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent"]
+
+    static func list() -> [[String: Any]] {
+        let onScreen = Set(((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).compactMap { $0[kCGWindowOwnerPID as String] as? Int })
+        var out: [[String: Any]] = []
+        for app in NSWorkspace.shared.runningApplications {
+            guard let id = app.bundleIdentifier, onScreen.contains(Int(app.processIdentifier)) else { continue }
+            if passwords.contains(id) { out.append(["app": id, "password": true]); continue }
+            guard hosts.contains(id) else { continue }
+            let windows = AXHelpers.attr(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement] ?? []
+            for w in windows {
+                var texts: [String] = [], buttons: [String] = [], queue = [w], n = 0
+                while !queue.isEmpty, n < 200 {
+                    let e = queue.removeFirst(); n += 1
+                    let role = AXHelpers.str(e, kAXRoleAttribute)
+                    if role == "AXStaticText" { texts.append(AXHelpers.str(e, kAXValueAttribute)) }
+                    if role == "AXButton" { let t = AXHelpers.str(e, kAXTitleAttribute); if !t.isEmpty { buttons.append(t) } }
+                    queue += AXHelpers.children(e)
+                }
+                if !buttons.isEmpty { out.append(["app": id, "text": String(texts.filter { !$0.isEmpty }.joined(separator: " ").prefix(600)), "buttons": buttons]) }
+            }
+        }
+        return out
+    }
+}

@@ -7,6 +7,7 @@
 // so runs and MCP clients share its per-app lanes (lanes.js): the tool calls of one turn on
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
+import { popupNote } from "./native-tools/popup.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { resizeBar, wantsResize } from "./bar.js";
 import { placeBar } from "./barplace.js";
@@ -277,6 +278,8 @@ export class AgentRun {
     } catch (e) {
       out = { text: `error: ${e.message}` };
     }
+    // A macOS question that came up meanwhile (popup.js): the planner hears of it with the result it was waiting for.
+    if (p.plan || p.observe || p.open || p.web) out.text += popupNote(await this.rt.engine?.x?.popups?.().catch(() => []));
     if (out.state) this.latest.set(out.app, out.state);
     const ok = !out.text.startsWith("error") && !out.text.startsWith("failed");
     if (ok && out.app) this.video?.watch(out.app);

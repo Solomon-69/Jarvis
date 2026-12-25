@@ -189,6 +189,8 @@ export class NativeExecutor {
     }
     return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
   }
+  // The macOS questions open now (native SystemPopups): [{app, text, buttons}] or {app, password: true}.
+  async popups() { try { return (await this.op("popups", {}, 2000)).popups ?? []; } catch { return []; } }
   async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 

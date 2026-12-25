@@ -66,6 +66,13 @@ function single(t, find, prev) {
   if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|open skydive)$/i.test(m[1]) && paneId(m[1])) {
     return { rounds: [[call("mac_settings", { page: m[1].toLowerCase() })]], check: done(`System Settings shows ${m[1]}.`), app: "System Settings" };
   }
+  // A macOS pop-up: "press allow", "allow it", "say no to the pop-up".
+  const pop = "(?:\\s+(?:it|that|this))?(?:\\s+(?:on|in|to|for)?\\s*(?:the|that|this)?\\s*(?:pop.?up|dialog|prompt|alert|request|question|message|warning|window))?";
+  if ((m = new RegExp(`^(?:press|click|hit|tap|say|choose|answer)?\\s*["“]?(allow|yes|ok|okay|accept|don['’]?t allow|do not allow|deny|refuse|no|cancel)["”]?${pop}$`, "i").exec(t)) && !/^(?:yes|no|ok|okay|cancel)$/i.test(t)) {
+    const w = m[1].toLowerCase(), button = /^(?:allow|yes|ok|okay|accept)$/.test(w) ? "yes" : "no";
+    return { rounds: [[call("system_popup", { action: "press", button })]], check: last("Done.") };
+  }
+  if ((m = /^(?:open|launch|run|allow)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app)?\s+(?:to open\s+)?anyway$/i.exec(t))) return { rounds: [[call("open_blocked_app", { app: m[1] })]], check: last("Done.") };
   // The web: a search or an address, in the browser named or the usual one.
   if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1])) {
     const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";

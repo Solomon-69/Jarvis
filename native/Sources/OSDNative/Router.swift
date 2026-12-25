@@ -119,6 +119,7 @@ final class Router {
             }
             throw NativeError.invalidArgs("element requires index or want")
         case "probe": return try await probeOp(req)
+        case "popups": return ["popups": SystemPopups.list()]
         case "click":
             let app = try await requireApp(req)
             let button = (req["button"] as? String) ?? "left"

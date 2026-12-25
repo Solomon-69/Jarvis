@@ -13,8 +13,8 @@ export const mergeStepsOn = (settings, env = process.env) => (env.OPENSKYDIVE_ME
 
 const HINTS = { textedit: "textedit save_path with open_with opens the saved file in an app", files: "files rename_all renames a whole folder from a pattern", quicktime: "quicktime find_color jumps to the first frame of a colour" };
 // The merge note for a request offering these tools, or "" when none is a native tool (nothing to merge safely).
-// hand_to_user goes in every request and does no app step, so it alone never brings the note.
-const NOT_STEPS = new Set(["hand_to_user"]);
+// hand_to_user and system_popup go in every request and do no app step, so they alone never bring the note.
+const NOT_STEPS = new Set(["hand_to_user", "system_popup"]);
 export function mergeNote(tools) {
   const names = tools.map((t) => t.function?.name);
   if (!names.some((n) => isNativeTool(n) && !NOT_STEPS.has(n))) return "";

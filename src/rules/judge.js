@@ -40,7 +40,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   const yes = hit(W.ALLOW) ?? (popup ? hit(W.YES) : null);
   if (yes) {
     const anyway = /anyway|quand même|igualmente|de todos modos/i.test(yes);
-    const ok = W.asked(said, W.SAID_ALLOW) || (!anyway && W.ABOUT_APP.test(dialog) && W.asked(said, W.SAID_OPEN));
+    const ok = W.asked(said, W.SAID_ALLOW) || (!anyway && (W.ABOUT_APP.test(dialog) || /download|télécharg|descarg/i.test(dialog)) && W.asked(said, W.SAID_OPEN));
     if (!ok) return no("allow", `pressing “${yes}”`);
   }
   if (id === SETTINGS && W.SECURITY_PAGE.test(window) && !CONTENT.has(role) && words.length && !W.asked(said, W.SAID_SECURITY)) return no("security", `changing ${named} in ${window}`);

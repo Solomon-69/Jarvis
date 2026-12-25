@@ -6,6 +6,7 @@
 // the real mouse, an app brought to the front) runs alone, and also holds the host-wide desk
 // (desk.js) against other processes. Each request ends by dropping that app's bindings, so no
 // capture stream outlives a request.
+import { popupNote } from "./agent/native-tools/popup.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -223,6 +224,8 @@ export class Runtime {
         }
         throw new Error(`unknown tool ${name}`);
       }, { ...lane, label, signal: queued, owner: who });
+      const popup = popupNote(await this.engine.x?.popups?.());
+      if (popup) result.content.push({ type: "text", text: popup.trim() });
       this.log(`${client} ${name} ${args.app} ok=${!result.isError} ${Date.now() - t0}ms owner=${who.slice(0, 20)}`);
       return result;
     } catch (e) {

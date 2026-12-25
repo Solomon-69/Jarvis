@@ -9,6 +9,8 @@ import {
 } from "./iwork.js";
 import { KEYNOTE_HELP, KEYNOTE_PROPERTIES, runKeynote, wantsKeynote } from "./keynote.js";
 import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSettings } from "./macsettings.js";
+import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
+import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
 import { NOTES_HELP, NOTES_PROPERTIES, runNotes, wantsNotes } from "./notes.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
@@ -21,6 +23,8 @@ const fn = (name, description, properties, required) =>
 const SPECS = [
   { name: "system_appearance", os: "both", wants: wantsAppearance, help: APPEARANCE_HELP, props: APPEARANCE_PROPERTIES, req: ["mode"], run: runAppearance },
   { name: "mac_settings", os: "darwin", wants: wantsMacSettings, help: MAC_SETTINGS_HELP, props: MAC_SETTINGS_PROPERTIES, req: [], run: runMacSettings },
+  { name: "system_popup", os: "darwin", wants: wantsPopup, help: POPUP_HELP, props: POPUP_PROPERTIES, req: ["action"], run: runPopup },
+  { name: "open_blocked_app", os: "darwin", wants: wantsBlockedApp, help: BLOCKED_HELP, props: BLOCKED_PROPERTIES, req: ["app"], run: runBlockedApp },
   { name: "files", os: "both", wants: wantsFiles, help: FILES_HELP, props: FILES_PROPERTIES, req: ["action", "path"], run: runFiles },
   { name: "new_note", os: "darwin", wants: wantsNotes, help: NOTES_HELP, props: NOTES_PROPERTIES, req: ["text"], run: runNotes },
   { name: "reminders", os: "darwin", wants: wantsReminders, help: REMINDERS_HELP, props: REMINDERS_PROPERTIES, req: ["action"], run: runReminders },
