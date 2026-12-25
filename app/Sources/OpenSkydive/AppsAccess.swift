@@ -8,55 +8,80 @@ enum AppsAccess {
     static let ids = ["com.apple.finder", "com.apple.systemevents", "com.apple.Notes", "com.apple.reminders", "com.apple.iCal", "com.apple.mail", "com.apple.MobileSMS", "com.apple.AddressBook",
                       "com.apple.Safari", "com.google.Chrome", "com.apple.Music", "com.apple.Photos", "com.apple.TextEdit", "com.apple.Preview", "com.apple.iWork.Pages", "com.apple.iWork.Numbers",
                       "com.apple.iWork.Keynote", "com.apple.QuickTimePlayerX", "com.apple.systempreferences", "com.spotify.client", "com.microsoft.Word", "com.microsoft.Excel", "com.microsoft.Powerpoint"]
-    private static let key = "appsAccessAsked"
+    private static let askedKey = "appsAccessAsked", refusedKey = "appsAccessRefused"
+    private static let lookLimit: TimeInterval = 3, answerLimit: TimeInterval = 120
+
+    enum Answer: Equatable { case allowed, refused, unasked, notRunning, silent }
 
     static var installed: [String] { ids.filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil } }
+    static var asked: Bool { UserDefaults.standard.bool(forKey: askedKey) }
 
-    /// What macOS says for one running app: allowed, refused, not asked yet, or unknown (nil, it is not running).
-    private static func allowed(_ id: String, ask: Bool) -> Bool? {
-        let target = NSAppleEventDescriptor(bundleIdentifier: id)
-        guard let desc = target.aeDesc else { return nil }
-        switch AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, ask) {
-        case noErr: return true
-        case OSStatus(errAEEventNotPermitted), -1744: return false // -1744: the user has not been asked
-        default: return nil
+    /// Every app was asked about and none was refused. Remembered, never looked up here: this is read every second for the settings page.
+    static var granted: Bool { asked && (UserDefaults.standard.stringArray(forKey: refusedKey) ?? []).isEmpty }
+
+    static func answer(_ status: OSStatus) -> Answer {
+        switch status {
+        case noErr: return .allowed
+        case OSStatus(errAEEventNotPermitted): return .refused
+        case OSStatus(errAEEventWouldRequireUserConsent): return .unasked
+        default: return .notRunning
         }
     }
 
-    /// Every app was asked about, and none that runs now is refused.
-    static var granted: Bool {
-        UserDefaults.standard.bool(forKey: key) && installed.allSatisfy { allowed($0, ask: false) != false }
+    /// What macOS says for one app. The call can wait for ever (Spotify does it when it is not running), so it has a thread of its own and a limit.
+    static func look(_ id: String, ask: Bool, limit: TimeInterval) async -> Answer {
+        await withCheckedContinuation { done in
+            let once = Once(done)
+            Thread.detachNewThread {
+                guard let desc = NSAppleEventDescriptor(bundleIdentifier: id).aeDesc else { return once.give(.notRunning) }
+                once.give(answer(AEDeterminePermissionToAutomateTarget(desc, typeWildCard, typeWildCard, ask)))
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + limit) { once.give(.silent) }
+        }
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done: CheckedContinuation<Answer, Never>?
+        init(_ done: CheckedContinuation<Answer, Never>) { self.done = done }
+        func give(_ a: Answer) { lock.lock(); let d = done; done = nil; lock.unlock(); d?.resume(returning: a) }
     }
 
     @MainActor private static var asking = false
 
-    /// Asks for every app, one after another; macOS shows each question once and remembers the answer.
-    @MainActor static func askAll() {
+    /// Asks for every app, one after another; macOS shows each question once and remembers the answer. Pressed again, it looks once more
+    /// at the refused ones and opens the list in System Settings when some still are.
+    @MainActor static func askAll(settings: @escaping @MainActor () -> Void) {
         guard !asking else { return }
         asking = true
-        Task {
-            for id in installed { await ask(id) }
-            UserDefaults.standard.set(true, forKey: key)
+        let again = asked
+        let todo = again ? UserDefaults.standard.stringArray(forKey: refusedKey) ?? [] : installed
+        Task { @MainActor in
+            var refused: [String] = []
+            for id in todo where await ask(id) == .refused { refused.append(id) }
+            UserDefaults.standard.set(refused, forKey: refusedKey)
+            UserDefaults.standard.set(true, forKey: askedKey)
             asking = false
+            if again, !refused.isEmpty { settings() }
         }
     }
 
-    @MainActor private static func ask(_ id: String) async {
-        let running = !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty
+    @MainActor private static func ask(_ id: String) async -> Answer {
         var opened: NSRunningApplication?
-        if !running, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+        if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
             let quiet = NSWorkspace.OpenConfiguration()
             quiet.activates = false; quiet.hides = true; quiet.addsToRecentItems = false
             opened = try? await NSWorkspace.shared.openApplication(at: url, configuration: quiet)
         }
-        _ = await Task.detached { () -> Bool? in
-            for _ in 0 ..< 20 { // an app just opened answers after a moment
-                if let answer = allowed(id, ask: true) { return answer }
-                try? await Task.sleep(nanoseconds: 250_000_000)
+        defer { opened?.terminate() }
+        for _ in 0 ..< 20 { // an app just opened answers after a moment
+            switch await look(id, ask: false, limit: lookLimit) {
+            case .unasked: return await look(id, ask: true, limit: answerLimit)
+            case .notRunning: try? await Task.sleep(nanoseconds: 250_000_000)
+            case let said: return said
             }
-            return nil
-        }.value
-        opened?.terminate()
+        }
+        return .notRunning
     }
 }
 

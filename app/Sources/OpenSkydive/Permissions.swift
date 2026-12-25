@@ -78,7 +78,7 @@ enum Permission: String, CaseIterable, Identifiable {
         case .files:
             if !FilesAccess.granted { openSettings(); DragHelper.shared.present(for: self) }
         case .apps:
-            UserDefaults.standard.bool(forKey: "appsAccessAsked") ? openSettings() : AppsAccess.askAll()
+            AppsAccess.askAll { openSettings() }
         }
     }
 
