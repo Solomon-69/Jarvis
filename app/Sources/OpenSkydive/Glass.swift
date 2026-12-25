@@ -46,7 +46,6 @@ struct AppIconTile: View {
     }
     private static let light = image("AppTile-light")
     private static let dark = image("AppTile-dark") ?? light
-    /// Captured at first use: DockTile swaps NSApp.applicationIconImage while the bar is open.
     private static let fallback = Bundle.main.bundleIdentifier == nil ? BrandMark.appIcon(size: 128) : NSApp.applicationIconImage!
 
     var body: some View {

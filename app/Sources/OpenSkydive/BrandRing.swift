@@ -60,12 +60,4 @@ extension BrandMark {
         p.closeSubpath()
         return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10)).copy(using: &grow)!
     }()
-
-    static let disc = CGRect(x: -140, y: -140, width: 280, height: 280)
-
-    static func check(width: CGFloat = 37) -> CGPath {
-        let p = CGMutablePath()
-        p.addLines(between: [CGPoint(x: -64, y: 2), CGPoint(x: -16, y: 50), CGPoint(x: 66, y: -46)])
-        return p.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10)
-    }
 }

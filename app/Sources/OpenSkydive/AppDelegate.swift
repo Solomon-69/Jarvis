@@ -28,7 +28,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sigterm.setEventHandler { NSApp.terminate(nil) }
         sigterm.resume()
         if !QuietHarness.on { installStatusItem() }
-        DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.

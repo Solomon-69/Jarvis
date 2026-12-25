@@ -19,21 +19,17 @@ extension BrandMark {
         ctx.restoreGState()
     }
 
-    /// The pointer in `color`, or for `check` a disc in that colour with the check cut out in `on`.
-    static func drawCentre(_ ctx: CGContext, check isCheck: Bool, color: UInt32 = 0xffffff, on: UInt32 = BrandPalette.ink) {
+    static func drawPointer(_ ctx: CGContext, color: UInt32 = 0xffffff) {
+        ctx.addPath(pointer)
         ctx.setFillColor(rgb(color))
-        guard isCheck else { ctx.addPath(pointer); ctx.fillPath(); return }
-        ctx.fillEllipse(in: disc)
-        ctx.addPath(check())
-        ctx.setFillColor(rgb(on))
         ctx.fillPath()
     }
 
     /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the pointer is ink.
     /// No rim, gloss or light of its own: the tile's light is the only one.
-    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false) {
+    static func drawMark(_ ctx: CGContext, light: Bool = false) {
         drawRing(ctx, light: light)
-        drawCentre(ctx, check: isCheck, color: light ? BrandPalette.ink : 0xffffff, on: light ? 0xffffff : BrandPalette.ink)
+        drawPointer(ctx, color: light ? BrandPalette.ink : 0xffffff)
     }
 
     // MARK: The mark by itself
@@ -41,19 +37,17 @@ extension BrandMark {
     /// Which part of the mark a picture for the corner holds.
     enum Part { case all, ring, pointer }
 
-    /// The mark with nothing round it, `d` points across. A soft shadow keeps the white pointer readable on a white window.
+    /// The mark with nothing round it, `d` points across. `.pointer` is the black hole with the pointer on it, `.ring` the ring over it.
     static func companionImage(diameter d: CGFloat, part: Part = .all) -> NSImage {
         image(size: CGSize(width: d, height: d)) { ctx, r in
             enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: d / (2 * R + 40))
-            if part != .pointer { drawRing(ctx) }
+            if part == .ring { drawRing(ctx) }
             guard part != .ring else { return }
-            let k = abs(ctx.ctm.a)
-            for (blur, strength) in [(CGFloat(90), CGFloat(0.55)), (30, 0.75)] { // a wide soft one, then a close one that draws the edge
-                ctx.saveGState()
-                ctx.setShadow(offset: .zero, blur: blur * k, color: rgb(0x03204a, strength))
-                drawCentre(ctx, check: false)
-                ctx.restoreGState()
-            }
+            // The hole is black, as on the icon: nothing of the screen shows through the mark. It reaches a little under the ring.
+            ctx.setFillColor(rgb(0x111213))
+            ctx.fillEllipse(in: CGRect(x: -innerR - 6, y: -innerR - 6, width: 2 * innerR + 12, height: 2 * innerR + 12))
+            if part == .all { drawRing(ctx) }
+            drawPointer(ctx)
         }
     }
 

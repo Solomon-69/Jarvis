@@ -141,7 +141,6 @@ final class HUDController {
     private func collapse() {
         guard panel.isVisible else { badge.sync(running: true); return }
         panel.orderOut(nil)
-        DockTile.show(open: false)
         badge.sync(running: true)
     }
 
@@ -173,7 +172,6 @@ final class HUDController {
         panel.orderFrontRegardless()
         if takeKey { panel.makeKey(); model.focusRequest += 1 }
         if let target { flight.launch(panel, to: target) }
-        DockTile.show(open: true)
         badge.sync()
         output.barChanged()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
@@ -184,7 +182,6 @@ final class HUDController {
     func hide() {
         flight.land(panel) { [panel, weak self] in
             panel.orderOut(nil)
-            DockTile.show(open: false)
             self?.badge.sync()
             self?.output.barChanged()
         }

@@ -1,4 +1,4 @@
-// Brand drawing: the app icon, its open state, the menu bar image and the tiles the app shows of
+// Brand drawing: the app icon, the menu bar image and the tiles the app shows of
 // itself, all from the one mark in BrandPaint.swift. app/build.sh writes them into the bundle with
 // `--render-brand <dir>`; without the files the app draws them itself. Pure Core Graphics, so it works offscreen.
 import AppKit
@@ -27,7 +27,7 @@ enum BrandMark {
 
     /// The icon: a tile on the 824/1024 grid with a soft bevel inside its edge. `tileOnly`: the tile fills the image,
     /// for the app's own surfaces (Settings sidebar, What's New).
-    static func appIcon(size: CGFloat, check: Bool = false, light: Bool = false, tileOnly: Bool = false) -> NSImage {
+    static func appIcon(size: CGFloat, light: Bool = false, tileOnly: Bool = false) -> NSImage {
         image(size: CGSize(width: size, height: size)) { ctx, r in
             let u = r.width / (tileOnly ? 824 : 1024), tileRect = tileOnly ? r : r.insetBy(dx: 100 * u, dy: 100 * u)
             let tile = CGPath(roundedRect: tileRect, cornerWidth: 185 * u, cornerHeight: 185 * u, transform: nil)
@@ -50,7 +50,7 @@ enum BrandMark {
             ctx.strokePath()
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: u * 0.86 * markScale)
-                drawMark(ctx, check: check, light: light)
+                drawMark(ctx, light: light)
             }
             ctx.restoreGState()
             ctx.addPath(tile)
@@ -114,7 +114,6 @@ enum BrandMark {
     static func writeBrand(to dir: URL) throws {
         try writeIconset(to: dir.appendingPathComponent("AppIcon.iconset"))
         for (name, light) in [("light", true), ("dark", false)] {
-            try write(appIcon(size: 1024, check: true, light: light), pixels: 1024, to: dir.appendingPathComponent("AppIconOpen-\(name).png"))
             try write(appIcon(size: 512, light: light, tileOnly: true), pixels: 512, to: dir.appendingPathComponent("AppTile-\(name).png"))
         }
         try write(drawnMenuBarImage(), pixels: 18, to: dir.appendingPathComponent("MenuBarTemplate.png"))
