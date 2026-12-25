@@ -42,6 +42,7 @@ struct TypewriterText: View {
     let text: String
     /// When the reveal started; a new value replays it.
     let start: Date
+    @State private var settled: Date?
     var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     var body: some View {
@@ -50,8 +51,19 @@ struct TypewriterText: View {
             let stamped = pieces.reduce(Text(verbatim: "")) { all, p in
                 all + Text(verbatim: p.text).customAttribute(RevealStamp(at: start.addingTimeInterval(p.delay)))
             }
-            TimelineView(RevealSchedule(until: start.addingTimeInterval(RevealPace.duration(text)))) { ctx in
-                stamped.textRenderer(RevealRenderer(now: ctx.date))
+            let end = start.addingTimeInterval(RevealPace.duration(text))
+            // Once the last piece has settled there is no timeline at all: SwiftUI asks a finished schedule again and again,
+            // which cost 4% of a processor all day, in a window nobody sees (measured 2026-12-25).
+            Group {
+                if settled == end {
+                    stamped.textRenderer(RevealRenderer(now: .distantFuture))
+                } else {
+                    TimelineView(RevealSchedule(until: end)) { ctx in stamped.textRenderer(RevealRenderer(now: ctx.date)) }
+                }
+            }
+            .task(id: end) {
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow) + 0.05))
+                if !Task.isCancelled { settled = end }
             }
         } else {
             Text(verbatim: text)
