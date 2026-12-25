@@ -7,7 +7,7 @@ import { fromDraft, loadSchedule, normalize, split } from "../src/jianying/sched
 import { callsText, rebuildCalls, report } from "../src/jianying/rebuild.js";
 import { jianyingCommand, runRebuild } from "../src/jianying/cli.js";
 import { Engine } from "../src/engine.js";
-import { laneOf } from "../src/tools.js";
+import { laneOf } from "../src/lane-of.js";
 import { FakeJianying } from "./jianying-fake.js";
 
 const seg = (id, start, dur, src = 0) => ({ material_id: id, target_timerange: { start, duration: dur }, source_timerange: { start: src, duration: dur } });

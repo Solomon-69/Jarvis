@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Lanes } from "../src/lanes.js";
-import { Runtime, laneOf } from "../src/tools.js";
+import { Runtime } from "../src/tools.js";
+import { laneOf } from "../src/lane-of.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { ScriptBrain, tc, gate } from "./fake-brain.js";
 

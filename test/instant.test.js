@@ -1,7 +1,8 @@
 // Instant actions (src/agent/instant.js): plain requests run without a model, everything else goes to the brain.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { InstantBrain, instantPlan } from "../src/agent/instant.js";
+import { instantPlan } from "../src/agent/instant.js";
+import { InstantBrain } from "../src/agent/instant-brain.js";
 import { evaluate, spokenSum } from "../src/agent/math.js";
 import { paneId, runMacSettings } from "../src/agent/native-tools/macsettings.js";
 import { runNotes } from "../src/agent/native-tools/notes.js";

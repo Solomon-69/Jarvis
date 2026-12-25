@@ -5,10 +5,7 @@
 import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
-import { ChatBrain } from "./chat.js";
-import { RealtimeBrain } from "./realtime.js";
-import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, plannerConfig, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
+import { agentSettings, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -18,13 +15,12 @@ import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tool
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { agentName } from "../step.js";
-import { HeldTake, classifyIntent, plainRequest, joinTakes } from "./intent.js";
+import { HeldTake } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
-import { apart, going } from "./next.js";
-import { besideRun, pointed, readsAsRequest, startInstant } from "./instant.js";
+import { besideRun, pointed, startInstant } from "./instant.js";
 import { EarlyClauses } from "./early-clauses.js";
 import { startSuite } from "../suite/runner.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
@@ -35,15 +31,13 @@ import { hands } from "../hands.js";
 import { EarlyActions } from "./early.js";
 import { LookAhead } from "./lookahead.js";
 import { preflightFor } from "./preflight.js";
-import { plannerName, isPreset, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
 import { humanFinal } from "./human.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
+import { RunWords } from "./runs-words.js";
 
 const KEEP_EVENTS = 2000;
-// The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
-const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const KEEP_RUNS = 50;
 const MODES = ["continue", "new", "same"];
 
@@ -52,9 +46,10 @@ const WAKE_AFTER_MS = 10 * 60_000;
 /** The last request once more, in full: it runs as if it had been said again. */
 const AGAIN = /^(?:please )?(?:do|run|repeat) (?:that|it|this)(?: once)?(?: again| more)?[.!]?$|^(?:once more|same again|again)[.!]?$/i;
 
-export class RunManager {
+export class RunManager extends RunWords {
   // `brains` (tests): { planner(provider) -> brain, memory() -> brain } in place of real ones.
   constructor(rt, brains = {}) {
+    super();
     this.rt = rt;
     this.brains = brains;
     this.events = [];
@@ -101,65 +96,6 @@ export class RunManager {
     for (const ev of this.events) if (after === undefined || ev.seq > after) fn(ev);
     this.subs.add(fn);
     return () => this.subs.delete(fn);
-  }
-
-  provider(name, settings = {}) {
-    const cfg = this.rt.cfg;
-    const wanted = name ?? this.plannerName(settings);
-    const p = cfg.providers.find((x) => x.name === wanted);
-    if (!p && wanted === NO_BRAIN) throw Object.assign(new Error(NO_BRAIN_TEXT), { code: "no_model" });
-    if (!p) throw new Error(`unknown provider "${wanted}"`);
-    return p;
-  }
-
-  // The planner provider when the run names none (planner-pick.js): live video, a model pinned in the command bar,
-  // a model the user set up, else none (NO_BRAIN).
-  plannerName(settings = {}) { return plannerName(this.rt, settings, this.reach); }
-  // false when the planner is a local model whose server does not answer (none installed): "auto"
-  // then hands the words to the MCP agent, and the observer and intent check go without a model.
-  plannerUsable(settings = {}) {
-    if (this.brains.planner) return true;
-    try { return this.reach.usable(this.provider(undefined, settings)); } catch { return false; }
-  }
-
-  brain(p, settings = {}) {
-    if (this.brains.planner) return this.brains.planner(p);
-    if (p.realtime) {
-      if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
-      const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
-    }
-    return new ChatBrain(plannerConfig(p, settings));
-  }
-
-  // The planner as a plain chat model, for point shots sent to "the model" (src/point/forward.js): null when
-  // the planner is realtime or unreachable.
-  pointBrain(settings = agentSettings(this.rt)) {
-    if (this.brains.point) return this.brains.point();
-    try {
-      const p = this.provider(undefined, settings);
-      if (!p || p.realtime || !this.reach.usable(p)) return null;
-      return new ChatBrain({ ...plannerConfig(p, { reasoning: "off" }), agentMaxTokens: 1024 });
-    } catch { return null; }
-  }
-
-  // May the side jobs that read the user's words (the intent check, the memory observer) use provider `p`? A model on
-  // this computer always may. A model elsewhere only when the user picked that very one and it is what decides the
-  // tasks: with an MCP agent such as Claude deciding, their words go to that agent and to nobody else.
-  mayHear(p, settings = {}) {
-    if (!p || isPreset(p) || isLocal(p)) return !!p;
-    if (settings.decider === "mcp" || this.channel.delegates(settings)) return false;
-    const picked = settings.memoryProvider ?? settings.provider ?? this.rt.cfg.agent?.provider ?? this.rt.cfg.provider?.name;
-    return p.name === picked;
-  }
-
-  // Observer and reflector: agent.memoryProvider, else the planner's provider (not a realtime one).
-  memoryBrain(settings, planner) {
-    if (this.brains.memory) return this.brains.memory();
-    if (!this.plannerUsable(settings)) return null;
-    const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-    if (!p || p.realtime || !this.mayHear(p, settings)) return null;
-    return new ChatBrain({ ...plannerConfig(p, { reasoning: "off" }), agentMaxTokens: 2048 });
   }
 
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
@@ -277,79 +213,6 @@ export class RunManager {
       if (!run.fixedTools) scheduleObservation(t, this.memoryBrain(settings, p), limits, log);
     } catch (e) { log(`agent: observation not started: ${e.message}`); }
     run.release();
-  }
-
-  // Is a voice take meant for the agent (intent.js)? Uses the memory provider, else the planner's,
-  // with reasoning off; the task in progress and the agent's last reply give the take its context.
-  // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
-  async intent(text, options = {}) {
-    const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
-    if (readsAsRequest(this, text)) return { instruction: true, reason: "a request the app runs by itself", by: "instant", ...(options.rewrite && { text: text.trim() }) }; // no model needed to tell
-    let brain = null;
-    if (this.brains.intent) brain = this.brains.intent();
-    else {
-      // The planner reads spoken words well by itself, so a plain request goes to it at once and as it was said.
-      if (plainRequest(text)) return { instruction: true, reason: "plainly a request", by: "words", ...(options.rewrite && { text: joinTakes(this.heldTake.take() ?? "", text) }) };
-      try {
-        const settings = agentSettings(this.rt);
-        const planner = this.provider(undefined, settings);
-        const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-        const cfg = p && !p.realtime && this.mayHear(p, settings) && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
-        // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
-        const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
-        if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
-      } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
-    }
-    const a = this.active;
-    const running = a && !a.result ? (a.said ?? [a.instruction]).join(" / ") : null;
-    const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
-    const t0 = Date.now();
-    const before = this.heldTake.take();
-    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before, sinceLast: Date.now() - (this.talkedAt ?? 0) }, options).then((v) => (early ? { ...v, instruction: true } : v));
-    if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
-    this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
-    return verdict;
-  }
-
-  find(id) { return id ? this.runs.get(id) : this.active; }
-  // Steer the run in progress. A finished run continues: the text starts a new run on its thread.
-  steer(id, text, context) {
-    if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
-    const run = this.find(id);
-    if (!run) return null;
-    this.talkedAt = Date.now();
-    if (run.result) {
-      const same = run.threadId != null && run.threadId === this.threads.current?.id;
-      return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
-    }
-    // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
-    if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
-    if (!run.instant && besideRun(this, text, context)) return run;
-    run.steer(text, this.early.into(text, context));
-    return run;
-  }
-
-  // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
-  // Resolves with the run that carries the words; null when "stop" came first.
-  said(id, text, context) {
-    const busy = going(this.active) ? this.active : null;
-    if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
-    this.talkedAt = Date.now();
-    this.rt.log?.(`agent next in line (${this.line.length + 1})`);
-    const next = { stopped: false };
-    const before = this.line.at(-1)?.over ?? busy.closed.catch(() => {});
-    const begun = before.then(() => (next.stopped ? null : this.start(text, { context, thread: "same", speak: busy.speak, after: delay(ADOPT_MS) })));
-    next.over = begun.then((run) => run?.closed).catch(() => {}).then(() => { this.line = this.line.filter((x) => x !== next); });
-    this.line.push(next);
-    return begun;
-  }
-
-  stop(id) {
-    if (this.suite && !this.suite.result) { this.suite.stop(); return this.suite; }
-    const run = this.find(id);
-    if (!id || run === this.active) for (const n of this.line) n.stopped = true; // "stop" means what waits as well
-    if (run && !run.result) run.stop();
-    return run;
   }
 
   resetMemory() { this.threads.reset(); }

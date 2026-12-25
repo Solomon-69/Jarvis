@@ -48,7 +48,7 @@ test("plain requests reach it, unclear ones do not, and no model is offered it",
 });
 
 test("a rule's no ends the request without asking a model", async () => {
-  const { InstantBrain } = await import("../src/agent/instant.js");
+  const { InstantBrain } = await import("../src/agent/instant-brain.js");
   let asked = 0;
   const b = new InstantBrain({ rounds: [[{ name: "press_named", args: {} }]], check: () => ({ ok: true, text: "Done." }) }, { next: () => { asked++; return null; } });
   await b.turn({ messages: [] });
