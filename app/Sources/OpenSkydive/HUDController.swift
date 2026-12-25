@@ -10,6 +10,7 @@ final class HUDController {
     let companion = CursorCompanion()
     /// The Mac's own pointer, which goes to each step while the blob is on (no agent cursor, no glow).
     let pointer = RealPointer()
+    let work = WorkState()
     /// "Hey Jarvis" while the app rests (HUDController+Wake).
     let wake = WakeWord()
     var wakeSubs = Set<AnyCancellable>()
@@ -41,7 +42,7 @@ final class HUDController {
     static let menuSide: CGFloat = 170
     private var expandSub: AnyCancellable?
     private var boardSub: AnyCancellable?
-    private var handsSub: AnyCancellable?
+    private var workSub: AnyCancellable?
     private var scaleSub: AnyCancellable?
     var lockSub: AnyCancellable?
     /// Top-left corner the app last placed the bar at; a move away from it, outside a flight, is a user drag.
@@ -79,7 +80,7 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
-        blob = Blob(model: model, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
+        blob = Blob(model: model, work: work, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
                     type: { [weak self] in self?.show(listen: false) },
                     openSettings: { [weak self] in self?.onOpenSettings?() })
         badge.blob = blob
@@ -109,17 +110,20 @@ final class HUDController {
         }
         watchPlace()
         watchWakeWord()
-        pointer.busy = { [weak model] in model?.phase == .running || model?.otherRun != nil }
-        // While a task runs (one another agent started too), the person's first touch stops it and letting go lets it go on (Hands).
+        // The blue pointer and the orb's arrow go by the same state. While a task runs (one another agent started too), the person's first
+        // touch stops it and letting go lets it go on (Hands).
+        work.onChange = { [weak self] on in self?.pointer.work(on && settings.blob) }
+        work.onUnderWay = { on in on ? Hands.shared.start() : Hands.shared.stop() }
         Hands.shared.report = { [weak model] on, app in model?.handsChanged(on, app: app) }
-        Hands.shared.onChange.append { [weak self] on in on ? self?.pointer.release() : self?.pointer.handsOff() }
-        handsSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { on in
-            Task { @MainActor in on ? Hands.shared.start() : Hands.shared.stop() }
+        Hands.shared.onChange.append { [weak self] on in self?.work.hands = on }
+        workSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { [weak self] on in
+            self?.work.task = on
         }
-        model.onStep = { [weak self] id, agent, point, label, click in
+        model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             if settings.blob {
-                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed, click: click) }
+                self.work.stepped()
+                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed) }
             } else {
                 self.companion.follow(id: id, agent: agent, point: point, label: label)
             }
@@ -132,12 +136,12 @@ final class HUDController {
                 self.board.step(id: id, agent: agent, line: label)
             }
         }
+        model.onTyping = { [weak self] in self?.pointer.typing() }
         model.openModels = { [weak self] in SettingsView.request(.model); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
-            self?.pointer.finish()
         }
     }
 

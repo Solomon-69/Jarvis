@@ -1,7 +1,7 @@
-// The picture of the Mac's own arrow, in every app at once. macOS keeps the arrow of all apps under two names; giving both another picture
-// changes the pointer everywhere in under a millisecond, with no permission. macOS does not undo it when the app ends, so the person's own
-// arrow is written down before the first change, and put back when the app quits and, after a crash, when it starts.
-// (Mousecape and MaCursor showed these calls of the window server; none of their code is used.)
+// The pictures of the Mac's own pointers, in every app at once. macOS keeps the pointers all apps share under names (arrow, text bar, hand,
+// resizing …); giving them another picture changes the pointer everywhere, with no permission. macOS does not undo it when the app ends, so
+// the person's own are written down when the app starts, a mark is left while others are worn, and they are put back when the app quits and,
+// after a crash, when it starts. (Mousecape and MaCursor showed these calls of the window server; none of their code is used.)
 import AppKit
 
 @MainActor
@@ -10,59 +10,81 @@ enum PointerSkin {
     private typealias Connection = @convention(c) () -> Int32
     private typealias Register = @convention(c) (Int32, UnsafePointer<CChar>, Bool, Bool, CGSize, CGPoint, UInt, CGFloat, CFArray, UnsafeMutablePointer<Int32>) -> Int32
     private typealias Copy = @convention(c) (Int32, UnsafePointer<CChar>, UnsafeMutablePointer<CGSize>, UnsafeMutablePointer<CGPoint>, UnsafeMutablePointer<UInt>, UnsafeMutablePointer<CGFloat>, UnsafeMutablePointer<Unmanaged<CFArray>?>) -> Int32
+    private typealias Shape = @convention(c) (Int32, Int32, UnsafeMutablePointer<Unmanaged<CFArray>?>, UnsafeMutablePointer<CGSize>, UnsafeMutablePointer<CGPoint>, UnsafeMutablePointer<UInt>, UnsafeMutablePointer<CGFloat>) -> Int32
     private typealias Select = @convention(c) (Int32, Int32) -> Int32
 
-    private static let names = ["com.apple.coregraphics.Arrow", "com.apple.coregraphics.ArrowS"]
+    /// The hidden pointer ("Empty") is left alone: an app that hides the pointer still can.
+    private static let names = ["Arrow", "ArrowS", "ArrowCtx", "IBeam", "IBeamS", "IBeamXOR", "Alias", "Copy", "Move", "Wait"].map { "com.apple.coregraphics." + $0 }
+        + (0...60).map { "com.apple.cursor.\($0)" }
     private static func call<T>(_ name: String, _: T.Type) -> T? { dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: T.self) } }
-    private static let register = call("CGSRegisterCursorWithImages", Register.self), copy = call("CGSCopyRegisteredCursorImages", Copy.self), select = call("CoreCursorSet", Select.self)
+    private static let register = call("CGSRegisterCursorWithImages", Register.self), copy = call("CGSCopyRegisteredCursorImages", Copy.self), select = call("CoreCursorSet", Select.self), shape = call("CoreCursorCopyImages", Shape.self)
+    private static let count = call("CGSCurrentCursorSeed", Connection.self)
     private static let me = call("CGSMainConnectionID", Connection.self)?() ?? 0
-    /// The person's own arrow by name, while another picture is in its place.
+    /// The person's own pointers by name, as last written down.
     private static var own: [String: Arrow] = [:]
-    static var on: Bool { !own.isEmpty }
+    private static var worn = false
 
-    /// Every arrow becomes `images` (one per scale). False when macOS does not offer it: then nothing has changed.
-    static func wear(_ images: [CGImage], size: CGSize, hot: CGPoint) -> Bool {
-        guard own.isEmpty else { return true }
-        var mine: [String: Arrow] = [:]
-        for n in names { if let a = read(n) { guard a.size != size else { return false }; mine[n] = a } } // never take our own picture for the person's
-        guard !mine.isEmpty, save(mine) else { return false }
-        own = mine
-        for n in mine.keys { _ = put(n, Arrow(size: size, hot: hot, frames: 1, duration: 0, images: images)) }
-        _ = select?(me, 0)
-        return true
+    /// How often the pointer on the screen has changed; cheap enough for every frame.
+    static var changes: Int32 { count?() ?? 0 }
+
+    /// At the start of the app: puts right what a crash left, and writes the person's own pointers down, so that turning blue takes no time.
+    static func prepare() {
+        if FileManager.default.fileExists(atPath: mark.path) {
+            own = load() ?? [:]
+            worn = !own.isEmpty
+            takeOff()
+        }
+        note()
     }
 
-    /// The person's own arrow again, everywhere.
+    /// Every pointer becomes `images` (one per scale). Nothing changes when macOS does not offer it.
+    static func wear(_ images: [CGImage], size: CGSize, hot: CGPoint) {
+        guard !worn else { return }
+        // Another size in System Settings since the start: write them down again.
+        if let now = read(names[0]), let was = own[names[0]], now.size != was.size || now.hot != was.hot { note() }
+        guard !own.isEmpty, FileManager.default.createFile(atPath: mark.path, contents: nil) else { return }
+        worn = true
+        let blue = Arrow(size: size, hot: hot, frames: 1, duration: 0, images: images)
+        for n in own.keys { put(n, blue) }
+        _ = select?(me, 0)
+    }
+
+    /// The person's own pointers again, everywhere.
     static func takeOff() {
-        guard !own.isEmpty else { return }
-        for (n, a) in own { _ = put(n, a) }
-        own = [:]
+        guard worn else { return }
+        for (n, a) in own { put(n, a) }
+        worn = false
         _ = select?(me, 0)
-        try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: mark)
     }
 
-    /// After a crash: the file is only there while another picture is worn.
-    static func mend() {
-        guard own.isEmpty, let kept = load() else { return }
-        own = kept
-        takeOff()
+    private static func note() {
+        let now = names.reduce(into: [String: Arrow]()) { $0[$1] = read($1) }
+        // Never take our own picture for the person's.
+        guard let arrow = now[names[0]], arrow.size != BluePointer.size, save(now) else { return }
+        own = now
     }
 
     private static func read(_ name: String) -> Arrow? {
         var size = CGSize.zero, hot = CGPoint.zero, frames: UInt = 0, duration: CGFloat = 0, got: Unmanaged<CFArray>?
-        guard let copy, copy(me, name, &size, &hot, &frames, &duration, &got) == 0, let list = got?.takeRetainedValue() as? [CGImage], !list.isEmpty else { return nil }
+        var found = copy.map { $0(me, name, &size, &hot, &frames, &duration, &got) == 0 } ?? false
+        // A shape no app has used yet is not kept under its name; the first app to use it would put the plain one there.
+        if !found, let shape, let n = Int32(name.dropFirst("com.apple.cursor.".count)), name.hasPrefix("com.apple.cursor.") { found = shape(me, n, &got, &size, &hot, &frames, &duration) == 0 }
+        guard found, let list = got?.takeRetainedValue() as? [CGImage], !list.isEmpty else { return nil }
         return Arrow(size: size, hot: hot, frames: frames, duration: duration, images: list)
     }
 
-    private static func put(_ name: String, _ a: Arrow) -> Bool {
+    private static func put(_ name: String, _ a: Arrow) {
         var seed: Int32 = 0
-        return register?(me, name, true, true, a.size, a.hot, a.frames, a.duration, a.images as CFArray, &seed) == 0
+        _ = register?(me, name, true, true, a.size, a.hot, a.frames, a.duration, a.images as CFArray, &seed)
     }
 
     // MARK: On the disk
 
     private struct Kept: Codable { let name: String, w, h, x, y: Double, frames: UInt, duration: Double, pngs: [Data] }
     private static let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/state/jarvis/own-pointer.json")
+    /// There while other pictures are worn.
+    private static let mark = file.deletingLastPathComponent().appendingPathComponent("pointer-worn")
 
     private static func save(_ all: [String: Arrow]) -> Bool {
         let kept = all.map { n, a in

@@ -55,15 +55,33 @@ export async function setScene(t, dir, say = async () => {}) {
 // A test that leaves something changed is followed by the words that change it back.
 const BACK = [[/\bfull screen\b/i, "Leave full screen"]];
 const SOUND = /\bvolume\b|\bmute\b|\bsound\b|\blouder\b|\bquieter\b/i;
+/** Apps whose windows a test may leave open, and the names of the files it shows in them. */
+const CLOSES = new Set(["Finder", "Preview", "QuickTime Player", "TextEdit", "Safari"]), OURS = /\bJarvis Test\b|^test\.txt\b/i;
+const idOf = (w) => `${w.app}|${w.title}|${w.id ?? ""}`;
+const windows = async (op) => { try { return (await op("windows", { app: "Finder" }))?.windows ?? []; } catch { return []; } };
+let left = [];
+/** Closes the windows of test files that earlier tests opened, and nothing else. In Safari only the tab goes. */
+export async function closeLeft({ script = applescript } = {}) {
+  for (const { app, title } of left.splice(0)) {
+    const name = JSON.stringify(title), what = app === "Safari" ? `repeat with w in windows\nclose (every tab of w whose name is ${name})\nend repeat` : `close (every window whose name is ${name})${app === "TextEdit" ? " saving no" : ""}`;
+    await script(`tell application ${JSON.stringify(app)}\n${what}\nend tell`, { timeout: 4000 }).catch(() => {});
+  }
+}
 /** What a test may leave changed, noted before it runs: the returned function puts it back. `say` runs a phrase. */
-export async function putBackLater(t, say, { script = applescript, op = async () => null } = {}) {
+export async function putBackLater(t, say, { script = applescript, op = async () => null, run = (c, a) => exec(c, a, { timeout: 3000 }) } = {}) {
   const light = /\bbrightness\b/i.test(t.say) ? (await op("brightness", { step: 0 }).catch(() => null))?.now ?? null : null;
+  const dock = /\bdock\b/i.test(t.say) ? await run("/usr/bin/defaults", ["read", "com.apple.dock", "autohide"]).catch(() => "0") : null;
+  const before = new Set((await windows(op)).map(idOf));
   const words = BACK.find(([re]) => re.test(t.say))?.[1];
   const was = SOUND.test(t.say) ? /(\d+)\|(true|false)/.exec(await script('set v to get volume settings\nreturn (output volume of v as text) & "|" & (output muted of v as text)', { timeout: 4000 }).catch(() => "")) : null;
   return async () => {
     if (was) await script(`set volume output volume ${was[1]} output muted ${was[2]}`, { timeout: 4000 }).catch(() => {});
     if (light !== null) { const now = (await op("brightness", { step: 0 })).now; await op("brightness", { step: light - now }); }
     if (words) await say(words);
+    if (dock !== null) await script(`tell application "System Events" to set autohide of dock preferences to ${/^\s*(?:1|true)/i.test(dock)}`, { timeout: 4000 }).catch(() => {});
+    // The next test may need what this one left in front, so only what an earlier test left goes now.
+    await closeLeft({ script });
+    left = (await windows(op)).filter((w) => !before.has(idOf(w)) && CLOSES.has(w.app) && OURS.test(w.title));
   };
 }
 

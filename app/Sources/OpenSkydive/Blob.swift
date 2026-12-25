@@ -53,7 +53,7 @@ final class Blob {
     /// How far down the blob reaches: a result card shows under it (OutputFloat).
     static let reach: CGFloat = inset + dot
 
-    init(model: HUDModel, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void,
+    init(model: HUDModel, work: WorkState, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void,
          openSettings: @escaping () -> Void) {
         self.model = model
         self.settings = settings
@@ -68,7 +68,7 @@ final class Blob {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let view = ScaledContent(scale: contentScale) {
-            BlobView(model: model, supervisor: supervisor, state: state, settings: settings, talk: talk, type: type, openSettings: openSettings)
+            BlobView(model: model, work: work, supervisor: supervisor, state: state, settings: settings, talk: talk, type: type, openSettings: openSettings)
         }
         let host = BlobHost(rootView: LocalizedRoot { view })
         host.onHover = { [weak self] in self?.hover($0) }

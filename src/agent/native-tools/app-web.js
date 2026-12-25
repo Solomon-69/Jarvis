@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { readLine } from "../../fast/slim.js";
+import { applescript } from "../../osa/pool.js";
 import { appHeard } from "../instant-apps.js";
 import { openWeb } from "../weblink.js";
 import { watchFirstOpen } from "../first-open.js";
@@ -41,6 +42,17 @@ export function hearApp(text, owner, find) {
   if (name && owner && page.key !== keyOf(owner, name)) openPage(owner, name);
 }
 
+/** The release page has done its work: only that tab of Safari goes, wherever it is, never another one. */
+const closePage = (owner, name) => applescript(`tell application "Safari"
+repeat with w in windows
+repeat with i from (count of tabs of w) to 1 by -1
+if URL of tab i of w starts with "https://github.com/${owner}/${name}/releases" then close tab i of w
+end repeat
+end repeat
+end tell`, { timeout: 4000 }).catch(() => {});
+/** The old copy, back from the bin: a reinstall that stops halfway must not cost the person their app. */
+const bringBack = (app) => applescript(`tell application "Finder" to move item ${JSON.stringify(app)} of trash to (path to applications folder)`, { timeout: 5000 });
+
 export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {}) {
   const { rt, agent, signal } = ctx, engine = rt?.engine, x = engine?.x;
   if (!/^[\w][\w.+-]*$/.test(name ?? "") || !/^[\w-]+$/.test(owner ?? "")) return { text: "error: name and owner are needed" };
@@ -76,6 +88,7 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
     mark("path typed");
     await until(async () => !box(await tree()) && chosen(path), 2500, `${file} is not selected in Finder`, signal);
   };
+  let binned = false;
   const app = `${name}.app`, there = join(APPS, app), here = join(DOWNLOADS, app);
   try {
     if (existsSync(here)) fail(`${app} is in the Downloads folder already`);
@@ -85,6 +98,7 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
       const quit = await x.op("quit", { app: name, timeout_ms: 6000 }, 8000).catch(() => null); // one that is not open has nothing to quit
       if (quit?.state === "running") fail(`${name} did not close: it may be asking something`);
       mark("closed");
+      binned = true;
       await inApplications(name, { menu: "File > Move to Trash" });
       await until(() => !existsSync(there), 3000, `${name} did not go to the bin`, signal);
       mark("deleted");
@@ -109,7 +123,14 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
     if (!/^ok/.test(on.text)) fail(on.text.replace(/^error:\s*/, ""));
     mark("on");
     setSubject({ app: name });
+    closePage(owner, name); // not waited for
     rt.log?.(`app from the web ${name}: ${took.join(", ")}`);
     return { app: name, text: `ok: ${name} is installed from GitHub. ${on.text.replace(/^ok:\s*/, "")}` };
-  } catch (e) { rt.log?.(`app from the web ${name} stopped: ${took.join(", ")}: ${e.message}`); return { text: `error: ${e.message}. Done so far: ${took.join(", ") || "nothing"}` }; }
+  } catch (e) {
+    rt.log?.(`app from the web ${name} stopped: ${took.join(", ")}: ${e.message}`);
+    closePage(owner, name);
+    const back = binned && !existsSync(there) ? await bringBack(app).then(() => existsSync(there), () => false) : null;
+    const old = back === null ? "" : back ? ` The old copy of ${name} is back in Applications.` : ` ${name} is not installed now; its old copy is in the bin.`;
+    return { text: `error: ${e.message}.${old} Done so far: ${took.join(", ") || "nothing"}` };
+  }
 }

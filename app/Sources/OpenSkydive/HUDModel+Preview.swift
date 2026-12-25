@@ -11,22 +11,22 @@ extension HUDModel {
     func previewRunning() {
         phase = .running
         activity = String(ui: "Clicking “+” in Calculator")
-        onStep?("preview-claude", "Claude Code", nil, activity, false)
+        onStep?("preview-claude", "Claude Code", nil, activity)
         // A moment later the agent acts lower right on the screen: the output card follows its cursor there.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             guard let self, let f = NSScreen.screens.first?.frame else { return }
-            self.onStep?("preview-claude", "Claude Code", CGPoint(x: f.midX + 120, y: f.height * 0.55), self.activity, true)
+            self.onStep?("preview-claude", "Claude Code", CGPoint(x: f.midX + 120, y: f.height * 0.55), self.activity)
         }
     }
 
     /// Two other agents acting on the Mac while the bar is idle: the task list under the status row.
     func previewTasks() {
         onStep?("mcp:claude-code", Self.displayAgent("claude-code"), nil,
-                Self.describe(action: "type", app: "com.apple.Notes", label: "Milk, eggs, oats"), false)
+                Self.describe(action: "type", app: "com.apple.Notes", label: "Milk, eggs, oats"))
         // A moment later, as a second agent joins.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.onStep?("mcp:codex", Self.displayAgent("codex"), nil,
-                          Self.describe(action: "click", app: "com.apple.calculator", label: "+"), true)
+                          Self.describe(action: "click", app: "com.apple.calculator", label: "+"))
         }
     }
 

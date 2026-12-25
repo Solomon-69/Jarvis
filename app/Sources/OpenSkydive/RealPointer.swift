@@ -1,117 +1,74 @@
-// The Mac's own pointer, moved to where the agent acts, in plain view: it glides there on a slight curve, and a click is shown where
-// it lands. It is sky blue while the app works (BluePointer), and then it is the only arrow there is. Nothing waits for it. The person comes first (Hands): at their first touch the pointer is the
-// Mac's own again and is not moved; when they have let go and the task goes on, it turns blue where they left it.
+// The Mac's own pointer, moved to where the agent acts, in plain view: it glides there on a slight curve. It is sky blue for as long as the
+// agent works (WorkState, BluePointer), and then it is the only arrow there is. Nothing waits for it. The person comes first (Hands): at
+// their first touch the pointer is the Mac's own again and is not moved; when they have let go and the task goes on, it is blue where they left it.
 import AppKit
 
 @MainActor
 final class RealPointer: NSObject {
-    /// Seconds since the last movement of the mouse or trackpad before the pointer may move by itself.
-    static let quiet: TimeInterval = 0.7
     /// The work never waits for the pointer (Solomon 2026-12-25). `defaults write … showPointer -bool NO` leaves the pointer alone.
     static let wanted = UserDefaults.standard.object(forKey: "showPointer") as? Bool ?? true
     /// How long the pointer takes over `d` points: seen by the eye, over before the next step.
     static func travel(_ d: CGFloat) -> TimeInterval { 0.04 + min(0.06, Double(d) * 0.00008) }
-    /// How long the pointer stays blue after a step when no task of the bar is running (an outside agent's step).
-    static let linger: TimeInterval = 3.5
-    /// Whether a task of the bar is running: the pointer stays blue between its steps.
-    var busy: () -> Bool = { false }
     private let blue = BluePointer()
     private var watch: Timer?
-    private var stepped: CFTimeInterval = 0
-    /// The task has shown the pointer: it is blue whenever the person's hands are off, until the end.
-    private var acted = false
     private var link: CADisplayLink?
+    private var typed: CFTimeInterval = 0, ticks = 0
     private var from = CGPoint.zero, to = CGPoint.zero, start: CFTimeInterval = 0, length: TimeInterval = 0.2, bend = CGPoint.zero
 
-    /// `point` in top-left global screen points, as the service reports it.
-    /// `click`: the step presses there, which the pointer shows as it arrives.
-    func glide(to point: CGPoint, speed: Double = 1, click: Bool = false) {
-        guard Self.wanted, !QuietHarness.on, !theirs(within: Self.quiet), NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
-        stop()
-        stepped = CACurrentMediaTime()
-        acted = true
+    /// Blue while the agent works, the person's own the moment it does not.
+    func work(_ on: Bool) {
+        guard Self.wanted, !QuietHarness.on else { return }
+        watch?.invalidate()
+        watch = nil
+        guard on else { stop(); return blue.hide() }
         blue.show()
-        follow()
+        let t = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        RunLoop.main.add(t, forMode: .common)
+        watch = t
+    }
+
+    /// The agent types: apps hide the pointer at every key until the mouse moves.
+    func typing() { typed = CACurrentMediaTime() }
+
+    private func tick() {
+        blue.keep()
+        ticks &+= 1
+        guard link == nil, ticks % 12 == 0 || CACurrentMediaTime() - typed < 3, NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
+        // Half a point and back brings a hidden pointer into sight again; it is where it was before the screen is drawn.
+        CGWarpMouseCursorPosition(CGPoint(x: here.x + (here.x > 1 ? -0.5 : 0.5), y: here.y))
+        CGWarpMouseCursorPosition(here)
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
+    /// `point` in top-left global screen points, as the service reports it.
+    func glide(to point: CGPoint, speed: Double = 1) {
+        guard watch != nil, NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
+        stop()
         from = here
         to = point
         start = CACurrentMediaTime()
         let d = hypot(to.x - from.x, to.y - from.y), arc = min(46, d * 0.09)
         length = Self.travel(d) / max(1, speed)
         bend = d > 0 ? CGPoint(x: (to.y - from.y) / d * arc, y: -(to.x - from.x) / d * arc) : .zero // a hand never moves dead straight
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || d < 3 { return arrive() }
-        guard let screen = NSScreen.main else { return arrive() }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || d < 3 { return warp(to) }
+        guard let screen = NSScreen.main else { return warp(to) }
         let link = screen.displayLink(target: self, selector: #selector(frame(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
     }
 
     @objc private func frame(_ link: CADisplayLink) {
-        let elapsed = CACurrentMediaTime() - start
-        // The person moved the mouse meanwhile: leave it where they have it.
-        if theirs(within: elapsed) { return stop() }
-        let t = min(1, elapsed / length), u = pow(t, 0.8), e = u * u * u * (10 + u * (6 * u - 15)) // a hand's speed: leaves gently, arrives softly
+        let t = min(1, (CACurrentMediaTime() - start) / length), u = pow(t, 0.8), e = u * u * u * (10 + u * (6 * u - 15)) // a hand's speed: leaves gently, arrives softly
         let b = 4 * e * (1 - e)
-        if t >= 1 { stop(); return arrive() }
+        if t >= 1 { stop(); return warp(to) }
         warp(CGPoint(x: from.x + (to.x - from.x) * e + bend.x * b, y: from.y + (to.y - from.y) * e + bend.y * b))
-    }
-
-    private func arrive() {
-        warp(to)
     }
 
     private func warp(_ p: CGPoint) {
         CGWarpMouseCursorPosition(p)
         CGAssociateMouseAndMouseCursorPosition(1) // no pause of the hand's own movement after a warp
-        if blue.shown { blue.show() }
-    }
-
-    /// Keeps the blue arrow on the pointer whoever moves it for the agent (a drawing is another process), until the person's first touch,
-    /// the end of the task, or `linger` after the last step.
-    private func follow() {
-        guard watch == nil else { return }
-        let t = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let since = CACurrentMediaTime() - self.stepped
-                if self.theirs(within: since) || (since > (self.busy() ? 600 : Self.linger)) { return self.release() }
-                if self.link == nil { self.blue.keep() }
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        watch = t
-    }
-
-    /// The person let go and the task goes on.
-    func handsOff() {
-        guard busy(), acted, watch == nil else { return }
-        stepped = CACurrentMediaTime()
-        blue.show()
-        follow()
-    }
-
-    /// The task ended: the person's own arrow is back at once.
-    func finish() {
-        acted = false
-        release()
-    }
-
-    func release() {
-        stop()
-        watch?.invalidate()
-        watch = nil
-        blue.hide()
+        blue.keep()
     }
 
     private func stop() { link?.invalidate(); link = nil }
-
-    /// The person has touched the mouse within `t` seconds. Without the watch on their hands (a step of an outside agent) the Mac's own
-    /// count is used, which also counts what an agent posts.
-    private func theirs(within t: TimeInterval) -> Bool {
-        if Hands.shared.watching { return Hands.shared.on || CACurrentMediaTime() - Hands.shared.last < min(t, Self.quiet) }
-        return Self.idle() < t
-    }
-
-    private static func idle() -> TimeInterval {
-        [CGEventType.mouseMoved, .leftMouseDragged, .leftMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? 0
-    }
 }

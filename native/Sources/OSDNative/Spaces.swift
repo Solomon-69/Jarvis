@@ -86,9 +86,14 @@ enum Spaces {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { throw NativeError.notFound("no Dock") }
         let icons = AXHelpers.children(AXUIElementCreateApplication(dock.processIdentifier)).flatMap(AXHelpers.children)
         guard let icon = icons.first(where: { AXHelpers.str($0, kAXTitleAttribute).localizedCaseInsensitiveCompare(name) == .orderedSame }) else { throw NativeError.notFound("\(name) is not in the Dock") }
-        _ = AXUIElementPerformAction(icon, kAXShowMenuAction as CFString)
         func items() -> [String] { AXHelpers.children(icon).flatMap(AXHelpers.children).map { AXHelpers.str($0, kAXTitleAttribute) }.filter { !$0.isEmpty } }
-        guard await until(1500, { !items().isEmpty }) else { throw NativeError.failed("the menu did not open") }
+        _ = AXUIElementPerformAction(icon, kAXShowMenuAction as CFString)
+        if !(await until(700) { !items().isEmpty }) { // another menu was open and took it: that one is closed first
+            try Desk.systemKey(code: 53, mods: [])
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            _ = AXUIElementPerformAction(icon, kAXShowMenuAction as CFString)
+        }
+        guard await until(1200, { !items().isEmpty }) else { throw NativeError.failed("the menu did not open") }
         return ["items": items()]
     }
 

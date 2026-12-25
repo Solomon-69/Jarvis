@@ -81,6 +81,9 @@ extension SpeechInput {
         note(String(format: "utterance %d chars, %d held, speech ended %.2f s ago", text.count, held, Date().timeIntervalSince(lastWord)))
     }
 
+    /// When a recording began to play in the microphone's place, for checks that count from its last word.
+    static func logMicFile(_ began: Date) { note(String(format: "mic file %.3f", began.timeIntervalSince1970)) }
+
     static func logSend(_ text: String, quiet: TimeInterval, words: TimeInterval) {
         note(String(format: "send %d chars after %.2f s quiet (no new words for %.2f s)", text.count, quiet, words))
     }

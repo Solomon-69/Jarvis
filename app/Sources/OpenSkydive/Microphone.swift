@@ -40,6 +40,8 @@ final class Microphone: @unchecked Sendable {
         guard !running else { return }
         if let file = Self.scripted {
             running = true
+            let began = Date()
+            Task { @MainActor in SpeechInput.logMicFile(began) }
             SpeechInput.feed(file: file, tail: 3600) { [weak self] in self?.hear($0) }
             return
         }

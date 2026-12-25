@@ -9,7 +9,7 @@ import { setSubject } from "../agent/subject.js";
 import { readList, readRecipe, recipesIn, suiteAsked } from "./list.js";
 import { Results, median, summary } from "./report.js";
 import { makeFiles } from "./setup.js";
-import { putBackLater, putInPlace, setScene } from "./stage.js";
+import { closeLeft, putBackLater, putInPlace, setScene } from "./stage.js";
 
 const TEST_MS = 75_000, CHECK_MS = 45_000, PAINT_MS = 420_000, SLOWEST = 20, ROUNDS = 4, BETTER = 0.95, FULL = 0.95;
 const ONCE = /\b(?:send|reply|text|email|call|facetime|delete|bin|trash|rename|new|add|make|create|eject|force|quit|restart|log ?out|move)\b/i; // twice is not the same
@@ -17,7 +17,7 @@ const NEEDS = /password|touch id|permission|not allowed|may not control|does not
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export const CHECK = (t, answer, did = []) => `Check only: change nothing, press nothing that changes something. A moment ago Jarvis was asked "${t.say}" and answered "${String(answer).slice(0, 300)}". The test passes when: ${t.passes}. ` +
-  `Look at the real thing yourself (the window, the file, the setting; own with topic mac, for example do: windows, or mac_files answers much without the screen). ${did.length ? `Its tools read back on the way: ${did.join(" | ").slice(0, 900)}. That is proof for a step that is over (first on, then off), not for how things are now. ` : ""}What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. ` +
+  `Look at the real thing yourself (the window, the file, the setting; own with topic mac, for example do: windows, or mac_files answers much without the screen). ${did.length ? `Its tools read back on the way: ${did.join(" | ").slice(0, 900)}. That is proof for a step that is over (first on, then off), and for what closes by itself as soon as anything else is looked at (the view with all apps, Mission Control, a menu, the emoji picker, a preview panel, the screen saver): when a tool saw that on the screen, it PASSES. A read-back that names where it was read just now (macOS's own list, the file, Control Center, "desktop 2 of 3 is on the screen") counts as seen too. A bare "done" does not. ` : ""}What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. ` +
   "Reply with done: true and a text that begins with PASS (you saw it), FAIL (it is not so) or UNSURE (it cannot be seen; a window whose controls you can read is open, picture or not), then the reason in at most 15 words. Never PASS on a guess.";
 
 export class SuiteRun {
@@ -166,6 +166,7 @@ export class SuiteRun {
       putInPlace(this.ask.dir, keep);
       if (i % 10 === 9) this.report();
     }
+    await closeLeft();
     if (!this.ask.ids) { await this.rounds_(this.results.rows.filter((r) => !r.round)); await this.paint(); }
     this.report();
     if (!this.halted && !this.ask.ids && /\bclean ?up\b/i.test(this.ask.rules)) await this.tidy(before);

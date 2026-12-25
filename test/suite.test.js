@@ -108,8 +108,19 @@ test("the volume and a full screen are put back after their test", async () => {
   assert.equal(ran.at(-1), "set volume output volume 16 output muted false");
   await (await putBackLater({ say: "Make this full screen" }, say, { script }))();
   assert.deepEqual(said, ["Leave full screen"]); assert.equal(ran.length, 2);
-  let level = 0.4; const op = async (_n, { step }) => { level += step; return { now: level }; }, back = await putBackLater({ say: "Turn brightness up" }, say, { script, op });
+  let level = 0.4; const op = async (n, { step }) => { if (n !== "brightness") return null; level += step; return { now: level }; }, back = await putBackLater({ say: "Turn brightness up" }, say, { script, op });
   level = 0.9; await back(); assert.ok(Math.abs(level - 0.4) < 0.001);
+});
+
+test("the Dock and the windows of test files are put back, and nothing of the person's", async () => {
+  const ran = [], script = async (s) => { ran.push(s); return ""; }, run = async () => "0";
+  let shown = [{ app: "TextEdit", title: "Letter" }]; const op = async () => ({ windows: shown }), o = { script, op, run };
+  const first = await putBackLater({ say: "Hide the Dock" }, null, o);
+  shown = [...shown, { app: "TextEdit", title: "test.txt" }, { app: "Mail", title: "Jarvis Test" }, { app: "Notes", title: "Mine" }];
+  await first();
+  assert.match(ran.join(), /autohide of dock preferences to false/); assert.doesNotMatch(ran.join(), /close/, "the next test may need it");
+  await (await putBackLater({ say: "Undo that" }, null, o))();
+  assert.deepEqual(ran.filter((s) => /close/.test(s)).map((s) => /name is "([^"]+)"/.exec(s)[1]), ["test.txt"]);
 });
 
 test("\"it\" in the next test means what the last one made", async () => {

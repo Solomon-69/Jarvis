@@ -1,7 +1,7 @@
 // The pointer while the app moves it: the Mac's own pointer, turned into the brand's drop of sky. Nothing is drawn on top and nothing
 // follows it, so it costs no time: macOS shows another picture for the same pointer, in under a millisecond, and the person's own is back
-// the same way. It needs no permission. The arrow of every app is blue meanwhile (PointerSkin), or an app under the pointer would put its
-// own back for a moment; where another kind of pointer is up (a text bar), this app sets the blue one itself.
+// the same way. It needs no permission. Every pointer macOS keeps (arrow, text bar, hand, resizing) is blue meanwhile (PointerSkin), or an app
+// under the pointer would put its own back for a moment; where an app shows a pointer of its own drawing, this app sets the blue one again.
 import AppKit
 
 @MainActor
@@ -20,23 +20,25 @@ final class BluePointer {
         BrandMark.pointerImage(size: size, tip: tip).draw(in: NSRect(x: 0, y: 0, width: w, height: h))
         return c.makeImage()
     }
-    private(set) var shown = false
-    private var checked: CFTimeInterval = 0
+    private var shown = false
+    /// macOS's count of pointer changes when ours was last seen there.
+    private var seen: Int32 = -1
 
-    /// Blue from now on. Called at every movement: the app under the pointer may have set its own meanwhile.
+    /// Blue from now on, whatever is under the pointer.
     func show() {
-        guard Self.allowed else { return }
-        if !shown { _ = PointerSkin.wear(Self.images, size: Self.size, hot: Self.tip) }
+        guard Self.allowed, !shown else { return }
+        PointerSkin.wear(Self.images, size: Self.size, hot: Self.tip)
         shown = true
         Self.cursor.set()
+        seen = PointerSkin.changes
     }
 
-    /// Blue again when an app has put its own pointer there; looked at ten times a second at most.
+    /// Blue again when an app has put a pointer of its own drawing there. Reading the count takes 2 millionths of a second, so this
+    /// may run at every frame; the picture itself is looked at only when the count has moved.
     func keep() {
-        let now = CACurrentMediaTime()
-        guard shown, now - checked > 0.1 else { return }
-        checked = now
+        guard shown, PointerSkin.changes != seen else { return }
         if NSCursor.currentSystem?.image.size != Self.size { Self.cursor.set() }
+        seen = PointerSkin.changes
     }
 
     /// The person's own pointer, at once.
