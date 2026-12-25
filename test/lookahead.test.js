@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { LookAhead, lookups } from "../src/agent/lookahead.js";
 
 const NOW = new Date("2026-12-25T09:00:00");
@@ -36,4 +39,13 @@ test("a slow or failed read never holds the request up", async () => {
   assert.ok(Date.now() - t0 < 150);
   const bad = new LookAhead({ on: true, run: async () => { throw new Error("no"); } });
   assert.equal(await bad.note("read my notes about paint"), "");
+});
+
+test("a folder the words call by name is listed, and one inside it", () => {
+  const home = mkdtempSync(join(tmpdir(), "look-"));
+  mkdirSync(join(home, "Documents", "Boat papers", "photos"), { recursive: true });
+  mkdirSync(join(home, "Desktop", "Tax"), { recursive: true });
+  const got = lookups("rename the files in the photos folder inside the boat papers folder in documents", new Date(), home).map((l) => l.args.path);
+  assert.deepEqual(got, ["~/Documents/Boat papers", "~/Documents/Boat papers/photos"]);
+  assert.deepEqual(lookups("write about boat papers", new Date(), home), []);
 });

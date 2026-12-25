@@ -38,7 +38,7 @@ Each line has `type`, `at` (ISO time) and, after the first, the run's events in 
 | `turn` | `n`, `ms`, `first_token_ms`, `tool_calls` (names), `interrupted` |
 | `tool` | `name`, `state` (`started`, `done`, `failed`), `args` (when started), `ms` and `note` (the first 300 characters of the result) when ended |
 | `step` | the HUD's step event: `app`, `action`, `label`, `point` |
-| `final` | `ok`, `text`, `ms`, and for a delegated run that used tools `stages`: `first_look_ms`, `first_decision_ms`, `first_action_ms`, `thinking_ms`, `acting_ms`, `waiting_ms` (for the screen), `reading_ms`, `picture_ms`, `opening_ms`, `own_tools_ms`, `reads`, `acts`, `total_ms` |
+| `final` | `ok`, `text`, `ms`, and for a delegated run that used tools `stages`: `heard_ms` (spoken requests: from the last sound of the words to the request), `first_look_ms`, `first_decision_ms`, `first_action_ms`, `thinking_ms`, `acting_ms`, `waiting_ms` (for the screen), `reading_ms`, `picture_ms`, `opening_ms`, `own_tools_ms`, `reads`, `acts`, `total_ms` |
 | `approval` | a task's input step waiting for its caller |
 
 Screenshots are not kept. `mcp.jsonl` lines are `{type: "action", at, client, tool, app, steps, ok, failed, error,

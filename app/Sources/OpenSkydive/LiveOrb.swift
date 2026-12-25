@@ -13,7 +13,7 @@ struct LiveOrb: NSViewRepresentable {
 }
 
 final class OrbView: NSView {
-    private let glass = CAMetalLayer(), arrow = CAShapeLayer(), ring = CAShapeLayer(), clip = CAShapeLayer()
+    private let glass = CAMetalLayer(), arrow = CALayer(), milk = CAGradientLayer(), shape = CAShapeLayer(), edge = CAShapeLayer(), ring = CAShapeLayer(), clip = CAShapeLayer()
     private var link: CADisplayLink?, last: CFTimeInterval = 0
     private var mood = OrbMood.rest, still = false
     private var phase: Double = 3, speed = 0.55
@@ -32,9 +32,14 @@ final class OrbView: NSView {
         glass.framebufferOnly = true
         ring.fillColor = nil
         ring.strokeColor = .white
-        arrow.fillColor = .white
-        arrow.shadowColor = BrandMark.rgb(0x03143c)
-        arrow.shadowOpacity = 0.42
+        arrow.shadowColor = BrandMark.arrowShadow
+        arrow.shadowOpacity = 1
+        milk.colors = BrandMark.milk.map { BrandMark.rgb($0.1, $0.2) }
+        milk.locations = BrandMark.milk.map { NSNumber(value: Double($0.0)) }
+        milk.mask = shape
+        edge.fillColor = BrandMark.rgb(0xffffff, 0.35)
+        arrow.addSublayer(milk)
+        arrow.addSublayer(edge)
         [glass, ring, arrow].forEach { layer?.addSublayer($0) }
         ring.mask = clip
     }
@@ -57,10 +62,19 @@ final class OrbView: NSView {
         clip.frame = bounds
         clip.path = CGPath(ellipseIn: bounds.insetBy(dx: bounds.width * 0.045, dy: bounds.height * 0.045), transform: nil)
         let k = unit
-        arrow.path = BrandMark.orbArrow.copy(using: [CGAffineTransform(scaleX: k, y: k)])
+        // The gradient's box has (0,0) of the drawing units in its middle, so the shapes in it start there.
+        let half = 130 * k, box = CGRect(x: -half, y: -half, width: 2 * half, height: 2 * half)
+        let inBox = CGAffineTransform(translationX: half, y: half).scaledBy(x: k, y: k)
+        milk.frame = box
+        milk.startPoint = CGPoint(x: 0.5 + BrandMark.milkFrom.x / 260, y: 0.5 + BrandMark.milkFrom.y / 260)
+        milk.endPoint = CGPoint(x: 0.5 + BrandMark.milkTo.x / 260, y: 0.5 + BrandMark.milkTo.y / 260)
+        shape.frame = milk.bounds
+        shape.path = BrandMark.orbArrow.copy(using: [inBox])
+        edge.path = BrandMark.orbArrowEdge.copy(using: [CGAffineTransform(scaleX: k, y: k)])
+        arrow.shadowPath = BrandMark.orbArrow.copy(using: [CGAffineTransform(scaleX: k, y: k)])
         arrow.shadowRadius = 22 * k
         arrow.shadowOffset = CGSize(width: 0, height: 8 * k)
-        arrow.contentsScale = scale
+        [arrow, milk, shape, edge].forEach { $0.contentsScale = scale }
         CATransaction.commit()
         draw()
     }

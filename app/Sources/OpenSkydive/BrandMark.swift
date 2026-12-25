@@ -54,10 +54,7 @@ enum BrandMark {
                 let k = 0.52 * tileRect.width / orbArrow.boundingBoxOfPath.width
                 ctx.translateBy(x: r.midX + 8 * k, y: r.midY - 8 * k)
                 ctx.scaleBy(x: k, y: -k)
-                ctx.setShadow(offset: CGSize(width: 0, height: -10 * u), blur: 26 * u, color: rgb(0x03143c, 0.3))
-                ctx.addPath(orbArrow)
-                ctx.setFillColor(.white)
-                ctx.fillPath()
+                drawOrbArrow(ctx, blur: 28 * u, drop: 10 * u)
             }
             ctx.restoreGState()
             ctx.addPath(tile)
@@ -67,7 +64,7 @@ enum BrandMark {
         }
     }
 
-    /// Menu-bar template: the ring and the pointer in one colour.
+    /// Menu-bar template: the orb in one colour with the arrow cut out of it.
     static func menuBarImage() -> NSImage {
         if let img = Bundle.main.image(forResource: "MenuBarTemplate") {
             img.isTemplate = true
@@ -81,12 +78,14 @@ enum BrandMark {
     static func drawnMenuBarImage() -> NSImage {
         image(size: CGSize(width: 18, height: 18)) { ctx, r in
             layer(ctx) {
-                enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: 0.5 * 17 / R)
                 ctx.setFillColor(.black)
-                ctx.addPath(ring(notch: 0.055))
-                ctx.fillPath()
-                ctx.scaleBy(x: 1.18, y: 1.18) // larger than in the icon, so it reads at 18 points
-                ctx.addPath(pointer)
+                ctx.fillEllipse(in: r.insetBy(dx: 1, dy: 1))
+                // The arrow is cut out of the orb, larger than on the orb itself, so it reads at 18 points.
+                let k = 9.7 / orbArrow.boundingBoxOfPath.width
+                ctx.translateBy(x: r.midX + 6 * k, y: r.midY - 6 * k)
+                ctx.scaleBy(x: k, y: -k)
+                ctx.setBlendMode(.clear)
+                ctx.addPath(orbArrow)
                 ctx.fillPath()
             }
         }

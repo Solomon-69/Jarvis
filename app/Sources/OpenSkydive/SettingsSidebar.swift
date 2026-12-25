@@ -86,6 +86,8 @@ struct SettingsPage<Content: View>: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            // The window is glass; behind the words the page is nearly solid, so they read well over any wallpaper.
+            .background(PageSky().ignoresSafeArea())
             .task {
                 // `--settings-section <id>` scrolls to that section once (scripted screenshots, e.g. "voices").
                 guard let i = CommandLine.arguments.firstIndex(of: "--settings-section"), i + 1 < CommandLine.arguments.count else { return }
@@ -112,5 +114,20 @@ struct SettingsPageHeader: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 5)
+    }
+}
+
+/// Behind a page: the window's own colour with a breath of the logo's sky falling from the top, gone before the first settings.
+private struct PageSky: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let on = scheme == .dark ? 0.26 : 0.30
+        Color(nsColor: .windowBackgroundColor).opacity(0.96)
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Color(hex: BrandPalette.sky).opacity(on), Color(hex: BrandPalette.azure).opacity(on * 0.45)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .mask(LinearGradient(colors: [.black, .black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)).frame(height: 260)
+            }
     }
 }

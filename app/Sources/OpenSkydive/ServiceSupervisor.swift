@@ -39,8 +39,22 @@ final class ServiceSupervisor: ObservableObject {
     /// Where the current child began writing service.log: its exit reason is looked for after this (ServiceRecovery).
     var logStart: UInt64 = 0
 
-    /// "Service: running (hosted by the app) · Qwen3.5 4B", for the menu bar menu.
-    var summary: String { String(ui: "Service: \(status)") }
+    /// The one line at the top of the menu bar menu: who does the thinking, or what is wrong. Short, so the menu stays narrow.
+    var menuLine: String {
+        switch mode {
+        case .probing, .starting: return String(ui: "Starting…")
+        case .down: return String(ui: "Not running")
+        case .external, .owned: return brainLine ?? (displayModel.isEmpty ? String(ui: "Choose a model") : Self.cut(displayModel))
+        }
+    }
+
+    /// "Claude Sonnet 5.6 · High" while Claude decides, else nil.
+    var brainLine: String? {
+        guard let d = health?.decider, d.delegating, d.claude == "ready", let name = d.claude_name else { return nil }
+        return d.claude_effort.map { "\(name) · \(MenuNames.label($0))" } ?? name
+    }
+
+    private static func cut(_ s: String) -> String { s.count > 28 ? s.prefix(27).trimmingCharacters(in: .whitespaces) + "…" : s }
 
     /// The model the command bar actually runs (hosted/live/MCP/local), matching the agent capsule.
     var displayModel: String {
@@ -52,11 +66,10 @@ final class ServiceSupervisor: ObservableObject {
     /// The state without the "Service:" label, for places that already say what it is about.
     var status: String {
         switch mode {
-        case .probing: return String(ui: "starting…")
-        case .starting: return String(ui: "starting…")
-        case .external: return String(ui: "running (managed outside the app) · \(displayModel)")
-        case .owned: return String(ui: "running (hosted by the app) · \(displayModel)")
-        case .down(let why): return String(ui: "not running · \(why)")
+        case .probing: return String(ui: "Starting…")
+        case .starting: return String(ui: "Starting…")
+        case .external, .owned: return String(ui: "Running")
+        case .down(let why): return String(ui: "Not running · \(why)")
         }
     }
 

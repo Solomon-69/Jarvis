@@ -97,12 +97,16 @@ if (( ! WORKTREE_SERVICE )); then
   rm -rf "$SERVICE_SRC"; mkdir -p "$SERVICE_SRC"
   git -C "$ROOT" archive HEAD bin src skills package.json | tar -x -C "$SERVICE_SRC"
 fi
-rsync -a --delete --exclude test --exclude bench "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
+#    Of the libraries only what runs goes along: no type files, source maps, readmes or second copies in another module format.
+rsync -a --delete --exclude test --exclude bench --exclude '*.d.ts' --exclude '*.d.cts' --exclude '*.d.mts' --exclude '*.map' --exclude 'README*' --exclude 'CHANGELOG*' \
+  --exclude '/node_modules/zod/src' --exclude '/node_modules/zod/**/*.cjs' --exclude '/node_modules/@modelcontextprotocol/sdk/dist/cjs' --exclude '/node_modules/.package-lock.json' "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
 if (( EMBED_NODE )); then
   NODE_BIN=${NODE:-$([[ -x "$ROOT/.tools/node" ]] && print "$ROOT/.tools/node" || command -v node)}
   mkdir -p "$OUT/Contents/Resources/runtime"
   cp "${NODE_BIN:A}" "$OUT/Contents/Resources/runtime/node"
+  chmod u+w "$OUT/Contents/Resources/runtime/node"
+  strip -x "$OUT/Contents/Resources/runtime/node" 2>/dev/null || true # names of its insides, 31 MB nobody reads; signed below
 fi
 
 # 5. Sign inside-out. Hardened runtime needs JIT entitlements for Node.

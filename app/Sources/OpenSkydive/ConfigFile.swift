@@ -32,13 +32,17 @@ final class ConfigFile: ObservableObject {
     static let conventions = ["norm1000", "norm1000yx", "norm1", "pixels"]
     static let speeds = ["fast", "balanced", "thorough"]
     static let deciders = ["auto", "mcp", "local"]
-    static let claudeModels = ["", "sonnet", "opus", "haiku"]
+    static let claudeModels = ["", "opus", "haiku"]
+    static let claudeEfforts = ["low", "medium", "high", "xhigh", "max"]
+    static let defaultEffort = "high" // src/agent/reasoning.js
 
     @Published var providers: [ProviderEntry] = []
     @Published var active = ""
     @Published var decider = "auto"
     @Published var agentProvider = ""
+    /// "" is Sonnet 5.6, the default.
     @Published var claudeModel = ""
+    @Published var claudeEffort = ConfigFile.defaultEffort
     @Published var speed = "balanced"
     @Published var instructions = ""
     @Published private(set) var savedAt: Date?
@@ -82,6 +86,9 @@ final class ConfigFile: ObservableObject {
         decider = agent["decider"] as? String ?? "auto"
         agentProvider = agent["provider"] as? String ?? ""
         claudeModel = agent["claudeModel"] as? String ?? ""
+        if claudeModel == "sonnet" { claudeModel = "" }
+        let effort = agent["claudeEffort"] as? String ?? ""
+        claudeEffort = Self.claudeEfforts.contains(effort) ? effort : Self.defaultEffort
         speed = agent["speed"] as? String ?? "balanced"
         instructions = agent["instructions"] as? String ?? ""
         stored = snapshot()
@@ -92,7 +99,7 @@ final class ConfigFile: ObservableObject {
 
     private func snapshot() -> NSDictionary {
         ["providers": providers.map(\.raw), "active": active, "decider": decider, "agentProvider": agentProvider,
-         "claudeModel": claudeModel, "speed": speed, "instructions": instructions]
+         "claudeModel": claudeModel, "claudeEffort": claudeEffort, "speed": speed, "instructions": instructions]
     }
 
     /// Reads the file again when another writer changed it and nothing here is unsaved.
@@ -137,6 +144,7 @@ final class ConfigFile: ObservableObject {
         agent["decider"] = decider
         if agentProvider.isEmpty { agent.removeValue(forKey: "provider") } else { agent["provider"] = agentProvider }
         if claudeModel.isEmpty { agent.removeValue(forKey: "claudeModel") } else { agent["claudeModel"] = claudeModel }
+        if claudeEffort == Self.defaultEffort { agent.removeValue(forKey: "claudeEffort") } else { agent["claudeEffort"] = claudeEffort }
         agent["speed"] = speed
         agent["instructions"] = instructions
         root["agent"] = agent

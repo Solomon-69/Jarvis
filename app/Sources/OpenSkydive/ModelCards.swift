@@ -47,6 +47,7 @@ struct ModelCardsSection: View {
 
     var body: some View {
         AssistantsSection(supervisor: supervisor)
+        ClaudeSection(config: config, supervisor: supervisor)
         BrainsSection()
         Section {
             Button { withAnimation(.easeInOut(duration: 0.2)) { otherApps.toggle() } } label: {

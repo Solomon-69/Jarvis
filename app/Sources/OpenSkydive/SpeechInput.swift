@@ -48,6 +48,8 @@ final class SpeechInput {
     /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
     private var lastAudio: Date?
     private var generation = 0
+    /// When the words sent last stopped sounding: the clock of a spoken request starts here (AgentClient.run).
+    static var lastSound: Date?
     private var silenceTimer: Timer?
     private var finalTimer: Timer?
     private var onEnd: ((String?, String?) -> Void)?
@@ -245,6 +247,7 @@ final class SpeechInput {
                     let silent = quiet > self.basePause + 6 ? quiet : heard
                     if Self.deliversNow(segment: self.recognizer?.settled == true ? "" : self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
                         Self.logSend(self.latest, quiet: silent, words: quiet)
+                        Self.lastSound = Date().addingTimeInterval(-silent)
                         self.flush()
                     }
                 } else if !self.streamingUtterances, !self.latest.isEmpty, quiet > VoicePause.wait(for: self.latest, chosen: self.basePause) + (self.keepsOpen ? 0 : 0.3) {

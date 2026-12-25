@@ -100,6 +100,10 @@ struct DeciderStatus: Decodable, Equatable {
     var claude_effort: String?
     var claude_models: [String]?
     var claude_efforts: [String]?
+    /// The Claude that answers, as people write it: "Claude Sonnet 5.6".
+    var claude_name: String?
+    /// The hidden Claude session: off, starting, ready…
+    var claude: String?
     var delegating: Bool
     var bridges: [Bridge]
     var providers: [Provider]

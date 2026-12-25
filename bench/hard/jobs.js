@@ -2,7 +2,7 @@
 // said, `right(answer)` reads the result back without Jarvis (`after`: where macOS lets only
 // Jarvis look, a second question whose answer is checked), `tidy` and `undo` remove what the job made outside its folder. The first eight
 // follow the kinds of tasks on openskydive.bot/benchmarks-everyday.html.
-import { DIR, closeOwn, NAME, at, colour, has, list, media, osa, pdf, put, quit, read, sh, show, url, urls, wait } from "./kit.js";
+import { DIR, closeOwn, NAME, at, colour, has, list, media, osa, page, pdf, put, quit, read, sh, show, url, urls, wait } from "./kit.js";
 
 const F = `${NAME} folder in Documents`;
 const TABLE = [["Region", "Units", "Price"], ["North", "412", "18"], ["South", "387", "21"], ["West", "295", "17"]];
@@ -29,7 +29,7 @@ export const JOBS = [
     undo: "Delete the shortcut 'Say Hello Jarvis'." },
   { id: "red-frame", apps: ["QuickTime Player"], ready: async () => { media("clip.mov", ["-f", "lavfi", "-i", "color=c=blue:s=640x360:d=12:r=30", "-f", "lavfi", "-i", "color=c=red:s=640x360:d=1:r=30", "-f", "lavfi", "-i", "color=c=green:s=640x360:d=7:r=30", "-filter_complex", "[0][1][2]concat=n=3:v=1", "-pix_fmt", "yuv420p"]); show("-a", "QuickTime Player", at("clip.mov")); await wait(2500); },
     say: "In QuickTime, go to the frame where the screen turns red.", right: async () => { const t = Number(await osa('tell application "QuickTime Player" to get current time of front document')); return t >= 11.95 && t <= 13; }, tidy: () => quit("QuickTime Player") },
-  { id: "game-keys", apps: ["Safari"], ready: async () => { await safari(); put("2048.html", PAGE); show("-a", "Safari", at("2048.html")); await wait(2500); }, say: "Play the 2048 game that's open in Safari: press up, left, down, right five times.",
+  { id: "game-keys", apps: ["Safari"], ready: async () => { await safari(); put("2048.html", PAGE); await page("2048.html", "keys"); }, say: "Play the 2048 game that's open in Safari: press up, left, down, right five times.",
     right: async () => Number((await osa('tell application "Safari" to get name of front document')).match(/keys (\d+)/)?.[1] ?? 0) >= 20 },
 
   { id: "sort-total", apps: ["Numbers"], ready: async () => { await ownNumbers(); put("boats.csv", "Boat,Races,Total\nHeron,4,310\nTeal,5,720\nCoot,3,190\nSwan,6,540\n"); show("-a", "Numbers", at("boats.csv")); await wait(3500); },
@@ -57,7 +57,7 @@ export const JOBS = [
   { id: "amazon", apps: ["Safari"], ready: safari, say: "On amazon.co.uk in Safari, search for a head torch and sort the results from cheapest to dearest.", right: async () => /amazon\.co\.uk\/.*(?:s=price-asc|price-asc-rank)/i.test(await url()) },
   { id: "weather", apps: ["Safari"], ready: safari, say: "On BBC Weather in Safari, open the forecast for Edinburgh and tell me tomorrow's top temperature.", right: async (a) => /\d+\s*(?:°|degrees|C\b)/i.test(a) && /bbc\.(?:co\.uk|com)\/weather\/2650225/.test(await url()) },
   { id: "hacker-news", apps: ["Safari"], ready: safari, say: "In Safari, open the comments of the top story on Hacker News and tell me how many there are.", right: async (a) => /\d|no comments/i.test(a) && /item\?id=/.test(await url()) },
-  { id: "booking-form", apps: ["Safari"], ready: async () => { await safari(); put("form.html", `<title>Mooring request</title><h1>Mooring request</h1><form onsubmit="event.preventDefault();document.title='sent? '+[boat.value,size.value,power.checked,night.value].join('|')"><label>Boat name <input id=boat></label><p><label>Length <select id=size><option>under 6 m<option>6 to 9 m<option>over 9 m</select></label><p><label><input type=checkbox id=power> Shore power</label><p><label>Nights <input id=night type=number></label><p><label>Notes <textarea id=notes></textarea></label><p><button>Check</button></form>`); show("-a", "Safari", at("form.html")); await wait(2500); },
+  { id: "booking-form", apps: ["Safari"], ready: async () => { await safari(); put("form.html", `<title>Mooring request</title><h1>Mooring request</h1><form onsubmit="event.preventDefault();document.title='sent? '+[boat.value,size.value,power.checked,night.value].join('|')"><label>Boat name <input id=boat></label><p><label>Length <select id=size><option>under 6 m<option>6 to 9 m<option>over 9 m</select></label><p><label><input type=checkbox id=power> Shore power</label><p><label>Nights <input id=night type=number></label><p><label>Notes <textarea id=notes></textarea></label><p><button>Check</button></form>`); await page("form.html", "Mooring"); },
     say: "Fill in the mooring form that's open in Safari for the boat Heron, 7 metres long, 3 nights, with shore power, and press Check.", right: async () => (await osa('tell application "Safari" to get name of front document')) === "sent? Heron|6 to 9 m|true|3" },
 ];
 export { DIR };

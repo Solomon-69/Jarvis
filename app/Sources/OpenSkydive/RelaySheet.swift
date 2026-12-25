@@ -82,7 +82,7 @@ struct RelaySheet: View {
                 if let brand = edit.brand {
                     BrandTile(brand: brand)
                 } else {
-                    MonogramTile(letters: "", colors: (.teal, .indigo), symbol: "arrow.triangle.branch")
+                    MonogramTile(letters: "", colors: (Color(hex: BrandPalette.sky), Color(hex: BrandPalette.azure)), symbol: "arrow.triangle.branch")
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(edit.existing == nil ? "Add a relay" : "Edit \(edit.existing ?? "")").font(.title2.weight(.semibold))

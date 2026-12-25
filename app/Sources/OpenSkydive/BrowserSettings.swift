@@ -22,26 +22,24 @@ struct BrowserSettings: View {
                 }
                 ForEach(browsers) { b in
                     Toggle(isOn: Binding(get: { b.on }, set: { flip(b, to: $0) })) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: b.name)
                             Text(b.on ? String(ui: "On: Jarvis can click and type in \(b.name).")
                                  : String(ui: "Off: Jarvis can open pages in \(b.name) but never clicks or types in it."))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
                         }
                     }
                 }
             } header: {
                 Text("Browsers Jarvis may control")
             } footer: {
-                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Jarvis to use. Password managers and terminals are never controlled.")
-                    .font(.caption).foregroundStyle(.secondary)
+                SettingNote("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Jarvis to use. Password managers and terminals are never controlled.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 Toggle("Let connected agents control browsers", isOn: Binding(get: { mcp }, set: { on in BrowserControl.setMcp(on); mcp = BrowserControl.mcpAllowed() }))
             } footer: {
-                Text("Other assistants you connect (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.")
-                    .font(.caption).foregroundStyle(.secondary)
+                SettingNote("Other assistants you connect (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

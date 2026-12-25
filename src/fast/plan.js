@@ -119,8 +119,12 @@ export async function fastAct(run, args = {}, view) {
     const r = run.reply(String(args.say), args.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
   }
+  // Two calls of one step each in a row: a round of thinking for every press. Said once each time it happens.
+  run.singles = steps.length === 1 && ok ? (run.singles ?? 0) + 1 : 0;
+  const nudge = run.singles === 2 ? "\n(Send the next steps you are sure of together, in one act.)" : "";
+  if (nudge) run.singles = 0;
   const kept = args.say ? `\n(${ok ? "Your words were not shown: check the result" : "Your words were not shown"}, then reply.)` : "";
-  return out(`${head}${said.length ? `\n${said.join("\n")}` : ""}${screen ? `\n${screen}` : ""}${kept}`, !ok, more);
+  return out(`${head}${said.length ? `\n${said.join("\n")}` : ""}${screen ? `\n${screen}` : ""}${kept}${nudge}`, !ok, more);
 }
 
 /** `observe` of the fast path: the front app without a name, short text, a picture only when asked. */

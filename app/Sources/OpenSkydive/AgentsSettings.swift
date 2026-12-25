@@ -127,25 +127,29 @@ struct AgentsSettings: View {
     }
 }
 
-/// A row of filter chips over any CaseIterable filter, styled like the voice model filters (FlowChips).
+/// A row of filter capsules, symbol first; one blue highlight slides to the chosen one.
 struct FilterChips<F: Hashable>: View {
     @Binding var selection: F
     var all: [F]
     var symbol: KeyPath<F, String>
     var title: KeyPath<F, LocalizedStringKey>
+    @Namespace private var space
 
     var body: some View {
-        WrapLayout(spacing: 8) {
+        WrapLayout(spacing: 5) {
             ForEach(all, id: \.self) { f in
                 let on = f == selection
-                Button { selection = f } label: {
-                    Label(f[keyPath: title], systemImage: f[keyPath: symbol])
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(on ? Color.accentColor : .primary)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(on ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08)))
-                        .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: on ? 1.5 : 1))
-                        .contentShape(Capsule())
+                Button { withAnimation(.spring(duration: 0.32, bounce: 0.15)) { selection = f } } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: f[keyPath: symbol]).font(.system(size: 11, weight: .semibold))
+                        Text(f[keyPath: title])
+                    }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(on ? Color.white : .primary)
+                    .padding(.horizontal, 10).frame(height: 28)
+                    .background { if on { Capsule().fill(Color.sky).matchedGeometryEffect(id: "on", in: space) } }
+                    .background(Capsule().fill(Color.primary.opacity(0.07)))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }

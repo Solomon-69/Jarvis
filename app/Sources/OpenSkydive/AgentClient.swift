@@ -35,6 +35,9 @@ struct AgentClient {
         if let thread { body["thread"] = thread }
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
+        if let spoke = await MainActor.run(body: { let s = SpeechInput.lastSound; SpeechInput.lastSound = nil; return s }), Date().timeIntervalSince(spoke) < 20 {
+            body["heard_ms"] = Int(Date().timeIntervalSince(spoke) * 1000)
+        }
         do {
             let (status, json) = try await post("agent", body)
             if status == 404 { return .unavailable("") }

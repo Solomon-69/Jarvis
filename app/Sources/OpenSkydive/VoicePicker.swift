@@ -12,7 +12,7 @@ struct VoicePicker: View {
             ForEach(output.voices, id: \.self) { v in
                 HStack(spacing: 10) {
                     Image(systemName: output.name == v.name ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(output.name == v.name ? Color.accentColor : .secondary)
+                        .foregroundStyle(output.name == v.name ? Color.sky : .secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         VoiceOutput.title(v)
                         if !v.name.isEmpty { VoiceOutput.detail(v)?.font(.caption).foregroundStyle(.secondary) }

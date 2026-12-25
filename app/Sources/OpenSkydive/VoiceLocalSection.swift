@@ -62,7 +62,7 @@ struct VoiceLocalSection: View {
 
     var body: some View {
         Section {
-            FlowChips(selection: $filter)
+            FilterChips(selection: $filter, all: Filter.allCases, symbol: \.symbol, title: \.title)
             if let problem = local.problem { Text(problem).font(.caption).foregroundStyle(.red) }
         } header: {
             VStack(alignment: .leading, spacing: 4) {

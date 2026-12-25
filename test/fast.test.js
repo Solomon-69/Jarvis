@@ -8,6 +8,7 @@ import { findNamed, namedTargets } from "../src/fast/targets.js";
 import { menuPath } from "../src/fast/steps.js";
 import { segments, fastAct, appFor } from "../src/fast/plan.js";
 import { fastTools, ownHelp } from "../src/fast/tools.js";
+import { Stages } from "../src/agent/stages.js";
 import { View } from "../src/fast/view.js";
 import { Engine } from "../src/engine.js";
 import { claudeName, claudeModelId, DEFAULT_CLAUDE_EFFORT } from "../src/agent/reasoning.js";
@@ -181,4 +182,19 @@ test("a script for Numbers finds the App Store edition when the newer id is not 
   assert.equal(await osascript(src, 1000, run), "ok");
   assert.equal(await osascript(src, 1000, run), "ok");
   assert.equal(seen.length, 3); // remembered: the second script goes straight to the edition that is here
+});
+
+test("two calls of one step each in a row are told to go together, once", async () => {
+  const { run, view } = pretend();
+  const one = async (t) => (await fastAct(run, { app: "TextEdit", steps: [{ type: t }] }, view)).content[0].text;
+  assert.doesNotMatch(await one("a"), /in one act/);
+  assert.match(await one("b"), /in one act/);
+  assert.doesNotMatch(await one("c"), /in one act/);
+});
+
+test("the stages of a spoken request start at its last word", () => {
+  const s = new Stages();
+  assert.equal("heard_ms" in s.summary(), false);
+  s.heard = 480;
+  assert.equal(s.summary().heard_ms, 480);
 });

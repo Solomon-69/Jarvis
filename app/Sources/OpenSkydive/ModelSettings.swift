@@ -7,6 +7,7 @@ struct ModelSettings: View {
     @ObservedObject var supervisor: ServiceSupervisor
     @State private var memoryNote = ""
     @State private var pastedKey = ""
+    @State private var advanced = false
 
     var body: some View {
         SettingsPage(pane: .model) {
@@ -16,30 +17,7 @@ struct ModelSettings: View {
                 supervisor.restartOwnedService()
             }
             RelayCardsSection(config: config, supervisor: supervisor)
-            Section("Provider") {
-                Picker("Active provider", selection: $config.active) {
-                    ForEach(config.providers) { Text($0.name).tag($0.name) }
-                }
-                if let i = config.activeIndex {
-                    TextField("Name", text: Binding(
-                        get: { config.providers[i].name },
-                        set: { config.renameActive(to: $0) }
-                    ))
-                    TextField("Base URL", text: $config.providers[i].baseUrl)
-                    TextField("Model", text: $config.providers[i].model)
-                    Picker("Coordinates", selection: $config.providers[i].convention) {
-                        ForEach(ConfigFile.conventions, id: \.self) { Text($0).tag($0) }
-                    }
-                    Toggle("Stream responses", isOn: $config.providers[i].stream)
-                    ModelKeyField(provider: config.providers[i].name, pasted: $pastedKey)
-                    TextField("Name of the saved key", text: $config.providers[i].apiKeyEnv, prompt: Text("none (local)"))
-                }
-                HStack {
-                    Button("Add provider") { config.addProvider() }
-                    Button("Remove") { config.removeActive() }.disabled(config.providers.count < 2)
-                }
-            }
-            Section("Agent") {
+            Section("How it decides") {
                 Picker("Decider", selection: $config.decider) {
                     Text("Automatic").tag("auto")
                     Text("Only the connected assistant").tag("mcp")
@@ -49,42 +27,69 @@ struct ModelSettings: View {
                     Text("Same as vision provider").tag("")
                     ForEach(config.providers) { Text("\($0.name) (\($0.model))").tag($0.name) }
                 }
-                Picker("Claude Code model", selection: $config.claudeModel) {
-                    Text("Default (Claude Code setting)").tag("")
-                    Text("Sonnet (faster)").tag("sonnet")
-                    Text("Opus").tag("opus")
-                    Text("Haiku (fastest)").tag("haiku")
-                }
-                Text("Your choice is used from the next task on.")
-                    .font(.caption).foregroundStyle(.secondary)
                 Picker("Model speed", selection: $config.speed) {
                     Text("Fast").tag("fast")
                     Text("Balanced").tag("balanced")
                     Text("Thorough").tag("thorough")
                 }
                 .pickerStyle(.segmented)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Custom instructions")
+            }
+            Section("Instructions and memory") {
+                VStack(alignment: .leading, spacing: 7) {
+                    SettingLabel("Custom instructions", "What Jarvis should always keep in mind, in your own words.")
                     TextEditor(text: $config.instructions)
-                        .font(.system(size: 12))
-                        .frame(height: 72)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.12)))
+                        .font(.system(size: 12.5)).scrollContentBackground(.hidden).padding(6)
+                        .frame(height: 76)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.10)))
                 }
-                HStack {
+                LabeledContent {
                     Button("Reset memory…", role: .destructive, action: resetMemory)
-                    if !memoryNote.isEmpty { Text(memoryNote).font(.caption).foregroundStyle(.secondary) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("What it remembers")
+                        if !memoryNote.isEmpty { Text(memoryNote).font(.system(size: 11.5)).foregroundStyle(.secondary) }
+                    }
                 }
             }
-            Section {} footer: {
-                Text("Written to \(config.url.path). The service reads it when it starts. Only local-qwen4 has been measured; check a new model's coordinate convention before relying on it.")
-                    .font(.caption).foregroundStyle(.secondary)
+            Section {
+                DisclosureGroup(isExpanded: $advanced) { providerRows } label: {
+                    SettingLabel("Advanced: a model you connect yourself", "Its address, its name and its key. Most people never need this.")
+                }
             }
         }
         // The Save row stays in view below the scrolling form, and an edit left unsaved is written when the page
         // closes (another pane, or the app quits) instead of being dropped.
-        .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if edited || config.error != nil { saveBar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+        .animation(.snappy(duration: 0.25), value: edited)
         .onDisappear(perform: saveIfEdited)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in saveIfEdited() }
+    }
+
+    @ViewBuilder private var providerRows: some View {
+        Picker("Active provider", selection: $config.active) {
+            ForEach(config.providers) { Text($0.name).tag($0.name) }
+        }
+        if let i = config.activeIndex {
+            TextField("Name", text: Binding(
+                get: { config.providers[i].name },
+                set: { config.renameActive(to: $0) }
+            ))
+            TextField("Base URL", text: $config.providers[i].baseUrl)
+            TextField("Model", text: $config.providers[i].model)
+            Picker("Coordinates", selection: $config.providers[i].convention) {
+                ForEach(ConfigFile.conventions, id: \.self) { Text($0).tag($0) }
+            }
+            Toggle("Stream responses", isOn: $config.providers[i].stream)
+            ModelKeyField(provider: config.providers[i].name, pasted: $pastedKey)
+            TextField("Name of the saved key", text: $config.providers[i].apiKeyEnv, prompt: Text("none (local)"))
+        }
+        HStack {
+            Button("Add provider") { config.addProvider() }
+            Button("Remove") { config.removeActive() }.disabled(config.providers.count < 2)
+        }
+        Text("Written to \(config.url.path). The service reads it when it starts. Only local-qwen4 has been measured; check a new model's coordinate convention before relying on it.")
+                    .font(.caption).foregroundStyle(.secondary)
     }
 
     private var edited: Bool { config.hasUnsavedChanges || !pastedKey.isEmpty }

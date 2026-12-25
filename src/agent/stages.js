@@ -26,7 +26,7 @@ export class Stages {
 
   summary() {
     const total = this.since();
-    return { first_look_ms: this.brief ?? null, first_decision_ms: this.decision ?? total, first_action_ms: this.action ?? null, thinking_ms: Math.max(0, total - this.busy),
+    return { ...(this.heard && { heard_ms: this.heard }), first_look_ms: this.brief ?? null, first_decision_ms: this.decision ?? total, first_action_ms: this.action ?? null, thinking_ms: Math.max(0, total - this.busy),
       acting_ms: this.sums.act, waiting_ms: this.sums.wait, reading_ms: this.sums.read, picture_ms: this.sums.picture, opening_ms: this.sums.open, own_tools_ms: this.sums.own, reads: this.reads, acts: this.acts, total_ms: total };
   }
 }

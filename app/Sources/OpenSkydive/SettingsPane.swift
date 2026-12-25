@@ -5,8 +5,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case general, shortcuts, voice, skills, model, agents, service, permissions, browsers
     var id: String { rawValue }
 
-    /// Sidebar groups by meaning, one tone each, separated by a gap as in System Settings.
-    static let groups: [[SettingsPane]] = [[.general, .shortcuts], [.voice, .skills, .model], [.agents, .service], [.permissions, .browsers]]
+    /// Sidebar groups by meaning, one shade of sky each, separated by a gap as in System Settings: what you set most comes first.
+    static let groups: [[SettingsPane]] = [[.general, .shortcuts], [.voice, .model, .skills], [.permissions, .browsers], [.agents, .service]]
 
     /// `--settings-tab <pane>` picks the first pane (for scripted screenshots); unknown names open General.
     static var initial: SettingsPane {
@@ -82,26 +82,13 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         return q.isEmpty || title.lowercased().contains(q) || keywords.contains { $0.contains(q) }
     }
 
-    /// What a pane means; its tile wears that meaning's tone, never a per-row hue. The roles follow Mars CRM's
-    /// settings roles: account and security blue, preferences gray, AI capabilities purple, links and help green.
-    enum Tone { case blue, gray, purple, green }
-
-    var tone: Tone {
-        switch self {
-        case .permissions, .browsers: return .blue
-        case .general, .shortcuts: return .gray
-        case .voice, .skills, .model: return .purple
-        case .agents, .service: return .green
-        }
-    }
-
-    /// Tile gradient, top then bottom: the Mars Apple-style tile stops for the pane's tone.
+    /// The tile's colours, top then bottom. One family, the logo's sky: each group of panes is one step deeper than the one above it.
     var tint: (top: Color, bottom: Color) {
-        switch tone {
-        case .blue: return (Self.hex(0x1AB0FF), Self.hex(0x0091FF))
-        case .gray: return (Self.hex(0xB3B2B8), Self.hex(0x9A9AA0))
-        case .purple: return (Self.hex(0xC978FA), Self.hex(0xAE4BEC))
-        case .green: return (Self.hex(0x4ED867), Self.hex(0x2DBE4E))
+        switch self {
+        case .general, .shortcuts: return (Self.hex(0x9DB4C9), Self.hex(0x6F8AA3))
+        case .voice, .model, .skills: return (Self.hex(0x6BD0FF), Self.hex(0x1FA2FF))
+        case .permissions, .browsers: return (Self.hex(0x45A6FF), Self.hex(0x0A78F5))
+        case .agents, .service: return (Self.hex(0x4386F4), Self.hex(0x1A55DA))
         }
     }
 

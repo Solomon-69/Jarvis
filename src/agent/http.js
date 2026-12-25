@@ -78,6 +78,7 @@ export async function agentRoute(req, res, url, runs) {
       const [shots, lookedUp] = await Promise.all([withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log), body.provider ? null : runs.lookahead.take(body.instruction)]);
       const context = lookedUp ? { ...shots, lookedUp } : shots;
       const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      if (body.heard_ms > 0) { if (run.stages) run.stages.heard = Math.round(body.heard_ms); runs.rt.log?.(`voice: asked ${Math.round(body.heard_ms)} ms after the last word`); }
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {

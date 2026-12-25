@@ -28,3 +28,17 @@ export const READY = {
 };
 for (const [h, own] of [["amazon.com", "com"], ["amazon.co.uk", "co.uk"], ["amazon.fr", "fr"], ["amazon.de", "de"], ["amazon.es", "es"], ["amazon.it", "it"], ["amazon.ca", "ca"]])
   READY[h] = [["cheapest first", `https://www.amazon.${own}/s?k=WORDS&s=price-asc-rank`], ["dearest first", `https://www.amazon.${own}/s?k=WORDS&s=price-desc-rank`], ["best reviewed first", `https://www.amazon.${own}/s?k=WORDS&s=review-rank`], ["newest first", `https://www.amazon.${own}/s?k=WORDS&s=date-desc-rank`]];
+
+// Search addresses put right by hand, where the list's own is for one country or one part of the site.
+export const SEARCH = {
+  "ikea.com": "https://www.ikea.com/gb/en/search/?q={{{s}}}",
+  "arte.tv": "https://www.arte.tv/fr/search/?q={{{s}}}",
+  "deepl.com": "https://www.deepl.com/en/translator#en/fr/{{{s}}}",
+  "imdb.com": "https://www.imdb.com/find/?q={{{s}}}",
+  "justwatch.com": "https://www.justwatch.com/uk/search?q={{{s}}}",
+  "microsoft.com": "https://www.microsoft.com/en-us/search/explore?q={{{s}}}",
+  "pixabay.com": "https://pixabay.com/images/search/{{{s}}}/",
+  "translate.google.com": "https://translate.google.com/?sl=auto&tl=en&text={{{s}}}&op=translate",
+  "yr.no": "https://www.yr.no/en/search?q={{{s}}}",
+  "wikipedia.org": "https://en.wikipedia.org/w/index.php?search={{{s}}}",
+};

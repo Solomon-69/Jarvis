@@ -99,11 +99,15 @@ final class SpeechOutput {
     func bargeIn(_ partial: String) -> Bool {
         guard isSpeaking else { return false }
         let said = Set(recentLines.flatMap(Self.units))
-        let own = Self.units(partial).filter { !said.contains($0) }
+        let own = Self.units(partial).filter { !said.contains($0) && !Self.nods.contains($0) }
         guard own.count >= 2 else { return false }
         stop("barge-in \(partial)")
         return true
     }
+
+    /// Said while listening, not to take over: "ok, yeah", "mm hm", "d'accord".
+    private static let nods: Set<String> = ["ok", "okay", "yes", "yeah", "yep", "yup", "right", "sure", "mm", "mmm", "hm", "hmm", "mhm", "uh", "huh", "ah", "oh", "um",
+        "cool", "nice", "great", "good", "oui", "ouais", "accord", "d", "bien", "si", "vale", "嗯", "好", "对", "對"]
 
     /// CJK characters one by one, Latin words and numbers whole (as src/agent/voicecmd.js `units`).
     static func units(_ text: String) -> [String] {

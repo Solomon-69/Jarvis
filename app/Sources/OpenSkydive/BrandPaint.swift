@@ -34,17 +34,6 @@ extension BrandMark {
 
     // MARK: The mark by itself
 
-    /// The arrow on the orb, round (0,0) in its drawing's units (y down): two long sides, a soft inner corner, everything rounded.
-    static let orbArrow: CGPath = {
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -78, y: -78))
-        p.addLine(to: CGPoint(x: 88, y: -22))
-        p.addArc(tangent1End: CGPoint(x: 4, y: 4), tangent2End: CGPoint(x: -22, y: 88), radius: 70)
-        p.addLine(to: CGPoint(x: -22, y: 88))
-        p.closeSubpath()
-        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10))
-    }()
-
     /// The mark with nothing round it, `d` points across, standing still.
     static func companionImage(diameter d: CGFloat) -> NSImage {
         let orb = OrbShader.shared?.still(OrbLook(), px: Int(d * 2))
@@ -52,10 +41,7 @@ extension BrandMark {
             if let orb { ctx.draw(orb, in: r) } else { ctx.setFillColor(rgb(BrandPalette.sky)); ctx.fillEllipse(in: r.insetBy(dx: d * 0.04, dy: d * 0.04)) }
             ctx.translateBy(x: r.midX, y: r.midY)
             ctx.scaleBy(x: d / 630, y: -d / 630)
-            ctx.setShadow(offset: CGSize(width: 0, height: -d * 0.012), blur: d * 0.07, color: rgb(0x03143c, 0.42))
-            ctx.addPath(orbArrow)
-            ctx.setFillColor(.white)
-            ctx.fillPath()
+            drawOrbArrow(ctx, blur: d * 0.07, drop: d * 0.012)
         }
     }
 

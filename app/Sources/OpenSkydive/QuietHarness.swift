@@ -10,6 +10,7 @@ enum QuietHarness {
         NSApp.setActivationPolicy(.accessory)
         // Pictures always in the dark look, whatever the Mac shows now.
         if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
         swap(#selector(NSWindow.orderFrontRegardless), #selector(NSWindow.osd_quietOrderFront))
         swap(#selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.osd_quietMakeKey(_:)))
         swap(#selector(NSWindow.makeKey as (NSWindow) -> () -> Void), #selector(NSWindow.osd_quietKey))

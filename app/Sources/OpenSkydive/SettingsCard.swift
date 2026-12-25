@@ -26,13 +26,13 @@ struct SettingsCard<Icon: View, Trailing: View, Extra: View>: View {
                             if let highlight {
                                 highlight.font(.caption.weight(.semibold)).foregroundStyle(.white)
                                     .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.accentColor))
+                                    .background(Capsule().fill(Color.sky))
                             }
                         }
                         detail.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).font(.system(size: 17)) }
+                    if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.sky).font(.system(size: 17)) }
                 }
                 HStack(alignment: .bottom, spacing: 6) {
                     WrapLayout(spacing: 6) { ForEach(chips.indices, id: \.self) { chips[$0] } }
@@ -43,7 +43,7 @@ struct SettingsCard<Icon: View, Trailing: View, Extra: View>: View {
             }
             .padding(.vertical, 4)
         }
-        .listRowBackground(selected ? Color.accentColor.opacity(0.10) : nil)
+        .listRowBackground(selected ? Color.sky.opacity(0.10) : nil)
     }
 }
 
@@ -135,7 +135,7 @@ struct SetupStep<Content: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "\(n)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 22, height: 22).background(Circle().fill(Color.accentColor))
+                .frame(width: 22, height: 22).background(Circle().fill(Color.sky))
             VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.headline)
                 content()

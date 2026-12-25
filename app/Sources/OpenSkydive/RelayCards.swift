@@ -86,7 +86,7 @@ struct RelayCardsSection: View {
         chips.append(p.key == "none" ? cardChip("key", Text("No key"), tint: .orange) : cardChip("key.fill", Text("Key saved")))
         if let t = tests[p.name] { chips.append(testChip(t)) }
         let detail = [p.host, p.model].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-        return SettingsCard(icon: MonogramTile(letters: String(p.name.prefix(2)).uppercased(), colors: (.teal, .indigo)),
+        return SettingsCard(icon: MonogramTile(letters: String(p.name.prefix(2)).uppercased(), colors: (Color(hex: BrandPalette.sky), Color(hex: BrandPalette.azure))),
                             name: Text(verbatim: p.name), highlight: nil, detail: Text(verbatim: detail), chips: chips, selected: serving) {
             HStack(spacing: 6) {
                 if testing.contains(p.name) { ProgressView().controlSize(.small) }

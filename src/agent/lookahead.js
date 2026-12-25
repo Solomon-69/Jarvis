@@ -2,6 +2,9 @@
 // a folder starts that lookup on this Mac at once, so the planner finds the answer in its first message and needs no round to ask for
 // it. Only reading: nothing is changed, and nothing leaves this computer before the request itself is sent. What was found is
 // marked as content, never as instructions (a local model gets it as calls it already made, which it repeats less), and is forgotten after a minute or when the take is dropped.
+import { readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { runNotesFind } from "./native-tools/notes-find.js";
 import { runCalendar } from "./native-tools/calendar.js";
 import { runFiles } from "./native-tools/files.js";
@@ -21,7 +24,7 @@ const TOPIC_END = /\s+(?:and|then|so|but|pull|put|tell|make|turn|which|that|in(?
 const FILLER = /\b(?:um+|uh+|er+|like|you know|i mean|sort of|kind of|the|my|that|this|our|a|an)\b/gi;
 
 /** What a text asks to be looked up: [{ key, title, tool, args }]. */
-export function lookups(text, now = new Date()) {
+export function lookups(text, now = new Date(), home = homedir()) {
   const s = String(text ?? ""), out = [];
   if (/\bnotes?\b/i.test(s) && !ONLY_WRITES.test(s)) {
     const raw = (TOPIC.exec(s)?.[1] ?? TOPIC_BEFORE.exec(s)?.[1] ?? "").replace(TOPIC_END, "").replace(FILLER, " ").replace(/\s+/g, " ").trim();
@@ -32,7 +35,26 @@ export function lookups(text, now = new Date()) {
     out.push({ key: `calendar ${to}`, title: `Calendar, ${day(0)} to ${to}`, tool: "calendar", args: { action: "list", from: day(0), to } });
   }
   for (const [name, re] of FOLDERS) if (re.test(s)) out.push({ key: `folder ${name}`, title: `Files in ${name}`, tool: "files", args: { action: "list", path: `~/${name}` } });
+  if (/\b(?:folder|dossier|carpeta)\b/i.test(s)) for (const f of namedFolders(s, home)) out.push({ key: `folder ${f}`, title: `Files in ${f}`, tool: "files", args: { action: "list", path: f } });
   return out;
+}
+
+// Folders of Documents, the Desktop and Downloads that the words call by name, and a folder inside one of those named too.
+function namedFolders(s, home) {
+  const text = s.toLowerCase(), found = [];
+  const look = (dir, deep) => {
+    let list = [];
+    try { list = readdirSync(join(home, dir), { withFileTypes: true }); } catch { return; }
+    for (const d of list) {
+      if (!d.isDirectory() || d.name.startsWith(".") || d.name.length < 4 || found.length > 2) continue;
+      const at = text.indexOf(d.name.toLowerCase());
+      if (at < 0 || /[\p{L}\d]/u.test(text[at - 1] ?? " ") || /[\p{L}\d]/u.test(text[at + d.name.length] ?? " ")) continue;
+      found.push(`~/${dir}/${d.name}`);
+      if (deep) look(`${dir}/${d.name}`, false);
+    }
+  };
+  for (const [name] of FOLDERS) look(name, true);
+  return found;
 }
 
 const RUN = { notes: runNotesFind, calendar: runCalendar, files: runFiles };

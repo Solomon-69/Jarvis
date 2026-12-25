@@ -3,18 +3,23 @@ import SwiftUI
 
 struct ServiceSettings: View {
     @ObservedObject var supervisor: ServiceSupervisor
+    private var running: Bool { switch supervisor.mode { case .owned, .external: return true; default: return false } }
 
     var body: some View {
         SettingsPage(pane: .service) {
-            Section("Service") {
-                LabeledContent("Status", value: supervisor.status)
-                LabeledContent("Endpoint", value: supervisor.baseURL.appendingPathComponent("mcp").absoluteString)
+            Section("Now") {
+                LabeledContent("Status") { StateDot(text: supervisor.status, color: running ? .green : .orange) }
+                LabeledContent("Thinks with", value: supervisor.brainLine ?? supervisor.displayModel)
+                LabeledContent("Started", value: supervisor.health?.started.map(ConnectedAgents.display) ?? "—")
                 LabeledContent("Version", value: supervisor.health?.version ?? "—")
-                LabeledContent("Vision provider", value: supervisor.health?.provider ?? "—")
-                LabeledContent("Model", value: supervisor.health?.model ?? "—")
+            }
+            Section("For other assistants") {
+                LabeledContent("Address") {
+                    Text(verbatim: supervisor.baseURL.appendingPathComponent("mcp").absoluteString).textSelection(.enabled)
+                }
                 LabeledContent("Other assistants", value: supervisor.health?.models?.mcpLabel ?? "—")
                     .help(supervisor.health?.models?.mcpHelp ?? "")
-                LabeledContent("Started", value: supervisor.health?.started.map(ConnectedAgents.display) ?? "—")
+                LabeledContent("Reads the screen with", value: supervisor.health?.model ?? "—")
             }
             Section {
                 HStack {
@@ -44,10 +49,10 @@ struct PermissionsSettings: View {
             Section {
                 ForEach(Permission.allCases) { p in
                     let granted = status.granted[p] == true
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(p.title)
-                            Text(p.detail).font(.caption).foregroundStyle(.secondary)
+                            Text(p.detail).font(.system(size: 11.5)).foregroundStyle(.secondary).lineSpacing(1.5)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()

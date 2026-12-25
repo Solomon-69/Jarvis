@@ -1,33 +1,8 @@
-// Pieces of Settings > Voice > Voice models (VoiceLocalSection): the filter capsules with one highlight that slides between them; the
+// Pieces of Settings > Voice > Voice models (VoiceLocalSection; its filter is FilterChips): the
 // card, its rating bars that say what they mean, and its buttons; the white rounded tile with the model maker's official mark
 // (app/Resources/Brands, see NOTICE.md) or Apple's; and the "Add model" form.
 import AppKit
 import SwiftUI
-
-/// A row of filter capsules, symbol first; one blue highlight slides to the chosen one.
-struct FlowChips: View {
-    @Binding var selection: VoiceLocalSection.Filter
-    @Namespace private var space
-
-    var body: some View {
-        WrapLayout(spacing: 5) {
-            ForEach(VoiceLocalSection.Filter.allCases, id: \.self) { f in
-                let on = f == selection
-                Button { withAnimation(.spring(duration: 0.32, bounce: 0.15)) { selection = f } } label: {
-                    HStack(spacing: 5) { Image(systemName: f.symbol).font(.system(size: 11, weight: .semibold)); Text(f.title) }
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(on ? Color.white : .primary)
-                        .padding(.horizontal, 10).frame(height: 28)
-                        .background { if on { Capsule().fill(Color(hex: BrandPalette.accent)).matchedGeometryEffect(id: "on", in: space) } }
-                        .background(Capsule().fill(Color.primary.opacity(0.07)))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-}
 
 /// One model: the maker's mark, its name and a line on it, its ratings, its facts, and the one thing to do with it next.
 struct VoiceCard<Ratings: View, Action: View, Extra: View>: View {
