@@ -86,7 +86,7 @@ final class PanelFlight: NSObject {
                 state.morph = t
             }
             state.opacity = min(1, t * 6)
-        } done: {}
+        } done: { [weak self] in self?.settle(panel) }
     }
 
     /// Flies the panel back into the anchor, then runs `done` (which orders it out) and resets the content.
@@ -138,6 +138,13 @@ final class PanelFlight: NSObject {
                 self.frame(link)
             }
         }
+    }
+
+    /// The field editor starts while the bar is still tiny and keeps a frame a few points up and to the left of where it
+    /// belongs: give it the place it has in a bar that simply appears.
+    private func settle(_ panel: NSPanel) {
+        guard let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor, let field = editor.delegate as? NSTextField else { return }
+        editor.frame = NSRect(origin: .zero, size: field.bounds.size)
     }
 
     /// Ends any flight at once without running its completion and puts the content back at rest.
