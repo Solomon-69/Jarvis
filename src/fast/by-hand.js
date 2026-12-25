@@ -1,0 +1,88 @@
+// Whole jobs done the way a hand does them: menus, buttons, typing, opening a file. A script needs the person's permission for each app
+// it talks to (macOS asks once for every one) and works where nobody can see it, so the hand goes first. A script is left for what the screen
+// cannot give exactly (reading a table, listing days, sorting) and for a hand that failed before it wrote anything.
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { icsEvent } from "../agent/native-tools/calendar.js";
+import { dataOf } from "./plan.js";
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lineOf = (tree, re) => String(tree).split("\n").find((l) => re.test(l));
+
+/** Runs steps in one app; throws with what failed. `wrote` in the error: something may already stand on the screen. */
+async function steps(run, app, list) {
+  const r = await run.execute("act", { app, steps: list, state: "settled" }), d = dataOf(r);
+  if (r.isError || !d || d.failed) throw Object.assign(new Error(d?.failed?.error ?? r.content[0].text), { wrote: (d?.failed?.i ?? 0) > 0 });
+  return d.state ?? "";
+}
+async function open(run, args) {
+  const r = await run.execute("open_app", args);
+  if (r.isError || /^error/.test(r.content[0].text)) throw new Error(r.content[0].text);
+}
+/** A file of its own in a folder of its own, so the window gets a plain name and nothing is written over. */
+const temp = (name, text) => { const f = join(mkdtempSync(join(tmpdir(), "jarvis-")), name); writeFileSync(f, text); return f; };
+const plain = (s) => String(s ?? "").replace(/[\\/:*?"<>|\n\r]+/g, " ").trim().slice(0, 60);
+const csv = (rows) => rows.map((r) => r.map((v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
+
+const HAND = {
+  /** A note of its own. The fixed rule lets text only into a note that is still empty, so a "New Note" that did nothing harms no other note. */
+  async new_note({ text }, run) {
+    const said = String(text ?? "").trim();
+    if (!said) return null;
+    await open(run, { app: "Notes" });
+    await steps(run, "Notes", [{ menu: "File > New Note" }]);
+    const tree = await steps(run, "Notes", [{ type: said }]);
+    const first = said.split("\n")[0].slice(0, 40);
+    return tree.includes(first) ? { text: `ok: a new note says “${said.length > 120 ? `${said.slice(0, 120)}…` : said}”` } : { text: `ok: typed a new note that starts “${first}”; look at it to be sure` };
+  },
+  async textedit({ action, text, save_path }, run) {
+    if (action !== "write_document" || save_path || typeof text !== "string") return null;
+    await open(run, { app: "TextEdit" });
+    await steps(run, "TextEdit", [{ menu: "File > New" }, { type: text }]);
+    return { text: "ok: a new TextEdit document holds the text" };
+  },
+  /** Pages opens a text file as a new document of its own. */
+  async pages({ action, text }, run) {
+    if (action !== "write_document" || typeof text !== "string" || !text) return null;
+    const name = plain(text.split("\n").find((l) => l.trim())) || "Text";
+    await open(run, { app: "Pages", file: temp(`${name}.txt`, text) });
+    return { text: `ok: a new Pages document “${name}” holds the text; it is not saved anywhere yet` };
+  },
+  /** Numbers opens a list of rows as a new document with one table. */
+  async numbers({ action, rows, title }, run) {
+    if (action !== "create_table" || !Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length)) return null;
+    const name = plain(title) || "Table";
+    await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(rows)) });
+    return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table; it is not saved anywhere yet` };
+  },
+  /** Calendar takes an event from a file, and asks which calendar when there are several. */
+  async calendar(args, run) {
+    if (args.action !== "add") return null;
+    const e = icsEvent(args), x = run.rt.engine.x;
+    await open(run, { app: "Calendar", file: temp(`${plain(args.title)}.ics`, e.ics) });
+    for (let i = 0; i < 20; i++) {
+      const tree = await x.ax("Calendar").catch(() => ""), ok = lineOf(tree, /^\s*\d+ button (?:OK|Add|Ajouter|Añadir)\b/);
+      if (ok) {
+        const pick = lineOf(tree, /^\s*\d+ pop ?up button/), list = [];
+        if (args.calendar && pick) list.push({ click: Number(pick.trim().split(" ")[0]), option: args.calendar });
+        await steps(run, "Calendar", [...list, { click: Number(ok.trim().split(" ")[0]) }]);
+        return { text: `ok: added ${e.said}` };
+      }
+      await wait(150);
+    }
+    return { text: `ok: Calendar took ${e.said}` };
+  },
+};
+
+/** The answer of a job done by hand, or null: do it the other way. `name` and `args` as the tool was called. */
+export async function byHand(run, name, args = {}) {
+  const job = Object.hasOwn(HAND, name) ? HAND[name] : null;
+  if (!job || process.platform !== "darwin") return null;
+  try { return await job(args, run); } catch (e) {
+    if (e.code === "rule") throw e;
+    run.rt?.log?.(`by hand: ${name}: ${e.message}`);
+    // Words may already stand somewhere: doing it a second time could make two.
+    return e.wrote ? { text: `error: ${name} by hand stopped half way: ${e.message}. Observe the app and finish it there` } : null;
+  }
+}

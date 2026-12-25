@@ -8,13 +8,13 @@ test("the apps a script talks to are found, without the ones asked for at the fi
   assert.deepEqual(targetsOf(`tell application id "com.apple.Numbers"\nend tell\ntell application "System Events" to x\nApplication("Calendar").calendars()`), ["com.apple.Numbers", "Calendar"]);
 });
 
-test("a box of macOS is raised once and never waited for; the task goes on on the screen", async () => {
+test("a task never raises the box that asks for control of an app; it goes on on the screen", async () => {
   const calls = [];
   setScriptGate(async (app, { ask }) => { calls.push(ask); return ask ? new Promise(() => {}) : "ask"; });
   const t0 = Date.now();
-  await assert.rejects(mayScript(`tell application "Numbers" to activate`, quick), /That box is theirs.*on the screen/s);
+  await assert.rejects(mayScript(`tell application "Numbers" to activate`, quick), /by script yet.*on the screen/s);
   assert.ok(Date.now() - t0 < 200);
-  assert.deepEqual(calls, [false, true]);
+  assert.deepEqual(calls, [false]);
 });
 
 test("an app that is allowed is asked about once; one that is not running is opened to be asked about", async () => {

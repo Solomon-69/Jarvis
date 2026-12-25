@@ -64,7 +64,8 @@ function notes(events = [], from = 0) {
   });
 }
 
-const dataOf = (r) => { if (r?.structuredContent) return r.structuredContent; try { return JSON.parse(r.content[0].text); } catch { return null; } };
+/** What an act or observe answered, as data. */
+export const dataOf = (r) => { if (r?.structuredContent) return r.structuredContent; try { return JSON.parse(r.content[0].text); } catch { return null; } };
 const pictures = (r) => (r.content ?? []).filter((c) => c.type === "image" || (c.type === "text" && /^Screenshot/.test(c.text)));
 const extras = (r) => (r.content ?? []).slice(1).filter((c) => c.type === "text" && !/^Screenshot/.test(c.text)).map((c) => c.text);
 

@@ -11,6 +11,7 @@
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
+import { byHand } from "../fast/by-hand.js";
 import { askPerson } from "../rules/ask.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { withContext } from "./thread.js";
@@ -245,7 +246,7 @@ export class DelegateRun {
 
   // A whole job in one call, without the screen (native-tools/).
   async direct(name, args, signal) {
-    const r = await runNativeTool(name, args, nativeContext(this, signal));
+    const r = (await byHand(this, name, args)) ?? await withRules(this.rules, () => runNativeTool(name, args, nativeContext(this, signal)));
     stageOf(this).show(name, args, r);
     return text(r.text, r.text.startsWith("error"));
   }

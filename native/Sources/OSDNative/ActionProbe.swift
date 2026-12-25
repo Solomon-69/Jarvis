@@ -13,6 +13,8 @@ enum ActionProbe {
             out["role"] = AXHelpers.str(element, kAXRoleAttribute)
             out["subrole"] = AXHelpers.str(element, kAXSubroleAttribute)
             out["labels"] = labels(element)
+            // A text with nothing in it yet: a new note may be written into, one with words may not (rules/judge.js).
+            if out["role"] as? String == "AXTextArea", let n = AXHelpers.attr(element, kAXNumberOfCharactersAttribute) as? Int { out["empty"] = n == 0 }
         }
         if let window {
             out["window"] = AXHelpers.str(window, kAXTitleAttribute)

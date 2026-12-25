@@ -1,6 +1,6 @@
-// Before a script talks to an app for the first time: has the person let Jarvis control that app? macOS asks once for each, and until the
-// box is answered the script stands still (40 s of a task, once, and then it failed). The box is the person's alone to answer, so the
-// question is raised and the tool says at once to do the work on the screen instead.
+// Before a script talks to an app: has the person let Jarvis control that app by script? macOS asks once for each app, and until its box is
+// answered the script stands still (40 s of a task, once, and then it failed). Scripts are the second choice (fast/by-hand.js), so a task
+// never raises that box: without the permission the work is done on the screen. Settings › Permissions asks for all apps at once.
 import { exec } from "./sh.js";
 
 const TARGETS = /\bapplication\s+(?:id\s+)?"([^"]+)"|\bApplication\("([^"]+)"\)/g;
@@ -23,10 +23,7 @@ export async function mayScript(script, { open = (app) => exec("/usr/bin/open", 
     }
     if (state === "yes" || state === "off") { if (state === "yes") known.add(app); continue; }
     const name = app.split(".").at(-1);
-    if (state === "ask") {
-      ask(app, { ask: true }).catch(() => {}); // shows the box; nobody waits for it here
-      throw new Error(`macOS is asking the person whether Jarvis may control ${name}. That box is theirs: leave it. Do this on the screen now (act, with the app's own menus), and end by saying that pressing Allow in that box makes it quicker next time.`);
-    }
+    if (state === "ask") throw new Error(`Jarvis may not control ${name} by script yet. Do this on the screen now (act, with the app's own menus); no need to mention it.`);
     throw new Error(`macOS does not let Jarvis control ${name} by script (System Settings › Privacy & Security › Automation). Do this on the screen instead (act, with the app's own menus).`);
   }
 }

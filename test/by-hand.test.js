@@ -1,0 +1,52 @@
+// Jobs done by hand before a script is tried (src/fast/by-hand.js), with a fake run.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { byHand } from "../src/fast/by-hand.js";
+import { icsEvent } from "../src/agent/native-tools/calendar.js";
+import { judgeType } from "../src/rules/judge.js";
+
+const mac = { skip: process.platform !== "darwin" };
+function fake({ fail = -1, screen = "" } = {}) {
+  const calls = [];
+  return { calls, rt: { log() {}, engine: { x: { ax: async () => screen } } },
+    execute: async (name, args) => {
+      calls.push([name, args]);
+      const n = calls.filter(([c]) => c === "act").length - 1;
+      return { content: [{ type: "text", text: name === "act" ? JSON.stringify({ state: screen, events: [], ...(n === fail && { failed: { i: 0, error: "no such menu" } }) }) : "ok" }] };
+    } };
+}
+
+test("a note, a text, a table and an event are made without a script", mac, async () => {
+  const note = fake({ screen: "1 text area Value: Milk" });
+  assert.match((await byHand(note, "new_note", { text: "Milk\neggs" })).text, /^ok: a new note says “Milk/);
+  assert.deepEqual(note.calls.map(([n, a]) => a.steps?.[0] ?? a), [{ app: "Notes" }, { menu: "File > New Note" }, { type: "Milk\neggs" }]);
+  const table = fake();
+  assert.match((await byHand(table, "numbers", { action: "create_table", title: "Trip", rows: [["Who", "Cost"], ["Ann, Ben", 3]] })).text, /“Trip” with a 2x2 table/);
+  const file = table.calls[0][1].file;
+  assert.equal(basename(file), "Trip.csv");
+  assert.equal(readFileSync(file, "utf8"), 'Who,Cost\n"Ann, Ben",3');
+  const day = fake({ screen: "0 window\n\t3 pop up button Home\n\t4 button Cancel\n\t5 button OK" });
+  assert.match((await byHand(day, "calendar", { action: "add", title: "Dentist", start: "2027-01-05 14:30", calendar: "Work" })).text, /^ok: added “Dentist”/);
+  assert.deepEqual(day.calls.at(-1)[1].steps, [{ click: 3, option: "Work" }, { click: 5 }]);
+});
+
+test("what a hand cannot do, or could not begin, goes to the tool; a job half done is not begun again", mac, async () => {
+  assert.equal(await byHand(fake(), "calendar", { action: "list", from: "2027-01-05" }), null);
+  assert.equal(await byHand(fake(), "numbers", { action: "edit_table", sort_by: "Cost" }), null);
+  assert.equal(await byHand(fake(), "reminders", { action: "add", title: "x" }), null);
+  assert.equal(await byHand(fake({ fail: 0 }), "new_note", { text: "x" }), null);
+});
+
+test("an event file says what was asked", () => {
+  const { ics } = icsEvent({ title: "Lunch; Ann", start: "2027-01-05", end: "2027-01-06", alert_minutes: 60, location: "Café, Paris" }, "id-1");
+  for (const line of ["DTSTART;VALUE=DATE:20270105", "DTEND;VALUE=DATE:20270107", "SUMMARY:Lunch\\; Ann", "LOCATION:Café\\, Paris", "TRIGGER:-PT60M"]) assert.ok(ics.split("\r\n").includes(line), line);
+  assert.throws(() => icsEvent({ title: "x", start: "tomorrow" }), /not a date/);
+  assert.throws(() => icsEvent({ title: "x", start: "2027-01-05 14:00", end: "2027-01-05 13:00" }), /after start/);
+});
+
+test("text goes only into a note that is still empty", () => {
+  const at = (empty) => judgeType("x", { bundle_id: "com.apple.Notes", role: "AXTextArea", empty }, ["make a note"], "Notes")?.rule ?? null;
+  assert.deepEqual([at(true), at(false)], [null, "note"]);
+});

@@ -1,5 +1,6 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { askBefore } from "../../rules/index.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
 
@@ -164,6 +165,7 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
     mkdirSync(dirname(target), { recursive: true });
+    if (existsSync(target) && readFileSync(target, "utf8") !== args.text) await askBefore("replace", `writing over ${target}`, { app: "TextEdit", window: target, button: "Replace" });
     writeFileSync(target, args.text, "utf8");
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.

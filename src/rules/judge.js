@@ -99,7 +99,7 @@ export function judgeType(text, probe = {}, said = [], app = "") {
   if (PASSWORD_AGENTS.has(id) || probe.subrole === "AXSecureTextField") return no("password", "typing in a password field");
   if (id === OWN) return no("own", "typing in Jarvis's own window");
   if (/\n/.test(text) && chatApp(app)) return ask("send", `sending a message in ${app}`);
-  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !said.some((s) => NAMES_NOTE.test(s))) return no("note", "typing into a note that is already there");
+  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s))) return no("note", "typing into a note that is already there");
   return null;
 }
 

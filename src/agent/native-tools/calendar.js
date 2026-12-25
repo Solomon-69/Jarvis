@@ -1,4 +1,5 @@
 // macOS Calendar tool: list the events between two days or add one, through Apple Events, without opening Calendar on screen.
+import { randomUUID } from "node:crypto";
 import { exec, jxa } from "./sh.js";
 
 export const CALENDAR_HELP = "Apple Calendar: list the events from one day to another, or add an event, in one call.";
@@ -44,6 +45,24 @@ async function list({ from, to }, run) {
     JSON.stringify(out)`, 40000, run)).sort((x, y) => x.start - y.start);
   if (!out.length) return { text: `ok: nothing in Calendar from ${show(a, true)} to ${show(b, true)}` };
   return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar})`).join("\n")}` };
+}
+
+const stamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+const day = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const ical = (s) => String(s).replace(/([\\;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
+/** The event as a calendar file (RFC 5545), which Calendar takes without a script: {ics, said}. Throws on a bad date. */
+export function icsEvent({ title, start, end, alert_minutes, location, notes }, id = randomUUID()) {
+  if (!String(title ?? "").trim()) throw new Error("title is required");
+  const a = when(start), b = end ? when(end) : { at: new Date(+a.at + 3_600_000) };
+  if (a.timed && b.at <= a.at) throw new Error("end must be after start");
+  const last = new Date(+(end ? b.at : a.at)); // an all-day event ends on the day after its last one
+  last.setDate(last.getDate() + 1);
+  const alert = Number.isFinite(alert_minutes) && alert_minutes >= 0 ? Math.round(alert_minutes) : null;
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Jarvis//EN", "BEGIN:VEVENT", `UID:${id}`, `DTSTAMP:${stamp(new Date())}`,
+    ...(a.timed ? [`DTSTART:${stamp(a.at)}`, `DTEND:${stamp(b.at)}`] : [`DTSTART;VALUE=DATE:${day(a.at)}`, `DTEND;VALUE=DATE:${day(last)}`]),
+    `SUMMARY:${ical(title)}`, ...(location ? [`LOCATION:${ical(location)}`] : []), ...(notes ? [`DESCRIPTION:${ical(notes)}`] : []),
+    ...(alert === null ? [] : ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${ical(title)}`, `TRIGGER:-PT${alert}M`, "END:VALARM"]), "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+  return { ics, said: `“${title}” on ${show(a.at, !a.timed)}${alert === null ? "" : `, with an alert ${alert} minutes before`}` };
 }
 
 async function add({ title, start, end, calendar, alert_minutes, location, notes }, run) {

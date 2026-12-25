@@ -58,6 +58,9 @@ export async function checkInput(x, app, method, args) {
   await settle(await judge(), { app, probe: p, again: judge });
 }
 
+/** For a tool that does such a thing without a press (it writes over a file, say): asks the person, and throws unless they say yes. */
+export const askBefore = (rule, what, { app = "", window = "", button } = {}) => settle({ rule, what, how: "ask", button }, { app, probe: { window } });
+
 /** Checks the words a model used to point at something (locate_click), which may be all there is to go by. What is only to be asked
     about is asked at the press itself, with the real button. */
 export const checkDescription = (app, text) => { const hit = judgePress({ labels: [text], bundle: app }, said()); if (hit && hit.how !== "ask") refuse(hit); };
