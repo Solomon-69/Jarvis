@@ -6,8 +6,6 @@ import SwiftUI
 final class PermissionTour: ObservableObject {
     @Published private(set) var shown: Permission
     @Published private(set) var start = Date()
-    /// Counts presses, so that each one can show.
-    @Published private(set) var presses = 0
     private var chosen = false
 
     init() {
@@ -16,7 +14,7 @@ final class PermissionTour: ObservableObject {
         chosen = asked != nil
     }
 
-    func show(_ p: Permission) { chosen = true; presses += 1; withAnimation(.spring(duration: 0.35, bounce: 0.2)) { play(p) } }
+    func show(_ p: Permission) { chosen = true; withAnimation(.spring(duration: 0.35, bounce: 0.2)) { play(p) } }
 
     /// Called when a loop ends.
     func ended(granted: [Permission: Bool]) {
@@ -50,64 +48,49 @@ struct PermissionTourView: View {
     }
 }
 
-/// A row that plays its demo when pressed: it lights under the pointer, gives a little when pressed, flashes, and stays marked
-/// with a line along its foot that fills as the demo plays. `info` is a real button (a tap gesture here never arrived); `side`
-/// holds what has its own press.
+/// A row that plays its demo when pressed. Only its logo shows it: blue while the demo plays (founder 2026-12-25). `info` is a real
+/// button (a tap gesture here never arrived); `side` holds what has its own press.
 struct PermissionPick<Info: View, Side: View>: View {
     @ObservedObject var tour: PermissionTour
     let permission: Permission
-    /// How far the light reaches past the row's own content.
-    var reach: EdgeInsets = .init()
+    /// The logo's size, and the room round the logo and words that also takes the press.
+    var logo: CGFloat = 38
+    var room: EdgeInsets = .init()
     @ViewBuilder var info: Info
     @ViewBuilder var side: Side
-    @State private var over = false
-    @State private var down = false
-    @Environment(\.accessibilityReduceMotion) private var still
-    private var on: Bool { tour.shown == permission }
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { tour.show(permission) } label: {
-                HStack(spacing: 0) { info; Spacer(minLength: 8) }.contentShape(Rectangle())
-            }
-            .buttonStyle(PressReport(down: $down))
+            Button { tour.show(permission) } label: { info }
+                .buttonStyle(PermissionPress(permission: permission, playing: tour.shown == permission, logo: logo, room: room))
+                .help("Show how")
             side
         }
-            .scaleEffect(down && !still ? 0.975 : 1)
-            .background {
-                ZStack(alignment: .bottomLeading) {
-                    Rectangle().fill(Onb.accent.opacity(on ? 0.2 : 0))
-                    Rectangle().fill(Color.white.opacity(down ? 0.12 : over && !on ? 0.06 : 0))
-                    if on {
-                        Rectangle().fill(Color.white).phaseAnimator([0, 1, 0], trigger: tour.presses) { v, x in v.opacity(0.16 * x) } animation: { $0 == 1 ? .easeOut(duration: 0.08) : .easeOut(duration: 0.4) }
-                        Rectangle().fill(Onb.accent).frame(width: 3)
-                        progress
-                    }
-                }
-                .padding(.init(top: -reach.top, leading: -reach.leading, bottom: -reach.bottom, trailing: -reach.trailing))
-            }
-            .contentShape(Rectangle())
-            .onHover { over = $0 }
-            .animation(.spring(duration: 0.25, bounce: 0.3), value: down)
-            .animation(.easeOut(duration: 0.15), value: over)
-            .help("Show how")
-    }
-
-    private var progress: some View {
-        let seconds = PermissionScript.of(permission).period / PermissionScript.speed
-        return TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
-            Rectangle().fill(Onb.accent).frame(height: 2)
-                .scaleEffect(x: loopTime(ctx.date, since: tour.start, period: seconds) / seconds, anchor: .leading)
-        }
-        .frame(height: 2)
     }
 }
 
-/// Draws nothing of its own: the whole row shows the press.
-private struct PressReport: ButtonStyle {
-    @Binding var down: Bool
+/// The logo and the words; the logo gives a little under a press.
+private struct PermissionPress: ButtonStyle {
+    let permission: Permission
+    let playing: Bool
+    let logo: CGFloat
+    let room: EdgeInsets
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onChange(of: configuration.isPressed) { _, now in down = now }
+        HStack(spacing: logo * 0.36) {
+            Image(systemName: permission.symbol)
+                .font(.system(size: logo * 0.45, weight: .semibold))
+                .foregroundStyle(playing ? Color.white : .primary)
+                .frame(width: logo, height: logo)
+                .background(RoundedRectangle(cornerRadius: logo * 0.26).fill(playing ? Onb.accent : Color.primary.opacity(0.1)))
+                .scaleEffect(configuration.isPressed ? 0.88 : 1)
+                .animation(.spring(duration: 0.25, bounce: 0.4), value: configuration.isPressed)
+            configuration.label
+            Spacer(minLength: 8)
+        }
+        .padding(room)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 }
 

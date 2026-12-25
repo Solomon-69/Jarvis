@@ -51,7 +51,7 @@ struct PermissionsSettings: View {
             Section {
                 ForEach(Permission.allCases) { p in
                     let granted = status.granted[p] == true
-                    PermissionPick(tour: tour, permission: p, reach: .init(top: 6, leading: 10, bottom: 6, trailing: 10)) {
+                    PermissionPick(tour: tour, permission: p, logo: 30) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(p.title)
                             Text(p.detail).font(.system(size: 11.5)).foregroundStyle(.secondary).lineSpacing(1.5)

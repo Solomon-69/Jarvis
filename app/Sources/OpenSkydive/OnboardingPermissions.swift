@@ -46,23 +46,14 @@ struct PermissionRow: View {
     let permission: Permission
     let granted: Bool
     @ObservedObject var tour: PermissionTour
-    private var playing: Bool { tour.shown == permission }
 
     var body: some View {
-        PermissionPick(tour: tour, permission: permission) {
-            HStack(spacing: 14) {
-            Image(systemName: permission.symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 10).fill(playing ? Onb.accent : Color.white.opacity(0.1)))
-                .symbolEffect(.bounce, value: playing)
+        PermissionPick(tour: tour, permission: permission, room: .init(top: 7, leading: 16, bottom: 7, trailing: 0)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).font(.system(size: 15, weight: .semibold))
                 Text(permission.detail).font(.system(size: 11)).foregroundStyle(Onb.secondary)
                     .multilineTextAlignment(.leading).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
-            }
-            .padding(.leading, 16).padding(.vertical, 7).frame(maxHeight: .infinity)
         } side: {
             Group {
             if granted {
