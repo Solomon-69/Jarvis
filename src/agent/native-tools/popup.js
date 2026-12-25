@@ -38,7 +38,7 @@ const pick = (buttons, want) => {
 
 // Notifications share their buttons ("Close"): the one meant is named by a word of its text in `app`.
 const about = (p, word) => p.kind !== "banner" || !word || p.text.toLowerCase().includes(word.toLowerCase());
-const BANNERS = " To press a button of one notification, send press with its button, and a word of its text as app.";
+const BANNERS = " To press a button of one notification, send press with its button, and a word of its text as app. Close takes it away; a stack has Clear All instead, and Show Details only unfolds it.";
 
 export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x, app = args.app ? String(args.app) : undefined;

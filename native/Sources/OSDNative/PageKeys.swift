@@ -14,7 +14,7 @@ enum PageKeys {
         var url: CFTypeRef?
         AXUIElementCopyAttributeValue(page, "AXURL" as CFString, &url)
         guard AddressField.untouched(AXHelpers.str(field, kAXValueAttribute), url: (url as? URL)?.absoluteString ?? "") else { return }
-        if AXUIElementSetAttributeValue(page, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { usleep(60_000) }
+        if AXUIElementSetAttributeValue(page, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { usleep(200_000) } // the page takes the first press only once it has the keyboard
     }
 
     private static func element(_ el: AXUIElement, _ name: String) -> AXUIElement? {
