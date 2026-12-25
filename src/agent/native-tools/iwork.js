@@ -22,13 +22,14 @@ export const wantsTextEdit = (messages) =>
 export const NUMBERS_HELP = "Create a new Apple Numbers spreadsheet populated with a 2D table of rows, or read, sort and add to the table of the open Numbers document, directly via Apple Events.";
 export const NUMBERS_PROPERTIES = {
   action: { type: "string", enum: ["create_table", "read_table", "edit_table"], description: "edit_table does all of sort_by, add_rows and cells that are given, in this order, and returns the table" },
-  sort_by: { type: "string", description: "For edit_table: the heading of the column to sort by" },
+  title: { type: "string", description: "create_table: its name" },
+  sort_by: { type: "string", description: "edit_table: the heading of the column to sort by" },
   descending: { type: "boolean", description: "Biggest or latest first" },
-  add_rows: { type: "array", description: "For edit_table: rows to add at the bottom; a value may be a formula: [[\"Total\", \"\", \"=SUM(C2:C5)\"]]", items: { type: "array", items: { type: "string" } } },
-  cells: { type: "object", description: "For edit_table: cells to set: {\"B7\": \"12\"}" },
+  add_rows: { type: "array", description: "edit_table: rows to add at the bottom; a value may be a formula: [[\"Total\", \"\", \"=SUM(C2:C5)\"]]", items: { type: "array", items: { type: "string" } } },
+  cells: { type: "object", description: "edit_table: cells to set: {\"B7\": \"12\"}" },
   rows: {
     type: "array",
-    description: "For create_table: 2D array of rows, e.g. [[\"Region\", \"Q1\", \"Q2\"], [\"North\", \"120\", \"135\"]]",
+    description: "create_table: 2D array of rows, e.g. [[\"Region\", \"Q1\", \"Q2\"], [\"North\", \"120\", \"135\"]]",
     items: { type: "array", items: { type: "string" } },
   },
 };

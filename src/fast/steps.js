@@ -37,6 +37,9 @@ async function fill(engine, app, n, text, signal) {
 async function goTo(engine, app, path, signal) {
   const { x } = engine;
   const fields = (els) => els.filter((e) => /field|combo/.test(e.role)).length;
+  // Pages, Numbers and Keynote show a small panel first, which has no box for a folder.
+  const more = parts(await x.ax(app)).find((e) => MORE.test(e.name));
+  if (more) { await x.click(app, more.n); await waitFor(x, app, (els) => !els.some((e) => MORE.test(e.name)), 1500, signal); }
   const before = fields(parts(await x.ax(app)));
   await x.key(app, "cmd+shift+g");
   const there = (els) => byId(els, /^PathTextField$/i) ?? (fields(els) > before && els.filter((e) => /field|combo/.test(e.role)).at(-1));
@@ -52,6 +55,7 @@ async function goTo(engine, app, path, signal) {
   await waitFor(x, app, (els) => !byId(els, /^PathTextField$/i) && fields(els) <= before, 2500, signal);
 }
 
+const MORE = /^(?:show more options|afficher plus d.options|mostrar más opciones)$/i;
 const NAME = /^saveAsNameTextField$/i, OK = /^OKButton$/i, CANCEL = /^CancelButton$/i;
 
 async function save(engine, app, { name, folder } = {}, signal) {

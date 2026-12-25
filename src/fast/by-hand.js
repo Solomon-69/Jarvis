@@ -47,14 +47,14 @@ const HAND = {
     if (action !== "write_document" || typeof text !== "string" || !text) return null;
     const name = plain(text.split("\n").find((l) => l.trim())) || "Text";
     await open(run, { app: "Pages", file: temp(`${name}.txt`, text) });
-    return { text: `ok: a new Pages document “${name}” holds the text; it is not saved anywhere yet` };
+    return { text: `ok: a new Pages document “${name}” is open and holds the text` };
   },
   /** Numbers opens a list of rows as a new document with one table. */
   async numbers({ action, rows, title }, run) {
     if (action !== "create_table" || !Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length)) return null;
     const name = plain(title) || "Table";
     await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(rows)) });
-    return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table; it is not saved anywhere yet` };
+    return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table, open in Numbers` };
   },
   /** Calendar takes an event from a file, and asks which calendar when there are several. */
   async calendar(args, run) {
