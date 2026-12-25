@@ -86,6 +86,17 @@ enum Desk {
         }
     }
 
+    /// Presses an app's own icon in the menu bar, as a click does: many small apps have nothing else. Returns the icon's words.
+    static func menuIcon(pid: pid_t) throws -> [String: Any] {
+        guard let b = AXHelpers.attr(AXUIElementCreateApplication(pid), "AXExtrasMenuBar"), CFGetTypeID(b) == AXUIElementGetTypeID(),
+              let icon = AXHelpers.children(b as! AXUIElement).first else { throw NativeError.notFound("this app has no icon in the menu bar") }
+        let words = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].map { AXHelpers.str(icon, $0) }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let r = AXUIElementPerformAction(icon, kAXPressAction as CFString)
+        // An icon that opens a menu answers only when the menu closes: no answer in time is an open menu.
+        guard r == .success || r == .cannotComplete else { throw NativeError.failed("the menu bar icon did not take the press") }
+        return ["icon": words]
+    }
+
     /// Moves a file to the bin, never past it. Returns where it is there, so that it can come back.
     static func trash(path: String) throws -> [String: Any] {
         var out: NSURL?

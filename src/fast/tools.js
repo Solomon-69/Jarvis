@@ -62,7 +62,7 @@ export const OBSERVE = {
   inputSchema: obj({ app: S("the app in front when left out"), find: S(), picture: { type: "boolean" } }),
 };
 const REPLY = { name: "reply", description: "Your answer to the user; ends the task. done: false when any part was not done, and text says which.", inputSchema: obj({ text: S(), done: { type: "boolean" } }, ["text"]) };
-const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked), mac (battery, disk, IP, open apps, windows side by side, desktops, Dock, screenshots, clipboard, Wi-Fi, lock), mac_files (copy, bin, unzip, tag, size, join PDFs, text of a picture, cut out its subject). Without args it answers how to use the topic.`,
+const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked), mac (battery, disk, IP, open apps, windows side by side, press an app's menu bar icon, desktops, Dock, screenshots, clipboard, Wi-Fi, lock), mac_files (copy, bin, unzip, tag, size, join PDFs, text of a picture, cut out its subject). Without args it answers how to use the topic.`,
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
 // These do something: the final words can come with the call (agent/delegate.js withSay), which saves a round.

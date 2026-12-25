@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const cells = (line) => line.split("|").slice(1, -1).map((c) => c.trim());
+// These may lock the Mac, and only the person can unlock it: after everything else, whether the list says so or not.
+const LOCKS = /\bscreen ?saver\b|\block (?:my |the |this )?(?:mac|screen|computer)\b|\b(?:sleep|turn (?:the |my )?screen off)\b/i;
 const ROW = /^\|\s*(\d+)\.(\d+)\s*\|/;
 
 /** @returns {{id: string, cat: string, test: string, say: string, passes: string, lane: string, last: boolean}[]} */
@@ -15,7 +17,7 @@ export function parseList(md) {
     const m = ROW.exec(line);
     if (!m) continue;
     const [id, test, say, passes, lane = ""] = cells(line);
-    if (say && passes) out.push({ id, cat: `${m[1]}. ${names.get(m[1]) ?? "Tests"}`, test: test.replace(/\s*\(run last\)/i, ""), say: fit(say), passes, lane, last: /run last/i.test(line) });
+    if (say && passes) out.push({ id, cat: `${m[1]}. ${names.get(m[1]) ?? "Tests"}`, test: test.replace(/\s*\(run last\)/i, ""), say: fit(say), passes, lane, last: /run last/i.test(line) || LOCKS.test(say) });
   }
   return out;
 }

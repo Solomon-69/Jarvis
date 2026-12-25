@@ -11,7 +11,7 @@ export class Results {
     this.file = join(dir, "results.csv");
     this.rows = [];
     this.done = new Set();
-    if (goOn && existsSync(this.file)) for (const l of readFileSync(this.file, "utf8").split("\n").slice(1)) { const id = /^(\d+\.\d+),/.exec(l)?.[1]; if (id && !/,skipped,/.test(l)) this.done.add(id); }
+    if (goOn && existsSync(this.file)) for (const l of readFileSync(this.file, "utf8").split("\n").slice(1)) { const id = /^(\d+\.\d+),/.exec(l)?.[1]; if (id && !/,skipped,|,fail,.*(?:screen (?:is |was )?lock|password field)/i.test(l)) this.done.add(id); }
     else writeFileSync(this.file, `${HEAD.join(",")}\n`);
     this.text = readFileSync(this.file, "utf8");
   }

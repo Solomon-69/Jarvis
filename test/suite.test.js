@@ -125,3 +125,11 @@ test("the code of a recipe goes on the clipboard, not through the agent", () => 
   assert.equal(r.code, "function draw() {}\n"); assert.match(r.how, /Open the editor/); assert.doesNotMatch(r.text, /function draw/); assert.match(r.text, /Warm/);
   assert.equal(readRecipe({ text: "## 3. Mandala\nTwelve strokes.", how: "x" }).how, "");
 });
+
+test("what may lock the Mac runs last, and what failed behind a lock screen runs again", () => {
+  const row = (id, say) => `| ${id} | T | ${say} | P | Direct |`;
+  assert.deepEqual(parseList([row("5.4", "Start the screen saver"), row("5.5", "Hide the Dock, then show it"), row("17.2", "Turn the screen off")].join("\n")).map((t) => t.last), [true, false, true]);
+  const dir = mkdtempSync(join(tmpdir(), "suite-"));
+  writeFileSync(join(dir, "results.csv"), "id,test,pass or fail,seconds,method,note\n5.5,Dock,fail,4,Claude,the screen was locked.\n5.6,Speed,fail,1,direct,it is wrong\n");
+  assert.deepEqual([...new Results(dir, { goOn: true }).done], ["5.6"]);
+});

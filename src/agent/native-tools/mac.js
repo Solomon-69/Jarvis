@@ -89,6 +89,11 @@ async function replace({ find, with: by = "" }, { rt }) {
   return ok(`Replaced in ${count} place${count === 1 ? "" : "s"}.`);
 }
 
+async function menuIcon({ app }, { rt }) {
+  const { icon } = await helper(rt)("menuicon", { app });
+  return ok(`the menu bar icon of ${app}${icon ? ` (${icon})` : ""} is pressed; look at ${app} (observe) for what it opened.`);
+}
+
 async function windows(_a, { rt }) {
   const [list, [w, h]] = await Promise.all([helper(rt)("windows", {}), jxa(`ObjC.import("AppKit"); const f = $.NSScreen.mainScreen.frame.size; JSON.stringify([f.width, f.height])`, 5000).then(JSON.parse)]);
   return ok(`the screen is ${w} x ${h}. Front first: ${list.windows.map((x) => { const [l, t, a, b] = String(x.frame).split(","); return `${x.app} "${x.title}" from (${l}, ${t}), ${a} x ${b}`; }).join("; ")}`);
@@ -214,11 +219,11 @@ const font = async ({ name }, { run }) => {
 };
 const emoji = async (_a, { rt }) => { await systemKey(49, ["ctrl", "cmd"], rt); return ok("The emoji picker is open."); };
 
-const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, windows, next_window: nextWindow, views, desktop, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
-arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app}: press an app's icon in the menu bar, the only way into many small apps; next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 
