@@ -70,7 +70,7 @@ struct PermissionsSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Section { PermissionPromise() }
+            Section { PermissionPromise(logo: 30) }
             Section("Apps and folders") {
                 HStack {
                     if let now = access.asking { ProgressView().controlSize(.small); Text("Asking about \(now)") } else { Text("macOS asks once for each app Jarvis works in.") }

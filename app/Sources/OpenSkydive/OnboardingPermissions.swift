@@ -30,9 +30,12 @@ struct PermissionsPage: View {
                 }
             }
                 PermissionPromise()
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
             }
             // The drawing and the list are one height; the pair sits nearer the title than Continue.
-            .padding(.top, 4).padding(.bottom, 36)
+            .padding(.top, 14).padding(.bottom, 26)
         } footer: {
             SecondaryLink(title: String(ui: "Set up later"), fill: false, action: next).fixedSize()
             Spacer()

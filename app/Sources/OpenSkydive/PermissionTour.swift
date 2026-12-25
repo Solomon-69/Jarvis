@@ -95,14 +95,21 @@ private struct PermissionPress: ButtonStyle {
 }
 
 /// Why the red warning is no cause for alarm, in what is true of Jarvis (src/rules/judge.js keeps it out of password windows).
+/// The shield sits in the same tile as the logos of the rows, and lines up with them.
 struct PermissionPromise: View {
+    var logo: CGFloat = 38
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "checkmark.shield.fill").font(.system(size: 18)).foregroundStyle(OnbStatus.green)
+        HStack(alignment: .center, spacing: logo * 0.36) {
+            Image(systemName: "checkmark.shield.fill")
+                .font(.system(size: logo * 0.47, weight: .semibold))
+                .foregroundStyle(OnbStatus.green)
+                .frame(width: logo, height: logo)
+                .background(RoundedRectangle(cornerRadius: logo * 0.26).fill(OnbStatus.green.opacity(0.16)))
             VStack(alignment: .leading, spacing: 2) {
-                Text("The red warning is normal").font(.system(size: 13, weight: .semibold))
+                Text("The red warning is normal").font(.system(size: logo > 30 ? 15 : 13, weight: .semibold))
                 Text("Your Mac shows it for every app that can do this much. Jarvis never reads or types your passwords. During a task, it shows the app it is working in to the AI you chose. You can switch all of this off at any time in System Settings.")
-                    .font(.system(size: 11.5)).opacity(0.7).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
