@@ -105,7 +105,7 @@ struct RelayCardsSection: View {
 
     private func testChip(_ t: RelayTest) -> AnyView {
         if t.ok == true { return cardChip("bolt.fill", Text("Connected · \(t.ms ?? 0) ms"), tint: .green) }
-        return cardChip("exclamationmark.triangle.fill", Text(t.status.map { "HTTP \($0)" } ?? String(ui: "Unreachable")), tint: .red)
+        return cardChip("exclamationmark.triangle.fill", Text("Unreachable"), tint: .red)
     }
 
     private func refresh() { Task { await load() } }

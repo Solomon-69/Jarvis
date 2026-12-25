@@ -4,11 +4,11 @@
 import Foundation
 
 enum SpokenReply {
-    /// A reply longer than this says more than "done".
-    static let brief = 140
+    /// A reply of several lines and more than this is a text to read, not a "done".
+    static let brief = 200
 
     static func isWorthReading(asked: String, reply: String) -> Bool {
-        reply.count > brief || reply.contains("\n") || asksForWords(asked)
+        asksForWords(asked) || (reply.count > brief && reply.contains("\n"))
     }
 
     /// A question, or a task whose result is something to know (English, French, Spanish, German, Chinese).
@@ -20,7 +20,7 @@ enum SpokenReply {
     private static let patterns = [
         // Opens with a question word, after "hey", "so", "and", "okay"…
         #"^(?:(?:hey|hi|ok|okay|so|and|um|uh|well|right|please|jarvis|alors|et|oye|y)[ ,]+)*(?:what|who|whose|whom|when|where|why|how|which|is|are|was|were|does|do i|do we|did|has|have i|am i|qui|que|quoi|quand|ou est|ou sont|pourquoi|comment|combien|quel|quelle|quels|quelles|est-ce|qu'|quien|quienes|cuando|donde|por que|como|cuanto|cuanta|cuantos|cuantas|cual|cuales|wer|was|wann|wo|warum|wie|welche[rs]?)\b"#,
-        #"\b(?:tell me|let me know|explain|describe|summari[sz]e|sum up|add up|work out|calculate|compare|count|translate|find out|look up|read (?:me|out|it)|what's|how (?:many|much)|remind me what|give me (?:the|a) (?:list|answer|number|summary))\b"#,
+        #"\b(?:tell me|let me know|explain|describe|summari[sz]e|sum up|add up|work out|calculate|compare|count|translate|find out|look up|research|recommend|suggest|check (?:if|whether|what|how)|read (?:me|out|it)|what's|how (?:many|much)|remind me what|give me (?:the|a) (?:list|answer|number|summary))\b"#,
         #"\b(?:dis-moi|dites-moi|explique|resume|calcule|compte|compare|traduis|combien|lis-moi)\b"#,
         #"\b(?:dime|explica|explicame|resume|calcula|cuenta|compara|traduce|cuanto|leeme)\b"#,
         #"\b(?:sag mir|erklare|zusammenfass|berechne|zahle|vergleiche|ubersetze|wie viele?)\b"#,

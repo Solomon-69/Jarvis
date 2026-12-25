@@ -9,6 +9,9 @@ extension HUDModel {
     func voiceEvent(_ chunk: VoiceChunk) {
         if let flush = chunk.flush { SpeechOutput.shared.flush(chunk.key, reason: flush); return }
         guard settings.speakReplies, ownsVoice(chunk.runID) else { return }
+        // What was done while the user is still talking is not talked over: that line stays unsaid, whole.
+        if isListening, voice.goesOn { voice.hushed.insert(chunk.key) }
+        guard !voice.hushed.contains(chunk.key) else { return }
         if let error = chunk.error { // silent: the bar says why
             SpeechOutput.shared.note("voice unavailable \(error)")
             listeningLanguage = String(ui: "Voice feedback is unavailable right now")

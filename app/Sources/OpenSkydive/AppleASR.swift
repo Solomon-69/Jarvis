@@ -82,7 +82,7 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
             reader = Task { await self.read() }
             try await analyzer.start(inputSequence: stream)
         } catch {
-            if !isEnded { onError(String(ui: "On-device speech: \(error.localizedDescription)")) }
+            if !isEnded { NSLog("Jarvis: speech \(error.localizedDescription)"); onError(String(ui: "I could not hear that. Try again.")) }
         }
     }
 
@@ -102,7 +102,7 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
             }
             onFinished()
         } catch {
-            if !isEnded { onError(String(ui: "On-device speech: \(error.localizedDescription)")) } else { onFinished() }
+            if !isEnded { NSLog("Jarvis: speech \(error.localizedDescription)"); onError(String(ui: "I could not hear that. Try again.")) } else { onFinished() }
         }
     }
 

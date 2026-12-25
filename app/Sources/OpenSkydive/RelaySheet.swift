@@ -1,5 +1,5 @@
-// The sheet behind "Add a relay" and Edit on a relay card (RelayCardsSection): name, base URL, API format
-// (auto-detect, OpenAI or Anthropic), API key, model and a fallback,
+// The sheet behind "Add a relay" and Edit on a relay card (RelayCardsSection): name, base URL, Type
+// (auto-detect, OpenAI or Anthropic), Key, model and a fallback,
 // Test connection (one tiny request through the service, so the result is what the service will see), and
 // Save or Save and use. The key goes to the service, which keeps it for Jarvis only, never in config.json;
 // an existing key is never shown, and an empty field keeps it.
@@ -92,12 +92,12 @@ struct RelaySheet: View {
             Form {
                 TextField("Name", text: $edit.name, prompt: Text(verbatim: "my-relay")).disabled(edit.existing != nil)
                 TextField("Base URL", text: $edit.baseUrl, prompt: Text(verbatim: "https://relay.example.com/v1"))
-                Picker("API format", selection: $edit.format) {
+                Picker("Type", selection: $edit.format) {
                     Text("Detect automatically").tag("auto")
                     Text("OpenAI (Chat Completions)").tag("openai")
                     Text("Anthropic (Messages)").tag("anthropic")
                 }
-                SecureField("API key", text: $key, prompt: edit.hasKey ? Text("Saved · paste to replace") : Text("Paste a key"))
+                SecureField("Key", text: $key, prompt: edit.hasKey ? Text("Saved · paste to replace") : Text("Paste a key"))
                 HStack {
                     TextField("Model", text: $edit.model, prompt: Text(verbatim: "gpt-4o"))
                     if let ids = test?.models, !ids.isEmpty {

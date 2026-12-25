@@ -1,6 +1,6 @@
 // The blob's look: our mark with nothing round it. Only under the pointer it opens to the left; the mark stays put on the right
-// while the glass grows out of it, so the eye has one fixed point. Listening and working show as a pulse of the mark and its colours
-// travelling round the ring.
+// while the glass grows out of it, so the eye has one fixed point. Listening and working show as colours travelling round
+// the ring.
 import AppKit
 import SwiftUI
 
@@ -31,41 +31,21 @@ struct BlobView: View {
         let face: Face = state.hovering ? .open : .rest, busy = Self.busy(model)
         HStack(spacing: 0) {
             Spacer(minLength: 0)
-            ZStack(alignment: .trailing) {
-                content(face, busy)
-                    .padding(.trailing, Blob.dot)
-                    .padding(.leading, 18)
-                mark(face, busy)
-            }
-            .frame(width: Self.width(model: model, supervisor: supervisor, hovering: state.hovering), height: Blob.dot, alignment: .trailing)
-            // Closed there is only the mark; open, it sits at the end of a bar of glass.
-            .clipShape(Capsule())
-            .background { if face == .open { Capsule().fill(.clear).darkGlass(in: Capsule()).transition(.opacity) } }
-            .contentShape(Capsule())
-            // Working or listening, the whole dot swells and settles; closed only, so the buttons under the pointer hold still.
-            .modifier(Pulse(active: busy && face == .rest, level: model.isListening ? model.levels.last ?? 0 : 0, still: reduceMotion))
+            BlobCoil(open: face == .open ? 1 : 0, width: Self.width(model: model, supervisor: supervisor, hovering: true), still: reduceMotion) {
+                row(busy)
+            } mark: { mark($0, busy) }
         }
         .padding(.top, Blob.inset)
         .padding(.trailing, Blob.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         .animation(.easeInOut(duration: 0.35), value: busy)
-        .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.36, dampingFraction: 0.76), value: face)
+        .animation(reduceMotion ? .easeOut(duration: 0.12) : .timingCurve(0.3, 0, 0.15, 1, duration: face == .open ? 0.42 : 0.5), value: face)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: model.activity)
         .environment(\.colorScheme, .dark)
     }
 
-    @ViewBuilder private func content(_ face: Face, _ busy: Bool) -> some View {
-        switch (face, busy) {
-        case (.rest, _): EmptyView()
-        case (.open, false): modelRow.transition(slide)
-        case (.open, true): busyRow.transition(slide)
-        }
-    }
-
-    /// Content comes out from behind the mark, sharpening as it lands.
-    private var slide: AnyTransition {
-        reduceMotion ? .opacity : .asymmetric(insertion: .modifier(active: Emerge(x: 26, blur: 7, opacity: 0), identity: Emerge(x: 0, blur: 0, opacity: 1)),
-                                              removal: .modifier(active: Emerge(x: 14, blur: 5, opacity: 0), identity: Emerge(x: 0, blur: 0, opacity: 1)))
+    @ViewBuilder private func row(_ busy: Bool) -> some View {
+        if busy { busyRow.transition(.opacity) } else { modelRow.transition(.opacity) }
     }
 
     private var modelRow: some View {
@@ -85,10 +65,10 @@ struct BlobView: View {
             .buttonStyle(.plain)
             .help("Type to Jarvis")
             HStack(spacing: 2) {
-                BlobButton(symbol: "waveform", help: "Talk to Jarvis", action: talk)
-                BlobButton(symbol: "keyboard", help: "Type to Jarvis", action: type)
-                BlobButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { model.toggleVoiceFeedback() }
-                BlobButton(symbol: "gearshape", help: "Settings", action: openSettings)
+                BlobButton(place: 3, symbol: "waveform", help: "Talk to Jarvis", action: talk)
+                BlobButton(place: 2, symbol: "keyboard", help: "Type to Jarvis", action: type)
+                BlobButton(place: 1, symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { model.toggleVoiceFeedback() }
+                BlobButton(place: 0, symbol: "gearshape", help: "Settings", action: openSettings)
             }
         }
         .frame(height: Blob.dot)
@@ -109,14 +89,14 @@ struct BlobView: View {
             }
             .buttonStyle(.plain)
             .help("Stop")
-            BlobButton(symbol: "gearshape", help: "Settings", action: openSettings)
+            BlobButton(place: 0, symbol: "gearshape", help: "Settings", action: openSettings)
         }
         .frame(height: Blob.dot)
     }
 
-    private func mark(_ face: Face, _ busy: Bool) -> some View {
+    private func mark(_ size: CGFloat, _ busy: Bool) -> some View {
         Button(action: talk) {
-            LiveMark(active: busy, still: reduceMotion).frame(width: face == .rest ? 56 : 46, height: face == .rest ? 56 : 46)
+            LiveMark(active: busy, still: reduceMotion).frame(width: 56, height: 56).scaleEffect(size)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }
@@ -145,25 +125,8 @@ struct BlobView: View {
     }
 }
 
-private struct Emerge: ViewModifier {
-    var x: CGFloat, blur: CGFloat, opacity: Double
-    func body(content: Content) -> some View { content.offset(x: x).blur(radius: blur).opacity(opacity) }
-}
-
-/// The dot's pulse while it listens or works: it swells and settles about once a second, more with the voice it hears. The
-/// clock stops with it, so a resting blob costs nothing. With less motion asked for, it only stays solid.
-private struct Pulse: ViewModifier {
-    var active: Bool, level: CGFloat, still: Bool
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || still)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
-            content.scaleEffect(active && !still ? 1 + 0.07 * (0.5 - 0.5 * cos(t * 2 * .pi / 1.1)) + 0.07 * min(1, level) : 1)
-                .animation(.easeOut(duration: 0.12), value: level)
-        }
-    }
-}
-
-/// The mark, always at full strength. While a task runs or it listens, the ring's colours travel round it; the pointer holds still.
+/// The mark, always at full strength. While a task runs or it listens, the ring's colours travel round it; its size and
+/// the pointer never change.
 private struct LiveMark: View {
     var active: Bool, still: Bool
     private static let ring = BrandMark.companionImage(diameter: 168, part: .ring)
@@ -190,6 +153,7 @@ private struct LiveMark: View {
 }
 
 private struct BlobButton: View {
+    let place: Int
     let symbol: String
     let help: LocalizedStringKey
     let action: () -> Void
@@ -203,6 +167,7 @@ private struct BlobButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .modifier(Rolls(place: place))
         .onHover { over = $0 }
         .animation(.easeOut(duration: 0.12), value: over)
         .help(help)

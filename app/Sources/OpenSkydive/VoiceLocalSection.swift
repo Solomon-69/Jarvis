@@ -158,9 +158,9 @@ struct VoiceLocalSection: View {
     /// The runtime size only once the service has said it (and only while the runtime is still to download).
     private var footer: Text {
         guard let r = local.list?.runtime, r.size > 0, !r.installed else {
-            return Text("Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt.")
+            return Text("Local models recognise speech on this computer, with no account and no network once downloaded.")
         }
-        return Text("Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt. The first download adds the runtime (\(Self.megabytes(r.size))).")
+        return Text("Local models recognise speech on this computer, with no account and no network once downloaded. The first download also adds a helper (\(Self.megabytes(r.size))).")
     }
 
     /// A folder already on disk: the model is used where it is, never copied or deleted.
@@ -168,7 +168,7 @@ struct VoiceLocalSection: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = String(ui: "Choose a folder with a sherpa-onnx streaming model (tokens.txt and .onnx files)")
+        panel.message = String(ui: "Choose the folder of a voice model")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { _ = await local.add(name: url.lastPathComponent, path: url.path) }
     }

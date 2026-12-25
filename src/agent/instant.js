@@ -94,12 +94,12 @@ function single(t, find, prev) {
   if (/^(?:search|google|look up)\b/i.test(t) && /[\s,]+(?:and|then|and then)\s+(?:open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let)\b|\bthen(?: \w+)?$/i.test(t)) return null;
   if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1])) {
     const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
-    return app ? { rounds: [[call("open_app", { app, search: m[1].replace(/^the web for /i, "") })]], check: last("The search is open."), app } : null;
+    return app ? { rounds: [[call("open_app", { app, search: m[1].replace(/^the web for /i, "") })]], check: done("Here is the search."), app } : null;
   }
   if ((m = /^(?:open|go to|visit|show me|load)\s+(\S+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && DOMAIN.test(m[1])) {
     const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
     const url = /^https?:/i.test(m[1]) ? m[1] : `https://${m[1]}`;
-    return app ? { rounds: [[call("open_app", { app, url })]], check: last("The page is open."), app } : null;
+    return app ? { rounds: [[call("open_app", { app, url })]], check: done("The page is open."), app } : null;
   }
   // Notes: a new note with the words as said.
   const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)|\s*[:,])\s*(.+)$/i.exec(t)
@@ -240,7 +240,7 @@ export const pointed = (context) => !!(context?.point?.marks?.length || context?
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
 export const readsAsRequest = (runs, text) => !off(runs) && !!instantPlan(text);
 
-export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions }) {
+export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
@@ -255,7 +255,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
     agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,
   });
   Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
-  run.closed = run.start(prev?.closed).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });
+  run.closed = run.start(Promise.all([prev?.closed, after])).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });
   runs.runs.set(run.id, run);
   runs.active = run;
   rt.log?.(`instant ${run.id}: ${plan.rounds.length} rounds`);

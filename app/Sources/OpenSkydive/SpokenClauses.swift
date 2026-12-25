@@ -1,0 +1,87 @@
+// Acting while the user is still talking. "Open Safari and search for flights and turn the volume down" is three requests: each one is
+// sent the moment the next one begins, so the first is done while the last is still being said. A request is only cut off where the next
+// begins with a word that asks for something, and never inside words the user dictates ("make a note saying buy milk and call mum").
+import Foundation
+
+enum SpokenClauses {
+    struct Cut: Equatable {
+        let clause: String
+        /// Words of the text used up: the clause and what joins it to the next.
+        let words: Int
+        /// The word the next request begins with.
+        let next: String
+    }
+
+    private static let joins: Set<String> = ["and", "then", "also", "et", "puis", "ensuite", "y", "luego", "und", "dann"]
+    private static let polite: Set<String> = ["please", "just", "now", "can", "could", "you", "me", "also", "then", "hey", "jarvis", "ok", "okay", "so", "um", "uh"]
+    private static let verbs: Set<String> = [
+        "open", "close", "quit", "find", "search", "look", "google", "make", "create", "write", "draft", "add", "put", "move", "rename", "sort", "tidy", "clean", "copy", "set", "turn",
+        "switch", "play", "pause", "stop", "start", "launch", "check", "read", "list", "count", "compare", "summarise", "summarize", "translate", "book", "remind", "tell", "show", "give",
+        "download", "scroll", "click", "press", "type", "go", "mute", "unmute", "minimise", "minimize", "resize", "take", "work", "calculate", "delete", "remove", "save", "send", "email", "what's",
+        "ouvre", "ferme", "cherche", "trouve", "mets", "crée", "écris", "ajoute", "supprime", "déplace", "renomme", "range", "copie", "lis", "montre", "dis", "lance", "arrête", "baisse", "augmente",
+        "abre", "cierra", "busca", "encuentra", "pon", "crea", "escribe", "añade", "borra", "mueve", "copia", "lee", "muestra", "dime", "sube", "baja",
+        "öffne", "schließe", "suche", "finde", "erstelle", "schreibe", "spiele", "zeige",
+    ]
+    /// Words after these belong to what is being written, said or looked up.
+    private static let dictation = #"\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named|how to|écris|dis à|rappelle|escribe|recuérdame|schreibe)\b"#
+
+    static func words(_ text: String) -> [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
+
+    private static func bare(_ word: String) -> String {
+        word.lowercased().replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: CharacterSet(charactersIn: ",.;:!?…"))
+    }
+
+    /// The first whole request in `text`, once the next one has begun (its first word and one more are heard), or nil.
+    static func cut(_ text: String) -> Cut? {
+        let all = words(text), plain = all.map(bare)
+        guard all.count >= 5 else { return nil }
+        for i in 2 ..< all.count - 1 {
+            let comma = all[i - 1].hasSuffix(",") || all[i - 1].hasSuffix(".")
+            guard joins.contains(plain[i]) || comma else { continue }
+            var n = i
+            while n < plain.count, joins.contains(plain[n]) || (n > i && polite.contains(plain[n])) { n += 1 }
+            guard n < plain.count - 1, verbs.contains(plain[n]), !joins.contains(plain[n + 1]) else { continue }
+            let clause = all[..<i].joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",. "))
+            // "Hey Jarvis, open…": the comma only follows the name.
+            if plain[..<i].allSatisfy({ polite.contains($0) }) { continue }
+            guard asks(clause) else { return nil }
+            return Cut(clause: clause, words: n, next: plain[n])
+        }
+        return nil
+    }
+
+    /// A whole request of its own: it begins with a word that asks, names something, and holds no dictated words.
+    private static func asks(_ clause: String) -> Bool {
+        let w = words(clause).map(bare).drop { polite.contains($0) }
+        guard let first = w.first, verbs.contains(first), w.count >= 2, let last = w.last, !VoicePause.isHanging(last) || ["on", "off", "up", "down"].contains(last) else { return false }
+        return clause.lowercased().range(of: dictation, options: .regularExpression) == nil
+    }
+
+    /// What is left of `text` once `cut` was sent. A recognizer rewrites words it already showed, so the place is found by the word the
+    /// next request began with, near where it was.
+    static func rest(of text: String, after cut: Cut) -> String {
+        let all = words(text)
+        guard all.count > cut.words - 2 else { return "" }
+        let near = [0, 1, -1, 2, -2, 3, -3].map { cut.words + $0 }.first { all.indices.contains($0) && bare(all[$0]) == cut.next }
+        return all.dropFirst(near ?? cut.words).joined(separator: " ")
+    }
+
+    // MARK: Going on after a pause
+
+    private static let onward = #"^(?:that|which|who|whose|where|when|for|with|without|in|on|at|from|to|of|about|by|under|between|because|so that|if|or|and|but|like|help|qui|que|pour|avec|sans|dans|où|para|con|sin|en|die|der|das|für|mit)\b"#
+
+    /// `next` goes on with the sentence sent a moment ago ("search the best repos that can" … "edit videos").
+    static func goesOn(_ next: String, after sent: String, seconds: TimeInterval) -> Bool {
+        guard seconds < 7, let last = words(sent).last.map(bare) else { return false }
+        if VoicePause.isOpen(last) { return true }
+        guard let first = words(next).first.map(bare), !verbs.contains(first) || first == "help" else { return false }
+        return next.lowercased().range(of: onward, options: .regularExpression) != nil && cutless(next)
+    }
+
+    /// "and turn it off" is a request of its own, not the end of the one before.
+    private static func cutless(_ text: String) -> Bool {
+        let w = words(text).map(bare)
+        guard let first = w.first, joins.contains(first), w.count > 1 else { return true }
+        return !verbs.contains(w[1])
+    }
+}

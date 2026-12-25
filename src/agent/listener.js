@@ -149,7 +149,7 @@ export class Listener {
       await assertCanRun(runs, follow ? a.provider : undefined);
       // The app starts showing the run before the service names it, as for a typed task.
       this.send({ type: "dispatch", action: follow ? "continue" : "start", text });
-      const run = follow ? runs.steer(a.id, text, this.context) : runs.start(text, { context: this.context, thread: "continue" });
+      const run = follow ? await runs.steer(a.id, text, this.context) : runs.start(text, { context: this.context, thread: "continue" });
       this.known.add(run.id);
       this.send({ type: "started", run_id: run.id });
       return follow ? "Continued the last task." : "Started.";

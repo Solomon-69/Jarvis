@@ -40,7 +40,7 @@ struct BrowserSettings: View {
             Section {
                 Toggle("Let connected agents control browsers", isOn: Binding(get: { mcp }, set: { on in BrowserControl.setMcp(on); mcp = BrowserControl.mcpAllowed() }))
             } footer: {
-                Text("Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.")
+                Text("Other assistants you connect (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -33,7 +33,7 @@ extension HUDModel {
     /// A failed run (or voice error) with its output card, as the user sees one.
     func previewFailed() {
         // `--preview-result <text>`: a task that could not finish (its details), to check the card's spacing.
-        let line = Self.launchValue("--preview-result") ?? String(ui: "The local model server for \("Qwen4") is not running.")
+        let line = Self.launchValue("--preview-result") ?? String(ui: "\("Qwen4") is not running on this Mac.")
         phase = .failed(line)
         activity = line
     }

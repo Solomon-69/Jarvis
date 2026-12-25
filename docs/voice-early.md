@@ -58,3 +58,12 @@ Results of 2026-12-21 (macOS, Tingting voice):
 | Mars Voice | 70.7% | 81.0% |
 | Doubao streaming ASR 2.0 | 72.4% | 81.0% |
 | Local X-ASR / SenseVoice (no vocabulary input) | 43.1% / 27.6% | unchanged |
+
+## Acting while the user is still talking
+
+The macOS app (`SpokenClauses.swift`) sends a request the moment the next one begins: in "go through the contracts and find the ones that
+renew and tell me which to cancel first" the first part is sent as soon as "find the" is heard, and each later part joins the task in
+progress. It never cuts inside words that are dictated ("make a note saying buy milk and call mum"). Words said during an instant action run
+right after it (`RunManager.steer`). A sentence that stops on a word nobody ends with ("…that can") is given 4.5 s, and one that goes on
+after a pause is put back together. Nothing is spoken over the user. Measured 2026-12-25 with an 11.6 s request to Claude: the first file
+was read 5 s before the last word, the answer came 5 s after it.

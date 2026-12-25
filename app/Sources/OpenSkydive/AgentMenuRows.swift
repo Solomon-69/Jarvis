@@ -40,7 +40,7 @@ enum MenuNames {
         case "cloud": return String(ui: "Cloud")
         case "local": return String(ui: "Local")
         case "live": return String(ui: "Live video")
-        default: return String(ui: "Your API key")
+        default: return String(ui: "Your own account")
         }
     }
 

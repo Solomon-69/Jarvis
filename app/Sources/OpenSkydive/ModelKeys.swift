@@ -76,7 +76,7 @@ enum ModelKeys {
 struct ModelKeyField: View {
     let provider: String
     @Binding var pasted: String
-    var label: LocalizedStringKey = "API key"
+    var label: LocalizedStringKey = "Key"
     @State private var saved = false
 
     var body: some View {

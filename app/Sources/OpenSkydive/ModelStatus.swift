@@ -32,12 +32,12 @@ struct ModelStatus: Decodable, Equatable {
     }
 
     var mcpHelp: String {
-        var s = String(ui: "MCP tools use \(mcp?.model ?? "?") (\(mcp?.provider ?? "?")).")
-        if let c = mcp?.client?.name { s += String(ui: " Last MCP client: \(c).") }
+        var s = String(ui: "Other assistants use \(mcp?.model ?? "?") (\(mcp?.provider ?? "?")).")
+        if let c = mcp?.client?.name { s += String(ui: " Last used by: \(c).") }
         if let q = mcp?.tokens?.quota, q.kind == "remaining", let limit = q.limit {
             s += String(ui: " Token quota: \(String(q.remaining ?? 0)) of \(String(limit)) left in the provider's current window.")
         } else if mcp?.tokens?.quota?.kind == "unlimited" {
-            s += String(ui: " Served locally: no token quota.")
+            s += String(ui: " Runs on this Mac, with no limit.")
         }
         return s
     }

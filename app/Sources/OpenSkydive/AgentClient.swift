@@ -22,7 +22,8 @@ enum AgentEvent {
 
 /// `refused`: the service will not start it until the user acts; "permission" is a run while the macOS helper
 /// lacks Accessibility or Screen Recording (src/agent/permgate.js), refused before it starts.
-enum AgentStart { case started(String), unavailable(String), refused(String) }
+enum AgentStart { case started(String)
+    case rejected(String), unavailable(String), refused(String) }
 
 struct AgentClient {
     let base: URL
@@ -36,12 +37,14 @@ struct AgentClient {
         body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
         do {
             let (status, json) = try await post("agent", body)
-            if status == 404 { return .unavailable(String(ui: "the agent loop is not in this service yet")) }
+            if status == 404 { return .unavailable("") }
             if status == 409, let code = json["code"] as? String { return .refused(code) }
-            guard (200..<300).contains(status) else { return .unavailable("HTTP \(status)") }
+            // The service said no to these words: asking again would get the same answer.
+            if status == 400 { return .rejected(json["error"] as? String ?? "") }
+            guard (200..<300).contains(status) else { return .unavailable("") }
             return .started((json["run_id"] ?? json["id"]) as? String ?? "run")
         } catch {
-            return .unavailable(error.localizedDescription)
+            return .unavailable("")
         }
     }
 
@@ -143,7 +146,7 @@ struct AgentClient {
             let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model" ? noModelText
                 : code == "no_agent"
-                ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: jarvis claude), or switch to Auto or Built-in planner in the Agent menu.")
+                ? noModelText
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok) }

@@ -143,15 +143,15 @@
 "Base URL" = "Base URL";
 "Coordinates" = "坐标";
 "Stream responses" = "流式响应";
-"API key environment variable" = "API key 环境变量";
+"Name of the saved key" = "API key 环境变量";
 "none (local)" = "无（本地）";
 "Add provider" = "添加提供方";
 "Remove" = "移除";
 "Agent" = "智能体";
 "Decider" = "决策方";
-"Auto (attached MCP agent, else built-in)" = "自动（优先已接入的 MCP 智能体，否则用内置）";
-"Attached MCP agent" = "已接入的 MCP 智能体";
-"Built-in planner" = "内置规划器";
+"Automatic" = "自动（优先已接入的 MCP 智能体，否则用内置）";
+"Only the connected assistant" = "已接入的 MCP 智能体";
+"Only the model on this Mac" = "内置规划器";
 "Planner provider" = "规划器提供方";
 "Same as vision provider" = "与视觉提供方相同";
 "%@ (%@)" = "%1$@（%2$@）";
@@ -160,7 +160,7 @@
 "Sonnet (faster)" = "Sonnet（更快）";
 "Opus" = "Opus";
 "Haiku (fastest)" = "Haiku（最快）";
-"Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `jarvis claude` (use `/model sonnet` inside a running session)." = "决策方和规划器提供方在保存后的下一个任务生效。Claude Code 模型在启动 `jarvis claude` 时生效（运行中的会话里用 `/model sonnet` 切换）。";
+"Your choice is used from the next task on." = "决策方和规划器提供方在保存后的下一个任务生效。Claude Code 模型在启动 `jarvis claude` 时生效（运行中的会话里用 `/model sonnet` 切换）。";
 "Model speed" = "模型速度";
 "Fast" = "快速";
 "Balanced" = "均衡";
@@ -189,7 +189,7 @@
 "Reload" = "重新载入";
 "Reload the connected agents" = "重新载入已连接的智能体";
 "Jarvis command bar (built-in agent)" = "Jarvis 命令栏（内置智能体）";
-"Unnamed MCP client" = "未命名的 MCP 客户端";
+"Unnamed assistant" = "未命名的 MCP 客户端";
 "Status" = "状态";
 "Endpoint" = "端点";
 "Version" = "版本";
@@ -226,10 +226,8 @@
 "Expand the output" = "展开输出";
 "Close the output" = "关闭输出";
 "Decider mode" = "决策模式";
-"Auto (MCP agent if attached)" = "自动（已接入时用 MCP 智能体）";
-"MCP agent only" = "仅 MCP 智能体";
-"Attached MCP agents" = "已接入的 MCP 智能体";
-"Built-in planner model" = "内置规划器模型";
+"Only the connected assistants" = "已接入的 MCP 智能体";
+"Only the model on this Mac model" = "内置规划器模型";
 "Click to switch the command bar's decision model. Current: %@ (%@)." = "点按以切换命令栏的决策模型。当前：%1$@（%2$@）。";
 "The command bar's agent plans with %@ (%@)." = "命令栏智能体用 %1$@（%2$@）规划。";
 "%@ · %@ · ready" = "%1$@ · %2$@ · 就绪";
@@ -238,10 +236,10 @@
 "%@ left" = "剩余 %@";
 "quota unknown" = "额度未知";
 " · %@ used" = " · 已用 %@";
-"MCP tools use %@ (%@)." = "MCP 工具使用 %1$@（%2$@）。";
-" Last MCP client: %@." = "最近的 MCP 客户端：%@。";
+"Other assistants use %@ (%@)." = "MCP 工具使用 %1$@（%2$@）。";
+" Last used by: %@." = "最近的 MCP 客户端：%@。";
 " Token quota: %@ of %@ left in the provider's current window." = "Token 额度：提供方当前周期内剩余 %1$@ / %2$@。";
-" Served locally: no token quota." = "本地运行：没有 Token 额度限制。";
+" Runs on this Mac, with no limit." = "本地运行：没有 Token 额度限制。";
 "the agent loop is not in this service yet" = "当前服务还没有智能体循环";
 
 /* Run activity */
@@ -286,7 +284,7 @@
 "The keys that open the command bar, start voice input and stop a running task." = "打开命令栏、开始语音输入和停止运行中任务的按键。";
 "The speech engine, its language, your vocabulary and how what you say is cleaned up." = "语音引擎、识别语言、你的词库，以及如何整理你说的话。";
 "The models that see the screen and plan each step, how the agent decides, and what it remembers." = "看屏幕和规划每一步的模型、智能体如何决策，以及它记住的内容。";
-"The local service that does the work: its status, endpoint, version and log." = "实际执行任务的本地服务：状态、端点、版本和日志。";
+"The part of Jarvis that does the work, and how it is doing." = "实际执行任务的本地服务：状态、端点、版本和日志。";
 "The macOS approvals Jarvis needs to see and control apps for you." = "Jarvis 替你查看和操控 App 所需的 macOS 授权。";
 "No results for “%@”" = "没有与“%@”相关的结果";
 "Service starting…" = "服务正在启动…";
@@ -490,7 +488,7 @@
 "Voice settings…" = "语音设置…";
 "Doubao 2.0" = "豆包 2.0";
 "Doubao · not set up" = "豆包 · 未设置";
-"MCP tools" = "MCP 工具";
+"Other assistants" = "MCP 工具";
 "Click to pick the voice input model. Set each one up in Settings > Voice." = "点按选择语音输入模型。在“设置 > 语音”中配置每个模型。";
 "Speech recognition vocabulary" = "语音识别词库";
 "Edit…" = "编辑…";
@@ -512,7 +510,7 @@
 "Download" = "下载";
 "In use" = "使用中";
 "Local models" = "本地模型";
-"Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt. The first download adds the runtime (%@)." = "本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。第一次下载会一并下载运行环境（%@）。";
+"Local models recognise speech on this computer, with no account and no network once downloaded. The first download also adds a helper (%@)." = "本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。第一次下载会一并下载运行环境（%@）。";
 "Local voice models need an Apple silicon or Intel Mac, or a 64-bit Windows PC." = "本地语音模型需要 Apple 芯片或 Intel 芯片的 Mac，或 64 位 Windows 电脑。";
 "Local" = "本地";
 "SHA-256 (optional)" = "SHA-256（可选）";
@@ -523,9 +521,9 @@
 "%@ · not downloaded" = "%@ · 未下载";
 "The service refused the request" = "服务拒绝了这个请求";
 "The Jarvis service is not reachable" = "无法连接 Jarvis 服务";
-"Choose a folder with a sherpa-onnx streaming model (tokens.txt and .onnx files)" = "选择包含 sherpa-onnx 流式模型的文件夹（tokens.txt 和 .onnx 文件）";
+"Choose the folder of a voice model" = "选择包含 sherpa-onnx 流式模型的文件夹（tokens.txt 和 .onnx 文件）";
 "The running service has no local voice models yet. Restart it in Settings > Service." = "正在运行的服务还不支持本地语音模型。请在“设置 > 服务”中重启服务。";
-"Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt." = "本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。";
+"Local models recognise speech on this computer, with no account and no network once downloaded." = "本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。";
 
 /* Settings > Voice > Voice models (VoiceLocalSection) */
 "Voice models" = "语音模型";
@@ -551,7 +549,7 @@
 "Voice models to download and use, your vocabulary and how what you say is cleaned up." = "可下载和使用的语音模型、你的词库，以及如何整理你说的话。";
 "All" = "全部";
 "Online" = "在线";
-"API key" = "API 密钥";
+"Key" = "API 密钥";
 "Accurate" = "准确";
 "Punctuation" = "标点";
 "Online models run in the provider's cloud: strong accuracy, but they need the network and send your audio there." = "在线模型运行在服务商的云端：准确度高，但需要联网，语音会发送给服务商。";
@@ -629,29 +627,29 @@
 "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登录即可使用默认模型 Mars-2.0 Flare，新账号赠送免费积分。也可以在“设置 › 模型”中添加自己的模型。";
 "Open Settings > Account" = "打开“设置 › 账户”";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。";
-"No agent is connected to the command bar. Connect one over MCP (for Claude Code: jarvis claude), or switch to Auto or Built-in planner in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 jarvis claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
+"No agent is connected to the command bar. Connect one over MCP (for Claude Code: jarvis claude), or switch to Auto or Only the model on this Mac in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 jarvis claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "实时视频";
 "Turn on live video" = "开启实时视频";
-"Gemini API key" = "Gemini API 密钥";
+"Gemini Key" = "Gemini API 密钥";
 "Live model" = "实时模型";
-"Paste a Gemini API key to use live video." = "请粘贴 Gemini API 密钥后再使用实时视频。";
+"Paste a Gemini Key to use live video." = "请粘贴 Gemini API 密钥后再使用实时视频。";
 "The built-in agent plans with Gemini Live and sees the window it works on as video, at most 1 frame per second. Google bills every frame to your key, signed in or not. Use Save and restart service to apply." = "内置智能体改用 Gemini Live 规划，并以视频方式看到它正在操作的窗口，每秒最多 1 帧。无论是否登录，Google 都按帧向你的密钥计费。点“保存并重启服务”后生效。";
 "Doubao Seed-Realtime (Volcengine)" = "豆包实时音视频（火山引擎）";
-"Doubao speech API key" = "豆包语音 API Key";
-"Paste a Doubao speech API key to use live video." = "请粘贴豆包语音 API Key 后再使用实时视频。";
+"Doubao speech Key" = "豆包语音 API Key";
+"Paste a Doubao speech Key to use live video." = "请粘贴豆包语音 API Key 后再使用实时视频。";
 "The built-in agent plans with Doubao Seed-Realtime and sees the window it works on as video, at most 2 frames per second. Volcengine bills vision and voice minutes to your key, signed in or not; its project needs Real-time audio and video calls turned on in the Doubao speech console. Use Save and restart service to apply." = "内置智能体改用豆包实时音视频规划，并以视频方式看到它正在操作的窗口，每秒最多 2 帧。无论是否登录，火山引擎都按视觉和语音处理时长向你的密钥计费；密钥所在项目需要先在豆包语音控制台开通“实时音视频通话”。点“保存并重启服务”后生效。";
 
 /* Onboarding: five-page out-of-the-box flow (same copy as app-win Strings/zh-Hans Onb_*) */
 "30-day free trial · 2,000 credits · Mars Voice & Mars-2.0 Flare" = "30 天免费试用 · 2,000 积分 · Mars Voice + Mars-2.0 Flare";
 "Get started" = "开始体验";
 "Sign in to start free" = "登录即享免费体验";
-"Sign in with MarsDataAI to unlock hosted models and voice control right away — no API key or external agent needed." = "登录 MarsDataAI 账号即可直接使用托管模型与语音控制，无需配置 API Key 或接入外部 Agent。";
+"Sign in with MarsDataAI to unlock hosted models and voice control right away — no Key or external agent needed." = "登录 MarsDataAI 账号即可直接使用托管模型与语音控制，无需配置 API Key 或接入外部 Agent。";
 "Free for new accounts" = "新账号自动到账";
 "30-day free trial · 2,000 credits" = "30 天免费试用 · 2,000 积分";
 "Hosted model ready (Mars-2.0 Flare)" = "开箱即用托管模型（Mars-2.0 Flare）";
-"Works out of the box across Mac apps without setting up Claude Code, Codex or API keys." = "无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Mac 应用。";
+"Works out of the box across Mac apps without setting up Claude Code, Codex or Keys." = "无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Mac 应用。";
 "Mars Voice included" = "内置 Mars Voice 云端语音";
 "Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)." = "中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。";
 "Checking account status…" = "正在检查登录状态…";
@@ -784,7 +782,7 @@
 "Untested" = "未测量";
 "Running" = "运行中";
 "Not running" = "未运行";
-"OpenRouter API key" = "OpenRouter API 密钥";
+"OpenRouter Key" = "OpenRouter API 密钥";
 "Save and use" = "保存并使用";
 "Create a key at openrouter.ai/keys. It is kept in the Keychain, never in config.json." = "在 openrouter.ai/keys 创建 key。它保存在钥匙串中，不会写入 config.json。";
 "Set up %@" = "配置 %@";
@@ -808,7 +806,7 @@
 /* Settings > Model > Live video: Mars-Live, hosted (LiveVideo.swift) */
 "Cloud" = "云端";
 "Sign in with a plan that includes Mars-Live to use it." = "登录并拥有包含 Mars-Live 的套餐后才能使用。";
-"The built-in agent plans with Mars-Live 1.0 and sees the window it works on as video, at most 1 frame per second. It uses your plan's credits; no API key is needed. Use Save and restart service to apply." = "内置智能体改用 Mars-Live 1.0 规划，并以视频方式看到它正在操作的窗口，每秒最多 1 帧。使用套餐积分，无需 API 密钥。点“保存并重启服务”后生效。";
+"The built-in agent plans with Mars-Live 1.0 and sees the window it works on as video, at most 1 frame per second. It uses your plan's credits; no Key is needed. Use Save and restart service to apply." = "内置智能体改用 Mars-Live 1.0 规划，并以视频方式看到它正在操作的窗口，每秒最多 1 帧。使用套餐积分，无需 API 密钥。点“保存并重启服务”后生效。";
 
 /* Realtime audio: the microphone straight to the agent (LiveAudio.swift, HUDModel+LiveAudio.swift) */
 "Realtime audio · Gemini Live" = "实时原声 · Gemini Live";
@@ -818,7 +816,7 @@
 "Heard: %@" = "听到：%@";
 "Realtime audio: %@" = "实时原声：%@";
 "Send my voice straight to the agent (Gemini Live)" = "把我的声音直接交给智能体（Gemini Live）";
-"No speech recognizer and no intent check: Gemini Live hears you and starts, corrects or stops the task itself, about a second after you stop talking. A Live video planner hears you directly while it works. Uses the Gemini API key from Settings > Model > Live video; your audio goes to Google while voice input is on." = "不经过语音识别，也不做意图判断：Gemini Live 直接听你说话，在你说完约一秒后自行开始、纠正或停止任务。规划器为实时视频时，它在执行中直接听你说。使用 设置 > 模型 > 实时视频 中的 Gemini API 密钥；语音输入开启期间，你的音频会发送给 Google。";
+"No speech recognizer and no intent check: Gemini Live hears you and starts, corrects or stops the task itself, about a second after you stop talking. A Live video planner hears you directly while it works. Uses the Gemini Key from Settings > Model > Live video; your audio goes to Google while voice input is on." = "不经过语音识别，也不做意图判断：Gemini Live 直接听你说话，在你说完约一秒后自行开始、纠正或停止任务。规划器为实时视频时，它在执行中直接听你说。使用 设置 > 模型 > 实时视频 中的 Gemini API 密钥；语音输入开启期间，你的音频会发送给 Google。";
 
 "Jarvis is still starting up. Please try again in a moment." = "Jarvis 还在启动，请稍后再试。";
 
@@ -836,7 +834,7 @@
 /* Relays and custom APIs (RelayCards.swift, RelaySheet.swift, RelayClient.swift) */
 "Saved · paste to replace" = "已保存 · 粘贴可替换";
 "Start the Jarvis service to manage relays here." = "启动 Jarvis 服务后即可在此管理中转站。";
-"No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。";
+"No relay yet. Add one with its base URL, Key and model, or let an agent set it up." = "还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。";
 "Add a relay" = "添加中转站";
 "Connect OpenAI" = "接入 OpenAI";
 "Let an agent set it up" = "让 Agent 配置";
@@ -858,7 +856,7 @@
 "Pick" = "选择";
 "Connected in %lld ms" = "已连通，用时 %lld 毫秒";
 "Test connection" = "测试连接";
-"API format" = "API 格式";
+"Type" = "API 格式";
 "Detect automatically" = "自动识别";
 "OpenAI (Chat Completions)" = "OpenAI（Chat Completions）";
 "Anthropic (Messages)" = "Anthropic（Messages）";
@@ -893,7 +891,7 @@
 "Next: sign in" = "下一步：登录";
 "Needs a local model or a relay that you deploy and connect yourself. No sign-in needed." = "需要你自己部署并接入本地模型或中转站，无需登录。";
 "Run Qwen on this Mac with oMLX or Ollama" = "用 oMLX 或 Ollama 在本机运行 Qwen";
-"Use your own relay (中转站) or API key" = "用你自己的中转站或 API Key";
+"Use your own relay (中转站) or Key" = "用你自己的中转站或 API Key";
 "Let Claude Code or Codex drive any app over MCP" = "让 Claude Code 或 Codex 通过 MCP 操作任意 App";
 "Next: connect your model" = "下一步：接入你的模型";
 "Back" = "返回";
@@ -922,7 +920,7 @@
 "In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner." = "语音模式下，你停止说话这么久之后才发送。如果想一想的停顿会把半句指令发出去，就调长一些；想更快发送就调短。";
 
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
-"Your API key" = "自己的 Key";
+"Your own account" = "自己的 Key";
 "The model" = "所选模型";
 "%@ is out of quota or balance." = "%@ 的额度或余额用完了。";
 "This month's Jarvis credits are used up." = "本月的 Jarvis 积分已用完。";
@@ -931,7 +929,7 @@
 "The service does not know the model name %@." = "服务商不认识模型名 %@。";
 "%@ kept saying it is busy (rate limited)." = "%@ 一直提示繁忙（被限流）。";
 "%@ did not answer in time (timed out)." = "%@ 响应超时。";
-"The local model server for %@ is not running." = "%@ 的本地模型服务没有启动。";
+"%@ is not running on this Mac." = "%@ 的本地模型服务没有启动。";
 "%@ could not be reached (no network connection)." = "连不上 %@（网络不通）。";
 "%@ returned an error without saying why." = "%@ 返回了错误，但没说明原因。";
 "Top up with that provider, or pick another model under Settings › Model." = "去该服务商充值，或在“设置 › 模型”换一个模型。";
@@ -1017,7 +1015,7 @@
 "The code is wrong or expired. Send a new one." = "验证码错误或已过期，请重新发送。";
 "Could not reach Jarvis. Check your network and try again." = "无法连接 Jarvis，请检查网络后重试。";
 "Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
-"Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
+"Other assistants you connect (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
 /* Voice menu > Voice output (VoiceOutput.swift) */
 "Voice output" = "语音输出";
 "Default voice" = "默认声音";
@@ -1219,3 +1217,25 @@
 "Your Google account, through Google's Antigravity." = "用你的 Google 账号，经由 Google 的 Antigravity。";
 "adds punctuation" = "自动加标点";
 "Languages" = "多语言";
+"%@ could not be found." = "找不到 %@。";
+"%@ could not be reached." = "无法连接 %@。";
+"%@ did not accept your sign-in." = "%@ 没有接受你的登录。";
+"%@ had a problem." = "%@ 出了点问题。";
+"%@ has used up its allowance." = "%@ 的额度已用完。";
+"%@ is too busy right now." = "%@ 现在太忙了。";
+"%@ took too long to answer." = "%@ 太久没有回答。";
+"Connect it again under Settings › Model." = "在“设置 › 模型”中重新连接。";
+"Getting ready. This starts in a moment: %@" = "正在准备，马上开始：%@";
+"Turn it on under Settings › Model, then try again." = "在“设置 › 模型”中打开它，然后重试。";
+"Thinking…" = "正在思考…";
+"Opening…" = "正在打开…";
+"Writing…" = "正在写…";
+"Looking…" = "正在查看…";
+"Jarvis is not ready yet" = "Jarvis 还没准备好";
+"Give it a few seconds, then try again." = "等几秒钟再试。";
+"it stopped" = "它停止了";
+"it could not start" = "它无法启动";
+"I could not hear that. Try again." = "没有听清，请再说一次。";
+"a part of Jarvis is missing. Install it again" = "Jarvis 缺少一部分，请重新安装";
+"it is taking longer than usual to start" = "启动时间比平时长";
+"Connected assistants" = "已连接的助手";

@@ -125,7 +125,8 @@ final class HUDModel: ObservableObject {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
-        spoken = said
+        // What is said to a task in progress adds to it: its answer may be to either part.
+        spoken = said.map { phase == .running && spoken != nil ? "\(spoken ?? "") \($0)" : $0 }
         if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
@@ -138,7 +139,7 @@ final class HUDModel: ObservableObject {
             note(activity)
             onSteered?()
             if let runID {
-                Task { await client.steer(runID, instruction, context: context) }
+                steer(runID, instruction, context)
             } else {
                 pending.append((instruction, context))
             }
@@ -227,7 +228,14 @@ final class HUDModel: ObservableObject {
             queued.append(instruction)
             pending.removeAll()
             phase = .queued
-            activity = String(ui: "Queued: \(instruction) (\(why))")
+            activity = why.isEmpty ? String(ui: "Getting ready. This starts in a moment: \(instruction)") : why
+            onRunEnded?(activeAgentID)
+            activeAgentID = nil
+        case .rejected(let why):
+            guard phase == .running, runID == nil else { return }
+            pending.removeAll()
+            activity = HumanWords.reason(localizedLookup(why))
+            phase = .failed(activity)
             onRunEnded?(activeAgentID)
             activeAgentID = nil
         case .refused:
@@ -253,7 +261,18 @@ final class HUDModel: ObservableObject {
         runID = id
         let queuedSteers = pending
         pending.removeAll()
-        for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for p in queuedSteers { steer(id, p.text, p.context) }
+    }
+
+    /// Adds words to a run. An instant action takes none: the service runs them next, as a run of its own, which this one then follows.
+    private func steer(_ id: String, _ words: String, _ context: [String: Any]?) {
+        Task {
+            guard let next = await client.steer(id, words, context: context), next != id else { return }
+            if phase == .running { ended.insert(id) }
+            begin(String(ui: "Continuing: \(words)"))
+            foreign.remove(next)
+            started(next)
+        }
     }
 
     private func flushQueue() {
@@ -349,9 +368,8 @@ final class HUDModel: ObservableObject {
         case .status(let run, let state, let message):
             guard mine(run), phase == .running else { return }
             if ["stopped", "error", "done"].contains(state) { finish(run, ok: state == "done", text: message ?? state); return }
-            guard !activity.hasPrefix(String(ui: "Steering: \("")")) || message != "steered" else { return }
-            let label = localizedLookup(state.capitalized)
-            activity = message.map { "\(label) · \($0)" } ?? label
+            guard message != "steered" else { return }
+            activity = HumanWords.step(state, message)
             note(activity)
         case .step, .mark:
             break
@@ -400,7 +418,7 @@ final class HUDModel: ObservableObject {
         markEnded(runID ?? run)
         let shown = shows(ok, text) // decided first: a card that came up only to go again would blink
         if shown { phase = ok ? .finished(true) : .failed(text) }
-        activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
+        activity = !ok && HumanWords.isTechnical(text) ? HumanWords.reason(text) : text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
         note(activity)
         recall.record(activity, ok: ok)
         if !shown { phase = .idle; activity = "" }

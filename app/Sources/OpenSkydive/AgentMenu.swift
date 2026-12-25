@@ -50,12 +50,12 @@ struct AgentMenu: View {
 
     @ViewBuilder private func main(_ dismiss: @escaping () -> Void) -> some View {
         header("Decider mode")
-        item(Text("Auto (MCP agent if attached)"), decider.decider == "auto", dismiss) { ["decider": "auto"] }
-        item(Text("MCP agent only"), decider.decider == "mcp", dismiss) { ["decider": "mcp"] }
-        item(Text("Built-in planner"), decider.decider == "local", dismiss) { ["decider": "local"] }
+        item(Text("Automatic"), decider.decider == "auto", dismiss) { ["decider": "auto"] }
+        item(Text("Only the connected assistant"), decider.decider == "mcp", dismiss) { ["decider": "mcp"] }
+        item(Text("Only the model on this Mac"), decider.decider == "local", dismiss) { ["decider": "local"] }
         if !decider.bridges.isEmpty {
             separator
-            header("Attached MCP agents")
+            header("Connected assistants")
             ForEach(decider.bridges) { b in
                 item(Text(verbatim: b.label), decider.delegating && b.active, dismiss) { ["decider": "auto", "bridge_id": b.id] }
             }
@@ -76,7 +76,7 @@ struct AgentMenu: View {
         }
         if !planners.isEmpty {
             separator
-            header("Built-in planner model")
+            header("Only the model on this Mac model")
             ForEach(planners) { p in
                 item(Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), !decider.delegating && decider.provider == p.name, dismiss) {
                     ["decider": "local", "provider": p.name]

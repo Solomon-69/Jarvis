@@ -14,9 +14,10 @@ extension View {
 }
 
 extension View {
-    /// The command bar's one surface: dark grey liquid glass with light content, whatever the system appearance.
+    /// The command bar's one surface: solid black with light content, whatever the system appearance; nothing shows through.
     func darkGlass<S: Shape>(in shape: S) -> some View {
-        self.glass(in: shape, tint: Color(white: 0.16, opacity: 0.78))
+        self.background(shape.fill(Color(white: 0.035)))
+            .overlay(shape.stroke(Color.white.opacity(0.13), lineWidth: 0.8))
             .environment(\.colorScheme, .dark)
     }
 }

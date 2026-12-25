@@ -74,7 +74,10 @@ export function openArgs(app) {
   return ["-g", "-a", a];
 }
 
-function reopenApp(app, run = execFile) {
+// The unit tests never start an app on the Mac they run on: one of them opened Calculator on every run.
+const launch = process.env.NODE_TEST_CONTEXT ? (_cmd, _args, _opts, done) => setImmediate(done, null, "", "") : execFile;
+
+function reopenApp(app, run = launch) {
   return new Promise((resolve, reject) => {
     run("/usr/bin/open", openArgs(app), { timeout: 10000 }, (err, _out, stderr) =>
       err ? reject(new Error(`could not reopen ${app}: ${(stderr || err.message).toString().trim()}`)) : resolve());
@@ -100,7 +103,7 @@ export function expandPath(file, homeDir = home()) {
 // no installed app has (e.g. com.apple.iWork.Numbers) is tried once more by its last part as name.
 // A file that is not there yet is waited for briefly (awaitfile.js); `exists` is for tests.
 // With `url` (http or https, checked by agent/weblink.js), the browser opens that address in the background.
-async function openApp(app, { front = false, file = null, url = null, exists } = {}, run = execFile) {
+async function openApp(app, { front = false, file = null, url = null, exists } = {}, run = launch) {
   const tail = url ? [url] : file ? [expandPath(file)] : [];
   if (file) await awaitFile(tail[0], exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
   const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
@@ -114,7 +117,7 @@ async function openApp(app, { front = false, file = null, url = null, exists } =
 // Jarvis's own Settings window: the app handles jarvis://settings (app/, AppDelegate).
 // `open -b` sends the URL to that bundle even when another copy registered the scheme first.
 export const APP_BUNDLE = "com.solomon.macpilot";
-function openSettings(run = execFile) {
+function openSettings(run = launch) {
   return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, "jarvis://settings"], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not open Jarvis Settings: ${e.message}`)) : ok())));
 }
@@ -122,7 +125,7 @@ function openSettings(run = execFile) {
 // Another jarvis:// link for the app, such as jarvis://scale?change=smaller (resize_bar, bar.js).
 // When the service runs inside a Jarvis.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
 // exact bundle with `-a` so LaunchServices does not route the URL to a different installed copy.
-function openAppLink(link, run = execFile) {
+function openAppLink(link, run = launch) {
   const appPath = process.env.OPENSKYDIVE_APP_PATH || /^(.*\.app)\/Contents\/Resources\/service\//.exec(process.argv[1] || "")?.[1];
   const target = appPath ? ["-a", appPath] : ["-b", APP_BUNDLE];
   return new Promise((ok, fail) => run("/usr/bin/open", [...target, link], { timeout: 15000 },
@@ -181,6 +184,6 @@ export const darwin = {
   // The app starts the service again when its node process exits cleanly.
   stopService: (pid) => process.kill(pid, "SIGTERM"),
   // jarvis queue --app: launched hidden, never activated.
-  startInBackground: (id) => { execFileSync("/usr/bin/open", ["-g", "-b", id]); },
+  startInBackground: (id) => { if (!process.env.NODE_TEST_CONTEXT) execFileSync("/usr/bin/open", ["-g", "-b", id]); },
   probeApp: "com.apple.finder",
 };

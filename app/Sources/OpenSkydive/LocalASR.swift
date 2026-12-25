@@ -90,7 +90,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private func send(_ samples: [Float]) {
         let data = samples.withUnsafeBufferPointer { Data(buffer: $0) } // Float32, little-endian on every Mac
         task.send(.data(data)) { [weak self] error in
-            if let error, self?.finished == false { self?.onError("\(self?.label ?? ""): \(error.localizedDescription)") }
+            if let error, self?.finished == false { NSLog("Jarvis: local speech \(error.localizedDescription)"); self?.onError(String(ui: "I could not hear that. Try again.")) }
         }
     }
 
@@ -99,7 +99,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
             guard let self else { return }
             switch result {
             case .failure(let error):
-                if !self.finished { self.onError("\(self.label): \(error.localizedDescription)") }
+                if !self.finished { NSLog("Jarvis: local speech \(error.localizedDescription)"); self.onError(String(ui: "I could not hear that. Try again.")) }
             case .success(.string(let text)):
                 if self.handle(text) { self.receive() }
             case .success:
@@ -113,7 +113,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
-        if let error = r.error { onError("\(label): \(localizedLookup(error))"); return false }
+        if let error = r.error { onError(HumanWords.reason(localizedLookup(error), or: String(ui: "I could not hear that. Try again."))); return false }
         let text = (r.text ?? "").trimmingCharacters(in: .whitespaces)
         if r.is_final == true {
             if !text.isEmpty, (r.segment ?? 0) != lastSegment || r.is_eof != true {

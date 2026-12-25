@@ -26,6 +26,9 @@ final class SpeechInput {
     private var keepsOpen = false
     /// Continuous mode (all but realtime audio): segments are joined into utterances here, at pauses.
     private var joinsSegments = false
+    /// The requests of the utterance in progress that were sent while the user went on talking.
+    private var sent: [SpokenClauses.Cut] = []
+    private var onClause: ((String) -> Void)?
     /// The recognizer ends utterances at its own endpoint (local models), so `cut` is not needed.
     private var endpointed = false
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
@@ -48,13 +51,15 @@ final class SpeechInput {
     private var flush: () -> Void = {}
 
     func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false, pause: TimeInterval = VoicePause.standard, since: Date? = nil,
-               onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void = { _ in },
+               onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void = { _ in }, onClause: ((String) -> Void)? = nil,
                onLevel: @escaping (CGFloat) -> Void, onEnd: @escaping (String?, String?) -> Void) {
         self.onEnd = onEnd
         latest = ""
         committed = []
         streamingUtterances = false
         joinsSegments = false
+        sent = []
+        self.onClause = onClause
         endpointed = false
         basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
         sound = SoundGate()
@@ -150,7 +155,7 @@ final class SpeechInput {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
         if partial != segment, !partial.isEmpty { lastWords = Date() }
         segment = partial
-        let display = streamingUtterances ? partial : Self.join(committed + (partial.isEmpty ? [] : [partial]))
+        let display = streamingUtterances ? partial : rest(Self.join(committed + (partial.isEmpty ? [] : [partial])))
         guard display != latest else { return }
         latest = display
         lastChange = Date(); lastActivity = Date()
@@ -169,7 +174,7 @@ final class SpeechInput {
             Self.logUtterance(utterance, held: committed.count, since: lastWords)
             segment = ""
             committed.append(utterance)
-            latest = Self.join(committed)
+            latest = rest(Self.join(committed))
             lastChange = Date()
             onPartial(latest)
         }
@@ -178,7 +183,7 @@ final class SpeechInput {
     /// Delivers the joined segments as one utterance (joinsSegments) and starts the next one.
     private func flushSegments(onPartial: (String) -> Void, onUtterance: (String) -> Void) {
         let text = heardSoFar
-        committed = []; segment = ""; latest = ""
+        committed = []; segment = ""; latest = ""; sent = []
         cutSent = false
         recognizer?.flushed()
         onPartial("")
@@ -186,7 +191,20 @@ final class SpeechInput {
     }
 
     /// The joined segments and the live one, without the speaking placeholder.
-    private var heardSoFar: String { Self.join(committed + (segment.isEmpty || segment == Self.speaking ? [] : [segment])) }
+    private var heardSoFar: String {
+        sent.reduce(Self.join(committed + (segment.isEmpty || segment == Self.speaking ? [] : [segment]))) { SpokenClauses.rest(of: $0, after: $1) }
+    }
+
+    /// The words not sent yet. A request the user has finished, with the next one begun, is sent at once (SpokenClauses).
+    private func rest(_ text: String) -> String {
+        var left = sent.reduce(text) { SpokenClauses.rest(of: $0, after: $1) }
+        while joinsSegments, let onClause, let cut = SpokenClauses.cut(left) {
+            sent.append(cut)
+            left = SpokenClauses.rest(of: left, after: cut)
+            onClause(cut.clause)
+        }
+        return left
+    }
 
     /// A take read from a file uses no microphone, so it asks for none; every other take does.
     private static func mayListen(speech: Bool) async -> Bool {

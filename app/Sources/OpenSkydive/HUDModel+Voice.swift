@@ -20,6 +20,12 @@ final class VoiceSession {
     var takeStarted = Date()
     /// The moment "Hey Jarvis" was said: the first take starts there.
     var calledAt: Date?
+    /// A request was sent while the user went on talking: the next words belong to the same breath.
+    var goesOn = false
+    /// Spoken lines left out because the user was talking.
+    var hushed: Set<String> = []
+    /// The words sent last and when, for a sentence that goes on after a pause.
+    var lastSent: (text: String, at: Date)?
     /// Takes sent since the conversation opened: the first is always for the app, later ones must sound like it.
     var turns = 0
     /// The last word heard, step taken or answer given: a conversation left alone closes by itself.
@@ -144,6 +150,10 @@ extension HUDModel {
                 pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
+            onClause: { [weak self] in
+                self?.utteranceHeard($0)
+                self?.voice.goesOn = true
+            },
             onLevel: { [weak self] in self?.push(level: $0) },
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
     }
@@ -153,7 +163,7 @@ extension HUDModel {
     private func utteranceHeard(_ raw: String) {
         let line = Vocabulary.correct(raw, extra: settings.vocabulary)
         let heard = WakePhrase.strip(line).trimmingCharacters(in: .whitespacesAndNewlines), called = WakePhrase.calls(in: line)
-        if called { voice.turns = 0 }
+        if called { voice.turns = 0; voice.lastSent = nil }
         voice.lastActive = Date()
         guard !heard.isEmpty else { return }
         capturePointer()
@@ -205,7 +215,11 @@ extension HUDModel {
 
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
-    private func deliver(_ heard: String, point: [String: Any]? = nil) {
+    private func deliver(_ words: String, point: [String: Any]? = nil) {
+        // A sentence that goes on after a pause is put back together, or the rest would mean nothing.
+        let before = voice.lastSent.flatMap { voice.checksIntent && SpokenClauses.goesOn(words, after: $0.text, seconds: Date().timeIntervalSince($0.at)) ? $0.text : nil }
+        let heard = before.map { $0 + " " + words } ?? words
+        voice.lastSent = (heard, Date())
         NSLog("Jarvis: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
         // Engines without partial results (some local models) interrupt here, when the user's words arrive whole.
@@ -227,7 +241,8 @@ extension HUDModel {
             return
         }
         // The words right after "Hey Jarvis" or the Talk button are for the app; what follows has to sound like it.
-        let first = voice.turns == 0
+        let first = voice.turns == 0 || voice.goesOn || before != nil
+        voice.goesOn = false
         if !first, elsewhere { voice.early.drop(client: client); NSLog("Jarvis: voice take left to the app that records"); return }
         voice.turns += 1
         let previous = voice.delivery

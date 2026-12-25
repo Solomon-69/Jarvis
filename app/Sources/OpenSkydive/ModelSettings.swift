@@ -32,7 +32,7 @@ struct ModelSettings: View {
                     }
                     Toggle("Stream responses", isOn: $config.providers[i].stream)
                     ModelKeyField(provider: config.providers[i].name, pasted: $pastedKey)
-                    TextField("API key environment variable", text: $config.providers[i].apiKeyEnv, prompt: Text("none (local)"))
+                    TextField("Name of the saved key", text: $config.providers[i].apiKeyEnv, prompt: Text("none (local)"))
                 }
                 HStack {
                     Button("Add provider") { config.addProvider() }
@@ -41,9 +41,9 @@ struct ModelSettings: View {
             }
             Section("Agent") {
                 Picker("Decider", selection: $config.decider) {
-                    Text("Auto (attached MCP agent, else built-in)").tag("auto")
-                    Text("Attached MCP agent").tag("mcp")
-                    Text("Built-in planner").tag("local")
+                    Text("Automatic").tag("auto")
+                    Text("Only the connected assistant").tag("mcp")
+                    Text("Only the model on this Mac").tag("local")
                 }
                 Picker("Planner provider", selection: $config.agentProvider) {
                     Text("Same as vision provider").tag("")
@@ -55,7 +55,7 @@ struct ModelSettings: View {
                     Text("Opus").tag("opus")
                     Text("Haiku (fastest)").tag("haiku")
                 }
-                Text("Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `jarvis claude` (use `/model sonnet` inside a running session).")
+                Text("Your choice is used from the next task on.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Model speed", selection: $config.speed) {
                     Text("Fast").tag("fast")

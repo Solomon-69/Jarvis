@@ -53,7 +53,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .skills: return String(ui: "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones.")
         case .model: return String(ui: "The models that see the screen and plan each step, how the agent decides, and what it remembers.")
         case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Jarvis, and see which ones have called it.")
-        case .service: return String(ui: "The local service that does the work: its status, endpoint, version and log.")
+        case .service: return String(ui: "The part of Jarvis that does the work, and how it is doing.")
         case .permissions: return String(ui: "The macOS approvals Jarvis needs to see and control apps for you.")
         case .browsers: return String(ui: "Jarvis can click and type in your browsers. Turn one off to keep Jarvis out of it.")
         }

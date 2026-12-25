@@ -21,10 +21,19 @@ enum VoicePause {
         "with", "in", "on", "at", "by", "from", "into", "about", "as", "if", "when", "while", "because", "which", "who", "is", "are", "was", "be", "um", "uh", "er", "erm", "like", "also", "plus",
         "maybe", "called", "named", "saying", "says", "no", "wait", "actually", "it's", "i", "i'm", "you", "can", "could", "please", "just", "not", "all", "any", "some", "every", "each", "between", "than"]
 
+    static func isHanging(_ word: String) -> Bool { hanging.contains(word) }
+    /// Words nobody ends a request with: the speaker is thinking, so there is much more time to go on.
+    private static let open: Set<String> = ["and", "or", "but", "because", "the", "a", "an", "my", "your", "our", "their", "of", "with", "from", "into", "which", "who", "whose", "if", "when", "while", "can", "could",
+        "would", "should", "will", "called", "named", "saying", "um", "uh", "er", "erm", "for", "to", "about", "et", "ou", "mais", "le", "la", "les", "un", "une", "des", "de", "du", "qui", "que", "avec", "pour",
+        "el", "los", "las", "una", "y", "o", "con", "para", "und", "oder", "der", "die", "das", "mit", "für"]
+    static let thinking = 4.5
+    static func isOpen(_ word: String) -> Bool { open.contains(word) }
+
     /// The pause for these words: short once they can stand as a request, the user's own choice otherwise and when it was set longer.
     static func wait(for text: String, chosen: Double) -> Double {
         guard chosen <= standard else { return chosen }
         let words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+        if words.count >= 2, let last = words.last, open.contains(last) { return thinking }
         guard words.count >= 3, let last = words.last, !hanging.contains(last), !text.hasSuffix(",") else { return chosen }
         return min(chosen, quick)
     }

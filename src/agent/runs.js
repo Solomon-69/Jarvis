@@ -32,10 +32,13 @@ import { LookAhead } from "./lookahead.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, isPreset, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
+import { humanFinal } from "./human.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 
 const KEEP_EVENTS = 2000;
+// The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
+const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const KEEP_RUNS = 50;
 const MODES = ["continue", "new", "same"];
 
@@ -68,7 +71,7 @@ export class RunManager {
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && { text: humanFinal(e.text, e.ok) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
@@ -152,7 +155,7 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null } = {}) {
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after } = {}) {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
@@ -161,7 +164,7 @@ export class RunManager {
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
-    const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions });
+    const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after });
     if (quick) return quick;
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
@@ -295,6 +298,8 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
+    // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
+    if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
     if (!run.instant && besideRun(this, text, context)) return run;
     run.steer(text, this.early.into(text, context));
     return run;

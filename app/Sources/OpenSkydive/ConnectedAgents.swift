@@ -52,7 +52,7 @@ enum ConnectedAgents {
                 continue
             }
             guard f.count >= 6, ["observe", "act"].contains(f[3]) else { continue }
-            let client = f[2] == "unknown" ? String(ui: "Unnamed MCP client") : f[2]
+            let client = f[2] == "unknown" ? String(ui: "Unnamed assistant") : f[2]
             var u = byClient[client] ?? AgentUsage(client: client)
             u.calls += 1
             if line.contains("ok=false") || f[4] == "error" { u.failures += 1 }
@@ -81,7 +81,7 @@ enum ConnectedAgents {
             let low = ua.lowercased()
             if !genericUaPrefixes.contains(where: { low.hasPrefix($0) }) { return ua }
         }
-        return allowUnnamed ? String(ui: "Unnamed MCP client") : nil
+        return allowUnnamed ? String(ui: "Unnamed assistant") : nil
     }
 
     private static func extractFieldToken(_ line: String, marker: String) -> String? {

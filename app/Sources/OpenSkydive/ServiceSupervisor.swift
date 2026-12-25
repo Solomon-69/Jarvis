@@ -126,7 +126,7 @@ final class ServiceSupervisor: ObservableObject {
     private func spawn() {
         guard child == nil else { return }
         guard let node = Self.nodeBinary(), let script = Self.serviceScript() else {
-            mode = .down(String(ui: "Node.js or the service files were not found"))
+            mode = .down(String(ui: "a part of Jarvis is missing. Install it again"))
             return
         }
         let p = Process()
@@ -154,10 +154,10 @@ final class ServiceSupervisor: ObservableObject {
                     try? await Task.sleep(nanoseconds: 500_000_000)
                     if let h = await probe() { health = h; mode = .owned; restartDelay = 2; return }
                 }
-                if child != nil { mode = .down(String(ui: "started, but /health does not answer")) }
+                if child != nil { mode = .down(String(ui: "it is taking longer than usual to start")) }
             }
         } catch {
-            mode = .down(String(ui: "could not start: \(error.localizedDescription)"))
+            mode = .down(String(ui: "it could not start"))
         }
     }
 

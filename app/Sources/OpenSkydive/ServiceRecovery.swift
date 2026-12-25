@@ -11,11 +11,10 @@ extension ServiceSupervisor {
     /// The service is not running (exited, waiting to start again, or never started): logs go without it.
     var isDown: Bool { if case .down = mode { return true } else { return false } }
 
-    /// "exited with status 1 · TypeError: …" when the service said why, else "exited with status 1".
+    /// Why it stopped, in words for the user; the technical reason stays in the log.
     func exitReason(_ status: Int32) -> String {
-        let exited = String(ui: "exited with status \(String(status))")
-        guard status != 0, let why = Self.lastFatal(since: logStart) else { return exited }
-        return "\(exited) · \(why)"
+        if status != 0, let why = Self.lastFatal(since: logStart) { NSLog("Jarvis: service ended with \(status): \(why)") }
+        return String(ui: "it stopped")
     }
 
     /// The last "jarvis: fatal:" line the child that just exited wrote to service.log (after offset `since`).

@@ -140,7 +140,11 @@ final class OnboardingVoiceModel: ObservableObject {
                 fallback = .permissions
             case .unavailable(let why):
                 running = false
-                set(String(ui: "Could not reach local service"), why, .warn)
+                set(String(ui: "Jarvis is not ready yet"), HumanWords.reason(why, or: String(ui: "Give it a few seconds, then try again.")), .warn)
+                fallback = .retry(instruction)
+            case .rejected(let why):
+                running = false
+                set(String(ui: "Task could not run"), HumanWords.reason(localizedLookup(why)), .warn)
                 fallback = .retry(instruction)
             }
         }
