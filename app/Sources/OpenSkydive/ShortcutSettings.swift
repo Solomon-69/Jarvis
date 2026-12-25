@@ -35,7 +35,7 @@ struct ShortcutSettingsSection: View {
     @ViewBuilder private func hotkeyWarnings(_ combo: KeyCombo) -> some View {
         if let conflict = SystemShortcuts.conflict(with: combo) {
             HStack {
-                Label("macOS uses \(combo.display) for “\(conflict.name)”, so Windlet never sees it.",
+                Label("macOS uses \(combo.display) for “\(conflict.name)”, so Cielito never sees it.",
                       systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange).font(.caption)
                 Spacer()

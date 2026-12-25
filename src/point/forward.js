@@ -2,7 +2,7 @@
 //   orca   into a bot's chat in Orca (its Home Chat, or a chat id), with `orca agent send`. The text is the
 //          batch's notes.md (words first, then each mark's absolute image paths), which a bot on the same
 //          computer opens.
-//   model  to the vision model Windlet already uses: the marked images and the words, and its
+//   model  to the vision model Cielito already uses: the marked images and the words, and its
 //          answer comes back as the result.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,16 +28,16 @@ export function orcaCli(cfg = {}, env = process.env, exists = existsSync, os = p
 
 export const subjectOf = (b, message) => {
   const said = String(message || b.request || b.marks.map((m) => m.said).filter(Boolean).at(-1) || "point shots").replace(/\s+/g, " ").trim();
-  return `Windlet: ${said.length > 60 ? `${said.slice(0, 59)}…` : said}`;
+  return `Cielito: ${said.length > 60 ? `${said.slice(0, 59)}…` : said}`;
 };
 
 // Body of the message: an optional line from the sender, then the notes.
 export function bodyOf(b, message, prefix) {
   const head = [prefix, message].filter(Boolean).map((s) => `${s.trim()}\n\n`).join("");
-  return `${head}${notes(b)}\nSent by Windlet point shots. Folder: ${b.dir}\n`;
+  return `${head}${notes(b)}\nSent by Cielito point shots. Folder: ${b.dir}\n`;
 }
 
-// The bot as Orca names it: a name said aloud ("Windlet") becomes the one bot whose name contains it
+// The bot as Orca names it: a name said aloud ("Cielito") becomes the one bot whose name contains it
 // ("OpenSkydive项目"), from `orca bot list`. An exact name, no match or several matches stay as given.
 export function matchBot(said, listing) {
   const names = [...String(listing).matchAll(/^(?:"bot:([^"\n]+)"|bot:(\S+))/gm)].map((m) => (m[1] ?? m[2]).trim());
@@ -47,7 +47,7 @@ export function matchBot(said, listing) {
   return hits.length === 1 ? hits[0] : said;
 }
 
-// Windlet sends as itself: a service started from an Orca terminal (a test run) must not borrow that
+// Cielito sends as itself: a service started from an Orca terminal (a test run) must not borrow that
 // terminal's agent identity, or Orca treats the forward as that agent handing its own task away.
 const IDENTITY = /^ORCA_(TERMINAL_HANDLE|TAB_ID|PANE_KEY|AGENT_PANE|WORKTREE_ID|WORKSPACE_ID)$/;
 export const orcaEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !IDENTITY.test(k)));
@@ -62,7 +62,7 @@ const cliRun = (run, cli, args) => new Promise((ok, fail) => run(cli, args, { en
 
 // The chat a forward lands in: a chat id given as `chat`, else the bot's Home Chat (`orca bot chats`).
 // `orca agent send` posts into a chat as a person would and needs no Orca terminal of its own, which
-// Windlet (an app, not an agent in an Orca terminal) has not.
+// Cielito (an app, not an agent in an Orca terminal) has not.
 export function homeChat(listing, chat) {
   if (chat && !["home", "new"].includes(chat)) return chat.replace(/^chat:/, "");
   return /^chat:([0-9a-f-]{36})\s+Home Chat/m.exec(String(listing))?.[1] ?? null;
@@ -128,7 +128,7 @@ export function terminalLine(b, message, prefix) {
   const last = b.marks.at(-1);
   const said = String(message || b.request || last?.said || "").replace(/\s+/g, " ").trim();
   const head = [prefix, said].filter(Boolean).join(" ").replace(/\s+/g, " ");
-  return `${head ? `${head} ` : ""}[Windlet point shots: ${b.marks.length} marked image(s), newest ${last.marked} ; notes ${b.dir}/notes.md]`;
+  return `${head ? `${head} ` : ""}[Cielito point shots: ${b.marks.length} marked image(s), newest ${last.marked} ; notes ${b.dir}/notes.md]`;
 }
 
 export async function sendToTerminal(b, { terminal, message, prefix, cli, run = execFile } = {}) {

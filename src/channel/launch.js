@@ -1,4 +1,4 @@
-// `windlet claude`: start the interactive Claude Code session that decides the command bar's
+// `cielito claude`: start the interactive Claude Code session that decides the command bar's
 // tasks. It loads only this project's channel bridge (no other MCP servers), allows its tools
 // without prompts, and runs in its own folder so no project instructions slow its first turn.
 // Lean by default (SLIM): no user or project settings (so no hooks, plugins, CLAUDE.md, auto
@@ -7,9 +7,9 @@
 // on every step; the lean one sends about 4K. agent.claudeFull: true (or
 // OPENSKYDIVE_CLAUDE_FULL=1) keeps the full session.
 // Claude Code asks once per start to confirm the development channel; answer it in the terminal.
-// `windlet claude --args` only writes the config and prints the flags, shell-quoted, for a
+// `cielito claude --args` only writes the config and prints the flags, shell-quoted, for a
 // launcher that picks the account itself:
-//   limit-resume launch --cwd ~/.local/state/windlet/claude --claude-args "$(windlet claude --args)" --prompt ...
+//   limit-resume launch --cwd ~/.local/state/cielito/claude --claude-args "$(cielito claude --args)" --prompt ...
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -19,7 +19,7 @@ import { loadConfig } from "../config.js";
 import { systemPrompt } from "./instructions.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
-export const SERVER = "windlet";
+export const SERVER = "cielito";
 export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply"].map((t) => `mcp__${SERVER}__${t}`);
 
 // The value of --<flag> in extra (as "--flag v" or "--flag=v"), or "".
@@ -99,7 +99,7 @@ export function launchClaude(extra = [], { dir = sessionDir(), model, full = con
   const config = writeConfig(dir, { model: effective });
   return new Promise((ok) => {
     const child = spawn(process.env.CLAUDE_BIN ?? "claude", claudeArgs(config, extra, { model: effective, full, effort }), { cwd: dir, stdio: "inherit" });
-    child.on("error", (e) => { console.error(`windlet claude: ${e.message}`); ok(1); });
+    child.on("error", (e) => { console.error(`cielito claude: ${e.message}`); ok(1); });
     child.on("exit", (code) => ok(code ?? 0));
   });
 }

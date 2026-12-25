@@ -1,9 +1,9 @@
 # Relay providers (中转站)
 
-Use a relay (中转站), a gateway or any other API in the OpenAI or the Anthropic format as Windlet's model: its base
+Use a relay (中转站), a gateway or any other API in the OpenAI or the Anthropic format as Cielito's model: its base
 URL, your key and a model name. Keep several, switch between them in one click, and give one a fallback, in Settings
 (macOS and Windows) or by asking an agent ([issue #38](https://github.com/Mars-CRM-Agent/OpenSkydive/issues/38)).
-You do not need CC Switch or any other tool: Windlet talks to the relay itself.
+You do not need CC Switch or any other tool: Cielito talks to the relay itself.
 
 ## Formats
 
@@ -37,7 +37,7 @@ A switch applies to the next click and the next task, without restarting the ser
 
 ## By an agent
 
-Any agent connected to Windlet over MCP can do the whole setup. Tell it, for example, "帮我把中转站配上，地址
+Any agent connected to Cielito over MCP can do the whole setup. Tell it, for example, "帮我把中转站配上，地址
 https://relay.example.com，key sk-…，模型 claude-sonnet-4-5", or paste the prompt from **Let an agent set it up** with
 your details filled in. The agent uses the discovery actions of the `providers` domain:
 
@@ -70,7 +70,7 @@ clicks in the same coordinates for planning: the planner's screenshots are prepa
 ## Keys
 
 A key set here, by the app's relay sheet or an agent, is kept in `provider-keys.json` in the state folder
-(`~/.local/state/windlet` on macOS, `%LOCALAPPDATA%\Windlet` on Windows), readable only by you (mode 0600 on
+(`~/.local/state/cielito` on macOS, `%LOCALAPPDATA%\Cielito` on Windows), readable only by you (mode 0600 on
 macOS). It never goes into `config.json`, a log line, a trace or a tool result; error text from a relay is masked
 before it is shown. The service reads the file on every lookup, so a new key needs no restart. A key pasted later under
 Settings > Model > Provider replaces it (that one is kept in the Keychain or Credential Manager, and the file's entry
@@ -87,7 +87,7 @@ answer in `norm1000`. Check a new model with `node bench/grounding-conventions.j
 
 ## Where it comes from
 
-The conversion and failover are Windlet's own code (`src/relay/`, plain JavaScript, no new dependency). They were
+The conversion and failover are Cielito's own code (`src/relay/`, plain JavaScript, no new dependency). They were
 written after the request and stream mapping of [one-api](https://github.com/songquanpeng/one-api)
 (`relay/adaptor/anthropic`, MIT) and the Anthropic transformation and router fallbacks of
 [LiteLLM](https://github.com/BerriAI/litellm) (MIT, outside its `enterprise/` folder); see [NOTICE](../NOTICE.md).

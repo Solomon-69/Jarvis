@@ -54,7 +54,7 @@ export const drawsIn = (plans) => plans.some(({ plan }) => plan.steps.some((s) =
 export async function actTogether(plans, runOne) {
   const t0 = Date.now();
   const results = await Promise.all(plans.map(({ plan, cursor }) => runOne(plan, cursor).catch((e) => (
-    { content: [{ type: "text", text: `windlet act failed: ${e.message}` }], isError: true }))));
+    { content: [{ type: "text", text: `cielito act failed: ${e.message}` }], isError: true }))));
   const content = [{ type: "text", text: `${plans.length} plans ran together in ${Date.now() - t0} ms.` }];
   results.forEach((r, i) => {
     const text = r.content?.find((c) => c.type === "text")?.text ?? "";

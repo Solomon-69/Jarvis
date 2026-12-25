@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// A link that launches the macOS app (windlet://bar while it is not running) reaches
+// A link that launches the macOS app (cielito://bar while it is not running) reaches
 // application(_:open:) before applicationDidFinishLaunching; v0.1.47 crashed there unwrapping the
 // command bar (EXC_BREAKPOINT). Links now wait in LinkInbox until launch is done.
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -17,7 +17,7 @@ const between = (src, start, end) => {
   return src.slice(i, j < 0 ? undefined : j);
 };
 
-test("every windlet link goes through the inbox, and launch empties it last", () => {
+test("every cielito link goes through the inbox, and launch empties it last", () => {
   const delegate = mac("AppDelegate.swift");
   const links = mac("AppDelegate+Links.swift");
   const open = between(links, "func application(_ application: NSApplication, open urls: [URL])", "\n    }\n");
@@ -40,15 +40,15 @@ test("LinkInbox holds links until launch is done, then passes them through in or
       const main = join(dir, "main.swift");
       writeFileSync(main, `import Foundation
 var inbox = LinkInbox()
-let u = { (s: String) in URL(string: "windlet://" + s)! }
+let u = { (s: String) in URL(string: "cielito://" + s)! }
 precondition(inbox.receive([u("bar")]).isEmpty, "a link before launch waits")
 precondition(inbox.receive([u("settings"), u("scale?step=1")]).isEmpty)
 precondition(!inbox.ready)
 let held = inbox.open()
-precondition(held.map(\\.absoluteString) == ["windlet://bar", "windlet://settings", "windlet://scale?step=1"], "held in order: \\(held)")
+precondition(held.map(\\.absoluteString) == ["cielito://bar", "cielito://settings", "cielito://scale?step=1"], "held in order: \\(held)")
 precondition(inbox.ready)
 precondition(inbox.open().isEmpty, "held links are handed over once")
-precondition(inbox.receive([u("set?language=en")]).map(\\.absoluteString) == ["windlet://set?language=en"], "after launch links pass through")
+precondition(inbox.receive([u("set?language=en")]).map(\\.absoluteString) == ["cielito://set?language=en"], "after launch links pass through")
 print("ok")
 `);
       const bin = join(dir, "inbox");

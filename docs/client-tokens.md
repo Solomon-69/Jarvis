@@ -1,6 +1,6 @@
 # Per-Client Tokens and App Grants
 
-Windlet's app approvals (`src/trust.js`, `src/executor/approvals.js`) are host-wide: once an app is approved (or reachable by the native helper), every MCP client on `/mcp` can drive it. This document specifies optional **per-client bearer tokens** that bind an MCP caller to an explicit allowlist of app identifiers and return a stable, machine-readable error when a call targets an ungranted app.
+Cielito's app approvals (`src/trust.js`, `src/executor/approvals.js`) are host-wide: once an app is approved (or reachable by the native helper), every MCP client on `/mcp` can drive it. This document specifies optional **per-client bearer tokens** that bind an MCP caller to an explicit allowlist of app identifiers and return a stable, machine-readable error when a call targets an ungranted app.
 
 Default behaviour is unchanged: existing local clients connecting without an `Authorization` header keep working as before when `OPENSKYDIVE_TOKEN` is unset.
 
@@ -10,7 +10,7 @@ Default behaviour is unchanged: existing local clients connecting without an `Au
 
 In `src/http.js`, `resolveHttpClient()` infers a caller label for logs, HUD display, and element-index ownership (`owner`) from:
 
-1. `x-windlet-client` header or `?client=` query parameter
+1. `x-cielito-client` header or `?client=` query parameter
 2. `initialize` JSON-RPC `params.clientInfo.name` (issuing an `mcp-session-id`)
 3. `mcp-session-id` header
 4. Non-generic `User-Agent` token
@@ -24,8 +24,8 @@ These labels are self-reported and unauthenticated. Separately, `OPENSKYDIVE_TOK
 
 Per-client tokens are stored in the service state directory:
 
-- macOS: `~/.local/state/windlet/tokens.json`
-- Windows: `%LOCALAPPDATA%\Windlet\tokens.json`
+- macOS: `~/.local/state/cielito/tokens.json`
+- Windows: `%LOCALAPPDATA%\Cielito\tokens.json`
 - Override: `OPENSKYDIVE_TOKENS_FILE`
 
 File format (`mode 0600`, written atomically via temp file + rename):
@@ -132,20 +132,20 @@ When `args.app` cannot be resolved to a canonical app ID, `resolved_app` is `nul
 
 ```bash
 # Create a token allowed to drive Calculator and Excel (prints secret once)
-windlet token create excel-bot --app com.apple.calculator --app com.microsoft.Excel
+cielito token create excel-bot --app com.apple.calculator --app com.microsoft.Excel
 
 # Machine-readable output for scripts
-windlet token create excel-bot --app com.apple.calculator --json
+cielito token create excel-bot --app com.apple.calculator --json
 
 # List tokens (never prints secrets or hashes)
-windlet token list
+cielito token list
 
 # Add or remove app grants on an existing token (by id or unique name)
-windlet token grant tok_a1b2c3d4 --app com.apple.Notes
-windlet token revoke-app tok_a1b2c3d4 --app com.apple.Notes
+cielito token grant tok_a1b2c3d4 --app com.apple.Notes
+cielito token revoke-app tok_a1b2c3d4 --app com.apple.Notes
 
 # Revoke a token immediately
-windlet token revoke tok_a1b2c3d4
+cielito token revoke tok_a1b2c3d4
 ```
 
 Clients connect to `/mcp` with the standard `Authorization` header:
@@ -153,7 +153,7 @@ Clients connect to `/mcp` with the standard `Authorization` header:
 ```json
 {
   "mcpServers": {
-    "windlet": {
+    "cielito": {
       "url": "http://127.0.0.1:18950/mcp",
       "headers": {
         "Authorization": "Bearer osd_tok_..."
@@ -163,7 +163,7 @@ Clients connect to `/mcp` with the standard `Authorization` header:
 }
 ```
 
-Stdio clients (`windlet mcp`) can pass the same token via `OPENSKYDIVE_TOKEN=osd_tok_...`.
+Stdio clients (`cielito mcp`) can pass the same token via `OPENSKYDIVE_TOKEN=osd_tok_...`.
 
 ---
 

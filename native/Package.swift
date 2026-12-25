@@ -1,10 +1,10 @@
 // swift-tools-version: 5.10
-// Windlet native macOS helper: AX tree, ScreenCaptureKit single-window capture,
+// Cielito native macOS helper: AX tree, ScreenCaptureKit single-window capture,
 // AX actions, background keyboard/text input, and Unix socket server.
 import PackageDescription
 
 let package = Package(
-    name: "WindletHelper",
+    name: "CielitoHelper",
     platforms: [.macOS(.v14)],
     targets: [
         .target(

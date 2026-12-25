@@ -59,7 +59,7 @@ enum AgentCatalog {
     static func all() -> [AgentSpec] {
         let doubao = String(ui: "Doubao (豆包工作)")
         let doubaoURL = P.url("doubao"), cindyURL = P.url("cindy")
-        let doubaoForm = "服务器名称: windlet\n传输类型: HTTP\n服务器 URL: \(doubaoURL)"
+        let doubaoForm = "服务器名称: cielito\n传输类型: HTTP\n服务器 URL: \(doubaoURL)"
         return [
             fileAgent("deepseek-harness", "DeepSeek Harness", .cli, tile: brand("deepseek-harness"),
                       summary: String(ui: "DeepSeek's agent harness (dsh), in the terminal or its web UI."),
@@ -67,38 +67,38 @@ enum AgentCatalog {
             fileAgent("workbuddy", "WorkBuddy", .desktop, tile: brand("workbuddy"),
                       summary: String(ui: "The WorkBuddy desktop agent for Mac."), aliases: ["workbuddy"], guide: "workbuddy",
                       path: "~/.workbuddy-ai/mcp.json", lang: "json", snippet: { P.mcpServers($0) },
-                      extra: [String(ui: "In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to windlet.")],
+                      extra: [String(ui: "In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to cielito.")],
                       bundleID: "com.workbuddy.workbuddy-ai"),
             AgentSpec(id: "doubao", name: doubao, kind: .desktop, tile: brand("doubao"),
                       summary: String(ui: "Doubao for Mac in work mode, through a custom connector."), bundleID: "com.bot.pc.doubao", guide: "doubao",
                       prompt: P.compose(P.intro(doubao, doubaoURL), [
-                        String(ui: "Add a custom connector for it: 服务器名称 windlet, 传输类型 HTTP, 服务器 URL \(doubaoURL), no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save."),
+                        String(ui: "Add a custom connector for it: 服务器名称 cielito, 传输类型 HTTP, 服务器 URL \(doubaoURL), no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save."),
                         P.check]),
                       pasteHint: String(ui: "Paste it into a new 豆包工作 chat and send it."),
                       hand: [String(ui: "Open 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in the form and save:"),
-                             String(ui: "管理 → 连接器 then lists windlet with its switch on.")], snippet: doubaoForm),
+                             String(ui: "管理 → 连接器 then lists cielito with its switch on.")], snippet: doubaoForm),
             AgentSpec(id: "cindy", name: "Cindy", kind: .desktop, tile: brand("cindy"),
                       summary: String(ui: "The Cindy desktop app, for its Claude Code, Codex and Pi engines."), aliases: ["cindy"],
                       bundleID: "com.xd.cindy", guide: "cindy",
-                      prompt: String(ui: "Use request_mcp_setup to open the MCP form for me: name windlet, URL \(cindyURL), transport Streamable HTTP. It needs no credentials."),
+                      prompt: String(ui: "Use request_mcp_setup to open the MCP form for me: name cielito, URL \(cindyURL), transport Streamable HTTP. It needs no credentials."),
                       pasteHint: String(ui: "Paste it into any Cindy chat: Cindy opens the form filled in; click Save."),
-                      hand: [String(ui: "Settings → Tools → External tools → Add MCP server: name windlet, transport HTTP, this URL, no token or headers. Save.")],
+                      hand: [String(ui: "Settings → Tools → External tools → Add MCP server: name cielito, transport HTTP, this URL, no token or headers. Save.")],
                       snippet: cindyURL),
             commandAgent("claude-code", "Claude Code", tile: brand("claude-code"), summary: String(ui: "Anthropic's coding agent, in the terminal or an editor."),
-                         aliases: ["claude-code"], guide: nil, command: { "claude mcp add --scope user --transport http windlet '\($0)'" }),
+                         aliases: ["claude-code"], guide: nil, command: { "claude mcp add --scope user --transport http cielito '\($0)'" }),
             commandAgent("codex", "Codex", tile: brand("codex"), summary: String(ui: "OpenAI's coding agent CLI."),
-                         aliases: ["codex"], guide: nil, command: { "codex mcp add windlet --url '\($0)'" }),
+                         aliases: ["codex"], guide: nil, command: { "codex mcp add cielito --url '\($0)'" }),
             fileAgent("opencode", "OpenCode", .cli, tile: brand("opencode"), summary: String(ui: "The open-source coding agent for the terminal."),
                       aliases: ["opencode"], guide: "opencode", path: "~/.config/opencode/opencode.json", lang: "json", snippet: P.opencode,
-                      extra: [String(ui: "Run `opencode mcp list` and check that windlet is connected.")]),
+                      extra: [String(ui: "Run `opencode mcp list` and check that cielito is connected.")]),
             fileAgent("oh-my-pi", "Oh My Pi", .cli, tile: brand("oh-my-pi"), summary: String(ui: "The omp coding agent."),
                       aliases: ["omp-coding-agent"], guide: "oh-my-pi", path: "~/.omp/agent/mcp.json", lang: "json", snippet: { P.mcpServers($0, timeout: 120000) }),
             fileAgent("hermes-agent", "Hermes Agent", .cli, tile: brand("hermes-agent"), summary: String(ui: "Nous Research's open-source agent."),
                       aliases: ["hermes"], guide: "hermes-agent", path: "~/.hermes/config.yaml", lang: "yaml", snippet: P.hermes,
-                      extra: [String(ui: "Run `hermes mcp test windlet` and check that it lists the tools.")]),
+                      extra: [String(ui: "Run `hermes mcp test cielito` and check that it lists the tools.")]),
             commandAgent("openclaw", "OpenClaw", tile: brand("openclaw"), summary: String(ui: "The open-source personal agent."),
                          aliases: ["openclaw"], guide: "openclaw",
-                         command: { "openclaw mcp add windlet --url '\($0)' --transport streamable-http --timeout 180\nopenclaw mcp probe windlet" }),
+                         command: { "openclaw mcp add cielito --url '\($0)' --transport streamable-http --timeout 180\nopenclaw mcp probe cielito" }),
         ]
     }
 }

@@ -80,7 +80,7 @@ export async function agentRoute(req, res, url, runs) {
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
-      const client = String(req.headers["x-windlet-client"] ?? "").trim().slice(0, 60) || "another app";
+      const client = String(req.headers["x-cielito-client"] ?? "").trim().slice(0, 60) || "another app";
       await assertCanRun(runs);
       const run = runs.tasks.start(body, client);
       return json(res, 200, { run_id: run.id });
@@ -128,6 +128,10 @@ export async function agentRoute(req, res, url, runs) {
       const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary });
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
+    if (url.pathname === "/agent/claude") { // {on}: the hidden Claude Code session as the decider, or not
+      saveAgentSettings(runs.rt, { claudeHidden: body.on === true, ...(body.on === true && { decider: "auto" }) });
+      return json(res, 200, { claude: await runs.claude?.sync() ?? "off" });
+    }
     if (url.pathname === "/agent/decider") {
       return json(res, 200, runs.setDecider(body));
     }
@@ -152,7 +156,7 @@ export async function agentRoute(req, res, url, runs) {
 
 function events(req, res, url, runs) {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
-  res.write(": windlet events\n\n");
+  res.write(": cielito events\n\n");
   const raw = req.headers["last-event-id"] ?? url.searchParams.get("after");
   const only = url.searchParams.get("run_id");
   let after = raw != null && raw !== "" ? Number(raw) : NaN;

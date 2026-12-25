@@ -1,4 +1,4 @@
-// Declarative registry of Windlet's app-specific and host capabilities.
+// Declarative registry of Cielito's app-specific and host capabilities.
 // Loaded on demand by src/discovery/index.js so tools/list stays small and constant-sized.
 import { EXCEL_ACTIONS } from "./catalog-excel.js";
 import { JIANYING_ACTIONS } from "./catalog-jianying.js";

@@ -77,7 +77,7 @@ test("P0-4: screenWindows uses helper windows op directly when available", async
   const client = {
     call: async (op) => {
       calls.push(op);
-      return { windows: [{ app: "Google Chrome", title: "2048" }, { app: "Windlet", title: "Bar" }] };
+      return { windows: [{ app: "Google Chrome", title: "2048" }, { app: "Cielito", title: "Bar" }] };
     },
   };
   const wins = await screenWindows({ client });

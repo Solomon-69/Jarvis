@@ -82,7 +82,7 @@ export class DelegateRun {
     } catch { /* no settings: none chosen */ }
     if (picked === NO_BRAIN && decider !== "mcp") { this.code = "no_model"; return this.finish(false, NO_BRAIN_TEXT, "error"); }
     this.code = "no_agent";
-    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `windlet claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
+    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `cielito claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
   }
 
   // Take the thread (the previous run on it has settled) and log the instruction. Returns whether
@@ -245,7 +245,7 @@ export class DelegateRun {
 
   async settings() {
     await this.queued(() => openSettings(), { reset: false, exclusive: true, label: `${CLIENT} open_settings (foreground)` });
-    return text("ok: Windlet Settings is open in front of the user");
+    return text("ok: Cielito Settings is open in front of the user");
   }
 
   queued(fn, opts) { return this.rt.run ? this.rt.run(fn, opts) : fn(); }
@@ -282,7 +282,7 @@ export class DelegateRun {
 
   remember(name, args, note) {
     if (!args.app) return;
-    if (name === "observe" && !note.startsWith("windlet")) this.latest.set(args.app, note);
+    if (name === "observe" && !note.startsWith("cielito")) this.latest.set(args.app, note);
     if (name === "act") {
       try { const s = JSON.parse(note).state; if (s) this.latest.set(args.app, s); } catch { /* error text */ }
     }

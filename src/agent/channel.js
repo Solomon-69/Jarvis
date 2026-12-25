@@ -1,5 +1,5 @@
 // The channel hub: MCP agents that take the command bar's words (src/channel/bridge.js, one per
-// Claude Code session started with `windlet claude`) attach here, and the newest one decides.
+// Claude Code session started with `cielito claude`) attach here, and the newest one decides.
 //   GET  /channel/attach?client=<name/version>&bridge=<id>  SSE; each `data:` line is
 //        {type: task|steer, run_id, thread_id?, text} for the agent. The newest attached bridge
 //        receives; others stay idle. `bridge` is fixed for the life of one bridge process, so a
@@ -193,25 +193,30 @@ export class Channel {
 
   attach(req, res, url) {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
-    res.write(": windlet channel\n\n");
+    res.write(": cielito channel\n\n");
     const id = ++this.ids;
     const model = (url.searchParams.get("model") || "").trim().slice(0, 60);
-    const b = { id, client: (url.searchParams.get("client") || "MCP agent").slice(0, 60), bridge: (url.searchParams.get("bridge") || `attach-${id}`).slice(0, 80),
-      ...(model && { model }), write: (m) => res.write(`data: ${JSON.stringify(m)}\n\n`) };
+    const leave = this.join({ id, client: url.searchParams.get("client") || "MCP agent", bridge: url.searchParams.get("bridge") || `attach-${id}`,
+      model, write: (m) => res.write(`data: ${JSON.stringify(m)}\n\n`) });
+    const beat = setInterval(() => { res.write(": ping\n\n"); this.touch(); }, BEAT_MS).unref();
+    req.on("close", () => { clearInterval(beat); leave(); });
+  }
+
+  // An agent that takes tasks: over the stream above, or inside this process (claude-hidden.js). Returns how it leaves.
+  join({ id = ++this.ids, client, bridge, model, write }) {
+    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write };
     this.bridges.push(b);
     this.rt.log?.(`channel attach ${b.id} ${b.client}`);
     for (const w of [...this.waiters]) w(b);
     this.touch();
-    const beat = setInterval(() => { res.write(": ping\n\n"); this.touch(); }, BEAT_MS).unref();
-    req.on("close", () => {
-      clearInterval(beat);
+    return () => {
       this.bridges = this.bridges.filter((x) => x !== b);
       if (!this.bridges.length) {
         this.lastDetach = Date.now();
         this.orphaned();
       }
       this.rt.log?.(`channel detach ${b.id} ${b.client}`);
-    });
+    };
   }
 
   // One call from the agent. Words pushed after its last tool result are queued in its session and

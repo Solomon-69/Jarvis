@@ -4,7 +4,7 @@
 //                       model turns (a run that stalls ends sooner; see budget.js)
 //   agent.instructions  custom instructions appended to the system prompt
 //   agent.memoryProvider  provider for the observer and reflector (default: the planner's)
-// and the agent memory (~/.local/state/windlet/agent-memory.json): the last runs and the
+// and the agent memory (~/.local/state/cielito/agent-memory.json): the last runs and the
 // current thread, shown to the planner as context. POST /agent/memory/reset clears it.
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
 import { cleanVoice } from "./voiceconf.js";
@@ -88,6 +88,7 @@ export function saveAgentSettings(rt, patch = {}) {
     else if (!CLAUDE_EFFORTS.includes(e) && e !== "default") throw new Error(`claude effort must be one of ${CLAUDE_EFFORTS.join(", ")} or default`);
     else next.claudeEffort = e;
   }
+  if (patch.claudeHidden !== undefined) { if (patch.claudeHidden) next.claudeHidden = true; else delete next.claudeHidden; }
   if (patch.reasoning !== undefined) {
     const { provider, level } = patch.reasoning ?? {};
     const p = rt.cfg.providers?.find((x) => x.name === provider);

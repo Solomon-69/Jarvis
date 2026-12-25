@@ -1,6 +1,6 @@
 // The 剪映 rebuild: put every clip of a schedule on the timeline at its time, with up to five cursors
 // at once, each clip appearing where its cursor stands. One list of calls serves every caller: a
-// deciding agent gets it from {jianying: {plan}} and sends the calls itself; `windlet jianying
+// deciding agent gets it from {jianying: {plan}} and sends the calls itself; `cielito jianying
 // rebuild` sends them over MCP. The order matters:
 //   1. start   the longest clip at 0 s goes in first (at the playhead, which a fresh draft has at
 //              0 s); with a clip on it, the timeline can be measured (calibrate)

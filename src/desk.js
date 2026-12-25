@@ -4,7 +4,7 @@
 // the real mouse, or one that brings an app to the front while another draws, would land strokes and
 // keys in the wrong window. Who takes it (tools.js, Runtime `desk`):
 // - the app service ("front"): each exclusive request (draw, bringing an app or Settings to the front);
-// - a stand-alone Runtime ("all": `windlet mcp` while the service is down): every request, so
+// - a stand-alone Runtime ("all": `cielito mcp` while the service is down): every request, so
 //   such a process runs one request at a time host-wide and never overlaps the service's foreground.
 // Same protocol as the live queue (live-queue.js): tickets <ms>-<pid>-<seq>.json order the waiters,
 // holder.lock (link(2)) is the lock, and a dead process's ticket or lock is reaped by whoever sees it.
@@ -55,7 +55,7 @@ export async function holdDesk(label, { dir = DESK_DIR, pollMs = 100, signal = n
   return { release, waitedMs: Date.now() - t0, behind };
 }
 
-// Who holds the desk and who waits, for `windlet queue`.
+// Who holds the desk and who waits, for `cielito queue`.
 export function deskStatus(dir = DESK_DIR) {
   const h = holderOf(dir);
   return { holder: h, waiting: listQueue(dir).filter((t) => t.name !== h?.ticket) };

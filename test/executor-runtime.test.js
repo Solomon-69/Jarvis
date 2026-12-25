@@ -24,7 +24,7 @@ test("the runtime environment is built from scratch and trusts our Sky service",
   assert.match(JSON.parse(env.NODE_REPL_TRUSTED_SERVICES).sky, /src\/executor\/trusted\/sky-service\.mjs$/);
   assert.match(env.NODE_REPL_TRUSTED_CODE_PATHS.split(":")[0], /src\/executor\/trusted$/);
   assert.match(env.SKY_CUA_SERVICE_PATH, /@oai\/sky\/Codex Computer Use\.app$/);
-  assert.equal(env.CODEX_HOME, "/Users/x/.local/state/windlet/runtime", "never the Codex home");
+  assert.equal(env.CODEX_HOME, "/Users/x/.local/state/cielito/runtime", "never the Codex home");
   assert.ok(!env.NODE_REPL_TRUSTED_CODE_PATHS.split(":").includes("/Users/x/.codex"));
   assert.equal(JSON.parse(env.NODE_REPL_REQUEST_META)["x-codex-turn-metadata"].session_id, "s1");
 });

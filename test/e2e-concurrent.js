@@ -18,11 +18,11 @@ const CALC = "com.apple.calculator";
 const EDIT = "com.apple.TextEdit";
 await liveSetup("test/e2e-concurrent.js", [CALC, EDIT]);
 const dir = mkdtempSync(join(tmpdir(), "osd-e2e-"));
-const doc = join(dir, "windlet-concurrent.txt");
+const doc = join(dir, "cielito-concurrent.txt");
 writeFileSync(doc, "");
 execFileSync("open", ["-g", "-a", "TextEdit", doc]);
 const closeDoc = () => {
-  try { execFileSync("osascript", ["-e", `tell application id "${EDIT}" to close (every document whose name is "windlet-concurrent.txt") saving no`]); } catch { /* best effort */ }
+  try { execFileSync("osascript", ["-e", `tell application id "${EDIT}" to close (every document whose name is "cielito-concurrent.txt") saving no`]); } catch { /* best effort */ }
   rmSync(dir, { recursive: true, force: true });
 };
 process.prependListener("exit", closeDoc);
@@ -73,7 +73,7 @@ const sampler = setInterval(() => {
 }, 100);
 
 const SUM = "1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20=";
-const LINE = "Windlet types here while Calculator adds up, at the same time. ";
+const LINE = "Cielito types here while Calculator adds up, at the same time. ";
 const calcPlan = () => ({ app: CALC, steps: [{ key: "Escape" }, { type: SUM }], until: { ax_contains: "210" }, timeout_ms: 8000 });
 // Two type steps, so the text plan has a step event at its start and one in its middle.
 const textPlan = () => ({ app: EDIT, steps: [{ type: LINE.slice(0, 34) }, { type: LINE.slice(34) }] });

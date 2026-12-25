@@ -64,7 +64,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     /// Posted on the main thread after the interface language changed.
-    static let changed = Notification.Name("Windlet.languageChanged")
+    static let changed = Notification.Name("Cielito.languageChanged")
 
     private static let key = "AppleLanguages"
 

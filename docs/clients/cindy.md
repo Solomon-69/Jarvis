@@ -14,7 +14,7 @@ with Cindy 0.1.184 for macOS driving Calculator through its Codex engine.
 
 ## Setup
 
-1. Ensure the Windlet service is healthy: `curl -s http://127.0.0.1:18950/health`.
+1. Ensure the Cielito service is healthy: `curl -s http://127.0.0.1:18950/health`.
 2. Install Cindy from [cindy.app/download](https://cindy.app/download) or the
    [GitHub Releases](https://github.com/makecindy/cindy/releases) (`darwin-arm64-global` on Apple silicon), open it,
    and either sign in or click **Skip Sign-In**.
@@ -24,10 +24,10 @@ with Cindy 0.1.184 for macOS driving Calculator through its Codex engine.
      `request_mcp_setup` tool):
 
      ```text
-     Use request_mcp_setup to open the MCP form for me: name windlet, URL http://127.0.0.1:18950/mcp, transport Streamable HTTP. It needs no credentials.
+     Use request_mcp_setup to open the MCP form for me: name cielito, URL http://127.0.0.1:18950/mcp, transport Streamable HTTP. It needs no credentials.
      ```
 
-   Fill in or check: name `windlet`, transport **HTTP**, endpoint URL `http://127.0.0.1:18950/mcp`. Leave the
+   Fill in or check: name `cielito`, transport **HTTP**, endpoint URL `http://127.0.0.1:18950/mcp`. Leave the
    bearer token and headers empty, unless `OPENSKYDIVE_TOKEN` is set: then put the token in **Bearer token**. Click
    **Save**.
 4. The tools reach the engine on its next turn. Cindy says a buddy gets them in the same chat, so a new task is not
@@ -38,17 +38,17 @@ with Cindy 0.1.184 for macOS driving Calculator through its Codex engine.
 Allow Calculator and open it in the background:
 
 ```sh
-windlet trust allow com.apple.calculator
+cielito trust allow com.apple.calculator
 open -g -a Calculator
 ```
 
 In a Cindy chat, send:
 
 ```text
-Use the windlet MCP tools (observe and act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands or AppleScript.
+Use the cielito MCP tools (observe and act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands or AppleScript.
 ```
 
-Then run `windlet trust revoke com.apple.calculator`.
+Then run `cielito trust revoke com.apple.calculator`.
 
 Verified result (host test queue; display read back independently through Calculator's accessibility tree before
 the approval was revoked):
@@ -57,7 +57,7 @@ the approval was revoked):
 |---|---|---|---|---|---|
 | Codex, GPT-6.3-Astra, High | 12 × 34 + 5 | `observe`, `act` (index clicks, failed), `act` (keys, failed on `asterisk`), `act` (clicks) | 35 s | `计算器显示 413。` | `12 × 34 + 5`, `413` |
 
-Service log (`~/.local/state/windlet/windlet.log`). Cindy connects when it starts, not when the first turn
+Service log (`~/.local/state/cielito/cielito.log`). Cindy connects when it starts, not when the first turn
 runs:
 
 ```text
@@ -74,20 +74,20 @@ The command bar labels these calls **Cindy**.
 
 - **Element indices across calls.** The first `act` clicked an index from the preceding `observe` and failed with
   `native click: not-found: element index 7 not in last ax snapshot`. The native executor drops its element
-  bindings at the end of each request. This is the same Windlet service issue seen with OpenClaw; it affects
+  bindings at the end of each request. This is the same Cielito service issue seen with OpenClaw; it affects
   every client on the native backend.
 - **`asterisk` key name.** The second `act` sent the xdotool key `asterisk` and failed with
   `native key: invalid-args: unknown key: asterisk`: the native helper accepted the literal `*` but not that name.
   The model recovered with clicks. Fixed in the native helper on 2026-12-16 (`KeysymAlias`: xdotool symbol
   names such as `asterisk` and `parenleft`, plus `KP_Multiply` and the other keypad names). The copy nested in
-  Windlet.app gets it with the next `app/build.sh`.
+  Cielito.app gets it with the next `app/build.sh`.
 - **Two MCP routes in the Claude Code engine.** Cindy's Claude Code engine also loads the Mac's own Claude Code
-  configuration. If `windlet` is already registered there (`claude mcp add`), that engine sees it twice: once
+  configuration. If `cielito` is already registered there (`claude mcp add`), that engine sees it twice: once
   from that config and once from Cindy. The Codex engine uses Cindy's own Codex home
   (`CindyGlobal/codex-home`), so it sees only Cindy's entry. That is why the check above used Codex.
 - **Driving Cindy from another agent.** Cindy is an Electron app. Background clicks from agent-desktop or
-  Windlet did not reach its web buttons (Send, Save, the account menu). Windlet's background `type` did
+  Cielito did not reach its web buttons (Send, Save, the account menu). Cielito's background `type` did
   fill the message box. Setting it up by hand is not affected.
-- **Per-app trust.** Allow the target app (`windlet trust allow <bundle id>`) before the task.
+- **Per-app trust.** Allow the target app (`cielito trust allow <bundle id>`) before the task.
 - **Version.** Checked on 0.1.184 (released 2026-12-15). The form fields and `request_mcp_setup` are from that
   version; MCP support is described in the repository's `docs/mcp-apps.md`.

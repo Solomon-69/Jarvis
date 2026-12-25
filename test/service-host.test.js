@@ -1,16 +1,16 @@
-// #224: a service the Windlet app started notices when that app is gone, and /health says so.
+// #224: a service the Cielito app started notices when that app is gone, and /health says so.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hostWatch, degradedReasons } from "../src/host.js";
 
-const APP = "/Applications/Windlet.app/Contents/MacOS/Windlet";
+const APP = "/Applications/Cielito.app/Contents/MacOS/Cielito";
 
 test("a service started by the app is hosted while the app lives, gone once it is reparented", () => {
   let ppid = 500;
   const w = hostWatch({ os: "darwin", ppid: () => ppid, comm: (p) => (p === 500 ? APP : "/sbin/launchd"), alive: (p) => p === 500 });
-  assert.deepEqual(w.state(), { pid: 500, app: "/Applications/Windlet.app", gone: false });
+  assert.deepEqual(w.state(), { pid: 500, app: "/Applications/Cielito.app", gone: false });
   ppid = 1;
-  assert.deepEqual(w.state(), { pid: 500, app: "/Applications/Windlet.app", gone: true });
+  assert.deepEqual(w.state(), { pid: 500, app: "/Applications/Cielito.app", gone: true });
 });
 
 test("a host that died before reparenting shows is gone too", () => {

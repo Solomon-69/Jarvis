@@ -1,4 +1,4 @@
-// Windlet's Sky service for the runtime's trusted worker (registered through
+// Cielito's Sky service for the runtime's trusted worker (registered through
 // NODE_REPL_TRUSTED_SERVICES by runtime.js). It forwards every request to the original service
 // and adds one thing the ChatGPT app normally does itself: when node_repl reports that a turn
 // ended (the executor calls `turn_ended` before `js_reset`), it tells the native Computer Use
@@ -53,8 +53,8 @@ function notify(rt, metadata) {
       { codexMetadata: metadata, timeoutSeconds: NATIVE_TIMEOUT_S }))
     .then(() => {
       const ms = Date.now() - started;
-      if (ms > 1000) console.error(`windlet sky: native turn end took ${ms} ms`);
-    }, (e) => console.error(`windlet sky: native turn end failed: ${String(e?.message ?? e).slice(0, 300)}`));
+      if (ms > 1000) console.error(`cielito sky: native turn end took ${ms} ms`);
+    }, (e) => console.error(`cielito sky: native turn end failed: ${String(e?.message ?? e).slice(0, 300)}`));
   pending = pending.then(() => run);
   return run;
 }

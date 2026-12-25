@@ -93,7 +93,7 @@ enum SkillSource: String, CaseIterable, Identifiable {
     var footer: String {
         switch self {
         case .local: return String(ui: "Markdown files in the playbooks folder on this Mac. Edit them in any editor; the next task reads the change.")
-        case .builtin: return String(ui: "Guides that ship with Windlet. They come in only when none of your own skills matches.")
+        case .builtin: return String(ui: "Guides that ship with Cielito. They come in only when none of your own skills matches.")
         }
     }
 }

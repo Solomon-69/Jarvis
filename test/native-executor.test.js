@@ -118,7 +118,7 @@ test("absent socket: the helper is launched once, then the call goes through", a
   const path = socketPath();
   let h;
   const launched = [];
-  const x = make(path, { nativeApp: "/X/WindletHelper.app" }, {
+  const x = make(path, { nativeApp: "/X/CielitoHelper.app" }, {
     findHelper: (explicit) => explicit,
     launchHelper: async (app) => { launched.push(app); setTimeout(async () => { h = await fakeHelper(path); }, 100); },
   });
@@ -126,7 +126,7 @@ test("absent socket: the helper is launched once, then the call goes through", a
     const [a, b] = await Promise.all([x.ax("A"), x.hash("A")]);
     assert.match(a, /Calculator/);
     assert.equal(b, "abc123");
-    assert.deepEqual(launched, ["/X/WindletHelper.app"]);
+    assert.deepEqual(launched, ["/X/CielitoHelper.app"]);
   } finally {
     await x.close();
     await h?.close();
@@ -134,8 +134,8 @@ test("absent socket: the helper is launched once, then the call goes through", a
 });
 
 test("absent socket and no helper app: the error names where it looked", async () => {
-  const x = make(socketPath(), { nativeApp: "/nowhere/WindletHelper.app" });
-  await assert.rejects(x.ax("A"), /(WindletHelper\.app|windlet-native\.exe) not found \(looked in \/nowhere\/WindletHelper\.app\)/);
+  const x = make(socketPath(), { nativeApp: "/nowhere/CielitoHelper.app" });
+  await assert.rejects(x.ax("A"), /(CielitoHelper\.app|cielito-native\.exe) not found \(looked in \/nowhere\/CielitoHelper\.app\)/);
 });
 
 test("a helper that never opens its socket fails after launchWaitMs", async () => {

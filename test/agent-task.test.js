@@ -18,7 +18,7 @@ async function service(llmUrl, { providers } = {}) {
   const srv = createServer((req, res) => agentRoute(req, res, new URL(req.url, "http://h"), runs));
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const post = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-windlet-client": "Tester" }, body: JSON.stringify(body) });
+  const post = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-cielito-client": "Tester" }, body: JSON.stringify(body) });
   const read = async (id) => (await fetch(`${base}/agent/task?run_id=${id}`)).json();
   const until = async (id, ok) => { for (let i = 0; i < 200; i++) { const t = await read(id); if (ok(t)) return t; await new Promise((r) => setTimeout(r, 20)); } throw new Error("timed out"); };
   return { base, post, read, until, x, runs, close: () => { srv.closeAllConnections(); srv.close(); } };

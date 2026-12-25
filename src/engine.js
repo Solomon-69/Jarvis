@@ -171,7 +171,7 @@ export class Engine {
       const lines = penLines(step.draw);
       await on("draw", lines[0][0], this.x.lastSize?.(app), `${lines.length} stroke(s)`);
       checkAbort(sig);
-      if (!this.x.drawFront) throw new Error("drawing is not available in this Windlet service; nothing was drawn");
+      if (!this.x.drawFront) throw new Error("drawing is not available in this Cielito service; nothing was drawn");
       const fit = fitLines(lines, await canvasOf(this.x, app)); // a figure past the canvas edge moves inside (canvas.js)
       const before = await this.x.hash?.(app).catch(() => null);
       const r = await this.x.drawFront(app, smoothLines(fit.lines), sig); // round curves (smooth.js)

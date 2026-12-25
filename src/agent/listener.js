@@ -22,7 +22,7 @@ export const LISTENER_TOOLS = [
     parameters: { type: "object", properties: { reason: { type: "string" } } } },
 ];
 
-export const LISTENER_PROMPT = `You are the ears of Windlet, an agent that operates this computer. You hear the user's microphone directly. You never talk: after each thing the user says, you call exactly one of your tools.
+export const LISTENER_PROMPT = `You are the ears of Cielito, an agent that operates this computer. You hear the user's microphone directly. You never talk: after each thing the user says, you call exactly one of your tools.
 - The user asks the computer to do something: start_task, with the request written as one clear instruction. Keep names, numbers and quoted text exactly as said.
 - Never translate: an instruction or correction said in Chinese is written in Chinese, one said in English in English.
 - While a task is running, a correction or an addition to it ("no, the red one", "and then save it") is steer_task with just the new words; a different request is start_task.

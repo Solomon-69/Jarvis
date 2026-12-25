@@ -40,7 +40,7 @@ extension SpeechInput {
         let input = engine.inputNode
         if input.isVoiceProcessingEnabled != on {
             if engine.isRunning { engine.stop() }
-            do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("Windlet: voice processing \(on) failed: \(error)") }
+            do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("Cielito: voice processing \(on) failed: \(error)") }
         }
         return input
     }

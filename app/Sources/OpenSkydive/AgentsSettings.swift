@@ -1,4 +1,4 @@
-// Settings > Connected Agents: every agent Windlet can work with as a card (AgentCatalog), filtered like
+// Settings > Connected Agents: every agent Cielito can work with as a card (AgentCatalog), filtered like
 // the voice model cards. Connect opens AgentConnectSheet: a prompt to paste into that agent so it sets itself
 // up, and a live check that turns the card to Connected once the agent calls. Below the cards, every client
 // the service log has seen (ConnectedAgents), with its calls.
@@ -48,14 +48,14 @@ struct AgentsSettings: View {
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Connect an agent").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                    Text("Pick your agent and click Connect: Windlet gives you a prompt to paste into it, and the agent sets up the connection itself.")
+                    Text("Pick your agent and click Connect: Cielito gives you a prompt to paste into it, and the agent sets up the connection itself.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .textCase(nil)
             }
             let shown = catalog.filter(shows)
             if shown.isEmpty {
-                Section { Text("None of these agents has called Windlet yet.").foregroundStyle(.secondary) }
+                Section { Text("None of these agents has called Cielito yet.").foregroundStyle(.secondary) }
             }
             ForEach(shown) { card($0) }
             activity

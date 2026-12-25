@@ -21,7 +21,7 @@ export async function runBlockedApp(args = {}, { rt, run } = {}) {
   const x = rt?.engine?.x, name = String(args.app ?? "").trim().replace(/\.app$/i, "");
   if (!name) return { text: "error: app is required" };
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot do that" };
-  const press = (app, i) => (rt.run ? rt.run(() => x.click(app, i), { reset: false, app, label: "Windlet open_blocked_app" }) : x.click(app, i));
+  const press = (app, i) => (rt.run ? rt.run(() => x.click(app, i), { reset: false, app, label: "Cielito open_blocked_app" }) : x.click(app, i));
   // The "Not Opened" window first: its Done leaves the app where it is.
   const first = (await x.popups()).find((p) => !p.password && p.text.toLowerCase().includes(name.toLowerCase()) && p.buttons.includes("Done"));
   if (first) { const l = (await x.ax(first.app)).split("\n").find((s) => /\d+ button Done\b/.test(s)); if (l) await press(first.app, indexOf(l)); }

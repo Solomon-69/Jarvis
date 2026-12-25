@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { fakeLLM, text, call, finish } from "./fake-llm.js";
 import { ChatBrain, isThought, readUsage, repairArgs } from "../src/agent/chat.js";
 
-// The Windlet gateway renames Google's extra_content.google to extra_content.mars: thought
+// The Cielito gateway renames Google's extra_content.google to extra_content.mars: thought
 // parts stay out of the answer, and a tool call's signature goes back unchanged on the next turn.
 test("thought parts under any extra_content key stay out of the text; call signatures are kept", async () => {
   const sig = { mars: { thought_signature: "c2ln" } };

@@ -1,5 +1,5 @@
-// place_bar: the deciders' way to lock, unlock, move and reset Windlet's own command bar in place, as the
-// "Lock position" switch and "Reset to center" button in Settings do. The apps apply it from windlet://set
+// place_bar: the deciders' way to lock, unlock, move and reset Cielito's own command bar in place, as the
+// "Lock position" switch and "Reset to center" button in Settings do. The apps apply it from cielito://set
 // (SettingsLink.swift, SettingsLink.cs), like change_settings, and keep the bar inside its screen (BarSpot).
 // Every planner is offered the tool on every run and reads its description to tell this bar from another
 // app's window: no word list decides (issue #147). It also names what the user's words are about (target), so
@@ -12,7 +12,7 @@ export const NUDGES = ["up", "down", "left", "right"];
 export const NUDGE_MAX = 10;
 export const TARGETS = ["command_bar", "app_window", "screen", "content"];
 
-export const PLACE_HELP = "Move, lock or unlock Windlet's own command bar (悬浮条, 命令栏, 胶囊, 输入框, this bar) in place, without opening Settings or touching the screen. " +
+export const PLACE_HELP = "Move, lock or unlock Cielito's own command bar (悬浮条, 命令栏, 胶囊, 输入框, this bar) in place, without opening Settings or touching the screen. " +
   "lock true keeps the bar where it is, so dragging no longer moves it (锁定当前位置, 别让它乱动); lock false lets it be dragged again. " +
   "to puts it at a place on its screen; default is its usual top centre place, for 重置居中, 居中 or 放回原位; middle is the middle of the screen. " +
   "nudge moves it a little (往下一点). The lock stays as it is unless you give lock. " +
@@ -31,7 +31,7 @@ export const PLACE_PROPERTIES = {
 export function placeChange(a = {}) {
   const has = (k) => a[k] !== undefined && a[k] !== null;
   if (a.target !== "command_bar") {
-    return { error: TARGETS.includes(a.target) ? "nothing was moved or locked: place_bar only does this to Windlet's own command bar, and the user means something else. Do what they asked with the other tools, or say you cannot"
+    return { error: TARGETS.includes(a.target) ? "nothing was moved or locked: place_bar only does this to Cielito's own command bar, and the user means something else. Do what they asked with the other tools, or say you cannot"
       : `target must be one of ${TARGETS.join(", ")}` };
   }
   if (!has("lock") && !has("to") && !has("nudge")) return { error: "give lock, to or nudge" };
@@ -51,7 +51,7 @@ export function placeLink(c) {
   if (c.to) q.set("barPlace", c.to);
   if (c.nudge) q.set("barNudge", `${c.nudge}:${c.steps}`);
   if (c.lock) q.set("barLocked", "true");
-  return `windlet://set?${q}`;
+  return `cielito://set?${q}`;
 }
 
 const WHERE = { default: "back at its usual top centre place", middle: "in the middle of the screen", left: "at the left edge", right: "at the right edge" };

@@ -1,11 +1,11 @@
-// Presence gate for live runs that drive a person's apps (`windlet queue --app`, the bench).
+// Presence gate for live runs that drive a person's apps (`cielito queue --app`, the bench).
 // On a Mac someone is using (the founder's MBP, 2026-12-21), a bench run opened Keynote, exported
 // its document every 2 s and replaced the fixture under it: the window flashed and Keynote raised
 // "could not be autosaved". With the gate on, such a run waits, holding the queue, until nobody has
 // touched the keyboard, mouse or trackpad for the gate's seconds.
 //
 // The gate is per host: OPENSKYDIVE_QUEUE_IDLE_S, else the number in <stateDir>/queue-idle-s, else
-// off (0). Turn it on for a machine a person works at (`echo 120 > ~/.local/state/windlet/
+// off (0). Turn it on for a machine a person works at (`echo 120 > ~/.local/state/cielito/
 // queue-idle-s`); leave it off on a host whose tests must run while its user works.
 // Idle time is the HID system's HIDIdleTime (macOS only); elsewhere the gate never waits.
 import { execFileSync } from "node:child_process";
@@ -42,7 +42,7 @@ export async function waitUntilIdle(minS, { idle = idleSeconds, log = (m) => con
   for (;;) {
     const s = idle();
     if (s === null || s >= minS) return Date.now() - t0;
-    if (!told) { log(`windlet queue: someone is using this Mac (input ${Math.round(s)} s ago); waiting until it has been idle ${minS} s`); told = true; }
+    if (!told) { log(`cielito queue: someone is using this Mac (input ${Math.round(s)} s ago); waiting until it has been idle ${minS} s`); told = true; }
     await sleep(Math.max(pollMs, (minS - s) * 1000));
   }
 }

@@ -199,7 +199,7 @@ final class HUDModel: ObservableObject {
         transcript = [line]
         streaming = false
         outputOpen = false
-        NSLog("Windlet: \(line.prefix(12)) run")
+        NSLog("Cielito: \(line.prefix(12)) run")
         followEvents()
         onRunStarted?()
     }
@@ -220,7 +220,7 @@ final class HUDModel: ObservableObject {
             guard phase == .running, runID == nil else { return }
             pending.removeAll()
             offersPermissions = true
-            activity = String(ui: "Allow Screen Recording and Accessibility first: without them Windlet cannot see or click.")
+            activity = String(ui: "Allow Screen Recording and Accessibility first: without them Cielito cannot see or click.")
             phase = .failed(activity)
             onRunEnded?(activeAgentID)
             activeAgentID = nil

@@ -8,7 +8,7 @@
 export const STANDBY_MS = Number(process.env.OPENSKYDIVE_STANDBY_MS) || 150000; // under the bridge fetch's 300 s header timeout
 
 export const channelTag = (m) =>
-  `<channel source="windlet" run_id="${m.run_id}" kind="${m.type}"${m.thread_id ? ` thread_id="${m.thread_id}"` : ""}>\n${m.text}\n</channel>`;
+  `<channel source="cielito" run_id="${m.run_id}" kind="${m.type}"${m.thread_id ? ` thread_id="${m.thread_id}"` : ""}>\n${m.text}\n</channel>`;
 
 export class Standby {
   constructor() {

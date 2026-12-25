@@ -51,9 +51,9 @@
 "**NVIDIA's fast English model**, **with punctuation**; the text appears after each pause" = "**NVIDIA 的快速英文模型**，**自带标点**；每次停顿后出字";
 
 /* Mars Voice refusals (src/voice/mars.js) */
-"Sign in to Windlet to use Mars Voice" = "登录 Windlet 后即可使用 Mars 语音";
-"Sign in to Windlet again to use Mars Voice" = "请重新登录 Windlet 以使用 Mars 语音";
-"Mars Voice needs a Windlet plan" = "Mars 语音需要 Windlet 套餐";
+"Sign in to Cielito to use Mars Voice" = "登录 Cielito 后即可使用 Mars 语音";
+"Sign in to Cielito again to use Mars Voice" = "请重新登录 Cielito 以使用 Mars 语音";
+"Mars Voice needs a Cielito plan" = "Mars 语音需要 Cielito 套餐";
 "This month's credits are used up" = "本月额度已用完";
 "Mars Voice is unavailable right now" = "Mars 语音暂时不可用";
 "Mars Voice could not be reached" = "无法连接 Mars 语音";

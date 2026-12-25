@@ -15,7 +15,7 @@ import { toScreen } from "./window.js";
 const STEP_PT = 3; // drag event spacing along a segment: PencilKit smooths between samples
 const EVENT_S = 0.004; // pause between drag events
 const CHUNK = 6; // polylines per osascript call: an interrupt lands between chunks
-const OWN_BUNDLE = "com.solomon.windlet";
+const OWN_BUNDLE = "com.solomon.macpilot";
 const SETTLE_MS = 4000;
 const SETTLE_READS = 3; // equal reads in a row
 const AFTER_SETTLE_MS = 250; // the Space slide ends a moment after the frame stops changing
@@ -25,7 +25,7 @@ const MIN_PT = 200; // smaller than this, the window is still a Stage Manager th
 // mode "frame" (argv[1] = bundle id or name, argv[2] = CGWindowID or "") -> that on-screen window of
 // the app (without an id, its largest), or null, with top: no other app's window covers its centre;
 // "lift" (argv[1], argv[2]) -> AXRaise on that window (matched by its bounds), AXFrontmost on the app,
-// then activates it (activateWithOptions alone is refused while another app, Windlet's own
+// then activates it (activateWithOptions alone is refused while another app, Cielito's own
 // Settings or support window included, stays active: issue #214);
 // "hit" (argv[1] = JSON points) -> per point the owner pid of the topmost window there (win) and the
 // AX roles from the element there up (a canvas may live in another process, e.g. PaperKitExtension);
@@ -215,7 +215,7 @@ export async function drawFront(app, pixelLines, { size, window, signal } = {}) 
       if (Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) <= 2) break;
     }
     if (Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) > 2) {
-      throw new Error(`nothing drawn: macOS dropped the mouse events because this service process (${process.execPath}) has no Accessibility. Let Windlet.app host the service (it holds Accessibility and its child processes inherit it), or grant Accessibility to that binary`);
+      throw new Error(`nothing drawn: macOS dropped the mouse events because this service process (${process.execPath}) has no Accessibility. Let Cielito.app host the service (it holds Accessibility and its child processes inherit it), or grant Accessibility to that binary`);
     }
     for (let i = 0; i < lines.length; i += CHUNK) {
       if (signal?.aborted) {
@@ -251,7 +251,7 @@ export async function bringUp(app, id, { run = jxa, launch = open, resolve = res
   // a moment later.
   const front = async () => (await run("wait", target)) === "true";
   if (!(await front()) && !(await run("lift", target, String(id || "")), await front())) {
-    throw new Error(`${app} did not come to the front; close Windlet's Settings and support windows, click the app once, then try again`);
+    throw new Error(`${app} did not come to the front; close Cielito's Settings and support windows, click the app once, then try again`);
   }
   return settledFrame(target, { id, ...(frameOf ? { frameOf } : {}), ...(after != null ? { after } : {}) });
 }

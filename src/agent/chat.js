@@ -285,5 +285,5 @@ function complete(c) {
 }
 
 // Thought parts flagged under any vendor key of extra_content: Google's own API uses
-// extra_content.google.thought, the Windlet gateway renames that key to "mars".
+// extra_content.google.thought, the Cielito gateway renames that key to "mars".
 export const isThought = (x) => !!x && typeof x === "object" && Object.values(x).some((v) => !!v?.thought);

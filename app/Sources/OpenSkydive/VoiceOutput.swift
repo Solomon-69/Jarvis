@@ -1,4 +1,4 @@
-// The voice Windlet speaks in (founder 2026-12-22): the voices macOS has, listed by the service
+// The voice Cielito speaks in (founder 2026-12-22): the voices macOS has, listed by the service
 // (config.json agent.voice, src/agent/voiceconf.js) and shared by the Voice menu's "Voice output" section, the
 // Settings > Voice picker (VoicePicker.swift) and the agent, which switches it when the user says "换成男声".
 // GET /agent/voice lists the voices and the one in use, POST /agent/voice {name} picks one, and

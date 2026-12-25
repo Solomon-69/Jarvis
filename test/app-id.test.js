@@ -78,5 +78,5 @@ test("bringUp lifts once more when the first activation is refused, and says wha
   assert.deepEqual(await bringUp("com.tencent.xinWeChat", 0, deps([false, true], log)), frame);
   assert.deepEqual(log, ["lift", "wait", "lift", "wait"]);
   await assert.rejects(bringUp("com.tencent.xinWeChat", 0, deps([false, false], [])),
-    /did not come to the front; close Windlet's Settings/);
+    /did not come to the front; close Cielito's Settings/);
 });

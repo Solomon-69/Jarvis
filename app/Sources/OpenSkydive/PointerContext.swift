@@ -13,7 +13,7 @@ struct PointerContext {
     var label: String?
     var value: String?
 
-    /// The context under the pointer now, or nil when the pointer is over one of Windlet's own
+    /// The context under the pointer now, or nil when the pointer is over one of Cielito's own
     /// interactive windows (the command bar): then the context captured when the bar opened stands.
     @MainActor static func capture() -> PointerContext? {
         guard let point = scriptedPoint ?? CGEvent(source: nil)?.location else { return nil }

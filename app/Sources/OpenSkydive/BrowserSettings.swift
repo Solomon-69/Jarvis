@@ -24,16 +24,16 @@ struct BrowserSettings: View {
                     Toggle(isOn: Binding(get: { b.on }, set: { flip(b, to: $0) })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: b.name)
-                            Text(b.on ? String(ui: "On: Windlet can click and type in \(b.name).")
-                                 : String(ui: "Off: Windlet can open pages in \(b.name) but never clicks or types in it."))
+                            Text(b.on ? String(ui: "On: Cielito can click and type in \(b.name).")
+                                 : String(ui: "Off: Cielito can open pages in \(b.name) but never clicks or types in it."))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
             } header: {
-                Text("Browsers Windlet may control")
+                Text("Browsers Cielito may control")
             } footer: {
-                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Windlet to use. Password managers and terminals are never controlled.")
+                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Cielito to use. Password managers and terminals are never controlled.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

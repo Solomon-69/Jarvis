@@ -41,6 +41,7 @@ export function deciderInfo(runs) {
     claude_efforts: CLAUDE_EFFORTS,
     delegating: runs.channel.delegates(s),
     bridges: runs.channel.bridgesInfo(),
+    claude: runs.claude?.state ?? "off", // the hidden Claude Code session (src/channel/claude-hidden.js)
     providers,
   };
 }

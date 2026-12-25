@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var whatsNewWindow: NSWindow?
     private let hotkeys = HotkeyCenter()
     private let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-    /// windlet:// links received before launch finished (AppDelegate+Links).
+    /// cielito:// links received before launch finished (AppDelegate+Links).
     var links = LinkInbox()
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
             DragHelper.shared.present(for: .accessibility)
-        default: NSLog("Windlet: unknown surface \(surface)")
+        default: NSLog("Cielito: unknown surface \(surface)")
         }
         writeWindowList(surface: surface)
     }
@@ -145,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let w = onboarding {
                 w.contentView = NSHostingView(rootView: LocalizedRoot { view })
             } else {
-                let w = makeWindow(title: String(ui: "Welcome to Windlet"), view: view, size: Onb.size)
+                let w = makeWindow(title: String(ui: "Welcome to Cielito"), view: view, size: Onb.size)
                 w.titleVisibility = .hidden
                 w.isMovableByWindowBackground = true
                 w.backgroundColor = NSColor(white: 0.04, alpha: 1)
@@ -169,15 +169,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The SwiftUI windows rebuild themselves (LocalizedRoot); AppKit titles and the main menu are set again here.
     private func languageChanged() {
         MainMenu.install(target: self)
-        onboarding?.title = String(ui: "Welcome to Windlet")
-        settingsWindow?.title = String(ui: "Windlet Settings")
+        onboarding?.title = String(ui: "Welcome to Cielito")
+        settingsWindow?.title = String(ui: "Cielito Settings")
         whatsNewWindow?.title = String(ui: "What's New")
     }
 
     @objc func showSettings(activate: Bool = true) {
         if settingsWindow == nil {
             let view = SettingsView(supervisor: supervisor, onboarding: { [weak self] in self?.showOnboarding(page: OnboardingView.Page.permissions) })
-            settingsWindow = makeWindow(title: String(ui: "Windlet Settings"), view: view, size: NSSize(width: 640, height: 600))
+            settingsWindow = makeWindow(title: String(ui: "Cielito Settings"), view: view, size: NSSize(width: 640, height: 600))
         }
         present(settingsWindow!, activate: activate)
     }
@@ -258,9 +258,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item(String(ui: "Permissions…"), #selector(openOnboarding)))
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
-        menu.addItem(item(String(ui: "About Windlet"), #selector(showAbout)))
+        menu.addItem(item(String(ui: "About Cielito"), #selector(showAbout)))
         menu.addItem(.separator())
-        menu.addItem(item(String(ui: "Quit Windlet"), #selector(quit), key: "q"))
+        menu.addItem(item(String(ui: "Quit Cielito"), #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {

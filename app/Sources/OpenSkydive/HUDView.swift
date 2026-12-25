@@ -100,7 +100,7 @@ struct HUDView: View {
         switch model.mode {
         case .steer: return String(ui: "Add a correction, or press Esc to stop")
         case .continueLast: return String(ui: "Follow up on the last task")
-        case .fresh: return String(ui: "Tell Windlet what to do")
+        case .fresh: return String(ui: "Tell Cielito what to do")
         }
     }
 
@@ -121,7 +121,7 @@ struct HUDView: View {
                     .background(Circle().fill(Color.white.opacity(0.14)))
             }
             .buttonStyle(.plain)
-            .help("Voice mode: keeps listening and runs what is meant for Windlet until you stop it")
+            .help("Voice mode: keeps listening and runs what is meant for Cielito until you stop it")
         }
     }
 

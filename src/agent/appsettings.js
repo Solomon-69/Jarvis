@@ -1,6 +1,6 @@
-// change_settings: the deciders' way to change Windlet's own app settings in place, the ones the
+// change_settings: the deciders' way to change Cielito's own app settings in place, the ones the
 // Settings window holds as switches and pickers: the interface language, the Dock icon, the bar's
-// focus and voice options. The macOS app applies them from windlet://set (app/, SettingsLink.swift),
+// focus and voice options. The macOS app applies them from cielito://set (app/, SettingsLink.swift),
 // the Windows app likewise (app-win, SettingsLink.cs). On macOS a new interface language shows at once,
 // the command bar included; on Windows, as in its Settings window, once the app is opened again.
 // Windows has no Dock: show_in_dock is refused there. The bar's size stays with resize_bar (bar.js).
@@ -13,7 +13,7 @@ export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans
 
 /** change_settings' description for this system (os: "darwin" or "win32"): Windows follows its own language, has no
  * Dock and shows a new language once the app is opened again. */
-export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Change Windlet's own settings in place, without opening the Settings window: " +
+export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Change Cielito's own settings in place, without opening the Settings window: " +
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
   "listen_on_open (start listening when the bar opens), " + iconClickHelp(win) +
   "speak_replies (voice feedback on or off; for \"别说话了\" or \"stop talking\" it is false), " +
@@ -26,8 +26,8 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   `and shortcuts: launcher_shortcut (open/close command bar, e.g. ${win ? "Alt+Space" : "Option+Space"}), stop_shortcut (stop current task, cannot be cleared), voice_key (${win ? "LeftAlt, LeftCtrl, RightCtrl, RightAlt, Off" : "leftControl, fn, leftOption, rightOption, rightCommand, off"}), or shortcuts_action (reset, undo for \"改回去\", current). ` +
   "If a shortcut request is ambiguous (e.g. does not name which shortcut, or says Alt/Ctrl without left or right for voice_key), ask one short clarifying question instead of guessing. " +
   "To see the last reply again (\"再说一遍\", \"刚才说什么\") the apps reshow it themselves: that is not a settings change. " +
-  "Use it when the user asks to change one of these for Windlet, this app or this command bar (\"把 Windlet 的语言换成中文\") and names no other app. " +
-  `Give only the settings the user asked for. ${win ? "A new language shows once Windlet is opened again" : "A new language shows at once, without a relaunch"}. ` +
+  "Use it when the user asks to change one of these for Cielito, this app or this command bar (\"把 Cielito 的语言换成中文\") and names no other app. " +
+  `Give only the settings the user asked for. ${win ? "A new language shows once Cielito is opened again" : "A new language shows at once, without a relaunch"}. ` +
   "The command bar's size or text size is resize_bar.";
 export const APP_SETTINGS_HELP = appSettingsHelp();
 
@@ -37,7 +37,7 @@ const BOOL = (what) => ({ type: "boolean", description: what });
 /** change_settings' arguments for this system: no show_in_dock on Windows. */
 export const appSettingsProperties = (os = platform.name, win = os === "win32") => ({
   language: { type: "string", enum: Object.keys(LANGUAGES), description: `interface language; system follows ${win ? "Windows" : "macOS"}` },
-  ...(!win && { show_in_dock: BOOL("show Windlet in the Dock and the app switcher") }),
+  ...(!win && { show_in_dock: BOOL("show Cielito in the Dock and the app switcher") }),
   listen_on_open: BOOL("start listening when the command bar opens"),
   icon_click: iconClickProperty(win),
   speak_replies: BOOL("voice feedback: you speak as you work"),
@@ -125,12 +125,12 @@ export function settingsChange(a = {}, os = platform.name) {
   return { query, said, ...(voice && { voice }) };
 }
 
-export const settingsLink = (c) => `windlet://set?${new URLSearchParams(c.query)}`;
+export const settingsLink = (c) => `cielito://set?${new URLSearchParams(c.query)}`;
 
 export function settingsNote(c, os = platform.name) {
-  const shows = os === "win32" ? "; Windlet shows the new language once it is opened again (Quit from the tray icon, then start it)" : "; the interface shows the new language now";
+  const shows = os === "win32" ? "; Cielito shows the new language once it is opened again (Quit from the tray icon, then start it)" : "; the interface shows the new language now";
   const live = "language" in c.query ? shows : "";
-  return `ok: Windlet settings changed (${c.said.join(", ")})${live}`;
+  return `ok: Cielito settings changed (${c.said.join(", ")})${live}`;
 }
 
 // Runs the tool: the result text for the model; throws when the app cannot be reached.
@@ -146,7 +146,7 @@ export async function changeSettings(args, open = platform.openAppLink) {
   if (c.error) return `error: ${c.error}`;
   if (c.current) return `ok: ${c.current}`;
   if (c.voice) {
-    if (!saveVoice) return "error: the live model's voice is set in Windlet's service, which is not reachable here";
+    if (!saveVoice) return "error: the live model's voice is set in Cielito's service, which is not reachable here";
     const v = saveVoice(c.voice);
     if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}; your answer is spoken in the new voice now (with live video, from the next task); confirm the change in one short sentence${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
   }

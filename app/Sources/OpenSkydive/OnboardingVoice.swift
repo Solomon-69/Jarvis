@@ -16,14 +16,14 @@ struct VoicePage: View {
     private var voiceKey: String { (VoiceKey(rawValue: settings.voiceKey) ?? .standard).symbol }
     private var prompts: [(String, String)] {
         [(String(ui: "Open Calculator and compute 128 times 36"), String(ui: "macOS Calculator")),
-         (String(ui: "Open Notes and type Hello Windlet"), String(ui: "macOS Notes")),
+         (String(ui: "Open Notes and type Hello Cielito"), String(ui: "macOS Notes")),
          (String(ui: "Open System Settings and check the current system version"), String(ui: "macOS System Settings"))]
     }
 
     var body: some View {
         VStack(spacing: 0) {
             OnbHeader(title: String(ui: "Try your first voice task"),
-                      subtitle: String(ui: "Click the mic button below — or press \(voiceKey) anywhere — speak one sentence, and watch Windlet do it."))
+                      subtitle: String(ui: "Click the mic button below — or press \(voiceKey) anywhere — speak one sentence, and watch Cielito do it."))
             Spacer(minLength: 16)
             HStack(alignment: .center, spacing: 36) {
                 examples.frame(width: 410)

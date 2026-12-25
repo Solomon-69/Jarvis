@@ -26,7 +26,7 @@ actor ShareIndicator {
     /// A client that never resets loses its indicator after this long without a request.
     private static let idleLimit: TimeInterval = 60
     private static let linger: TimeInterval = 4
-    private static let queue = DispatchQueue(label: "windlet.share-indicator")
+    private static let queue = DispatchQueue(label: "cielito.share-indicator")
 
     /// `size` and `fps` are set while the stream carries video; `asked` is the window id the client named.
     private struct Entry { let window: CGWindowID; let stream: SCStream; let sink: Sink; var asked: CGWindowID? = nil; var size: CGSize? = nil; var fps = 1 }

@@ -136,7 +136,7 @@ final class OnboardingVoiceModel: ObservableObject {
             case .refused:
                 running = false
                 set(String(ui: "Task could not run"),
-                    String(ui: "Allow Screen Recording and Accessibility first: without them Windlet cannot see or click."), .warn)
+                    String(ui: "Allow Screen Recording and Accessibility first: without them Cielito cannot see or click."), .warn)
                 fallback = .permissions
             case .unavailable(let why):
                 running = false

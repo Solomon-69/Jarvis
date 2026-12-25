@@ -1,4 +1,4 @@
-// `windlet doctor` lines for both executor backends. The active one is marked; the other is
+// `cielito doctor` lines for both executor backends. The active one is marked; the other is
 // still checked so a user can compare. The native check starts the helper in the background when
 // it is not running, then reads an app through it. On macOS that app is the Finder, and the AX tree
 // and window hash answer whether the helper holds Accessibility and Screen Recording (it never

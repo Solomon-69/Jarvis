@@ -13,12 +13,12 @@ const win = (deps = {}) => win32Platform({ env: ENV, home: "C:\\Users\\u", user:
 
 test("Windows: config in APPDATA, state in LOCALAPPDATA, the helper on a per-user pipe", () => {
   const w = win();
-  assert.equal(w.configFile(), "C:\\Users\\u\\AppData\\Roaming\\Windlet\\config.json");
+  assert.equal(w.configFile(), "C:\\Users\\u\\AppData\\Roaming\\Cielito\\config.json");
   assert.equal(w.configFile({ OPENSKYDIVE_CONFIG: "D:\\c.json" }), "D:\\c.json");
-  assert.equal(w.stateDir(), "C:\\Users\\u\\AppData\\Local\\Windlet");
-  assert.equal(w.defaultSocket(), "\\\\.\\pipe\\windlet-native-u");
-  assert.equal(w.approvalsPath(), "C:\\Users\\u\\AppData\\Local\\Windlet\\approvals.json");
-  assert.equal(win32Platform({ env: {}, home: "C:\\Users\\v", user: "v" }).stateDir(), "C:\\Users\\v\\AppData\\Local\\Windlet");
+  assert.equal(w.stateDir(), "C:\\Users\\u\\AppData\\Local\\Cielito");
+  assert.equal(w.defaultSocket(), "\\\\.\\pipe\\cielito-native-u");
+  assert.equal(w.approvalsPath(), "C:\\Users\\u\\AppData\\Local\\Cielito\\approvals.json");
+  assert.equal(win32Platform({ env: {}, home: "C:\\Users\\v", user: "v" }).stateDir(), "C:\\Users\\v\\AppData\\Local\\Cielito");
   assert.equal(w.heldSeparator, ";");
   assert.equal(darwin.heldSeparator, ":");
 });
@@ -27,8 +27,8 @@ test("Windows: helper discovery is the explicit path, else the repo build, else 
   const w = win();
   assert.deepEqual(w.helperCandidates("D:\\h.exe", "C:\\src\\osd"), ["D:\\h.exe"]);
   assert.deepEqual(w.helperCandidates(undefined, "C:\\src\\osd"), [
-    "C:\\src\\osd\\native-win\\target\\release\\windlet-native.exe",
-    "C:\\Users\\u\\AppData\\Local\\Programs\\Windlet\\windlet-native.exe",
+    "C:\\src\\osd\\native-win\\target\\release\\cielito-native.exe",
+    "C:\\Users\\u\\AppData\\Local\\Programs\\Cielito\\cielito-native.exe",
   ]);
 });
 
@@ -42,7 +42,7 @@ test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe
     return c;
   };
   const w = win({ spawn, pid: 4321 });
-  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\windlet-native-u" });
+  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\cielito-native-u" });
   await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\test" });
   const [[exe, args, opts, un], [, , opts2]] = spawned;
   assert.deepEqual([exe, args, un], ["C:\\h.exe", [], "unref"]);
@@ -65,28 +65,28 @@ test("Windows: the port's listener comes from netstat; restart asks the app that
   ].join("\r\n");
   assert.equal(parseNetstat(out, 18950), 4242);
   assert.equal(parseNetstat(out, 1879), null);
-  const REG = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\windlet\\shell\\open\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\Windlet\\Windlet.exe" "%1"\r\n';
+  const REG = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\cielito\\shell\\open\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\Cielito\\Cielito.exe" "%1"\r\n';
   let registered = true;
   const runSync = (cmd) => Buffer.from(cmd === "reg" ? (registered ? REG : "") : out);
   const spawned = [];
   const spawn = (exe, args, opts) => { spawned.push([exe, args, opts.detached]); const c = new EventEmitter(); c.unref = () => {}; queueMicrotask(() => c.emit("spawn")); return c; };
   const w = win({ runSync, spawn });
   assert.equal(w.listener(18950), 4242);
-  assert.equal(appHandler(runSync), "C:\\Apps\\Windlet\\Windlet.exe");
-  assert.equal(w.restartHost, "Windlet.exe");
+  assert.equal(appHandler(runSync), "C:\\Apps\\Cielito\\Cielito.exe");
+  assert.equal(w.restartHost, "Cielito.exe");
   const err = console.error;
   const said = [];
   console.error = (m) => said.push(m);
   // No service ever answers on the port in this test: restart asks, waits, and says so.
   try { assert.equal(await restart(18950, { os: w, waitMs: 300 }), 1); } finally { console.error = err; }
-  assert.deepEqual(spawned[0], ["C:\\Apps\\Windlet\\Windlet.exe", ["windlet://restart?port=18950"], true]);
-  assert.match(said[0], /asked pid 4242 to stop.*is Windlet\.exe running and hosting the service/);
+  assert.deepEqual(spawned[0], ["C:\\Apps\\Cielito\\Cielito.exe", ["cielito://restart?port=18950"], true]);
+  assert.match(said[0], /asked pid 4242 to stop.*is Cielito\.exe running and hosting the service/);
   // Settings and the other app links go the same way; without the app installed they fail plainly.
   await w.openSettings();
-  await w.openAppLink("windlet://set?language=en");
-  assert.deepEqual(spawned.slice(1).map((s) => s[1][0]), ["windlet://settings", "windlet://set?language=en"]);
+  await w.openAppLink("cielito://set?language=en");
+  assert.deepEqual(spawned.slice(1).map((s) => s[1][0]), ["cielito://settings", "cielito://set?language=en"]);
   registered = false;
-  await assert.rejects(w.openSettings(), /could not open Windlet Settings: the Windlet app for Windows is not installed/);
+  await assert.rejects(w.openSettings(), /could not open Cielito Settings: the Cielito app for Windows is not installed/);
 });
 
 test("Windows: process start times are read once per pid", () => {

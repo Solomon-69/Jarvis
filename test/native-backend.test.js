@@ -36,11 +36,11 @@ test("helper lookup: explicit path only, else bundled, /Applications, repo build
   assert.deepEqual(helperCandidates("/E.app", darwin), ["/E.app"]);
   assert.equal(findHelper("/E.app", () => false, darwin), null);
   const list = helperCandidates(undefined, darwin);
-  assert.deepEqual(list.slice(-3, -1), ["/Applications/Windlet.app/Contents/Helpers/WindletHelper.app", "/Applications/WindletHelper.app"]);
-  assert.match(list.at(-1), /native\/build\/WindletHelper\.app$/);
+  assert.deepEqual(list.slice(-3, -1), ["/Applications/Cielito.app/Contents/Helpers/CielitoHelper.app", "/Applications/CielitoHelper.app"]);
+  assert.match(list.at(-1), /native\/build\/CielitoHelper\.app$/);
   assert.equal(findHelper(undefined, (p) => p === list.at(-1), darwin), list.at(-1));
-  assert.equal(helperExecutable("/H/WindletHelper.app"), "/H/WindletHelper.app/Contents/MacOS/WindletHelper");
-  assert.equal(helperExecutable("/H/WindletHelper.app/"), "/H/WindletHelper.app/Contents/MacOS/WindletHelper");
+  assert.equal(helperExecutable("/H/CielitoHelper.app"), "/H/CielitoHelper.app/Contents/MacOS/CielitoHelper");
+  assert.equal(helperExecutable("/H/CielitoHelper.app/"), "/H/CielitoHelper.app/Contents/MacOS/CielitoHelper");
   assert.equal(helperExecutable("/H/OSDNative"), "/H/OSDNative");
   const spawned = [];
   const spawn = (exe, args, opts) => {
@@ -53,7 +53,7 @@ test("helper lookup: explicit path only, else bundled, /Applications, repo build
   await launchHelper("/H.app", spawn, { os: darwin });
   await launchHelper("/H.app", spawn, { socket: "/tmp/custom.sock", os: darwin });
   const [[exe, args, opts, un], [, , opts2]] = spawned;
-  assert.deepEqual([exe, args, un], ["/H.app/Contents/MacOS/WindletHelper", [], "unref"]);
+  assert.deepEqual([exe, args, un], ["/H.app/Contents/MacOS/CielitoHelper", [], "unref"]);
   assert.deepEqual([opts.detached, opts.stdio], [true, "ignore"]);
   assert.equal(opts.env.OPENSKYDIVE_NATIVE_SOCK, undefined);
   assert.equal(opts2.env.OPENSKYDIVE_NATIVE_SOCK, "/tmp/custom.sock");
@@ -97,7 +97,7 @@ test("doctor reports both backends and the helper's grants", async () => {
   }
   const none = await doctorLines({ socket: "/nope.sock" }, { validate: () => ({ app: "/A" }), findHelper: () => null, exists: () => false, platform: darwin });
   assert.equal(none[0], "executor[chatgpt, active]  computer-use runtime found in /A");
-  assert.match(none[1], /executor\[native\]  NOT READY: WindletHelper\.app not found/);
+  assert.match(none[1], /executor\[native\]  NOT READY: CielitoHelper\.app not found/);
 });
 
 test("locked screen: the helper's screen_locked code reaches the caller, doctor says NOT READY", async () => {

@@ -21,7 +21,7 @@ struct EditionPage: View {
                 EditionCard(edition: .convenient, chosen: settings.edition,
                             summary: String(ui: "Your own Claude decides each step. Best for longer tasks. You sign in to Claude yourself."),
                             examples: [String(ui: "Open Calculator and multiply 1024 by 1024"),
-                                       String(ui: "In Notes, write: Hello Windlet"),
+                                       String(ui: "In Notes, write: Hello Cielito"),
                                        String(ui: "Rename the screenshots on my desktop by date")],
                             next: String(ui: "Next: start Claude"), action: { choose(.convenient) })
                 EditionCard(edition: .geek, chosen: settings.edition,

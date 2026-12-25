@@ -50,7 +50,7 @@ enum BrandMark {
             ctx.strokePath()
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: u * 0.86 * markScale)
-                drawMark(ctx, check: check, light: light, glass: size >= 64)
+                drawMark(ctx, check: check, light: light)
             }
             ctx.restoreGState()
             ctx.addPath(tile)
@@ -78,7 +78,7 @@ enum BrandMark {
                 ctx.setFillColor(.black)
                 ctx.addPath(ring(cut: 64, notch: 0.05))
                 ctx.fillPath()
-                ctx.scaleBy(x: 1.35, y: 1.35) // larger than in the icon, so it reads at 18 points
+                ctx.scaleBy(x: 1.18, y: 1.18) // larger than in the icon, so it reads at 18 points
                 ctx.addPath(pointer)
                 ctx.fillPath()
             }
@@ -98,9 +98,31 @@ enum BrandMark {
             ctx.fillEllipse(in: r.insetBy(dx: d * 0.02, dy: d * 0.02))
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: d / 1024 * 0.9)
-                drawMark(ctx, glass: d >= 64)
+                drawMark(ctx)
             }
             ctx.restoreGState()
+        }
+    }
+
+    /// The moving pointer (BluePointer): the mark's arrowhead in the same light, pale at the tip and blue at the tail,
+    /// with a white edge so it shows on any background. `tip` from the top left, in points.
+    static func pointerImage(size: CGSize, tip: CGPoint) -> NSImage {
+        image(size: size) { ctx, r in
+            let box = pointer.boundingBoxOfPath, scale = (r.width - 2 * tip.x) / box.width
+            ctx.translateBy(x: tip.x, y: r.height - tip.y)
+            ctx.scaleBy(x: scale, y: -scale)
+            ctx.translateBy(x: -box.minX, y: -box.minY)
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -1.2), blur: 3, color: rgb(0x06264d, 0.38))
+            ctx.addPath(pointer.union(pointer.copy(strokingWithWidth: 26, lineCap: .round, lineJoin: .round, miterLimit: 10)))
+            ctx.setFillColor(rgb(0xffffff))
+            ctx.fillPath()
+            ctx.restoreGState()
+            ctx.addPath(pointer)
+            ctx.clip()
+            ctx.drawLinearGradient(gradient([(0, 0x8ad8ff, 1), (0.5, BrandPalette.sky, 1), (1, 0x1593ff, 1)]),
+                                   start: CGPoint(x: box.minX, y: box.minY), end: CGPoint(x: box.maxX * 0.8, y: box.maxY * 0.8),
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
     }
 

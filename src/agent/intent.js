@@ -23,7 +23,7 @@ Short replies count when they answer the agent's last message (e.g. "按等号",
 A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is always meant
 for the agent, whatever the earlier conversation was about.
 A request about something the user points at on the screen ("I want this effect in our product", "把这个发给…",
-"这里改成蓝色") is meant for the agent: Windlet keeps a shot of where they point.
+"这里改成蓝色") is meant for the agent: Cielito keeps a shot of where they point.
 
 It is not meant for the agent (instruction: false) when it is talk with another person, a phone call, thinking
 aloud, a song or video playing, filler words, or words that make no sense as a request.
@@ -38,7 +38,7 @@ export const REWRITE_PROMPT = `
 Also rewrite the utterance into the clean text the agent should receive, in "text". It came from on-device
 speech recognition, so it may contain misheard words: fix words that sound like a term in the user's
 vocabulary (use the vocabulary's exact spelling) and homophones that do not fit the request (检查日子 → 检查日志,
-"open sky dive" → Windlet when it is in the vocabulary), add punctuation, drop filler words, and when the user
+"open sky dive" → Cielito when it is in the vocabulary), add punctuation, drop filler words, and when the user
 corrects themselves keep only the corrected version. Keep the user's language, meaning and wording otherwise:
 never add details, answer the request or translate it. When nothing needs fixing, return it unchanged.
 Only when the utterance, as heard, could really mean two different things to act on (a heard word that may be an

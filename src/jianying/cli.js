@@ -1,6 +1,6 @@
-// windlet jianying schedule <source> [--only a,b]   print the schedule a source gives
-// windlet jianying plan <source> [--cursors 4] [--app 剪映]   print the rebuild's calls
-// windlet jianying rebuild <source> [--cursors 4] [--app 剪映] [--port 18950] [--report file.md]
+// cielito jianying schedule <source> [--only a,b]   print the schedule a source gives
+// cielito jianying plan <source> [--cursors 4] [--app 剪映]   print the rebuild's calls
+// cielito jianying rebuild <source> [--cursors 4] [--app 剪映] [--port 18950] [--report file.md]
 //                                       [--dry-run]   run the rebuild through the service, then print
 //                                       (or write) the frame report; exit 1 when a clip is off its frame
 // <source>: a schedule JSON file, a draft_content.json, a draft folder or a draft's name. The draft
@@ -77,7 +77,7 @@ export async function jianyingCommand(args, { env = process.env, call: given, ou
   const app = f.app ?? DEFAULT_APP;
   const cursors = Number(f.cursors ?? 4);
   if (!["schedule", "plan", "rebuild"].includes(sub) || !src) {
-    err("usage: windlet jianying schedule|plan|rebuild <schedule.json | draft folder | draft name> [--only a,b] [--cursors 4] [--app 剪映] [--port 18950] [--report file.md] [--dry-run]");
+    err("usage: cielito jianying schedule|plan|rebuild <schedule.json | draft folder | draft name> [--only a,b] [--cursors 4] [--app 剪映] [--port 18950] [--report file.md] [--dry-run]");
     return 2;
   }
   let schedule;

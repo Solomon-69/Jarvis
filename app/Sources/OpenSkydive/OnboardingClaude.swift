@@ -1,5 +1,5 @@
 // Onboarding page 3 for the Convenient edition (OnboardingEdition): the user's own Claude Code decides the tasks. One
-// button opens it in Terminal (ClaudeSession), where the user signs in to Claude themselves; this page follows whether a
+// button starts it out of sight (ClaudeSession); the user signs in to Claude themselves in Terminal; this page follows whether a
 // session is attached. "Use a model on this Mac" switches to the other edition (OnboardingGeek); Back (top left)
 // returns to the choice.
 import SwiftUI
@@ -25,8 +25,11 @@ final class OnboardingClaudeModel: ObservableObject {
     }
 
     func start() {
-        error = ClaudeSession.start()
-        waiting = error == nil
+        waiting = true
+        Task {
+            error = await ClaudeSession.start()
+            if error != nil { waiting = false }
+        }
     }
 }
 
@@ -63,7 +66,7 @@ struct ClaudePage: View {
             BenefitRow(symbol: "bolt", title: String(ui: "Simple tasks need no model"),
                        detail: String(ui: "Opening apps, quick sums and many settings happen at once, with or without Claude."))
             BenefitRow(symbol: "sparkles", title: String(ui: "Your own Claude for the rest"),
-                       detail: String(ui: "It runs in a Terminal window. Windlet never sees or stores your Claude sign-in."))
+                       detail: String(ui: "It runs out of sight, always ready. Cielito never sees or stores your Claude sign-in."))
             BenefitRow(symbol: "mic", title: String(ui: "Voice stays on this Mac"),
                        detail: String(ui: "Your speech becomes text here, and answers use the Mac's own voices."))
         }
@@ -78,14 +81,14 @@ struct ClaudePage: View {
             if model.connected {
                 Label(String(ui: "Claude is connected"), systemImage: "checkmark.circle.fill").font(.system(size: 15, weight: .semibold))
                 Text("Ready").font(.system(size: 13)).foregroundStyle(OnbStatus.green)
-                line(String(ui: "Keep its Terminal window open while you work. Click Continue to go on."))
+                line(String(ui: "It runs out of sight. Click Continue to go on."))
             } else if model.waiting {
-                Text("Finish in the Terminal window").font(.system(size: 15, weight: .semibold))
-                line(String(ui: "Sign in to Claude if it asks, then answer its question there. This page updates by itself."))
+                Text("Sign in to Claude").font(.system(size: 15, weight: .semibold))
+                line(String(ui: "Sign in in the Terminal window that opened. This page updates by itself."))
                 ActionPill(title: String(ui: "Cancel"), accent: false) { model.waiting = false }
             } else if model.installed {
                 Text("Claude is not started yet").font(.system(size: 15, weight: .semibold))
-                line(String(ui: "Press Start Claude. A Terminal window opens with your Claude Code; answer the question it asks."))
+                line(String(ui: "Press Start Claude. The first time, a Terminal window opens so you can sign in to Claude."))
             } else {
                 Text("Claude Code is not installed on this Mac yet.").font(.system(size: 15, weight: .semibold))
                 line(String(ui: "Install it from Claude's website, then come back here. Or use a free model on this Mac."))

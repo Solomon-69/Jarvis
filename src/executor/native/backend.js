@@ -1,6 +1,6 @@
 // The executor backend switch: `executor.backend` in the config or OPENSKYDIVE_EXECUTOR.
 //   chatgpt  drives the ChatGPT desktop app's computer-use runtime (openskydive.js); macOS only
-//   native   Windlet's own helper (native.js), on macOS and Windows
+//   native   Cielito's own helper (native.js), on macOS and Windows
 // A config always names a backend (native unless set; src/config.js). Without one, macOS keeps
 // chatgpt for callers that pass no config, and Windows, which has no chatgpt backend, uses native.
 // Either backend comes guarded: no input ever reaches a high-risk app (../guard.js).

@@ -1,4 +1,4 @@
-// Entry point. Windlet shows a Dock tile and a menu bar item (Settings can hide the Dock tile).
+// Entry point. Cielito shows a Dock tile and a menu bar item (Settings can hide the Dock tile).
 // Scripted launches (open -g, the launch options below) never activate it.
 //
 // Launch options (for scripted checks and screenshots; none of them activates the app):

@@ -57,7 +57,7 @@ struct DemoPointer: View {
                 .frame(width: size.width, height: size.height)
                 .position(x: at.x + size.width / 2 - arrow.hotSpot.x, y: at.y + size.height / 2 - arrow.hotSpot.y)
         case .agent:
-            AgentCursorGlyph(agent: "Windlet", accent: CursorCompanion.accentColor(for: "Windlet"))
+            AgentCursorGlyph(agent: "Cielito", accent: CursorCompanion.accentColor(for: "Cielito"))
                 .environment(\.colorScheme, Self.systemScheme)
                 .frame(width: 210, height: 64, alignment: .topLeading)
                 .position(x: at.x + 105 - 9, y: at.y + 32 - 9)

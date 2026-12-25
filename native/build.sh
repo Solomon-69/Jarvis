@@ -1,16 +1,16 @@
 #!/bin/zsh
-# Build WindletHelper.app: compile the Swift helper, assemble the LSUIElement bundle, sign.
+# Build CielitoHelper.app: compile the Swift helper, assemble the LSUIElement bundle, sign.
 #
 #   native/build.sh [--identity "<codesign identity>" | --adhoc] [--install] [--open]
 #
-# Output: native/build/WindletHelper.app. Uses the first "Developer ID Application" identity
-# when none is given. Inside Windlet.app the service spawns Contents/MacOS/WindletHelper directly
-# so it inherits Windlet.app's TCC grants; Developer ID signing also keeps grants on standalone runs.
+# Output: native/build/CielitoHelper.app. Uses the first "Developer ID Application" identity
+# when none is given. Inside Cielito.app the service spawns Contents/MacOS/CielitoHelper directly
+# so it inherits Cielito.app's TCC grants; Developer ID signing also keeps grants on standalone runs.
 set -euo pipefail
 
 NATIVE_DIR=${0:A:h}
 ROOT=${NATIVE_DIR:h}
-OUT="$NATIVE_DIR/build/WindletHelper.app"
+OUT="$NATIVE_DIR/build/CielitoHelper.app"
 IDENTITY=""
 INSTALL=0
 OPEN=0
@@ -36,7 +36,7 @@ VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | hea
 BUILD_NO=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
-cp "$BIN" "$OUT/Contents/MacOS/WindletHelper"
+cp "$BIN" "$OUT/Contents/MacOS/CielitoHelper"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NO/" "$NATIVE_DIR/Support/Info.plist" > "$OUT/Contents/Info.plist"
 
 # 3. Developer ID sign with hardened runtime so TCC grants survive rebuilds.
@@ -50,7 +50,7 @@ ASKED=$IDENTITY
 # `--identity local`: this Mac's own certificate, in a keychain file of its own that nothing else uses. Every build then has
 # the same designated requirement, so macOS keeps the permissions the user gave.
 if [[ "$IDENTITY" == local ]]; then
-  LOCAL_SIGN=~/.config/windlet-signing
+  LOCAL_SIGN=~/.config/macpilot-signing
   security unlock-keychain -p "$(<$LOCAL_SIGN/pass)" "$LOCAL_SIGN/signing.keychain-db"
   IDENTITY=$(<$LOCAL_SIGN/hash) KEYCHAIN=(--keychain "$LOCAL_SIGN/signing.keychain-db") STAMP=--timestamp=none
 fi
@@ -62,8 +62,8 @@ print "built $OUT ($VERSION build $BUILD_NO, signed by ${IDENTITY})"
 
 # 4. Optional install into /Applications.
 if (( INSTALL )); then
-  DEST=/Applications/WindletHelper.app
-  pkill -x WindletHelper 2>/dev/null || true
+  DEST=/Applications/CielitoHelper.app
+  pkill -x CielitoHelper 2>/dev/null || true
   sleep 0.2
   rm -rf "$DEST"
   ditto "$OUT" "$DEST"
@@ -72,6 +72,6 @@ if (( INSTALL )); then
   OUT=$DEST
 fi
 
-# 5. Optional standalone launch via LaunchServices (for running WindletHelper.app without Windlet.app).
+# 5. Optional standalone launch via LaunchServices (for running CielitoHelper.app without Cielito.app).
 (( OPEN )) && open -g -j -a "$OUT"
 exit 0

@@ -79,7 +79,7 @@ private struct ASCIIGlow: View, Animatable {
         let env = ProcessInfo.processInfo.environment["OPENSKYDIVE_ONBOARDING_METALLIB"]
         if let env, FileManager.default.fileExists(atPath: env) { return ShaderLibrary(url: URL(fileURLWithPath: env)) }
         guard let url = Bundle.main.url(forResource: "OnboardingASCII", withExtension: "metallib") else {
-            NSLog("Windlet: OnboardingASCII.metallib not found; onboarding draws a plain glow")
+            NSLog("Cielito: OnboardingASCII.metallib not found; onboarding draws a plain glow")
             return nil
         }
         return ShaderLibrary(url: url)

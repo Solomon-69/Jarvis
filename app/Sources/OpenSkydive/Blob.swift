@@ -1,4 +1,4 @@
-// The blob: Windlet at rest, one small glass dot in the top-right corner of the Mac (Solomon 2026-12-25). Under the
+// The blob: Cielito at rest, one small glass dot in the top-right corner of the Mac (Solomon 2026-12-25). Under the
 // pointer it opens to the left and shows the model in use; a click opens the whole command bar out of it; while a task
 // runs or voice mode listens it shows what is happening, with Stop. AppSettings.blob off brings back the original
 // layout: a bar at the top centre, RunBadge, and agent cursors.

@@ -1,6 +1,6 @@
-// resize_bar: the deciders' way to make Windlet's own command bar (the input, its answer card and
+// resize_bar: the deciders' way to make Cielito's own command bar (the input, its answer card and
 // the task rows) smaller or larger, text and layout in proportion. The macOS app applies it from
-// windlet://scale (app/, AppDelegate and HUDScale.swift) and keeps the size for later opens; the
+// cielito://scale (app/, AppDelegate and HUDScale.swift) and keeps the size for later opens; the
 // user can do the same with cmd+- / cmd+= / cmd+0 in the bar or the slider in Settings.
 import { platform } from "../platform/index.js";
 
@@ -8,7 +8,7 @@ export const SCALE_MIN = 70;
 export const SCALE_MAX = 160;
 
 /** resize_bar's description for this system (os: "darwin" or "win32"): another app's zoom is cmd+ on the Mac, ctrl+ on Windows. */
-export const barHelp = (os = platform.name) => "Make Windlet's own command bar smaller or larger: the input box, its answer card and task rows scale together, " +
+export const barHelp = (os = platform.name) => "Make Cielito's own command bar smaller or larger: the input box, its answer card and task rows scale together, " +
   "text and size in proportion, and the size is kept for later opens. Use it when the user asks to make the command bar, this input box, " +
   "this page or window, or its text (输入框, 这个页面, 字) smaller, larger or back to normal and names no other app. " +
   `Zooming another app's page is that app's own shortcut (press_key ${os === "win32" ? "ctrl+- or ctrl+=" : "cmd+- or cmd+="}).`;
@@ -42,7 +42,7 @@ export function barChange(a = {}) {
 
 export function scaleLink(c) {
   const q = c.percent ? { percent: String(c.percent) } : { change: c.change, ...(c.steps && { steps: String(c.steps) }) };
-  return `windlet://scale?${new URLSearchParams(q)}`;
+  return `cielito://scale?${new URLSearchParams(q)}`;
 }
 
 export function barNote(c) {

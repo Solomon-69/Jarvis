@@ -12,7 +12,7 @@ const url = process.argv[2] || "http://127.0.0.1:18950/mcp";
 const front = () => execFileSync("lsappinfo", ["front"]).toString().trim();
 const app = "com.apple.calculator";
 await liveSetup("test/e2e-http.js", [app]);
-const client = new Client({ name: "windlet-e2e", version: "0" }, { capabilities: {} });
+const client = new Client({ name: "cielito-e2e", version: "0" }, { capabilities: {} });
 await client.connect(new StreamableHTTPClientTransport(new URL(url)));
 const before = front();
 let failures = 0;

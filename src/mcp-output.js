@@ -118,7 +118,7 @@ export function formatErrorResult({ name, app, error }) {
     error: message,
   };
   return {
-    content: [{ type: "text", text: `windlet ${name} failed: ${message}` }],
+    content: [{ type: "text", text: `cielito ${name} failed: ${message}` }],
     structuredContent,
     isError: true,
   };

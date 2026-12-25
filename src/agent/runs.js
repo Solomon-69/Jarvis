@@ -292,6 +292,7 @@ export class RunManager {
 
   setDecider(body = {}) {
     setDecider(this, body);
+    this.claude?.sync();
     return this.deciderInfo();
   }
 

@@ -1,6 +1,6 @@
-// Start Claude: opens Terminal with the user's own, unmodified Claude Code, attached to the command bar as its decider
-// (`windlet claude`, src/channel/launch.js). The user signs in and answers Claude Code's own questions there. This
-// app never reads, copies or stores that sign-in; it only sees whether a session is attached (health.decider.bridges).
+// Start Claude: the user's own, unmodified Claude Code decides the command bar's tasks. The service runs it out of sight
+// (src/channel/claude-hidden.js). Terminal opens only when it is signed out, with Claude Code's own `claude auth login`:
+// the user signs in there. This app never reads, copies or stores that sign-in.
 import AppKit
 
 @MainActor
@@ -19,20 +19,31 @@ enum ClaudeSession {
         decider?.bridges.contains { $0.client.lowercased().contains("claude") } ?? false
     }
 
-    /// Opens the session in Terminal; returns why it could not, or nil.
-    static func start() -> String? {
-        let port = AppSettings.shared.servicePort
+    /// Has the service start the session, or opens the sign-in in Terminal; returns why it could not, or nil.
+    static func start() async -> String? {
         guard let claude = binary else { return String(ui: "Claude Code is not installed on this Mac yet.") }
-        guard let node = ServiceSupervisor.nodeBinary(), let script = ServiceSupervisor.serviceScript() else {
-            return String(ui: "Node.js or the service files were not found")
+        let url = URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)/agent/claude")!
+        var req = URLRequest(url: url, timeoutInterval: 20)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        req.httpBody = Data(#"{"on":true}"#.utf8)
+        guard let (data, _) = try? await URLSession.shared.data(for: req),
+              let state = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["claude"] as? String else {
+            return String(ui: "The service is not running yet. Try again in a moment.")
         }
-        let dir = StateDir.url.appendingPathComponent("claude"), file = dir.appendingPathComponent("Start Claude.command")
+        guard state == "signin" else { return state == "error" ? String(ui: "Claude did not start. Try again.") : nil }
+        return signIn(claude, then: url)
+    }
+
+    private static func signIn(_ claude: URL, then url: URL) -> String? {
+        let dir = StateDir.url.appendingPathComponent("claude"), file = dir.appendingPathComponent("Sign in to Claude.command")
         let text = """
         #!/bin/zsh
-        # Written by Windlet (Start Claude). Your own Claude Code decides the command bar's tasks while this window is open.
-        export OPENSKYDIVE_PORT=\(port)
-        export CLAUDE_BIN=\(quote(claude.path))
-        exec \(quote(node.path)) \(quote(script.path)) claude
+        # Written by Cielito (Start Claude): Claude Code's own sign-in, then the session starts out of sight.
+        clear
+        \(quote(claude.path)) auth login || exit 1
+        curl -s -o /dev/null -X POST -H 'content-type: application/json' -d '{"on":true}' \(quote(url.absoluteString))
+        print "\\n"\(quote(String(ui: "Claude is ready. You can close this window.")))
 
         """
         do {

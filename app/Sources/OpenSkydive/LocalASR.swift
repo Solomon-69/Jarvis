@@ -15,7 +15,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private let onUtterance: (String) -> Void
     private let onFinished: () -> Void
     private let onError: (String) -> Void
-    private let queue = DispatchQueue(label: "windlet.local-asr")
+    private let queue = DispatchQueue(label: "cielito.local-asr")
     private let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     private var converter: AVAudioConverter?
     private var pending = [Float]()

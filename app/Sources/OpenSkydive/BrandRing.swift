@@ -1,5 +1,5 @@
-// The mark, drawn in Core Graphics: a sky-blue glass bloom with eight soft petals, opened into a ring by two diagonal
-// cuts, a faint light inside it and a rounded pointer in the middle. While the command bar is open a white disc with a
+// The mark, drawn in Core Graphics: a sky-blue bloom with eight soft petals, opened into a ring by two diagonal
+// cuts, and a rounded pointer in the middle. While the command bar is open a white disc with a
 // dark check takes the pointer's place. Drawn for this project; colours are in BrandPalette.
 import AppKit
 
@@ -66,10 +66,11 @@ extension BrandMark {
 
     /// The pointer: a soft arrowhead, its tip up and to the left on the cuts' diagonal.
     static let pointer: CGPath = {
+        var grow = CGAffineTransform(scaleX: 1.16, y: 1.16)
         let p = CGMutablePath()
         p.addLines(between: [(-78, -78), (88, -22), (14, 14), (-22, 88)].map { CGPoint(x: $0.0, y: $0.1) })
         p.closeSubpath()
-        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10))
+        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10)).copy(using: &grow)!
     }()
 
     static let disc = CGRect(x: -140, y: -140, width: 280, height: 280)
@@ -93,13 +94,8 @@ extension BrandMark {
     }
 
     /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the pointer is
-    /// ink. `glass`: the inner light and the rim, left out at small sizes.
-    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false, glass: Bool = true) {
-        if glass {
-            // The light inside: strongest at the ring, gone behind the pointer.
-            ctx.drawRadialGradient(gradient([(0, BrandPalette.sky, 0), (0.45, BrandPalette.sky, light ? 0.10 : 0.12), (1, BrandPalette.sky, light ? 0.42 : 0.5)]),
-                                   startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: innerR, options: [])
-        }
+    /// ink. No rim, gloss or light of its own: the tile's light is the only one.
+    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false) {
         let shape = ring()
         ctx.saveGState()
         ctx.addPath(shape)
@@ -113,12 +109,6 @@ extension BrandMark {
             let c = polar(330, deg)
             ctx.drawRadialGradient(gradient([(0, colour, strength), (1, colour, 0)]), startCenter: c, startRadius: 0,
                                    endCenter: c, endRadius: 240, options: [])
-        }
-        if glass {
-            ctx.addPath(shape)
-            ctx.setStrokeColor(rgb(0xffffff, light ? 0.4 : 0.5))
-            ctx.setLineWidth(13)
-            ctx.strokePath()
         }
         ctx.restoreGState()
         drawCentre(ctx, check: isCheck, color: light ? BrandPalette.ink : 0xffffff, on: light ? 0xffffff : BrandPalette.ink)

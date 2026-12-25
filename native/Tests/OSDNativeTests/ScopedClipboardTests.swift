@@ -4,7 +4,7 @@ import XCTest
 
 final class ScopedClipboardTests: XCTestCase {
     private func makeIsolatedPasteboard() -> NSPasteboard {
-        NSPasteboard(name: .init("com.solomon.windlet.test.\(UUID().uuidString)"))
+        NSPasteboard(name: .init("com.solomon.macpilot.test.\(UUID().uuidString)"))
     }
 
     func testMarksTransientAndRestoresUnchangedClipboard() {

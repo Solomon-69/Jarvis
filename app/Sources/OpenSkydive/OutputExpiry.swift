@@ -77,7 +77,7 @@ final class OutputExpiry {
         timer?.invalidate()
         timer = nil
         let run = generation
-        NSLog("Windlet: result card fades after \(seconds) s")
+        NSLog("Cielito: result card fades after \(seconds) s")
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Self.fade
             panel.animator().alphaValue = 0

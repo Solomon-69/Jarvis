@@ -1,7 +1,7 @@
 // On-device streaming speech recognition with Apple's SpeechAnalyzer (macOS 26 and later); no audio
 // leaves the Mac. It runs DictationTranscriber, not SpeechTranscriber: measured on 2026-12-16 (zh-CN),
 // only the dictation model honours the vocabulary given as AnalysisContext contextual strings
-// ("Windlet", "Claude Code", "Antigravity" came out right with it and garbled without it), while
+// ("Cielito", "Claude Code", "Antigravity" came out right with it and garbled without it), while
 // SpeechTranscriber returned the same text with or without. Volatile results stream as partials; each
 // finalized result is an utterance, the same contract as LocalASR. `cut()` finalizes at once at a pause,
 // so an utterance is delivered without waiting for the model's own ~2 s end of speech.
@@ -60,7 +60,7 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
         do {
             if await AssetInventory.status(forModules: [transcriber]) != .installed,
                let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                NSLog("Windlet: downloading the on-device speech model for \(transcriber.selectedLocales)")
+                NSLog("Cielito: downloading the on-device speech model for \(transcriber.selectedLocales)")
                 try await request.downloadAndInstall()
             }
             let best = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: target)

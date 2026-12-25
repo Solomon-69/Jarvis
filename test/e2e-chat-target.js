@@ -32,7 +32,7 @@ process.prependListener("exit", cleanup);
 for (let i = 0; i < 100 && !existsSync(STATE); i++) await sleep(100);
 await sleep(1500);
 
-const client = new Client({ name: "windlet-e2e-chat", version: "0" }, { capabilities: {} });
+const client = new Client({ name: "cielito-e2e-chat", version: "0" }, { capabilities: {} });
 await client.connect(new StreamableHTTPClientTransport(new URL(url)));
 const call = async (name, args) => {
   const r = await client.callTool({ name, arguments: { app, ...args } }, undefined, { timeout: 120000 });

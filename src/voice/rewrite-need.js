@@ -1,6 +1,6 @@
 // Does a push-to-talk take need the rewrite model? A push-to-talk take is meant for the agent, so the intent call
 // is only there to fix misheard words. Measured on the ROG (2026-12-23, 10 takes x 5): every misheard word was
-// Latin (temu -> Tim, Edge -> h, Shopee -> shoppie, "Open Calculator" -> Windlet); the pure Chinese takes were
+// Latin (temu -> Tim, Edge -> h, Shopee -> shoppie, "Open Calculator" -> Cielito); the pure Chinese takes were
 // heard right and the rewrite returned them unchanged, at 1.4 to 6.9 s and one billed call each. So a take is
 // rewritten when it has Latin letters, or a Chinese stretch one character away from a Chinese vocabulary term
 // of three or more characters (拼多朵 for 拼多多; a two-character term is too close to common words: 天猫 / 天气);

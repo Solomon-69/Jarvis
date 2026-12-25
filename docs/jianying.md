@@ -1,6 +1,6 @@
 # 剪映: rebuild a timeline with several cursors
 
-Windlet can put clips on a 剪映 (Jianying Pro for Mac) timeline at exact times, with up to four
+Cielito can put clips on a 剪映 (Jianying Pro for Mac) timeline at exact times, with up to four
 cursors working at once, and then check each clip's start to the frame, all in the background. No
 playbook of your own is needed: the act step `{jianying: ...}` finds every control by its
 accessibility name and measures the timeline on your screen, and the built-in skill
@@ -13,7 +13,7 @@ accessibility name and measures the timeline on your screen, and the built-in sk
 | Click offsets, snapping colours, ruler fit, timecodes | `src/jianying/geometry.js` |
 | Schedules from JSON or a draft | `src/jianying/schedule.js` |
 | The rebuild's calls and report | `src/jianying/rebuild.js` |
-| `windlet jianying ...` | `src/jianying/cli.js` |
+| `cielito jianying ...` | `src/jianying/cli.js` |
 | Guide for deciding agents | `skills/jianying-rebuild/SKILL.md` |
 
 ## Three ways in
@@ -26,9 +26,9 @@ accessibility name and measures the timeline on your screen, and the built-in sk
 3. **From a terminal**, with the draft open in 剪映's editor:
 
    ```
-   windlet jianying schedule <source>            # what would go where
-   windlet jianying plan <source> [--cursors 4]  # the calls, without running them
-   windlet jianying rebuild <source> [--cursors 4] [--report report.md]
+   cielito jianying schedule <source>            # what would go where
+   cielito jianying plan <source> [--cursors 4]  # the calls, without running them
+   cielito jianying rebuild <source> [--cursors 4] [--report report.md]
    ```
 
    `<source>` is a schedule JSON, a `draft_content.json`, a draft folder or a draft's name (looked up

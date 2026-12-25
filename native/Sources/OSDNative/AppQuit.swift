@@ -8,7 +8,7 @@ import Foundation
 /// Never launches the app and never force-quits: an app that asks first (unsaved changes, "close all
 /// tabs?") stays running with its dialog, and the answer says so.
 enum AppQuit {
-    /// Processes the user's session needs, and Windlet itself.
+    /// Processes the user's session needs, and Cielito itself.
     private static let refused: Set<String> = [
         "com.apple.finder", "com.apple.dock", "com.apple.loginwindow", "com.apple.systemuiserver",
         "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.windowmanager",
@@ -19,8 +19,8 @@ enum AppQuit {
     static func quit(_ query: String, timeoutMs: Int) async throws -> [String: Any] {
         guard let app = AppResolver.findRunning(query) else { return ["state": "not-running"] }
         let id = app.bundleID.lowercased()
-        if refused.contains(id) || id.hasPrefix("com.solomon.windlet") || app.pid == ProcessInfo.processInfo.processIdentifier {
-            throw NativeError.invalidArgs("\(app.name) is part of macOS or Windlet and is not quit")
+        if refused.contains(id) || id.hasPrefix("com.solomon.macpilot") || app.pid == ProcessInfo.processInfo.processIdentifier {
+            throw NativeError.invalidArgs("\(app.name) is part of macOS or Cielito and is not quit")
         }
         let running = app.runningApp
         if !running.terminate() && !running.isTerminated {

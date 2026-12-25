@@ -109,7 +109,7 @@ test("change_settings: voice and pace go to the service's config, volume to the 
   assert.match(await changeSettings({ voice_name: "current" }), /you speak in 溪流（男声，本机/);
   assert.equal(saved.length, 2, "current changes nothing");
   await changeSettings({ voice_volume: "quieter" }, async (u) => opened.push(u));
-  assert.deepEqual(opened, ["windlet://set?voiceVolume=down"]);
+  assert.deepEqual(opened, ["cielito://set?voiceVolume=down"]);
   assert.match(settingsChange({ voice_volume: "150" }).error, /percent from 0 to 100/);
   assert.deepEqual(settingsChange({ voice_name: "default" }).voice, { name: "" });
 });

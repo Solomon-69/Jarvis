@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HiddenClaude, hiddenArgs, claudeBin, RENEW_TOKENS } from "../src/channel/claude-hidden.js";
+
+// A stand-in for the claude command: `auth status` ends with `signed.code`, a session records what it is sent.
+function fake({ code = 0 } = {}) {
+  const signed = { code }, sessions = [];
+  const run = (bin, args, opts) => {
+    const c = new EventEmitter();
+    if (args[0] === "auth") { setImmediate(() => c.emit("exit", signed.code)); return c; }
+    Object.assign(c, { args, opts, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), sent: [], killed: false });
+    c.stdin.on("data", (d) => c.sent.push(...String(d).trim().split("\n").map((l) => JSON.parse(l))));
+    c.kill = () => { c.killed = true; setImmediate(() => c.emit("exit", null)); };
+    sessions.push(c);
+    return c;
+  };
+  return { signed, sessions, run };
+}
+function make(f, settings = { claudeHidden: true }) {
+  const joined = [];
+  const channel = { join: (b) => { joined.push(b); return () => joined.splice(joined.indexOf(b), 1); } };
+  const h = new HiddenClaude({ channel, settings: () => settings, port: () => 1234, env: { CLAUDE_BIN: "/x/claude", CLAUDECODE: "1" }, run: f.run, dir: mkdtempSync(join(tmpdir(), "hc-")), retryMs: 5 });
+  return { h, joined, settings };
+}
+const tick = (ms = 15) => new Promise((ok) => setTimeout(ok, ms));
+
+test("off unless the user picked Claude; no session while signed out", async () => {
+  const f = fake({ code: 1 }), { h, joined, settings } = make(f, {});
+  assert.equal(await h.sync(), "off");
+  settings.claudeHidden = true;
+  assert.equal(await h.sync(), "signin");
+  assert.equal(f.sessions.length + joined.length, 0);
+  f.signed.code = 0;
+  assert.equal(await h.sync(), "ready");
+  assert.equal(joined.length, 1);
+  settings.decider = "local";
+  assert.equal(await h.sync(), "off");
+  assert.ok(f.sessions[0].killed);
+  assert.equal(joined.length, 0);
+});
+
+test("the session has this app's tools only and never skips a permission", () => {
+  const a = hiddenArgs("/c.json", { model: "haiku", effort: "low" });
+  assert.equal(a[a.indexOf("--tools") + 1], "");
+  assert.ok(a.includes("--strict-mcp-config"));
+  assert.ok(!a.some((x) => /dangerously|bypass/i.test(x)));
+  assert.ok(a[a.indexOf("--allowedTools") + 1].split(",").every((t) => t.startsWith("mcp__")));
+  assert.deepEqual(a.slice(-4), ["--model", "haiku", "--effort", "low"]);
+});
+
+test("a task is one user message, a correction says it is one", async () => {
+  const f = fake(), { h, joined } = make(f);
+  await h.sync();
+  joined[0].write({ type: "task", run_id: "r1", text: "open Notes" });
+  joined[0].write({ type: "steer", run_id: "r1", text: "no, Safari" });
+  await tick();
+  const [a, b] = f.sessions[0].sent;
+  assert.equal(a.message.role, "user");
+  assert.match(a.message.content, /run_id="r1" kind="task"[\s\S]*open Notes/);
+  assert.match(b.message.content, /Correction for the task in progress:\nno, Safari/);
+  assert.equal(f.sessions[0].opts.env.CLAUDECODE, undefined);
+  h.stop();
+});
+
+test("a new model or a long history starts a new session; a crash too, but not for ever", async () => {
+  const f = fake(), { h, settings, joined } = make(f);
+  await h.sync();
+  settings.claudeModel = "sonnet";
+  await h.sync();
+  assert.equal(f.sessions.length, 2);
+  joined[0].write({ type: "task", run_id: "r", text: "x" });
+  f.sessions[1].stdout.write(`${JSON.stringify({ type: "result", num_turns: 1, usage: { input_tokens: RENEW_TOKENS + 1 } })}\n`);
+  await tick();
+  assert.equal(f.sessions.length, 3);
+  for (let i = 2; i < 5; i++) { f.sessions[i]?.emit("exit", 1); await tick(25); }
+  assert.equal(h.state, "error");
+  assert.equal(f.sessions.length, 5);
+  assert.equal(joined.length, 0);
+});
+
+test("a session that says it is signed out waits for the user", async () => {
+  const f = fake(), { h } = make(f);
+  await h.sync();
+  f.sessions[0].stdout.write(`${JSON.stringify({ type: "result", is_error: true, result: "Not logged in · Please run /login" })}\n`);
+  await tick(30);
+  assert.equal(h.state, "signin");
+  assert.equal(f.sessions.length, 1);
+});
+
+test("the claude command is looked for where its installers put it", () => {
+  assert.equal(claudeBin({ HOME: "/h" }, (p) => p === "/opt/homebrew/bin/claude"), "/opt/homebrew/bin/claude");
+  assert.equal(claudeBin({ HOME: "/h" }, () => false), null);
+});

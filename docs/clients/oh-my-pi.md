@@ -9,21 +9,21 @@ driving Calculator.
 | MCP client | Built-in MCP host (reports `clientInfo` `omp-coding-agent/1.0.0`) |
 | Transport | Streamable HTTP (`type: "http"`) |
 | Config file | `~/.omp/agent/mcp.json` (user) or `.omp/mcp.json` (project) |
-| Tools seen | 2, as `mcp__windlet_observe` and `mcp__windlet_act` |
-| Modes checked | Non-interactive print mode (`omp -p --no-session --only-mcp=windlet`, two full runs) |
+| Tools seen | 2, as `mcp__cielito_observe` and `mcp__cielito_act` |
+| Modes checked | Non-interactive print mode (`omp -p --no-session --only-mcp=cielito`, two full runs) |
 
 ## Setup
 
-1. Ensure the Windlet service is healthy: `curl -s http://127.0.0.1:18950/health`.
+1. Ensure the Cielito service is healthy: `curl -s http://127.0.0.1:18950/health`.
 2. Install Oh My Pi with Bun (`>= 1.4.4`):
    `bun install -g @oh-my-pi/pi-coding-agent` (or `curl -fsSL https://omp.sh/install | sh`).
-3. Add `windlet` under `mcpServers` in `~/.omp/agent/mcp.json`. If the file already exists, merge this entry into
+3. Add `cielito` under `mcpServers` in `~/.omp/agent/mcp.json`. If the file already exists, merge this entry into
    `mcpServers` and keep the existing servers:
 
    ```json
    {
      "mcpServers": {
-       "windlet": {
+       "cielito": {
          "type": "http",
          "url": "http://127.0.0.1:18950/mcp",
          "timeout": 120000
@@ -33,8 +33,8 @@ driving Calculator.
    ```
 
    `timeout` raises `omp`'s 30 s default, because an `act` plan with waits can run longer. When `OPENSKYDIVE_TOKEN`
-   is set, add `"headers": { "Authorization": "Bearer <token>" }` inside the `windlet` object.
-4. Start `omp` (interactive `omp`, or headless `omp -p --only-mcp=windlet "<task>"`). `omp` connects over
+   is set, add `"headers": { "Authorization": "Bearer <token>" }` inside the `cielito` object.
+4. Start `omp` (interactive `omp`, or headless `omp -p --only-mcp=cielito "<task>"`). `omp` connects over
    Streamable HTTP and registers the tools before the first turn.
 
 ### Model
@@ -56,16 +56,16 @@ providers:
 
 ## Verify
 
-Run live checks inside the host queue (`windlet queue`):
+Run live checks inside the host queue (`cielito queue`):
 
 ```sh
-windlet queue -- sh -c '
+cielito queue -- sh -c '
   set -e
-  trap "windlet trust revoke com.apple.calculator >/dev/null 2>&1 || true" EXIT
-  windlet trust allow com.apple.calculator
+  trap "cielito trust revoke com.apple.calculator >/dev/null 2>&1 || true" EXIT
+  cielito trust allow com.apple.calculator
   open -g -a Calculator
-  omp -p --no-session --model local-qwen4/qwen4 --only-mcp=windlet --thinking=low \
-    "Use the windlet MCP tools (mcp__windlet_observe and mcp__windlet_act) on the app Calculator: clear it, compute 47 * 19 + 3, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
+  omp -p --no-session --model local-qwen4/qwen4 --only-mcp=cielito --thinking=low \
+    "Use the cielito MCP tools (mcp__cielito_observe and mcp__cielito_act) on the app Calculator: clear it, compute 47 * 19 + 3, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
 '
 ```
 
@@ -76,7 +76,7 @@ Verified results (each followed by an independent `observe` readback inside the 
 | `local-qwen4/qwen4` | 12 × 34 + 5 | `observe`, keyboard `act` (`Escape`, `type "12*34+5"`, `Return`), `observe` | 62 s | `413`; independent readback showed `Last Expression: 12 × 34 + 5` and `StandardInputView;value:413` |
 | `local-qwen4/qwen4` | 47 × 19 + 3 (from prior `42`) | `observe`, `act` (`Escape`, `type "47*19+3="`, `until: {ax_contains: "896"}`), `observe` | 170 s | `896`; wait held after 1 poll; independent readback showed `Last Expression: 47 × 19 + 3` and `StandardInputView;value:896` |
 
-Service log (`~/.local/state/windlet/windlet.log`), second run:
+Service log (`~/.local/state/cielito/cielito.log`), second run:
 
 ```text
 2026-12-15T17:32:04.940Z 2814 mcp initialize from 127.0.0.1 ua=Bun/1.4.5 client=omp-coding-agent/1.0.0
@@ -98,9 +98,9 @@ Service log (`~/.local/state/windlet/windlet.log`), second run:
 
 - **Bun runtime.** `@oh-my-pi/pi-coding-agent` 19.6.1 refuses to start on Bun `< 1.4.4`; upgrade with `bun upgrade`.
 - **Tool naming.** `omp` exposes server tools as `mcp__<server>_<tool>` (single underscore before the tool name:
-  `mcp__windlet_observe`, `mcp__windlet_act`).
-- **Per-app trust.** Allow the target app (`windlet trust allow <bundle-id>`) before running the task.
-- **Prompting.** Name the `windlet` tools and say "Do not use shell commands". `omp` has built-in `bash` and
+  `mcp__cielito_observe`, `mcp__cielito_act`).
+- **Per-app trust.** Allow the target app (`cielito trust allow <bundle-id>`) before running the task.
+- **Prompting.** Name the `cielito` tools and say "Do not use shell commands". `omp` has built-in `bash` and
   `eval` tools and may reach for AppleScript otherwise.
 - **Element-index clicks across calls.** With the native macOS executor, `reset()` clears the AX snapshot after each
   MCP request, so element indices returned by `observe` fail in a subsequent `act` (`element index N not in last ax

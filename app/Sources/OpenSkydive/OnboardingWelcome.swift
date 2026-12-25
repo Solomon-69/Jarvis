@@ -1,4 +1,4 @@
-// Onboarding page 1: what Windlet does, beside a 12-second product demo in three parts. A task is
+// Onboarding page 1: what Cielito does, beside a 12-second product demo in three parts. A task is
 // typed into the command bar; the agent's pointer adds items to a list in a window behind another
 // one; meanwhile your own pointer keeps working in the front window. The feature rows follow the demo.
 import SwiftUI
@@ -38,7 +38,7 @@ struct WelcomePage: View {
             let t = loopTime(ctx.date, since: start, period: WelcomeScene.period)
             VStack(spacing: 0) {
                 OnbHeader(title: String(ui: "Hand it the busywork"),
-                          subtitle: String(ui: "Say or type a task. Windlet does it in the apps you already use, while you keep working."))
+                          subtitle: String(ui: "Say or type a task. Cielito does it in the apps you already use, while you keep working."))
                 Spacer(minLength: 20)
                 HStack(alignment: .center, spacing: 44) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -132,7 +132,7 @@ struct WelcomeDemo: View {
     @ViewBuilder private var commandBar: some View {
         let shown = ramp(t, 0.1, 0.5) * (1 - ramp(t, 3.0, 3.3))
         let typed = Int((Double(task.count) * ramp(t, 0.6, 2.8)).rounded())
-        DemoBar(text: typed == 0 ? String(ui: "Ask Windlet…") : String(task.prefix(typed)), placeholder: typed == 0)
+        DemoBar(text: typed == 0 ? String(ui: "Ask Cielito…") : String(task.prefix(typed)), placeholder: typed == 0)
             .scaleEffect(0.9 + 0.1 * shown)
             .opacity(shown)
             .position(x: Self.size.width / 2, y: 38)

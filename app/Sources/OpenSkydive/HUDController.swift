@@ -101,6 +101,7 @@ final class HUDController {
             Task { @MainActor in self?.resize(scale: s) }
         }
         watchPlace()
+        pointer.busy = { [weak model] in model?.phase == .running }
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             if settings.blob {
@@ -122,6 +123,7 @@ final class HUDController {
         model.onSteered = { [weak self] in self?.collapse() }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
+            self?.pointer.finish()
         }
     }
 
