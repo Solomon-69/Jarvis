@@ -109,11 +109,11 @@ final class HUDController {
         }
         watchPlace()
         watchWakeWord()
-        pointer.busy = { [weak model] in model?.phase == .running }
-        // While a task runs, the person's first touch stops it and letting go lets it go on (Hands).
+        pointer.busy = { [weak model] in model?.phase == .running || model?.otherRun != nil }
+        // While a task runs (one another agent started too), the person's first touch stops it and letting go lets it go on (Hands).
         Hands.shared.report = { [weak model] on, app in model?.handsChanged(on, app: app) }
         Hands.shared.onChange.append { [weak self] on in on ? self?.pointer.release() : self?.pointer.handsOff() }
-        handsSub = model.$phase.map { $0 == .running }.removeDuplicates().sink { on in
+        handsSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { on in
             Task { @MainActor in on ? Hands.shared.start() : Hands.shared.stop() }
         }
         model.onStep = { [weak self] id, agent, point, label, click in
