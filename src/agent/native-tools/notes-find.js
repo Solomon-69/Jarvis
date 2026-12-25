@@ -1,0 +1,54 @@
+// macOS Notes tool: find the notes that match some words and read them whole, in one call, without opening Notes on screen.
+// The scoring is here, not in Notes: "whose body contains" is slow and misses a word in another form.
+import { exec, jxa } from "./sh.js";
+
+const MAX_NOTES = 5, MAX_CHARS = 2500;
+
+export const NOTES_FIND_HELP = "Find notes in the Notes app by words and read them in full, in one call. Several topics: put all their words in query. Without query: the newest notes. " +
+  "add_to appends text to the note whose title is given.";
+export const NOTES_FIND_PROPERTIES = {
+  query: { type: "string", description: "Words to look for in titles and text" },
+  add_to: { type: "string", description: "Title of a note to append text to" },
+  text: { type: "string", description: "The text to append, with add_to" },
+};
+
+const STOP = new Set("a an and any about all are at for from have i in is it made me my of on or our that the these this to was we what with wrote note notes".split(" "));
+const words = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ies|es|s|ed)$/, "") : w);
+
+/** Notes that hold the query's words, best first: a word in the title counts three times. All words missing: not a match. */
+export function rankNotes(notes, query) {
+  const want = [...new Set(words(query).filter((w) => !STOP.has(w)).map(stem))];
+  if (!want.length) return [...notes].sort((a, b) => b.changed - a.changed);
+  const scored = notes.map((n) => {
+    const title = new Set(words(n.title).map(stem)), body = new Set(words(n.text).map(stem));
+    const hits = want.filter((w) => title.has(w) || body.has(w));
+    return { n, hits: hits.length, score: hits.reduce((s, w) => s + (title.has(w) ? 3 : 1), 0) };
+  }).filter((x) => x.hits);
+  const most = Math.max(0, ...scored.map((x) => x.hits));
+  return scored.filter((x) => x.hits >= Math.max(1, most / 2)).sort((a, b) => b.score - a.score || b.n.changed - a.n.changed).map((x) => x.n);
+}
+
+const READ = `const N = Application("Notes"); const all = N.notes;
+const title = all.name(), text = all.plaintext(), changed = all.modificationDate(), lock = all.passwordProtected(), id = all.id();
+JSON.stringify(title.map((t, i) => ({ id: id[i], title: t, text: lock[i] ? "" : text[i], changed: +changed[i], locked: lock[i] })))`;
+
+export async function runNotesFind(args = {}, { run = exec } = {}) {
+  const notes = JSON.parse(await jxa(READ, 30000, run)).filter((n) => !n.locked);
+  if (args.add_to) return append(notes, args, run);
+  const found = rankNotes(notes, args.query);
+  if (!found.length) return { text: `ok: no note mentions “${args.query}” (${notes.length} notes looked at)` };
+  const shown = found.slice(0, MAX_NOTES).map((n) => `## ${n.title} (changed ${new Date(n.changed).toLocaleDateString("en-CA")})\n${n.text.slice(0, MAX_CHARS)}${n.text.length > MAX_CHARS ? " …" : ""}`);
+  return { text: `ok: ${found.length} note${found.length === 1 ? "" : "s"}${found.length > MAX_NOTES ? `, the best ${MAX_NOTES} follow` : ""}\n${shown.join("\n\n")}` };
+}
+
+async function append(notes, args, run) {
+  const same = notes.filter((n) => n.title.trim().toLowerCase() === String(args.add_to).trim().toLowerCase());
+  const pick = same.length === 1 ? same : rankNotes(notes, args.add_to).slice(0, 1);
+  if (!pick.length) return { text: `error: no note is called “${args.add_to}”` };
+  if (!String(args.text ?? "").trim()) return { text: "error: text is required with add_to" };
+  const html = String(args.text).trim().split(/\r?\n/).map((l) => `<div>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") || "<br>"}</div>`).join("");
+  const now = await jxa(`const n = Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}); n.body = n.body() + ${JSON.stringify(html)}; n.plaintext()`, 20000, run);
+  const last = String(args.text).trim().split(/\r?\n/).pop().trim();
+  return { text: now.includes(last) ? `ok: added to the note “${pick[0].title}”` : "error: the note does not show the added text" };
+}

@@ -1,0 +1,69 @@
+// More of the files tool: find files by words, read a document as text, make a folder and move files into one. Inside the home
+// folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, extname, join } from "node:path";
+import { exec, resolveHomePath } from "./sh.js";
+
+const MAX_CHARS = 12_000;
+const TEXT = new Set([".txt", ".md", ".csv", ".json", ".log", ".html", ".xml", ".yaml", ".yml", ".tsv"]);
+const RICH = new Set([".doc", ".docx", ".rtf", ".rtfd", ".odt", ".webarchive"]);
+const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
+const short = (p, home) => p.replace(home, "~");
+
+/** Files whose name or text holds the words, the newest first (Spotlight). */
+async function find({ query, path }, { run, home }) {
+  if (!String(query ?? "").trim()) return { text: "error: query is required" };
+  const dir = path ? resolveHomePath(path, { home, searchDesktop: true }) : home;
+  const words = String(query).replace(/["\\*]/g, " ").trim().split(/\s+/);
+  const q = words.map((w) => `(kMDItemFSName == "*${w}*"cd || kMDItemTextContent == "${w}*"cd)`).join(" && ");
+  const out = await run("/usr/bin/mdfind", ["-onlyin", dir, q], { timeout: 10_000 });
+  const files = out.split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/") && !f.includes("/.") && existsSync(f)).map((f) => ({ f, s: statSync(f) }))
+    .sort((a, b) => b.s.mtimeMs - a.s.mtimeMs);
+  if (!files.length) return { text: `ok: no file matches “${query}”` };
+  return { text: `ok: ${files.length} found${files.length > 15 ? ", the newest 15 follow" : ""}\n${files.slice(0, 15).map(({ f, s }) => `${short(f, home)} (${s.isDirectory() ? "folder" : size(s.size)}, ${s.mtime.toLocaleDateString("en-CA")})`).join("\n")}` };
+}
+
+async function read({ path }, { run, home }) {
+  const file = resolveHomePath(path, { home, searchDesktop: true });
+  if (!existsSync(file) || statSync(file).isDirectory()) return { text: `error: file not found: ${path}` };
+  const ext = extname(file).toLowerCase();
+  if (!TEXT.has(ext) && !RICH.has(ext)) return { text: `error: ${ext || "this kind of file"} cannot be read as text` };
+  const text = RICH.has(ext) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]) : readFileSync(file, "utf8");
+  return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
+}
+
+async function makeFolder({ path }, { home }) {
+  const dir = resolveHomePath(path, { home });
+  if (existsSync(dir)) return { text: `ok: the folder ${short(dir, home)} was already there` };
+  mkdirSync(dir, { recursive: true });
+  return { text: `ok: made the folder ${short(dir, home)}` };
+}
+
+const wild = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
+
+/** Moves files out of folder `path` into folder `to` (made when missing): names, or patterns such as *.png. */
+async function move({ path, to, names }, { home }) {
+  const list = Array.isArray(names) ? names : names ? [names] : [];
+  // Full paths in names say the folder themselves.
+  if (!path && list.length && String(list[0]).includes("/")) path = String(list[0]).slice(0, String(list[0]).lastIndexOf("/"));
+  if (!to || !path || !list.length) return { text: "error: move needs path (the folder the files are in, such as ~/Desktop), names and to" };
+  const dir = resolveHomePath(path, { home, searchDesktop: true });
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${path}` };
+  const target = resolveHomePath(/^[~/]/.test(to) ? to : /^(?:Desktop|Documents|Downloads)\//i.test(to) ? join(home, to) : join(dir, to), { home });
+  const here = readdirSync(dir).filter((n) => !n.startsWith("."));
+  const pick = [...new Set(list.flatMap((p) => here.filter((n) => wild(basename(String(p))).test(n))))].filter((n) => join(dir, n) !== target);
+  if (!pick.length) return { text: `error: nothing in ${short(dir, home)} matches ${list.join(", ")}` };
+  const taken = pick.filter((n) => existsSync(join(target, n)));
+  if (taken.length) return { text: `error: already in ${short(target, home)}: ${taken.join(", ")}` };
+  mkdirSync(target, { recursive: true });
+  for (const n of pick) renameSync(join(dir, n), join(target, n));
+  return { text: `ok: moved ${pick.length} to ${short(target, home)}: ${pick.join(", ")}` };
+}
+
+const ACTIONS = { find, read, make_folder: makeFolder, move };
+export const isMore = (action) => Object.hasOwn(ACTIONS, action);
+
+export async function runMore(action, args, { run = exec, home = homedir() } = {}) {
+  try { return await ACTIONS[action](args, { run, home }); } catch (e) { return { text: `error: ${e.message}` }; }
+}

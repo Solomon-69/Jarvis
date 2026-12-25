@@ -1,12 +1,12 @@
-// Small pieces the setup and first-task pages share with the others: the "free" pill, a compact action
+// Small pieces the setup and first-task pages share with the others: the pill with a mark, a compact action
 // pill, a quiet text link under the main action, and the translucent card the right-hand columns sit in.
 // They mirror the Windows onboarding (app-win Onboarding/OnboardingWindow.Parts.cs) so both look alike.
 import SwiftUI
 
-/// "Free · no account · …": a neutral capsule with white text and a gift mark (the card fill and rim of OnbCard).
+/// "No account · …": a neutral capsule with white text and a mark (the card fill and rim of OnbCard).
 struct TrialPill: View {
     let title: String
-    var symbol = "gift.fill"
+    var symbol: String
 
     var body: some View {
         HStack(spacing: 7) {

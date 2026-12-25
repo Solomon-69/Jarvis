@@ -136,8 +136,16 @@ export function renderContext(c) {
 const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background. Do not open it again; go on with the rest.]` : "");
 
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
+const WHEN = /\b(?:to(?:day|morrow|night)|yesterday|dates?|days?|weeks?|weekend|months?|years?|clash\w*|calendars?|schedules?|meetings?|appointments?|events?|deadlines?|remind\w*|trips?|mornings?|afternoons?|evenings?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|latest|recent|last|next)\b|今天|明天|昨天|日期|星期|周|月|日程|提醒/i;
+/** Today's date, for a request that speaks of time: a model does not know it, and "next Friday" needs it. */
+export function nowLine(text, now = new Date()) {
+  if (!WHEN.test(String(text ?? ""))) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `[now: ${now.toLocaleDateString("en-US", { weekday: "long" })} ${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}]`;
+}
+
 export function withContext(text, context) {
-  const lines = [renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
+  const lines = [nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(text);
   return lines.length ? `${lines.join("\n")}\n${body}` : body;
 }

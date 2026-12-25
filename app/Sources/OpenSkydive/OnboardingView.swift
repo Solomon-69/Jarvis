@@ -32,7 +32,7 @@ struct OnboardingView: View {
                 case Page.welcome: WelcomePage(next: next)
                 case Page.edition: EditionPage(choose: choose, settings: settings)
                 case Page.setup where settings.edition == .geek:
-                    GeekPage(next: next, openModelSettings: { openSettings(.model) })
+                    GeekPage(next: next)
                 case Page.setup:
                     ClaudePage(next: next, useLocalModel: { choose(.geek) })
                 case Page.permissions: PermissionsPage(status: status, next: next)

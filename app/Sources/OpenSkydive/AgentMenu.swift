@@ -11,6 +11,7 @@ struct AgentMenu: View {
     @ObservedObject var supervisor: ServiceSupervisor
     let models: ModelStatus
     let decider: DeciderStatus
+    @ObservedObject private var brains = Brains.shared
     @State private var open = false
     /// The thinking levels card is shown beside the main card.
     @State private var levelsShown = false
@@ -35,7 +36,7 @@ struct AgentMenu: View {
         }
         // A run (or anything else) that collapses the panel closes the card with it.
         .onChange(of: model.expanded) { _, e in if !e && open { open = false } }
-        .onChange(of: open) { _, o in if !o { levelsShown = false } }
+        .onChange(of: open) { _, o in if o { brains.refresh() } else { levelsShown = false } }
         // `--agent-menu-open` opens the card once after launch (`--agent-menu-levels` with the levels card
         // beside it), for scripted screenshots.
         .onAppear {
@@ -64,6 +65,13 @@ struct AgentMenu: View {
             header("Claude Code model · next start")
             ForEach(names, id: \.self) { m in
                 item(Text(verbatim: MenuNames.label(m)), decider.claude_model == m, dismiss) { ["claude_model": m] }
+            }
+        }
+        if !brains.installed.isEmpty {
+            separator
+            header("Brains on this Mac")
+            ForEach(brains.installed) { b in
+                GlassMenuRow(title: Text(verbatim: b.name), checked: b.running == "ready" && !decider.delegating, hovered: { if $0 { levelsShown = false } }) { dismiss(); brains.use(b) }
             }
         }
         if !planners.isEmpty {
@@ -109,7 +117,7 @@ struct AgentMenu: View {
     }
 
     /// Models that plan turn by turn, and the live video services (src/agent/decider.js sourceOf).
-    private var planners: [DeciderStatus.Provider] { decider.providers.filter { $0.kind != "streaming" } }
+    private var planners: [DeciderStatus.Provider] { decider.providers.filter { $0.kind != "streaming" && $0.name != "on-this-mac" } }
 
     private var claudeAttached: Bool { decider.bridges.contains { $0.client.lowercased().contains("claude") } }
 

@@ -25,7 +25,7 @@ struct ModelPreset: Identifiable {
     static let lmstudio = ModelPreset(entry: ProviderEntry(raw: ["name": "lm-studio", "baseUrl": "http://127.0.0.1:1234/v1", "model": "qwen3.5-4b-mlx",
                                                                   "convention": "norm1000", "stream": true]),
                                       title: String(ui: "Qwen3.5 4B on LM Studio"),
-                                      detail: String(ui: "**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer."),
+                                      detail: String(ui: "**Private and offline**: an app that runs the model on this Mac. Nothing leaves this computer."),
                                       badge: String(ui: "Easiest on this Mac"))
     static let all = [lmstudio, qwen, ollama]
 }
@@ -38,6 +38,7 @@ struct ModelCardsSection: View {
     @State private var setup: ModelPreset?
     @State private var up: [String: Bool] = [:]
     @State private var claudeError: String?
+    @State private var otherApps = false
     private var claudeAttached: Bool { ClaudeSession.attached(supervisor.health?.decider) }
     /// Claude decides while its session is attached, unless the built-in planner was picked.
     private var claudeInUse: Bool { claudeAttached && supervisor.health?.decider?.delegating == true }
@@ -51,15 +52,23 @@ struct ModelCardsSection: View {
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a model").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("The model sees the screen and finds what to click. Use your own Claude, or run a free model on this Mac.")
+                Text("The model sees the screen and finds what to click. Use your own Claude, or a brain that lives on this Mac.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
         }
         claudeCard
-        localCard(.lmstudio)
-        localCard(.qwen)
-        localCard(.ollama)
+        BrainsSection()
+        Section {
+            Button { withAnimation(.easeInOut(duration: 0.2)) { otherApps.toggle() } } label: {
+                HStack {
+                    Text("Models from another app: LM Studio, Ollama, oMLX").foregroundStyle(.primary)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).rotationEffect(.degrees(otherApps ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             .sheet(item: $setup, onDismiss: probeAll) { p in
                 ModelSetupSheet(preset: p) { use(p) }
             }
@@ -67,6 +76,12 @@ struct ModelCardsSection: View {
                 probeAll()
                 if let id = SettingsPane.initialSheet { setup = ModelPreset.all.first { $0.id == id } }
             }
+        }
+        if otherApps {
+            localCard(.lmstudio)
+            localCard(.qwen)
+            localCard(.ollama)
+        }
     }
 
     private var claudeCard: some View {

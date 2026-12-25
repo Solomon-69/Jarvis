@@ -38,42 +38,37 @@ struct ClaudePage: View {
     /// Switches to the other edition: a model on this Mac.
     var useLocalModel: () -> Void
     @StateObject private var model = OnboardingClaudeModel()
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(alignment: .center, spacing: 48) {
-            benefits.frame(width: 440, height: 420)
+        HStack(alignment: .center, spacing: 40) {
             VStack(alignment: .leading, spacing: 0) {
                 OnbColumnHeader(title: String(ui: "Connect your Claude"),
                                 subtitle: String(ui: "Claude reads the screen and plans each step. You sign in to Claude yourself, with the plan you already have."))
                 OnbCard { statusBody }.padding(.top, 22)
-                Spacer(minLength: 16)
-                footer
+                footer.padding(.top, 16)
             }
             .frame(width: 450)
+            benefits.frame(width: 400)
         }
-        .padding(.top, 64)
+        .padding(.top, 48)
         .padding(.horizontal, 48)
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { await model.follow() }
     }
 
+    /// As tall as its rows, whatever the language.
     private var benefits: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            TrialPill(title: String(ui: "Nothing to buy here"))
-            BenefitRow(symbol: "bolt", title: String(ui: "Simple tasks need no model"),
-                       detail: String(ui: "Opening apps, quick sums and many settings happen at once, with or without Claude."))
-            BenefitRow(symbol: "sparkles", title: String(ui: "Your own Claude for the rest"),
-                       detail: String(ui: "It runs out of sight, always ready. Cielito never sees or stores your Claude sign-in."))
-            BenefitRow(symbol: "mic", title: String(ui: "Voice stays on this Mac"),
-                       detail: String(ui: "Your speech becomes text here, and answers use the Mac's own voices."))
+        OnbCard(padding: 24) {
+            VStack(alignment: .leading, spacing: 20) {
+                BenefitRow(symbol: "bolt", title: String(ui: "Simple tasks happen at once"),
+                           detail: String(ui: "Opening apps, quick sums and many settings need no thinking."))
+                BenefitRow(symbol: "sparkles", title: String(ui: "Claude does the rest"),
+                           detail: String(ui: "It runs out of sight, always ready. Cielito never sees or stores your Claude sign-in."))
+                BenefitRow(symbol: "mic", title: String(ui: "Voice stays on this Mac"),
+                           detail: String(ui: "Your speech becomes text here, and the answers are spoken here too."))
+            }
         }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18)
-            .fill(Onb.surfaceFill(0.12, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
     }
 
     @ViewBuilder private var statusBody: some View {
@@ -91,7 +86,7 @@ struct ClaudePage: View {
                 line(String(ui: "Press Start Claude. The first time, a Terminal window opens so you can sign in to Claude."))
             } else {
                 Text("Claude Code is not installed on this Mac yet.").font(.system(size: 15, weight: .semibold))
-                line(String(ui: "Install it from Claude's website, then come back here. Or use a free model on this Mac."))
+                line(String(ui: "Install it from Claude's website, then come back here. Or use a model on this Mac."))
                 ActionPill(title: String(ui: "Get Claude Code")) { NSWorkspace.shared.open(ClaudeSession.website) }
             }
             if let error = model.error {

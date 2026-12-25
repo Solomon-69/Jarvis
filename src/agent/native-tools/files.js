@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
+import { isMore, runMore } from "./files-more.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 
 const FILES_RE = /重命名|改名|批量|文件夹|目录|\b(rename|files?|folders?|directory|directories|pdf)\b/i;
@@ -9,12 +10,15 @@ const FILES_RE = /重命名|改名|批量|文件夹|目录|\b(rename|files?|fold
 export const wantsFiles = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && FILES_RE.test(m.content));
 
-export const FILES_HELP = "List files in a folder, batch-rename files inside a folder, or extract text from a PDF file (inside the user's home folder). " +
+export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document or PDF as text, make_folder, move files (names or patterns such as *.png) into a folder (to), or batch-rename. " +
   "Use rename to rename multiple files in one call instead of renaming one by one in Finder/Explorer. Use read_pdf to read tables or text from a PDF directly.";
 
 export const FILES_PROPERTIES = {
-  action: { type: "string", enum: ["list", "rename", "read_pdf"], description: "File operation to perform" },
+  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf"], description: "File operation to perform" },
   path: { type: "string", description: "Folder path (for list/rename) or PDF file path/name (for read_pdf). Relative paths check ~, ~/Desktop, and ~/Documents." },
+  query: { type: "string", description: "find: words in the file name or text" },
+  names: { type: "array", items: { type: "string" }, description: "move: file names or patterns such as *.png, inside path" },
+  to: { type: "string", description: "move: the folder to move into; made when missing" },
   renames: {
     type: "array",
     description: "For rename: list of {from, to} filenames inside path (keeps files in the same folder, never overwrites existing files)",
@@ -62,7 +66,9 @@ export function patternPairs(dir, { pattern, start = 1, keep_extension = true } 
 
 export async function runFiles(args = {}, { os = platform.name, run = exec, home } = {}) {
   const action = String(args.action ?? "").toLowerCase();
-  if (!args.path) return { text: "error: path is required" };
+  if (!args.path && action !== "find" && action !== "move") return { text: "error: path is required" };
+  // A document or a page of notes goes to files-more.js; only a PDF needs PDFKit below.
+  if (isMore(action) && !(action === "read" && /\.pdf$/i.test(args.path))) return runMore(action, args, { run, home });
 
   if (action === "list") {
     let dir;
@@ -112,7 +118,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     return { text: `ok: renamed ${pairs.length} file(s) in ${dir}: ${summary}`, renamed: pairs };
   }
 
-  if (action === "read_pdf") {
+  if (action === "read_pdf" || action === "read") {
     let target = null;
     try {
       const candidate = resolveHomePath(args.path, { ...(home && { home }), searchDesktop: true });
@@ -137,5 +143,5 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     return { text: `ok: text of ${target}:\n${text.slice(0, 12000)}` };
   }
 
-  return { text: "error: action must be list, rename, or read_pdf" };
+  return { text: "error: action must be list, find, read, rename, move or make_folder" };
 }

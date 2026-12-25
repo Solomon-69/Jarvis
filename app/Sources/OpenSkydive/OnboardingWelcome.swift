@@ -55,7 +55,7 @@ struct WelcomePage: View {
                 }
                 Spacer(minLength: 20)
                 HStack {
-                    TrialPill(title: String(ui: "Free · no account · voice stays on this Mac"))
+                    TrialPill(title: String(ui: "No account · voice stays on this Mac"), symbol: "lock.fill")
                     Spacer()
                     OnbPrimaryButton(title: String(ui: "Get started"), action: next)
                 }

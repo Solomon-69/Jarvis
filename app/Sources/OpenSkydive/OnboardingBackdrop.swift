@@ -49,12 +49,18 @@ private struct ASCIIGlow: View, Animatable {
     static let introSeconds: Float = 2.4
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.controlActiveState) private var activity
     @State private var start = Date()
+    @State private var settled = false
+
+    /// The glow is a third of the graphics chip's work on an M3, and a brain on this Mac needs that chip: it stands still
+    /// while another window is in use, and draws 30 pictures a second (the glyphs change slower than that).
+    private var still: Bool { reduceMotion || (settled && activity == .inactive) }
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { context in
                 let elapsed = reduceMotion ? 0 : Float(context.date.timeIntervalSince(start))
                 Rectangle().colorEffect(library.onboardingASCII(
                     .float2(Float(size.width), Float(size.height)),
@@ -73,6 +79,10 @@ private struct ASCIIGlow: View, Animatable {
             }
         }
         .onAppear { start = Date() }
+        .task {
+            try? await Task.sleep(for: .seconds(Double(Self.introSeconds) + 0.6))
+            settled = true
+        }
     }
 
     static let library: ShaderLibrary? = {

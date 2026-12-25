@@ -20,6 +20,8 @@ import { applyProxy } from "./net/proxy.js";
 import { startTraces } from "./telemetry/wire.js";
 import { skillsRoute } from "./agent/skills-http.js";
 import { VoiceModels } from "./voice/models.js";
+import { Brains } from "./brains/brains.js";
+import { brainsRoute, pickedBrain } from "./brains/routes.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
 import { guidesRoute } from "./guides.js";
@@ -90,7 +92,9 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   let runs = null;
   const traces = startTraces(rt, { version: VERSION, lookup: (id) => runs?.runs.get(id) });
   runs = new RunManager(rt);
-  runs.warm();
+  const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
+  runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
+  runs.ready.then(() => runs.warm());
   runs.claude = new HiddenClaude({ channel: runs.channel, settings: () => agentSettings(rt), port: () => http.address()?.port ?? port, log: (m) => rt.log(m) });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
@@ -126,6 +130,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/events" || url.pathname.startsWith("/agent")) return agentRoute(req, res, url, runs);
     if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
+    if (url.pathname === "/brains" || url.pathname.startsWith("/brains/")) return brainsRoute(req, res, url, brains, { rt, runs });
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
@@ -176,7 +181,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     rt.log(`app: listening on http://${host}:${port}/mcp`);
     runs.claude.sync();
   });
-  const stop = async () => { voice.stop(); runs.claude.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { voice.stop(); brains.stop(); runs.claude.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

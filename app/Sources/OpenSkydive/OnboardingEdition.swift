@@ -1,5 +1,5 @@
 // Onboarding page 2: choose how to start. Convenient uses the user's own Claude Code (OnboardingClaude); Geek runs
-// a free model on this Mac (OnboardingGeek). The pick is saved (AppSettings.edition) and can be changed
+// a model on this Mac (OnboardingGeek). The pick is saved (AppSettings.edition) and can be changed
 // with Back (top left) on the next page.
 import SwiftUI
 
@@ -25,11 +25,11 @@ struct EditionPage: View {
                                        String(ui: "Rename the screenshots on my desktop by date")],
                             next: String(ui: "Next: start Claude"), action: { choose(.convenient) })
                 EditionCard(edition: .geek, chosen: settings.edition,
-                            summary: String(ui: "A free model runs on this Mac. Private, works offline, no sign-in. Best for short tasks."),
+                            summary: String(ui: "A brain that lives on this Mac. Private, works offline, no sign-in. Best for everyday tasks."),
                             examples: [String(ui: "Turn on dark mode"),
                                        String(ui: "Open Safari and search for the weather"),
                                        String(ui: "Add milk to my shopping note")],
-                            next: String(ui: "Next: choose the model"), action: { choose(.geek) })
+                            next: String(ui: "Next: choose a brain"), action: { choose(.geek) })
             }
             .padding(.top, 28)
             Spacer(minLength: 0)

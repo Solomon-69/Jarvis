@@ -11,7 +11,7 @@ import { livePlanner } from "./settings.js";
 
 // The planner name of a computer with no brain chosen yet. No provider can have it (providers.js checkName).
 export const NO_BRAIN = "no-brain";
-export const NO_BRAIN_TEXT = "No brain is connected yet. Open Settings > Model and start Claude, or run a free model on this Mac.";
+export const NO_BRAIN_TEXT = "No brain is connected yet. Open Settings > Model and start Claude, or choose a brain on this Mac.";
 
 // The built-in local preset exactly as shipped (name, server and model), which the apps write into a fresh
 // config: being there is not a choice. Any edit to it makes it the user's own.
