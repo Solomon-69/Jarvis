@@ -59,7 +59,7 @@ extension AXActions {
         // A pressed item normally ends the menu; one still open keeps the app's menu loop running,
         // which defers every Apple event (seen: a document no longer opened). Close it, and report a
         // pop-up that does not show the item as not chosen.
-        let closed = waitGone(menu: menu, of: el)
+        let closed = waitGone(of: el)
         if !closed { _ = AXUIElementPerformAction(menu, kAXCancelAction as CFString) }
         let shows = AXHelpers.str(el, kAXValueAttribute)
         if AXHelpers.str(el, kAXRoleAttribute) == "AXPopUpButton", !shows.isEmpty, MenuPick.index(of: titles[i], in: [shows]) == nil {
@@ -69,9 +69,9 @@ extension AXActions {
     }
 
     /// Whether the menu `el` opened has closed, waited for up to 1 s.
-    private static func waitGone(menu: AXUIElement, of el: AXUIElement) -> Bool {
+    private static func waitGone(of el: AXUIElement) -> Bool {
         for _ in 0..<40 {
-            if !AXHelpers.children(el).contains(where: { AXHelpers.str($0, kAXRoleAttribute) == "AXMenu" }) { return true }
+            if menuBeside(el) == nil { return true }
             usleep(25_000)
         }
         return false
@@ -80,9 +80,43 @@ extension AXActions {
     /// The menu `el` opened (its child), waited for `tries` x 25 ms.
     private static func openMenu(of el: AXUIElement, tries: Int) -> AXUIElement? {
         for _ in 0..<tries {
-            if let m = AXHelpers.children(el).first(where: { AXHelpers.str($0, kAXRoleAttribute) == "AXMenu" }) { return m }
+            if let m = menuBeside(el) { return m }
             usleep(25_000)
         }
         return nil
+    }
+
+    /// The menu `el` has open: its child, or the list of a web page, which hangs under nothing and is found by its window.
+    private static func menuBeside(_ el: AXUIElement) -> AXUIElement? {
+        if let m = AXHelpers.children(el).first(where: { AXHelpers.str($0, kAXRoleAttribute) == "AXMenu" }) { return m }
+        var pid: pid_t = 0
+        guard inWebPage(el), let button = AXHelpers.frame(el), AXUIElementGetPid(el, &pid) == .success else { return nil }
+        let level = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] {
+            guard w[kCGWindowLayer as String] as? Int == level, let owner = w[kCGWindowOwnerPID as String] as? pid_t,
+                  let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
+                  b.insetBy(dx: -30, dy: -30).intersects(button) else { continue }
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(owner), Float(b.midX), Float(b.midY), &hit) == .success else { continue }
+            var up = hit
+            for _ in 0..<4 {
+                guard let e = up else { break }
+                if AXHelpers.str(e, kAXRoleAttribute) == "AXMenu" { return e }
+                up = parent(e)
+            }
+        }
+        return nil
+    }
+
+    private static func parent(_ el: AXUIElement) -> AXUIElement? { AXHelpers.attr(el, kAXParentAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }
+
+    private static func inWebPage(_ el: AXUIElement) -> Bool {
+        var up: AXUIElement? = el
+        for _ in 0..<60 {
+            guard let e = up else { return false }
+            if AXHelpers.str(e, kAXRoleAttribute) == "AXWebArea" { return true }
+            up = parent(e)
+        }
+        return false
     }
 }
