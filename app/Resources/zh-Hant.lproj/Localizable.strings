@@ -1271,4 +1271,14 @@
 "Clicks, types and reads what is on the screen. In the list: System & App Protection Override." = "點按、輸入並讀取螢幕內容。清單名稱：System & App Protection Override。";
 "Press + in the list and pick Jarvis" = "在列表中按一下 +，然後選擇 Jarvis";
 "Open Full Disk Access first." = "請先打開「完整磁碟取用權限」。";
-"macOS may ask for Touch ID or your password." = "macOS 可能會要求 Touch ID 或密碼。";
+"Screen & System Audio Recording" = "螢幕與系統錄音";
+"System Audio Recording Only" = "僅系統錄音";
+"Press + under the upper list" = "按一下上方列表下的 +";
+"Confirm with Touch ID or your password" = "用 Touch ID 或密碼確認";
+"Pick Jarvis, then press Open" = "選擇 Jarvis，然後按一下「打開」";
+"Done. If macOS asks, press Quit & Reopen" = "完成。如果 macOS 詢問，請按一下「結束並重新打開」";
+"Touch ID or enter your password to allow this." = "使用 Touch ID 或輸入密碼以允許此操作。";
+"Use Password…" = "使用密碼…";
+"Applications" = "應用程式";
+"It is under Recently Requested, or Choose App…" = "它在「最近要求」中，或按一下「選擇 App…」";
+"In the upper list. Then Touch ID or your password." = "在上方列表中。然後用 Touch ID 或密碼。";

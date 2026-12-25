@@ -94,7 +94,11 @@ struct DragHelperView: View {
     var onClose: () -> Void
 
     private var hint: LocalizedStringKey {
-        permission == .files ? "Open Full Disk Access first." : "macOS may ask for Touch ID or your password."
+        switch permission {
+        case .files: return "Open Full Disk Access first."
+        case .accessibility: return "It is under Recently Requested, or Choose App…"
+        default: return "In the upper list. Then Touch ID or your password."
+        }
     }
 
     var body: some View {

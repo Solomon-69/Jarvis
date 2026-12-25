@@ -1,0 +1,123 @@
+// The two dialogs the permissions demo shows after +: macOS asking who you are, and its window for choosing an app.
+import SwiftUI
+
+private struct SheetCard: ViewModifier {
+    let size: CGSize
+    func body(content: Content) -> some View {
+        content
+            .frame(width: size.width, height: size.height)
+            .background(Color(white: 0.985))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.black.opacity(0.14)))
+            .shadow(color: .black.opacity(0.3), radius: 12, y: 5)
+    }
+}
+
+private struct SheetButton: View {
+    let title: LocalizedStringKey
+    var main = false
+    var pressed = false
+    var body: some View {
+        Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(main ? .white : .black.opacity(0.8)).lineLimit(1)
+            .padding(.horizontal, 12).frame(height: 20)
+            .background(Capsule().fill(main ? Onb.accent : Color.black.opacity(0.08)))
+            .brightness(pressed ? -0.15 : 0)
+    }
+}
+
+/// Touch ID or the password; `pressed` from 0 to 1 fills the fingerprint as it is read.
+struct PermissionConfirmSheet: View {
+    let pressed: Double
+    var body: some View {
+        VStack(spacing: 7) {
+            Image(systemName: "touchid").font(.system(size: 34, weight: .regular))
+                .foregroundStyle(Color(white: 0.6).mix(Color(hex: 0xff3b5c), pressed))
+            Text("Privacy & Security").font(.system(size: 12, weight: .bold)).foregroundStyle(.black.opacity(0.85))
+            Text("Touch ID or enter your password to allow this.").font(.system(size: 10)).foregroundStyle(.black.opacity(0.6))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                SheetButton(title: "Use Password…")
+                SheetButton(title: "Cancel")
+            }
+            .padding(.top, 2)
+        }
+        .padding(.horizontal, 14)
+        .modifier(SheetCard(size: CGSize(width: 208, height: 154)))
+    }
+}
+
+/// The window for choosing an app: Applications at the left, Jarvis in the list, Open at the bottom right.
+struct PermissionPickSheet: View {
+    let chosen: Bool
+    let pressed: Bool
+    private static let size = CGSize(width: 330, height: 182), top: CGFloat = 26, line: CGFloat = 20
+    /// Where the pointer goes, in the demo's points.
+    static let row = CGPoint(x: 196, y: 103), open = CGPoint(x: 333, y: 191)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.left"); Image(systemName: "chevron.right").opacity(0.4)
+                Spacer()
+                Image(systemName: "folder.fill").foregroundStyle(Onb.accent)
+                Text("Applications").fontWeight(.semibold)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 7))
+                Spacer()
+                Image(systemName: "magnifyingglass")
+            }
+            .font(.system(size: 10)).foregroundStyle(.black.opacity(0.7)).padding(.horizontal, 10).frame(height: Self.top)
+            Divider()
+            HStack(spacing: 0) { places; apps }.frame(maxHeight: .infinity)
+            Divider()
+            HStack(spacing: 7) {
+                Spacer()
+                SheetButton(title: "Cancel")
+                SheetButton(title: "Open", main: chosen, pressed: pressed).opacity(chosen ? 1 : 0.5)
+            }
+            .padding(.horizontal, 10).frame(height: 32)
+        }
+        .modifier(SheetCard(size: Self.size))
+    }
+
+    private var places: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            bar(44)
+            HStack(spacing: 4) {
+                Image(systemName: "square.grid.3x3.fill").font(.system(size: 8)).foregroundStyle(Onb.accent)
+                Text("Applications").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.black.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 5).frame(maxWidth: .infinity, alignment: .leading).frame(height: 19)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.1)))
+            bar(38); bar(52)
+            Spacer(minLength: 0)
+        }
+        .padding(6)
+        .frame(width: 92)
+        .background(Color(hex: 0xe9ecf2))
+    }
+
+    private func bar(_ width: CGFloat) -> some View {
+        Capsule().fill(Color.black.opacity(0.12)).frame(width: width, height: 6).padding(.leading, 6).frame(height: 17)
+    }
+
+    private var apps: some View {
+        VStack(spacing: 0) {
+            ForEach([70, 96, 0, 82, 60], id: \.self) { w in
+                HStack(spacing: 7) {
+                    if w == 0 {
+                        BrandBadge(size: 15)
+                        Text(verbatim: "Jarvis").font(.system(size: 11, weight: .semibold)).foregroundStyle(chosen ? .white : .black.opacity(0.85))
+                    } else {
+                        RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0xb4bcc9)).frame(width: 14, height: 14)
+                        Capsule().fill(Color.black.opacity(0.12)).frame(width: CGFloat(w), height: 6)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 7).frame(height: Self.line)
+                .background(RoundedRectangle(cornerRadius: 5).fill(w == 0 && chosen ? Onb.accent : .clear))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(6)
+    }
+}
