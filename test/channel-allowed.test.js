@@ -1,10 +1,11 @@
-// A tool the deciding session is offered but not allowed makes it ask for a permission nobody can give (it runs out of sight).
+// A tool the deciding session sees but may not use makes it ask for a permission nobody can give (it runs out of sight).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CHANNEL_TOOLS } from "../src/agent/channel.js";
-import { ALLOWED, SERVER } from "../src/channel/launch.js";
+import { ALLOWED, HIDDEN, SERVER } from "../src/channel/launch.js";
 
-test("every tool offered is allowed, except the one that sends the screen to other agents", () => {
-  const refused = CHANNEL_TOOLS.map((t) => t.name).filter((n) => !ALLOWED.includes(`mcp__${SERVER}__${n}`));
-  assert.deepEqual(refused, ["forward_points"]);
+test("every tool is either allowed or out of the session's sight, never both", () => {
+  const names = CHANNEL_TOOLS.map((t) => `mcp__${SERVER}__${t.name}`);
+  assert.deepEqual(names.filter((n) => !ALLOWED.includes(n) && !HIDDEN.includes(n)), []);
+  assert.deepEqual(ALLOWED.filter((n) => HIDDEN.includes(n)), []);
 });

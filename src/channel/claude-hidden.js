@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { channelTag } from "../agent/standby.js";
 import { BIN, HiddenAgent, findBin } from "./hidden.js";
-import { ALLOWED, SERVER, configuredClaudeEffort, sessionDir, slimArgs } from "./launch.js";
+import { ALLOWED, HIDDEN, SERVER, configuredClaudeEffort, sessionDir, slimArgs } from "./launch.js";
 
 export const RENEW_TOKENS = 60000; // a longer history only makes each step slower: start afresh between tasks
 
@@ -22,7 +22,7 @@ export function claudeBin(env = process.env, exists = existsSync) {
 
 export function hiddenArgs(configFile, { model = "", effort = "low" } = {}) {
   return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-    "--mcp-config", configFile, "--strict-mcp-config", "--allowedTools", ALLOWED.join(","), ...slimArgs(),
+    "--mcp-config", configFile, "--strict-mcp-config", "--allowedTools", ALLOWED.join(","), "--disallowedTools", HIDDEN.join(","), ...slimArgs(),
     ...(model ? ["--model", model] : []), ...(effort && effort !== "default" ? ["--effort", effort] : [])];
 }
 

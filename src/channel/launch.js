@@ -21,8 +21,10 @@ import { systemPrompt } from "./instructions.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const SERVER = "jarvis";
-// Every tool the session is offered, but forward_points: that one hands pictures of the screen to other apps and agents.
-export const ALLOWED = ["mark_screen", "product_docs", "list_apps", "search_actions", "get_action_guide", "observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply", ...DIRECT].map((t) => `mcp__${SERVER}__${t}`);
+export const ALLOWED = ["mark_screen", "product_docs", "observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply", ...DIRECT].map((t) => `mcp__${SERVER}__${t}`);
+// Offered by the bridge but never for this session, so it does not even see them: execute_action can change which AI is used and, like
+// forward_points, hand pictures of the screen to others; the other three only lead to it. What they do for Excel and drawing, act does too.
+export const HIDDEN = ["execute_action", "forward_points", "list_apps", "search_actions", "get_action_guide"].map((t) => `mcp__${SERVER}__${t}`);
 
 // The value of --<flag> in extra (as "--flag v" or "--flag=v"), or "".
 export function extractFlag(extra = [], flag) {
@@ -70,7 +72,7 @@ export function claudeArgs(configFile, extra = [], { model, full = false, effort
   const m = model && !extractModel(extra) ? ["--model", model] : [];
   if (effort && effort !== "default" && !extractFlag(extra, "effort")) m.push("--effort", effort);
   return ["--mcp-config", configFile, "--strict-mcp-config", "--dangerously-load-development-channels", `server:${SERVER}`,
-    "--allowedTools", ALLOWED.join(","), ...(full ? [] : slimArgs(extra)), ...m, ...extra];
+    "--allowedTools", ALLOWED.join(","), "--disallowedTools", HIDDEN.join(","), ...(full ? [] : slimArgs(extra)), ...m, ...extra];
 }
 
 export const sessionDir = () => join(process.env.OPENSKYDIVE_LOG_DIR ?? platform.stateDir(), "claude");
