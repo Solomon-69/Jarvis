@@ -1,5 +1,6 @@
 // mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
 // windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { desktop, dockMenu, emoji, focus, views } from "./mac-desktops.js";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { homedir, networkInterfaces } from "node:os";
@@ -125,12 +126,6 @@ async function nextWindow({ app }, { rt }) {
   return ok(`${(await helper(rt)("nextwindow", { app: name })).title || "The next window"} is in front.`);
 }
 
-const VIEWS = { all: [], desktop: ["1"], app: ["2"] };
-async function views({ view = "all" }) {
-  spawn("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", VIEWS[view] ?? [], { stdio: "ignore", detached: true }).unref();
-  return ok(view === "desktop" ? "The desktop shows." : "All windows show.");
-}
-const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 123 : 124, ["ctrl"], rt); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
 
 async function bright({ to = "up" }, { rt }) {
   const { was, now } = await helper(rt)("brightness", { step: to === "down" ? -0.125 : 0.125 });
@@ -160,14 +155,16 @@ const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async
 }, "Hidden files show.", "Hidden files are hidden.");
 
 let awake = null;
-function keepAwake({ minutes = 60, off }) {
+async function keepAwake({ minutes = 60, off }, { run }) {
   if (awake) { awake.kill(); awake = null; }
   if (off) return ok("The Mac may sleep again.");
   const mine = spawn("/usr/bin/caffeinate", ["-d", "-i", "-t", String(Math.round(minutes * 60))], { stdio: "ignore", detached: true });
   mine.on("exit", () => { if (awake === mine) awake = null; });
   mine.unref();
   awake = mine;
-  return mine.pid ? ok(`The Mac stays awake for ${minutes} minute${minutes === 1 ? "" : "s"}.`) : { text: "error: the Mac could not be kept awake" };
+  await wait(120);
+  const held = (await run("/usr/bin/pmset", ["-g", "assertions"]).catch(() => "")).includes(`pid ${mine.pid}(caffeinate)`);
+  return mine.pid && held ? ok(`The Mac stays awake for ${minutes} minute${minutes === 1 ? "" : "s"}; macOS lists it as kept awake now.`) : { text: "error: the Mac could not be kept awake" };
 }
 
 const readSetting = {
@@ -238,13 +235,12 @@ const font = async ({ name }, { run }) => {
   const all = JSON.parse(await jxa(`ObjC.import("AppKit"); JSON.stringify(ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies))`, 8000, run)), hit = all.find((f) => f.toLowerCase() === name.toLowerCase());
   return ok(hit ? `Yes, you have ${hit}.` : `No, there is no font called ${name}.`);
 };
-const emoji = async (_a, { rt }) => { await systemKey(49, ["ctrl", "cmd"], rt); return ok("The emoji picker is open."); };
 
-const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
-arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app, want?: on|off}: press an app's icon in the menu bar, the only way into many small apps (want: only if it is not so already); next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app, want?: on|off}: press an app's icon in the menu bar, the only way into many small apps (want: only if it is not so already); next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 

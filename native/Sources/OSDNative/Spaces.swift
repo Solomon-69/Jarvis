@@ -1,0 +1,100 @@
+// Desktops and Mission Control: opened, read and pressed as a person does it, and each answer says what is then really there. macOS 27 keeps
+// Mission Control in its process WindowManager (a group "mc.display" with the row of desktops and the button "Add Desktop").
+import AppKit
+import ApplicationServices
+
+enum Spaces {
+    private typealias Connection = @convention(c) () -> Int32
+    private typealias Active = @convention(c) (Int32) -> UInt64
+    private typealias Displays = @convention(c) (Int32) -> Unmanaged<CFArray>?
+    private typealias Send = @convention(c) (CFString, Int32) -> Int32
+    private static func call<T>(_ name: String, _: T.Type) -> T? { dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: T.self) } }
+    private static let me = call("CGSMainConnectionID", Connection.self)?() ?? 0
+    /// The desktop shown now, and all of them from left to right.
+    private static func active() -> UInt64 { call("CGSGetActiveSpace", Active.self)?(me) ?? 0 }
+    private static func all() -> [UInt64] {
+        let list = call("CGSCopyManagedDisplaySpaces", Displays.self)?(me)?.takeRetainedValue() as? [[String: Any]] ?? []
+        let row = list.map { ($0["Spaces"] as? [[String: Any]] ?? []).compactMap { ($0["id64"] as? NSNumber)?.uint64Value } }
+        return row.first { $0.contains(active()) } ?? row.first ?? []
+    }
+    private static func send(_ what: String) { _ = call("CoreDockSendNotification", Send.self)?("com.apple.\(what).awake" as CFString, 0) }
+
+    private static func overview() -> AXUIElement? {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first else { return nil }
+        return AXHelpers.children(AXUIElementCreateApplication(app.processIdentifier)).first { id($0) == "mc.display" }
+    }
+    private static func id(_ e: AXUIElement) -> String { AXHelpers.str(e, kAXIdentifierAttribute) }
+    private static func bar(_ mc: AXUIElement) -> [AXUIElement] { AXHelpers.children(mc).first { id($0) == "mc.spaces" }.map(AXHelpers.children) ?? [] }
+    private static func until(_ ms: Int, _ done: () -> Bool) async -> Bool {
+        for _ in 0..<max(1, ms / 20) { if done() { return true }; try? await Task.sleep(nanoseconds: 20_000_000) }
+        return done()
+    }
+    private static func open() async throws -> AXUIElement {
+        if overview() == nil { send("expose") }
+        guard await until(1500, { overview().map { !bar($0).isEmpty } ?? false }), let mc = overview() else { throw NativeError.failed("Mission Control did not open") }
+        return mc
+    }
+    private static func close() async { if overview() != nil { send("expose"); _ = await until(1000) { overview() == nil } } }
+
+    static func run(_ what: String) async throws -> [String: Any] {
+        guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
+        switch what {
+        case "show":
+            let mc = try await open()
+            return ["windows": AXHelpers.children(mc).filter { id($0).contains(".space.") }.count, "desktops": all().count]
+        case "hide":
+            await close()
+            return ["desktops": all().count]
+        case "add":
+            let was = all().count, mc = try await open()
+            guard let add = bar(mc).first(where: { id($0) == "mc.spaces.add" }) else { await close(); throw NativeError.notFound("Mission Control offers no new desktop") }
+            _ = AXUIElementPerformAction(add, kAXPressAction as CFString)
+            let more = await until(1500) { all().count > was }
+            await close()
+            guard more else { throw NativeError.failed("no desktop was added") }
+            return ["desktops": all().count]
+        case "remove": // the last plain desktop; its windows go to another one
+            let was = all().count, mc = try await open()
+            let list = bar(mc).first { id($0) == "mc.spaces.list" }.map(AXHelpers.children) ?? []
+            func offers(_ e: AXUIElement) -> Bool { var v: CFArray?; AXUIElementCopyActionNames(e, &v); return (v as? [String] ?? []).contains("AXRemoveDesktop") }
+            let plain = list.filter(offers)
+            guard plain.count > 1, let last = plain.last else { await close(); throw NativeError.notFound("there is only one desktop") }
+            _ = AXUIElementPerformAction(last, "AXRemoveDesktop" as CFString)
+            let fewer = await until(1500) { all().count < was }
+            await close()
+            guard fewer else { throw NativeError.failed("the desktop stayed") }
+            return ["desktops": all().count]
+        case "next", "previous":
+            let row = all(), was = active(), to = (row.firstIndex(of: was) ?? 0) + (what == "next" ? 1 : -1)
+            guard row.count > 1 else { throw NativeError.notFound("there is only one desktop") }
+            guard row.indices.contains(to) else { throw NativeError.notFound(what == "next" ? "this is the last desktop" : "this is the first desktop") }
+            try Desk.systemKey(code: what == "next" ? 124 : 123, mods: ["ctrl"])
+            if !(await until(500) { active() == row[to] }) { // the shortcut is off on this Mac: through Mission Control
+                let mc = try await open()
+                let list = bar(mc).first { id($0) == "mc.spaces.list" }.map(AXHelpers.children) ?? []
+                guard list.indices.contains(to) else { await close(); throw NativeError.failed("Mission Control does not show that desktop") }
+                _ = AXUIElementPerformAction(list[to], kAXPressAction as CFString)
+            }
+            guard await until(1500, { active() == row[to] }) else { throw NativeError.failed("the desktop did not change") }
+            return ["desktop": to + 1, "desktops": row.count]
+        default: throw NativeError.invalidArgs("unknown: \(what)")
+        }
+    }
+
+    /// The menu of an app's icon in the Dock, opened as a right click does; returns its words.
+    static func dockMenu(_ name: String) async throws -> [String: Any] {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { throw NativeError.notFound("no Dock") }
+        let icons = AXHelpers.children(AXUIElementCreateApplication(dock.processIdentifier)).flatMap(AXHelpers.children)
+        guard let icon = icons.first(where: { AXHelpers.str($0, kAXTitleAttribute).localizedCaseInsensitiveCompare(name) == .orderedSame }) else { throw NativeError.notFound("\(name) is not in the Dock") }
+        _ = AXUIElementPerformAction(icon, kAXShowMenuAction as CFString)
+        func items() -> [String] { AXHelpers.children(icon).flatMap(AXHelpers.children).map { AXHelpers.str($0, kAXTitleAttribute) }.filter { !$0.isEmpty } }
+        guard await until(1500, { !items().isEmpty }) else { throw NativeError.failed("the menu did not open") }
+        return ["items": items()]
+    }
+
+    /// Whose windows are on the screen now, as "name#number": what is new after an action is what it opened.
+    static func owners() -> [String: Any] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return ["windows": list.map { "\($0[kCGWindowOwnerName as String] as? String ?? "")#\($0[kCGWindowNumber as String] as? Int ?? 0)" }]
+    }
+}
