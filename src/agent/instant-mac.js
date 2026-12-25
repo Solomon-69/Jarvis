@@ -35,7 +35,7 @@ const ROWS = [
   [/^hide (?!the |this|that|it|my )(.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("hide", { app }) : null; }],
   [/^force[- ]quit (.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("force_quit", { app }) : null; }],
   [/^(?:open|show)(?: me)?(?: the)? (?:settings|preferences) (?:for|of|in) (.+)$/, (m, find) => { const app = find(m[1]); return app ? [{ name: "open_app", args: { app } }, front("app_settings", { app })] : null; }],
-  [/^(?:show|open)(?: me)?(?: all)? my apps$|^show (?:me )?all (?:the )?apps$/, (_m, find) => { const app = find("Apps") ?? find("Launchpad"); return app ? { name: "open_app", args: { app } } : null; }],
+  [/^(?:show|open)(?: me)?(?: all)? my apps$|^show (?:me )?all (?:the )?apps$/, () => mac("views", { view: "apps" })],
   [/^(?:put|move|place|snap) (.+?) (?:on|to) (?:the )?(left|right)(?: side)?,? (?:and )?(?:put |move )?(.+?) (?:on|to) (?:the )?(left|right)(?: side)?$/, (m, find) => {
     const a = find(m[1]), b = find(m[3]);
     return a && b && m[2] !== m[4] ? [...[a, b].map((app) => ({ name: "open_app", args: { app } })), mac("arrange", { [lower(m[2])]: a, [lower(m[4])]: b })] : null;

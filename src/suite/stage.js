@@ -1,6 +1,6 @@
 // What has to be on the screen before a test: a phrase like "undo that" or "fix the spelling in this note" acts on what is in front, and that
 // must be a file of the test run, never something of the person's own. Boxes the list talks about are made here as well.
-import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
+import { existsSync, writeFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { exec } from "../agent/native-tools/sh.js";
 import { applescript } from "../osa/pool.js";
@@ -17,8 +17,17 @@ const show = (file, app) => async (dir) => {
   await exec("/usr/bin/open", ["-a", app, f], { timeout: 10_000 });
   setSubject({ file: f, app });
 };
+/** A page of our own in Safari, written into the test folder: a cookie banner, words to bookmark, a video. */
+const PAGE = (body) => `<!doctype html><meta charset="utf-8"><title>Jarvis Test page</title><style>body{font:18px system-ui;margin:40px;max-width:720px}#c{position:fixed;left:0;right:0;bottom:0;padding:24px;background:#222;color:#fff}</style>${body}`;
+const BANNER = PAGE('<h1>Herons</h1><p>A page to test with.</p><div id="c" role="dialog" aria-label="Cookies">We use cookies. <button onclick="c.remove()">Accept all</button> <button onclick="c.remove()">Reject all</button></div>');
+const FILM = PAGE('<h1>Herons in flight</h1><video controls width="640" src="Jarvis%20Test%20clip.mov"></video><script>const v=document.querySelector("video");v.muted=true;v.loop=true;v.play()</script>');
+const page = (file, html) => async (dir) => { writeFileSync(join(dir, file), html); await show(file, "Safari")(dir); };
 const picture = (file) => async (dir) => setSubject({ file: join(dir, file), folder: dir });
 const SCENES = [
+  { say: /\bnext safari window\b/i, make: async (dir, say) => { await say("Open a new Safari window"); } },
+  { cat: /web/i, say: /\bbanner\b|\bcookies?\b/i, make: page("Jarvis Test banner.html", BANNER) },
+  { cat: /web/i, say: /\bbookmark\b/i, make: page("Jarvis Test page.html", PAGE("<h1>Herons</h1><p>A page to test with.</p>")) },
+  { cat: /web/i, say: /\bskip \d+ seconds\b/i, make: page("Jarvis Test film.html", FILM) },
   { say: /\beject\b/i, make: (dir) => exec("/usr/bin/hdiutil", ["attach", "-quiet", "-noverify", join(dir, "Jarvis Test disk.dmg")], { timeout: 30_000 }) },
   { cat: /pop-?up|dialog/i, say: /\bintro\b/i, make: box("Welcome to the Jarvis test. Here is what is new.", ["Continue", "Skip"], "Jarvis Test welcome") },
   { cat: /pop-?up|dialog/i, say: /^not now$/i, make: box("Do you like the Jarvis test? Rate it.", ["Rate", "Not Now"], "Jarvis Test rating") },
@@ -36,10 +45,10 @@ const SCENES = [
 export const sceneOf = (t) => SCENES.find((s) => (!s.cat || s.cat.test(t.cat)) && (!s.say || s.say.test(t.say)) && (!s.points || POINTS.test(t.say))) ?? null;
 
 /** Sets the scene for a test. Throws when it cannot: the test is then not run, rather than run on something else. */
-export async function setScene(t, dir) {
+export async function setScene(t, dir, say = async () => {}) {
   const s = sceneOf(t);
   if (!s) return;
-  await s.make(dir);
+  await s.make(dir, say);
   await new Promise((ok) => setTimeout(ok, 700)); // until the window is up
 }
 

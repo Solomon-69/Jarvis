@@ -82,7 +82,7 @@ const copy = async ({ path, to }, { run }) => {
   const out = to ? free(dir, basename(from)) : freshPath(dir, `${basename(from, extname(from))} copy`, extname(from));
   cpSync(from, out, { recursive: true, errorOnExist: true, force: false });
   setSubject({ file: from, copy: out, home: dirname(from) });
-  return ok(`Made ${short(out)}.`);
+  return ok(`Made ${short(out)}${width ? `, ${width} pixels wide as read back from the file` : ""}.`);
 };
 const move = async ({ path, to }, { run }) => {
   const from = await find(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));

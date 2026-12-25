@@ -1,6 +1,6 @@
 // Desktops, Mission Control, the menus of the Dock, and things that only show for a moment (the emoji picker, the screen saver). Each looks at
 // the screen itself afterwards (native/Sources/OSDNative/Spaces.swift) and says what is there; without that it is not called done.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { helper } from "./mac.js";
 
 const EVERY_MS = 40, SHOWS_MS = 2500;
@@ -25,6 +25,13 @@ export async function views({ view = "all" }, { rt }) {
   if (view === "all") {
     const r = await helper(rt)("spaces", { do: "show" });
     return ok(`Mission Control is open: ${many(r.windows, "window")} and ${many(r.desktops, "desktop")} on the screen.`);
+  }
+  if (view === "apps") {
+    // macOS 27 draws it as Siri's window; opening it a second time would close it.
+    const whose = /^(?:Apps|Launchpad|Spotlight|Siri)#/;
+    if ((await owners(rt)).some((w) => whose.test(w))) return ok("The view with all apps is on the screen.");
+    const by = await appears(rt, whose, () => new Promise((done, fail) => execFile("/usr/bin/open", ["-a", "Apps"], (e) => (e ? fail(e) : done()))));
+    return by ? ok("The view with all apps is on the screen.") : { text: "error: the view with all apps did not show" };
   }
   spawn("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", [view === "desktop" ? "1" : "2"], { stdio: "ignore", detached: true }).unref();
   return ok(view === "desktop" ? "The desktop shows." : "All windows of this app show.");
