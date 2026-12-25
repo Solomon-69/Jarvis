@@ -19,17 +19,45 @@ final class BluePointer {
         let panel = panel ?? make()
         let top = NSScreen.screens.first?.frame.height ?? 0
         panel.setFrameOrigin(NSPoint(x: p.x - Self.tip.x - Self.room, y: top - p.y + Self.tip.y - Self.size.height - Self.room))
+        SystemArrow.hide() // every time: an app may have brought the arrow back
         guard !shown else { return }
         shown = true
+        leaving += 1
         panel.orderFrontRegardless()
-        SystemArrow.hide()
+        change(from: 0.55, to: 1, shown: true)
     }
 
+    /// The Mac's own arrow is back at once, so the person's hand is never without one; the blue one melts into it where it is.
     func hide() {
         guard shown else { return }
         shown = false
         SystemArrow.show()
-        panel?.orderOut(nil)
+        leaving += 1
+        let turn = leaving
+        change(from: 1, to: 0.55, shown: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.melt) { [weak self] in
+            guard let self, self.leaving == turn else { return }
+            self.panel?.orderOut(nil)
+        }
+    }
+
+    private static let melt: TimeInterval = 0.16
+    private var leaving = 0
+
+    /// Grows out of the arrow's tip, or shrinks back into it.
+    private func change(from: CGFloat, to: CGFloat, shown: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        arrow.transform = CATransform3DIdentity
+        arrow.opacity = shown ? 1 : 0
+        CATransaction.commit()
+        let size = CABasicAnimation(keyPath: "transform.scale"), fade = CABasicAnimation(keyPath: "opacity"), both = CAAnimationGroup()
+        size.fromValue = from; size.toValue = to
+        fade.fromValue = shown ? 0.2 : 1; fade.toValue = shown ? 1 : 0
+        both.animations = [size, fade]
+        both.duration = shown ? 0.14 : Self.melt
+        both.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        arrow.add(both, forKey: "change")
     }
 
     /// The click, where the tip is.
@@ -99,6 +127,18 @@ private enum SystemArrow {
         return unsafeBitCast(s, to: SetProperty.self)(id, id, "SetsCursorInBackground" as CFString, kCFBooleanTrue) == 0
     }()
 
-    static func hide() { if allowed { CGDisplayHideCursor(CGMainDisplayID()) } }
-    static func show() { if allowed { CGDisplayShowCursor(CGMainDisplayID()) } }
+    /// Hiding is counted by the window server: as many shows as hides bring the arrow back.
+    private static var hides = 0
+    private typealias Visible = @convention(c) () -> Int32
+    /// CGCursorIsVisible, which Swift does not offer any more.
+    private static let visible: Visible? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGCursorIsVisible").map { unsafeBitCast($0, to: Visible.self) }
+
+    static func hide() {
+        guard allowed, hides == 0 || (hides < 40 && visible?() != 0 && visible != nil) else { return }
+        CGDisplayHideCursor(CGMainDisplayID())
+        hides += 1
+    }
+    static func show() {
+        while hides > 0 { CGDisplayShowCursor(CGMainDisplayID()); hides -= 1 }
+    }
 }

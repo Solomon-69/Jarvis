@@ -10,6 +10,7 @@ import { existsSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
+import { hands as theHands } from "../hands.js";
 
 export function worksInFront(rt, env = process.env, os = platform.name) {
   if (os !== "darwin") return false;
@@ -45,8 +46,8 @@ const NOTE = "function run([id]) { const n = Application('Notes'); n.notes.byId(
 export const travelMs = (d) => (d < 3 ? 0 : Math.round(160 + Math.min(260, d * 0.32)));
 
 export class Stage {
-  constructor(rt, { on = worksInFront(rt), run = execFile, raise } = {}) {
-    Object.assign(this, { rt, on, run, app: null, last: Promise.resolve() });
+  constructor(rt, { on = worksInFront(rt), run = execFile, raise, hands = theHands } = {}) {
+    Object.assign(this, { rt, on, run, hands, app: null, last: Promise.resolve() });
     this.raise = raise ?? ((app) => quiet("open", /^[\w-]+(\.[\w-]+)+$/.test(app) ? ["-b", app] : ["-a", app], run));
   }
 
@@ -55,6 +56,8 @@ export class Stage {
     const name = String(app ?? "").trim();
     if (!this.on || !name || this.app === name.toLowerCase()) return false;
     this.app = name.toLowerCase();
+    // The person is busy, or went to an app of their own a moment ago: the work goes on behind it.
+    if (this.hands.apart) return false;
     return this.raise(name);
   }
 
@@ -73,9 +76,16 @@ export class Stage {
 
   /** How a web page opens (weblink.js openWeb): in the browser in front, or as before without the stage. */
   web(app) {
-    if (!this.on) return {};
+    if (!this.on || this.hands.apart) return {};
     this.is(app);
     return { background: async () => null, open: (a, o) => platform.openApp(a, { ...o, front: true }) };
+  }
+
+  /** Whether an app that is opened now comes to the front: not while the person has their hands on the Mac, nor, unless it was asked for, over an app they went to themselves. */
+  async bring(asked = false) {
+    if (!this.on) return asked;
+    await this.hands.free();
+    return asked || !this.hands.apart;
   }
 
   /** `app` was opened in front already. */
@@ -87,6 +97,7 @@ export class Stage {
     if (!at) return false;
     this.last = this.last.then(async () => {
       this.app = at.app.toLowerCase();
+      if (this.hands.apart) return false;
       if (at.note) return (await quiet("osascript", ["-l", "JavaScript", "-e", NOTE, at.note], this.run)) || this.raise(at.app);
       if (at.folder) {
         const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;

@@ -13,6 +13,7 @@ import { Quits, notRunning } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
 import { noteHelper, launchHint } from "./native/launch-status.js";
 import { platform } from "../platform/index.js";
+import { hands } from "../hands.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
@@ -35,7 +36,7 @@ export class NativeExecutor {
     this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
-    this.supportsTokens = true;
+    this.supportsTokens = true; this.taps = deps.taps ?? process.env.OPENSKYDIVE_FRONT === "1"; // only where the user sees the work
     this.scaleDown = deps.scaleDown ?? scaleDown;
     // Both helpers answer requests on different apps at once (per-process gesture locks inside).
     this.concurrent = deps.concurrent ?? true;
@@ -63,6 +64,7 @@ export class NativeExecutor {
   // actions are not, since the helper may already have performed them.
   async op(op, args = {}, timeoutMs = this.timeoutMs) {
     if (args.app && !NO_LAUNCH.has(op)) await this.notQuit(args.app);
+    if (ACTIONS.has(op)) await hands.free(); // the person comes first: nothing is pressed or typed while they use the Mac
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
     try {
@@ -175,7 +177,20 @@ export class NativeExecutor {
     const { button, count, holdMs, modifiers, captureId } = opts;
     if (await this.viaCdp("click", { app, target, button, count, modifiers })) return "ok";
     const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }); return clickNote(r, target); };
+    if (!button && !(count > 1) && holdMs == null && !modifiers && await this.tapped(app, target)) return "ok";
     return this.canvasClick ? this.canvasClick(this, app, target, opts, send) : send();
+  }
+
+  // A click in a small menu hanging from the window the user sees (a colour picker) is a real one: many ignore one sent in the background
+  // and only close (Freeform's colours, 2026-12-25). The helper decides, and clicks nothing anywhere else.
+  async tapped(app, target) {
+    if (platform.name !== "darwin" || !this.taps) return false;
+    try {
+      await hands.free();
+      const w = Array.isArray(target) ? await this.op("window", { app }, 3000) : null, size = w && this.lastSize(app);
+      const point = w ? size && [w.x + target[0] * w.width / size.width, w.y + target[1] * w.height / size.height] : (await this.elementCentre(app, target))?.point;
+      return !!point && (await this.op("tap", { app, point }, 3000)).tapped === true;
+    } catch { return false; }
   }
 
   async type(app, text) { if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
@@ -270,7 +285,8 @@ export class NativeExecutor {
     if (!size) throw new Error(`no window of ${app} to draw in`);
     await this.reset();
     // The window the model saw: a second window (a note opened on its own) is drawn in, not the largest.
-    return this.pen(app, lines, { size, window: this.windows.get(app) ?? (await this.windowFrame(app)), signal });
+    return this.pen(app, lines, { size, window: this.windows.get(app) ?? (await this.windowFrame(app)), signal,
+      ...(platform.name === "darwin" && { stroke: (a, l) => this.client.call("draw", { app: a, lines: l }, { timeoutMs: 60000 }) }) });
   }
 
   // The lane of an app: its running process, so a name, a bundle id and a path of one app share a

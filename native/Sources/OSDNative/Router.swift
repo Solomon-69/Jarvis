@@ -119,6 +119,15 @@ final class Router {
             }
             throw NativeError.invalidArgs("element requires index or want")
         case "probe": return try await probeOp(req)
+        case "draw":
+            let app = try await AppResolver.resolve(req["app"] as? String ?? "")
+            let lines = (req["lines"] as? [[Any]] ?? []).map { $0.compactMap(pointVal) }
+            let r = await Task.detached(priority: .userInitiated) { Pen.draw(lines, pid: app.pid) }.value
+            return ["lines": r.lines, "segments": r.segments, "stopped": r.stopped ?? ""]
+        case "tap":
+            let app = try await AppResolver.resolve(req["app"] as? String ?? "")
+            guard let p = pointVal(req["point"]) else { throw NativeError.invalidArgs("point") }
+            return ["tapped": Pen.tap(p, pid: app.pid)]
         case "popups": return ["popups": SystemPopups.list()]
         case "click":
             let app = try await requireApp(req)

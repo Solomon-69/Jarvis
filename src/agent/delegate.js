@@ -247,7 +247,7 @@ export class DelegateRun {
   async open({ app, front = false, url, search }) {
     if (!app) return text("error: app is required", true);
     const stage = stageOf(this);
-    front ||= stage.on;
+    front = await stage.bring(front);
     const web = webTarget(String(app), { url, search });
     if (web?.error) return text(`error: ${web.error}`, true);
     if (web) {

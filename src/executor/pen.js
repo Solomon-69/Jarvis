@@ -11,6 +11,7 @@ import { execFile } from "node:child_process";
 import { jxa as runJxa } from "../osa/pool.js";
 import { resolveApp } from "./app-id.js";
 import { toScreen } from "./window.js";
+import { hands as theHands } from "../hands.js";
 
 const STEP_PT = 3; // drag event spacing along a segment: PencilKit smooths between samples
 const EVENT_S = 0.004; // pause between drag events
@@ -186,14 +187,15 @@ export async function settledFrame(app, { id, frameOf = (a) => onScreenFrame(a, 
 // the window `window`: {id, width, height}), then restore the pointer and the app that was in front.
 // Stops between chunks when `signal` aborts. Resolves {segments, frame}. Nothing is pressed when a
 // stroke would land off the canvas or the window in front is not the one the screenshot shows.
-export async function drawFront(app, pixelLines, { size, window, signal } = {}) {
+// `stroke(app, lines)` draws with the helper (Pen.swift), which lets go the moment the person takes the mouse and says how far it got.
+export async function drawFront(app, pixelLines, { size, window, signal, stroke, hands = theHands } = {}) {
   const target = await resolveApp(app);
   const id = window?.id;
   const was = JSON.parse(await jxa("front"));
   const pointer = JSON.parse(await jxa("point"));
   const total = pixelLines.reduce((n, l) => n + l.length - 1, 0);
   let done = 0;
-  let regained = 0;
+  let regained = 0, lost = false, taken = 0;
   try {
     const frame = await bringUp(target, id);
     if (!frame) throw new Error(`${app}'s window${id ? ` ${id} (the one the screenshot shows)` : ""} did not come to the top of the screen; nothing was drawn`);
@@ -217,20 +219,31 @@ export async function drawFront(app, pixelLines, { size, window, signal } = {}) 
     if (Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) > 2) {
       throw new Error(`nothing drawn: macOS dropped the mouse events because this service process (${process.execPath}) has no Accessibility. Let Jarvis.app host the service (it holds Accessibility and its child processes inherit it), or grant Accessibility to that binary`);
     }
-    for (let i = 0; i < lines.length; i += CHUNK) {
+    let i = 0, at0 = frame, now = lines;
+    while (i < lines.length) {
       if (signal?.aborted) {
         if (done === 0) throw signal.reason instanceof Error ? signal.reason : new Error("aborted");
         throw new Error(`interrupted after drawing ${done} of ${total} segment(s)`);
       }
+      // The person took the mouse: the drawing waits, then goes on with the line it was at, wherever the window is by then.
+      const waited = await hands.free(signal).catch(() => 0);
       // Another app can take the front mid-drawing (a launch, a dialog): strokes would land on it.
-      if (!(await stillUp(target, frame, id))) {
-        if (++regained > MAX_REGAINS) throw new Error(`${app} kept losing the front; stopped after drawing ${done} of ${total} segment(s)`);
+      if (waited || lost || (!stroke && !(await stillUp(target, at0, id)))) {
+        if (!waited && ++regained > MAX_REGAINS) throw new Error(`${app} kept losing the front; stopped after drawing ${done} of ${total} segment(s)`);
         const again = await bringUp(target, id);
-        if (!again || !sameFrame(again, frame)) throw new Error(`${app}'s window moved or was covered after ${done} of ${total} segment(s); stopped`);
+        if (!again || !(waited ? sameShape(size, again) : sameFrame(again, at0))) throw new Error(`${app}'s window moved or was covered after ${done} of ${total} segment(s); stopped`);
+        at0 = again;
+        now = pixelLines.map((l) => l.map((p) => toScreen(p, size, again)));
+        lost = false;
       }
-      done += Number(await jxa("draw", JSON.stringify(lines.slice(i, i + CHUNK))));
+      const part = nextLines(now, i, stroke ? STROKE_PT : 0);
+      if (!stroke) { done += Number(await jxa("draw", JSON.stringify(part))); i += part.length; continue; }
+      const r = await stroke(target, part);
+      done += r.segments; i += r.lines;
+      if (r.stopped === "hands") { taken++; await pause(HAND_MS); }
+      else if (r.stopped) { lost = true; await pause(150); }
     }
-    return { segments: done, where: regained ? `${where}; front regained ${regained} time(s)` : where };
+    return { segments: done, where: regained ? `${where}; front regained ${regained} time(s)` : where, ...(taken && { taken }) };
   } finally {
     await jxa("move", JSON.stringify(pointer)).catch(() => {});
     await restore(was);
@@ -238,6 +251,16 @@ export async function drawFront(app, pixelLines, { size, window, signal } = {}) 
 }
 
 const MAX_REGAINS = 3;
+const STROKE_PT = 1500; // points drawn per call of the helper: under a second, so a correction by voice is heard between two
+const HAND_MS = 60; // the app's own word that a hand is on the mouse arrives within this
+
+/** The lines from `i` on that make up about `most` points, at least one; CHUNK lines without a length. */
+export function nextLines(lines, i, most) {
+  if (!most) return lines.slice(i, i + CHUNK);
+  let sum = 0, j = i;
+  do { for (let k = 1; k < lines[j].length; k++) sum += Math.hypot(lines[j][k][0] - lines[j][k - 1][0], lines[j][k][1] - lines[j][k - 1][1]); j++; } while (j < lines.length && sum < most);
+  return lines.slice(i, j);
+}
 export const sameFrame = (a, b) => ["x", "y", "width", "height"].every((k) => Math.abs(a[k] - b[k]) < 1);
 // A screenshot of a window keeps its aspect ratio (scale only); another window's frame does not.
 export const sameShape = (size, frame) => Math.abs(size.width / size.height - frame.width / frame.height) <= 0.02 * (frame.width / frame.height);

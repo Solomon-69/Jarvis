@@ -41,6 +41,7 @@ final class HUDController {
     static let menuSide: CGFloat = 170
     private var expandSub: AnyCancellable?
     private var boardSub: AnyCancellable?
+    private var handsSub: AnyCancellable?
     private var scaleSub: AnyCancellable?
     var lockSub: AnyCancellable?
     /// Top-left corner the app last placed the bar at; a move away from it, outside a flight, is a user drag.
@@ -109,6 +110,12 @@ final class HUDController {
         watchPlace()
         watchWakeWord()
         pointer.busy = { [weak model] in model?.phase == .running }
+        // While a task runs, the person's first touch stops it and letting go lets it go on (Hands).
+        Hands.shared.report = { [weak model] on, app in model?.handsChanged(on, app: app) }
+        Hands.shared.onChange.append { [weak self] on in on ? self?.pointer.release() : self?.pointer.handsOff() }
+        handsSub = model.$phase.map { $0 == .running }.removeDuplicates().sink { on in
+            Task { @MainActor in on ? Hands.shared.start() : Hands.shared.stop() }
+        }
         model.onStep = { [weak self] id, agent, point, label, click in
             guard let self else { return }
             if settings.blob {
@@ -185,16 +192,6 @@ final class HUDController {
             panel.orderOut(nil)
             self?.badge.sync()
             self?.output.barChanged()
-        }
-    }
-
-    /// A Dock click toggles the bar with the anchor animation. The click can close an idle bar on its own
-    /// (it takes the keyboard away), so a click just after a close is not read as a request to reopen.
-    func dockClicked(at point: NSPoint) {
-        if isVisible {
-            if !flight.isLanding { close() }
-        } else if Date().timeIntervalSince(flight.landedAt) > 0.3 {
-            show(from: point, listen: settings.iconClickListens)
         }
     }
 

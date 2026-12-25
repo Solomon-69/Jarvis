@@ -296,6 +296,12 @@ final class HUDModel: ObservableObject {
     }
 
     /// Ends the bar's run; voice mode, if on, is left as it is.
+    /// The person touches the Mac while a task runs, or has let go: the service holds the task's steps meanwhile.
+    func handsChanged(_ on: Bool, app: String?) {
+        let body: [String: Any] = app.map { ["on": on, "app": $0] } ?? ["on": on]
+        Task { _ = try? await client.post("hands", body, timeout: 2) }
+    }
+
     func stopRun() {
         SpeechOutput.shared.stop()
         guard phase == .running else { return }

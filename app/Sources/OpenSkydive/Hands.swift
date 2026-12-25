@@ -1,0 +1,90 @@
+// The person's own hands on the mouse, trackpad and keyboard while a task runs. macOS counts the events an agent posts as input too, so
+// "seconds since the last input" cannot tell the two apart; every event does say which process posted it, and hardware is process 0.
+// At the first touch the task stops (the service holds every step, src/hands.js); shortly after the last one it goes on by itself.
+// Only that something was touched is noted, never which key or what was typed. Watching ends with the task.
+import AppKit
+
+@MainActor
+final class Hands {
+    static let shared = Hands()
+    /// Quiet after which the Mac is free again: a pause in typing is longer than one in pointing.
+    static let afterPointing: TimeInterval = 0.9, afterTyping: TimeInterval = 1.4
+    /// Movement below this many points is a table that shook, not a hand.
+    private static let nudge: CGFloat = 5
+
+    private(set) var on = false
+    /// When the person last touched anything (CACurrentMediaTime), 0 before the first time.
+    private(set) var last: CFTimeInterval = 0
+    /// Touched, and let go.
+    var onChange: [(Bool) -> Void] = []
+    /// Tells the service; `app` is the one they left in front.
+    var report: (Bool, String?) -> Void = { _, _ in }
+    private var typed = false, moved: CGFloat = 0, movedAt: CFTimeInterval = 0, front: String?, told: CFTimeInterval = 0
+    private var tap: CFMachPort?, source: CFRunLoopSource?, timer: Timer?
+    var watching: Bool { tap != nil }
+
+    func start() {
+        guard tap == nil, !QuietHarness.on else { return }
+        let kinds: [CGEventType] = [.mouseMoved, .leftMouseDown, .leftMouseUp, .rightMouseDown, .leftMouseDragged, .rightMouseDragged, .scrollWheel, .keyDown]
+        let mask = kinds.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, _ in
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                MainActor.assumeIsolated { Hands.shared.wake() }
+            } else if event.getIntegerValueField(.eventSourceUnixProcessID) == 0 {
+                let far = abs(event.getDoubleValueField(.mouseEventDeltaX)) + abs(event.getDoubleValueField(.mouseEventDeltaY))
+                MainActor.assumeIsolated { Hands.shared.saw(type, far: far) }
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: nil) else { return }
+        self.tap = tap
+        front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        let t = Timer(timeInterval: 0.1, repeats: true) { _ in MainActor.assumeIsolated { Hands.shared.tick() } }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func stop() {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let tap { CFMachPortInvalidate(tap) }
+        timer?.invalidate()
+        (tap, source, timer) = (nil, nil, nil)
+        if on { turn(false) }
+    }
+
+    /// One event of the hardware.
+    func saw(_ type: CGEventType, far: CGFloat) {
+        let now = CACurrentMediaTime()
+        if type == .mouseMoved, !on {
+            moved = now - movedAt > 0.3 ? far : moved + far
+            movedAt = now
+            guard moved >= Self.nudge else { return }
+        }
+        // Typing in our own bar is talking to the agent, not work of their own.
+        if type == .keyDown, NSApp.isActive || NSApp.keyWindow != nil { return }
+        last = now
+        typed = type == .keyDown || (typed && on)
+        if !on { turn(true) }
+    }
+
+    func tick() {
+        guard on else { return }
+        let now = CACurrentMediaTime()
+        if NSEvent.pressedMouseButtons == 0, now - last > (typed ? Self.afterTyping : Self.afterPointing) { return turn(false) }
+        if now - told > 1 { told = now; report(true, nil) }
+    }
+
+    private func turn(_ on: Bool) {
+        self.on = on
+        told = CACurrentMediaTime()
+        if on { typed = typed && last > 0 } else { typed = false; moved = 0 }
+        let here = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let went = !on && here != front && here != Bundle.main.bundleIdentifier ? here : nil
+        if on { front = here }
+        report(on, went)
+        onChange.forEach { $0(on) }
+    }
+
+    private func wake() { if let tap { CGEvent.tapEnable(tap: tap, enable: true) } }
+}

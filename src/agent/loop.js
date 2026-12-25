@@ -272,7 +272,7 @@ export class AgentRun {
     let out;
     try {
       const stage = stageOf(this); // the user sees the app that is worked in (stage.js)
-      if (p.open && !p.web && stage.on) { p.front = true; stage.is(p.open); }
+      if (p.open && !p.web && stage.on) { p.front = await stage.bring(p.front); stage.is(p.open); }
       if (p.plan?.app && !p.error && !denied && name !== "draw" && name !== "quit_app") await stage.enter(p.plan.app);
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
       else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }, out.text += await this.clearPage(p.open, out.text); // weblink.js

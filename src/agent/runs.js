@@ -27,6 +27,7 @@ import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
+import { hands } from "../hands.js";
 import { EarlyActions } from "./early.js";
 import { LookAhead } from "./lookahead.js";
 import { preflightFor } from "./preflight.js";
@@ -156,6 +157,7 @@ export class RunManager {
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
   start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after } = {}) {
+    hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)

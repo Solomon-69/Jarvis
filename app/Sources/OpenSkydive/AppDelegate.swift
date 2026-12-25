@@ -83,12 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var scripted: Bool { ["--run", "--voice", "--show"].contains(where: arguments.contains) }
 
-    /// A click on the Dock tile toggles the command bar, which flies up out of the tile and back into it.
-    /// The anchor is the tile itself; the pointer location stands in when the Dock cannot be read.
+    /// A click on the Dock tile opens Settings, never the text bar (Solomon 2026-12-25): talking starts with "Hey Jarvis", the circle or a key.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if onboarding?.isVisible != true && settingsWindow?.isVisible != true {
-            hud.dockClicked(at: PanelFlight.dockTileCentre() ?? NSEvent.mouseLocation)
-        }
+        if onboarding?.isVisible != true { openSettings() }
         return true
     }
 

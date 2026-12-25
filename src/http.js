@@ -36,6 +36,7 @@ import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
 import { serviceHost, degradedReasons } from "./host.js";
+import { hands } from "./hands.js";
 import { helperStatus } from "./executor/native/launch-status.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
@@ -131,6 +132,16 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true }));
       setImmediate(stop);
+      return;
+    }
+    if (url.pathname === "/hands" && req.method === "POST") { // the person touches the Mac, or has let go (src/hands.js)
+      let sent = "";
+      for await (const c of req) sent += c;
+      let body = {};
+      try { body = JSON.parse(sent); } catch { /* nothing said: let go */ }
+      hands.set({ on: body.on === true, app: typeof body.app === "string" ? body.app : undefined });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end('{"ok":true}');
       return;
     }
     if (url.pathname === "/skills" || url.pathname.startsWith("/skills/")) return skillsRoute(req, res, url);
