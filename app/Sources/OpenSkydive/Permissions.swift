@@ -1,4 +1,4 @@
-// The three macOS approvals Open Skydive needs, their live status and how to ask for each.
+// The three macOS approvals Windlet needs, their live status and how to ask for each.
 import AppKit
 import AVFoundation
 import ApplicationServices
@@ -17,7 +17,7 @@ enum Permission: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .screen: return String(ui: "Lets Open Skydive look at the one window it is working in, even behind other windows.")
+        case .screen: return String(ui: "Lets Windlet look at the one window it is working in, even behind other windows.")
         case .accessibility: return String(ui: "Lets it read buttons and fields and click or type in background apps without moving your pointer.")
         case .microphone: return String(ui: "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it.")
         }

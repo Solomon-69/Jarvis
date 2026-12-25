@@ -88,7 +88,7 @@ final class SpeechInput {
             var isApple = false
             if case .apple = choice { isApple = true }
             guard await Self.mayListen(speech: isApple) else {
-                end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Open Skydive"))
+                end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Windlet"))
                 return
             }
             guard take == generation else { return } // stopped while macOS asked for access

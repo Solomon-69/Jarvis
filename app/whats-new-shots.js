@@ -1,9 +1,9 @@
 // Screenshots for What's New (app/WhatsNew): one picture per update and interface language.
 //
-//   open-skydive queue -- node app/whats-new-shots.js [--app <Open Skydive.app>] [--only <slug>[,<slug>]] [--lang en,zh-Hans,zh-Hant]
+//   windlet queue -- node app/whats-new-shots.js [--app <Windlet.app>] [--only <slug>[,<slug>]] [--lang en,zh-Hans,zh-Hant]
 //
 // For each update in app/WhatsNew/whats-new.json with a `shot` (the app's launch options, such as
-// ["--show", "settings", "--settings-tab", "general"]), it starts a copy of the built app (app/build/Open Skydive.app
+// ["--show", "settings", "--settings-tab", "general"]), it starts a copy of the built app (app/build/Windlet.app
 // by default) in each language with those options and --window-list, captures the largest window it opened with
 // `screencapture -l`, and writes app/WhatsNew/<slug>.<lang>.webp (at most 1200 px wide, alpha kept).
 // The copy finds the running service and leaves the login item alone (scripted launches do); it never takes focus.
@@ -43,7 +43,7 @@ async function shoot(app, item, lang, scratch) {
   const png = join(scratch, `${item.slug}.${lang}.png`);
   const out = join(FEED_DIR, `${item.slug}.${lang}.webp`);
   const args = [...item.shot, "--window-list", list, "-AppleLanguages", `(${lang})`];
-  const child = spawn(join(app, "Contents/MacOS/Open Skydive"), args, { stdio: "ignore" });
+  const child = spawn(join(app, "Contents/MacOS/Windlet"), args, { stdio: "ignore" });
   const exited = new Promise((r) => child.once("exit", r));
   try {
     for (let waited = 0; !existsSync(list); waited += 200) {
@@ -67,8 +67,8 @@ async function shoot(app, item, lang, scratch) {
 }
 
 async function main() {
-  const app = option("--app", join(APP_DIR, "build/Open Skydive.app"));
-  if (!existsSync(join(app, "Contents/MacOS/Open Skydive"))) throw new Error(`no app at ${app}; run app/build.sh first`);
+  const app = option("--app", join(APP_DIR, "build/Windlet.app"));
+  if (!existsSync(join(app, "Contents/MacOS/Windlet"))) throw new Error(`no app at ${app}; run app/build.sh first`);
   const only = option("--only", "").split(",").filter(Boolean);
   const langs = option("--lang", LANGUAGES.join(",")).split(",");
   const feed = JSON.parse(readFileSync(join(FEED_DIR, "whats-new.json"), "utf8"));

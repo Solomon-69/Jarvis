@@ -75,7 +75,7 @@ test("HTTP 413: the request is sent again with older screenshots dropped, then n
   const brain = new ScriptBrain([
     { calls: [tc("o1", "observe", { app: SET, screenshot: true })] },
     { calls: [tc("o2", "observe", { app: SET, screenshot: true })] },
-    (req) => { sizes.push(images(req)); if (images(req) > 0) throw new Error('open-skydive-cloud: HTTP 413 {"error":"payload_too_large"}'); return { text: "Seen." }; },
+    (req) => { sizes.push(images(req)); if (images(req) > 0) throw new Error('windlet-cloud: HTTP 413 {"error":"payload_too_large"}'); return { text: "Seen." }; },
   ]);
   const res = await runOf(brain, { instruction: "what does it show?" }).start();
   assert.deepEqual(sizes, [2, 1, 0], "two screenshots, then the newest, then none");

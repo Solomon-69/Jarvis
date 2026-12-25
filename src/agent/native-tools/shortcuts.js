@@ -71,7 +71,7 @@ export function buildShortcutPlist(actions) {
 const ADD_BUTTON_RE = /\b(Add Shortcut|Replace)\b|添加快捷指令|加入捷徑|替换|取代/i;
 
 // Press the "Add Shortcut" confirmation button in Shortcuts without stealing focus.
-// Prefers Open Skydive's native AX executor (fast, handles SwiftUI labels), with System Events fallback.
+// Prefers Windlet's native AX executor (fast, handles SwiftUI labels), with System Events fallback.
 async function pressAddButton(run, { x, timeoutMs = 15000 } = {}) {
   const labels = ["Add Shortcut", "添加快捷指令", "加入捷徑", "Replace", "替换", "取代"];
   const seScript = `tell application "System Events"

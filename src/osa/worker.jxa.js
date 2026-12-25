@@ -1,5 +1,5 @@
 // The resident osascript worker (src/osa/pool.js): one `osascript -l JavaScript` process that
-// runs many scripts, so Open Skydive no longer starts a new osascript, and a new WindowServer
+// runs many scripts, so Windlet no longer starts a new osascript, and a new WindowServer
 // client, per call. Requests arrive on stdin and replies leave on stdout, one JSON object per
 // line: {id, lang: "js"|"as", src, argv} -> {id, ok, out} | {id, ok: false, err}.
 // A JXA script keeps the shape it has under `osascript -e`: optional top-level code and a

@@ -1,10 +1,10 @@
 // swift-tools-version: 5.10
-// Open Skydive native macOS helper: AX tree, ScreenCaptureKit single-window capture,
+// Windlet native macOS helper: AX tree, ScreenCaptureKit single-window capture,
 // AX actions, background keyboard/text input, and Unix socket server.
 import PackageDescription
 
 let package = Package(
-    name: "OpenSkydiveHelper",
+    name: "WindletHelper",
     platforms: [.macOS(.v14)],
     targets: [
         .target(

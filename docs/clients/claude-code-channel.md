@@ -11,14 +11,14 @@ MCP agent instead (`src/agent/reach.js`).
 ## Start the deciding session
 
 ```sh
-open-skydive claude                      # uses agent.claudeModel from config.json if set
-open-skydive claude -- --model sonnet    # extra claude flags after -- (sonnet is much faster than opus)
+windlet claude                      # uses agent.claudeModel from config.json if set
+windlet claude -- --model sonnet    # extra claude flags after -- (sonnet is much faster than opus)
 ```
 
-This starts an interactive Claude Code session in `~/.local/state/open-skydive/claude`. The session
-loads only the Open Skydive channel bridge (`open-skydive channel`, a stdio MCP server) and
-pre-allows its tools: `observe`, `act`, `open_app`, `open_settings` (Open Skydive's own Settings window), `resize_bar` (scales the command bar), `place_bar` (moves, locks or resets its place) and `reply`. Claude Code asks you once per start
-to confirm the development channel (`--dangerously-load-development-channels server:open-skydive`):
+This starts an interactive Claude Code session in `~/.local/state/windlet/claude`. The session
+loads only the Windlet channel bridge (`windlet channel`, a stdio MCP server) and
+pre-allows its tools: `observe`, `act`, `open_app`, `open_settings` (Windlet's own Settings window), `resize_bar` (scales the command bar), `place_bar` (moves, locks or resets its place) and `reply`. Claude Code asks you once per start
+to confirm the development channel (`--dangerously-load-development-channels server:windlet`):
 choose "I am using this for local development". Keep the session open; the bridge attaches to
 `GET /channel/attach` and `/health` then reports `models.agent.kind: "mcp"`.
 
@@ -43,11 +43,11 @@ with quota left; `script-guard` refuses a Claude tab on a hand-picked account. A
 development-channel prompt in that tab:
 
 ```sh
-limit-resume launch --cwd /Volumes/MarsWork/Workspaces/Open Skydive --title "OSD·决策" \
-  --claude-args "$(open-skydive claude --args)" --prompt "You are the Open Skydive command-bar decider. ..."
+limit-resume launch --cwd /Volumes/MarsWork/Workspaces/Windlet --title "OSD·决策" \
+  --claude-args "$(windlet claude --args)" --prompt "You are the Windlet command-bar decider. ..."
 ```
 
-`open-skydive claude --args` writes the bridge config and prints the flags only. Orca opens tabs only
+`windlet claude --args` writes the bridge config and prints the flags only. Orca opens tabs only
 in a workspace it manages, so `--cwd` is the repository; the lean flags keep its instructions out.
 Leave out `--no-advisor`: the advisor is already off, and its `--settings` would replace the lean one.
 
@@ -149,7 +149,7 @@ run refuses `draw` when the user's words do not ask for a picture.
 To switch the Claude Code model itself: set `agent.claudeModel` (for example `"sonnet"`) and
 `agent.claudeEffort` in `config.json`, from the command bar's `Agent` menu (the Claude Code chip rows),
 by typing "切到 sonnet" or "claude 思考强度 high" into the bar, or in **Settings → Model → Agent**, for new
-`open-skydive claude` / `open-skydive claude --args` launches (a running session keeps what it started with), or run `/model sonnet` inside a running Claude Code session. If multiple channel sessions
+`windlet claude` / `windlet claude --args` launches (a running session keeps what it started with), or run `/model sonnet` inside a running Claude Code session. If multiple channel sessions
 are attached (for example one on Sonnet and one on Opus), pick between them from the HUD's `Agent`
 capsule or `POST /agent/decider` with `bridge_id`.
 

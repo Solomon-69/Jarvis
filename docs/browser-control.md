@@ -1,6 +1,6 @@
 # Browser control
 
-Issue #65. Since v0.1.37 Open Skydive controls web browsers by default; each browser has its own switch in
+Issue #65. Since v0.1.37 Windlet controls web browsers by default; each browser has its own switch in
 Settings › Browsers (macOS and Windows). Password managers, terminals, consent and remote-control apps are never
 controlled (`HIGH_RISK` in `src/executor/approvals.js`).
 
@@ -19,13 +19,13 @@ controlled (`HIGH_RISK` in `src/executor/approvals.js`).
 - A run refused in a browser that is off ends with why, in the user's language; the final event carries
   `browser_off: {id, name}` and the command bar offers the switch (macOS: a confirmation, then on; Windows: it opens
   Settings › Browsers).
-- The first time Open Skydive sends input to a browser, that run's answer ends with one sentence saying browser
+- The first time Windlet sends input to a browser, that run's answer ends with one sentence saying browser
   control can be turned off in Settings › Browsers (once per browser and machine; state dir `browser-notice.json`).
 
 ## The direct web route
 
 When a Chromium browser (Chrome, Edge, Brave, Arc, Vivaldi, Chromium, Opera) that is on has its DevTools port
-open, Open Skydive works on the page over the Chrome DevTools Protocol instead of screen coordinates
+open, Windlet works on the page over the Chrome DevTools Protocol instead of screen coordinates
 (`src/web-core/web-cdp.js`, `src/executor/web-route.js`):
 
 | Step | Over CDP | Without a port (and in Safari, Firefox) |
@@ -40,7 +40,7 @@ open, Open Skydive works on the page over the Chrome DevTools Protocol instead o
   `chrome://inspect/#remote-debugging`, or `--remote-debugging-port` with a separate `--user-data-dir`).
 - Loopback only (`src/web-core/cdp-ws.js`). Both the HTTP target list and the browser-level socket with
   `Target.attachToTarget {flatten: true}` are supported.
-- Leases: element actions go to the page Open Skydive opened itself before any other tab, so the user's own tabs are
+- Leases: element actions go to the page Windlet opened itself before any other tab, so the user's own tabs are
   left alone. A lease ends when its tab closes or a new page is opened; the tab stays for the user to see.
 - Any CDP failure falls back to the native route; the guard has already checked the browser's switch.
 

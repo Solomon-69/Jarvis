@@ -40,7 +40,7 @@ struct SkillsClient {
             answer = try? await URLSession.shared.data(from: url)
         }
         guard let (data, resp) = answer else {
-            throw Failure(errorDescription: String(ui: "Open Skydive is still starting up. Please try again in a moment."))
+            throw Failure(errorDescription: String(ui: "Windlet is still starting up. Please try again in a moment."))
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

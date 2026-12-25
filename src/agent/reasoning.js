@@ -9,7 +9,7 @@
 // With no level picked a provider keeps what it had: agent.speed's level for a template provider,
 // the server's own default for the others. The level goes into the planner's request only
 // (agentExtraBody), never into the provider's extraBody, which vision grounding sends too.
-// Claude Code decider: agent.claudeModel and agent.claudeEffort, read when `open-skydive claude`
+// Claude Code decider: agent.claudeModel and agent.claudeEffort, read when `windlet claude`
 // starts the session (launch.js); a running session keeps the model and effort it started with.
 
 import { isOpenAIReasoningModel } from "../relay/openai-compat.js";

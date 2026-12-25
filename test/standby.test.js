@@ -40,7 +40,7 @@ test("a standby reply ends the task, then returns the user's next words instead 
   const res = await waiting;
   assert.equal(sent.length, 1, "no channel push while the agent stands by");
   assert.match(res.content[0].text, /^Shown to the user\./);
-  assert.match(res.content[0].text, new RegExp(`<channel source="open-skydive" run_id="${next.id}" kind="task"[^>]*>[\\s\\S]*5 s more`));
+  assert.match(res.content[0].text, new RegExp(`<channel source="windlet" run_id="${next.id}" kind="task"[^>]*>[\\s\\S]*5 s more`));
   const act = await runs.channel.call("act", { app: "CapCut", steps: [] });
   assert.equal(act.isError, undefined);
   await runs.channel.call("reply", { run_id: next.id, text: "Moved 5 s more." });

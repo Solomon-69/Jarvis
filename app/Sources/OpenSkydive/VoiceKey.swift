@@ -2,8 +2,8 @@
 // bar and starts voice input, a second tap ends the take and sends it; held down, it talks until
 // released. Keys are read from a listen-only HID event tap, which sees Fn/🌐 before macOS acts on
 // it; without the tap (no grant) an NSEvent global monitor stands in. Both use the Accessibility
-// grant Open Skydive already has. Decisions go to the unified log (`log stream --predicate
-// 'subsystem == "com.solomon.openskydive"'`).
+// grant Windlet already has. Decisions go to the unified log (`log stream --predicate
+// 'subsystem == "com.solomon.windlet"'`).
 import AppKit
 import Carbon.HIToolbox
 import os
@@ -75,7 +75,7 @@ final class VoiceKeyMonitor {
     static let holdAfter: TimeInterval = 0.4
     /// The 🌐 key's own key-down/up (kVK 0xB3) that some keyboards send beside the Fn flag change.
     static let globeKeyCode: Int64 = 179
-    static let log = Logger(subsystem: "com.solomon.openskydive", category: "voicekey")
+    static let log = Logger(subsystem: "com.solomon.windlet", category: "voicekey")
     private static let others: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift, .maskSecondaryFn]
 
     private var key = VoiceKey.off

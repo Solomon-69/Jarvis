@@ -1,5 +1,5 @@
-// Configuration: a JSON file (OPENSKYDIVE_CONFIG, default ~/.config/open-skydive/config.json on macOS,
-// %APPDATA%\Open Skydive\config.json on Windows; src/platform/) plus environment overrides for the
+// Configuration: a JSON file (OPENSKYDIVE_CONFIG, default ~/.config/windlet/config.json on macOS,
+// %APPDATA%\Windlet\config.json on Windows; src/platform/) plus environment overrides for the
 // active vision provider. Any OpenAI-compatible endpoint works: a local server, an open-model
 // gateway, or a hosted API.
 import { readFileSync, existsSync } from "node:fs";
@@ -103,7 +103,7 @@ export function loadConfig(env = process.env) {
   }
   const mcpOutputMode = mcpOutputModeConfig(env, fromFile, warnings);
   const configWarning = warnings.length ? warnings.join("; ") : null;
-  if (configWarning) console.error(`open-skydive config: ${configWarning}`);
+  if (configWarning) console.error(`windlet config: ${configWarning}`);
   const agentCfg = { ...(fromFile.agent ?? {}), ...(env.OPENSKYDIVE_AGENT_PROVIDER && { provider: env.OPENSKYDIVE_AGENT_PROVIDER }) };
   return {
     file,
@@ -116,7 +116,7 @@ export function loadConfig(env = process.env) {
     point: pointConfig(env, fromFile), // point shots: where they are kept and forwarded (src/point/)
     ...(configError && { configError }),
     ...(configWarning && { configWarning }),
-    // backend: native (default, Open Skydive's own helper app; founder 2026-12-16) or chatgpt (the
+    // backend: native (default, Windlet's own helper app; founder 2026-12-16) or chatgpt (the
     // ChatGPT desktop app's computer-use runtime, at `app`); see src/executor/native/backend.js.
     executor: executorConfig(env, fromFile),
     pollMs: Number(env.OPENSKYDIVE_POLL_MS || fromFile.pollMs || 250),
@@ -143,7 +143,7 @@ export function executorConfig(env, fromFile = {}) {
     // A typo in the file must not stop the service from starting (the app would never connect); an
     // explicit OPENSKYDIVE_EXECUTOR is a developer's choice and still fails loudly.
     if (env.OPENSKYDIVE_EXECUTOR) throw new Error(`executor backend must be chatgpt or native, not "${cfg.backend}"`);
-    console.error(`open-skydive config: executor backend "${cfg.backend}" is unknown; using "native"`);
+    console.error(`windlet config: executor backend "${cfg.backend}" is unknown; using "native"`);
     cfg.backend = "native";
   }
   return cfg;

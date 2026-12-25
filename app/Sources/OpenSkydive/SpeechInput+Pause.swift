@@ -34,7 +34,7 @@ struct SoundGate {
 
 extension SpeechInput {
     /// Voice-mode timing (lengths and seconds only, never the words): `log stream --predicate 'category == "voice"'`.
-    static let log = Logger(subsystem: "com.solomon.openskydive", category: "voice")
+    static let log = Logger(subsystem: "com.solomon.windlet", category: "voice")
 
     static func logUtterance(_ text: String, held: Int, since lastWord: Date) {
         note(String(format: "utterance %d chars, %d held, speech ended %.2f s ago", text.count, held, Date().timeIntervalSince(lastWord)))

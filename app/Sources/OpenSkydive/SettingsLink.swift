@@ -1,4 +1,4 @@
-// open-skydive://set: the agents' change_settings tool (src/agent/appsettings.js) changes the app's own
+// windlet://set: the agents' change_settings tool (src/agent/appsettings.js) changes the app's own
 // settings in place, the same values the Settings window holds:
 //   language=system|en|zh-Hans|zh-Hant   interface language (system follows macOS)
 //   showInDock|listenOnOpen|voiceRewrite=true|false
@@ -228,5 +228,5 @@ enum SettingsLink {
         return map[name.lowercased()].map(UInt32.init)
     }
 
-    private static func reject(_ url: URL) { NSLog("Open Skydive: unusable link \(url)") }
+    private static func reject(_ url: URL) { NSLog("Windlet: unusable link \(url)") }
 }

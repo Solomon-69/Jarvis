@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Open Skydive</string>
+  <key>CFBundleName</key><string>Windlet</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
-  <key>CFBundleDisplayName</key><string>Open Skydive</string>
-  <key>CFBundleIdentifier</key><string>com.solomon.openskydive</string>
-  <key>CFBundleExecutable</key><string>Open Skydive</string>
+  <key>CFBundleDisplayName</key><string>Windlet</string>
+  <key>CFBundleIdentifier</key><string>com.solomon.windlet</string>
+  <key>CFBundleExecutable</key><string>Windlet</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>CFBundleVersion</key><string>__BUILD__</string>
@@ -17,14 +17,14 @@
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
-      <key>CFBundleURLName</key><string>com.solomon.openskydive</string>
-      <key>CFBundleURLSchemes</key><array><string>open-skydive</string></array>
+      <key>CFBundleURLName</key><string>com.solomon.windlet</string>
+      <key>CFBundleURLSchemes</key><array><string>windlet</string></array>
     </dict>
   </array>
   <key>NSHumanReadableCopyright</key><string>MIT License. Not affiliated with OpenAI.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Open Skydive listens only while you speak a task to it.</string>
+  <string>Windlet listens only while you speak a task to it.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Open Skydive turns your spoken task into text, on this Mac when macOS supports it.</string>
+  <string>Windlet turns your spoken task into text, on this Mac when macOS supports it.</string>
 </dict>
 </plist>

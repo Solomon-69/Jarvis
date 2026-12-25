@@ -54,10 +54,10 @@ describe("product_docs self-knowledge", () => {
   });
 
   it("answers \"isn't it free?\" with the free brains and no plan", () => {
-    for (const q of ["这个产品不是免费的吗？", "這個產品不是免費的嗎？", "Is Open Skydive free?", "怎么充值积分"]) {
+    for (const q of ["这个产品不是免费的吗？", "這個產品不是免費的嗎？", "Is Windlet free?", "怎么充值积分"]) {
       assert.ok(wantsProductDocs([{ role: "user", content: q }]), q);
       const [top] = searchProductDocs(q);
-      assert.equal(top?.heading, "Is Open Skydive free?", q);
+      assert.equal(top?.heading, "Is Windlet free?", q);
     }
     const body = searchProductDocs("不是免费的吗")[0].body;
     assert.match(body, /Everything is free/);

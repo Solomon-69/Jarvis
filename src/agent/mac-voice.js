@@ -33,7 +33,7 @@ const runSay = (args, text) => new Promise((ok, fail) => {
 
 /** Speaks `text` in the macOS voice `voice` ("" for the system's own) and resolves its samples. */
 export async function synthesize(text, { voice = "", pace = "normal" } = {}, say = runSay) {
-  const dir = await mkdtemp(join(tmpdir(), "open-skydive-voice-"));
+  const dir = await mkdtemp(join(tmpdir(), "windlet-voice-"));
   const file = join(dir, "line.wav");
   const args = [...(voice ? ["-v", voice] : []), "-r", String(WORDS_PER_MINUTE[pace] ?? WORDS_PER_MINUTE.normal),
     "-o", file, "--file-format=WAVE", `--data-format=LEI16@${RATE}`, "-f", "-"];

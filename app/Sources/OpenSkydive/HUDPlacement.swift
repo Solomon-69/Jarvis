@@ -21,7 +21,7 @@ enum HUDPlacement {
 
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 
-    /// Moves the bar (HUDController.place): the Settings button and open-skydive://set go through it.
+    /// Moves the bar (HUDController.place): the Settings button and windlet://set go through it.
     static var move: (BarMove) -> Void = { _ in }
 
     /// The frame for a bar of `size`: the stored corner when the bar there still overlaps a screen (clamped

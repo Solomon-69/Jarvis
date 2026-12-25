@@ -1,13 +1,13 @@
-// The Open Skydive mark, drawn in Core Graphics: an open parachute canopy in sky-blue glass, four gores with a
-// scalloped hem, and the white mouse pointer hanging under it as the jumper. While the command bar is open a white
-// disc with a dark check takes the pointer's place. Drawn for this project; colours are in BrandPalette.
+// The mark, drawn in Core Graphics: a sky-blue glass bloom with eight soft petals, opened into a ring by two diagonal
+// cuts, a faint light inside it and a rounded pointer in the middle. While the command bar is open a white disc with a
+// dark check takes the pointer's place. Drawn for this project; colours are in BrandPalette.
 import AppKit
 
 extension BrandMark {
     /// Mark radius in mark units; the mark is drawn in SVG coordinates (y down).
     static let R: CGFloat = 400
     /// Mark scale that fits the mark on the 824/1024 icon tile, before the 0.86 icon factor.
-    static let markScale: CGFloat = 0.92
+    static let markScale: CGFloat = 0.93
     static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
@@ -21,44 +21,62 @@ extension BrandMark {
 
     // MARK: Geometry
 
-    /// The hem's height, the crown and the points where the gores meet the hem.
-    private static let hemY: CGFloat = 0
-    private static let crownAt = CGPoint(x: 0, y: -352)
-    private static let hemX: [CGFloat] = [-372, -186, 0, 186, 372]
-    /// Where the lines meet, at the pointer's top.
-    private static let harness = CGPoint(x: 0, y: 176)
+    private static let petals: CGFloat = 8
+    /// How far the notch between two petals goes in, as a part of R.
+    private static let notch: CGFloat = 0.085
+    static let innerR: CGFloat = 256
+    static let cutWidth: CGFloat = 26
 
-    /// The seam from the crown to hem point `i`, as the control points of a curve that follows the dome.
-    private static func seam(_ i: Int) -> (CGPoint, CGPoint, CGPoint) {
-        let x = hemX[i]
-        return (CGPoint(x: x * 0.56, y: crownAt.y), CGPoint(x: x, y: -205), CGPoint(x: x, y: hemY))
+    static func polar(_ r: CGFloat, _ deg: CGFloat) -> CGPoint {
+        CGPoint(x: r * cos(deg * .pi / 180), y: r * sin(deg * .pi / 180))
     }
 
-    /// One gore: down its left seam, along its scalloped hem, up its right seam.
-    static func gore(_ i: Int) -> CGPath {
-        let p = CGMutablePath(), l = seam(i), r = seam(i + 1)
-        p.move(to: crownAt)
-        p.addCurve(to: l.2, control1: l.0, control2: l.1)
-        p.addQuadCurve(to: r.2, control: CGPoint(x: (l.2.x + r.2.x) / 2, y: hemY - 92))
-        p.addCurve(to: crownAt, control1: r.1, control2: r.0)
+    /// The petal edge; a notch sits on each end of both cuts (45° and 225°).
+    static let bloom = petalEdge(notch: notch)
+
+    static func petalEdge(notch: CGFloat) -> CGPath {
+        let p = CGMutablePath()
+        for i in 0..<720 {
+            let deg = CGFloat(i) / 2, c = cos((deg - 22.5) * petals / 2 * .pi / 180), soft: CGFloat = 0.012
+            let wave = (sqrt(c * c + soft) - sqrt(soft)) / (sqrt(1 + soft) - sqrt(soft)) // notches with a small round bottom
+            let at = polar(R * (1 - notch * (1 - wave)), deg)
+            i == 0 ? p.move(to: at) : p.addLine(to: at)
+        }
         p.closeSubpath()
         return p
     }
 
-    /// The pointer: a classic arrow with rounded corners, its tip at the harness.
+    static let hole = CGRect(x: -innerR, y: -innerR, width: 2 * innerR, height: 2 * innerR)
+
+    /// Both cuts as one band through the centre, on the pointer's diagonal.
+    static func cuts(width: CGFloat) -> CGPath {
+        let p = CGMutablePath(), b = polar(R + 60, 45), n = polar(width / 2, 135)
+        p.addLines(between: [CGPoint(x: -b.x + n.x, y: -b.y + n.y), CGPoint(x: b.x + n.x, y: b.y + n.y),
+                             CGPoint(x: b.x - n.x, y: b.y - n.y), CGPoint(x: -b.x - n.x, y: -b.y - n.y)])
+        p.closeSubpath()
+        return p
+    }
+
+    /// The two half rings, their corners at the cuts rounded. `notch`: shallower for the menu bar, where deep ones read as a gear.
+    static func ring(cut: CGFloat = cutWidth, notch: CGFloat = notch) -> CGPath {
+        let halves = petalEdge(notch: notch).subtracting(CGPath(ellipseIn: hole, transform: nil)).subtracting(cuts(width: cut)), corner: CGFloat = 44
+        let core = halves.subtracting(halves.copy(strokingWithWidth: corner, lineCap: .round, lineJoin: .round, miterLimit: 10))
+        return core.union(core.copy(strokingWithWidth: corner, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    }
+
+    /// The pointer: a soft arrowhead, its tip up and to the left on the cuts' diagonal.
     static let pointer: CGPath = {
         let p = CGMutablePath()
-        p.addLines(between: [(-62, 128), (-62, 330), (-14, 288), (20, 366), (62, 348), (28, 272), (92, 268)].map { CGPoint(x: $0.0, y: $0.1) })
+        p.addLines(between: [(-78, -78), (88, -22), (14, 14), (-22, 88)].map { CGPoint(x: $0.0, y: $0.1) })
         p.closeSubpath()
-        let round = p.copy(strokingWithWidth: 34, lineCap: .round, lineJoin: .round, miterLimit: 10)
-        return p.union(round)
+        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10))
     }()
 
-    static let disc = CGRect(x: -118, y: 128, width: 236, height: 236)
+    static let disc = CGRect(x: -140, y: -140, width: 280, height: 280)
 
-    static func check(width: CGFloat = 32) -> CGPath {
+    static func check(width: CGFloat = 37) -> CGPath {
         let p = CGMutablePath()
-        p.addLines(between: [CGPoint(x: -54, y: 246), CGPoint(x: -12, y: 290), CGPoint(x: 56, y: 208)])
+        p.addLines(between: [CGPoint(x: -64, y: 2), CGPoint(x: -16, y: 50), CGPoint(x: 66, y: -46)])
         return p.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10)
     }
 
@@ -74,56 +92,35 @@ extension BrandMark {
         ctx.fillPath()
     }
 
-    /// The canopy alone in one colour, for the menu-bar template; `gap` parts the gores.
-    static func fillCanopy(_ ctx: CGContext, gap: CGFloat) {
-        for i in 0..<4 { ctx.addPath(gore(i)); ctx.fillPath() }
-        ctx.setBlendMode(.clear)
-        ctx.setLineWidth(gap)
-        for i in 1...3 { strokeSeam(ctx, i) }
-        ctx.setBlendMode(.normal)
-    }
-
-    private static func strokeSeam(_ ctx: CGContext, _ i: Int) {
-        let s = seam(i)
-        ctx.move(to: crownAt)
-        ctx.addCurve(to: s.2, control1: s.0, control2: s.1)
-        ctx.strokePath()
-    }
-
-    /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the crown is
-    /// sky blue instead of white and the pointer is ink. `lines`: the thin lines, left out at small sizes.
-    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false, lines: Bool = true) {
-        if lines {
-            ctx.setStrokeColor(rgb(light ? BrandPalette.hem : BrandPalette.canopyLight, light ? 0.75 : 0.6))
-            ctx.setLineWidth(9)
-            ctx.setLineCap(.round)
-            let foot = isCheck ? CGPoint(x: 0, y: disc.minY + 6) : harness
-            for x in hemX { ctx.move(to: CGPoint(x: x * 0.985, y: hemY + 2)); ctx.addLine(to: CGPoint(x: x * 0.06, y: foot.y)); ctx.strokePath() }
+    /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the pointer is
+    /// ink. `glass`: the inner light and the rim, left out at small sizes.
+    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false, glass: Bool = true) {
+        if glass {
+            // The light inside: strongest at the ring, gone behind the pointer.
+            ctx.drawRadialGradient(gradient([(0, BrandPalette.sky, 0), (0.45, BrandPalette.sky, light ? 0.10 : 0.12), (1, BrandPalette.sky, light ? 0.42 : 0.5)]),
+                                   startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: innerR, options: [])
         }
-        for i in 0..<4 {
-            let outer = i == 0 || i == 3
-            ctx.saveGState()
-            ctx.addPath(gore(i))
-            ctx.clip()
-            let stops: [(CGFloat, UInt32, CGFloat)] = light
-                ? [(0, BrandPalette.canopyLight, 1), (0.4, BrandPalette.canopy, 1), (1, outer ? BrandPalette.hemDeep : BrandPalette.hem, 1)]
-                : [(0, BrandPalette.crown, 1), (outer ? 0.3 : 0.42, outer ? BrandPalette.canopyLight : 0xe9f8ff, 1),
-                   (outer ? 0.62 : 0.74, BrandPalette.canopy, 1), (1, outer ? BrandPalette.hemDeep : BrandPalette.hem, 1)]
-            // From a light spot left of the crown, so each gore shades like a lit dome.
-            ctx.drawRadialGradient(gradient(stops), startCenter: CGPoint(x: -70, y: -330), startRadius: 0,
-                                   endCenter: CGPoint(x: 0, y: -330), endRadius: outer ? 500 : 372, options: [.drawsAfterEndLocation])
-            // A bright rim just inside the hem and the crown, the glass edge.
-            ctx.addPath(gore(i))
-            ctx.setStrokeColor(rgb(0xffffff, light ? 0.35 : 0.28))
-            ctx.setLineWidth(14)
+        let shape = ring()
+        ctx.saveGState()
+        ctx.addPath(shape)
+        ctx.clip()
+        // Pale above, deep below, like one lit piece of glass…
+        ctx.drawLinearGradient(gradient([(0, light ? 0xb4e6ff : BrandPalette.white, 1), (0.22, BrandPalette.pale, 1), (0.48, BrandPalette.sky, 1),
+                                         (0.74, BrandPalette.azure, 1), (1, BrandPalette.deep, 1)]),
+                               start: CGPoint(x: 110, y: -R), end: CGPoint(x: -40, y: R), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        // …with a clear blue band at each cut, so the halves read as two pieces that meet.
+        for (deg, colour, strength) in [(CGFloat(45), BrandPalette.deep, CGFloat(0.6)), (225, BrandPalette.sky, 0.8)] {
+            let c = polar(330, deg)
+            ctx.drawRadialGradient(gradient([(0, colour, strength), (1, colour, 0)]), startCenter: c, startRadius: 0,
+                                   endCenter: c, endRadius: 240, options: [])
+        }
+        if glass {
+            ctx.addPath(shape)
+            ctx.setStrokeColor(rgb(0xffffff, light ? 0.4 : 0.5))
+            ctx.setLineWidth(13)
             ctx.strokePath()
-            ctx.restoreGState()
         }
-        // The seams part the gores, showing the tile through them.
-        ctx.setBlendMode(.clear)
-        ctx.setLineWidth(15)
-        for i in 1...3 { strokeSeam(ctx, i) }
-        ctx.setBlendMode(.normal)
+        ctx.restoreGState()
         drawCentre(ctx, check: isCheck, color: light ? BrandPalette.ink : 0xffffff, on: light ? 0xffffff : BrandPalette.ink)
     }
 }

@@ -19,7 +19,7 @@ import { NativeClient } from "../src/executor/native/client.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const i = process.argv.indexOf("--port");
 const port = Number(i > 0 ? process.argv[i + 1] : 18795);
-const pipe = `\\\\.\\pipe\\open-skydive-native-e2e-${process.pid}`;
+const pipe = `\\\\.\\pipe\\windlet-native-e2e-${process.pid}`;
 const app = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
 const results = [];
 const note = (status, label, detail = "") => { results.push(status); console.log(`${status} ${label}${detail ? `: ${detail}` : ""}`); };
@@ -34,7 +34,7 @@ const pidsOf = (image) => {
   try { return execFileSync("tasklist", ["/fi", `imagename eq ${image}`, "/fo", "csv", "/nh"], { windowsHide: true }).toString().split(/\r?\n/).map((l) => Number(l.split('","')[1])).filter(Boolean); } catch { return []; }
 };
 const calcPids = () => pidsOf("CalculatorApp.exe");
-const helperPids = () => pidsOf("open-skydive-native.exe");
+const helperPids = () => pidsOf("windlet-native.exe");
 
 if (process.platform !== "win32") { console.log("e2e-win: Windows only"); process.exit(0); }
 await enterLiveQueue("test/e2e-win.js");
@@ -68,7 +68,7 @@ try {
   note(health ? "PASS" : "FAIL", "/health answers", health ? `version ${health.version}, ax_trusted ${health.ax_trusted}` : "no answer in 15 s");
   if (!health) throw new Error("service did not start");
 
-  const client = new Client({ name: "open-skydive-e2e-win", version: "0" }, { capabilities: {} });
+  const client = new Client({ name: "windlet-e2e-win", version: "0" }, { capabilities: {} });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
   const before = desk();
   const tools = (await client.listTools()).tools.map((t) => t.name);

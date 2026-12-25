@@ -1,5 +1,5 @@
 // The app that hosts this service, and what keeps the service from driving apps (#224). On macOS
-// Open Skydive.app starts the service as its child, so the service runs under the app's
+// Windlet.app starts the service as its child, so the service runs under the app's
 // Accessibility and Screen Recording grants. When the app dies without stopping it (a crash, a
 // force quit, an installer's kill), the service is reparented to launchd, keeps answering and has
 // lost those grants. hostWatch notices that; /health lists it in `degraded`, and the app replaces
@@ -8,11 +8,11 @@
 import { execFileSync } from "node:child_process";
 import { platform } from "./platform/index.js";
 
-const APP_EXE = /^(.*\.app)\/Contents\/MacOS\/Open Skydive$/;
+const APP_EXE = /^(.*\.app)\/Contents\/MacOS\/Windlet$/;
 const psComm = (pid) => execFileSync("ps", ["-o", "comm=", "-p", String(pid)]).toString().trim();
 const isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
 
-// state(): {pid, app, gone} while an Open Skydive app started this service, else null. The parent is
+// state(): {pid, app, gone} while a Windlet app started this service, else null. The parent is
 // read on the first call; call it at startup, while the parent still lives.
 export function hostWatch({ os = platform.name, ppid = () => process.ppid, comm = psComm, alive = isAlive } = {}) {
   const pid = ppid();
@@ -44,5 +44,5 @@ export function degradedReasons({ host, ax, helper }) {
 
 // The cause a failed helper launch adds when the host app is gone, or null.
 export function hostHint(host) {
-  return host?.gone ? `the Open Skydive app that started this service (pid ${host.pid}) has quit; reopen Open Skydive so it hosts the service again` : null;
+  return host?.gone ? `the Windlet app that started this service (pid ${host.pid}) has quit; reopen Windlet so it hosts the service again` : null;
 }

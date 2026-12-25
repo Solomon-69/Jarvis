@@ -1,4 +1,4 @@
-// `open-skydive traces` (docs/run-traces.md): list the newest runs from the index, print one run's
+// `windlet traces` (docs/run-traces.md): list the newest runs from the index, print one run's
 // trace, or print the folder. Reads files only; the service need not run.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

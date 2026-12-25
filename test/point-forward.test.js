@@ -93,7 +93,7 @@ test("terminal: a title names one live terminal; the forward is one line and Ent
   assert.equal(matchTerminal("o", listing), null);
   const line = terminalLine(batch, null, "测试");
   assert.doesNotMatch(line, /\n/);
-  assert.match(line, /^测试 看看这个 效果 \[Open Skydive point shots: 2 marked image\(s\), newest \/p\/b1\/02-marked\.png ; notes \/p\/b1\/notes\.md\]$/);
+  assert.match(line, /^测试 看看这个 效果 \[Windlet point shots: 2 marked image\(s\), newest \/p\/b1\/02-marked\.png ; notes \/p\/b1\/notes\.md\]$/);
   const calls = [];
   const run = (cli, args, opts, cb) => { calls.push(args); cb(null, args[1] === "list" ? listing : '{"ok":true}', ""); };
   const r = await sendToTerminal(batch, { terminal: "build", cli: "orca", run });

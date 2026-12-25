@@ -1,4 +1,4 @@
-// `open-skydive token`: create, list, update app grants and revoke per-client MCP tokens
+// `windlet token`: create, list, update app grants and revoke per-client MCP tokens
 // (docs/client-tokens.md). Secrets are shown once on creation and stored hashed in tokens.json.
 import { createToken, listTokens, grantApps, revokeApps, revokeToken, defaultTokensPath } from "./tokens.js";
 import { platform } from "./platform/index.js";
@@ -22,7 +22,7 @@ function parseFlags(args) {
   return { pos, apps, json };
 }
 
-const USAGE = (os) => `usage: open-skydive token create <name> [--app ${os.appIdUsage}]... [--json] | list [--json] | grant <id|name> --app ${os.appIdUsage}... | revoke-app <id|name> --app ${os.appIdUsage}... | revoke <id|name>`;
+const USAGE = (os) => `usage: windlet token create <name> [--app ${os.appIdUsage}]... [--json] | list [--json] | grant <id|name> --app ${os.appIdUsage}... | revoke-app <id|name> --app ${os.appIdUsage}... | revoke <id|name>`;
 
 export function tokenCommand(argv, { path = defaultTokensPath(), log = console.log, err = console.error, os = platform } = {}) {
   try {
@@ -68,7 +68,7 @@ export function tokenCommand(argv, { path = defaultTokensPath(), log = console.l
     }
     throw new Error(USAGE(os));
   } catch (e) {
-    err(`open-skydive token: ${e.message}`);
+    err(`windlet token: ${e.message}`);
     return 2;
   }
 }

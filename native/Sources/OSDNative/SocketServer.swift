@@ -6,7 +6,7 @@ final class SocketServer {
     private let path: String
     private let handler: ([String: Any]) async -> [String: Any]
     private var listenFD: Int32 = -1
-    private let acceptQueue = DispatchQueue(label: "com.solomon.openskydive.native.accept")
+    private let acceptQueue = DispatchQueue(label: "com.solomon.windlet.native.accept")
 
     init(path: String, handler: @escaping ([String: Any]) async -> [String: Any]) {
         self.path = path

@@ -1,6 +1,6 @@
 // Recovery from a service that stopped (issue #157): Restart service works whenever the app hosts the service or
 // nobody serves the port, not only while a child still runs, and the status row says why the last child stopped,
-// from the "open-skydive: fatal:" line the service writes to stderr (service.log) before it exits (src/crash-log.js).
+// from the "windlet: fatal:" line the service writes to stderr (service.log) before it exits (src/crash-log.js).
 import Foundation
 
 extension ServiceSupervisor {
@@ -18,9 +18,9 @@ extension ServiceSupervisor {
         return "\(exited) · \(why)"
     }
 
-    /// The last "open-skydive: fatal:" line the child that just exited wrote to service.log (after offset `since`).
-    static func lastFatal(since: UInt64, prefix: String = "open-skydive: fatal:", tail: UInt64 = 16_384) -> String? {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Open Skydive/service.log")
+    /// The last "windlet: fatal:" line the child that just exited wrote to service.log (after offset `since`).
+    static func lastFatal(since: UInt64, prefix: String = "windlet: fatal:", tail: UInt64 = 16_384) -> String? {
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Windlet/service.log")
         guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? h.close() }
         let size = (try? h.seekToEnd()) ?? 0

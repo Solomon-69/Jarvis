@@ -20,7 +20,7 @@ struct GeekPage: View {
                         GeekStep(number: 2, title: String(ui: "Download the model"),
                                  detail: String(ui: "Open Model settings and press Set up on a card: it shows each step."))
                         GeekStep(number: 3, title: String(ui: "Press Use"),
-                                 detail: String(ui: "Open Skydive switches to it at once. You can change it there any time."))
+                                 detail: String(ui: "Windlet switches to it at once. You can change it there any time."))
                         HStack(spacing: 10) {
                             ActionPill(title: String(ui: "Open Model settings"), action: openModelSettings)
                             ActionPill(title: String(ui: "Get LM Studio"), accent: false) { NSWorkspace.shared.open(Self.lmStudio) }

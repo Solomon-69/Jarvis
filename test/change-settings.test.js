@@ -1,4 +1,4 @@
-// change_settings: the deciders' way to change Open Skydive's own settings in place (open-skydive://set).
+// change_settings: the deciders' way to change Windlet's own settings in place (windlet://set).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { settingsChange, settingsLink, settingsNote, changeSettings, wantsAppSettings, appSettingsProperties } from "../src/agent/appsettings.js";
@@ -12,7 +12,7 @@ const user = (content) => [{ role: "user", content }];
 const names = (tools) => tools.map((t) => t.function.name);
 
 test("the built-in planner gets change_settings once the user named settings or one of them", () => {
-  for (const said of ["我们 Open Skydive 的语言换成中文", "界面改成英文", "語言跟隨系統", "hide the Dock icon", "change the language to English"]) {
+  for (const said of ["我们 Windlet 的语言换成中文", "界面改成英文", "語言跟隨系統", "hide the Dock icon", "change the language to English"]) {
     assert.ok(names(toolsFor(user(said))).includes("change_settings"), said);
   }
   for (const said of ["compute 12 + 30", "打开剪映", "把这个输入框变小一点"]) assert.ok(!names(toolsFor(user(said))).includes("change_settings"), said);
@@ -23,12 +23,12 @@ test("change_settings needs no app and passes its arguments on", () => {
   assert.deepEqual(toPlan("change_settings", { language: "zh-Hans" }), { appSettings: { language: "zh-Hans" } });
 });
 
-test("arguments become one open-skydive://set link; bad ones go back to the model", () => {
+test("arguments become one windlet://set link; bad ones go back to the model", () => {
   const c = settingsChange({ language: "zh-Hans", show_in_dock: false, speech_language: "en_US" }, "darwin");
-  assert.equal(settingsLink(c), "open-skydive://set?language=zh-Hans&showInDock=false&speechLanguage=en-US");
+  assert.equal(settingsLink(c), "windlet://set?language=zh-Hans&showInDock=false&speechLanguage=en-US");
   assert.match(settingsNote(c, "darwin"), /^ok: .*简体中文.*shows the new language now/);
-  assert.equal(settingsLink(settingsChange({ speech_language: "auto" })), "open-skydive://set?speechLanguage=");
-  assert.equal(settingsLink(settingsChange({ speak_replies: true })), "open-skydive://set?speakReplies=true");
+  assert.equal(settingsLink(settingsChange({ speech_language: "auto" })), "windlet://set?speechLanguage=");
+  assert.equal(settingsLink(settingsChange({ speak_replies: true })), "windlet://set?speakReplies=true");
   assert.ok(wantsAppSettings(user("打开语音播报")));
   assert.ok(wantsAppSettings(user("read aloud replies")));
   assert.doesNotMatch(settingsNote(settingsChange({ listen_on_open: true })), /new language/);
@@ -47,15 +47,15 @@ test("changeSettings opens the link, and returns bad arguments without opening a
   const open = async (link) => { opened.push(link); };
   assert.match(await changeSettings({ language: "system" }, open), /^ok: .*the (macOS|Windows) language/);
   assert.match(await changeSettings({ language: "klingon" }, open), /^error: /);
-  assert.deepEqual(opened, ["open-skydive://set?language=system"]);
+  assert.deepEqual(opened, ["windlet://set?language=system"]);
 });
 
 test("every MCP decider is offered change_settings and told when to call it", () => {
   const t = CHANNEL_TOOLS.find((x) => x.name === "change_settings");
   assert.ok(t && /language/.test(t.description) && t.inputSchema.properties.language.enum.includes("zh-Hans"));
-  assert.ok(ALLOWED.includes("mcp__open-skydive__change_settings"));
+  assert.ok(ALLOWED.includes("mcp__windlet__change_settings"));
   assert.match(instructions("darwin"), /call change_settings/);
-  // The Windows app handles the same links (open-skydive://settings, scale and set).
+  // The Windows app handles the same links (windlet://settings, scale and set).
   assert.match(instructions("win32"), /call change_settings/);
   assert.match(instructions("win32"), /call open_settings/);
   assert.doesNotMatch(instructions("win32"), /Dock|macOS/);
@@ -63,7 +63,7 @@ test("every MCP decider is offered change_settings and told when to call it", ()
 
 test("message_seconds sets how long a finished result stays, 2 to 60 seconds (issue #41)", () => {
   const c = settingsChange({ message_seconds: 60 });
-  assert.equal(settingsLink(c), "open-skydive://set?messageSeconds=60");
+  assert.equal(settingsLink(c), "windlet://set?messageSeconds=60");
   assert.match(settingsNote(c), /results disappear after 60 s/);
   assert.match(settingsChange({ message_seconds: 61 }).error, /2 to 60/);
   assert.match(settingsChange({ message_seconds: 1.5 }).error, /whole number/);
@@ -73,7 +73,7 @@ test("message_seconds sets how long a finished result stays, 2 to 60 seconds (is
 });
 
 test("results_at_bar picks where results show", () => {
-  assert.equal(settingsLink(settingsChange({ results_at_bar: false })), "open-skydive://set?resultsAtBar=false");
+  assert.equal(settingsLink(settingsChange({ results_at_bar: false })), "windlet://set?resultsAtBar=false");
   assert.match(settingsChange({ results_at_bar: "no" }).error, /true or false/);
 });
 
@@ -84,19 +84,19 @@ test("click_marks and word_marks change the marking switches; 关闭/打开点�
   for (const said of ["圈一下这里", "标注一下这个按钮"]) assert.ok(!names(toolsFor(user(said))).includes("change_settings"), said);
   const c = settingsChange({ click_marks: false, word_marks: true });
   assert.deepEqual(c.query, { pointClickMarks: "false", pointShots: "true" });
-  assert.equal(settingsLink(c), "open-skydive://set?pointClickMarks=false&pointShots=true");
+  assert.equal(settingsLink(c), "windlet://set?pointClickMarks=false&pointShots=true");
   assert.match(settingsChange({ click_marks: "no" }).error, /click_marks must be true or false/);
   const opened = [];
-  assert.match(await changeSettings({ click_marks: false }, async (l) => opened.push(l)), /^ok: Open Skydive settings changed \(click_marks: off\)/);
-  assert.deepEqual(opened, ["open-skydive://set?pointClickMarks=false"]);
+  assert.match(await changeSettings({ click_marks: false }, async (l) => opened.push(l)), /^ok: Windlet settings changed \(click_marks: off\)/);
+  assert.deepEqual(opened, ["windlet://set?pointClickMarks=false"]);
   // The app cannot be reached: the change fails instead of being reported as done.
   await assert.rejects(changeSettings({ click_marks: false }, async () => { throw new Error("no app"); }), /no app/);
 });
 
 test("icon_click: voice, type and default become the link's iconClick; current reads the app's stored value", async () => {
-  assert.equal(settingsLink(settingsChange({ icon_click: "type" })), "open-skydive://set?iconClick=type");
-  assert.equal(settingsLink(settingsChange({ icon_click: "voice" })), "open-skydive://set?iconClick=voice");
-  assert.equal(settingsLink(settingsChange({ icon_click: "default" })), "open-skydive://set?iconClick=");
+  assert.equal(settingsLink(settingsChange({ icon_click: "type" })), "windlet://set?iconClick=type");
+  assert.equal(settingsLink(settingsChange({ icon_click: "voice" })), "windlet://set?iconClick=voice");
+  assert.equal(settingsLink(settingsChange({ icon_click: "default" })), "windlet://set?iconClick=");
   assert.match(settingsNote(settingsChange({ icon_click: "voice" })), /icon click: starts listening/);
   assert.match(settingsChange({ icon_click: "menu" }).error, /icon_click must be one of voice, type, default, current/);
   assert.deepEqual(appSettingsProperties("win32").icon_click.enum, ["voice", "type", "default", "current"]);

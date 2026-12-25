@@ -1,21 +1,21 @@
 #!/bin/zsh
-# Build "Open Skydive.app": compile the Swift app, embed the JS service, the Mac helper and a Node runtime, sign.
+# Build "Windlet.app": compile the Swift app, embed the JS service, the Mac helper and a Node runtime, sign.
 #
 #   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--worktree-service] [--install] [--open]
 #
-# Output: app/build/Open Skydive.app. The service is the committed HEAD of bin, src, skills and package.json plus the
+# Output: app/build/Windlet.app. The service is the committed HEAD of bin, src, skills and package.json plus the
 # installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
 # identity flag the first "Developer ID Application" identity is used, else ad-hoc.
 # The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
 # same MIT source as app/Shaders and Sources/VoiceGlowKit; colours are passed in, not compiled in. .tools/node, when
 # present, is the self-contained Node.js that ships in the app (Homebrew's needs its own libraries).
-# --install quits a running copy, replaces /Applications/Open Skydive.app with the build and, with --open, launches it
+# --install quits a running copy, replaces /Applications/Windlet.app with the build and, with --open, launches it
 # in the background.
 set -euo pipefail
 
 APP_DIR=${0:A:h}
 ROOT=${APP_DIR:h}
-NAME="Open Skydive"
+NAME="Windlet"
 OUT="$APP_DIR/build/$NAME.app"
 EMBED_NODE=1
 EMBED_NATIVE=1
@@ -104,16 +104,25 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 # Developer ID signatures carry a secure timestamp (notarization requires it); ad-hoc ones cannot.
 STAMP=--timestamp
+KEYCHAIN=()
+ASKED=$IDENTITY
+# `--identity local`: this Mac's own certificate, in a keychain file of its own that nothing else uses. Every build then has
+# the same designated requirement, so macOS keeps the permissions the user gave.
+if [[ "$IDENTITY" == local ]]; then
+  LOCAL_SIGN=~/.config/windlet-signing
+  security unlock-keychain -p "$(<$LOCAL_SIGN/pass)" "$LOCAL_SIGN/signing.keychain-db"
+  IDENTITY=$(<$LOCAL_SIGN/hash) KEYCHAIN=(--keychain "$LOCAL_SIGN/signing.keychain-db") STAMP=--timestamp=none
+fi
 [[ "$IDENTITY" == "-" ]] && STAMP=--timestamp=none
-SIGN=(codesign --force "$STAMP" --options runtime --sign "$IDENTITY")
+SIGN=(codesign --force "$STAMP" --options runtime "${KEYCHAIN[@]}" --sign "$IDENTITY")
 # The helper signs itself (its own entitlements) with the same identity, so its TCC grants match
 # the copy native/build.sh installs; it is nested before the outer app is signed.
 if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
-  "$ROOT/native/build.sh" --identity "$IDENTITY"
+  "$ROOT/native/build.sh" --identity "$ASKED"
   mkdir -p "$OUT/Contents/Helpers"
-  ditto "$ROOT/native/build/OpenSkydiveHelper.app" "$OUT/Contents/Helpers/OpenSkydiveHelper.app"
+  ditto "$ROOT/native/build/WindletHelper.app" "$OUT/Contents/Helpers/WindletHelper.app"
 elif (( EMBED_NATIVE )); then
-  print -u2 "note: native/build.sh not found; OpenSkydiveHelper.app is not bundled"
+  print -u2 "note: native/build.sh not found; WindletHelper.app is not bundled"
 fi
 if (( EMBED_NODE )); then
   "${SIGN[@]}" --entitlements "$APP_DIR/Support/node.entitlements" "$OUT/Contents/Resources/runtime/node"
@@ -125,7 +134,7 @@ print "built $OUT ($VERSION build $BUILD_NO, signed by ${IDENTITY})"
 # 6. Install into /Applications so Finder, Launchpad and the Dock find it.
 if (( INSTALL )); then
   DEST="/Applications/$NAME.app"
-  osascript -e 'if application id "com.solomon.openskydive" is running then quit app id "com.solomon.openskydive"' 2>/dev/null || true
+  osascript -e 'if application id "com.solomon.windlet" is running then quit app id "com.solomon.windlet"' 2>/dev/null || true
   for _ in {1..40}; do pgrep -f "^$DEST/Contents/MacOS/" >/dev/null || break; sleep 0.1; done
   pkill -f "^$DEST/Contents/" 2>/dev/null || true
   rm -rf "$DEST"

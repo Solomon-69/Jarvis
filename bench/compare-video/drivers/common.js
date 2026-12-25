@@ -33,10 +33,10 @@ export async function closeOsdBar() {
 }
 
 // The ChatGPT window's Skydive button, pressed by accessibility. It is a toggle whose label
-// ("Open Skydive" / "Hide Skydive") does not always match the launcher (measured 2026-12-17: it
-// read "Open Skydive" while the launcher was on screen), so the launcher window decides.
+// ("Windlet" / "Hide Skydive") does not always match the launcher (measured 2026-12-17: it
+// read "Windlet" while the launcher was on screen), so the launcher window decides.
 async function toggleSkydive() {
-  for (const name of ["Open Skydive", "Hide Skydive"]) {
+  for (const name of ["Windlet", "Hide Skydive"]) {
     const found = JSON.parse(await run("agent-desktop", ["find", "--name", name, "--app", "ChatGPT"], { timeout: 30000 }));
     const ref = found?.data?.matches?.[0]?.ref_id;
     if (!ref) continue;

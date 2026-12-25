@@ -19,7 +19,7 @@ test("the user's instruction followed by its acknowledgement keeps the instructi
 test("a take made only of its own lines is echo", () => {
   const spoken = ["好的，这就去办", "好的，所有标注都已关闭。"];
   assert.equal(stripEcho("好的，这就去办。好的，所有标注都已关闭。", spoken, [...said, "关闭所有标注，"]), "");
-  assert.equal(stripEcho("好的，这就去办。目前我没有工具可。", ["好的，这就去办", "目前我没有工具可以直接修改“点击标注”的系统设置，请您在 Open Skydive 的设置中手动关闭该功能"], said), "");
+  assert.equal(stripEcho("好的，这就去办。目前我没有工具可。", ["好的，这就去办", "目前我没有工具可以直接修改“点击标注”的系统设置，请您在 Windlet 的设置中手动关闭该功能"], said), "");
   assert.equal(preVerdict("好的，这就去办。好的，所有标注都已关闭。", { spoken, said })?.by, "echo");
 });
 

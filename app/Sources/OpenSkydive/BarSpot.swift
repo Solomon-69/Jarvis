@@ -1,5 +1,5 @@
 // Where a move of the command bar lands: the agents' place_bar tool (src/agent/barplace.js, through
-// open-skydive://set) and the "Reset to center" button in Settings. Geometry only, in AppKit coordinates (y up),
+// windlet://set) and the "Reset to center" button in Settings. Geometry only, in AppKit coordinates (y up),
 // so test/bar-spot.test.js checks it without a screen. The Windows app's copy is BarSpot.cs.
 import CoreGraphics
 
@@ -17,7 +17,7 @@ enum BarMove: Equatable {
 
     static func place(_ name: String) -> BarMove? { places.contains(name) ? .to(name) : nil }
 
-    /// "down:2" as open-skydive://set?barNudge= carries it; the steps are 1 to 10.
+    /// "down:2" as windlet://set?barNudge= carries it; the steps are 1 to 10.
     static func nudge(_ value: String) -> BarMove? {
         let part = value.split(separator: ":", omittingEmptySubsequences: false)
         guard let way = part.first, part.count <= 2, let n = part.count == 2 ? Int(part[1]) : 1, (1...10).contains(n) else { return nil }

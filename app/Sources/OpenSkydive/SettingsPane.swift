@@ -47,15 +47,15 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// One sentence under the page header.
     var summary: String {
         switch self {
-        case .general: return String(ui: "How Open Skydive appears on your Mac and how it behaves while it controls apps.")
+        case .general: return String(ui: "How Windlet appears on your Mac and how it behaves while it controls apps.")
         case .shortcuts: return String(ui: "The keys that open the command bar, start voice input and stop a running task.")
         case .voice: return String(ui: "Voice models to download and use, your vocabulary and how what you say is cleaned up.")
         case .skills: return String(ui: "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones.")
         case .model: return String(ui: "The models that see the screen and plan each step, how the agent decides, and what it remembers.")
-        case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Open Skydive, and see which ones have called it.")
+        case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Windlet, and see which ones have called it.")
         case .service: return String(ui: "The local service that does the work: its status, endpoint, version and log.")
-        case .permissions: return String(ui: "The macOS approvals Open Skydive needs to see and control apps for you.")
-        case .browsers: return String(ui: "Open Skydive can click and type in your browsers. Turn one off to keep Open Skydive out of it.")
+        case .permissions: return String(ui: "The macOS approvals Windlet needs to see and control apps for you.")
+        case .browsers: return String(ui: "Windlet can click and type in your browsers. Turn one off to keep Windlet out of it.")
         }
     }
 

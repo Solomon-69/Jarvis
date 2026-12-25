@@ -93,7 +93,7 @@ export class Runtime {
     this.cfg = cfg;
     setProviderSource(() => this.cfg.providers); // provider fallbacks resolve by name (src/relay/chain.js)
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
-    this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "open-skydive.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
+    this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "windlet.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
     this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
     this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
@@ -127,7 +127,7 @@ export class Runtime {
     const key = exclusive || this.desk === "all" || !this.executor.concurrent ? null : appKey;
     // The desk comes before the lanes: while another process holds the front, this process's
     // background requests keep running; the lanes then wait only for this process's own work.
-    const desk = this.desk === "all" || (this.desk === "front" && exclusive) ? await holdDesk(label ?? "open-skydive request", { dir: this.deskDir, signal }) : null;
+    const desk = this.desk === "all" || (this.desk === "front" && exclusive) ? await holdDesk(label ?? "windlet request", { dir: this.deskDir, signal }) : null;
     if (desk?.behind) this.log(`desk: ${label} waited ${desk.waitedMs} ms behind ${desk.behind}`);
     try {
       return await this.lanes.run(key, async ({ waitedMs }) => {
@@ -239,7 +239,7 @@ export class Runtime {
   // `clientHint` carries the HTTP client name recovered from mcp-session-id, header or User-Agent;
   // `owner` the MCP session, so two tabs of one client keep their own element indices apart.
   server(clientHint, owner, grant = null) {
-    const s = new Server({ name: "open-skydive", version: VERSION }, { capabilities: { tools: {} } });
+    const s = new Server({ name: "windlet", version: VERSION }, { capabilities: { tools: {} } });
     s.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
     s.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
       const client = s.getClientVersion()?.name ?? clientHint ?? "unknown";

@@ -12,7 +12,7 @@ import { platform } from "../platform/index.js";
 import { emptyUsage } from "./chat.js";
 
 const installed = darwinApps();
-const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|skydive|open skydive,|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
+const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|windlet|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
 const TRAIL = /(?:[\s,]+(?:please|for me|now|thanks|thank you|right now))+$/i;
 const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
 const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
@@ -64,7 +64,7 @@ function single(t, find, prev) {
   if (/^(?:turn (?:the )?(?:volume|sound) down|turn down (?:the )?(?:volume|sound)|(?:make it )?quieter|volume down)$/i.test(t)) return vol("down");
   if (/^(?:mute|mute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound off|turn off (?:the )?sound)$/i.test(t)) return vol("mute");
   if (/^(?:unmute|unmute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound on|turn on (?:the )?sound)$/i.test(t)) return vol("unmute");
-  if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|open skydive)$/i.test(m[1]) && paneId(m[1])) {
+  if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|windlet)$/i.test(m[1]) && paneId(m[1])) {
     return { rounds: [[call("mac_settings", { page: m[1].toLowerCase() })]], check: done(`System Settings shows ${m[1]}.`), app: "System Settings" };
   }
   // A switch in System Settings: "turn on play sound on startup in sound settings".
@@ -220,7 +220,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
   const run = new AgentRun({
     id: randomUUID(), instruction, brain: new InstantBrain(plan, { next, log: (s) => rt.log?.(s) }), rt, emit: (e) => runs.publish(e), thread: t, context,
-    agent: "Open Skydive", verify: false, shortcutOnly, missingPermissions,
+    agent: "Windlet", verify: false, shortcutOnly, missingPermissions,
   });
   Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
   run.closed = run.start(prev?.closed).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });

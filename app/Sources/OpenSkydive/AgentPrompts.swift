@@ -1,4 +1,4 @@
-// The words Settings > Connected Agents hands to an agent so it connects itself to Open Skydive: one intro,
+// The words Settings > Connected Agents hands to an agent so it connects itself to Windlet: one intro,
 // numbered steps (edit a config file, run a command, restart) and a check. The same pieces build the
 // "set it up by hand" steps. Every URL carries ?client=<id>, which the service logs as the client name
 // (src/http.js resolveHttpClient), so the card can tell when that agent has called.
@@ -11,7 +11,7 @@ enum AgentPrompts {
     }
 
     static func intro(_ name: String, _ url: String) -> String {
-        String(ui: "Connect Open Skydive to \(name) for me. Open Skydive is a computer-use MCP server running on this Mac at \(url) (Streamable HTTP, no credentials).")
+        String(ui: "Connect Windlet to \(name) for me. Windlet is a computer-use MCP server running on this Mac at \(url) (Streamable HTTP, no credentials).")
     }
 
     static func file(_ path: String, _ snippet: String) -> String {
@@ -25,7 +25,7 @@ enum AgentPrompts {
     }
 
     static var check: String {
-        String(ui: "Once the open-skydive tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the open-skydive tools for this, no shell commands.")
+        String(ui: "Once the windlet tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the windlet tools for this, no shell commands.")
     }
 
     /// The intro, then the steps numbered.
@@ -45,10 +45,10 @@ enum AgentPrompts {
     static func dsh(_ url: String) -> String {
         """
         - insert:
-            - id: mcp-open-skydive
+            - id: mcp-windlet
               name: '@deepseek-ai/dsh-mcp-client'
               config:
-                serverName: open-skydive
+                serverName: windlet
                 transport: streamable-http
                 url: \(url)
                 toolCallTimeoutMs: 120000
@@ -61,7 +61,7 @@ enum AgentPrompts {
         return """
         {
           "mcpServers": {
-            "open-skydive": {
+            "windlet": {
               "type": "http",
               "url": "\(url)"\(t)
             }
@@ -76,7 +76,7 @@ enum AgentPrompts {
           "$schema": "https://opencode.ai/config.json",
           "mcp": {
             "servers": {
-              "open-skydive": {
+              "windlet": {
                 "type": "remote",
                 "url": "\(url)",
                 "oauth": false,
@@ -91,7 +91,7 @@ enum AgentPrompts {
     static func hermes(_ url: String) -> String {
         """
         mcp_servers:
-          open-skydive:
+          windlet:
             url: "\(url)"
             timeout: 180
         """

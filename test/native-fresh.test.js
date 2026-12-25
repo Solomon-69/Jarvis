@@ -8,7 +8,7 @@ import { Engine } from "../src/engine.js";
 import { fakeHelper, socketPath } from "./native-fake.js";
 
 const client = (pid) => ({ call: async (op) => { assert.equal(op, "health"); return { pid }; } });
-const deps = (started, modified, killed) => ({ path: () => "/A.app/Contents/MacOS/OpenSkydiveHelper", started: () => started, modified: () => modified, kill: (p) => killed.push(p) });
+const deps = (started, modified, killed) => ({ path: () => "/A.app/Contents/MacOS/WindletHelper", started: () => started, modified: () => modified, kill: (p) => killed.push(p) });
 
 test("replaceStale stops a helper whose executable is newer than the process", async () => {
   const killed = [];
@@ -68,7 +68,7 @@ test("engine: an app still up after the quit gets Escape and a second quit", asy
 test("replaceStale stops a helper that predates the service with screenRecording=false or accessibility=false", async () => {
   const killed = [];
   const staleScreen = { call: async () => ({ pid: 52, screenRecording: false, accessibility: true }) };
-  const d = { path: () => "/A.app/Contents/MacOS/OpenSkydiveHelper", started: () => 1_000_000, modified: () => 900_000, serviceStarted: () => 1_010_000, kill: (p) => killed.push(p) };
+  const d = { path: () => "/A.app/Contents/MacOS/WindletHelper", started: () => 1_000_000, modified: () => 900_000, serviceStarted: () => 1_010_000, kill: (p) => killed.push(p) };
   assert.equal(await replaceStale(staleScreen, () => {}, d), true);
   const staleAx = { call: async () => ({ pid: 53, screenRecording: true, accessibility: false }) };
   assert.equal(await replaceStale(staleAx, () => {}, d), true);

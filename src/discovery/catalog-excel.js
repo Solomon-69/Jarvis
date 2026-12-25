@@ -76,7 +76,7 @@ export const EXCEL_ACTIONS = [
         cell_ms: { type: "number", minimum: 0, maximum: 2000 },
       },
     },
-    notes: "Files outside ~/Pictures, ~/Movies, or ~/Music are staged into ~/Pictures/Open Skydive/icons for Excel's sandbox.",
+    notes: "Files outside ~/Pictures, ~/Movies, or ~/Music are staged into ~/Pictures/Windlet/icons for Excel's sandbox.",
     example: { action_id: "excel.icon", input: { at: "A2", files: ["/abs/logo.png"], size: 28 } },
     toStep: (input) => ({ icon: input }),
   },

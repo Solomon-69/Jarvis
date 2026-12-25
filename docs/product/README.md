@@ -1,10 +1,10 @@
-# Official Open Skydive product documentation
+# Official Windlet product documentation
 
 `openskydive-guide.md` (capabilities, virtual cursors, background and active modes, multi-agent MCP,
 specialized workflows and Context hub) and `openskydive-settings.md` (permissions, command bar,
 shortcuts, voice input, models, in-place settings, platforms and troubleshooting) are the authored
-sources for Open Skydive's self-knowledge tool (`product_docs`), the website Wiki (`/wiki.html`,
-`/zh-CN/wiki.html`, `/zh-TW/wiki.html`) and customer support (`Mars_support/knowledge/open-skydive/`).
+sources for Windlet's self-knowledge tool (`product_docs`), the website Wiki (`/wiki.html`,
+`/zh-CN/wiki.html`, `/zh-TW/wiki.html`) and customer support (`Mars_support/knowledge/windlet/`).
 
 ## Authoring rules
 

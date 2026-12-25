@@ -142,7 +142,7 @@ struct AgentClient {
             let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model" ? noModelText
                 : code == "no_agent"
-                ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: open-skydive claude), or switch to Auto or Built-in planner in the Agent menu.")
+                ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: windlet claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok) }

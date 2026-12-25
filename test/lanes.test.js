@@ -175,5 +175,5 @@ test("agent: one turn's calls on two apps run at once, then reset each app once"
   const res = await done;
   assert.equal(res.ok, true);
   assert.deepEqual(x.log.filter((l) => l.startsWith("reset")).sort(), ["reset Calculator", "reset TextEdit"]);
-  assert.deepEqual(steps.sort(), ["planner:Open Skydive", "planner:Open Skydive#2"], "the second call has its own cursor");
+  assert.deepEqual(steps.sort(), ["planner:Windlet", "planner:Windlet#2"], "the second call has its own cursor");
 });

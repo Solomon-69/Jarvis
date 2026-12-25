@@ -1,6 +1,6 @@
 // The state folder (logs, account token, traces, the helper socket) must work out of the box. The
 // first candidate that exists or can be created, and is writable, wins; later candidates cover Macs
-// where ~/.local was created by root (`sudo`) or ~/.local/state/open-skydive is a file. The native
+// where ~/.local was created by root (`sudo`) or ~/.local/state/windlet is a file. The native
 // helper (native/Sources/OSDNative/main.swift) and the app (StateDir.swift) apply the same order, so
 // all three agree on one folder. The answer is cached for the process.
 import { accessSync, constants, mkdirSync } from "node:fs";

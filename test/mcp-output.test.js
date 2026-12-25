@@ -131,7 +131,7 @@ test("caught runtime exceptions return isError + schema-valid structuredContent 
       await client.listTools();
       const r = await client.callTool({ name: "observe", arguments: { app: "Ghost" } });
       assert.equal(r.isError, true);
-      assert.match(r.content[0].text, /open-skydive observe failed: app not running/);
+      assert.match(r.content[0].text, /windlet observe failed: app not running/);
       assert.deepEqual(r.structuredContent, { ok: false, app: "Ghost", error: "app not running" });
     } finally {
       await close();

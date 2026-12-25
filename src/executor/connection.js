@@ -16,14 +16,14 @@ export class Connection {
   constructor(app, { log = () => {}, onApproval = () => ({ action: "decline" }) } = {}) {
     this.layout = validate(app);
     this.stamp = buildStamp(this.layout);
-    this.sessionId = `open-skydive-${randomUUID()}`;
+    this.sessionId = `windlet-${randomUUID()}`;
     this.log = log;
     this.onApproval = onApproval;
     this.client = null;
   }
 
   async open() {
-    const client = new Client({ name: "open-skydive", version: "0.1.0" }, { capabilities: { elicitation: {} } });
+    const client = new Client({ name: "windlet", version: "0.1.0" }, { capabilities: { elicitation: {} } });
     client.setRequestHandler(ElicitRequestSchema, async (req) => this.onApproval(req.params));
     const transport = new StdioClientTransport(launch(this.layout, this.sessionId));
     let tail = "";

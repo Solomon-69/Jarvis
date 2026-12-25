@@ -32,7 +32,7 @@ export async function showOpened(run) {
       let raised = false;
       if (x?.raise) { try { raised = await x.raise(app); } catch (e) { run.rt.log?.(`open_app: raise ${app}: ${e.message}`); } }
       if (!raised) await openApp(app, { front: true });
-    }, { reset: false, exclusive: true, label: `Open Skydive show ${app} (foreground)` });
+    }, { reset: false, exclusive: true, label: `Windlet show ${app} (foreground)` });
     return app;
   } catch (e) {
     run.rt.log?.(`open_app: show ${app}: ${e.message}`);

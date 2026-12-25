@@ -54,6 +54,6 @@ export function pointLine(c) {
   const p = c?.point;
   if (!p?.batch || !Array.isArray(p.marks) || !p.marks.length) return "";
   const marks = p.marks.map((m) => `mark ${m.n} at screen (${m.x}, ${m.y}): ${m.marked}`).join("; ");
-  return `[Point shots: while speaking the user pointed at the screen; Open Skydive saved batch ${p.batch} (${marks}; notes ${p.notes}). ` +
+  return `[Point shots: while speaking the user pointed at the screen; Windlet saved batch ${p.batch} (${marks}; notes ${p.notes}). ` +
     `These marks are what "this"/"here" mean. Pointing alone is not a request to operate that app: if the user wants them sent or pasted somewhere, call forward_points (forward mode: ${p.mode ?? "background"}); to circle or mark that spot on screen (圈出, 标出, circle), call mark_screen; otherwise answer from the shots.]`;
 }

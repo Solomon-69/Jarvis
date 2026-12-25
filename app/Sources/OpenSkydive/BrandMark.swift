@@ -50,7 +50,7 @@ enum BrandMark {
             ctx.strokePath()
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: u * 0.86 * markScale)
-                drawMark(ctx, check: check, light: light, lines: size >= 64)
+                drawMark(ctx, check: check, light: light, glass: size >= 64)
             }
             ctx.restoreGState()
             ctx.addPath(tile)
@@ -60,7 +60,7 @@ enum BrandMark {
         }
     }
 
-    /// Menu-bar template: the canopy and the pointer in one colour, without the lines.
+    /// Menu-bar template: the ring and the pointer in one colour.
     static func menuBarImage() -> NSImage {
         if let img = Bundle.main.image(forResource: "MenuBarTemplate") {
             img.isTemplate = true
@@ -76,12 +76,9 @@ enum BrandMark {
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: 0.5 * 16.8 / R)
                 ctx.setFillColor(.black)
-                ctx.translateBy(x: 0, y: -6)
-                fillCanopy(ctx, gap: 34)
-                // The pointer larger than in the icon, so it reads at 18 points.
-                ctx.translateBy(x: -8, y: 250)
-                ctx.scaleBy(x: 1.4, y: 1.4)
-                ctx.translateBy(x: -8, y: -250)
+                ctx.addPath(ring(cut: 64, notch: 0.05))
+                ctx.fillPath()
+                ctx.scaleBy(x: 1.35, y: 1.35) // larger than in the icon, so it reads at 18 points
                 ctx.addPath(pointer)
                 ctx.fillPath()
             }
@@ -101,7 +98,7 @@ enum BrandMark {
             ctx.fillEllipse(in: r.insetBy(dx: d * 0.02, dy: d * 0.02))
             layer(ctx) {
                 enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: d / 1024 * 0.9)
-                drawMark(ctx, lines: d >= 64)
+                drawMark(ctx, glass: d >= 64)
             }
             ctx.restoreGState()
         }
@@ -127,7 +124,7 @@ enum BrandMark {
             for scale in [1, 2] {
                 let px = base * scale
                 let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
-                try write(appIcon(size: CGFloat(px)), pixels: px, to: dir.appendingPathComponent(name))
+                try write(appIcon(size: CGFloat(px), light: true), pixels: px, to: dir.appendingPathComponent(name))
             }
         }
     }

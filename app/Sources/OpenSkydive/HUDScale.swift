@@ -1,9 +1,9 @@
 // The command bar's size: one factor for its text and layout together, kept in AppSettings.hudScale.
-// It changes from the Settings slider, ⌘- / ⌘= / ⌘0 in the bar, and open-skydive://scale, which the
+// It changes from the Settings slider, ⌘- / ⌘= / ⌘0 in the bar, and windlet://scale, which the
 // agents' resize_bar tool sends when the user says "把这个输入框变小一点" (src/agent/bar.js):
-//   open-skydive://scale?change=smaller|larger[&steps=n]   n 10% steps (1 by default)
-//   open-skydive://scale?change=reset                       the default size
-//   open-skydive://scale?percent=90                         an exact size, in percent of the default
+//   windlet://scale?change=smaller|larger[&steps=n]   n 10% steps (1 by default)
+//   windlet://scale?change=reset                       the default size
+//   windlet://scale?percent=90                         an exact size, in percent of the default
 import SwiftUI
 
 enum HUDScale {
@@ -17,7 +17,7 @@ enum HUDScale {
 
     static func stepped(_ current: Double, by steps: Int) -> Double { clamp(current + Double(steps) * step) }
 
-    /// The new scale an open-skydive://scale link asks for, or nil when it says nothing usable.
+    /// The new scale a windlet://scale link asks for, or nil when it says nothing usable.
     static func target(of url: URL, from current: Double) -> Double? {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }

@@ -1,8 +1,8 @@
 # web-core
 
-The browser core Open Skydive uses to work in a user's own Chromium browser (Chrome, Edge, Brave, Arc, Vivaldi,
+The browser core Windlet uses to work in a user's own Chromium browser (Chrome, Edge, Brave, Arc, Vivaldi,
 Chromium, Opera) over the Chrome DevTools Protocol. Plain JavaScript (ESM, Node >= 20), no dependencies, no imports
-from the rest of Open Skydive, so other tools can use it as is.
+from the rest of Windlet, so other tools can use it as is.
 
 | Export | Does |
 |---|---|
@@ -17,5 +17,5 @@ from the rest of Open Skydive, so other tools can use it as is.
 Its users in this repository: `src/executor/web-route.js` (element clicks and typing), `src/agent/weblink.js`
 (background tabs), `src/point/web.js` (element-boxed point shots). See `docs/browser-control.md`.
 
-Versioning: the package version follows Open Skydive's release version; a change to an export's behaviour is
+Versioning: the package version follows Windlet's release version; a change to an export's behaviour is
 listed in CHANGELOG.md. License: MIT, as the rest of the repository.

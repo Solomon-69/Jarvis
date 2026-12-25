@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CLI and E2E smoke test for OpenSkydiveHelper.app over ~/.local/state/open-skydive/native.sock.
+// CLI and E2E smoke test for WindletHelper.app over ~/.local/state/windlet/native.sock.
 // Usage:
 //   node native/bin/osd-native-test.js call <json>
 //   node native/bin/osd-native-test.js test
@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 
-const SOCK = process.env.OPENSKYDIVE_NATIVE_SOCK || path.join(os.homedir(), ".local/state/open-skydive/native.sock");
+const SOCK = process.env.OPENSKYDIVE_NATIVE_SOCK || path.join(os.homedir(), ".local/state/windlet/native.sock");
 
 export function rpc(req, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
@@ -124,7 +124,7 @@ async function runTests() {
   // 2. TextEdit: ensure a document window exists, type ASCII + Chinese + emoji + \n + \t, read back via AX
   execFileSync("osascript", ["-e", 'tell application "TextEdit" to make new document']);
   await new Promise((r) => setTimeout(r, 400));
-  const sample = "Hello Open Skydive\n你好火星🚀\tTabOK";
+  const sample = "Hello Windlet\n你好火星🚀\tTabOK";
   const tRes = await rpc({ op: "type", app: "com.apple.TextEdit", text: sample });
   if (!tRes.ok) throw new Error(`TextEdit type failed: ${tRes.error}`);
   await new Promise((r) => setTimeout(r, 200));

@@ -20,7 +20,7 @@ test("AgentRun preflight failure stops before calling the planner model", async 
     preflight: async () => ({
       ok: false,
       code: "not_ready",
-      message: "Open Skydive helper is not ready.",
+      message: "Windlet helper is not ready.",
     }),
   });
 

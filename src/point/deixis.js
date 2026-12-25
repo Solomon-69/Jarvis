@@ -1,5 +1,5 @@
 // Words that point at the screen: "this", "here", "这个", "那里". A take with one of them means the
-// user is showing something with the pointer, so Open Skydive keeps a shot of where the pointer was.
+// user is showing something with the pointer, so Windlet keeps a shot of where the pointer was.
 // Chinese needs no word boundaries; English does ("this" but not "thistle"). "这" alone is too common
 // in other uses ("这样", "这么") to count; the forms below are the pointing ones.
 const ZH = /(这个|那个|这里|那里|这儿|那儿|这边|那边|这块|那块|这一块|这张|那张|这处|此处|这位置|这个位置)/g;

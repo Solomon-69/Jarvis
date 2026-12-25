@@ -1,12 +1,12 @@
-/* Open Skydive interface strings, Simplified Chinese. The key is the English text in the Swift source;
+/* Windlet interface strings, Simplified Chinese. The key is the English text in the Swift source;
    `node app/l10n.js` lists keys the code uses that a table lacks. */
 
 /* Menus and windows */
-"About Open Skydive" = "关于 Open Skydive";
-"Hide Open Skydive" = "隐藏 Open Skydive";
+"About Windlet" = "关于 Windlet";
+"Hide Windlet" = "隐藏 Windlet";
 "Hide Others" = "隐藏其他";
 "Show All" = "全部显示";
-"Quit Open Skydive" = "退出 Open Skydive";
+"Quit Windlet" = "退出 Windlet";
 "Edit" = "编辑";
 "Undo" = "撤销";
 "Redo" = "重做";
@@ -23,19 +23,19 @@
 "Permissions…" = "权限…";
 "Settings…" = "设置…";
 "Settings" = "设置";
-"Welcome to Open Skydive" = "欢迎使用 Open Skydive";
-"Open Skydive Settings" = "Open Skydive 设置";
+"Welcome to Windlet" = "欢迎使用 Windlet";
+"Windlet Settings" = "Windlet 设置";
 
 /* Onboarding and permissions */
-"Give Open Skydive a hand" = "给 Open Skydive 搭把手";
+"Give Windlet a hand" = "给 Windlet 搭把手";
 "Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings." = "开启三项 macOS 授权后，它就能在后台工作时查看、点按和聆听。你随时可以在“系统设置”中收回授权。";
 "Not in the list?" = "列表里没有？";
 "Drag into the list in System Settings" = "拖进“系统设置”中的列表";
-"Drop **Open Skydive** onto the list above, then switch it on" = "把 **Open Skydive** 拖到上方列表，然后打开开关";
+"Drop **Windlet** onto the list above, then switch it on" = "把 **Windlet** 拖到上方列表，然后打开开关";
 "Done" = "完成";
 "Granted" = "已授权";
 "Hand it the busywork" = "琐事交给它";
-"Say or type a task. Open Skydive does it in the apps you already use, while you keep working." = "说出或输入一项任务。Open Skydive 会在你常用的 App 里把它做完，你照常做自己的事。";
+"Say or type a task. Windlet does it in the apps you already use, while you keep working." = "说出或输入一项任务。Windlet 会在你常用的 App 里把它做完，你照常做自己的事。";
 "Ask in your own words, by voice or by typing" = "用你自己的话说，开口或打字都行";
 "Works in apps behind your windows" = "被遮住的窗口里照样干活";
 "Your pointer and keyboard stay yours" = "指针和键盘始终归你";
@@ -46,11 +46,11 @@
 "Drag this tile into it." = "把这个图块拖进去。";
 "Call it from anywhere" = "随时随地唤起它";
 "Change these keys any time in Settings › Shortcuts." = "随时可在“设置 › 快捷键”中更改这些按键。";
-"Start using Open Skydive" = "开始使用 Open Skydive";
+"Start using Windlet" = "开始使用 Windlet";
 "Open or close the command bar from any app" = "在任意 App 中打开或关闭命令栏";
 "Tap to talk and tap again to send, or hold it while you speak" = "轻点开始说话，再点一下发送；也可以按住说话";
 "Stop a running task at once" = "立即停止正在运行的任务";
-"Ask Open Skydive…" = "问问 Open Skydive…";
+"Ask Windlet…" = "问问 Windlet…";
 "Add oat milk, lemons and basil to my groceries" = "把燕麦奶、柠檬和罗勒加进购物清单";
 "Adding to Groceries…" = "正在添加到“购物清单”…";
 "Done · 3 items added" = "完成 · 已添加 3 项";
@@ -69,7 +69,7 @@
 "Screen Recording" = "屏幕录制";
 "Accessibility" = "辅助功能";
 "Microphone" = "麦克风";
-"Lets Open Skydive look at the one window it is working in, even behind other windows." = "让 Open Skydive 查看它正在操作的那个窗口，即使窗口被其他窗口挡住。";
+"Lets Windlet look at the one window it is working in, even behind other windows." = "让 Windlet 查看它正在操作的那个窗口，即使窗口被其他窗口挡住。";
 "Lets it read buttons and fields and click or type in background apps without moving your pointer." = "让它读取按钮和输入框，并在后台 App 中点按或输入，不移动你的指针。";
 "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "仅在你说出任务时使用。macOS 支持时，语音在这台 Mac 上转成文字。";
 
@@ -78,8 +78,8 @@
 "Model" = "模型";
 "Service" = "服务";
 "App" = "App";
-"Show Open Skydive in the Dock" = "在程序坞中显示 Open Skydive";
-"Off: Open Skydive runs from the menu bar only and leaves the app switcher." = "关闭后：Open Skydive 只在菜单栏运行，也不出现在 App 切换器中。";
+"Show Windlet in the Dock" = "在程序坞中显示 Windlet";
+"Off: Windlet runs from the menu bar only and leaves the app switcher." = "关闭后：Windlet 只在菜单栏运行，也不出现在 App 切换器中。";
 "Interface language" = "界面语言";
 "Same as macOS" = "跟随 macOS";
 "While it works" = "工作期间";
@@ -98,7 +98,7 @@
 "The voice key is off; click the waveform in the bar to speak." = "语音键已关闭；点按命令栏里的波形即可说话。";
 "Tap %@ on its own, anywhere, to open the bar and start talking; tap again to send. Or hold %@ while you talk and let go to send." = "在任何地方单独轻按 %1$@，即可打开命令栏并开始说话，再按一次发送。也可以按住 %2$@ 说话，松开即发送。";
 "Click a shortcut, then press the new keys (Esc cancels). %@ Esc in the bar stops listening, then the task." = "点按一个快捷键，然后按下新的组合键（Esc 取消）。%@在命令栏中按 Esc 先停止聆听，再按停止任务。";
-"macOS uses %@ for “%@”, so Open Skydive never sees it." = "macOS 已把 %1$@ 用于“%2$@”，Open Skydive 收不到它。";
+"macOS uses %@ for “%@”, so Windlet never sees it." = "macOS 已把 %1$@ 用于“%2$@”，Windlet 收不到它。";
 "Turn off in macOS" = "在 macOS 中关闭";
 "%@ is taken by another app. Pick another shortcut." = "%@ 已被其他 App 占用，请换一个快捷键。";
 "macOS also runs “%@” when you press Fn. Set “Press 🌐 key to” to Do Nothing in Keyboard settings." = "按下 Fn 时 macOS 还会执行“%@”。请在“键盘”设置中把“按下 🌐 键时”设为“不执行任何操作”。";
@@ -160,7 +160,7 @@
 "Sonnet (faster)" = "Sonnet（更快）";
 "Opus" = "Opus";
 "Haiku (fastest)" = "Haiku（最快）";
-"Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `open-skydive claude` (use `/model sonnet` inside a running session)." = "决策方和规划器提供方在保存后的下一个任务生效。Claude Code 模型在启动 `open-skydive claude` 时生效（运行中的会话里用 `/model sonnet` 切换）。";
+"Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `windlet claude` (use `/model sonnet` inside a running session)." = "决策方和规划器提供方在保存后的下一个任务生效。Claude Code 模型在启动 `windlet claude` 时生效（运行中的会话里用 `/model sonnet` 切换）。";
 "Model speed" = "模型速度";
 "Fast" = "快速";
 "Balanced" = "均衡";
@@ -171,7 +171,7 @@
 "Saved" = "已保存";
 "Unsaved changes" = "有未保存的更改";
 "Written to %@. The service reads it when it starts. Only local-qwen4 has been measured; check a new model's coordinate convention before relying on it." = "写入 %@，服务启动时读取。目前只实测过 local-qwen4；使用新模型前请先确认它的坐标约定。";
-"Reset what Open Skydive remembers?" = "重置 Open Skydive 记住的内容？";
+"Reset what Windlet remembers?" = "重置 Windlet 记住的内容？";
 "Learned preferences and past task notes are deleted. Settings stay." = "学到的偏好和过往任务记录会被删除，设置保持不变。";
 "Reset" = "重置";
 "Cancel" = "取消";
@@ -188,7 +188,7 @@
 "Connected agents" = "已连接的智能体";
 "Reload" = "重新载入";
 "Reload the connected agents" = "重新载入已连接的智能体";
-"Open Skydive command bar (built-in agent)" = "Open Skydive 命令栏（内置智能体）";
+"Windlet command bar (built-in agent)" = "Windlet 命令栏（内置智能体）";
 "Unnamed MCP client" = "未命名的 MCP 客户端";
 "Status" = "状态";
 "Endpoint" = "端点";
@@ -217,10 +217,10 @@
 "New task" = "新任务";
 "Add a correction, or press Esc to stop" = "补充纠正，或按 Esc 停止";
 "Follow up on the last task" = "接着上一个任务说";
-"Tell Open Skydive what to do" = "告诉 Open Skydive 要做什么";
+"Tell Windlet what to do" = "告诉 Windlet 要做什么";
 "Stop voice mode (Esc discards what you are saying)" = "停止语音模式（Esc 丢弃正在说的内容）";
 "Stop (Esc)" = "停止（Esc）";
-"Voice mode: keeps listening and runs what is meant for Open Skydive until you stop it" = "语音模式：持续聆听，执行说给 Open Skydive 的内容，直到你停止";
+"Voice mode: keeps listening and runs what is meant for Windlet until you stop it" = "语音模式：持续聆听，执行说给 Windlet 的内容，直到你停止";
 "Output" = "输出";
 "Collapse the output" = "收起输出";
 "Expand the output" = "展开输出";
@@ -262,7 +262,7 @@
 "12 + 44 = 56" = "12 + 44 = 56";
 
 /* Voice */
-"Allow Microphone and Speech Recognition in Settings to talk to Open Skydive" = "请在“设置”中允许麦克风和语音识别，才能和 Open Skydive 说话";
+"Allow Microphone and Speech Recognition in Settings to talk to Windlet" = "请在“设置”中允许麦克风和语音识别，才能和 Windlet 说话";
 "Speech recognition is unavailable" = "语音识别不可用";
 "The microphone stopped sending audio" = "麦克风停止了声音输入";
 "Microphone could not start: %@" = "麦克风无法启动：%@";
@@ -280,14 +280,14 @@
 /* Settings sidebar, task list and voice (2026-12-16 settings and voice rewrites) */
 "On-device speech: %@" = "本机语音识别：%@";
 "Allow…" = "允许…";
-"macOS ties each approval to Open Skydive.app. Turning one off in System Settings takes effect at once." = "macOS 把每项授权绑定到 Open Skydive.app。在“系统设置”中关闭某项授权会立即生效。";
+"macOS ties each approval to Windlet.app. Turning one off in System Settings takes effect at once." = "macOS 把每项授权绑定到 Windlet.app。在“系统设置”中关闭某项授权会立即生效。";
 "Connected Agents" = "已连接的智能体";
-"How Open Skydive appears on your Mac and how it behaves while it controls apps." = "Open Skydive 在 Mac 上如何显示，以及操控 App 时的行为。";
+"How Windlet appears on your Mac and how it behaves while it controls apps." = "Windlet 在 Mac 上如何显示，以及操控 App 时的行为。";
 "The keys that open the command bar, start voice input and stop a running task." = "打开命令栏、开始语音输入和停止运行中任务的按键。";
 "The speech engine, its language, your vocabulary and how what you say is cleaned up." = "语音引擎、识别语言、你的词库，以及如何整理你说的话。";
 "The models that see the screen and plan each step, how the agent decides, and what it remembers." = "看屏幕和规划每一步的模型、智能体如何决策，以及它记住的内容。";
 "The local service that does the work: its status, endpoint, version and log." = "实际执行任务的本地服务：状态、端点、版本和日志。";
-"The macOS approvals Open Skydive needs to see and control apps for you." = "Open Skydive 替你查看和操控 App 所需的 macOS 授权。";
+"The macOS approvals Windlet needs to see and control apps for you." = "Windlet 替你查看和操控 App 所需的 macOS 授权。";
 "No results for “%@”" = "没有与“%@”相关的结果";
 "Service starting…" = "服务正在启动…";
 "Service running" = "服务运行中";
@@ -316,10 +316,10 @@
 /* Support */
 "Contact Support…" = "联系客服…";
 "Contact Support" = "联系客服";
-"Open Skydive Support" = "Open Skydive 客服";
+"Windlet Support" = "Windlet 客服";
 "Help" = "帮助";
 "Questions or problems?" = "有问题或遇到故障？";
-"Chat with the Open Skydive team. Signed in, support sees your account; otherwise you chat as a guest." = "与 Open Skydive 团队在线沟通。登录后客服能看到你的账户；未登录则以访客身份沟通。";
+"Chat with the Windlet team. Signed in, support sees your account; otherwise you chat as a guest." = "与 Windlet 团队在线沟通。登录后客服能看到你的账户；未登录则以访客身份沟通。";
 "Connecting to support…" = "正在连接客服…";
 "Support chat couldn't load" = "客服对话无法加载";
 "Check your internet connection, then try again." = "请检查网络连接，然后重试。";
@@ -330,7 +330,7 @@
 "Sign in with the website" = "前往官网登录";
 "Waiting for the browser…" = "正在等待浏览器…";
 "See plans" = "查看套餐";
-"Uses your MarsDataAI account. Open Skydive keeps only a device token, which signing out revokes." = "使用你的 MarsDataAI 账户。Open Skydive 只保存一个设备令牌，退出登录时会将其吊销。";
+"Uses your MarsDataAI account. Windlet keeps only a device token, which signing out revokes." = "使用你的 MarsDataAI 账户。Windlet 只保存一个设备令牌，退出登录时会将其吊销。";
 "Signed in as" = "当前账户";
 "Plan" = "套餐";
 "No plan" = "未订阅";
@@ -355,17 +355,17 @@
 "Credits left" = "剩余积分";
 "%@ of %@" = "%1$@ / %2$@";
 "%@, ends %@" = "%1$@，%2$@ 到期";
-"Allow Screen Recording and Accessibility first: without them Open Skydive cannot see or click, and no credits are used until then." = "请先允许“屏幕录制”和“辅助功能”：没有这两项权限，Open Skydive 看不到也点不了；授权前不会消耗积分。";
+"Allow Screen Recording and Accessibility first: without them Windlet cannot see or click, and no credits are used until then." = "请先允许“屏幕录制”和“辅助功能”：没有这两项权限，Windlet 看不到也点不了；授权前不会消耗积分。";
 "Allow" = "去允许";
 "Open the permissions page" = "打开权限页面";
-"Message from Open Skydive" = "来自 Open Skydive 的消息";
+"Message from Windlet" = "来自 Windlet 的消息";
 "Chat with support" = "联系客服";
 "OK" = "好";
 "Change plan" = "更换套餐";
 "Refresh" = "刷新";
 "Sign out" = "退出登录";
 "Use the hosted model for the agent" = "智能体使用托管模型";
-"On: tasks run on Open Skydive's hosted model and count against your plan. Off: the planner set in Model is used." = "打开：任务在 Open Skydive 托管模型上运行，计入套餐用量。关闭：使用“模型”中设置的规划模型。";
+"On: tasks run on Windlet's hosted model and count against your plan. Off: the planner set in Model is used." = "打开：任务在 Windlet 托管模型上运行，计入套餐用量。关闭：使用“模型”中设置的规划模型。";
 "Troubleshooting" = "问题排查";
 "Send logs to support…" = "向客服发送日志…";
 "User ID" = "用户 ID";
@@ -399,7 +399,7 @@
 "WeChat Pay" = "微信支付";
 "Alipay" = "支付宝";
 "Send logs to support" = "向客服发送日志";
-"These files go to Open Skydive support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent." = "以下文件会发给 Open Skydive 客服，用来排查问题。密钥和令牌会先被删除；截图和屏幕内容不会发送。";
+"These files go to Windlet support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent." = "以下文件会发给 Windlet 客服，用来排查问题。密钥和令牌会先被删除；截图和屏幕内容不会发送。";
 "What happened? (optional)" = "发生了什么？（可选）";
 "Send" = "发送";
 "Sending…" = "正在发送…";
@@ -412,7 +412,7 @@
 "Manage skills on the website…" = "在网页控制台管理技能…";
 /* What's New */
 "What's New" = "最新动态";
-"What we changed in Open Skydive, newest first." = "Open Skydive 最近更新了什么，最新的在最上面。";
+"What we changed in Windlet, newest first." = "Windlet 最近更新了什么，最新的在最上面。";
 "New" = "新功能";
 "Improved" = "改进";
 "Fixed" = "修复";
@@ -457,9 +457,9 @@
 "Verifying Update…" = "正在校验更新…";
 "Installing Update…" = "正在安装更新…";
 "Update Failed" = "更新失败";
-"Open Skydive v%@ is ready to install." = "Open Skydive v%@ 已准备就绪，可以安装。";
-"Open Skydive v%@ is available." = "Open Skydive v%@ 已发布。";
-"Verifying Open Skydive v%@…" = "正在校验 Open Skydive v%@…";
+"Windlet v%@ is ready to install." = "Windlet v%@ 已准备就绪，可以安装。";
+"Windlet v%@ is available." = "Windlet v%@ 已发布。";
+"Verifying Windlet v%@…" = "正在校验 Windlet v%@…";
 "Restarting into v%@…" = "正在重启以升级至 v%@…";
 "Later" = "稍后";
 "Update & Restart" = "更新并重启";
@@ -470,9 +470,9 @@
 "The downloaded update failed checksum verification." = "下载的更新包校验和验证失败。";
 "Could not extract the update archive." = "无法解压更新包。";
 "The update failed code signature verification." = "更新包代码签名验证失败。";
-"Move Open Skydive to Applications to install updates automatically." = "请将 Open Skydive 移至“应用程序”文件夹以支持自动更新。";
+"Move Windlet to Applications to install updates automatically." = "请将 Windlet 移至“应用程序”文件夹以支持自动更新。";
 "Could not install the update." = "无法安装更新。";
-"Open Skydive is up to date" = "Open Skydive 已是最新版本";
+"Windlet is up to date" = "Windlet 已是最新版本";
 "Version %@ is the newest release." = "版本 %@ 是目前最新的发布版本。";
 "Could not check for updates" = "无法检查更新";
 "Check your connection and try again." = "请检查网络连接后再试。";
@@ -522,7 +522,7 @@
 "Local · removed" = "本地 · 已移除";
 "%@ · not downloaded" = "%@ · 未下载";
 "The service refused the request" = "服务拒绝了这个请求";
-"The Open Skydive service is not reachable" = "无法连接 Open Skydive 服务";
+"The Windlet service is not reachable" = "无法连接 Windlet 服务";
 "Choose a folder with a sherpa-onnx streaming model (tokens.txt and .onnx files)" = "选择包含 sherpa-onnx 流式模型的文件夹（tokens.txt 和 .onnx 文件）";
 "The running service has no local voice models yet. Restart it in Settings > Service." = "正在运行的服务还不支持本地语音模型。请在“设置 > 服务”中重启服务。";
 "Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt." = "本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。";
@@ -578,7 +578,7 @@
 "Local voice model" = "本地语音模型";
 "Listening · Mars Voice · cloud" = "聆听中 · Mars 语音 · 云端";
 "Included with your plan" = "套餐自带";
-"Open Skydive's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the Open Skydive account server; it uses your plan's credits." = "Open Skydive 的云端模型：中英文**边说边出字**、**带标点**，并认得**你的词汇表**。语音会发送到 Open Skydive 账户服务器，消耗套餐额度。";
+"Windlet's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the Windlet account server; it uses your plan's credits." = "Windlet 的云端模型：中英文**边说边出字**、**带标点**，并认得**你的词汇表**。语音会发送到 Windlet 账户服务器，消耗套餐额度。";
 
 /* Settings > Skills and Settings > Memory (SkillsSettings.swift, MemorySettings.swift, LockedFeature.swift) */
 "Memory" = "记忆";
@@ -602,7 +602,7 @@
 "Built-in" = "内置";
 "Markdown files in the playbooks folder on this Mac. Edit them in any editor; the next task reads the change." = "这台 Mac 剧本文件夹里的 Markdown 文件。用任意编辑器修改，下一个任务就会读到改动。";
 "Skills from your account, kept in step on every Mac you sign in to. Edit them on the website." = "来自你账号的技能，在你登录的每台 Mac 上保持一致。请在网站上编辑。";
-"Guides that ship with Open Skydive. They come in only when none of your own skills matches." = "Open Skydive 自带的指南，只在你自己的技能都不匹配时才会用到。";
+"Guides that ship with Windlet. They come in only when none of your own skills matches." = "Windlet 自带的指南，只在你自己的技能都不匹配时才会用到。";
 "Syncing…" = "正在同步…";
 "Sync now" = "立即同步";
 "Open playbooks folder" = "打开剧本文件夹";
@@ -629,7 +629,7 @@
 "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登录即可使用默认模型 Mars-2.0 Flare，新账号赠送免费积分。也可以在“设置 › 模型”中添加自己的模型。";
 "Open Settings > Account" = "打开“设置 › 账户”";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。";
-"No agent is connected to the command bar. Connect one over MCP (for Claude Code: open-skydive claude), or switch to Auto or Built-in planner in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 open-skydive claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
+"No agent is connected to the command bar. Connect one over MCP (for Claude Code: windlet claude), or switch to Auto or Built-in planner in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 windlet claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "实时视频";
@@ -664,11 +664,11 @@
 "Approve the connection in your browser and this window will update automatically." = "在浏览器里确认授权后，本窗口会自动刷新并继续。";
 "Not signed in yet" = "尚未登录";
 "Try your first voice task" = "用语音完成第一个任务";
-"Click the mic button below — or press %@ anywhere — speak one sentence, and watch Open Skydive do it." = "点下方麦克风按钮（或在任意界面按 %@）说一句话，看 Open Skydive 替你完成。";
+"Click the mic button below — or press %@ anywhere — speak one sentence, and watch Windlet do it." = "点下方麦克风按钮（或在任意界面按 %@）说一句话，看 Windlet 替你完成。";
 "Examples that work on any Mac — speak one or click Try:" = "推荐示范指令（开口说一句，或点右侧“试跑”）：";
 "Open Calculator and compute 128 times 36" = "打开计算器，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 计算器";
-"Open Notes and type Hello Open Skydive" = "打开备忘录，写一句你好 Open Skydive";
+"Open Notes and type Hello Windlet" = "打开备忘录，写一句你好 Windlet";
 "macOS Notes" = "macOS 备忘录";
 "Open System Settings and check the current system version" = "打开系统设置，查看当前系统版本";
 "macOS System Settings" = "macOS 系统设置";
@@ -704,13 +704,13 @@
 "Type a task above, or click Try next to any example. Nothing runs until you start." = "在上方输入一个任务，或点左侧示例旁的“试跑”。未点击前不会执行任何操作。";
 
 /* Settings > Connected Agents: agent cards and the Connect sheet (AgentsSettings, AgentConnectSheet, AgentCatalog, AgentPrompts) */
-"Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Open Skydive, and see which ones have called it." = "把 DeepSeek Harness、WorkBuddy、豆包等智能体接入 Open Skydive，并查看哪些已调用过它。";
+"Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Windlet, and see which ones have called it." = "把 DeepSeek Harness、WorkBuddy、豆包等智能体接入 Windlet，并查看哪些已调用过它。";
 "Connect an agent" = "接入智能体";
-"Pick your agent and click Connect: Open Skydive gives you a prompt to paste into it, and the agent sets up the connection itself." = "选择你的智能体，点“连接”：Open Skydive 会给你一段提示词，粘贴给它，智能体就会自己配置好连接。";
+"Pick your agent and click Connect: Windlet gives you a prompt to paste into it, and the agent sets up the connection itself." = "选择你的智能体，点“连接”：Windlet 会给你一段提示词，粘贴给它，智能体就会自己配置好连接。";
 "Desktop apps" = "桌面应用";
 "Command line" = "命令行";
 "Connected" = "已连接";
-"None of these agents has called Open Skydive yet." = "这些智能体都还没有调用过 Open Skydive。";
+"None of these agents has called Windlet yet." = "这些智能体都还没有调用过 Windlet。";
 "Desktop app" = "桌面应用";
 "Verified setup" = "已验证";
 "Set up again" = "重新配置";
@@ -726,13 +726,13 @@
 "Open %@" = "打开 %@";
 "Full setup guide" = "完整配置指南";
 "Connected. Last call: %@ · %@" = "已连接。最近调用：%1$@ · %2$@";
-"Waiting for %@ to call Open Skydive… This turns green after its first observe or act." = "正在等待 %@ 调用 Open Skydive…它第一次调用 observe 或 act 后这里会变绿。";
-"Ask %@ to look at an app, for example: \"Use Open Skydive to read what Calculator shows.\" Its calls then appear under Connected agents." = "让 %@ 看一个应用，例如：“用 Open Skydive 读一下计算器显示的内容。”之后它的调用会出现在“已连接的智能体”里。";
-"Connect Open Skydive to %@ for me. Open Skydive is a computer-use MCP server running on this Mac at %@ (Streamable HTTP, no credentials)." = "请帮我把 Open Skydive 接入 %1$@。Open Skydive 是运行在这台 Mac 上的电脑操控 MCP 服务器，地址 %2$@（Streamable HTTP，无需凭据）。";
+"Waiting for %@ to call Windlet… This turns green after its first observe or act." = "正在等待 %@ 调用 Windlet…它第一次调用 observe 或 act 后这里会变绿。";
+"Ask %@ to look at an app, for example: \"Use Windlet to read what Calculator shows.\" Its calls then appear under Connected agents." = "让 %@ 看一个应用，例如：“用 Windlet 读一下计算器显示的内容。”之后它的调用会出现在“已连接的智能体”里。";
+"Connect Windlet to %@ for me. Windlet is a computer-use MCP server running on this Mac at %@ (Streamable HTTP, no credentials)." = "请帮我把 Windlet 接入 %1$@。Windlet 是运行在这台 Mac 上的电脑操控 MCP 服务器，地址 %2$@（Streamable HTTP，无需凭据）。";
 "Add it to %@. Create the file if it does not exist; if it does, back it up first, then merge this entry in and keep every other entry:" = "把它加到 %@。文件不存在就新建；已存在就先备份，再把下面这项合并进去，保留其他所有条目：";
 "Run this command:" = "运行这条命令：";
 "Then tell me to restart %@: it loads MCP servers when it starts." = "然后提醒我重启 %@：它在启动时加载 MCP 服务器。";
-"Once the open-skydive tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the open-skydive tools for this, no shell commands." = "open-skydive 工具可用后，打开“计算器”，对它调用 observe，告诉我它显示的内容。这一步只用 open-skydive 工具，不要用 shell 命令。";
+"Once the windlet tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the windlet tools for this, no shell commands." = "windlet 工具可用后，打开“计算器”，对它调用 observe，告诉我它显示的内容。这一步只用 windlet 工具，不要用 shell 命令。";
 "Add this to %@, keeping any entries already there:" = "把下面内容加到 %@，保留已有的条目：";
 "Restart %@." = "重启 %@。";
 "Paste it into %@ and send it: %@ edits its own settings." = "粘贴到 %1$@ 里发送，%2$@ 会自己修改它的配置。";
@@ -741,31 +741,31 @@
 "Doubao (豆包工作)" = "豆包工作";
 "DeepSeek's agent harness (dsh), in the terminal or its web UI." = "DeepSeek 的智能体框架（dsh），在终端或它的网页界面中使用。";
 "The WorkBuddy desktop agent for Mac." = "WorkBuddy 的 Mac 桌面智能体。";
-"In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to open-skydive." = "在 WorkBuddy 中打开 Experts · Skills · Connectors → Connectors → Custom connectors，点 open-skydive 旁边的 Trust。";
+"In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to windlet." = "在 WorkBuddy 中打开 Experts · Skills · Connectors → Connectors → Custom connectors，点 windlet 旁边的 Trust。";
 "Doubao for Mac in work mode, through a custom connector." = "豆包 Mac 版的工作模式，通过自定义连接器接入。";
-"Add a custom connector for it: 服务器名称 open-skydive, 传输类型 HTTP, 服务器 URL %@, no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save." = "请为它添加一个自定义连接器：服务器名称 open-skydive，传输类型 HTTP，服务器 URL %@，不需要自定义 Headers。如果你不能自己添加，就一步步带我操作：插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，填好这些字段并保存。";
+"Add a custom connector for it: 服务器名称 windlet, 传输类型 HTTP, 服务器 URL %@, no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save." = "请为它添加一个自定义连接器：服务器名称 windlet，传输类型 HTTP，服务器 URL %@，不需要自定义 Headers。如果你不能自己添加，就一步步带我操作：插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，填好这些字段并保存。";
 "Paste it into a new 豆包工作 chat and send it." = "在豆包工作里新建一个对话，粘贴并发送。";
 "Open 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in the form and save:" = "打开 插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，按下面填写并保存：";
-"管理 → 连接器 then lists open-skydive with its switch on." = "之后 管理 → 连接器 里会列出 open-skydive，开关为打开。";
+"管理 → 连接器 then lists windlet with its switch on." = "之后 管理 → 连接器 里会列出 windlet，开关为打开。";
 "The Cindy desktop app, for its Claude Code, Codex and Pi engines." = "Cindy 桌面应用，供它的 Claude Code、Codex 和 Pi 引擎使用。";
-"Use request_mcp_setup to open the MCP form for me: name open-skydive, URL %@, transport Streamable HTTP. It needs no credentials." = "用 request_mcp_setup 帮我打开 MCP 表单：名称 open-skydive，URL %@，传输方式 Streamable HTTP。不需要任何凭据。";
+"Use request_mcp_setup to open the MCP form for me: name windlet, URL %@, transport Streamable HTTP. It needs no credentials." = "用 request_mcp_setup 帮我打开 MCP 表单：名称 windlet，URL %@，传输方式 Streamable HTTP。不需要任何凭据。";
 "Paste it into any Cindy chat: Cindy opens the form filled in; click Save." = "粘贴到任意 Cindy 对话里：Cindy 会打开已填好的表单，点保存即可。";
-"Settings → Tools → External tools → Add MCP server: name open-skydive, transport HTTP, this URL, no token or headers. Save." = "Settings → Tools → External tools → Add MCP server：名称 open-skydive，传输方式 HTTP，填这个 URL，不填 token 和 headers，保存。";
+"Settings → Tools → External tools → Add MCP server: name windlet, transport HTTP, this URL, no token or headers. Save." = "Settings → Tools → External tools → Add MCP server：名称 windlet，传输方式 HTTP，填这个 URL，不填 token 和 headers，保存。";
 "Anthropic's coding agent, in the terminal or an editor." = "Anthropic 的编程智能体，在终端或编辑器中使用。";
 "OpenAI's coding agent CLI." = "OpenAI 的编程智能体命令行工具。";
 "The open-source coding agent for the terminal." = "开源的终端编程智能体。";
-"Run `opencode mcp list` and check that open-skydive is connected." = "运行 `opencode mcp list`，确认 open-skydive 已连接。";
+"Run `opencode mcp list` and check that windlet is connected." = "运行 `opencode mcp list`，确认 windlet 已连接。";
 "The omp coding agent." = "omp 编程智能体。";
 "Nous Research's open-source agent." = "Nous Research 的开源智能体。";
-"Run `hermes mcp test open-skydive` and check that it lists the tools." = "运行 `hermes mcp test open-skydive`，确认它列出了工具。";
+"Run `hermes mcp test windlet` and check that it lists the tools." = "运行 `hermes mcp test windlet`，确认它列出了工具。";
 "The open-source personal agent." = "开源的个人智能体。";
-"Orca's plugin offers Open Skydive to every agent Orca launches." = "通过 Orca 插件，Orca 启动的每个智能体都能用 Open Skydive。";
-"Then tell me to open Orca Settings → MCP servers → From plugins and choose the agents open-skydive is on for." = "然后提醒我打开 Orca 的 Settings → MCP servers → From plugins，选择要启用 open-skydive 的智能体。";
+"Orca's plugin offers Windlet to every agent Orca launches." = "通过 Orca 插件，Orca 启动的每个智能体都能用 Windlet。";
+"Then tell me to open Orca Settings → MCP servers → From plugins and choose the agents windlet is on for." = "然后提醒我打开 Orca 的 Settings → MCP servers → From plugins，选择要启用 windlet 的智能体。";
 "Paste it into an agent running in Orca, or run the command yourself." = "粘贴给在 Orca 里运行的智能体，或者自己运行这条命令。";
-"In Orca, open Settings → Plugins and install Open Skydive from the community catalog, or run:" = "在 Orca 中打开 Settings → Plugins，从社区目录安装 Open Skydive，或者运行：";
+"In Orca, open Settings → Plugins and install Windlet from the community catalog, or run:" = "在 Orca 中打开 Settings → Plugins，从社区目录安装 Windlet，或者运行：";
 "Settings → MCP servers → From plugins: choose the agents and workspaces it is on for." = "Settings → MCP servers → From plugins：选择启用它的智能体和工作区。";
 "Runs in the cloud and reaches this Mac through \"Execution on this computer\"." = "运行在云端，通过“Execution on this computer”访问这台 Mac。";
-"Read https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md and follow its \"For Grok Bot\" part to use Open Skydive on my local computer. Then: <your task>" = "阅读 https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md，按其中“For Grok Bot”部分的说明，在我的本地电脑上使用 Open Skydive。然后：<你的任务>";
+"Read https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md and follow its \"For Grok Bot\" part to use Windlet on my local computer. Then: <your task>" = "阅读 https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md，按其中“For Grok Bot”部分的说明，在我的本地电脑上使用 Windlet。然后：<你的任务>";
 "Start a Grok Bot chat with it, with your task in place of <your task>. Approve each command card after reading it." = "用它开始一个 Grok Bot 对话，把 <你的任务> 换成你的任务。每张命令卡片看过后再批准。";
 "In Grok Bot, keep Settings → Computer → Execution on this computer at \"Ask every time\"." = "在 Grok Bot 中，把 Settings → Computer → Execution on this computer 保持为“Ask every time”。";
 
@@ -773,13 +773,13 @@
 "Choose a model" = "选择模型";
 "The model sees the screen and finds what to click. Sign in for the hosted one, or run one on this Mac." = "模型负责看屏幕、找到要点的地方。登录即可用托管模型，也可以在这台 Mac 上运行一个。";
 "Easiest" = "最省事";
-"**Nothing to install**: sign in and tasks run on Open Skydive's hosted model. New accounts get free credits for 30 days." = "**无需安装**：登录后任务就在 Open Skydive 的托管模型上运行。新账号 30 天内送免费额度。";
+"**Nothing to install**: sign in and tasks run on Windlet's hosted model. New accounts get free credits for 30 days." = "**无需安装**：登录后任务就在 Windlet 的托管模型上运行。新账号 30 天内送免费额度。";
 "Qwen4 on this Mac (oMLX)" = "本机 Qwen4（oMLX）";
-"**Runs on this Mac**: private, free and no quota. The model Open Skydive is measured with." = "**在这台 Mac 上运行**：私密、免费、没有额度限制。Open Skydive 就是用它测量的。";
+"**Runs on this Mac**: private, free and no quota. The model Windlet is measured with." = "**在这台 Mac 上运行**：私密、免费、没有额度限制。Windlet 就是用它测量的。";
 "Most accurate clicks" = "点击最准";
 "20/20 clicks" = "20/20 次点中";
 "Qwen2.5-VL 7B on Ollama" = "Ollama 上的 Qwen2.5-VL 7B";
-"**Easiest local install**: one app and one download. Smaller, and not yet measured with Open Skydive." = "**本地安装最简单**：装一个应用、下载一个模型。体积更小，尚未在 Open Skydive 上测量。";
+"**Easiest local install**: one app and one download. Smaller, and not yet measured with Windlet." = "**本地安装最简单**：装一个应用、下载一个模型。体积更小，尚未在 Windlet 上测量。";
 "**Many models, one key**: Qwen2.5-VL 72B to start. Screenshots are sent to OpenRouter." = "**一个 key，多种模型**：默认 Qwen2.5-VL 72B。截图会发送到 OpenRouter。";
 "Untested" = "未测量";
 "Running" = "运行中";
@@ -788,20 +788,20 @@
 "Save and use" = "保存并使用";
 "Create a key at openrouter.ai/keys. It is kept in the Keychain, never in config.json." = "在 openrouter.ai/keys 创建 key。它保存在钥匙串中，不会写入 config.json。";
 "Set up %@" = "配置 %@";
-"Open Skydive talks to a model server on this Mac at %@." = "Open Skydive 会连接这台 Mac 上 %@ 的模型服务器。";
+"Windlet talks to a model server on this Mac at %@." = "Windlet 会连接这台 Mac 上 %@ 的模型服务器。";
 "Start the model server" = "启动模型服务器";
 "Check that it answers" = "检查是否有响应";
 "Use it" = "使用";
 "Install Ollama from ollama.com and open it, then download the model in Terminal:" = "从 ollama.com 安装并打开 Ollama，然后在“终端”中下载模型：";
 "Serve a Qwen vision model with oMLX or another OpenAI-compatible server for Apple silicon, under the model name %@." = "用 oMLX 或其他适用于 Apple 芯片的 OpenAI 兼容服务器运行一个 Qwen 视觉模型，模型名称为 %@。";
 "Or let an agent do it: copy this prompt into Claude Code, Codex, WorkBuddy or any agent that can run commands on this Mac." = "也可以交给智能体：把这段提示词拷贝给 Claude Code、Codex、WorkBuddy 或任何能在这台 Mac 上运行命令的智能体。";
-"Set up a local vision model for Open Skydive on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull %@`. When it is done, check that GET %@/models lists %@ and tell me." = "请在这台 Mac 上为 Open Skydive 配置一个本地视觉模型。安装 Ollama（从 ollama.com 或用 Homebrew），确认它在运行，然后运行 `ollama pull %1$@`。完成后检查 GET %2$@/models 是否列出 %3$@，并告诉我结果。";
-"Set up a local vision model for Open Skydive on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at %@ under the model name %@. Make it start again after a restart. When it runs, check that GET %@/models lists %@ and tell me which model it serves." = "请在这台 Mac 上为 Open Skydive 配置一个本地视觉模型。安装 oMLX（或其他适用于 Apple 芯片的 MLX 服务器），以 OpenAI 兼容 API 的形式在 %1$@ 提供一个 Qwen 视觉语言模型，模型名称为 %2$@：内存足够就用 Qwen4-35B-A3B，否则用更小的 Qwen 视觉模型。让它在重启后自动启动。运行后检查 GET %3$@/models 是否列出 %4$@，并告诉我它提供的是哪个模型。";
+"Set up a local vision model for Windlet on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull %@`. When it is done, check that GET %@/models lists %@ and tell me." = "请在这台 Mac 上为 Windlet 配置一个本地视觉模型。安装 Ollama（从 ollama.com 或用 Homebrew），确认它在运行，然后运行 `ollama pull %1$@`。完成后检查 GET %2$@/models 是否列出 %3$@，并告诉我结果。";
+"Set up a local vision model for Windlet on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at %@ under the model name %@. Make it start again after a restart. When it runs, check that GET %@/models lists %@ and tell me which model it serves." = "请在这台 Mac 上为 Windlet 配置一个本地视觉模型。安装 oMLX（或其他适用于 Apple 芯片的 MLX 服务器），以 OpenAI 兼容 API 的形式在 %1$@ 提供一个 Qwen 视觉语言模型，模型名称为 %2$@：内存足够就用 Qwen4-35B-A3B，否则用更小的 Qwen 视觉模型。让它在重启后自动启动。运行后检查 GET %3$@/models 是否列出 %4$@，并告诉我它提供的是哪个模型。";
 "Check connection" = "检查连接";
 "Nothing answers at %@ yet." = "%@ 目前没有响应。";
 "Running and serving %@." = "正在运行，提供 %@。";
 "The server answers but does not list %@. It lists: %@. Set Model under Provider below to one of these after you use it." = "服务器有响应，但没有列出 %1$@。它列出的是：%2$@。使用后请在下方“提供方”里把“模型”改成其中之一。";
-"Open Skydive adds this model, makes it the active one and restarts its service." = "Open Skydive 会添加这个模型，设为当前模型并重启服务。";
+"Windlet adds this model, makes it the active one and restarts its service." = "Windlet 会添加这个模型，设为当前模型并重启服务。";
 "Use this model" = "使用这个模型";
 "Models and coordinate conventions" = "模型与坐标约定";
 
@@ -820,7 +820,7 @@
 "Send my voice straight to the agent (Gemini Live)" = "把我的声音直接交给智能体（Gemini Live）";
 "No speech recognizer and no intent check: Gemini Live hears you and starts, corrects or stops the task itself, about a second after you stop talking. A Live video planner hears you directly while it works. Uses the Gemini API key from Settings > Model > Live video; your audio goes to Google while voice input is on." = "不经过语音识别，也不做意图判断：Gemini Live 直接听你说话，在你说完约一秒后自行开始、纠正或停止任务。规划器为实时视频时，它在执行中直接听你说。使用 设置 > 模型 > 实时视频 中的 Gemini API 密钥；语音输入开启期间，你的音频会发送给 Google。";
 
-"Open Skydive is still starting up. Please try again in a moment." = "Open Skydive 还在启动，请稍后再试。";
+"Windlet is still starting up. Please try again in a moment." = "Windlet 还在启动，请稍后再试。";
 
 /* Credits strip under the command bar (CreditsStrip.swift) */
 "Plans" = "套餐";
@@ -835,7 +835,7 @@
 
 /* Relays and custom APIs (RelayCards.swift, RelaySheet.swift, RelayClient.swift) */
 "Saved · paste to replace" = "已保存 · 粘贴可替换";
-"Start the Open Skydive service to manage relays here." = "启动 Open Skydive 服务后即可在此管理中转站。";
+"Start the Windlet service to manage relays here." = "启动 Windlet 服务后即可在此管理中转站。";
 "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。";
 "Add a relay" = "添加中转站";
 "Connect OpenAI" = "接入 OpenAI";
@@ -845,14 +845,14 @@
 "In use for planning" = "用于任务规划";
 "No key" = "未设 Key";
 "Key saved" = "Key 已保存";
-"Paste this into Claude Code, Codex or any agent connected to Open Skydive, with your relay's details in place of <BASE_URL>, <API_KEY> and <MODEL>. The agent adds the relay, tests it and switches to it." = "把这段话粘贴到 Claude Code、Codex 或任何已连接 Open Skydive 的 Agent，并把 <BASE_URL>、<API_KEY> 和 <MODEL> 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。";
+"Paste this into Claude Code, Codex or any agent connected to Windlet, with your relay's details in place of <BASE_URL>, <API_KEY> and <MODEL>. The agent adds the relay, tests it and switches to it." = "把这段话粘贴到 Claude Code、Codex 或任何已连接 Windlet 的 Agent，并把 <BASE_URL>、<API_KEY> 和 <MODEL> 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。";
 "Connected · %lld ms" = "已连通 · %lld 毫秒";
 "Test" = "测试";
 "Unreachable" = "无法连接";
-"The Open Skydive service did not answer." = "Open Skydive 服务没有响应。";
+"The Windlet service did not answer." = "Windlet 服务没有响应。";
 "This relay does not list %@. It lists: %@" = "该中转站没有列出 %1$@。它列出的是：%2$@";
-"Set up a relay (中转站) API for Open Skydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use Open Skydive's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches Open Skydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "请为 Open Skydive 配置一个中转站 API。Base URL：<BASE_URL>。API Key：<API_KEY>。模型：<MODEL>。使用 Open Skydive 的 MCP 工具（服务地址 http://127.0.0.1:%@/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 Open Skydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。";
-"The key is kept on this Mac for Open Skydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "Key 只保存在这台 Mac 上供 Open Skydive 使用，不会写进 config.json 或日志。坐标：多数云端模型用 pixels；Qwen 模型用 norm1000。";
+"Set up a relay (中转站) API for Windlet. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use Windlet's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches Windlet to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "请为 Windlet 配置一个中转站 API。Base URL：<BASE_URL>。API Key：<API_KEY>。模型：<MODEL>。使用 Windlet 的 MCP 工具（服务地址 http://127.0.0.1:%@/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 Windlet 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。";
+"The key is kept on this Mac for Windlet only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "Key 只保存在这台 Mac 上供 Windlet 使用，不会写进 config.json 或日志。坐标：多数云端模型用 pixels；Qwen 模型用 norm1000。";
 "Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server." = "任何 OpenAI 格式或 Anthropic 格式的 API：中转站、网关或你自己的服务器。";
 "Edit %@" = "编辑 %@";
 "Pick" = "选择";
@@ -888,7 +888,7 @@
 "Pick one. You can come back and switch at any time." = "选一个。之后随时可以回来切换。";
 "The model and voice are ready for you: sign in and start. Nothing to install." = "模型和语音已为你准备好：登录就能用，无需安装。";
 "Open Calculator and multiply 1024 by 1024" = "打开计算器，算 1024 乘 1024";
-"In Notes, write: Hello Open Skydive" = "在备忘录里写下：你好 Open Skydive";
+"In Notes, write: Hello Windlet" = "在备忘录里写下：你好 Windlet";
 "Rename the screenshots on my desktop by date" = "把桌面上的截图按日期重命名";
 "Next: sign in" = "下一步：登录";
 "Needs a local model or a relay that you deploy and connect yourself. No sign-in needed." = "需要你自己部署并接入本地模型或中转站，无需登录。";
@@ -900,13 +900,13 @@
 "Current" = "当前";
 "Examples" = "用途示例";
 "Connect your own model" = "接入你自己的模型";
-"The Geek edition has no hosted model: you deploy a model and connect it yourself. Open Skydive does not set it up for you." = "极客版不带托管模型：模型由你自己部署并接入，Open Skydive 不会替你配置。";
+"The Geek edition has no hosted model: you deploy a model and connect it yourself. Windlet does not set it up for you." = "极客版不带托管模型：模型由你自己部署并接入，Windlet 不会替你配置。";
 "Run a model" = "运行一个模型";
 "A local model on this computer (Qwen4 on oMLX, Qwen2.5-VL on Ollama), or a relay (中转站) or any OpenAI- or Anthropic-format API with your key." = "本机的本地模型（oMLX 上的 Qwen4、Ollama 上的 Qwen2.5-VL），或用你自己 Key 的中转站、任意 OpenAI / Anthropic 格式 API。";
 "Add it in Settings › Model" = "在「设置 › 模型」里添加";
 "Click Set up on a local model card, or Add a relay with its base URL, key and model." = "在本地模型卡片上点「设置」，或点「添加中转站」，填入 Base URL、Key 和模型。";
 "Test it, then Use" = "测试通过后点「使用」";
-"Open Skydive switches to it at once. You can change it there any time." = "Open Skydive 会立即切换过去，之后随时可以在那里更换。";
+"Windlet switches to it at once. You can change it there any time." = "Windlet 会立即切换过去，之后随时可以在那里更换。";
 "Open Model settings" = "打开模型设置";
 "Read the guide" = "查看接入文档";
 "What you need" = "你需要准备";
@@ -925,8 +925,8 @@
 "Your API key" = "自己的 Key";
 "The model" = "所选模型";
 "%@ is out of quota or balance." = "%@ 的额度或余额用完了。";
-"This month's Open Skydive credits are used up." = "本月的 Open Skydive 积分已用完。";
-"The cloud model needs an Open Skydive plan." = "云端模型需要 Open Skydive 套餐。";
+"This month's Windlet credits are used up." = "本月的 Windlet 积分已用完。";
+"The cloud model needs a Windlet plan." = "云端模型需要 Windlet 套餐。";
 "The key for %@ is invalid or not allowed." = "%@ 的 Key 无效或没有权限。";
 "The service does not know the model name %@." = "服务商不认识模型名 %@。";
 "%@ kept saying it is busy (rate limited)." = "%@ 一直提示繁忙（被限流）。";
@@ -948,7 +948,7 @@
 "Sign in again under Settings › Account." = "在“设置 › 账号”重新登录。";
 "%@ returned an error without saying why, so the cloud model %@ finished this task." = "%1$@ 返回了错误，但没说明原因，这次改用云端模型 %2$@ 完成。";
 "No credits were charged for the cloud model's part." = "云端接手的部分没有扣积分。";
-"The call that failed used your own key or service, so no Open Skydive credits were charged for it." = "出问题的那次调用走的是你自己的 Key 或服务，没有扣 Open Skydive 积分。";
+"The call that failed used your own key or service, so no Windlet credits were charged for it." = "出问题的那次调用走的是你自己的 Key 或服务，没有扣 Windlet 积分。";
 "%lld call(s) failed along the way and were retried, and the task finished." = "中途有 %lld 次调用没成功，已自动重试并完成任务。";
 "This task could not be finished." = "这次任务没能完成。";
 "%@ credits were charged for the calls that failed." = "没成功的调用计了 %@ 积分。";
@@ -963,7 +963,7 @@
 "Details: %@" = "详情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
-"You have used the free credits for trying Open Skydive without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登录试用的免费积分已用完。登录即可开始免费试用：30 天 2,000 积分。";
+"You have used the free credits for trying Windlet without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登录试用的免费积分已用完。登录即可开始免费试用：30 天 2,000 积分。";
 "Sign in to get the free trial: 2,000 credits for 30 days" = "登录即可开始免费试用：30 天 2,000 积分";
 "Free credits used up · sign in to keep going" = "免费积分已用完 · 登录后继续使用";
 "%lld free credits left" = "免费积分剩余 %lld";
@@ -976,25 +976,25 @@
 
 /* Settings › Browsers and the command bar's offer (issue #65) */
 "Browsers" = "浏览器";
-"Open Skydive can click and type in your browsers. Turn one off to keep Open Skydive out of it." = "Open Skydive 可以在你的浏览器里点击和输入。关闭某个浏览器，Open Skydive 就不会再操作它。";
+"Windlet can click and type in your browsers. Turn one off to keep Windlet out of it." = "Windlet 可以在你的浏览器里点击和输入。关闭某个浏览器，Windlet 就不会再操作它。";
 "The service is not running, so the browsers on this Mac cannot be listed." = "服务未运行，无法列出这台 Mac 上的浏览器。";
 "No supported browser found on this Mac." = "这台 Mac 上没有找到支持的浏览器。";
 "Looking for browsers…" = "正在查找浏览器…";
-"On: Open Skydive can click and type in %@." = "已开启：Open Skydive 可以在 %@ 里点击和输入。";
-"Off: Open Skydive can open pages in %@ but never clicks or types in it." = "已关闭：Open Skydive 可以用 %@ 打开网页，但不会在里面点击或输入。";
-"Browsers Open Skydive may control" = "允许 Open Skydive 控制的浏览器";
-"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Open Skydive to use. Password managers and terminals are never controlled." = "默认开启。浏览器里有你已登录的账号，不希望 Open Skydive 使用的浏览器请关闭。密码管理器和终端永远不会被控制。";
-"Open Skydive will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "Open Skydive 将能在 %1$@ 的每个窗口和标签页里点击、输入和滚动，包括你已登录的网站。任务可能会在那里发送消息、提交表单或购买东西。密码管理器和终端仍然不受控制。你可以随时在“设置 › 浏览器”中关闭 %2$@，立即生效。";
-"Let Open Skydive control %@?" = "允许 Open Skydive 控制 %@？";
+"On: Windlet can click and type in %@." = "已开启：Windlet 可以在 %@ 里点击和输入。";
+"Off: Windlet can open pages in %@ but never clicks or types in it." = "已关闭：Windlet 可以用 %@ 打开网页，但不会在里面点击或输入。";
+"Browsers Windlet may control" = "允许 Windlet 控制的浏览器";
+"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Windlet to use. Password managers and terminals are never controlled." = "默认开启。浏览器里有你已登录的账号，不希望 Windlet 使用的浏览器请关闭。密码管理器和终端永远不会被控制。";
+"Windlet will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "Windlet 将能在 %1$@ 的每个窗口和标签页里点击、输入和滚动，包括你已登录的网站。任务可能会在那里发送消息、提交表单或购买东西。密码管理器和终端仍然不受控制。你可以随时在“设置 › 浏览器”中关闭 %2$@，立即生效。";
+"Let Windlet control %@?" = "允许 Windlet 控制 %@？";
 "Turn On %@" = "开启 %@";
 "Turn On %@…" = "开启 %@…";
-"Let Open Skydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 Open Skydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
+"Let Windlet click and type in %@. You can turn it off in Settings › Browsers." = "允许 Windlet 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
 "Delete data or account" = "删除数据或注销账号";
 "Delete data or account…" = "删除数据或注销账号…";
-"Delete your Open Skydive data, or your whole account." = "删除你的 Open Skydive 数据，或注销整个账号。";
-"Delete my Open Skydive data" = "删除我的 Open Skydive 数据";
+"Delete your Windlet data, or your whole account." = "删除你的 Windlet 数据，或注销整个账号。";
+"Delete my Windlet data" = "删除我的 Windlet 数据";
 "Delete my account" = "注销我的账号";
 "Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：退出所有设备的登录，删除你的记忆、技能、已上传的日志和使用记录。账号、购买记录、套餐和积分会保留。";
 "Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天后删除你的账号及其中的全部内容，包括未用完的积分。订单只以匿名账单记录保留。所有设备立即退出登录。提交前会先向你的邮箱或手机发送验证码。";
@@ -1005,17 +1005,17 @@
 "We sent a code to %@." = "验证码已发送至 %@。";
 "Delete…" = "删除…";
 "Working…" = "正在处理…";
-"Delete your Open Skydive data?" = "删除你的 Open Skydive 数据？";
+"Delete your Windlet data?" = "删除你的 Windlet 数据？";
 "Delete your account?" = "注销你的账号？";
 "Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有设备将退出登录，你的记忆、技能、日志和使用记录会立即删除。此操作无法撤销。";
 "Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有设备将立即退出登录，账号会在 7 天后删除。在此之前重新登录即可保留账号。";
 "Your account will be deleted on %@. Every device is signed out." = "你的账号将于 %@ 删除。所有设备已退出登录。";
 "Changed your mind? Sign in again before then and your account stays." = "改变主意了？在此之前重新登录，账号就会保留。";
-"Your Open Skydive data was deleted. Every device is signed out." = "你的 Open Skydive 数据已删除。所有设备已退出登录。";
+"Your Windlet data was deleted. Every device is signed out." = "你的 Windlet 数据已删除。所有设备已退出登录。";
 "Your account, purchases, plan and credits stay. Sign in again any time." = "账号、购买记录、套餐和积分都已保留，随时可以重新登录。";
 "Enter the code we sent you." = "请输入我们发送给你的验证码。";
 "The code is wrong or expired. Send a new one." = "验证码错误或已过期，请重新发送。";
-"Could not reach Open Skydive. Check your network and try again." = "无法连接 Open Skydive，请检查网络后重试。";
+"Could not reach Windlet. Check your network and try again." = "无法连接 Windlet，请检查网络后重试。";
 "Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
 /* Voice menu > Voice output (VoiceOutput.swift) */
@@ -1038,19 +1038,19 @@
 "Ready for quick tasks" = "适合快速任务";
 "Choose a model for the rest" = "其余任务请选择模型";
 "On this Mac" = "在这台 Mac 上";
-"Open Skydive" = "Open Skydive";
-"Talk to Open Skydive" = "与 Open Skydive 对话";
+"Windlet" = "Windlet";
+"Talk to Windlet" = "与 Windlet 对话";
 "Claude Code is not installed on this Mac yet." = "这台 Mac 尚未安装 Claude Code。";
-"Allow Screen Recording and Accessibility first: without them Open Skydive cannot see or click." = "请先允许“屏幕录制”和“辅助功能”：没有它们，Open Skydive 就无法看到屏幕或点按。";
+"Allow Screen Recording and Accessibility first: without them Windlet cannot see or click." = "请先允许“屏幕录制”和“辅助功能”：没有它们，Windlet 就无法看到屏幕或点按。";
 "Qwen3.5 4B on LM Studio" = "LM Studio 上的 Qwen3.5 4B";
 "**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer." = "**私密且离线**：这是一个免费 App，在这台 Mac 上运行模型。任何内容都不会离开这台电脑。";
 "Easiest on this Mac" = "这台 Mac 上最容易设置";
 "The model sees the screen and finds what to click. Use your own Claude, or run a free model on this Mac." = "模型能看到屏幕，并找到要点按的位置。可使用你自己的 Claude，或在这台 Mac 上运行免费模型。";
 "Best results" = "效果最好";
-"**Your own Claude Code**: it opens in Terminal and you sign in there yourself. Open Skydive never sees that sign-in." = "**你自己的 Claude Code**：它在“终端”中打开，你需要在那里自行登录。Open Skydive 永远看不到这次登录。";
+"**Your own Claude Code**: it opens in Terminal and you sign in there yourself. Windlet never sees that sign-in." = "**你自己的 Claude Code**：它在“终端”中打开，你需要在那里自行登录。Windlet 永远看不到这次登录。";
 "Get Claude Code" = "获取 Claude Code";
 "Start Claude" = "启动 Claude";
-"Set up a local vision model for Open Skydive on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "为 Open Skydive 在这台 Mac 上设置本地视觉模型。请先安装 LM Studio（从 lmstudio.ai 下载），在其中下载 %@，并在 %@ 启动它的本地服务器。完成后，请检查 GET %@/models 是否列出 %@，并告诉我。";
+"Set up a local vision model for Windlet on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "为 Windlet 在这台 Mac 上设置本地视觉模型。请先安装 LM Studio（从 lmstudio.ai 下载），在其中下载 %@，并在 %@ 启动它的本地服务器。完成后，请检查 GET %@/models 是否列出 %@，并告诉我。";
 "Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:" = "从 lmstudio.ai 安装 LM Studio 并打开。然后在“终端”中下载模型并启动其服务器：";
 "Connect your Claude" = "连接你的 Claude";
 "Claude reads the screen and plans each step. You sign in to Claude yourself, with the plan you already have." = "Claude 会查看屏幕并规划每一步。你用自己已有的套餐自行登录 Claude。";
@@ -1059,7 +1059,7 @@
 "Simple tasks need no model" = "简单任务不需要模型";
 "Opening apps, quick sums and many settings happen at once, with or without Claude." = "打开 App、快速计算和许多设置可以同时完成，无论是否使用 Claude。";
 "Your own Claude for the rest" = "其余任务使用你自己的 Claude";
-"It runs in a Terminal window. Open Skydive never sees or stores your Claude sign-in." = "它在“终端”窗口中运行。Open Skydive 永远不会看到或保存你的 Claude 登录信息。";
+"It runs in a Terminal window. Windlet never sees or stores your Claude sign-in." = "它在“终端”窗口中运行。Windlet 永远不会看到或保存你的 Claude 登录信息。";
 "Voice stays on this Mac" = "语音留在这台 Mac 上";
 "Your speech becomes text here, and answers use the Mac's own voices." = "你的语音会在此转成文字，回答则使用 Mac 自带的语音。";
 "Finish in the Terminal window" = "请在“终端”窗口中完成";

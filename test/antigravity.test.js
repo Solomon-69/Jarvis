@@ -48,17 +48,17 @@ test("agy runs one stream-json session with every tool call allowed, low effort 
 
 test("agy runs as a custom agent whose system prompt is the Claude decider's system prompt and server instructions", () => {
   const md = agentFile("win32");
-  assert.match(md, /^---\nname: open-skydive-decider\n[\s\S]*excludeDefaultComponents: true\ninheritMcp: true\n---\n# /);
+  assert.match(md, /^---\nname: windlet-decider\n[\s\S]*excludeDefaultComponents: true\ninheritMcp: true\n---\n# /);
   assert.ok(md.includes(systemPrompt("win32")));
   assert.ok(md.includes(instructions("win32")));
   const a = agyArgs([]);
-  assert.deepEqual(a.slice(a.indexOf("--agent"), a.indexOf("--agent") + 2), ["--agent", "open-skydive-decider"]);
+  assert.deepEqual(a.slice(a.indexOf("--agent"), a.indexOf("--agent") + 2), ["--agent", "windlet-decider"]);
   assert.equal(agyArgs(["--agent", "x"]).filter((v) => v === "--agent").length, 1);
 });
 
 test("each task or correction is one turn with the channel text Claude Code gets", () => {
   const task = { type: "task", run_id: "r1", thread_id: "t1", text: "画一只鹈鹕" };
-  assert.equal(turnText(task), '<channel source="open-skydive" run_id="r1" kind="task" thread_id="t1">\n画一只鹈鹕\n</channel>');
+  assert.equal(turnText(task), '<channel source="windlet" run_id="r1" kind="task" thread_id="t1">\n画一只鹈鹕\n</channel>');
   assert.match(turnText({ type: "steer", run_id: "r1", text: "停" }), /^<channel [^>]*kind="steer">\nCorrection for the task in progress:\n停\n<\/channel>$/);
 });
 
@@ -69,20 +69,20 @@ test("turns go to agy as one NDJSON user event per line", () => {
   assert.deepEqual(JSON.parse(line), { event: "user", message: { role: "user", content: "a\nb" } });
 });
 
-test("the tools-only channel bridge is agy's open-skydive-decider MCP server; its port comes from each agy session", () => {
+test("the tools-only channel bridge is agy's windlet-decider MCP server; its port comes from each agy session", () => {
   const calls = [];
   const run = (cmd, args) => calls.push([cmd, args]);
   assert.equal(registerMcp("agy", { run, env: { OPENSKYDIVE_PORT: "18796" }, read: () => null }), "added");
   const [cmd, args] = calls[0];
   assert.equal(cmd, "agy");
-  assert.deepEqual(args.slice(0, 3), ["mcp", "add", "open-skydive-decider"]);
+  assert.deepEqual(args.slice(0, 3), ["mcp", "add", "windlet-decider"]);
   assert.ok(!args.some((a) => /OPENSKYDIVE_PORT/.test(a)), "no port baked into the shared entry");
   assert.deepEqual(args.slice(-3).slice(1), ["channel", "--tools-only"]);
   assert.ok(args.includes("--"));
   // A second launcher keeps a shareable entry (another checkout's, maybe in use) instead of replacing it.
   const other = { command: "node", args: ["C:\\src\\a\\bin\\openskydive.js", "channel", "--tools-only"] };
   const yes = () => true;
-  assert.equal(registerMcp("agy", { run, env: {}, read: () => ({ mcpServers: { "open-skydive-decider": other } }), exists: yes }), "kept");
+  assert.equal(registerMcp("agy", { run, env: {}, read: () => ({ mcpServers: { "windlet-decider": other } }), exists: yes }), "kept");
   assert.equal(calls.length, 1);
   // An entry with a baked-in port, a gone checkout or disabled is replaced.
   assert.equal(sharedEntry({ ...other, env: { OPENSKYDIVE_PORT: "18796" } }, yes), false);

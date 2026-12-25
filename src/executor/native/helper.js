@@ -1,6 +1,6 @@
 // Where the native helper lives and how it starts, per platform (src/platform/): on macOS the
-// OSDNative executable inside OpenSkydiveHelper.app, spawned directly so it inherits Open Skydive.app
-// as its TCC responsible process; on Windows open-skydive-native.exe, spawned detached and hidden
+// OSDNative executable inside WindletHelper.app, spawned directly so it inherits Windlet.app
+// as its TCC responsible process; on Windows windlet-native.exe, spawned detached and hidden
 // (docs/windows-executor.md). Discovery order is in the platform module.
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";

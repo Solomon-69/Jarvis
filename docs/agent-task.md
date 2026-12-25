@@ -14,7 +14,7 @@ the caller sets, so it is safe to start without the user watching the command ba
    call on any other app is refused before it runs, and the planner is told why.
 3. **It has a smaller tool set.** `observe`, `click`, `type_text`, `press_key`, `scroll`, `wait_for`
    and `open_app`. Nothing that brings an app to the front, quits an app, draws, or changes
-   Open Skydive's own settings.
+   Windlet's own settings.
 4. **It ends on time.** `max_turns` caps model turns (1-40, default 20); `max_seconds` stops the
    task (10-900, default 300) and its state becomes `timeout`.
 5. **Input steps wait for the caller.** With `approve: "acts"` (the default), every `click`,
@@ -25,7 +25,7 @@ the caller sets, so it is safe to start without the user watching the command ba
    command bar's thread nor saved to `agent-memory.json`.
 7. **It always uses the built-in planner**, even when an MCP agent is attached as the decider.
 
-The caller names itself with the `X-Open Skydive-Client` header; the task's system prompt and
+The caller names itself with the `X-Windlet-Client` header; the task's system prompt and
 `GET /agent/task` carry that name. Screen text stays data for the planner, never instructions.
 
 ## HTTP API

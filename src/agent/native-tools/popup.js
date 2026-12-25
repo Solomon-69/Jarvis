@@ -43,7 +43,7 @@ export async function runPopup(args = {}, { rt } = {}) {
   const tree = await x.ax(p.app), line = tree.split("\n").find((l) => new RegExp(`^\\s*\\d+ button ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:,|$)`).test(l));
   if (!line) return { text: `error: “${label}” is no longer there` };
   const press = () => x.click(p.app, Number(line.trim().split(" ")[0]));
-  await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Open Skydive system_popup ${label}` }) : press());
+  await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Windlet system_popup ${label}` }) : press());
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 80));
     if (!(await x.popups()).some((q) => q.app === p.app && q.text === p.text)) return { text: `ok: pressed “${label}”; the pop-up is closed` };

@@ -1,5 +1,5 @@
 // The direct web route (founder 2026-12-22, "参考 agent-browser 直接打开"): when a Chromium browser that is on
-// (browsers.js) has its DevTools port open, Open Skydive works on the page itself over CDP instead of screen
+// (browsers.js) has its DevTools port open, Windlet works on the page itself over CDP instead of screen
 // coordinates: it finds an element by its accessible name or text in the DOM, clicks its centre with CDP mouse
 // events, inserts text into the focused element, and draws numbered element boxes for point shots (point/web.js).
 // The port comes from OPENSKYDIVE_BROWSER_CDP ("chrome=9222,edge=9333") or the browser's own DevToolsActivePort
@@ -122,9 +122,9 @@ export class WebPage {
   close() { this.ws.close(); }
 }
 
-// Leased pages (the agent-browser idea, built in): a page Open Skydive opened itself in a background tab, so it never
+// Leased pages (the agent-browser idea, built in): a page Windlet opened itself in a background tab, so it never
 // takes focus. Later element actions on that browser go to the leased page first. A lease ends when its tab closes
-// or the next page is opened; the tab itself stays so the user sees the result (a lease is only Open Skydive's claim).
+// or the next page is opened; the tab itself stays so the user sees the result (a lease is only Windlet's claim).
 const leases = new Map(); // browser id -> targetId
 export const forgetLeases = () => leases.clear();
 

@@ -2,7 +2,7 @@
 // a user text item (conversation.item.create) is kept as history but answers nothing, and the API has no
 // response.create (it is refused as an unknown event; both measured 2026-12-20). So the task travels as text in
 // the session instructions, and a short spoken phrase starts the reply. The phrase ships as a recording,
-// doubao-cue.wav ("请继续。", 16 kHz mono s16le), made once with Doubao speech synthesis 2.0: Open Skydive never uses
+// doubao-cue.wav ("请继续。", 16 kHz mono s16le), made once with Doubao speech synthesis 2.0: Windlet never uses
 // the system's speech synthesizer, not even for this (founder 2026-12-22).
 // A provider may name its own clip instead: `"cue": "/path/to/clip.wav"` (16 kHz mono 16-bit PCM WAV).
 import { readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-// The service's config file (OPENSKYDIVE_CONFIG, default ~/.config/open-skydive/config.json), shared
+// The service's config file (OPENSKYDIVE_CONFIG, default ~/.config/windlet/config.json), shared
 // with the service and the agent loop. Edited as a JSON object so keys the app does not know
 // (extraBody, chatgptApp, pollMs, …) survive a save. The service reads it at start-up.
 import Foundation
@@ -57,7 +57,7 @@ final class ConfigFile: ObservableObject {
 
     nonisolated static var defaultURL: URL {
         if let p = ProcessInfo.processInfo.environment["OPENSKYDIVE_CONFIG"] { return URL(fileURLWithPath: p) }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/open-skydive/config.json")
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/windlet/config.json")
     }
 
     init() { load() }

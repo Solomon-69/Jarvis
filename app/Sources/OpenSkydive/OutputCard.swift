@@ -171,7 +171,7 @@ struct OutputCard: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .help(String(ui: "Let Open Skydive click and type in \(name). You can turn it off in Settings › Browsers."))
+        .help(String(ui: "Let Windlet click and type in \(name). You can turn it off in Settings › Browsers."))
     }
 
     private var transcript: some View {

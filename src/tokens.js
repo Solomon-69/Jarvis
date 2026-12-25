@@ -64,7 +64,7 @@ export function normalizeApps(apps, os = platform) {
   for (const raw of apps ?? []) {
     const id = os.appId(String(raw));
     const key = id.toLowerCase();
-    if (HIGH_RISK.has(key)) throw new Error(`${id} is high risk (a password manager, terminal or remote-control app); Open Skydive does not grant it`);
+    if (HIGH_RISK.has(key)) throw new Error(`${id} is high risk (a password manager, terminal or remote-control app); Windlet does not grant it`);
     if (!seen.has(key)) { seen.add(key); out.push(id); }
   }
   return out;

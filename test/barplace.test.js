@@ -1,4 +1,4 @@
-// place_bar: the deciders' way to lock, unlock, move and reset Open Skydive's own command bar (open-skydive://set).
+// place_bar: the deciders' way to lock, unlock, move and reset Windlet's own command bar (windlet://set).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,9 +41,9 @@ test("a call about something else is refused: the model says what the user means
 });
 
 test("the link locks after a move and unlocks before it", () => {
-  assert.equal(placeLink({ to: "top_left", lock: true }), "open-skydive://set?barPlace=top_left&barLocked=true");
-  assert.equal(placeLink({ to: "default", lock: false }), "open-skydive://set?barLocked=false&barPlace=default");
-  assert.equal(placeLink({ nudge: "down", steps: 2 }), "open-skydive://set?barNudge=down%3A2");
+  assert.equal(placeLink({ to: "top_left", lock: true }), "windlet://set?barPlace=top_left&barLocked=true");
+  assert.equal(placeLink({ to: "default", lock: false }), "windlet://set?barLocked=false&barPlace=default");
+  assert.equal(placeLink({ nudge: "down", steps: 2 }), "windlet://set?barNudge=down%3A2");
 });
 
 test("placeBar opens the link once; bad arguments go back to the model without opening anything", async () => {
@@ -51,13 +51,13 @@ test("placeBar opens the link once; bad arguments go back to the model without o
   const open = async (link) => { opened.push(link); };
   assert.match(await placeBar({ target: "command_bar", to: "default" }, open), /^ok: .*top centre.*stays locked.*language of the user/);
   assert.match(await placeBar({ target: "command_bar", to: "sideways" }, open), /^error: /);
-  assert.deepEqual(opened, ["open-skydive://set?barPlace=default"]);
+  assert.deepEqual(opened, ["windlet://set?barPlace=default"]);
   assert.match(placeNote({ lock: true }), /locked: dragging does not move it/);
 });
 
 test("every MCP decider is offered place_bar and told when to call it", () => {
   assert.ok(CHANNEL_TOOLS.find((x) => x.name === "place_bar")?.inputSchema.properties.lock);
-  assert.ok(ALLOWED.includes("mcp__open-skydive__place_bar"));
+  assert.ok(ALLOWED.includes("mcp__windlet__place_bar"));
   for (const os of ["darwin", "win32"]) assert.match(instructions(os), /call place_bar/);
 });
 

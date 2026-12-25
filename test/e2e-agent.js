@@ -30,7 +30,7 @@ const TASKS = [
 const frontId = () => /bundleID="([^"]+)"/.exec(execFileSync("lsappinfo", ["info", "-only", "bundleid", execFileSync("lsappinfo", ["front"]).toString().trim()]).toString())?.[1] ?? "?";
 let raised = 0;
 const sampler = setInterval(() => { try { if (frontId() === app) raised++; } catch {} }, 200);
-const mcp = new Client({ name: "open-skydive-e2e-agent", version: "0" }, { capabilities: {} });
+const mcp = new Client({ name: "windlet-e2e-agent", version: "0" }, { capabilities: {} });
 await mcp.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
 const display = async () => {
   const r = await mcp.callTool({ name: "observe", arguments: { app } });

@@ -2,7 +2,7 @@
 import Foundation
 
 func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1) } }
-let suite = "open-skydive.test.point-mark-defaults.\(getpid())"
+let suite = "windlet.test.point-mark-defaults.\(getpid())"
 let d = UserDefaults(suiteName: suite)!
 defer { d.removePersistentDomain(forName: suite) }
 

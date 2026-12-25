@@ -86,7 +86,7 @@ struct BlobView: View {
             .buttonStyle(.plain)
             .help("Open the command bar")
             HStack(spacing: 2) {
-                BlobButton(symbol: "waveform", help: "Talk to Open Skydive") { model.toggleListening() }
+                BlobButton(symbol: "waveform", help: "Talk to Windlet") { model.toggleListening() }
                 BlobButton(symbol: "gearshape", help: "Settings", action: openSettings)
             }
         }
@@ -130,7 +130,7 @@ struct BlobView: View {
 
     /// The model in use, in the words of the command bar's Agent capsule, and whether it can take a task.
     @MainActor static func modelName(_ s: ServiceSupervisor) -> (title: String, detail: String, ready: Bool) {
-        guard let models = s.health?.models, let a = models.agent else { return (String(ui: "Open Skydive"), String(ui: "Starting…"), false) }
+        guard let models = s.health?.models, let a = models.agent else { return (String(ui: "Windlet"), String(ui: "Starting…"), false) }
         if a.kind == "none" || (a.kind == "mcp" && a.model == "MCP agent") {
             return (String(ui: "Ready for quick tasks"), String(ui: "Choose a model for the rest"), false)
         }

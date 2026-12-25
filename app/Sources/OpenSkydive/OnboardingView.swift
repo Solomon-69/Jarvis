@@ -1,4 +1,4 @@
-// First-run onboarding: six pages under pager dashes on a dark, warm stage: what Open Skydive does (OnboardingWelcome), the edition to start with
+// First-run onboarding: six pages under pager dashes on a dark, warm stage: what Windlet does (OnboardingWelcome), the edition to start with
 // (OnboardingEdition), then by that edition start Claude (OnboardingClaude) or run a model on this Mac
 // (OnboardingGeek), the macOS approvals (OnboardingPermissions), a first task by voice
 // (OnboardingVoice) and the keys that call it (OnboardingShortcuts). Connecting an MCP agent is an advanced

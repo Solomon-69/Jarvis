@@ -1,6 +1,6 @@
 # Fixed rules
 
-Open Skydive works hands-free. It never stops to ask "are you sure?". Instead it follows the rules below, which are
+Windlet works hands-free. It never stops to ask "are you sure?". Instead it follows the rules below, which are
 part of the program. No AI, web page, file or message can switch them off.
 
 When a task runs into a rule, the app skips that part, does the rest, and says what it left out.

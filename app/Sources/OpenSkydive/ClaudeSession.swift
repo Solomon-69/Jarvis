@@ -1,5 +1,5 @@
 // Start Claude: opens Terminal with the user's own, unmodified Claude Code, attached to the command bar as its decider
-// (`open-skydive claude`, src/channel/launch.js). The user signs in and answers Claude Code's own questions there. This
+// (`windlet claude`, src/channel/launch.js). The user signs in and answers Claude Code's own questions there. This
 // app never reads, copies or stores that sign-in; it only sees whether a session is attached (health.decider.bridges).
 import AppKit
 
@@ -29,7 +29,7 @@ enum ClaudeSession {
         let dir = StateDir.url.appendingPathComponent("claude"), file = dir.appendingPathComponent("Start Claude.command")
         let text = """
         #!/bin/zsh
-        # Written by Open Skydive (Start Claude). Your own Claude Code decides the command bar's tasks while this window is open.
+        # Written by Windlet (Start Claude). Your own Claude Code decides the command bar's tasks while this window is open.
         export OPENSKYDIVE_PORT=\(port)
         export CLAUDE_BIN=\(quote(claude.path))
         exec \(quote(node.path)) \(quote(script.path)) claude

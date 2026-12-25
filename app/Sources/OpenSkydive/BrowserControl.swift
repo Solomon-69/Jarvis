@@ -59,7 +59,7 @@ enum BrowserControl {
 
     /// What turning a browser on allows, shown before it is turned on.
     static func risk(_ name: String) -> String {
-        String(ui: "Open Skydive will be able to click, type and scroll in every \(name) window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn \(name) off again in Settings › Browsers at any time, and it applies at once.")
+        String(ui: "Windlet will be able to click, type and scroll in every \(name) window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn \(name) off again in Settings › Browsers at any time, and it applies at once.")
     }
 
     /// Asks the user to confirm, then turns `id` on. Returns true when it is on afterwards.
@@ -67,7 +67,7 @@ enum BrowserControl {
     static func confirmAndEnable(_ id: String, name: String) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(ui: "Let Open Skydive control \(name)?")
+        alert.messageText = String(ui: "Let Windlet control \(name)?")
         alert.informativeText = risk(name)
         alert.addButton(withTitle: String(ui: "Turn On \(name)"))
         alert.addButton(withTitle: String(ui: "Cancel"))

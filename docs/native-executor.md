@@ -1,6 +1,6 @@
 # Native executor: contract
 
-Open Skydive's own macOS executor, with no OpenAI code. It replaces the backend that drives the ChatGPT
+Windlet's own macOS executor, with no OpenAI code. It replaces the backend that drives the ChatGPT
 app's computer-use runtime (`src/executor/openskydive.js`, kept as the `chatgpt` backend for comparison
 until the native one matches it). Founder 2026-12-15: build the whole executor in-house and compare the two
 on background computer-use tasks.
@@ -9,9 +9,9 @@ on background computer-use tasks.
 
 | Part | Path | Language | Owner tab |
 |---|---|---|---|
-| Helper app: AX tree, window capture, AX actions, keyboard and text input, socket server | `native/` (Swift package; product `OpenSkydiveHelper.app`) | Swift | NAT·核心 |
+| Helper app: AX tree, window capture, AX actions, keyboard and text input, socket server | `native/` (Swift package; product `WindletHelper.app`) | Swift | NAT·核心 |
 | Background pointer input (click, drag, scroll into a window that is not frontmost, pointer never moves) | `native/Sources/OSDNative/Pointer/` | Swift | NAT·指针 |
-| JS backend over the socket, backend switch, doctor, bundling into Open Skydive.app | `src/executor/native.js`, `src/executor/native/`, `src/config.js` (`executor.backend`), `app/build.sh` | JavaScript, shell | NAT·接入 |
+| JS backend over the socket, backend switch, doctor, bundling into Windlet.app | `src/executor/native.js`, `src/executor/native/`, `src/config.js` (`executor.backend`), `app/build.sh` | JavaScript, shell | NAT·接入 |
 | Comparison harness and report | `bench/compare/`, `docs/native-executor-results.md` | JavaScript | NAT·对照 |
 
 Each tab edits only its paths; a change to this contract is committed here first and announced to the other
@@ -19,31 +19,31 @@ tabs with `session-send`.
 
 ## Process and permissions
 
-1. `OpenSkydiveHelper.app` is an LSUIElement helper bundle nested at
-   `Open Skydive.app/Contents/Helpers/OpenSkydiveHelper.app` and signed with the same Developer ID identity
+1. `WindletHelper.app` is an LSUIElement helper bundle nested at
+   `Windlet.app/Contents/Helpers/WindletHelper.app` and signed with the same Developer ID identity
    `app/build.sh` uses.
-2. The service spawns its executable (`Contents/MacOS/OpenSkydiveHelper`) directly, detached and unref'd — never
-   through LaunchServices (`open`). When the service is hosted by `Open Skydive.app`, the helper inherits
-   `Open Skydive.app` (`com.solomon.openskydive`) as its TCC responsible process, so the user grants one
-   Accessibility row and one Screen Recording row (`Open Skydive`) and never sees an `OpenSkydiveHelper` row.
+2. The service spawns its executable (`Contents/MacOS/WindletHelper`) directly, detached and unref'd — never
+   through LaunchServices (`open`). When the service is hosted by `Windlet.app`, the helper inherits
+   `Windlet.app` (`com.solomon.windlet`) as its TCC responsible process, so the user grants one
+   Accessibility row and one Screen Recording row (`Windlet`) and never sees an `WindletHelper` row.
    One instance per user (`flock` on `native.lock`); a second launch exits. A service with a non-default
    socket (`OPENSKYDIVE_NATIVE_SOCKET`) gives its helper a lock beside that socket (`OPENSKYDIVE_NATIVE_LOCK`),
    so a test service never loses the lock to the user's helper. The service watches the helper it launched:
    one that exits before opening its socket fails the call at once with its exit code, signal or the pid
    that holds the lock, instead of waiting out the launch timeout (#224). Detached spawn lets the helper
-   survive a service restart (`open-skydive restart`), while `Open Skydive.app` stops it on quit, relaunch,
+   survive a service restart (`windlet restart`), while `Windlet.app` stops it on quit, relaunch,
    permission grant flip and self-update (`ServiceSupervisor.stopNestedHelper`, `UpdateInstaller`).
    On each new connection the service asks `health` for the helper's pid; a helper process that started before
    its own executable last changed (the app was updated or rebuilt under it), or before this service with
    missing grants, is stopped with SIGTERM and launched again (`src/executor/native/fresh.js`).
    `/health` lists what keeps the service from driving apps in `degraded` (`host_app_gone`: the
-   Open Skydive.app that started it died without stopping it; `ax_untrusted`; `helper_unavailable` with the
+   Windlet.app that started it died without stopping it; `ax_untrusted`; `helper_unavailable` with the
    last launch failure; `src/host.js`). The app replaces a service whose host app is gone once it is idle
    (`app/Sources/OpenSkydive/ServiceOrphan.swift`).
-   When the service runs outside `Open Skydive.app` (development CLI `node bin/openskydive.js serve`), the
-   spawned helper inherits the launching terminal's TCC grants; running `OpenSkydiveHelper.app` standalone
+   When the service runs outside `Windlet.app` (development CLI `node bin/openskydive.js serve`), the
+   spawned helper inherits the launching terminal's TCC grants; running `WindletHelper.app` standalone
    via `native/build.sh --open` launches it as its own process.
-3. It listens on the Unix socket `~/.local/state/open-skydive/native.sock` (0600). Requests and replies are JSON
+3. It listens on the Unix socket `~/.local/state/windlet/native.sock` (0600). Requests and replies are JSON
    lines: `{"id": n, "op": "...", ...}` → `{"id": n, "ok": true, ...}` or `{"id": n, "ok": false, "error": "..."}`.
 4. Requests on one connection run at the same time; replies come back as each finishes, matched by `id`.
    The service orders them (its per-app lanes, `src/lanes.js`): requests on different apps at once, pointer-only
@@ -52,14 +52,14 @@ tabs with `session-send`.
    in the helper, so the events of one drag never interleave with another's. Background `type` and `key` share an
    input gate in the helper; briefly taking the front for an Electron editor (below) holds it alone.
 5. Without a grant it answers `{"ok": false, "error": "permission: accessibility"}` (or `screen-recording`) and
-   never prompts by itself; onboarding in Open Skydive.app asks.
+   never prompts by itself; onboarding in Windlet.app asks.
 6. While the Mac's screen is locked (lock screen or screen saver), or this user's session is not on screen (another
    user is switched in, or the helper runs outside the signed-in desktop), the accessibility API answers a
    meaningless recursive `application X` tree and capture shows nothing. Every op that names an `app` then fails
    before resolving or launching it: `{"ok": false, "error": "screen-locked: <why>", "code": "screen_locked"}`.
    The lock comes from IOKit's console properties (`IOConsoleLocked`, the session's `IOConsoleUsers` entry), since
    on recent macOS `CGSessionCopyCurrentDictionary` no longer carries `CGSSessionScreenIsLocked`. `health` reports
-   it as `session`: `active`, `locked`, `not-on-console` or `no-session`; `open-skydive doctor` prints it. Every
+   it as `session`: `active`, `locked`, `not-on-console` or `no-session`; `windlet doctor` prints it. Every
    structured error also carries `code` (`permission`, `needs_focus`, `not_found`, `invalid_args`,
    `unimplemented`, `screen_locked`); the error text keeps its prefix for older clients.
 
@@ -88,7 +88,7 @@ pass. The built-in agent ends its run with the reason in the user's language.
 | `window` | `app` | `x`, `y`, `width`, `height` | Main window frame in global screen points |
 | `element` | `app`, `index` or `want` | `x`, `y`, `label` | Centre of an element in global screen points, and its live label. `want` (`{id?, text?}`) matches the identifier, else a description or title equal to `text`, else one that starts with `text` (a label carrying a value, `totalProgress\|00:02:17:01`) |
 | `pid` | `app` | `pid` | The running process `app` names, 0 when it is not running; never launches it. The service keys its per-app lanes on it, so a name, a bundle id and a path of one app share a lane |
-| `quit` | `app`, `timeout_ms?` | `state`, `name?`, `pid?` | Quits a running app as its Quit menu command does (`NSRunningApplication.terminate`, a quit Apple Event that needs no Automation grant): every window and tab closes. Never launches the app and never force-quits. `state` is `quit`, `not-running`, or `running` when it is still up after `timeout_ms` (default 5000, at most 15000), most likely asking something first (unsaved changes, "close all tabs?"). The service then sends one `key` of Escape (an open menu of the app blocks the quit request while it tracks) and asks once more. Refuses Finder, Dock, the login window, menu bar and notification services, and Open Skydive itself. A background app ignores a synthesized cmd+w (it has no key window) and Chromium browsers want cmd+q held, so the service sends a `key` of cmd+q here. For two minutes after a quit the service fails reads and actions on that app while it is not running, instead of letting the helper start it again |
+| `quit` | `app`, `timeout_ms?` | `state`, `name?`, `pid?` | Quits a running app as its Quit menu command does (`NSRunningApplication.terminate`, a quit Apple Event that needs no Automation grant): every window and tab closes. Never launches the app and never force-quits. `state` is `quit`, `not-running`, or `running` when it is still up after `timeout_ms` (default 5000, at most 15000), most likely asking something first (unsaved changes, "close all tabs?"). The service then sends one `key` of Escape (an open menu of the app blocks the quit request while it tracks) and asks once more. Refuses Finder, Dock, the login window, menu bar and notification services, and Windlet itself. A background app ignores a synthesized cmd+w (it has no key window) and Chromium browsers want cmd+q held, so the service sends a `key` of cmd+q here. For two minutes after a quit the service fails reads and actions on that app while it is not running, instead of letting the helper start it again |
 | `reset` | `app?` | | With `app`: that app's request ended; drop its window bindings and end its indicator 4 s later unless another request on it comes first (requests on other apps may still run). Without: drop window bindings and release anything held. The activity indicator (below) ends 4 s later unless another request comes first. Element indices stay valid until the next `ax` of the app replaces them (a client observes in one request and clicks in the next); apps that quit are dropped. Any menu the app still has open (a context menu from a right click, a pop-up button's menu, a menu bar menu) is closed with `AXCancel` first, so no request leaves the app blocked |
 
 Every op must leave the front app, the key window and the pointer position exactly as they were. Anything that

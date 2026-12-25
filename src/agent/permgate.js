@@ -12,7 +12,7 @@ const HEALTH_MS = 3000;
 
 export class PermissionError extends Error {
   constructor(missing) {
-    super(`Open Skydive needs ${missing.map((m) => (m === "accessibility" ? "Accessibility" : "Screen Recording")).join(" and ")} before it can run a task. Open Settings > Permissions to allow it.`);
+    super(`Windlet needs ${missing.map((m) => (m === "accessibility" ? "Accessibility" : "Screen Recording")).join(" and ")} before it can run a task. Open Settings > Permissions to allow it.`);
     this.status = 409;
     this.extra = { code: "permission", missing };
   }
@@ -37,7 +37,7 @@ export async function permissionGap(client, os = platform) {
 
 // Throws PermissionError when a run started now would plan on a hosted model without the approvals it needs.
 // `provider`: the provider the request names, if any. Runs an attached MCP agent decides spend no credits.
-// For a direct Open Skydive shortcut change (isDirectShortcutOnly), returns { shortcutOnly: true, missing }
+// For a direct Windlet shortcut change (isDirectShortcutOnly), returns { shortcutOnly: true, missing }
 // instead of throwing so the run may call ONLY change_settings with shortcut args; any other tool still fails
 // with PermissionError inside AgentRun.exec.
 export async function assertCanRun(runs, provider, os = platform, instruction = "") {

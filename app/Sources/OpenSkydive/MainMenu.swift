@@ -1,4 +1,4 @@
-// The main menu shown while Open Skydive is the active Dock app: app, Edit (so ⌘C/⌘V/⌘A work in the
+// The main menu shown while Windlet is the active Dock app: app, Edit (so ⌘C/⌘V/⌘A work in the
 // command bar and settings fields) and Window.
 import AppKit
 
@@ -7,8 +7,8 @@ enum MainMenu {
     static func install(target: AppDelegate) {
         let main = NSMenu()
 
-        let app = NSMenu(title: "Open Skydive")
-        app.addItem(withTitle: String(ui: "About Open Skydive"), action: #selector(AppDelegate.showAbout), keyEquivalent: "").target = target
+        let app = NSMenu(title: "Windlet")
+        app.addItem(withTitle: String(ui: "About Windlet"), action: #selector(AppDelegate.showAbout), keyEquivalent: "").target = target
         app.addItem(.separator())
         let settings = app.addItem(withTitle: String(ui: "Settings…"), action: #selector(AppDelegate.openSettings), keyEquivalent: ",")
         settings.target = target
@@ -21,12 +21,12 @@ enum MainMenu {
             news.target = target
         }
         app.addItem(.separator())
-        app.addItem(withTitle: String(ui: "Hide Open Skydive"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: String(ui: "Hide Windlet"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let others = app.addItem(withTitle: String(ui: "Hide Others"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         others.keyEquivalentModifierMask = [.command, .option]
         app.addItem(withTitle: String(ui: "Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(withTitle: String(ui: "Quit Open Skydive"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: String(ui: "Quit Windlet"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         add(app, to: main)
 
         let edit = NSMenu(title: String(ui: "Edit"))
