@@ -1,36 +1,54 @@
 # Jarvis
 
-A free, sky-blue Mac app that does tasks for you: open the command bar, say or type what you want, and it clicks and
-types in your apps.
+A free assistant for the Mac. Say or type what you want and it does it on the screen, in your own apps: it moves the
+pointer (sky blue while it works), clicks and types. Touch the mouse or keyboard and it pauses until you let go.
 
-Jarvis is a personal copy of [OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive) by the OpenSkydive
-contributors, used under the [MIT licence](LICENSE). The app, the service and the native helper are their work. This copy
-changes the colour, the name, and the money: there is no account, no plan, nothing to buy, and no connection to the
-original maker's servers. It adds a small blob in the top-right corner, instant actions that need no model, fixed safety
-rules, and answers to macOS pop-ups when you ask for them. [NOTICE.md](NOTICE.md) lists the other projects it builds on.
+## What you need
 
-It is not affiliated with OpenAI or with the original project. "Skydive" is a trademark of its owner.
+- A Mac with Apple silicon, macOS 14 or later.
+- A brain for tasks that need one: your own Claude Code sign-in (or Codex or Antigravity), or a model that runs on the
+  Mac. Simple things such as opening an app need none. There is no Jarvis account and nothing to buy.
 
-## What decides a task
+## Install
 
-1. **Instant actions** need no model: opening apps, simple sums and many settings.
-2. **Claude**: press Start Claude in the app. It opens an ordinary Claude Code session that you sign in to yourself.
-   Jarvis never reads or stores that sign-in.
-3. **A model on this Mac**: LM Studio, Ollama or Qwen4. It works offline.
+Download `Jarvis.app` from this repository's Releases page, move it to Applications and open it. The welcome screens
+walk you through the permissions.
 
-Speech becomes text on the Mac, and answers are spoken with the Mac's own voices.
+## Use
 
-## Rules it always follows
+Say "Hey Jarvis", click the orb in the top-right corner, or tap Left Control to talk. Press `Ctrl+Space` to type.
+`Ctrl+Option+Esc` stops a task. More: [docs/product/jarvis-guide.md](docs/product/jarvis-guide.md).
 
-It never asks for confirmation. It has fixed rules in code instead: see [docs/rules.md](docs/rules.md).
+## Permissions
 
-## Build
+- **Accessibility**: to read the screen, click and type.
+- **Screen Recording**: to see the window it works in.
+- **Microphone** and **Speech Recognition**: to hear you.
+
+It never clicks or types in password managers or terminals. Browsers are controlled by default; turn any of them off
+in Settings → Browsers. The fixed safety rules are in [docs/rules.md](docs/rules.md).
+
+## Build from source
+
+You need the Xcode Command Line Tools (Swift) and Node.js 20 or later.
 
 ```sh
 npm ci --ignore-scripts
 npm test
-app/build.sh
+app/build.sh --install --open
 ```
 
-The Command Line Tools are enough; Xcode is not needed. More: [models](docs/models.md), [Claude](docs/clients/claude-code-channel.md),
-[run traces](docs/run-traces.md), [uninstall](docs/uninstall.md).
+The build signs with your "Developer ID Application" certificate if you have one, otherwise ad-hoc (macOS then asks for
+the permissions again after each rebuild). The app carries its own Node: set `NODE` or put a self-contained binary from
+nodejs.org at `.tools/node` (Homebrew's Node does not run on its own). Full Xcode is not needed.
+
+## Uninstall
+
+Quit Jarvis from the menu bar and drag it to the Trash. That keeps your settings; to remove everything, follow
+[docs/uninstall.md](docs/uninstall.md).
+
+## Credits
+
+Jarvis is based on [OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive) by the OpenSkydive contributors, used
+under the [MIT License](LICENSE). The app, the service and the native helper are their work. [NOTICE.md](NOTICE.md)
+lists the other projects it builds on. Jarvis is not affiliated with OpenAI or with the original project.
