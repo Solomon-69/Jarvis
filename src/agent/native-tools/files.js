@@ -10,21 +10,22 @@ const FILES_RE = /重命名|改名|批量|文件夹|目录|\b(rename|files?|fold
 export const wantsFiles = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && FILES_RE.test(m.content));
 
-export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document or PDF as text or every document of a folder in one call (path: the folder), make_folder, move files (names or patterns such as *.png) into a folder (to), or batch-rename. " +
+export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document or PDF as text or every document of a folder in one call (path: the folder), make_folder, move files (names or patterns such as *.png) into a folder (to), batch-rename, or append text to a text file. " +
   "Use rename to rename multiple files in one call instead of renaming one by one in Finder/Explorer. Use read_pdf to read tables or text from a PDF directly.";
 
 export const FILES_PROPERTIES = {
-  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture"], description: "File operation to perform" },
-  path: { type: "string", description: "Folder path (for list/rename) or PDF file path/name (for read_pdf). Relative paths check ~, ~/Desktop, and ~/Documents." },
+  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture", "append"] },
+  path: { type: "string", description: "The folder, or the file; relative to ~, Desktop or Documents" },
   query: { type: "string", description: "find: words in the file name or text" },
-  names: { type: "array", items: { type: "string" }, description: "move: file names or patterns such as *.png, inside path" },
+  names: { type: "array", items: { type: "string" }, description: "move: names or patterns (*.png) in path" },
   to: { type: "string", description: "move: the folder to move into, made when missing; zip, picture: the new file's name" },
   zip: { type: "boolean", description: "move: also zip `to`" },
   turn: { type: "string", enum: ["right", "left", "around"], description: "picture: turn it" },
   width: { type: "number", description: "picture: new width in pixels" },
+  text: { type: "string", description: "append: the lines" },
   renames: {
     type: "array",
-    description: "For rename: list of {from, to} filenames inside path (keeps files in the same folder, never overwrites existing files)",
+    description: "rename: names inside path; never overwrites",
     items: {
       type: "object",
       properties: { from: { type: "string" }, to: { type: "string" } },

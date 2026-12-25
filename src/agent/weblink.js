@@ -26,7 +26,7 @@ const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|
 export const isBrowser = (app) => BROWSER.test(String(app ?? ""));
 
 // A new tab's own title: not a loaded page.
-const BLANK = /^(new tab|untitled|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
+const BLANK = /^(new tab|untitled|about:blank|start page|favorites|page de départ|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
 
 // The search page of a query in this browser: Edge's own engine is Bing, every other browser's is Google.
 export function searchUrl(app, query) {
@@ -137,12 +137,22 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
   }
 }
 
+/** Safari puts each page it is given in a tab of its own. An empty tab in front (cmd+t was pressed for it) would stay behind, and clearing
+ * it away afterwards took a comparison of two pages 20 s: it is closed first. Only a tab that shows nothing at all. */
+export async function closeEmptyTab(app, x, os = platform.name) {
+  if (os !== "darwin" || !/^(?:safari|com\.apple\.safari)$/i.test(app) || typeof x?.ax !== "function" || typeof x.key !== "function") return false;
+  const title = /^Window: "([^"]*)"/.exec(String(await x.ax(app).catch(() => "")))?.[1]?.trim();
+  if (!title || !BLANK.test(title)) return false;
+  return x.key(app, "cmd+w").then(() => true, () => false);
+}
+
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the address bar on macOS), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
 export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
   const bg = await background(app, target.url).catch(() => null);
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
+  await closeEmptyTab(app, x, os);
   const before = await titles(app, os);
   await open(os === "win32" ? winImage(app) : app, { url: target.url });
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);

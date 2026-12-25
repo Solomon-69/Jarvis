@@ -1,6 +1,6 @@
 // More of the files tool: find files by words, read a document as text, make a folder and move files into one. Inside the home
 // folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { picture, zip } from "./files-make.js";
@@ -37,6 +37,18 @@ async function read({ path }, { run, home }) {
   if (!TEXT.has(ext) && !RICH.has(ext)) return { text: `error: ${ext || "this kind of file"} cannot be read as text` };
   const text = RICH.has(ext) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]) : readFileSync(file, "utf8");
   return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
+}
+
+const NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_000;
+/** Lines at the end of a text file that is there already. What stands in it stays: this is not writing over (rules: replace). */
+async function append({ path, text }, { home }) {
+  const file = resolveHomePath(path, { home, searchDesktop: true });
+  if (typeof text !== "string" || !text.trim() || text.length > APPEND_MAX) return { text: "error: append needs text, 20,000 characters at most" };
+  if (!existsSync(file)) return { text: `error: file not found: ${path}` };
+  if (!lstatSync(file).isFile() || basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: append works on plain text files only (.txt, .md, .csv, .tsv, .log)" };
+  const before = readFileSync(file, "utf8");
+  appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}${text.replace(/\n*$/, "")}\n`);
+  return { text: `ok: added to the end of ${short(file, home)}; it now ends with:\n${readFileSync(file, "utf8").trimEnd().split("\n").slice(-4).join("\n")}` };
 }
 
 const FOLDER_FILES = 20, FOLDER_CHARS = 1500;
@@ -82,7 +94,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, append };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {

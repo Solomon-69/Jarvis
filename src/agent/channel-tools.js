@@ -19,7 +19,7 @@ export const CHANNEL_TOOLS = [
   {
     name: "open_app",
     description: "Launch an app in the background (it is not brought to the front unless front: true, which only the user may ask for). " +
-      "In a browser, url opens a website and search searches the web for words: the browser shows the page (Chrome and Edge come to the front), and the result says which page it shows. Each url gets a tab of its own: never press cmd+t before it, and to compare pages read each one right after it is opened. " +
+      "In a browser, url opens a website and search searches the web for words: the browser shows the page (Chrome and Edge come to the front), and the result says which page it shows. Each url gets its own tab: no cmd+t. " +
       "Use it to search or open a site (在浏览器搜索 X, 打开 X 网站) instead of typing into the address bar, where a Return in a background browser may load nothing.",
     inputSchema: { type: "object", required: ["app"], properties: { app: { type: "string", description: "Bundle id, app name or .app path" }, front: { type: "boolean" }, ...WEB } },
   },

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runMore } from "../src/agent/native-tools/files-more.js";
@@ -36,4 +36,13 @@ test("an event can have an alert, a place and notes", async () => {
   const r = await runCalendar({ action: "add", title: "Survey", start: "2027-03-14 15:00", alert_minutes: 60, location: "Pier 2" }, { run });
   assert.match(r.text, /alert 60 minutes before/);
   assert.match(script, /location: "Pier 2"[\s\S]*DisplayAlarm\(\{ triggerInterval: -60 \}\)/);
+});
+
+test("lines go to the end of a text file and what stood there stays", async () => {
+  const home = mkdtempSync(join(tmpdir(), "jv-append-"));
+  writeFileSync(join(home, "hills.txt"), "Hills");
+  assert.match((await runMore("append", { path: "~/hills.txt", text: "Ben Nevis: 1,345 m\n" }, { home })).text, /^ok/);
+  assert.equal(readFileSync(join(home, "hills.txt"), "utf8"), "Hills\nBen Nevis: 1,345 m\n");
+  writeFileSync(join(home, ".zshrc"), "x");
+  for (const path of ["~/none.txt", "~/.zshrc", "/etc/hosts"]) assert.match((await runMore("append", { path, text: "y" }, { home })).text, /^error/, path);
 });
