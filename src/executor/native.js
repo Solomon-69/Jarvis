@@ -218,6 +218,8 @@ export class NativeExecutor {
     return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
   }
   // The macOS questions open now (native SystemPopups): [{app, text, buttons}] or {app, password: true}.
+  /** May Jarvis send Apple Events to this app (agent/native-tools/may-script.js)? */
+  async mayControl(target, { ask = false } = {}) { return (await this.op("maycontrol", { target, ask }, ask ? 120000 : 3000)).state; }
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups() { try { return (await this.op("popups", {}, 2000)).popups ?? []; } catch { return []; } }

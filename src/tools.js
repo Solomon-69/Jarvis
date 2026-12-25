@@ -6,6 +6,7 @@
 // the real mouse, an app brought to the front) runs alone, and also holds the host-wide desk
 // (desk.js) against other processes. Each request ends by dropping that app's bindings, so no
 // capture stream outlives a request.
+import { setScriptGate } from "./agent/native-tools/may-script.js";
 import { popupNote } from "./agent/native-tools/popup.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
@@ -95,6 +96,7 @@ export class Runtime {
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
     this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "jarvis.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
     this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
+    if (!deps.executor && typeof this.executor.mayControl === "function") setScriptGate((app, o) => this.executor.mayControl(app, o));
     this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
     this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });

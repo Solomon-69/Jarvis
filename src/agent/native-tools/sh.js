@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { applescript, jxa as runJxa } from "../../osa/pool.js";
+import { mayScript } from "./may-script.js";
 
 export function exec(cmd, args = [], opts = {}) {
   const { timeout = 30000, env } = opts;
@@ -20,8 +21,11 @@ export const asq = (s) => `"${String(s ?? "").replaceAll("\\", "\\\\").replaceAl
 
 // AppleScript and JXA run in the service's resident osascript worker (src/osa/pool.js), never in a
 // new osascript per call. A test passes its own `run` and sees the osascript command it stands for.
-const plain = (script, timeout, run) =>
-  run === exec ? applescript(script, { timeout }) : run("/usr/bin/osascript", ["-e", script], { timeout });
+const plain = async (script, timeout, run) => {
+  if (run !== exec) return run("/usr/bin/osascript", ["-e", script], { timeout });
+  await mayScript(script);
+  return applescript(script, { timeout });
+};
 
 // Numbers, Pages and Keynote have two bundle ids: com.apple.Numbers in the newer edition, com.apple.iWork.Numbers in the App Store one
 // most Macs have. A script names the newer; when it does not compile (no such app here), the older is used, and remembered.
@@ -36,8 +40,8 @@ export async function osascript(script, timeout = 30000, run = exec) {
     return out;
   }
 }
-export const jxa = (script, timeout = 30000, run = exec) =>
-  run === exec ? runJxa(script, [], { timeout }) : run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
+export const jxa = async (script, timeout = 30000, run = exec) =>
+  run === exec ? (await mayScript(script), runJxa(script, [], { timeout })) : run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
 
 const BLOCKED_SEGMENTS = new Set([".ssh", ".gnupg", ".aws", ".kube", ".config", "Keychains"]);
 
