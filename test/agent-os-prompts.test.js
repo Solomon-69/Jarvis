@@ -22,12 +22,12 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // The opening lists place_bar, which moves or locks the command bar (barplace.js, #147).
   // A browser the user does not name is app "browser": the default browser or the one open (browser.js, #42).
   // rule 9 hands a check only the user may pass (CAPTCHA, a code, a payment) to them with hand_to_user (handover.js).
-  assert.deepEqual(prompts("darwin").map(sha), ["c0998813110733fc", "6f9c1178eea62155", "c89ce906168f8ee2", "669a040ac3dbf48b", "766b3621596605c0"]);
+  assert.deepEqual(prompts("darwin").map(sha), ["4052d7b720665651", "6f9c1178eea62155", "c89ce906168f8ee2", "669a040ac3dbf48b", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "cbb546b7d1403980", "every Mac tool description and schema (place_bar; native-tools fast paths; notes, calendar, document, check_dates; hand_to_user; mark_screen draws on screen like a pen; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings with voice_name, voice_pace, voice_volume, shortcuts, click_marks, word_marks; fill_password; change_settings icon_click)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "75930ce74e801e97", "every Mac tool description and schema (place_bar; native-tools fast paths; notes, calendar, document, check_dates; hand_to_user; mark_screen draws on screen like a pen; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings with voice_name, voice_pace, voice_volume, shortcuts, click_marks, word_marks; fill_password; change_settings icon_click)");
   assert.match(systemPromptFor("win32"), /A browser the user does not name \(浏览器, the browser\) is app "browser"/);
   assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });

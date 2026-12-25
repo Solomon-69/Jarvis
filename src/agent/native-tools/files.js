@@ -1,5 +1,4 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
-import { checkPlace } from "../../rules/index.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
@@ -104,7 +103,6 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     for (const to of toSet) {
       if (!fromSet.has(to) && existsSync(join(dir, to))) return { text: `error: target file already exists: ${to}` };
     }
-    for (const to of toSet) await checkPlace(join(dir, to));
     // Two-phase rename via temporary names avoids collisions when swapping or shifting names.
     const tag = `.osd-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const staged = [];

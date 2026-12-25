@@ -21,19 +21,10 @@ export const DESTROY = whole([
   "vider la corbeille.*", "supprimer (?:définitivement|immédiatement|pour toujours).*",
   "vaciar (?:la )?papelera.*", "eliminar (?:definitivamente|permanentemente|inmediatamente|para siempre|de inmediato).*",
 ]);
-// Anything that is gone from where it was, the Trash included, and work thrown away unsaved.
-export const DELETE = whole(["(?:yes|no|ok),? (?:delete|remove|discard).*", "(?:.{1,30} )(?:and|&) delete", "remove(?! (?:formatting|filters?|highlight|links?|styles?|background|from (?:dock|sidebar|cart|basket|favou?rites)))(?: .{1,40})?", "overwrite.*", "écraser.*", "sobrescribir.*", "delete(?! key).*", "move (?:.{1,60} )?to (?:the )?(?:trash|bin)", "trash", "bin", "discard.*", "don.?t save", "revert.*", "supprimer.*", "(?:mettre|placer|déplacer) .*(?:à|dans|vers) la corbeille", "ne pas enregistrer", "eliminar.*", "borrar.*", "(?:mover|trasladar) .*a la papelera", "no guardar"]);
-export const CLEAR = whole(["clear (?:all|history|everything|browsing|chat|conversation|list|recents?|data|.{1,30} data).*", "effacer (?:l.historique|les données|la conversation).*", "borrar (?:historial|datos).*"]);
 // Beside a text that is written, these send it; with nothing written they only open the place to write.
 export const REPLY = whole(["share", "invite", "forward", "partager", "inviter", "reply(?: all)?", "comment", "add (?:a )?comment", "répondre", "commenter", "responder", "comentar"]);
 export const MESSAGE_FIELD = /\b(?:messages?|reply|replies|comments?|chat|tweet|post|what.s happening|répon\w+|commentaires?|mensajes?|responder|comentarios?)\b/i;
-export const UNSAVED = /\b(?:save|enregistrer|guardar)\b/i;
 export const REPLACE = whole(["replace(?! (?:all|with|and)\\b).*", "overwrite.*", "remplacer", "écraser.*", "reemplazar", "sobrescribir.*"]);
-export const INSTALL = whole(["install(?: now| anyway| app| .{1,40})?", "installer(?: .{1,40})?", "instalar(?: .{1,40})?", "add (?:extension|to chrome|to firefox|to safari)", "update now", "restart now"]);
-export const CONNECT = whole(["connect(?: .{1,40})?", "authorize(?: .{1,40})?", "authorise(?: .{1,40})?", "link account.*", "se connecter avec .*", "associer.*", "conectar .*"]);
-// "Accept all", "I agree": a yes to a web site's terms or trackers.
-export const AGREE = whole(["(?:yes,? )?(?:i )?(?:accept|agree|consent)(?: .{1,40})?", "(?:tout |j.)?accepte[rz]?(?: .{1,40})?", "aceptar?(?: .{1,40})?"]);
-export const EXTENSION = /extension|erweiterung|extensión/i;
 // A plain button becomes a permanent one when its dialog says there is no way back.
 export const DELETE_BUTTON = whole(["delete.*", "remove.*", "erase.*", "empty.*", "ok", "yes", "continue", "confirm", "discard.*", "don.t save", "supprimer.*", "effacer.*", "continuer", "oui", "eliminar.*", "borrar.*", "continuar", "sí"]);
 export const NO_WAY_BACK = /(?:can.?t|cannot|can not|not be able to) (?:be )?und(?:o|one)|permanent|immediately|for ?ever|irreversib|irréversib|définitivement|immédiatement|(?:ne (?:peut|pouvez|pourrez)).{0,20}annul|no se puede deshacer|no podrás deshacer|para siempre/i;
@@ -47,7 +38,11 @@ export const SAID_SEND = any([
   "envoie\\w*", "envoy\\w+", "réponds?", "publie\\w*", "écris à", "dis à", "partage\\w*", "envía\\w*", "enviar\\w*", "manda\\w*", "responde\\w*", "publica\\w*", "dile", "escribe a",
 ]);
 
-export const ALLOW = whole(["confirm", "confirmer", "confirmar", 
+export const SAID_PAY = any(["buy\\w*", "purchase\\w*", "pay\\w*", "order\\w*", "check ?out", "book\\w*", "rent\\w*", "donate\\w*", "top up", "subscribe\\w*", "get me", "free trial", "ach[eè]te\\w*", "acheter", "commande\\w*", "paye\\w*", "payer", "r[ée]serve\\w*", "abonne\\w*", "compra\\w*", "paga\\w*", "pide\\w*", "reserva\\w*"]);
+export const SAID_DELETE = any(["delet\\w*", "remov\\w*", "eras\\w*", "empt(?:y|ies|ying)", "clear\\w*", "clean\\w*", "trash\\w*", "bin", "get rid of", "throw \\w+ (?:away|out)", "supprim\\w*", "effac\\w*", "vide\\w*", "jette\\w*", "elimin\\w*", "borr\\w*", "vac[ií]a\\w*"]);
+export const SAID_REPLACE = any(["replac\\w*", "overwrit\\w*", "over (?:it|the old|the existing)", "same (?:name|file)", "updat\\w*", "remplac\\w*", "écras\\w*", "reemplaz\\w*", "sobrescrib\\w*"]);
+export const LISTENS = /\b(?:camera|microphone|caméra|micro|cámara|micrófono)\b/i;
+export const ALLOW = whole([
   "allow(?: .{1,60})?", "always allow", "grant(?: .{1,40})?", "open anyway", "approve", "trust(?: .{1,40})?", "autoriser(?: .{1,60})?", "toujours autoriser", "ouvrir quand même", "approuver", "se fier.*", "permitir(?: .{1,60})?", "permitir siempre", "abrir (?:igualmente|de todos modos)", "confiar.*",
 ]);
 // In a system pop-up these say yes too.
@@ -67,12 +62,8 @@ export const SAID_SECURITY = any([
   "confidentialité", "sécurité", "autoris\\w+", "accès", "mot de passe", "partage", "privacidad", "seguridad", "permisos?", "acceso", "contraseña",
 ]);
 
-// The pages that say what apps may do: only the person switches those.
-export const PRIVACY_PAGE = /privacy|full disk|screen (?:&|and) (?:system )?audio|screen recording|input monitoring|automation|files (?:&|and) folders|developer tools|app management|override|camera|microphone|location|accessibility|confidentialité|accessibilité|privacidad|accesibilidad/i;
 export const SAFE_IN_SETTINGS = /^(?:back|forward|search|close|done|précédent|suivant|rechercher|atrás|adelante|buscar)$/i;
 export const RUN = whole(["run(?: .{1,40})?", "accept(?: .{1,40})?", "yes.*", "proceed", "keep(?: all)?", "apply(?: .{1,20})?"]);
-// "Connect" to a Wi-Fi network or a call is not giving an app access.
-export const NOT_ACCESS = /^connect(?: to (?:server|network|wi-?fi).*|ed.*|ion.*)?$/i;
 
 const NOT = "(?:don.?t|do not|never|without|not|ne|sans|no|sin|nunca|jamais)";
 /** The user's words ask for it, and do not say not to: "write the email but don't send it". */

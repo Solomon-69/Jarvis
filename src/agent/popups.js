@@ -3,8 +3,7 @@
 //
 //   auto   Jarvis presses it alone: "Not now" on an offer, OK on a notice with nothing to choose. The program is signed, the task is
 //          working in it, nothing is granted, nothing leaves the Mac, and exactly one button fits.
-//   ask    the person is asked on Jarvis's card before the press (src/rules/judge.js decides that at the press itself).
-//   hand   only the person: passwords, the boxes of macOS, an AI tool's approval question.
+//   hand   only the person: passwords, an AI tool's approval question.
 //   leave  part of the task (a Save panel, a choice): the agent goes on with it, under the same rules.
 //
 // Cookie questions and newsletters are in web pages: src/popups/. Every pop-up is written down once with what was done (popup-log.js).
@@ -20,16 +19,14 @@ const OFFER = /\b(?:updates?|upgrade|new version|what.s new|rate|rating|review|f
 /** {how, button?, why} for one pop-up as the helper read it. */
 export function decide(p) {
   if (p.password) return { how: "hand", why: "a password or Touch ID" };
-  if (p.kind === "system" || !p.kind) return { how: "hand", why: "a box of macOS" };
   const press = (label) => judgePress({ labels: [label], role: "AXButton", bundle: p.app, window: p.title, dialog: p.text });
   const verdicts = (p.buttons ?? []).map((b) => ({ b, hit: press(b) }));
   if (verdicts.some((v) => v.hit?.rule === "ai")) return { how: "hand", why: "an AI tool asks its own person" };
-  if (p.kind !== "app" || !p.signer) return { how: "leave", why: p.signer ? "another app's window" : "nobody signed this program" };
+  if (p.kind !== "app" || !p.signer) return { how: "leave", why: p.signer ? (p.kind === "system" ? "a box of macOS" : "another app's window") : "nobody signed this program" };
   const no = p.buttons.filter((b) => NOT_NOW.test(b));
   if (no.length === 1 && OFFER.test(`${p.title} ${p.text}`)) return { how: "auto", button: no[0], why: "an offer" };
   if (p.buttons.length === 1 && NOTICE.test(p.buttons[0]) && !press(p.buttons[0])) return { how: "auto", button: p.buttons[0], why: "a notice" };
-  const ask = verdicts.find((v) => v.hit?.how === "ask");
-  return ask ? { how: "ask", why: ask.hit.rule } : { how: "leave", why: "part of the task" };
+  return { how: "leave", why: p.kind === "system" ? "a box of macOS" : "part of the task" };
 }
 
 const RESULT = { closed: "closed", open: "still open after the press", failed: "still open after the press", changed: "it changed before the press", covered: "something lies over it", unclear: "two buttons have that name", gone: "gone", refused: "refused" };

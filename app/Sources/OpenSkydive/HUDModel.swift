@@ -348,12 +348,6 @@ final class HUDModel: ObservableObject {
     private func handle(_ event: AgentEvent) {
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
-        if case .ask(let q) = event {
-            AskCard.shared.send = { [client] id, ok in Task { await client.answer(id, ok) } }
-            AskCard.shared.show(q)
-            return
-        }
-        if case .askEnd(let id) = event { AskCard.shared.end(id); return }
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and
         // runs started by other callers; only this bar's own active run updates `activity`.
         if case .step(let run, let agentID, let agent, let app, let action, let label, let point) = event {
@@ -385,7 +379,6 @@ final class HUDModel: ObservableObject {
             note(activity)
         case .step, .mark:
             break
-        case .ask, .askEnd: break // settled above
         case .voice(let chunk):
             voiceEvent(chunk)
         case .text(let run, let delta):

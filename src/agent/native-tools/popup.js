@@ -1,6 +1,6 @@
-// system_popup: reads the questions open now and presses a button in one by name, through the same guarded press as everything else, so the
-// fixed rules decide (src/rules/). The boxes of macOS itself (an app asks for the microphone, an app was downloaded from the internet,
-// a password) are the person's: they are read out, never pressed, not even their No. src/agent/popups.js is the rulebook.
+// system_popup: reads the questions open now, those of macOS too, and presses a button in one by name, through the same guarded press as
+// everything else, so the fixed rules decide (src/rules/): yes when the user's own words ask for it, no always. Password and Touch ID
+// windows are never touched. src/agent/popups.js is the rulebook.
 import { logPopup } from "../popup-log.js";
 import { decide, pressed } from "../popups.js";
 
@@ -9,8 +9,8 @@ const NO = /^(?:don.?t allow|cancel|deny|not now|no|done|ne pas autoriser|refuse
 
 export const wantsPopup = () => true; // a question can appear in any task
 
-export const POPUP_HELP = "Read a pop-up that is open in front of everything, or answer one of an app. read says what it asks and its buttons; press presses one by its name, or yes / no. " +
-  "The boxes of macOS (permissions, passwords, warnings about apps) are the user's alone: say what it asks and call hand_to_user when the task needs it.";
+export const POPUP_HELP = "Read or answer a pop-up that is open in front of everything (an app asking for a permission, a warning about a downloaded app). " +
+  "read says what it asks and its buttons; press presses one by its name, or yes / no. Use it when a result says a pop-up is open, or the user asks to allow or deny one.";
 export const POPUP_PROPERTIES = {
   action: { type: "string", enum: ["read", "press"] },
   button: { type: "string", description: "its name, or yes / no" },
@@ -22,8 +22,8 @@ const said = (p) => (p.password ? "macOS asks for the user's password or Touch I
 export const popupNote = (popups, did = []) => {
   const out = did.length ? [`Pop-ups closed by themselves: ${did.join("; ")}.`] : [];
   // A password window does not stop work in other apps, and a planner can do nothing about it: not worth a line each time.
-  const theirs = (popups ?? []).filter((p) => !p.password && decide(p).how === "hand");
-  if (theirs.length) out.push(`A macOS pop-up is open in front, and only the user can answer it: ${theirs.map(said).join("; ")}. Go on with the rest; if the task needs it, call hand_to_user and say what to press.`);
+  const open = (popups ?? []).filter((p) => !p.password && (p.kind === "system" || decide(p).how === "hand"));
+  if (open.length) out.push(`A pop-up is open in front: ${open.map((p) => (decide(p).how === "hand" ? `${said(p)} (only the user may answer this one)` : said(p))).join("; ")}. (system_popup answers it.)`);
   return out.length ? `\n${out.join("\n")}` : "";
 };
 

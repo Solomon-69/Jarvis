@@ -37,7 +37,6 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
-import { answer } from "../rules/ask.js";
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
@@ -102,8 +101,6 @@ export async function agentRoute(req, res, url, runs) {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
-    // The person's click on the card "Send this?" (src/rules/ask.js): it needs the key the app gave this service.
-    if (url.pathname === "/agent/answer") return answer(body) ? json(res, 200, { ok: true }) : json(res, 403, { error: "no such question, or not the app's answer" });
     if (url.pathname === "/agent/early") {
       if (body.text && body.speak) runs.lines?.warm();
       if (body.drop) { runs.lookahead.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }

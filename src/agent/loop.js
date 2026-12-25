@@ -11,7 +11,6 @@ import { afterOpen } from "../popups/watch.js";
 import { project } from "./projection.js";
 import { popupNote } from "./native-tools/popup.js";
 import { settlePopups } from "./popups.js";
-import { askPerson } from "../rules/ask.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { resizeBar, wantsResize } from "./bar.js";
 import { placeBar } from "./barplace.js";
@@ -63,7 +62,7 @@ export class AgentRun {
     this.stateful = brain instanceof RealtimeBrain || brain?.stateful === true;
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction]; // the user's own words in this run (no context lines)
-    this.rules = rulesOf(this.said, this); // the fixed rules read them, and note what they left out (src/rules/)
+    this.rules = rulesOf(this.said); // the fixed rules read them, and note what they left out (src/rules/)
     this.inbox = [];
     this.stopped = false;
     this.ctl = null;
@@ -250,15 +249,6 @@ export class AgentRun {
   }
 
   // Run one tool call; never throws (errors go back to the model as the tool result).
-  /** The card "Send this?" and its like (src/rules/ask.js). */
-  async askPerson(q) {
-    if (this.result) return "stopped";
-    this.status("waiting", "waiting for your yes or no");
-    const stop = this.ctl?.signal ?? this.signal;
-    try { return await askPerson({ emit: (e) => this.emit(e), onStop: (f) => stop?.addEventListener?.("abort", f, { once: true }) }, q); }
-    finally { if (!this.result) this.status("acting"); }
-  }
-
   exec(call, signal, slot = 0, skipState = null) { return withRules(this.rules, () => this.execCall(call, signal, slot, skipState)); }
 
   async execCall(call, signal, slot, skipState) {

@@ -1270,14 +1270,6 @@
 "Its address, its name and its key. Most people never need this." = "它的地址、名称和密钥。多数人用不到。";
 "Not running · %@" = "未运行 · %@";
 "Haiku" = "Haiku";
-"Send this?" = "发送吗？";
-"Delete this for good?" = "要永久删除吗？";
-"Delete this?" = "删除吗？";
-"Buy this?" = "购买吗？";
-"Replace the file that is there?" = "要替换已有的文件吗？";
-"Install this?" = "安装吗？";
-"Change this setting?" = "更改此设置吗？";
-"Say yes to this?" = "同意吗？";
 "Yes" = "是";
 "No" = "否";
 "Clicks, types and reads what is on the screen. In the list: System & App Protection Override." = "点击、输入并读取屏幕内容。列表名称：System & App Protection Override。";

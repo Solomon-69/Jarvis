@@ -148,7 +148,6 @@ final class ServiceSupervisor: ObservableObject {
         p.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
         env["OPENSKYDIVE_PORT"] = String(port)
-        env["OPENSKYDIVE_ASK_KEY"] = AskCard.key // the answers on the card "Send this?" are signed with it
         if !QuietHarness.on { env["OPENSKYDIVE_FRONT"] = "1" } // tasks work where the user can see them (src/agent/stage.js)
         ModelKeys.add(to: &env, config: ConfigFile.defaultURL) // keys pasted in Settings > Model (Keychain)
         p.environment = env

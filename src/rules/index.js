@@ -3,52 +3,30 @@
 // argument can stand in for it. Executors are wrapped once, in guardInputs (src/executor/guard.js).
 import { AsyncLocalStorage } from "node:async_hooks";
 import { knownHighRisk } from "../executor/highrisk.js";
-import { logPopup } from "../agent/popup-log.js";
-import { REPLY } from "./words.js";
+import { asked, REPLY, SAID_REPLACE } from "./words.js";
 import { judgeKey, judgePress, judgeType, RuleError, ruleText, runsCommands } from "./judge.js";
 
 export { RuleError, ruleText };
 const store = new AsyncLocalStorage();
-/** What a run hands its calls. `said` is the run's own growing list, so a correction counts at once. `run` can ask the person. */
-export const rulesOf = (said, run = null) => ({ said, skipped: [], run });
+/** What a run hands its calls. `said` is the run's own growing list, so a correction counts at once. */
+export const rulesOf = (said) => ({ said, skipped: [] });
 export const withRules = (rules, fn) => (rules ? store.run(rules, fn) : fn());
 
-function refuse(hit, answer = "") {
+function refuse(hit) {
   const run = store.getStore();
   if (run && !run.skipped.some((s) => s.what === hit.what)) run.skipped.push(hit);
-  throw new RuleError(hit, { answer });
+  throw new RuleError(hit, { words: !!run });
 }
+const settle = (hit) => { if (hit) refuse(hit); };
 const PRESSED = new Set(["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXCheckBox"]);
-const BROWSER_WAIT_MS = 700; // Chrome and Firefox ignore a press in the first half second of their boxes
 /** The same run's rules when `fn` is started later, from elsewhere. */
 export const keepRules = (fn) => { const rules = store.getStore(); return rules ? (...a) => store.run(rules, () => fn(...a)) : fn; };
-/** Lets the input through, asks the person, or throws. `again` reads the place anew after a yes: it must still be the same. */
-async function settle(hit, { app, probe: p = {}, again = null, subject = async () => "", seen = {} } = {}) {
-  if (!hit) return;
-  const s = store.getStore();
-  if (hit.how !== "ask" || !s?.run?.askPerson) refuse(hit);
-  const about = await subject(), window = p.window, dialog = p.dialog;
-  const how = await s.run.askPerson({ ...hit, app: p.app_name ?? app, window: p.window, dialog: [p.dialog, about].filter(Boolean).join("\n") });
-  logPopup({ app: p.bundle_id ?? app, name: p.app_name, title: p.window, text: p.dialog }, { how: "ask", why: hit.rule, button: hit.button, result: `the person: ${how}` });
-  if (how === "stopped") throw new Error("stopped while the person was asked");
-  if (how !== "yes") refuse(hit, how);
-  if (hit.rule === "allow") await new Promise((ok) => setTimeout(ok, BROWSER_WAIT_MS));
-  if (again) { const now = await again(); if (now?.what !== hit.what || now?.rule !== hit.rule || (await subject()) !== about || (seen.window ?? "") !== (window ?? "") || (seen.dialog ?? "") !== (dialog ?? "")) throw new RuleError(hit, { answer: "changed" }); }
-}
 const said = () => store.getStore()?.said ?? [];
 
 /** Reads what an input would reach. Nothing readable there (a game, an old helper): the rules judge what is known. */
 async function probe(x, app, target) {
   if (typeof x.probe !== "function") return {};
   try { return (await x.probe(app, target)) ?? {}; } catch { return {}; }
-}
-
-/** In words, what would be sent or deleted: "old berths.txt, crew.txt and 3 more", or who a message goes to and its first words. */
-async function subjectOf(x, app) {
-  if (typeof x.subject !== "function") return "";
-  const { selected = [], count = 0, text = "", to = [] } = (await x.subject(app)) ?? {};
-  if (selected.length) return `${selected.join(", ")}${count > selected.length ? ` and ${count - selected.length} more` : ""}`;
-  return [...to, text.trim()].filter(Boolean).join("\n");
 }
 
 /** Checks one input method of an executor before it runs; throws RuleError. */
@@ -81,23 +59,20 @@ export async function checkInput(x, app, method, args) {
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };
-  const first = await judge(), seen = {};
-  await settle(first, { app, probe: p, again: async () => { const now = await judge(); Object.assign(seen, { window: p.window, dialog: p.dialog }); return now; }, seen, subject: () => subjectOf(x, app) });
+  settle(await judge());
 }
 
 /** A web element found by a word: judged by its own label, which may say more than the word did. */
-export const checkLabel = (app, label) => settle(judgePress({ labels: [label], role: "AXButton", bundle: app }, said()), { app });
-// Files that run by themselves later: login items, and what a shell or an AI tool reads as it starts.
-const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Scripting ?Additions|Input Methods|Application Scripts|Services|QuickLook|PreferencePanes)\/|\/\.[^/]+(?:\/|$)/i;
-/** Before a file is put somewhere by a tool: a place from which it would run by itself is asked about. */
-export const checkPlace = async (file) => { if (STARTS.test(String(file))) await askBefore("install", `writing ${file}`, { app: "Finder", window: String(file), button: "Put it there" }); };
+export const checkLabel = (app, label) => settle(judgePress({ labels: [label], role: "AXButton", bundle: app }, said()));
+// Files that run by themselves later: login items, and what a shell or an AI tool reads as it starts. They count as scripts.
+const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Input Methods|Application Scripts|Services)\/|\/\.[^/]+(?:\/|$)/i;
+/** Before a tool writes a file whose words come from an AI. */
+export const checkWrite = (file) => { if (STARTS.test(String(file))) refuse({ rule: "blocked", how: "never", what: `writing ${file}` }); };
+/** A tool that writes over a different file: only when the person's own words ask for it. */
+export const checkReplace = (file) => { if (!asked(said(), SAID_REPLACE)) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 
-/** For a tool that does such a thing without a press (it writes over a file, say): asks the person, and throws unless they say yes. */
-export const askBefore = (rule, what, { app = "", window = "", button } = {}) => settle({ rule, what, how: "ask", button }, { app, probe: { window } });
-
-/** Checks the words a model used to point at something (locate_click), which may be all there is to go by. What is only to be asked
-    about is asked at the press itself, with the real button. */
-export const checkDescription = (app, text) => { const hit = judgePress({ labels: [text], bundle: app }, said()); if (hit && hit.how !== "ask") refuse(hit); };
+/** Checks the words a model used to point at something (locate_click), which may be all there is to go by. */
+export const checkDescription = (app, text) => settle(judgePress({ labels: [text], bundle: app }, said()));
 
 /** Password managers and terminals are never opened, and neither is a file that would run commands. */
 export function checkOpen(app, file) {

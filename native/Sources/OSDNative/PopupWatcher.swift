@@ -161,12 +161,12 @@ final class PopupWatcher: @unchecked Sendable {
     // MARK: Pressing
 
     /// Presses `button` (its whole name) in the popup that was read as `id`. The box is read anew first: another process, other words or
-    /// another set of buttons give another id, and nothing is pressed. Never in a window of macOS itself, whoever asks.
+    /// another set of buttons give another id, and nothing is pressed. Never in a password window, whoever asks.
     func press(id: String, button: String) -> [String: Any] {
         guard let pid = pid_t(id.split(separator: "-").first ?? ""), let app = NSRunningApplication(processIdentifier: pid), let bundle = app.bundleIdentifier else { return ["result": "gone"] }
-        guard !Self.hosts.contains(bundle), !Self.passwords.contains(bundle), !Self.furniture.contains(bundle) else { return ["result": "refused"] }
+        guard !Self.passwords.contains(bundle), !Self.furniture.contains(bundle) else { return ["result": "refused"] }
         lock.withLock { _ = dirty.insert(pid) }
-        guard let p = popups(app, bundle, "app").first(where: { $0.id == id }) else { return ["result": "changed"] }
+        guard let p = popups(app, bundle, Self.hosts.contains(bundle) ? "system" : "app").first(where: { $0.id == id }) else { return ["result": "changed"] }
         let fits = p.buttons.filter { $0.title == button }
         guard fits.count == 1, let b = fits.first else { return ["result": fits.isEmpty ? "changed" : "unclear"] }
         guard Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
@@ -175,7 +175,7 @@ final class PopupWatcher: @unchecked Sendable {
         for _ in 0..<16 {
             usleep(60_000)
             lock.withLock { _ = dirty.insert(pid) }
-            if !popups(app, bundle, "app").contains(where: { $0.id == id }) { return ["result": "closed"] }
+            if !popups(app, bundle, Self.hosts.contains(bundle) ? "system" : "app").contains(where: { $0.id == id }) { return ["result": "closed"] }
         }
         return ["result": said == .success ? "open" : "failed"]
     }

@@ -217,7 +217,7 @@ export class NativeExecutor {
     }
     return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
   }
-  /** What the next command is about: {selected, count} or {text, to} (native ActionProbe.subject), for the card that asks the person. */
+  /** What is written in the focused text, {text} (native ActionProbe.subject): a Reply button beside it sends. */
   async subject(app) { try { return await this.op("subject", { app }, 2000); } catch { return {}; } }
   // The macOS questions open now (native SystemPopups): [{app, text, buttons}] or {app, password: true}.
   /** May Jarvis send Apple Events to this app (agent/native-tools/may-script.js)? */
