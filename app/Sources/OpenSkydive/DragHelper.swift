@@ -79,8 +79,10 @@ final class DragHelper {
         p.isOpaque = false
         p.hasShadow = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = NSHostingView(rootView: LocalizedRoot { DragHelperView(permission: permission ?? .accessibility,
+        let view = NSHostingView(rootView: LocalizedRoot { DragHelperView(permission: permission ?? .accessibility,
                                                                onClose: { [weak self] in self?.close() }) })
+        view.sizingOptions = [] // the panel's frame decides, never the content
+        p.contentView = view
         return p
     }
 }
@@ -109,13 +111,16 @@ struct DragHelperView: View {
                     .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
             Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 28, height: 28).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(8)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glass(in: RoundedRectangle(cornerRadius: 18))
         .onAppear { if !still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { lifted = true } } }
     }
