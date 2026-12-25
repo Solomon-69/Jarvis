@@ -46,16 +46,16 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
     const box = (els) => els.find((e) => /^PathTextField$/i.test(e.id)), file = basename(path, ".app");
     await steps("Finder", [{ menu: "Go > Go to Folder…" }]);
     const field = await until(async () => box(await tree()), 1500, "Finder did not show Go to Folder", signal);
-    await steps("Finder", [{ click: field.n }, { key: "cmd+a" }, { type: path }, { key: "Return" }]);
+    await steps("Finder", [{ type: path, target: field.n, replace: true }, { key: "Return" }]);
+    mark("path typed");
     await until(async () => { const els = await tree(); return !box(els) && els.some((e) => (e.states.includes("selected") || e.role === "text") && is(e, file)); }, 2500, `${file} is not selected in Finder`, signal);
   };
   const app = `${name}.app`, there = join(APPS, app), here = join(DOWNLOADS, app);
   try {
     if (existsSync(here)) fail(`${app} is in the Downloads folder already`);
-    const page = openWeb("Safari", { url: `https://github.com/${owner}/${name}/releases/latest` });
-    page.catch(() => {});
-    if (existsSync(there)) {
-      if (!replace) fail(`${name} is installed already`);
+    if (existsSync(there) && !replace) fail(`${name} is installed already`);
+    openWeb("Safari", { url: `https://github.com/${owner}/${name}/releases/latest` }).catch(() => {});
+    if (existsSync(there)) { // one thing at a time: the old copy goes, then the new one comes
       const quit = await x.op("quit", { app: name, timeout_ms: 2500 }, 5000).catch(() => null); // one that is not open has nothing to quit
       if (quit?.state === "running") fail(`${name} did not close: it may be asking something`);
       mark("closed");
@@ -63,13 +63,16 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
       await until(() => !existsSync(there), 3000, `${name} did not go to the bin`, signal);
       mark("deleted");
     }
-    const link = await until(async () => lines(await x.ax("Safari").catch(() => "")).find((e) => /link/.test(e.role) && words(e).some((w) => w.startsWith(`${name}-mac.zip`))), 8000, `the page has no ${name}-mac.zip`, signal);
+    const isLink = (e) => /link/.test(e.role) && words(e).some((w) => w.startsWith(`${name}-mac.zip`));
+    const link = await until(async () => lines(await x.ax("Safari").catch(() => "")).find(isLink), 8000, `the page has no ${name}-mac.zip`, signal);
     await steps("Safari", [{ click: link.n }]);
     mark("download pressed");
     await until(() => existsSync(join(here, "Contents", "Info.plist")), 20_000, `the download of ${name} did not arrive`, signal);
     mark("downloaded");
     await goTo(here);
+    mark("found");
     for (const step of [{ key: "cmd+c" }, { menu: "Go > Applications" }, { key: "cmd+alt+v" }]) await steps("Finder", [step]);
+    mark("moved");
     await until(() => existsSync(there) && !existsSync(here), 5000, `${name} did not arrive in Applications`, signal);
     mark("installed");
     const first = watchFirstOpen(`install ${name} from github`, x, { log: (m) => rt.log?.(m), every: EVERY_MS });
@@ -77,10 +80,10 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
     await Promise.race([first, nap(6000)]);
     mark("opened");
     const on = await runMac({ do: "menu_icon", app: name, want: "on" }, ctx);
-    if (!/^ok/.test(on.text)) return on;
+    if (!/^ok/.test(on.text)) fail(on.text.replace(/^error:\s*/, ""));
     mark("on");
     setSubject({ app: name });
     rt.log?.(`app from the web ${name}: ${took.join(", ")}`);
-    return { app: name, text: `ok: ${name} is installed from GitHub and on in the menu bar.` };
+    return { app: name, text: `ok: ${name} is installed from GitHub. ${on.text.replace(/^ok:\s*/, "")}` };
   } catch (e) { rt.log?.(`app from the web ${name} stopped: ${took.join(", ")}: ${e.message}`); return { text: `error: ${e.message}. Done so far: ${took.join(", ") || "nothing"}` }; }
 }

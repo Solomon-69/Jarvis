@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var subs = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        PointerSkin.mend() // the last run ended while the pointer was blue
         hud = HUDController(settings: settings, supervisor: supervisor)
         hud.onOpenSettings = { [weak self] in self?.showSettings() }
         hud.model.openPermissions = { [weak self] in self?.showOnboarding(page: OnboardingView.Page.permissions) }
@@ -91,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ note: Notification) {
+        PointerSkin.takeOff()
         supervisor.stopOwnedService()
     }
 
