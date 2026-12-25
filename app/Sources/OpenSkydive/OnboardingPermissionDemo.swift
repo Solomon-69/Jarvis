@@ -1,5 +1,6 @@
 // The permissions page's demo, 9 seconds in a loop: a System Settings privacy list with the helper
-// panel docked under it; your pointer drags the Jarvis tile into the list and switches it on.
+// panel docked under it; your pointer drags the Jarvis tile into the list and switches it on. Where the lists
+// refuse drops (macOS 27.3) Jarvis is in the list already and the pointer only switches it on.
 import SwiftUI
 
 struct PermissionDemo: View {
@@ -13,7 +14,8 @@ struct PermissionDemo: View {
     static let toggle = CGPoint(x: 380, y: 179)
     static let rest = CGPoint(x: 300, y: 226)
 
-    private var added: Double { ramp(t, 2.4, 2.7) * reset }
+    private var drags: Bool { Permission.listTakesDrops }
+    private var added: Double { drags ? ramp(t, 2.4, 2.7) * reset : 1 }
     private var on: Double { ramp(t, 3.7, 3.95) }
     private var reset: Double { 1 - ramp(t, 8.3, 8.8) }
 
@@ -23,7 +25,7 @@ struct PermissionDemo: View {
                 HStack(spacing: 0) { sidebar; pane }
             }
             helperPanel
-            if t > 1.15 && t < 2.45 {
+            if drags && t > 1.15 && t < 2.45 {
                 DemoTile().scaleEffect(0.9).opacity(0.85).position(x: pointer.x - 4, y: pointer.y + 4)
             }
             ClickRipple(t: t, clicks: [(3.7, Self.toggle)])
@@ -101,7 +103,7 @@ struct PermissionDemo: View {
     /// The drag helper as it docks under System Settings: what to do, and the tile to drag.
     private var helperPanel: some View {
         HStack(spacing: 10) {
-            Text("Drag this tile up into the list")
+            Text(drags ? "Drag this tile up into the list" : "Switch Jarvis on in the list")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
@@ -116,7 +118,8 @@ struct PermissionDemo: View {
     }
 
     private var pointer: CGPoint {
-        track(t, [(0, Self.rest), (0.4, Self.rest), (1.0, Self.tile), (1.2, Self.tile), (2.3, Self.drop),
+        guard drags else { return track(t, [(0, Self.rest), (2.2, Self.rest), (3.4, Self.toggle), (3.9, Self.toggle), (4.8, Self.rest)]) }
+        return track(t, [(0, Self.rest), (0.4, Self.rest), (1.0, Self.tile), (1.2, Self.tile), (2.3, Self.drop),
                   (2.6, Self.drop), (3.5, Self.toggle), (3.8, Self.toggle), (4.6, Self.rest)])
     }
 }

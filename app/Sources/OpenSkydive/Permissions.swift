@@ -63,16 +63,23 @@ enum Permission: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Opens the permission's System Settings list and docks the drag helper on it.
-    /// Avoids CGRequestScreenCaptureAccess / AXIsProcessTrustedWithOptions(prompt: true): those spawn
-    /// macOS alert panels behind System Settings that macOS never auto-dismisses after Quit & Reopen.
+    /// Whether a privacy list takes an app dropped on it. macOS 27.3 sends every one back (PermissionFlow issue 14, and the
+    /// founder's recording of 2026-12-25), so there Jarvis has macOS put it in the list and the person only switches it on.
+    static var listTakesDrops: Bool {
+        if #available(macOS 27.3, *) { return false }
+        return true
+    }
+
+    /// Opens the permission's System Settings list and docks the helper panel on it. Before 27.3 it does without
+    /// CGRequestScreenCaptureAccess / AXIsProcessTrustedWithOptions(prompt: true), whose alerts stay behind System Settings
+    /// after Quit & Reopen; from 27.3 they are how an app gets into the list.
     @MainActor
     func request() {
         switch self {
         case .screen:
-            if !CGPreflightScreenCaptureAccess() { openSettings(); DragHelper.shared.present(for: self) }
+            if !CGPreflightScreenCaptureAccess() { if !Self.listTakesDrops { _ = CGRequestScreenCaptureAccess() }; openSettings(); DragHelper.shared.present(for: self) }
         case .accessibility:
-            if !AXIsProcessTrusted() { openSettings(); DragHelper.shared.present(for: self) }
+            if !AXIsProcessTrusted() { if !Self.listTakesDrops { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }; openSettings(); DragHelper.shared.present(for: self) }
         case .microphone:
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
             case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { _ in }

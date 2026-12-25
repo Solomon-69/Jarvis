@@ -18,6 +18,13 @@ struct PermissionsPage: View {
                 }
                 .scaleEffect(Self.demoScale)
                 .frame(width: PermissionDemo.size.width * Self.demoScale, height: PermissionDemo.size.height * Self.demoScale)
+                // Where the lists take drops, the strip under the drawn window is not only a picture: Jarvis can be dragged from it.
+                .overlay(alignment: .topLeading) {
+                    let strip = PermissionDemo.panel
+                    if Permission.listTakesDrops { AppDragSource().frame(width: strip.width * Self.demoScale, height: strip.height * Self.demoScale)
+                        .offset(x: strip.minX * Self.demoScale, y: strip.minY * Self.demoScale)
+                        .help("Drag into the list in System Settings") }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(spacing: 0) {
                         ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
@@ -27,12 +34,6 @@ struct PermissionsPage: View {
                     }
                     .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
-                    HStack(spacing: 10) {
-                        Text("Not in the list?").font(.system(size: 12, weight: .semibold))
-                        Text("Drag this tile into it.").font(.system(size: 12)).foregroundStyle(Onb.secondary)
-                        Spacer()
-                        AppTile().fixedSize()
-                    }
                 }
             }
             // Clear of the subtitle above and Continue below: the list is the tallest thing on the page.
@@ -87,23 +88,18 @@ struct PermissionRow: View {
     }
 }
 
-/// The app as a tile to drag; dropping it on a System Settings privacy list adds the app (AppDragSource). The large one, on the
-/// panel under System Settings, is lit and has dots to hold it by.
+/// The app as a tile to drag, on the panel under System Settings; dropping it on a privacy list adds the app (AppDragSource).
 struct AppTile: View {
-    var large = false
-
     var body: some View {
-        HStack(spacing: large ? 10 : 8) {
-            if large { Image(systemName: "circle.grid.2x2.fill").font(.system(size: 11)).foregroundStyle(.secondary) }
-            BrandBadge(size: large ? 38 : 28)
-            Text(verbatim: "Jarvis").font(.system(size: large ? 15 : 13, weight: .semibold))
+        HStack(spacing: 10) {
+            BrandBadge(size: 38)
+            Text(verbatim: "Jarvis").font(.system(size: 15, weight: .semibold))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(large ? Color.accentColor.opacity(0.28) : Color(white: 0.17)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(large ? Color.accentColor : Color.white.opacity(0.14), lineWidth: large ? 1.5 : 1))
-        .overlay(AppDragSource())
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.28)))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 1.5))
+        .overlay { if Permission.listTakesDrops { AppDragSource().help("Drag into the list in System Settings") } }
         .fixedSize()
-        .help("Drag into the list in System Settings")
     }
 }

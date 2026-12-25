@@ -18,7 +18,8 @@ final class DragHelper {
         self.permission = permission
         AppDrag.shared.phase = .waiting
         missedTicks = 0
-        if panel == nil { panel = makePanel() }
+        panel?.orderOut(nil)
+        panel = makePanel() // its words are this permission's
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.track() }
@@ -97,19 +98,29 @@ struct DragHelperView: View {
     @State private var lifted = false
 
     private var dropped: Bool { drag.phase == .dropped }
+    private var title: LocalizedStringKey {
+        if !Permission.listTakesDrops { return "Switch Jarvis on in the list" }
+        return dropped ? "Now switch Jarvis on" : "Drag this tile up into the list"
+    }
+    private var hint: LocalizedStringKey {
+        if !Permission.listTakesDrops {
+            return permission == .files ? "Open Full Disk Access, press + and pick Jarvis." : "Not there? Press + and pick Jarvis."
+        }
+        return dropped ? "It is in the list above." : "Drop it there, then switch it on."
+    }
 
     var body: some View {
         HStack(spacing: 16) {
-            AppTile(large: true)
-                .offset(y: lifted && drag.phase == .waiting ? -5 : 0)
+            AppTile()
+                .offset(y: lifted && drag.phase == .waiting && Permission.listTakesDrops ? -5 : 0)
                 .opacity(drag.phase == .dragging ? 0.35 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(dropped ? "Now switch Jarvis on" : "Drag this tile up into the list").font(.system(size: 15, weight: .semibold))
+                    Text(title).font(.system(size: 15, weight: .semibold))
                     Image(systemName: dropped ? "checkmark" : "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.accentColor)
                         .offset(y: lifted && !dropped ? -3 : 0)
                 }
-                Text(dropped ? "It is in the list above." : "Drop it there, then switch it on.")
+                Text(hint)
                     .font(.system(size: 12)).foregroundStyle(.primary.opacity(0.7)).lineLimit(1)
             }
             Spacer(minLength: 0)
