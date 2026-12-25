@@ -94,6 +94,9 @@ struct GeneralSettings: View {
                 }
                 Text("Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\".")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Small blob in the top-right corner", isOn: $settings.blob)
+                Text("On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent.")
+                    .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Command bar position") {
                     Button("Reset to center") { HUDPlacement.move(.to("default")) }
                 }
@@ -113,9 +116,9 @@ struct GeneralSettings: View {
                 Text("Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Mouse speed") {
-                    Slider(value: $settings.mouseSpeed, in: 0.5...2).frame(width: 200).disabled(true)
+                    Slider(value: $settings.mouseSpeed, in: 0.5...2).frame(width: 200).disabled(!settings.blob)
                 }
-                Text("Reserved: today every click happens in the background and the pointer never moves.")
+                Text("How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

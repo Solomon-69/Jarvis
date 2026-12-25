@@ -50,6 +50,8 @@ final class PanelFlight: NSObject {
     private var link: CADisplayLink?
     private var tick: ((Double) -> Bool)?
 
+    /// The blob is right beside the bar: a shorter way, so a shorter flight.
+    var quick = false
     static let launchDuration: TimeInterval = 0.55
     static let landDuration: TimeInterval = 0.45
     /// Scale of the bar at the Dock tile: a 600 pt bar shrinks to roughly a 64 pt tile.
@@ -76,7 +78,7 @@ final class PanelFlight: NSObject {
     /// Flies the prepared panel from the anchor to `target`: fast out of the Dock, settling at the top.
     func launch(_ panel: NSPanel, to target: NSRect) {
         let from = panel.frame.origin, motion = !reduceMotion
-        run(panel, duration: motion ? Self.launchDuration : 0.15) { [state] t in
+        run(panel, duration: motion ? Self.launchDuration * (quick ? 0.6 : 1) : 0.15) { [state] t in
             let e = Self.easeOut(t)
             if motion {
                 panel.setFrameOrigin(Self.mix(from, target.origin, e))
@@ -96,7 +98,7 @@ final class PanelFlight: NSObject {
         guard let anchor, panel.isVisible else { cancel(); done(); landedAt = Date(); return }
         isLanding = true
         let from = panel.frame.origin, to = Self.origin(panel.frame.size, centredOn: anchor), motion = !reduceMotion
-        run(panel, duration: motion ? Self.landDuration : 0.15) { [state] t in
+        run(panel, duration: motion ? Self.landDuration * (quick ? 0.55 : 1) : 0.15) { [state] t in
             let e = Self.easeIn(t)
             if motion {
                 panel.setFrameOrigin(Self.mix(from, to, e))

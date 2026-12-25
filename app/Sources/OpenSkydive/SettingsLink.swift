@@ -4,6 +4,7 @@
 //   showInDock|listenOnOpen|voiceRewrite=true|false
 //   speechLanguage=zh-CN|en-US|…|""      voice input language ("" is automatic)
 //   messageSeconds=2…60                   seconds a finished run's result stays on screen
+//   blob=true|false                      the small blob in the top-right corner, or the original bar
 //   resultsAtBar=true|false              results under the bar (true) or where the run acted
 //   barPlace=default|top_left|…|bottom_right, barNudge=up|down|left|right[:1…10], barLocked=true|false
 //                                        where the command bar is and whether a drag moves it (place_bar, BarSpot)
@@ -43,6 +44,7 @@ enum SettingsLink {
             case ("voiceRewrite", let on?): settings.voiceRewrite = on
             case ("speakReplies", let on?): settings.speakReplies = on
             case ("resultsAtBar", let on?): settings.resultsAtBar = on
+            case ("blob", let on?): settings.blob = on
             case ("barLocked", let on?): settings.barLocked = on
             case ("barPlace", _), ("barNudge", _):
                 guard let move = item.name == "barPlace" ? BarMove.place(value) : BarMove.nudge(value) else { return reject(url) }

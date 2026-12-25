@@ -24,6 +24,8 @@ final class RunBadge {
     private let contentScale: PanelScale
     private let panel: BadgePanel
     private let barVisible: () -> Bool
+    /// With the blob on, it shows the run instead (AppSettings.blob).
+    var blob: Blob?
     private var subs = Set<AnyCancellable>()
     /// Mark and a two-line talk capsule, with a margin for the glass edge. Sized a little over
     /// Skydive's (founder 2026-12-17): its mark is about 47 pt and its status capsule about 26 pt tall.
@@ -59,6 +61,8 @@ final class RunBadge {
     /// Shows the badge while the bar is away and its run goes on or voice mode still listens; call it whenever
     /// the bar shows or hides.
     func sync(running: Bool? = nil, listening: Bool? = nil) {
+        blob?.sync()
+        if settings.blob { panel.orderOut(nil); return }
         let up = (running ?? (model.phase == .running)) || (listening ?? model.isListening)
         guard up, !barVisible() else { panel.orderOut(nil); return }
         if !panel.isVisible { place() }

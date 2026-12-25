@@ -30,6 +30,11 @@ enum HUDPlacement {
         if let p = saved, let screen = screen(overlapping: NSRect(x: p.x, y: p.y - size.height, width: size.width, height: size.height)) {
             return rect(BarMove.clamped(p, size: size, in: screen.visibleFrame), size)
         }
+        // With the blob on, the bar opens where the blob sits, their right and top edges in line.
+        if AppSettings.shared.blob {
+            let vf = Blob.screen.visibleFrame
+            return rect(NSPoint(x: vf.maxX - size.width, y: vf.maxY), size)
+        }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
         return rect(BarMove.to("default").corner(from: .zero, size: size, in: screen.visibleFrame), size)

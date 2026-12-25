@@ -8,6 +8,10 @@ import SwiftUI
 final class HUDController {
     let model: HUDModel
     let companion = CursorCompanion()
+    /// The Mac's own pointer, which goes to each step while the blob is on (no agent cursor, no glow).
+    let pointer = RealPointer()
+    /// The bar at rest: a dot in the top-right corner it opens out of (AppSettings.blob).
+    var blob: Blob!
     /// The other tasks acting on the Mac (MCP agents, runs of other clients), listed under the bar.
     let board = TaskBoard()
     /// Set by AppDelegate: the gear capsule in the status row opens the Settings window.
@@ -70,6 +74,9 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
+        blob = Blob(model: model, settings: settings, supervisor: supervisor, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
+                    openSettings: { [weak self] in self?.onOpenSettings?() }, barVisible: { [weak self] in self?.panel.isVisible ?? false })
+        badge.blob = blob
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
@@ -96,7 +103,11 @@ final class HUDController {
         watchPlace()
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
-            self.companion.follow(id: id, agent: agent, point: point, label: label)
+            if settings.blob {
+                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed) }
+            } else {
+                self.companion.follow(id: id, agent: agent, point: point, label: label)
+            }
             // A direct MCP agent (`mcp:<client>`) is always its own task; any other step while the bar
             // runs is the bar's run (its planner or delegated agent), shown in the output card.
             if self.model.phase == .running, !id.hasPrefix("mcp:") {
@@ -143,6 +154,9 @@ final class HUDController {
     func show(takeKey: Bool = true, from anchor: NSPoint? = nil, listen: Bool? = nil) {
         model.capturePointer()
         position()
+        // With the blob on, every open comes out of it, whatever summoned the bar.
+        let anchor = settings.blob ? blob.centre : anchor
+        flight.quick = settings.blob
         let target = anchor.map { flight.prepare(panel, from: $0) }
         // A plain open stops a close still flying, which would otherwise order the reopened bar out.
         if anchor == nil { flight.cancel(); flight.anchor = nil }

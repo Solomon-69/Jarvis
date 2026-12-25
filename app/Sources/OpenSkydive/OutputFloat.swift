@@ -116,7 +116,7 @@ final class OutputFloat {
     func follow(point: CGPoint) {
         let tip = NSPoint(x: point.x, y: (NSScreen.screens.first?.frame.height ?? 0) - point.y)
         lastTip = tip
-        guard panel.isVisible, !pinned, !settings.resultsAtBar else { return }
+        guard panel.isVisible, !pinned, !atBar else { return }
         let f = frame(near: tip, size: panel.frame.size)
         guard abs(f.minX - panel.frame.minX) > 4 || abs(f.maxY - panel.frame.maxY) > 4 else { return }
         quietUntil = Date().addingTimeInterval(0.6)
@@ -127,13 +127,16 @@ final class OutputFloat {
         }
     }
 
+    /// With the blob on, results always come out under it.
+    private var atBar: Bool { settings.resultsAtBar || settings.blob }
+
     private func appear() {
         guard !panel.isVisible else { return }
         pinned = false
         let size = size(open: false)
         contentScale.set(settings.hudScale)
         let f: NSRect
-        if let tip = lastTip, !settings.resultsAtBar {
+        if let tip = lastTip, !atBar {
             f = frame(near: tip, size: size)
         } else {
             f = barSlot(size)
@@ -148,7 +151,7 @@ final class OutputFloat {
     /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
     private func barSlot(_ size: NSSize) -> NSRect {
         let bar = barFrame()
-        let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
+        let under = barVisible() ? bar.minY : bar.maxY - scaled(settings.blob ? Blob.reach : RunBadge.reach)
         return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
     }
@@ -156,7 +159,7 @@ final class OutputFloat {
     /// The bar opened or closed: a card placed at the bar moves under it, or back under RunBadge, so the two never
     /// overlap. A card the user dragged, or one next to where the run acted, stays.
     func barChanged() {
-        guard panel.isVisible, !pinned, settings.resultsAtBar || lastTip == nil else { return }
+        guard panel.isVisible, !pinned, atBar || lastTip == nil else { return }
         let f = barSlot(panel.frame.size)
         guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
         quietUntil = Date().addingTimeInterval(0.6)

@@ -109,6 +109,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "voice": SettingsView.request(.voice); showSettings(activate: false)
         case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
+        case "blob-demo":
+            // Every face in turn, for sampled frames of its animation: opens at 2 s, closes, runs, listens.
+            hud.blob.sync()
+            let steps: [(Double, () -> Void)] = [(2, { self.hud.blob.state.hovering = true }), (4, { self.hud.blob.state.hovering = false }),
+                                                 (5, { self.hud.model.previewRunning() }), (7, { self.hud.model.phase = .idle }), (8, { self.hud.model.previewListening() })]
+            for (at, run) in steps { DispatchQueue.main.asyncAfter(deadline: .now() + at, execute: run) }
+        case "blob", "blob-open", "blob-running", "blob-listening":
+            if surface == "blob-running" { hud.model.previewRunning() }
+            if surface == "blob-listening" { hud.model.previewListening() }
+            hud.blob.sync()
+            hud.blob.state.hovering = surface == "blob-open"
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
             DragHelper.shared.present(for: .accessibility)
