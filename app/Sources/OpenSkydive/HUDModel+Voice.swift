@@ -57,15 +57,10 @@ extension HUDModel {
 
     /// Ends voice mode. `send` delivers the take in progress (stop button, voice key); Esc discards it.
     func endVoice(send: Bool) {
-        let pushToTalk = !voice.continuous
         voice.continuous = false
         guard isListening else { return }
-        // A take that has heard nothing yet is dropped: finishing it only earns a "no audio" error. A push-to-talk
-        // take on Mars Voice is finished anyway: its text comes after the speech (the service opens the dictation
-        // when it hears speech), and a take without speech ends there with no text and no error.
-        var marsHold = false
-        if pushToTalk, case .mars = engine { marsHold = true }
-        if send, marsHold || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
+        // A take that has heard nothing yet is dropped: finishing it only earns a "no audio" error.
+        if send, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
         if !send { voice.early.drop(client: client) }
         voice.speech.stop()
         isListening = false
@@ -73,9 +68,6 @@ extension HUDModel {
     }
 
     private var languageLine: String {
-        if settings.speechEngine == LiveAudio.engine { return String(ui: "Listening · Realtime audio · Gemini Live") }
-        if case .doubao = engine { return String(ui: "Listening · Doubao (Volcengine)") }
-        if case .mars = engine { return String(ui: "Listening · Mars Voice · cloud") }
         if case .local(let id, _) = engine {
             return String(ui: "Listening · \(LocalVoiceModels.shared.model(id)?.displayName ?? id) · on this computer")
         }
@@ -83,31 +75,17 @@ extension HUDModel {
         return locale.map { String(ui: "Listening in \(SpeechLanguage.displayName($0)) · on this Mac") } ?? ""
     }
 
-    /// Realtime audio is the command bar's own (onboarding listens with SpeechEngine.preferred, which never picks it).
-    private var engine: SpeechEngine {
-        if settings.speechEngine == LiveAudio.engine {
-            return .live(port: settings.servicePort, pushToTalk: !voice.continuous, context: pointer?.json) { [weak self] in self?.liveEvent($0) }
-        }
-        return .preferred(settings)
-    }
+    private var engine: SpeechEngine { .preferred(settings) }
 }
 
 extension SpeechEngine {
-    /// Doubao when it is chosen and has credentials, Mars Voice when chosen and included in the account, a local
-    /// model when it is chosen and installed (or the
+    /// A local model when it is chosen and installed (or the
     /// list is not read yet: the service then says what is wrong); otherwise Apple's recognizer on this
     /// Mac, so a choice that cannot run still listens instead of failing. The command bar and onboarding share it.
     @MainActor static func preferred(_ settings: AppSettings) -> SpeechEngine {
         if let id = LocalVoiceModels.modelID(engine: settings.speechEngine),
            LocalVoiceModels.shared.list == nil || LocalVoiceModels.shared.model(id)?.installed == true {
             return .local(model: id, port: settings.servicePort)
-        }
-        if settings.speechEngine == "doubao", let credentials = DoubaoASR.credentials(appID: settings.doubaoAppID) {
-            return .doubao(credentials)
-        }
-        // Mars Voice while the account includes it; signed out or after the plan, Apple below.
-        if settings.speechEngine == MarsVoice.engine, MarsVoice.shared.available {
-            return .mars(port: settings.servicePort, locale: SpeechLanguage.locale(for: settings.speechLanguage) ?? Locale(identifier: "en-US"))
         }
         return .apple(SpeechLanguage.locale(for: settings.speechLanguage) ?? Locale(identifier: "en-US"))
     }
@@ -119,10 +97,9 @@ extension HUDModel {
         pointMarks.begin()
         text = ""
         voice.takeStarted = Date()
-        voice.direct = settings.speechEngine == LiveAudio.engine
         voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary)
         voice.early.newTake()
-        let fixes = settings.vocabulary, early = !voice.direct
+        let fixes = settings.vocabulary, early = true
         voice.speech.start(
             engine: engine,
             vocabulary: voice.vocabulary,
@@ -162,7 +139,7 @@ extension HUDModel {
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
         let (send, point) = pointMarks.finish(heard)
-        if send, !voice.direct { deliver(heard, point: point) } else if !heard.isEmpty, !send { keepMarkCommand() }
+        if send { deliver(heard, point: point) } else if !heard.isEmpty, !send { keepMarkCommand() }
         // A dropped connection after a while is retried; one that fails at once ends voice mode.
         let recoverable = error == nil ? voice.quickEmptyTakes < 3 : age > 5
         if voice.continuous, recoverable {
@@ -181,7 +158,7 @@ extension HUDModel {
     private func deliver(_ heard: String, point: [String: Any]? = nil) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
-        // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
+        // Engines without partial results (some local models) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
         let spoken = SpeechOutput.shared.recentLines

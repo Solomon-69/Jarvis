@@ -6,7 +6,7 @@ import SwiftUI
 
 struct VoicePage: View {
     @ObservedObject var settings: AppSettings
-    var signIn: () -> Void
+    var connect: () -> Void
     var permissions: () -> Void
     var next: () -> Void
     @StateObject private var model = OnboardingVoiceModel()
@@ -63,7 +63,7 @@ struct VoicePage: View {
                 .background(RoundedRectangle(cornerRadius: 14)
                     .fill(Onb.surfaceFill(0.11, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
             }
-            Text("Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.")
+            Text("Your speech becomes text on this Mac. Listening stops automatically when you finish or after 12 s of silence.")
                 .font(.system(size: 11)).foregroundStyle(Onb.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 2).padding(.top, 4)
@@ -136,7 +136,7 @@ struct VoicePage: View {
                 ActionPill(title: String(ui: "Open Microphone settings")) { Permission.microphone.openSettings() }
                 ActionPill(title: String(ui: "Run example by text"), accent: false) { model.run(prompts[0].0) }
             }
-        case .signIn: ActionPill(title: String(ui: "Go to Sign in"), action: signIn)
+        case .connect: ActionPill(title: String(ui: "Connect a brain"), action: connect)
         case .permissions: ActionPill(title: String(ui: "Allow access"), action: permissions)
         case .retry(let task): ActionPill(title: String(ui: "Retry")) { model.run(task) }
         }

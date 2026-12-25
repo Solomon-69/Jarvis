@@ -1,22 +1,20 @@
-// Settings > Skills: every skill the agent can use on this Mac (src/account/skill-index.js), shown a level at a
+// Settings > Skills: every skill the agent can use on this Mac (src/agent/skill-index.js), shown a level at a
 // time so a long list stays readable: first each skill's name and one-line description, grouped by where it comes
 // from; expanded, the words that bring it in and its size; opened, its full text (SkillDetailSheet), which is
-// read from the service only then. Signed out, the pane is locked (LockedFeaturePage).
+// read from the service only then.
 import SwiftUI
 
 struct SkillsSettings: View {
-    @ObservedObject var account: AccountModel
+    let base: URL
     @State private var skills: [SkillInfo] = []
     @State private var folder: String?
     @State private var loading = false
     @State private var error: String?
     @State private var opened: SkillInfo?
 
-    var body: some View {
-        if account.status.signedIn { page } else { LockedFeaturePage(pane: .skills, model: account) }
-    }
+    private var client: SkillsClient { SkillsClient(base: base) }
 
-    private var page: some View {
+    var body: some View {
         SettingsPage(pane: .skills) {
             overview
             ForEach(SkillSource.allCases) { source in
@@ -34,8 +32,8 @@ struct SkillsSettings: View {
             }
             if let error { Section { Text(error).foregroundStyle(.orange).font(.caption) } }
         }
-        .task { await reload(sync: false) }
-        .sheet(item: $opened) { SkillDetailSheet(client: account.client, skill: $0) }
+        .task { await reload() }
+        .sheet(item: $opened) { SkillDetailSheet(client: client, skill: $0) }
     }
 
     private var overview: some View {
@@ -52,7 +50,7 @@ struct SkillsSettings: View {
             }
             .padding(.vertical, 4)
             HStack {
-                Button(loading ? String(ui: "Syncing…") : String(ui: "Sync now")) { Task { await reload(sync: true) } }
+                Button(loading ? String(ui: "Reading…") : String(ui: "Reload")) { Task { await reload() } }
                     .disabled(loading)
                 if let folder {
                     Button("Open playbooks folder") {
@@ -61,23 +59,19 @@ struct SkillsSettings: View {
                     }
                 }
                 Spacer()
-                if let base = account.status.server, let url = URL(string: "\(base)/openskydive/console/skills") {
-                    Button("Manage skills on the website…") { NSWorkspace.shared.open(url) }
-                }
             }
         } footer: {
-            Text("A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over account skills of the same name, and both win over the built-in ones.")
+            Text("A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over the built-in ones of the same name.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func reload(sync: Bool) async {
+    private func reload() async {
         loading = true
         defer { loading = false }
         do {
-            if sync { try await account.client.syncSkills() }
-            let list = try await account.client.skillList()
+            let list = try await client.list()
             skills = list.skills
             folder = list.playbookDir
             error = nil
@@ -86,13 +80,12 @@ struct SkillsSettings: View {
 }
 
 enum SkillSource: String, CaseIterable, Identifiable {
-    case local, synced, builtin
+    case local, builtin
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .local: return String(ui: "My playbooks")
-        case .synced: return String(ui: "From my account")
         case .builtin: return String(ui: "Built-in")
         }
     }
@@ -100,7 +93,6 @@ enum SkillSource: String, CaseIterable, Identifiable {
     var footer: String {
         switch self {
         case .local: return String(ui: "Markdown files in the playbooks folder on this Mac. Edit them in any editor; the next task reads the change.")
-        case .synced: return String(ui: "Skills from your account, kept in step on every Mac you sign in to. Edit them on the website.")
         case .builtin: return String(ui: "Guides that ship with OpenSkydive. They come in only when none of your own skills matches.")
         }
     }
@@ -149,7 +141,7 @@ private struct SkillRow: View {
 
 /// A skill's full text, read from the service when the sheet opens.
 struct SkillDetailSheet: View {
-    let client: AccountClient
+    let client: SkillsClient
     let skill: SkillInfo
     @Environment(\.dismiss) private var dismiss
     @State private var fullText: String?

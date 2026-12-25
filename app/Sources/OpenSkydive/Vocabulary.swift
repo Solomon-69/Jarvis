@@ -1,5 +1,5 @@
 // The user's vocabulary for voice input, shared by every engine. Terms tell the recognizer what to
-// expect (Apple: AnalysisContext contextual strings; Doubao: request.corpus hotwords) and tell the
+// expect (Apple: AnalysisContext contextual strings) and tell the
 // rewrite how to spell them. An entry "heard => meant" is also a fixed correction, applied to every
 // take as it is heard, before the rewrite. Built-in terms and running app names are added per take.
 import AppKit
@@ -9,7 +9,7 @@ enum Vocabulary {
     struct Correction: Equatable { let heard: String; let meant: String }
 
     private static let builtIn = [
-        "Mars", "MarsDataAI", "Mars Voice", "Orca", "Pinterest",
+        "Orca", "Pinterest",
         "OpenSkydive", "Device Hub", "文件传输助手", "剪映", "微信", "WeChat", "iPhone", "iPad",
         "Claude", "Claude Code", "Codex", "Antigravity", "Cursor", "Safari", "Finder", "Terminal",
         "Xcode", "Figma", "Slack", "Notion", "Calculator",

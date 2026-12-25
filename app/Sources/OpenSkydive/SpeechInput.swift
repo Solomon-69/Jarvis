@@ -1,24 +1,16 @@
 // Voice input. Engines behind one StreamingRecognizer contract: Apple on this Mac (AppleASR: SpeechAnalyzer
 // dictation on macOS 26+, streaming, with the user's vocabulary; LegacyASR: SFSpeechRecognizer before that),
-// Doubao streaming ASR on Volcengine (DoubaoASR, cloud), a local model the service runs (LocalASR), or Mars Voice,
-// the account's cloud model the service relays (LocalASR "mars", MarsVoice). In continuous mode the microphone stays
+// or a local model the service runs (LocalASR). Nothing is sent off this Mac. In continuous mode the microphone stays
 // open and the recognizer's utterances are joined until the speaker pauses (SpeechInput+Pause.swift, issue #49);
-// LegacyASR takes end at that pause, a single take at 1.6 s. A silent take recycles after 45 s; Mars Voice sends
-// nothing upstream until it hears speech (src/voice/gate.js). A take whose microphone delivers nothing for 3 s ends
-// with an error and voice mode starts the next one. Realtime audio (LiveAudio) sends the microphone to the agent
-// itself: its stream stays open through silence, and it delivers no utterances.
+// LegacyASR takes end at that pause, a single take at 1.6 s. A silent take recycles after 45 s. A take whose microphone
+// delivers nothing for 3 s ends with an error and voice mode starts the next one.
 import AVFoundation
 import Speech
 
 enum SpeechEngine {
     case apple(Locale)
-    case doubao(DoubaoASR.Credentials)
     /// A local model (src/voice), streamed to the service on this port.
     case local(model: String, port: Int)
-    /// Mars Voice (MarsVoice): streamed to the service like a local model, which relays it to the account server.
-    case mars(port: Int, locale: Locale)
-    /// Realtime audio (LiveAudio): raw audio to the executing agent; `onEvent` says what the service did with it.
-    case live(port: Int, pushToTalk: Bool, context: [String: Any]?, onEvent: (LiveAudioEvent) -> Void)
 }
 
 @MainActor
@@ -33,7 +25,7 @@ final class SpeechInput {
     private var keepsOpen = false
     /// Continuous mode (all but realtime audio): segments are joined into utterances here, at pauses.
     private var joinsSegments = false
-    /// The recognizer ends utterances at its own endpoint (Doubao, local models, Mars Voice), so `cut` is not needed.
+    /// The recognizer ends utterances at its own endpoint (local models), so `cut` is not needed.
     private var endpointed = false
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
     private var basePause = VoicePause.standard
@@ -92,7 +84,7 @@ final class SpeechInput {
             onMain { $0.sound.hear(value) }()
         }
         Task {
-            // Only Apple needs Speech Recognition; Doubao and local models only need the microphone.
+            // Only Apple needs Speech Recognition; local models only need the microphone.
             var isApple = false
             if case .apple = choice { isApple = true }
             guard await Self.authorized(speech: isApple) else {
@@ -101,28 +93,11 @@ final class SpeechInput {
             }
             guard take == generation else { return } // stopped while macOS asked for access
             switch choice {
-            case .doubao(let credentials):
-                recognizer = DoubaoASR(credentials: credentials, hotwords: vocabulary, onPartial: partial,
-                                       onUtterance: utterance, onFinished: finished, onError: failed)
-                joinsSegments = continuous
-                endpointed = true
             case .local(let model, let port):
                 recognizer = LocalASR(model: model, port: port, query: ["phrases": vocabulary.joined(separator: ",")], onPartial: partial, onUtterance: utterance,
                                       onFinished: finished, onError: failed)
                 joinsSegments = continuous
                 endpointed = true
-            case .mars(let port, let locale):
-                recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
-                                      query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
-                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
-                                      onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
-                joinsSegments = continuous
-                endpointed = true
-            case .live(let port, let pushToTalk, let context, let onEvent):
-                recognizer = LiveAudioInput(port: port, pushToTalk: pushToTalk, context: context, onPartial: partial,
-                                            onEvent: { e in onMain { _ in onEvent(e) }() }, onFinished: finished, onError: failed)
-                streamingUtterances = true
-                keepsOpen = true
             case .apple(let locale):
                 if #available(macOS 26, *), let dictation = await AppleASR.supportedLocale(for: locale) {
                     guard take == generation else { return }
@@ -201,7 +176,7 @@ final class SpeechInput {
         if streamingUtterances {
             latest = ""; onPartial(""); onUtterance(utterance)
         } else {
-            // No words before it (Mars Voice, an offline model's placeholder): the speech ended with the last sound.
+            // No words before it (an offline model's placeholder): the speech ended with the last sound.
             if endpointed, segment.isEmpty || segment == Self.speaking { lastWords = speechEnd(after: lastWords) }
             Self.logUtterance(utterance, held: committed.count, since: lastWords)
             segment = ""

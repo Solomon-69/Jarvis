@@ -45,13 +45,6 @@ struct SettingsIcon: View {
             ctx.stroke(p, with: white, style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
         }
         switch pane {
-        case .account:
-            ctx.fill(circle(0.5, 0.38, 0.14), with: white)
-            ctx.fill(Path { p in
-                p.move(to: CGPoint(x: 0.24, y: 0.78))
-                p.addCurve(to: CGPoint(x: 0.76, y: 0.78), control1: CGPoint(x: 0.26, y: 0.52), control2: CGPoint(x: 0.74, y: 0.52))
-                p.closeSubpath()
-            }, with: white)
         case .general:
             ctx.fill(gear(teeth: 8, outer: 0.34, root: 0.265), with: white)
             cut(circle(0.5, 0.5, 0.115))
@@ -71,15 +64,6 @@ struct SettingsIcon: View {
                             CGPoint(x: 0.42, y: 0.86), CGPoint(x: 0.73, y: 0.43), CGPoint(x: 0.53, y: 0.43)])
                 p.closeSubpath()
             }, with: white)
-        case .memory:
-            // Three stacked layers: what earlier sessions left behind.
-            func layer(_ y: CGFloat) -> Path {
-                Path { $0.addLines([CGPoint(x: 0.5, y: y - 0.13), CGPoint(x: 0.8, y: y), CGPoint(x: 0.5, y: y + 0.13),
-                                    CGPoint(x: 0.2, y: y)]); $0.closeSubpath() }
-            }
-            line(layer(0.64), 0.055)
-            line(layer(0.5), 0.055)
-            ctx.fill(layer(0.36), with: white)
         case .model:
             ctx.fill(sparkle(cx: 0.45, cy: 0.55, r: 0.29), with: white)
             ctx.fill(sparkle(cx: 0.72, cy: 0.27, r: 0.11), with: white)
@@ -107,13 +91,6 @@ struct SettingsIcon: View {
             line(Path { $0.move(to: CGPoint(x: 0.21, y: 0.5)); $0.addLine(to: CGPoint(x: 0.79, y: 0.5)) }, 0.05)
             line(Path { $0.move(to: CGPoint(x: 0.28, y: 0.36)); $0.addLine(to: CGPoint(x: 0.72, y: 0.36))
                 $0.move(to: CGPoint(x: 0.28, y: 0.64)); $0.addLine(to: CGPoint(x: 0.72, y: 0.64)) }, 0.045)
-        case .support:
-            // A speech bubble with three dots: a chat with the team.
-            ctx.fill(Path { p in
-                p.addRoundedRect(in: CGRect(x: 0.19, y: 0.22, width: 0.62, height: 0.46), cornerSize: CGSize(width: 0.16, height: 0.16), style: .continuous)
-                p.move(to: CGPoint(x: 0.3, y: 0.62)); p.addLine(to: CGPoint(x: 0.26, y: 0.82)); p.addLine(to: CGPoint(x: 0.46, y: 0.66)); p.closeSubpath()
-            }, with: white)
-            for x in [0.36, 0.5, 0.64] { cut(circle(x, 0.45, 0.048)) }
         }
     }
 

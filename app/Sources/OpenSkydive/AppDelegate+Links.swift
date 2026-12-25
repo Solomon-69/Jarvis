@@ -4,7 +4,7 @@ import AppKit
 
 extension AppDelegate {
     /// openskydive://settings (the agents' open_settings tool, a link or `open` in a shell) and
-    /// openskydive://permissions and openskydive://support come to the front: the user asked for them. openskydive://bar opens the
+    /// openskydive://permissions come to the front: the user asked for them. openskydive://bar opens the
     /// command bar like a scripted open, without taking typing from the front app; a click on it does.
     /// openskydive://scale (the agents' resize_bar tool) changes the bar's size in place (HUDScale), and
     /// openskydive://set (their change_settings tool) the language and other settings (SettingsLink).
@@ -19,9 +19,6 @@ extension AppDelegate {
             case "permissions": showOnboarding(page: OnboardingView.Page.permissions)
             case "onboarding":
                 showOnboarding(page: settings.onboardingDone ? 0 : settings.onboardingPage)
-                NotificationCenter.default.post(name: OnboardingAccountModel.returnedNotification, object: nil)
-            case "support": SupportWindow.shared.show()
-            case "plans": showPlans(activate: true)
             case "whats-new": showWhatsNew()
             case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
             case "scale":

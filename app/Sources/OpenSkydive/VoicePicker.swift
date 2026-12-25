@@ -32,7 +32,7 @@ struct VoicePicker: View {
                 .accessibilityIdentifier("voicePicker.\(v.name.isEmpty ? "default" : v.name)")
             }
             if let error = output.previewError { Text(verbatim: error).font(.caption).foregroundStyle(.secondary) }
-            Text("Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.")
+            Text("It speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Every voice is part of macOS and free.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .id("voices")

@@ -2,19 +2,11 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case account, general, shortcuts, voice, skills, memory, model, agents, service, permissions, browsers, support
+    case general, shortcuts, voice, skills, model, agents, service, permissions, browsers
     var id: String { rawValue }
 
-    /// Panes that open only to a signed-in account: signed out, the sidebar shows them dimmed with a lock and the
-    /// page asks the user to sign in (LockedFeaturePage).
-    var needsAccount: Bool { self == .skills || self == .memory }
-
-    /// A sidebar row that acts instead of opening a page: Contact Support opens the support window at once,
-    /// as Mars CRM's 联系我们 does, and the selected page stays.
-    var isAction: Bool { self == .support }
-
     /// Sidebar groups by meaning, one tone each, separated by a gap as in System Settings.
-    static let groups: [[SettingsPane]] = [[.account], [.general, .shortcuts], [.voice, .skills, .memory, .model], [.agents, .service], [.permissions, .browsers], [.support]]
+    static let groups: [[SettingsPane]] = [[.general, .shortcuts], [.voice, .skills, .model], [.agents, .service], [.permissions, .browsers]]
 
     /// `--settings-tab <pane>` picks the first pane (for scripted screenshots); unknown names open General.
     static var initial: SettingsPane {
@@ -40,49 +32,41 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .account: return String(ui: "Account")
         case .general: return String(ui: "General")
         case .shortcuts: return String(ui: "Shortcuts")
         case .voice: return String(ui: "Voice")
         case .skills: return String(ui: "Skills")
-        case .memory: return String(ui: "Memory")
         case .model: return String(ui: "Model")
         case .agents: return String(ui: "Connected Agents")
         case .service: return String(ui: "Service")
         case .permissions: return String(ui: "Permissions")
         case .browsers: return String(ui: "Browsers")
-        case .support: return String(ui: "Contact Support")
         }
     }
 
     /// One sentence under the page header.
     var summary: String {
         switch self {
-        case .account: return String(ui: "Optional: hosted models, plans, sending logs to support, and the skills and memory that follow you across Macs.")
         case .general: return String(ui: "How OpenSkydive appears on your Mac and how it behaves while it controls apps.")
         case .shortcuts: return String(ui: "The keys that open the command bar, start voice input and stop a running task.")
         case .voice: return String(ui: "Voice models to download and use, your vocabulary and how what you say is cleaned up.")
-        case .skills: return String(ui: "Step-by-step guides the agent follows when your words name a task: your own, your account's and the built-in ones.")
-        case .memory: return String(ui: "What the agent remembers about you across sessions and Macs, kept in your account.")
+        case .skills: return String(ui: "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones.")
         case .model: return String(ui: "The models that see the screen and plan each step, how the agent decides, and what it remembers.")
         case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to OpenSkydive, and see which ones have called it.")
         case .service: return String(ui: "The local service that does the work: its status, endpoint, version and log.")
         case .permissions: return String(ui: "The macOS approvals OpenSkydive needs to see and control apps for you.")
         case .browsers: return String(ui: "OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.")
-        case .support: return String(ui: "Chat with the OpenSkydive team. Signed in, support sees your account; otherwise you chat as a guest.")
         }
     }
 
     /// Extra words the sidebar search matches, so a setting is found by what it is called inside its page.
     var keywords: [String] {
         switch self {
-        case .account: return ["sign in", "login", "plan", "price", "buy", "subscription", "logs", "support", "hosted", "token", "登录", "套餐", "日志"]
         case .general: return ["language", "interface", "dock", "menu bar", "focus", "mouse", "speed", "pointer", "app switcher"]
         case .shortcuts: return ["hotkey", "keyboard", "key", "control", "fn", "stop", "command bar", "esc"]
-        case .voice: return ["speech", "microphone", "listen", "dictation", "language", "apple", "doubao", "volcengine",
-                             "vocabulary", "rewrite", "token", "local", "offline", "model", "download", "sherpa", "本地", "模型", "下载"]
-        case .skills: return ["skill", "playbook", "trigger", "guide", "sync", "技能", "剧本", "触发词", "同步"]
-        case .memory: return ["memory", "remember", "context", "notes", "history", "记忆", "上下文", "长期记忆"]
+        case .voice: return ["speech", "microphone", "listen", "dictation", "language", "apple",
+                             "vocabulary", "rewrite", "local", "offline", "model", "download", "sherpa", "本地", "模型", "下载"]
+        case .skills: return ["skill", "playbook", "trigger", "guide", "技能", "剧本", "触发词"]
         case .model: return ["provider", "vision", "planner", "decider", "claude", "api key", "base url", "speed",
                              "instructions", "memory", "coordinates", "stream", "relay", "geek", "ollama", "local", "中转站", "极客版", "本地模型"]
         case .agents: return ["mcp", "client", "calls", "reload", "connected", "connect", "deepseek", "workbuddy", "doubao", "cindy",
@@ -90,7 +74,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .service: return ["status", "endpoint", "port", "version", "log", "restart", "health"]
         case .permissions: return ["privacy", "screen recording", "accessibility", "microphone", "approval", "grant"]
         case .browsers: return ["browser", "safari", "chrome", "edge", "arc", "firefox", "web", "浏览器", "瀏覽器", "网页"]
-        case .support: return ["support", "help", "contact", "chat", "feedback", "客服", "帮助", "联系", "反馈"]
         }
     }
 
@@ -105,10 +88,10 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     var tone: Tone {
         switch self {
-        case .account, .permissions, .browsers: return .blue
+        case .permissions, .browsers: return .blue
         case .general, .shortcuts: return .gray
-        case .voice, .skills, .memory, .model: return .purple
-        case .agents, .service, .support: return .green
+        case .voice, .skills, .model: return .purple
+        case .agents, .service: return .green
         }
     }
 

@@ -1,30 +1,29 @@
-// Onboarding page 3 for the Geek edition: says plainly that this edition runs on a model the user deploys and connects
-// (a local model or a relay), what that needs, where to set it up (Settings › Model, opened over onboarding) and the
-// guide (docs/models.md). Back (top left) returns to the edition choice. Same copy as Windows (app-win Onboarding/OnboardingGeekPage.cs).
+// Onboarding page 3 for the local edition: a free model that runs on this Mac, what it needs and where to set it up
+// (Settings › Model, opened over onboarding). Back (top left) returns to the choice.
 import SwiftUI
 
 struct GeekPage: View {
     var next: () -> Void
     var openModelSettings: () -> Void
-    static let guide = URL(string: "https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/models.md")!
+    static let lmStudio = URL(string: "https://lmstudio.ai")!
 
     var body: some View {
         HStack(alignment: .center, spacing: 48) {
             needs.frame(width: 440, height: 440)
             VStack(alignment: .leading, spacing: 0) {
-                OnbColumnHeader(title: String(ui: "Connect your own model"),
-                                subtitle: String(ui: "The Geek edition has no hosted model: you deploy a model and connect it yourself. OpenSkydive does not set it up for you."))
+                OnbColumnHeader(title: String(ui: "Run a model on this Mac"),
+                                subtitle: String(ui: "The model runs on this computer. It is free, private and works without internet."))
                 OnbCard {
                     VStack(alignment: .leading, spacing: 14) {
-                        GeekStep(number: 1, title: String(ui: "Run a model"),
-                                 detail: String(ui: "A local model on this computer (Qwen4 on oMLX, Qwen2.5-VL on Ollama), or a relay (中转站) or any OpenAI- or Anthropic-format API with your key."))
-                        GeekStep(number: 2, title: String(ui: "Add it in Settings › Model"),
-                                 detail: String(ui: "Click Set up on a local model card, or Add a relay with its base URL, key and model."))
-                        GeekStep(number: 3, title: String(ui: "Test it, then Use"),
+                        GeekStep(number: 1, title: String(ui: "Get LM Studio"),
+                                 detail: String(ui: "A free app that runs models on this Mac. Ollama works too."))
+                        GeekStep(number: 2, title: String(ui: "Download the model"),
+                                 detail: String(ui: "Open Model settings and press Set up on a card: it shows each step."))
+                        GeekStep(number: 3, title: String(ui: "Press Use"),
                                  detail: String(ui: "OpenSkydive switches to it at once. You can change it there any time."))
                         HStack(spacing: 10) {
                             ActionPill(title: String(ui: "Open Model settings"), action: openModelSettings)
-                            ActionPill(title: String(ui: "Read the guide"), accent: false) { NSWorkspace.shared.open(Self.guide) }
+                            ActionPill(title: String(ui: "Get LM Studio"), accent: false) { NSWorkspace.shared.open(Self.lmStudio) }
                         }
                         .padding(.top, 2)
                     }
@@ -48,11 +47,11 @@ struct GeekPage: View {
                 EditionTag(title: Edition.geek.title)
             }
             BenefitRow(symbol: "eye", title: String(ui: "A model that can see the screen"),
-                       detail: String(ui: "It reads screenshots to find what to click. Qwen4 and Qwen2.5-VL have ready-made cards."))
-            BenefitRow(symbol: "key", title: String(ui: "Your own server or key"),
-                       detail: String(ui: "A local model runs free on this computer; a relay or API bills you directly."))
-            BenefitRow(symbol: "wrench.and.screwdriver", title: String(ui: "Your own deployment"),
-                       detail: String(ui: "You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition."))
+                       detail: String(ui: "It reads screenshots to find what to click. The cards in Settings pick one for you."))
+            BenefitRow(symbol: "internaldrive", title: String(ui: "About 6 GB of space"),
+                       detail: String(ui: "The model is downloaded once and stays on this Mac."))
+            BenefitRow(symbol: "lock", title: String(ui: "Nothing leaves this Mac"),
+                       detail: String(ui: "Your words and screenshots stay here. For longer tasks, go back and pick Claude."))
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -61,7 +60,7 @@ struct GeekPage: View {
     }
 }
 
-/// A numbered step in the Geek setup card.
+/// A numbered step in the setup card.
 struct GeekStep: View {
     let number: Int
     let title: String

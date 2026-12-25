@@ -5,6 +5,6 @@ export const OLD = [
   "Claude", "Claude Code", "Codex", "Antigravity", "Cursor", "Safari", "Finder", "Terminal",
   "Xcode", "Figma", "Slack", "Notion", "Calculator",
 ];
-export const PRODUCT = ["Mars", "MarsDataAI", "Mars Voice", "Orca", "Pinterest"];
+export const PRODUCT = ["Orca", "Pinterest"];
 export const NEW = [...PRODUCT, ...OLD];
 export const VOCAB = { old: OLD, new: NEW, none: [] };

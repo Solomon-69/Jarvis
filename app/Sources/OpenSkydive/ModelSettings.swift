@@ -5,10 +5,8 @@ import SwiftUI
 struct ModelSettings: View {
     @ObservedObject var config: ConfigFile
     @ObservedObject var supervisor: ServiceSupervisor
-    @ObservedObject var account: AccountModel
     @State private var memoryNote = ""
     @State private var pastedKey = ""
-    @State private var liveKey = ""
 
     var body: some View {
         SettingsPage(pane: .model) {
@@ -41,7 +39,6 @@ struct ModelSettings: View {
                     Button("Remove") { config.removeActive() }.disabled(config.providers.count < 2)
                 }
             }
-            LiveVideoSection(config: config, pastedKey: $liveKey, hostedModel: account.status.live)
             Section("Agent") {
                 Picker("Decider", selection: $config.decider) {
                     Text("Auto (attached MCP agent, else built-in)").tag("auto")
@@ -90,7 +87,7 @@ struct ModelSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in saveIfEdited() }
     }
 
-    private var edited: Bool { config.hasUnsavedChanges || !pastedKey.isEmpty || !liveKey.isEmpty }
+    private var edited: Bool { config.hasUnsavedChanges || !pastedKey.isEmpty }
 
     private var saveBar: some View {
         HStack {
@@ -119,7 +116,6 @@ struct ModelSettings: View {
 
     /// A pasted key goes to the Keychain under the provider being edited; the field then clears.
     private func storeKey() {
-        if !liveKey.isEmpty { ModelKeys.save(liveKey, for: LiveVideo.name(in: config)); liveKey = "" }
         guard !pastedKey.isEmpty, let i = config.activeIndex else { return }
         ModelKeys.save(pastedKey, for: config.providers[i].name)
         pastedKey = ""

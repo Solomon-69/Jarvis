@@ -1,6 +1,6 @@
 // The Agent capsule in the command bar's status row: a GlassDropdown whose card picks, with checkmarks,
 // the decider mode, the attached MCP agent, the Claude Code model (applied when that session next starts)
-// the built-in planner model (cloud, own key or relay, local) and live video on or off, each applied at once
+// the built-in planner model (own key or relay, local), each applied at once
 // (POST /agent/decider, src/agent/decider.js). Hovering its last row, "Thinking · <level> ›",
 // opens a second card to its right: the thinking levels of whoever decides now (Claude Code, or the
 // planner model in use), also picked with a checkmark.
@@ -70,17 +70,9 @@ struct AgentMenu: View {
             separator
             header("Built-in planner model")
             ForEach(planners) { p in
-                item(Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), !decider.delegating && !liveOn && decider.provider == p.name, dismiss) {
+                item(Text(verbatim: "\(p.model) · \(MenuNames.source(p))"), !decider.delegating && decider.provider == p.name, dismiss) {
                     ["decider": "local", "provider": p.name]
                 }
-            }
-        }
-        if !lives.isEmpty {
-            separator
-            header("Live video")
-            item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
-            ForEach(lives) { p in
-                item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
             }
         }
         if let t = thinking {
@@ -118,8 +110,6 @@ struct AgentMenu: View {
 
     /// Models that plan turn by turn, and the live video services (src/agent/decider.js sourceOf).
     private var planners: [DeciderStatus.Provider] { decider.providers.filter { $0.kind != "streaming" } }
-    private var lives: [DeciderStatus.Provider] { decider.providers.filter { $0.kind == "streaming" } }
-    private var liveOn: Bool { decider.realtime == true && !decider.delegating }
 
     private var claudeAttached: Bool { decider.bridges.contains { $0.client.lowercased().contains("claude") } }
 

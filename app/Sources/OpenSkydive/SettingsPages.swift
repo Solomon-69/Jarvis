@@ -3,7 +3,6 @@ import SwiftUI
 
 struct ServiceSettings: View {
     @ObservedObject var supervisor: ServiceSupervisor
-    @State private var showLogs = false
 
     var body: some View {
         SettingsPage(pane: .service) {
@@ -22,8 +21,6 @@ struct ServiceSettings: View {
                     // Also after the service exited (#157).
                     Button("Restart service") { supervisor.restartOwnedService() }.disabled(!supervisor.canRestart)
                     Button("Open service log") { NSWorkspace.shared.open(ConnectedAgents.logURL) }
-                    // The Account page cannot reach a stopped service; logs still go, without it (OfflineLogs).
-                    if supervisor.isDown { Button("Send logs to support…") { showLogs = true } }
                 }
             } footer: {
                 Text(supervisor.canRestart
@@ -33,7 +30,6 @@ struct ServiceSettings: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .sheet(isPresented: $showLogs) { AccountLogsSheet(client: AccountClient(base: supervisor.baseURL)) }
     }
 }
 

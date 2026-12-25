@@ -1,9 +1,9 @@
-// Small pieces the sign-in and first-task pages share with the others: the free-trial pill, a compact action
+// Small pieces the setup and first-task pages share with the others: the "free" pill, a compact action
 // pill, a quiet text link under the main action, and the translucent card the right-hand columns sit in.
 // They mirror the Windows onboarding (app-win Onboarding/OnboardingWindow.Parts.cs) so both look alike.
 import SwiftUI
 
-/// "30-day free trial · …": a neutral capsule with white text and a gift mark (the card fill and rim of OnbCard).
+/// "Free · no account · …": a neutral capsule with white text and a gift mark (the card fill and rim of OnbCard).
 struct TrialPill: View {
     let title: String
     var symbol = "gift.fill"
@@ -88,7 +88,7 @@ struct OnbColumnHeader: View {
     }
 }
 
-/// Green is kept only for "set up" states: signed in, a permission granted, a first task done.
+/// Green is kept only for "set up" states: Claude connected, a permission granted, a first task done.
 enum OnbStatus {
     static let green = Color(hex: 0x5fd88a)
 }

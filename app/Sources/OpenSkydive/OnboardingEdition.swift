@@ -1,13 +1,12 @@
-// Onboarding page 2: choose how to start. Convenient signs in for the hosted model (OnboardingAccount); Geek runs
-// a model the user deploys and connects (OnboardingGeek). The pick is saved (AppSettings.edition) and can be changed
-// with Back (top left) on the next page. Same layout and copy as Windows (app-win Onboarding/OnboardingEditionPage.cs) and the
-// Figma OB flow ("01 体验选择").
+// Onboarding page 2: choose how to start. Convenient uses the user's own Claude Code (OnboardingClaude); Geek runs
+// a free model on this Mac (OnboardingGeek). The pick is saved (AppSettings.edition) and can be changed
+// with Back (top left) on the next page.
 import SwiftUI
 
 enum Edition: String {
     case convenient, geek
 
-    var title: String { self == .geek ? String(ui: "Geek edition") : String(ui: "Convenient edition") }
+    var title: String { self == .geek ? String(ui: "On this Mac") : String(ui: "Claude") }
 }
 
 struct EditionPage: View {
@@ -20,17 +19,17 @@ struct EditionPage: View {
                       subtitle: String(ui: "Pick one. You can come back and switch at any time."))
             HStack(alignment: .top, spacing: 24) {
                 EditionCard(edition: .convenient, chosen: settings.edition,
-                            summary: String(ui: "The model and voice are ready for you: sign in and start. Nothing to install."),
+                            summary: String(ui: "Your own Claude decides each step. Best for longer tasks. You sign in to Claude yourself."),
                             examples: [String(ui: "Open Calculator and multiply 1024 by 1024"),
                                        String(ui: "In Notes, write: Hello OpenSkydive"),
                                        String(ui: "Rename the screenshots on my desktop by date")],
-                            next: String(ui: "Next: sign in"), action: { choose(.convenient) })
+                            next: String(ui: "Next: start Claude"), action: { choose(.convenient) })
                 EditionCard(edition: .geek, chosen: settings.edition,
-                            summary: String(ui: "Needs a local model or a relay that you deploy and connect yourself. No sign-in needed."),
-                            examples: [String(ui: "Run Qwen on this Mac with oMLX or Ollama"),
-                                       String(ui: "Use your own relay (中转站) or API key"),
-                                       String(ui: "Let Claude Code or Codex drive any app over MCP")],
-                            next: String(ui: "Next: connect your model"), action: { choose(.geek) })
+                            summary: String(ui: "A free model runs on this Mac. Private, works offline, no sign-in. Best for short tasks."),
+                            examples: [String(ui: "Turn on dark mode"),
+                                       String(ui: "Open Safari and search for the weather"),
+                                       String(ui: "Add milk to my shopping note")],
+                            next: String(ui: "Next: choose the model"), action: { choose(.geek) })
             }
             .padding(.top, 28)
             Spacer(minLength: 0)

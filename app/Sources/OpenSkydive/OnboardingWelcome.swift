@@ -55,7 +55,7 @@ struct WelcomePage: View {
                 }
                 Spacer(minLength: 20)
                 HStack {
-                    TrialPill(title: String(ui: "30-day free trial · 2,000 credits · Mars Voice & Mars-2.0 Flare"))
+                    TrialPill(title: String(ui: "Free · no account · voice stays on this Mac"))
                     Spacer()
                     OnbPrimaryButton(title: String(ui: "Get started"), action: next)
                 }

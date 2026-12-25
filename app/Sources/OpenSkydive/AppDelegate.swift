@@ -28,17 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
-        MarsVoice.shared.start()
-        CreditsWatch.shared.openPlans = { [weak self] in self?.showPlans(activate: true) }
-        if !scripted { CreditsWatch.shared.start(base: supervisor.baseURL) }
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.
-        if !scripted { LoginItem.apply(); NoticeCenter.shared.start(base: supervisor.baseURL) }
+        if !scripted { LoginItem.apply() }
         registerHotkeys()
-        UpdateCheck.shared.onPrepareQuit = { [weak self] in self?.supervisor.stopOwnedService() }
-        UpdateCheck.shared.start(resultPath: launchOption("--update-result"))
-        NotificationCenter.default.addObserver(forName: UpdateCheck.stateChanged, object: nil, queue: .main) { _ in
-            Task { @MainActor in MainMenu.refreshUpdateItem() }
-        }
         NotificationCenter.default.addObserver(forName: AppSettings.hotkeysChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.registerHotkeys() }
         }
@@ -61,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else if arguments.contains("--voice") {
             // Scripted end-to-end check: voice mode, fed from OPENSKYDIVE_VOICE_FILE instead of the microphone.
-            // Voice engines that stream through the service (Mars Voice, local models) need it up first.
+            // Voice engines that stream through the service (local models) need it up first.
             hud.show(takeKey: false)
             let base = supervisor.baseURL, model = hud.model
             Task { @MainActor in
@@ -98,7 +90,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         supervisor.stopOwnedService()
-        UpdateCheck.shared.applyOnQuit()
     }
 
     // MARK: Surfaces
@@ -109,20 +100,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "settings": showSettings(activate: false)
         case "whatsnew", "whats-new": showWhatsNew(activate: false)
         case "hud": hud.show(takeKey: false)
-        case "support": SupportWindow.shared.show(activate: false)
-        case "update": UpdateCheck.shared.previewBanner()
         case "listening": hud.show(takeKey: false); hud.model.previewListening()
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
-        case "account": SettingsView.request(.account); showSettings(activate: false)
         case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)
         case "voice": SettingsView.request(.voice); showSettings(activate: false)
-        case "plans": showPlans()
-        case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
-        case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
-        case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
         case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
         case "draghelper":
@@ -133,10 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         writeWindowList(surface: surface)
     }
 
-    /// Opens onboarding on `page` (OnboardingView.Page: welcome, account, permissions, voice, shortcuts); an open
+    /// Opens onboarding on `page` (OnboardingView.Page: welcome, edition, setup, permissions, voice, shortcuts); an open
     /// window keeps its page.
     /// Finishing it opens the command bar, ready for the first task; the MCP-agent link finishes it and opens
-    /// Settings › Agents instead, and choosing a plan opens Settings › Account over it.
+    /// Settings › Agents instead.
     func showOnboarding(activate: Bool = true, page: Int = 0) {
         if onboarding?.isVisible != true {
             let view = OnboardingView(startPage: page, onFinish: { [weak self] in
@@ -177,7 +161,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         onboarding?.title = String(ui: "Welcome to OpenSkydive")
         settingsWindow?.title = String(ui: "OpenSkydive Settings")
         whatsNewWindow?.title = String(ui: "What's New")
-        SupportWindow.shared.languageChanged()
     }
 
     @objc func showSettings(activate: Bool = true) {
@@ -204,30 +187,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return c
     }
 
-    /// `sizesItself`: the view gives the window its height, and shows it once that height is final (PurchaseWindow.swift).
-    private func makeWindow<V: View>(title: String, view: V, size: NSSize, sizesItself: Bool = false) -> NSWindow {
+    private func makeWindow<V: View>(title: String, view: V, size: NSSize) -> NSWindow {
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = title
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        let hosting = NSHostingView(rootView: LocalizedRoot { view })
-        if sizesItself {
-            hosting.sizingOptions = []
-            w.alphaValue = 0
-        }
-        w.contentView = hosting
+        w.contentView = NSHostingView(rootView: LocalizedRoot { view })
         w.center()
         return w
-    }
-
-    /// The plans sheet in a window of its own: the credits strip's "Plans", openskydive://plans, and scripted captures (`--show plans [--pick-plan pro]`).
-    func showPlans(activate: Bool = false) {
-        let model = AccountModel(base: supervisor.baseURL)
-        Task { await model.load() }
-        let sheet = AccountPlansSheet(model: model, initialPickPlan: launchOption("--pick-plan"))
-        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 480, height: 676), sizesItself: true), activate: activate)
     }
 
     /// User-initiated opens activate the app; scripted opens (launch options) only order front.
@@ -278,8 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item(String(ui: "Permissions…"), #selector(openOnboarding)))
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
-        menu.addItem(item(String(ui: "Contact Support…"), #selector(contactSupport)))
-        menu.addItem(item(UpdateCheck.shared.menuTitle, #selector(checkForUpdates)))
+        menu.addItem(item(String(ui: "About OpenSkydive"), #selector(showAbout)))
         menu.addItem(.separator())
         menu.addItem(item(String(ui: "Quit OpenSkydive"), #selector(quit), key: "q"))
     }
@@ -294,9 +262,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopRun() { hud.model.stop() }
     @objc func openOnboarding() { showOnboarding(page: OnboardingView.Page.permissions) }
     @objc func openSettings() { showSettings() }
-    @objc func contactSupport() { SupportWindow.shared.show() }
     @objc func openWhatsNew() { showWhatsNew() }
-    @objc func checkForUpdates() { UpdateCheck.shared.menuAction() }
+    @objc func showAbout() { NSApp.activate(ignoringOtherApps: true); AppVersion.showAbout() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: Launch options

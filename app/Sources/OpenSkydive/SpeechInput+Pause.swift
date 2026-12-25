@@ -1,11 +1,11 @@
 // When voice mode sends what was heard (issue #49). Recognizers end an utterance at a short pause of their own
-// (Doubao's server VAD after 1 s, a local model after 0.5 to 1 s, Apple dictation even at a comma), which is
+// (a local model after 0.5 to 1 s, Apple dictation even at a comma), which is
 // shorter than a speaker thinking mid-instruction. So in voice mode their utterances are joined, and the joined
 // text is sent once the speaker has been quiet for the user's "Send after a pause of" (2 s by default, 1-4 s in
 // Settings > Voice) and the recognizer has finalized what it heard (no live partial). Quiet is measured from the
 // microphone: the last sound above the room's noise floor (SoundGate). Recognizer timing is no measure of it: a
 // cloud recognizer shows the first word after a pause half a second late, a local model decodes a second behind,
-// and Mars Voice sends no partials at all. Only when the level is unknown does the last new word stand in.
+// and an offline model sends no partials at all. Only when the level is unknown does the last new word stand in.
 // Punctuation is not used: recognizers put a full stop on a half sentence cut at a pause, and leave it off a
 // finished command.
 import Foundation

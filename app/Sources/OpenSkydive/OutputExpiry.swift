@@ -1,7 +1,7 @@
 // A finished or failed run's result card goes by itself (issue #41): after AppSettings.messageSeconds (20 s by
 // default, 2–60 s; a recalled reply stays at least ReplyRecall.holdSeconds) it fades out and the output is dismissed, as its close button does. The pointer over the card
 // pauses the countdown; once it leaves the countdown starts again from the full time. A card that asks the user
-// to act (Sign in, Allow), a queued instruction, an opened transcript and a card clicked into to copy text stay.
+// to act (Choose, Allow), a queued instruction, an opened transcript and a card clicked into to copy text stay.
 import AppKit
 
 @MainActor
@@ -54,7 +54,7 @@ final class OutputExpiry {
         case .finished, .failed: break
         default: return true // queued waits for the service; running and idle have no result card
         }
-        return model.offersSignIn || model.offersPermissions || model.offersBrowser != nil || model.outputOpen || panel.isKeyWindow
+        return model.offersModel || model.offersPermissions || model.offersBrowser != nil || model.outputOpen || panel.isKeyWindow
     }
 
     private var hovered: Bool {

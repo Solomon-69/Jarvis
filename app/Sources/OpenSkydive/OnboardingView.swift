@@ -1,6 +1,5 @@
-// First-run onboarding: six pages under pager dashes on a dark, warm stage, the same flow as Windows
-// (app-win Onboarding/OnboardingWindow.cs): what OpenSkydive does (OnboardingWelcome), the edition to start with
-// (OnboardingEdition), then by that edition sign in for the free trial (OnboardingAccount) or connect your own model
+// First-run onboarding: six pages under pager dashes on a dark, warm stage: what OpenSkydive does (OnboardingWelcome), the edition to start with
+// (OnboardingEdition), then by that edition start Claude (OnboardingClaude) or run a model on this Mac
 // (OnboardingGeek), the macOS approvals (OnboardingPermissions), a first task by voice
 // (OnboardingVoice) and the keys that call it (OnboardingShortcuts). Connecting an MCP agent is an advanced
 // link on the last page, not a step. Back (top left, from the second page on) goes one page back, so the
@@ -13,7 +12,7 @@ struct OnboardingView: View {
         static let welcome = 0, edition = 1, setup = 2, permissions = 3, voice = 4, shortcuts = 5
     }
     var onFinish: () -> Void
-    /// Ends onboarding and opens Settings on a pane (a plan to choose, the MCP agents).
+    /// Ends onboarding and opens Settings on a pane (the models, the MCP agents).
     var openSettings: (SettingsPane) -> Void
     @State private var page: Int
     @StateObject private var status = PermissionStatus()
@@ -35,10 +34,10 @@ struct OnboardingView: View {
                 case Page.setup where settings.edition == .geek:
                     GeekPage(next: next, openModelSettings: { openSettings(.model) })
                 case Page.setup:
-                    AccountPage(next: next, choosePlan: { openSettings(.account) }, useOwnModel: { choose(.geek) })
+                    ClaudePage(next: next, useLocalModel: { choose(.geek) })
                 case Page.permissions: PermissionsPage(status: status, next: next)
                 case Page.voice:
-                    VoicePage(settings: settings, signIn: { choose(.convenient) }, permissions: { go(Page.permissions) }, next: next)
+                    VoicePage(settings: settings, connect: { choose(.convenient) }, permissions: { go(Page.permissions) }, next: next)
                 default: ShortcutsPage(settings: settings, finish: onFinish, connectAgent: { openSettings(.agents) })
                 }
             }
@@ -65,7 +64,7 @@ struct OnboardingView: View {
         }
     }
 
-    /// Saves the edition and shows its setup page: sign-in for Convenient, connect a model for Geek.
+    /// Saves the edition and shows its setup page: Claude for Convenient, a local model for Geek.
     private func choose(_ edition: Edition) {
         withAnimation(.easeInOut(duration: 0.45)) {
             settings.edition = edition

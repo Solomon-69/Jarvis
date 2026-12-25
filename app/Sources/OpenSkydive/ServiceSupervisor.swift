@@ -39,7 +39,7 @@ final class ServiceSupervisor: ObservableObject {
     /// Where the current child began writing service.log: its exit reason is looked for after this (ServiceRecovery).
     var logStart: UInt64 = 0
 
-    /// "Service: running (hosted by the app) · Mars-2.0 Flare", for the menu bar menu.
+    /// "Service: running (hosted by the app) · Qwen3.5 9B", for the menu bar menu.
     var summary: String { String(ui: "Service: \(status)") }
 
     /// The model the command bar actually runs (hosted/live/MCP/local), matching the agent capsule.

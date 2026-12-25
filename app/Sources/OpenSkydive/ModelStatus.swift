@@ -84,7 +84,7 @@ struct DeciderStatus: Decodable, Equatable {
         var level: String?
         /// Where it runs: cloud, local, key (the user's own API key or a relay) or live (src/agent/decider.js).
         var source: String?
-        /// A live video service's display name (Gemini Live, Doubao Seed-Realtime 1.0, Mars-Live 1.0).
+        /// A live video service's display name (realtime.js).
         var label: String?
         var id: String { name }
     }

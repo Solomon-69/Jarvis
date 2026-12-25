@@ -32,8 +32,8 @@ extension HUDModel {
 
     /// A failed run (or voice error) with its output card, as the user sees one.
     func previewFailed() {
-        // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
-        let line = Self.launchValue("--preview-result") ?? String(ui: "Doubao voice needs an App ID and Access Token in Settings")
+        // `--preview-result <text>`: a task that could not finish (its details), to check the card's spacing.
+        let line = Self.launchValue("--preview-result") ?? String(ui: "The local model server for \("Qwen4") is not running.")
         phase = .failed(line)
         activity = line
     }
@@ -66,16 +66,16 @@ extension HUDModel {
             recall.record(activity, ok: true) // `--then` checks of "say that again" find it
             outputOpen = state == "output"
         case "permission":
-            // A hosted run refused for missing approvals (permgate.js): the card offers Allow.
-            activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click, and no credits are used until then.")
+            // A run refused for missing approvals (permgate.js): the card offers Allow.
+            activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click.")
             phase = .failed(activity)
             offersPermissions = true
         case "nomodel":
-            // Signed out with no model (code no_model): the card offers Sign in.
-            let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
+            // No brain is connected (code no_model): the card offers Choose.
+            let line = AgentClient.noModelText
             phase = .failed(line)
             activity = line
-            offersSignIn = true
+            offersModel = true
         default: break
         }
     }

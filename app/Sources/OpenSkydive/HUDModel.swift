@@ -12,11 +12,11 @@ final class HUDModel: ObservableObject {
     enum Mode: Equatable { case fresh, steer, continueLast }
 
     @Published var phase: Phase = .idle
-    /// The run ended because nothing can decide (signed out, no model): the output card offers Sign in.
-    @Published var offersSignIn = false
-    /// Opens Settings > Account (HUDController).
-    var openAccount: (() -> Void)?
-    /// A hosted run was refused for missing approvals: the card offers Allow, which opens the permissions page.
+    /// The run ended because nothing can decide (no brain is connected): the output card offers Choose.
+    @Published var offersModel = false
+    /// Opens Settings > Model (HUDController).
+    var openModels: (() -> Void)?
+    /// A run was refused for missing approvals: the card offers Allow, which opens the permissions page.
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
@@ -86,12 +86,6 @@ final class HUDModel: ObservableObject {
         // Instructions queued while the service or its agent loop was unavailable go out once it answers.
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushQueue() }
-        }
-        // A Mars Voice take that moved to an on-device model says so in the listening line.
-        NotificationCenter.default.addObserver(forName: MarsVoice.fallbackNotice, object: nil, queue: .main) { [weak self] note in
-            let id = note.object as? String ?? ""
-            let name = LocalVoiceModels.shared.model(id)?.displayName ?? id
-            Task { @MainActor in self?.listeningLanguage = String(ui: "Mars Voice unavailable · listening with \(name) on this computer") }
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
@@ -169,7 +163,7 @@ final class HUDModel: ObservableObject {
         if !expired { SpeechOutput.shared.stop() }
         recall.release()
         queued.removeAll()
-        offersSignIn = false
+        offersModel = false
         offersPermissions = false
         offersBrowser = nil
         phase = .idle
@@ -180,7 +174,7 @@ final class HUDModel: ObservableObject {
 
     /// A reply shown again (ReplyRecall): the result card comes back with its own countdown.
     func showRecalled(_ line: String, ok: Bool) {
-        offersSignIn = false
+        offersModel = false
         offersPermissions = false
         offersBrowser = nil
         activity = line
@@ -196,7 +190,7 @@ final class HUDModel: ObservableObject {
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
         pending.removeAll()
-        offersSignIn = false
+        offersModel = false
         offersPermissions = false
         offersBrowser = nil
         phase = .running
@@ -226,7 +220,7 @@ final class HUDModel: ObservableObject {
             guard phase == .running, runID == nil else { return }
             pending.removeAll()
             offersPermissions = true
-            activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click, and no credits are used until then.")
+            activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click.")
             phase = .failed(activity)
             onRunEnded?(activeAgentID)
             activeAgentID = nil
@@ -355,7 +349,7 @@ final class HUDModel: ObservableObject {
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
         case .final(let run, let ok, let text, let code):
             guard mine(run) else { return }
-            offersSignIn = code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
+            offersModel = code == "no_model" // fixed under Settings › Model
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
         }

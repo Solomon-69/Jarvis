@@ -4,20 +4,11 @@ import AppKit
 
 @MainActor
 enum MainMenu {
-    private static var updateItem: NSMenuItem?
-
-    static func refreshUpdateItem() {
-        updateItem?.title = UpdateCheck.shared.menuTitle
-    }
-
     static func install(target: AppDelegate) {
         let main = NSMenu()
 
         let app = NSMenu(title: "OpenSkydive")
-        app.addItem(withTitle: String(ui: "About OpenSkydive"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        let updates = app.addItem(withTitle: UpdateCheck.shared.menuTitle, action: #selector(AppDelegate.checkForUpdates), keyEquivalent: "")
-        updates.target = target
-        updateItem = updates
+        app.addItem(withTitle: String(ui: "About OpenSkydive"), action: #selector(AppDelegate.showAbout), keyEquivalent: "").target = target
         app.addItem(.separator())
         let settings = app.addItem(withTitle: String(ui: "Settings…"), action: #selector(AppDelegate.openSettings), keyEquivalent: ",")
         settings.target = target
@@ -25,8 +16,6 @@ enum MainMenu {
         bar.target = target
         let perms = app.addItem(withTitle: String(ui: "Permissions…"), action: #selector(AppDelegate.openOnboarding), keyEquivalent: "")
         perms.target = target
-        let support = app.addItem(withTitle: String(ui: "Contact Support…"), action: #selector(AppDelegate.contactSupport), keyEquivalent: "")
-        support.target = target
         if WhatsNewFeed.shared != nil {
             let news = app.addItem(withTitle: String(ui: "What's New"), action: #selector(AppDelegate.openWhatsNew), keyEquivalent: "")
             news.target = target

@@ -5,12 +5,11 @@ import SwiftUI
 
 struct SettingsSidebar: View {
     @ObservedObject var supervisor: ServiceSupervisor
-    @ObservedObject var account: AccountModel
     @Binding var selection: SettingsPane
     let query: String
 
     var body: some View {
-        List(selection: Binding(get: { selection }, set: { if let p = $0, !p.isAction { selection = p } })) {
+        List(selection: Binding(get: { selection }, set: { if let p = $0 { selection = p } })) {
             if query.isEmpty {
                 // Not a tagged row: a second selectable row for Service would highlight with it.
                 Button { selection = .service } label: { appRow }.buttonStyle(.plain)
@@ -20,14 +19,7 @@ struct SettingsSidebar: View {
             ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                 if index > 0 || query.isEmpty { groupGap }
                 ForEach(group) { pane in
-                    if pane.isAction {
-                        // Not a tagged row: Contact Support opens the support window at once, and the
-                        // selection stays on the page that was open.
-                        Button { SupportWindow.shared.show() } label: { row(pane).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
-                    } else {
-                        row(pane).tag(pane)
-                    }
+                    row(pane).tag(pane)
                 }
             }
             if groups.isEmpty {
@@ -43,20 +35,8 @@ struct SettingsSidebar: View {
         Color.clear.frame(height: 1).selectionDisabled().accessibilityHidden(true)
     }
 
-    /// Signed out, an account-only pane stays selectable (its page asks the user to sign in) but is dimmed and locked.
     private func row(_ pane: SettingsPane) -> some View {
-        let locked = pane.needsAccount && account.loaded && !account.status.signedIn
-        return HStack(spacing: 0) {
-            Label { Text(pane.title) } icon: { SettingsIcon(pane: pane, size: 22).saturation(locked ? 0 : 1) }
-                .labelStyle(SidebarRowLabel())
-            Spacer(minLength: 4)
-            if locked {
-                Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                    .accessibilityLabel(Text("Sign in to unlock"))
-            }
-        }
-        .opacity(locked ? 0.45 : 1)
-        .help(locked ? String(ui: "Sign in to unlock syncing skills and memory") : "")
+        Label { Text(pane.title) } icon: { SettingsIcon(pane: pane, size: 22) }.labelStyle(SidebarRowLabel())
     }
 
     private var groups: [[SettingsPane]] {

@@ -25,10 +25,13 @@ struct ModelSetupSheet: View {
     private var base: String { preset.entry.baseUrl }
     private var model: String { preset.entry.model }
     private var isOllama: Bool { preset.id == ModelPreset.ollama.id }
+    private var isLMStudio: Bool { preset.id == ModelPreset.lmstudio.id }
 
     private var prompt: String {
         isOllama
             ? String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull \(model)`. When it is done, check that GET \(base)/models lists \(model) and tell me.")
+            : isLMStudio
+            ? String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install LM Studio (from lmstudio.ai), download \(model) in it, and start its local server at \(base). When it is done, check that GET \(base)/models lists \(model) and tell me.")
             : String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at \(base) under the model name \(model). Make it start again after a restart. When it runs, check that GET \(base)/models lists \(model) and tell me which model it serves.")
     }
 
@@ -47,6 +50,9 @@ struct ModelSetupSheet: View {
                         if isOllama {
                             Text("Install Ollama from ollama.com and open it, then download the model in Terminal:")
                             SnippetBox(text: "ollama pull \(model)", maxHeight: 40)
+                        } else if isLMStudio {
+                            Text("Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:")
+                            SnippetBox(text: "~/.lmstudio/bin/lms get \(model) -y\n~/.lmstudio/bin/lms server start", maxHeight: 56)
                         } else {
                             Text("Serve a Qwen vision model with oMLX or another OpenAI-compatible server for Apple silicon, under the model name \(model).")
                         }
@@ -73,8 +79,6 @@ struct ModelSetupSheet: View {
                 .padding(.trailing, 4)
             }
             HStack {
-                Link("Models and coordinate conventions", destination: URL(string: "https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/models.md")!)
-                    .font(.callout)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

@@ -1,6 +1,6 @@
 // The sheet behind Connect on a Settings > Connected Agents card: 1. copy the prompt, 2. paste it into the
 // agent (opening the app when it is installed), 3. a live check that reads the service log every two seconds
-// and says Connected once the agent has called. The hand-made route and the verified guide sit below.
+// and says Connected once the agent has called. The hand-made route sits below.
 import AppKit
 import SwiftUI
 
@@ -43,7 +43,6 @@ struct AgentConnectSheet: View {
                 .padding(.trailing, 4)
             }
             HStack {
-                if let url = spec.guideURL { Link("Full setup guide", destination: url).font(.callout) }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

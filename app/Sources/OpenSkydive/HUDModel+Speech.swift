@@ -1,6 +1,5 @@
-// Spoken feedback in the command bar (founder 2026-12-22), always in a Gemini or Doubao voice, never a system voice:
-// a live-video planner speaks itself (Gemini Live, Mars-Live, Doubao Seed-Realtime); otherwise the service speaks
-// short lines through the account's speech route (src/agent/tts.js). SpeechOutput.swift plays both.
+// Spoken feedback in the command bar: the service speaks short lines in one of this Mac's own voices
+// (src/agent/tts.js) and SpeechOutput.swift plays them.
 // The user talks over the voice to interrupt it, turns it off with the speaker button, Settings > Voice, or by saying
 // "别说话了", and on again with "打开语音反馈".
 import Foundation
@@ -10,10 +9,9 @@ extension HUDModel {
     func voiceEvent(_ chunk: VoiceChunk) {
         if let flush = chunk.flush { SpeechOutput.shared.flush(chunk.key, reason: flush); return }
         guard settings.speakReplies, ownsVoice(chunk.runID) else { return }
-        if let error = chunk.error { // silent, never a system voice: the bar says why
+        if let error = chunk.error { // silent: the bar says why
             SpeechOutput.shared.note("voice unavailable \(error)")
-            listeningLanguage = ["signed_out", "unauthorized", "plan_required", "credits_exhausted"].contains(error)
-                ? String(ui: "Voice feedback needs a signed-in plan") : String(ui: "Voice feedback is unavailable right now")
+            listeningLanguage = String(ui: "Voice feedback is unavailable right now")
             return
         }
         if let text = chunk.text { SpeechOutput.shared.words(text, key: chunk.key) }

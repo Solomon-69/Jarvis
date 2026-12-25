@@ -1,8 +1,6 @@
-// Spoken feedback for the command bar: the live-video planner's own voice (founder 2026-12-22: "语音用 Gemini API，
-// 只有流式视频模型开启才有语音，而不是本地语音合成声音"). Gemini Live, Mars-Live and Doubao Seed-Realtime answer in
-// audio; the service passes it on as `voice` events (src/agent/voiceout.js) and this class plays them: PCM16 mono
-// chunks, queued in order on one player node. Nothing is synthesized on this Mac, and a screenshot-mode planner
-// (Flare, Ember, a local model) sends no voice, so the bar is silent then.
+// Spoken feedback for the command bar: the service makes each line's audio with one of this Mac's own voices
+// (src/agent/tts.js) and passes it on as `voice` events; this class plays them: PCM16 mono chunks, queued in order on
+// one player node.
 // Turned off by Settings > Voice > "Voice feedback", the command bar's speaker button, or "别说话了".
 // Barge-in: the user talks over it. In realtime audio the planner's own voice activity detection interrupts it and
 // the service sends `flush`; with a speech recognizer, `bargeIn(_:)` stops it when a partial take holds words this

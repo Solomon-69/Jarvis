@@ -3,12 +3,12 @@
 // only the dictation model honours the vocabulary given as AnalysisContext contextual strings
 // ("OpenSkydive", "Claude Code", "Antigravity" came out right with it and garbled without it), while
 // SpeechTranscriber returned the same text with or without. Volatile results stream as partials; each
-// finalized result is an utterance, the same contract as DoubaoASR. `cut()` finalizes at once at a pause,
+// finalized result is an utterance, the same contract as LocalASR. `cut()` finalizes at once at a pause,
 // so an utterance is delivered without waiting for the model's own ~2 s end of speech.
 import AVFoundation
 import Speech
 
-/// A streaming recognizer the voice input drives: DoubaoASR, AppleASR or LegacyASR.
+/// A streaming recognizer the voice input drives: AppleASR, LocalASR or LegacyASR.
 protocol StreamingRecognizer: AnyObject {
     func append(_ buffer: AVAudioPCMBuffer)
     /// Finalizes what has been heard so far (a pause); the take goes on.
@@ -16,10 +16,6 @@ protocol StreamingRecognizer: AnyObject {
     /// Ends the audio; the last utterance and then onFinished follow.
     func finish()
     func cancel()
-}
-
-extension DoubaoASR: StreamingRecognizer {
-    func cut() {} // Doubao's server VAD ends each utterance itself
 }
 
 @available(macOS 26, *)

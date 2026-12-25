@@ -11,7 +11,7 @@ enum AgentEvent {
     case status(runID: String?, state: String, message: String?)
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
     case text(runID: String?, delta: String)
-    /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
+    /// `code`: "no_model" when no brain is connected, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
     /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
     case voice(VoiceChunk)
@@ -20,8 +20,8 @@ enum AgentEvent {
     case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
 }
 
-/// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
-/// lacks Accessibility or Screen Recording (src/agent/permgate.js), refused before any credit is spent.
+/// `refused`: the service will not start it until the user acts; "permission" is a run while the macOS helper
+/// lacks Accessibility or Screen Recording (src/agent/permgate.js), refused before it starts.
 enum AgentStart { case started(String), unavailable(String), refused(String) }
 
 struct AgentClient {
@@ -136,33 +136,29 @@ struct AgentClient {
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
-            // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
+            // code "no_model": no brain is connected;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
             // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.names).
             let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
-            let text = code == "no_model"
-                ? String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
-                : code == "free_used"
-                ? String(ui: "You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.")
-                : code == "no_plan"
-                ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
+            let text = code == "no_model" ? noModelText
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
-            let billing = o["billing"] as? [String: Any]
-            return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
+            return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok) }
         default:
             return nil
         }
     }
 
+    /// What a run says when nothing can decide it.
+    static var noModelText: String { String(ui: "No brain is connected yet. Start Claude or choose a model on this Mac under Settings › Model.") }
+
     /// The final event; its card sentences are built in the language of the run's words (the event's `lang`).
-    private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool, billing: [String: Any]?) -> AgentEvent {
-        // A code's own sentence stays as it is, with what the task cost after it (issue #43).
-        let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
-            ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
-            : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
+    private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool) -> AgentEvent {
+        // A code's own sentence stays as it is.
+        let said = ["no_model", "no_agent"].contains(code ?? "") ? text
+            : PlannerFailureText.wrap(text, ok: ok, failure: o["fallback"] as? [String: Any])
         return .final(runID: run, ok: ok, text: said, code: code)
     }
 

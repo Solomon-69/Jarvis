@@ -31,12 +31,8 @@ final class AppSettings: ObservableObject {
     var iconClickListens: Bool { iconClick.map { $0 == .voice } ?? listenOnOpen }
     /// Voice input language: a locale identifier such as "zh-CN", or "" (SpeechLanguage.automatic).
     @Published var speechLanguage: String { didSet { d.set(speechLanguage, forKey: "speechLanguage") } }
-    /// Voice engine: "apple" (on-device Speech framework, the default) or "doubao" (Volcengine Doubao streaming ASR).
+    /// Voice engine: "apple" (on-device Speech framework, the default) or a local model ("local:<id>").
     @Published var speechEngine: String { didSet { d.set(speechEngine, forKey: "speechEngine") } }
-    /// Volcengine speech App ID; its Access Token is in the Keychain (DoubaoASR).
-    @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
-    /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
-    @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -72,7 +68,6 @@ final class AppSettings: ObservableObject {
     /// Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.
     @Published var resultsAtBar: Bool { didSet { d.set(resultsAtBar, forKey: "resultsAtBar") } }
     /// Download and stage newer releases in the background, installing on restart or quit.
-    @Published var autoDownloadUpdates: Bool { didSet { d.set(autoDownloadUpdates, forKey: "autoDownloadUpdates"); UpdateCheck.shared.autoDownloadToggled(autoDownloadUpdates) } }
 
     /// Port of the service. OPENSKYDIVE_PORT wins, then the stored value, then 18790.
     var servicePort: Int {
@@ -90,10 +85,7 @@ final class AppSettings: ObservableObject {
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
-        doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
-        voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
-        // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
-        vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
+        vocabulary = d.string(forKey: "voiceVocabulary") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
         voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
         PointMarkDefaults.migrate(d) // off by default since 2026-12-24, once
@@ -109,7 +101,6 @@ final class AppSettings: ObservableObject {
         showInDock = d.object(forKey: "showInDock") as? Bool ?? true
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
-        autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
         resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
         barLocked = d.bool(forKey: "barLocked")
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))

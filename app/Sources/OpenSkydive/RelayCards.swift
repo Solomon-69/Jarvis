@@ -16,7 +16,7 @@ struct RelayCardsSection: View {
     @State private var failure: String?
 
     /// Presets and the built-in default have their own cards above.
-    static let presetNames: Set<String> = [ProviderEntry.localDefault.name, ModelPreset.ollama.id, ModelPreset.openrouter.id]
+    static let presetNames: Set<String> = Set(ModelPreset.all.map(\.id))
     private var names: [String] { (list?.providers ?? []).map(\.name) }
     private var relays: [RelayProvider] { (list?.providers ?? []).filter { !Self.presetNames.contains($0.name) } }
 

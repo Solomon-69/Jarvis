@@ -1,7 +1,7 @@
-// Settings > Model, top: the ways to give OpenSkydive a model, as cards like the voice models. The hosted model
-// (sign in, nothing to set up), local servers (Qwen4 on oMLX, measured; Qwen2.5-VL on Ollama) whose Set up opens
-// ModelSetupSheet with the steps and a prompt an agent can follow, and OpenRouter with an inline key. Use adds
-// the provider to config.json (docs/models.md presets), makes it active, saves and restarts the service.
+// Settings > Model, top: the brains OpenSkydive can use, as cards like the voice models. Claude (the user's own Claude
+// Code session, ClaudeSession), and local servers: LM Studio, Qwen4 on oMLX (measured) and Qwen2.5-VL on Ollama, whose
+// Set up opens ModelSetupSheet with the steps and a prompt an agent can follow. Use adds the provider to config.json
+// (docs/models.md presets), makes it active, saves and restarts the service.
 // The Provider section below stays the place to edit any provider by hand.
 import SwiftUI
 
@@ -22,11 +22,12 @@ struct ModelPreset: Identifiable {
                                                                 "convention": "pixels", "stream": true]),
                                     title: String(ui: "Qwen2.5-VL 7B on Ollama"),
                                     detail: String(ui: "**Easiest local install**: one app and one download. Smaller, and not yet measured with OpenSkydive."))
-    static let openrouter = ModelPreset(entry: ProviderEntry(raw: ["name": "openrouter", "baseUrl": "https://openrouter.ai/api/v1",
-                                                                    "model": "qwen/qwen2.5-vl-72b-instruct", "apiKeyEnv": "OPENROUTER_API_KEY",
-                                                                    "convention": "pixels", "stream": true]),
-                                        title: "OpenRouter",
-                                        detail: String(ui: "**Many models, one key**: Qwen2.5-VL 72B to start. Screenshots are sent to OpenRouter."), online: true)
+    static let lmstudio = ModelPreset(entry: ProviderEntry(raw: ["name": "lm-studio", "baseUrl": "http://127.0.0.1:1234/v1", "model": "qwen3.5-9b-mlx",
+                                                                  "convention": "norm1000", "stream": true]),
+                                      title: String(ui: "Qwen3.5 9B on LM Studio"),
+                                      detail: String(ui: "**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer."),
+                                      badge: String(ui: "Easiest on this Mac"))
+    static let all = [lmstudio, qwen, ollama]
 }
 
 struct ModelCardsSection: View {
@@ -36,14 +37,13 @@ struct ModelCardsSection: View {
     var apply: () -> Void
     @State private var setup: ModelPreset?
     @State private var up: [String: Bool] = [:]
-    @State private var routerKey = ""
-    @State private var routerOpen = false
-    /// Set when Use turned the hosted model off for the agent, so the pane says why the pick now takes effect.
-    @State private var hostedOffNote = false
-    /// A hosted model is there (plan or free credits) but "Use the hosted model for the agent" is off: its card offers Use.
-    @State private var hostedOff = false
-
-    private var hostedInUse: Bool { supervisor.health?.models?.agent?.kind == "hosted" }
+    @State private var claudeError: String?
+    private var claudeAttached: Bool { ClaudeSession.attached(supervisor.health?.decider) }
+    /// Claude decides while its session is attached, unless the built-in planner was picked.
+    private var claudeInUse: Bool { claudeAttached && supervisor.health?.decider?.delegating == true }
+    private func inUse(_ p: ModelPreset) -> Bool {
+        !claudeInUse && config.active == p.id && supervisor.health?.models?.agent?.provider == p.id
+    }
 
     var body: some View {
         Section {
@@ -51,43 +51,45 @@ struct ModelCardsSection: View {
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a model").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("The model sees the screen and finds what to click. Sign in for the hosted one, or run one on this Mac.")
+                Text("The model sees the screen and finds what to click. Use your own Claude, or run a free model on this Mac.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if hostedOffNote {
-                    Label("The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back.",
-                          systemImage: "info.circle")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
             }
             .textCase(nil)
         }
-        hostedCard
+        claudeCard
+        localCard(.lmstudio)
         localCard(.qwen)
         localCard(.ollama)
-        routerCard
             .sheet(item: $setup, onDismiss: probeAll) { p in
                 ModelSetupSheet(preset: p) { use(p) }
             }
             .task {
                 probeAll()
-                await readHosted()
-                if let id = SettingsPane.initialSheet { setup = [ModelPreset.qwen, .ollama].first { $0.id == id } }
+                if let id = SettingsPane.initialSheet { setup = ModelPreset.all.first { $0.id == id } }
             }
     }
 
-    private var hostedCard: some View {
-        SettingsCard(icon: BrandTile(brand: "mars", symbol: "cloud.fill"), name: Text(verbatim: "Mars-2.0 Flare"), highlight: Text("Easiest"),
-                     detail: Text("**Nothing to install**: sign in and tasks run on OpenSkydive's hosted model. New accounts get free credits for 30 days."),
-                     chips: [hostedInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
-                             cardChip("person.crop.circle", Text("Account")), editionChip(.convenient)].compactMap { $0 },
-                     selected: hostedInUse) {
-            if hostedOff && !hostedInUse { Button("Use") { setHosted(true) } }
-            else if !hostedInUse { Button("Sign in…") { SettingsView.request(.account) } }
-        } extra: { EmptyView() }
+    private var claudeCard: some View {
+        SettingsCard(icon: BrandTile(brand: "claude-code", symbol: "sparkles"), name: Text(verbatim: "Claude"), highlight: Text("Best results"),
+                     detail: Text("**Your own Claude Code**: it opens in Terminal and you sign in there yourself. OpenSkydive never sees that sign-in."),
+                     chips: [claudeInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
+                             claudeAttached ? cardChip("circle.fill", Text("Running"), tint: .green) : cardChip("circle", Text("Not running"), tint: .secondary),
+                             editionChip(.convenient)].compactMap { $0 },
+                     selected: claudeInUse) {
+            if claudeAttached {
+                if !claudeInUse { Button("Use") { Task { await supervisor.setDecider(["decider": "auto"]) } } }
+            } else if ClaudeSession.binary == nil {
+                Button("Get Claude Code") { NSWorkspace.shared.open(ClaudeSession.website) }
+            } else {
+                Button { claudeError = ClaudeSession.start() } label: { Label("Start Claude", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+            }
+        } extra: {
+            if let claudeError { Text(claudeError).font(.caption).foregroundStyle(.red) }
+        }
     }
 
     private func localCard(_ p: ModelPreset) -> some View {
-        let inUse = config.active == p.id && !hostedInUse
+        let inUse = inUse(p)
         var chips = [AnyView]()
         if inUse { chips.append(cardChip("checkmark.circle.fill", Text("In use"))) }
         chips.append(editionChip(.geek))
@@ -108,68 +110,19 @@ struct ModelCardsSection: View {
         } extra: { EmptyView() }
     }
 
-    private var routerCard: some View {
-        let p = ModelPreset.openrouter, inUse = config.active == p.id && !hostedInUse
-        return SettingsCard(icon: BrandTile(symbol: "point.3.connected.trianglepath.dotted"), name: Text(verbatim: p.title), highlight: nil,
-                            detail: markdown(p.detail),
-                            chips: [inUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
-                                    cardChip("key", Text("API key")), cardChip("questionmark.circle", Text("Untested")), editionChip(.geek)].compactMap { $0 },
-                            selected: inUse) {
-            Button { routerOpen.toggle() } label: { Label(ModelKeys.has(p.id) ? "Settings" : "Set up", systemImage: "gearshape") }
-        } extra: {
-            if routerOpen {
-                HStack {
-                    SecureField("OpenRouter API key", text: $routerKey, prompt: Text(ModelKeys.has(p.id) ? "Saved in the Keychain · paste to replace" : "Paste a key"))
-                    Button("Save and use") {
-                        ModelKeys.save(routerKey, for: p.id)
-                        routerKey = ""
-                        routerOpen = false
-                        use(p)
-                    }
-                    .disabled(routerKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !ModelKeys.has(p.id))
-                }
-                Text("Create a key at openrouter.ai/keys. It is kept in the Keychain, never in config.json.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
     /// Adds the preset when config.json lacks a provider of that name, makes it the active one, saves and restarts.
-    /// The hosted model plans over any saved pick while "Use the hosted model for the agent" is on (docs/account.md),
-    /// so Use turns that off first: an explicit Use must take effect, not leave tasks on the hosted model (#45).
-    /// A planner provider picked in the Agent section would win too (runs.js plannerName), so it follows the pick.
+    /// A planner provider picked in the Agent section would win over the active one (planner-pick.js), so it follows the
+    /// pick; an attached Claude would decide instead, so the built-in planner takes over.
     private func use(_ p: ModelPreset) {
         if !config.providers.contains(where: { $0.name == p.id }) { config.providers.append(p.entry) }
         config.active = p.id
-        if !config.agentProvider.isEmpty { config.agentProvider = p.id }
-        guard hostedInUse else { apply(); return }
-        setHosted(false)
-    }
-
-    /// Turns "Use the hosted model for the agent" on or off (POST /account/hosted), then saves and restarts.
-    private func setHosted(_ on: Bool) {
-        Task {
-            let s = try? await AccountClient(base: supervisor.baseURL).useHosted(on)
-            hostedOffNote = !on && s?.useHosted == false
-            if let s { hostedOff = Self.hostedAvailable(s) && !s.useHosted }
-            apply()
-        }
-    }
-
-    private func readHosted() async {
-        guard let s = try? await AccountClient(base: supervisor.baseURL).status() else { return }
-        hostedOff = Self.hostedAvailable(s) && !s.useHosted
-    }
-
-    /// A hosted model could plan: a plan's gateway while signed in, or free credits left signed out (docs/account.md).
-    private static func hostedAvailable(_ s: AccountStatus) -> Bool {
-        if s.signedIn { return s.hostedModel != nil }
-        guard let c = s.freeCredits, let limit = c.limit else { return false }
-        return limit - (c.used ?? 0) > 0
+        config.agentProvider = p.id
+        if claudeAttached { config.decider = "local" }
+        apply()
     }
 
     private func probeAll() {
-        for p in [ModelPreset.qwen, .ollama] {
+        for p in ModelPreset.all {
             let base = config.providers.first { $0.name == p.id }?.baseUrl ?? p.entry.baseUrl
             Task { up[p.id] = await LocalModelProbe.models(base) != nil }
         }

@@ -1,8 +1,7 @@
 // Settings > Voice > Voice models: every voice input model as a card, filtered All / Online / Local.
 // A card shows the model's name with what it is best for, one line on it, and chips: accuracy and speed
 // (dots), size, languages, and where it runs. On the right a Download button (progress and Cancel while
-// it runs), Use, or the model's own settings, which open inside the card: Apple's language, Doubao's App
-// ID and Access Token. The model in use is highlighted with a checkmark. Local models are sherpa-onnx
+// it runs), Use, or the model's own settings, which open inside the card: Apple's language. The model in use is highlighted with a checkmark. Local models are sherpa-onnx
 // streaming models the service downloads and runs (src/voice); the first download also fetches the runtime.
 import AppKit
 import SwiftUI
@@ -12,19 +11,13 @@ struct VoiceLocalSection: View {
     @ObservedObject var local: LocalVoiceModels
     @State private var filter = Filter.all
     @State private var adding = false
-    @State private var doubaoOpen = false
-    @State private var token = ""
-    @State private var tokenSaved = false
 
     /// The chip filters above the cards; a card shows when it has the chip's trait.
     enum Filter: CaseIterable, Hashable {
-        case all, online, local, api, fast, accurate, punctuation
+        case all, fast, accurate, punctuation
         var symbol: String {
             switch self {
             case .all: return "square.grid.2x2"
-            case .online: return "cloud"
-            case .local: return "internaldrive"
-            case .api: return "key"
             case .fast: return "bolt"
             case .accurate: return "scope"
             case .punctuation: return "quote.opening"
@@ -33,9 +26,6 @@ struct VoiceLocalSection: View {
         var title: LocalizedStringKey {
             switch self {
             case .all: return "All"
-            case .online: return "Online"
-            case .local: return "Local"
-            case .api: return "API key"
             case .fast: return "Fast"
             case .accurate: return "Accurate"
             case .punctuation: return "Punctuation"
@@ -43,24 +33,20 @@ struct VoiceLocalSection: View {
         }
     }
 
-    /// What a card is, for the filters: online, needs a key, and its accuracy, speed and punctuation.
-    struct Traits { var online = false; var api = false; var accuracy = 0; var speed = 0; var punctuation = false }
+    /// What a card is, for the filters: its accuracy, speed and punctuation.
+    struct Traits { var accuracy = 0; var speed = 0; var punctuation = false }
 
     func shows(_ t: Traits) -> Bool {
         switch filter {
         case .all: return true
-        case .online: return t.online
-        case .local: return !t.online
-        case .api: return t.api
         case .fast: return t.speed >= 5
-        case .accurate: return t.accuracy >= 5 || (t.accuracy >= 4 && !t.online)
+        case .accurate: return t.accuracy >= 4
         case .punctuation: return t.punctuation
         }
     }
 
     private func traits(_ m: LocalVoiceModel) -> Traits { Traits(accuracy: m.accuracy ?? 0, speed: m.speed ?? 0, punctuation: m.punctuation == true) }
     private let appleTraits = Traits(accuracy: 4, speed: 5, punctuation: true)
-    private let doubaoTraits = Traits(online: true, api: true, accuracy: 5, speed: 4, punctuation: true)
 
     private var models: [LocalVoiceModel] { local.list?.models ?? [] }
 
@@ -71,9 +57,7 @@ struct VoiceLocalSection: View {
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Voice models").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text(filter == .online || filter == .api ? "Online models run in the provider's cloud: strong accuracy, but they need the network and send your audio there."
-                     : filter == .local ? "Local models run on this computer: private, and they work offline once downloaded."
-                     : "Pick the model that hears you. Local models stay on this computer; online models send audio to their provider.")
+                Text("Pick the model that hears you. Every one runs on this Mac: private, and it works offline once downloaded.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
@@ -82,10 +66,8 @@ struct VoiceLocalSection: View {
         .onAppear { local.refresh() }
         ForEach(models.filter { $0.recommended == true && shows(traits($0)) }) { localCard($0) }
         if shows(appleTraits) { appleCard }
-        if shows(marsTraits) { marsCard }
-        if shows(doubaoTraits) { doubaoCard }
         ForEach(models.filter { $0.recommended != true && shows(traits($0)) }) { localCard($0) }
-        if filter == .all || filter == .local {
+        if filter == .all {
             Section {
                 if adding { VoiceModelAddForm(local: local) { adding = false } } else {
                     HStack {
@@ -115,34 +97,6 @@ struct VoiceLocalSection: View {
             }
             .frame(maxWidth: 360)
         }
-    }
-
-    private var doubaoCard: some View {
-        card(icon: BrandTile(brand: "doubao"),
-             name: Text("Doubao streaming ASR 2.0"), highlight: Text("Best for Chinese"), engine: tokenSaved ? "doubao" : nil,
-             detail: Text("Volcengine's cloud model: **strong on Chinese, names and mixed speech**. Audio is sent to Volcengine."),
-             chips: [chip("scope", Text("Accuracy"), dots: 5), chip("bolt", Text("Speed"), dots: 4), chip("globe", Text("Chinese, English")), chip("clock", Text("Real-time")), chip("cloud", Text("Online"))]) {
-            Button { doubaoOpen.toggle() } label: { Label(tokenSaved ? "Settings" : "Set up", systemImage: "gearshape") }
-        } body: {
-            if doubaoOpen || !tokenSaved && settings.speechEngine == "doubao" {
-                TextField("App ID (optional, legacy console)", text: $settings.doubaoAppID)
-                HStack {
-                    SecureField("API Key or Access Token", text: $token)
-                    Button("Save") {
-                        DoubaoASR.saveToken(token.trimmingCharacters(in: .whitespacesAndNewlines), appID: settings.doubaoAppID)
-                        token = ""
-                        refreshToken()
-                        if tokenSaved { settings.speechEngine = "doubao"; doubaoOpen = false }
-                    }
-                    .disabled(token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                Text(tokenSaved ? "Key saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing."
-                     : "From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .onAppear(perform: refreshToken)
-        .onChange(of: settings.doubaoAppID) { refreshToken() }
     }
 
     private func localCard(_ m: LocalVoiceModel) -> some View {
@@ -244,8 +198,6 @@ struct VoiceLocalSection: View {
         }
         return Text("Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt. The first download adds the runtime (\(Self.megabytes(r.size))).")
     }
-
-    private func refreshToken() { tokenSaved = DoubaoASR.readToken(appID: settings.doubaoAppID) != nil }
 
     /// A folder already on disk: the model is used where it is, never copied or deleted.
     private func chooseFolder() {

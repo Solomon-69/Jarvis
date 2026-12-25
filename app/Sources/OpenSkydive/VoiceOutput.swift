@@ -1,4 +1,4 @@
-// The voice OpenSkydive speaks in (founder 2026-12-22): one catalog of Gemini and Doubao voices, kept by the service
+// The voice OpenSkydive speaks in (founder 2026-12-22): the voices macOS has, listed by the service
 // (config.json agent.voice, src/agent/voiceconf.js) and shared by the Voice menu's "Voice output" section, the
 // Settings > Voice picker (VoicePicker.swift) and the agent, which switches it when the user says "换成男声".
 // GET /agent/voice lists the voices and the one in use, POST /agent/voice {name} picks one, and
@@ -53,8 +53,7 @@ final class VoiceOutput: ObservableObject {
             guard let (data, _) = try? await URLSession.shared.data(for: post(base.appendingPathComponent("preview"), ["name": voice, "lang": lang])),
                   let sample = try? JSONDecoder().decode(Sample.self, from: data) else { previewError = String(ui: "Voice feedback is unavailable right now"); return }
             guard let audio = sample.audio.flatMap({ Data(base64Encoded: $0) }) else {
-                previewError = ["signed_out", "unauthorized"].contains(sample.error ?? "")
-                    ? String(ui: "Sign in to hear the voices") : String(ui: "Voice feedback is unavailable right now")
+                previewError = String(ui: "Voice feedback is unavailable right now")
                 return
             }
             SpeechOutput.shared.stop("preview")
@@ -87,7 +86,7 @@ final class VoiceOutput: ObservableObject {
     /// "Female · Gemini · Calm".
     static func detail(_ v: Voice) -> Text? {
         let gender = v.gender == "male" ? String(ui: "Male") : String(ui: "Female")
-        let provider = v.provider == "doubao" ? String(ui: "Doubao") : "Gemini"
+        let provider = String(ui: "On this Mac")
         let style = v.style[AppLanguage.running] ?? v.style["en"]
         return Text(verbatim: [gender, provider, style].compactMap { $0 }.joined(separator: " · "))
     }

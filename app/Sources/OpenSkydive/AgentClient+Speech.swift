@@ -28,7 +28,7 @@ struct VoiceChunk {
     let rate: Double
     let text: String?
     let flush: String?
-    /// The run stays silent (src/agent/tts.js): signed out, no plan, credits used up, offline or a failed line.
+    /// The run stays silent (src/agent/tts.js): the Mac could not make the voice.
     let error: String?
     /// The generation it belongs to, as SpeechOutput keys it.
     var key: String { "\(runID ?? "-")#\(gen)" }

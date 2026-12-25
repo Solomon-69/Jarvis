@@ -1,15 +1,15 @@
 // The first-task page's logic (OnboardingVoice): one spoken take through the same engine as the command bar
 // (SpeechEngine.preferred), the run it starts on the service's agent loop, and that run's steps and end from
-// /events. A take with no speech stops after 12 s, so Mars Voice (billed per second) never listens idle.
+// /events. A take with no speech stops after 12 s, so the microphone never listens idle.
 // A run started with the voice key in the command bar counts too: with no run of its own pending, the page
-// follows whichever run the service reports. Mirrors app-win Onboarding/OnboardingVoicePage.Run.cs.
+// follows whichever run the service reports.
 import SwiftUI
 
 @MainActor
 final class OnboardingVoiceModel: ObservableObject {
     enum Tone { case plain, working, done, warn }
     /// What the card offers when something went wrong.
-    enum Fallback: Equatable { case none, microphone, signIn, permissions, retry(String) }
+    enum Fallback: Equatable { case none, microphone, connect, permissions, retry(String) }
 
     @Published var title = String(ui: "Ready when you are")
     @Published var detail = String(ui: "Click the button above and speak one of the examples on the left. Nothing runs until you start.")
@@ -31,7 +31,7 @@ final class OnboardingVoiceModel: ObservableObject {
     private var runID: String?
 
     var engineName: String {
-        if case .mars = SpeechEngine.preferred(AppSettings.shared) { return String(ui: "Mars Voice") }
+        if case .local(let id, _) = SpeechEngine.preferred(AppSettings.shared) { return LocalVoiceModels.shared.model(id)?.displayName ?? id }
         return String(ui: "Apple dictation")
     }
 
@@ -70,7 +70,7 @@ final class OnboardingVoiceModel: ObservableObject {
             Task { @MainActor in
                 guard let self, self.listening, !self.heardSpeech else { return }
                 self.stopListening()
-                self.set(String(ui: "Stopped listening to save credits"),
+                self.set(String(ui: "Stopped listening"),
                          String(ui: "No speech was detected for 12 seconds. Click the mic button when you are ready to speak."), .warn)
             }
         }
@@ -136,7 +136,7 @@ final class OnboardingVoiceModel: ObservableObject {
             case .refused:
                 running = false
                 set(String(ui: "Task could not run"),
-                    String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click, and no credits are used until then."), .warn)
+                    String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click."), .warn)
                 fallback = .permissions
             case .unavailable(let why):
                 running = false
@@ -163,7 +163,7 @@ final class OnboardingVoiceModel: ObservableObject {
             } else {
                 set(String(ui: "Task could not run"), text, .warn)
                 switch code {
-                case "no_model", "no_plan": fallback = .signIn
+                case "no_model": fallback = .connect
                 case "permission": fallback = .permissions
                 default: fallback = .retry(String(ui: "Open Calculator and compute 128 times 36"))
                 }

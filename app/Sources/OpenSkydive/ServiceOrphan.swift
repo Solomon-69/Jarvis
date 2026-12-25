@@ -49,7 +49,7 @@ extension ServiceSupervisor {
 
     private func orphanPid(_ h: ServiceHealth) -> Int? {
         if let host = h.host { return host.gone ? h.pid.flatMap { $0 > 1 ? $0 : nil } : nil }
-        guard !checkedLegacyOrphan, let v = h.version, Self.older(v, than: UpdateCheck.current) else { return nil }
+        guard !checkedLegacyOrphan, let v = h.version, Self.older(v, than: AppVersion.current) else { return nil }
         checkedLegacyOrphan = true
         guard let pid = Self.listenerPid(port), let pe = Self.parentAndExe(pid),
               pe.0 == 1, pe.1.hasSuffix(".app/Contents/Resources/runtime/node") else { return nil }

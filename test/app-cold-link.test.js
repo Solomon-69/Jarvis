@@ -28,7 +28,7 @@ test("every openskydive link goes through the inbox, and launch empties it last"
   assert.ok(launch.indexOf("hud = HUDController(") < launch.indexOf("links.open()"), "held links run after the bar exists");
   assert.match(launch, /handleLinks\(links\.open\(\)\)\s*$/, "held links are the last step of launch");
   const routes = between(links, "func handleLinks", "\n    }\n}");
-  for (const r of ["settings", "permissions", "onboarding", "support", "plans", "whats-new", "bar", "scale", "set"]) {
+  for (const r of ["settings", "permissions", "onboarding", "whats-new", "bar", "scale", "set"]) {
     assert.match(routes, new RegExp(`case "${r}"`), `route ${r}`);
   }
 });
