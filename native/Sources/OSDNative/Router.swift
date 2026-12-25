@@ -176,64 +176,11 @@ final class Router {
         case "notification_center": return ["ok": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
         case "click":
-            let app = try await requireApp(req)
-            let button = (req["button"] as? String) ?? "left"
-            let count = intVal(req["count"]) ?? 1
-            let holdMs = min(max(intVal(req["hold_ms"]) ?? 22, 0), 5000)
-            let mods = req["modifiers"] as? [String]
-            noteClick(pid: app.pid); noteClickedField(app, req)
-            return try gestures.with(app.pid) { () throws -> [String: Any] in
-                if let idx = try resolveIndex(req["target"], pid: app.pid, reqCaptureId: req["capture_id"] as? String) {
-                    // A pop-up or menu button: its menu is read, or the option chosen, in this click.
-                    if button == "left", count == 1, let r = try AXActions.choose(pid: app.pid, index: idx, option: req["option"] as? String, store: axStore) { return r }
-                    if try AXActions.clickElement(pid: app.pid, index: idx, button: button, count: count, store: axStore) {
-                        return [:]
-                    }
-                    let pt = try AXActions.centre(pid: app.pid, index: idx, store: axStore)
-                    let (win, size) = try elementWindow(app.pid, idx) ?? windowAndSize(app, req)
-                    let local = toFramePixels(global: CGPoint(x: pt.x, y: pt.y), windowFrame: win.frame, frameSize: size)
-                    try PointerLocator.shared.click(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: local, button: button, count: count, holdMs: holdMs, flags: WindowEventPoster.modifierFlags(mods ?? [], bundleID: app.bundleID))
-                    return [:]
-                }
-                if let pt = pointVal(req["target"]) {
-                    let (win, size) = try windowAndSize(app, req)
-                    try PointerLocator.shared.click(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: pt, button: button, count: count, holdMs: holdMs, flags: WindowEventPoster.modifierFlags(mods, bundleID: app.bundleID))
-                    return [:]
-                }
-                throw NativeError.invalidArgs("click target must be an element index or [x, y]")
-            }
+            return try await clickOp(req)
         case "drag":
-            let app = try await requireApp(req)
-            guard let from = pointVal(req["from"]), let to = pointVal(req["to"]) else {
-                throw NativeError.invalidArgs("drag requires from [x, y] and to [x, y]")
-            }
-            let (win, size) = try windowAndSize(app, req)
-            try gestures.with(app.pid) {
-                try PointerLocator.shared.drag(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, from: from, to: to, flags: WindowEventPoster.modifierFlags(req["modifiers"] as? [String], bundleID: app.bundleID))
-            }
-            return [:]
+            return try await dragOp(req)
         case "scroll":
-            let app = try await requireApp(req)
-            let direction = (req["direction"] as? String) ?? "down"
-            let pages = doubleVal(req["pages"]) ?? 1.0
-            return try gestures.with(app.pid) { () throws -> [String: Any] in
-                if let idx = try resolveIndex(req["target"], pid: app.pid, reqCaptureId: req["capture_id"] as? String) {
-                    if try AXActions.scrollElement(pid: app.pid, index: idx, direction: direction, pages: pages, store: axStore) {
-                        return [:]
-                    }
-                    let pt = try AXActions.centre(pid: app.pid, index: idx, store: axStore)
-                    let (win, size) = try elementWindow(app.pid, idx) ?? windowAndSize(app, req)
-                    let local = toFramePixels(global: CGPoint(x: pt.x, y: pt.y), windowFrame: win.frame, frameSize: size)
-                    try PointerLocator.shared.scroll(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: local, direction: direction, pages: pages)
-                    return [:]
-                }
-                if let pt = pointVal(req["target"]) {
-                    let (win, size) = try windowAndSize(app, req)
-                    try PointerLocator.shared.scroll(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: pt, direction: direction, pages: pages)
-                    return [:]
-                }
-                throw NativeError.invalidArgs("scroll target must be an element index or [x, y]")
-            }
+            return try await scrollOp(req)
         case "type":
             let app = try await requireApp(req)
             guard let text = req["text"] as? String else {
@@ -260,7 +207,7 @@ final class Router {
         }
     }
 
-    private func requireApp(_ req: [String: Any]) async throws -> ResolvedApp {
+    func requireApp(_ req: [String: Any]) async throws -> ResolvedApp {
         guard let q = req["app"] as? String, !q.isEmpty else {
             throw NativeError.invalidArgs("missing app")
         }
@@ -286,23 +233,12 @@ final class Router {
         stateLock.withLock { lastFrameSize[pid] = size; lastWindow[pid] = window }
     }
 
-    // The window an indexed element sits in (AppResolver.elementWindow), for its pointer fallback.
-    private func elementWindow(_ pid: pid_t, _ idx: Int) -> (WindowInfo, CGSize)? {
-        axStore.element(pid: pid, index: idx).flatMap { AppResolver.elementWindow(pid: pid, element: $0) }
-    }
-
     // The window the request's pixels were measured on (AppResolver.measuredWindow).
     func windowAndSize(_ app: ResolvedApp, _ req: [String: Any]) throws -> (WindowInfo, CGSize) {
         let s = req["size"] as? [String: Any]
         let size = doubleVal(s?["width"]).flatMap { w in doubleVal(s?["height"]).map { CGSize(width: w, height: $0) } }
         let last = stateLock.withLock { lastWindow[app.pid].flatMap { w in lastFrameSize[app.pid].map { (w, $0) } } }
         return try AppResolver.measuredWindow(pid: app.pid, name: app.name, id: intVal(req["window"]), size: size, last: last)
-    }
-
-    private func toFramePixels(global: CGPoint, windowFrame: CGRect, frameSize: CGSize) -> CGPoint {
-        let sx = windowFrame.width > 0 ? frameSize.width / windowFrame.width : 1
-        let sy = windowFrame.height > 0 ? frameSize.height / windowFrame.height : 1
-        return CGPoint(x: (global.x - windowFrame.minX) * sx, y: (global.y - windowFrame.minY) * sy)
     }
 
     private func windowDict(_ w: WindowInfo) -> [String: Any] {
@@ -330,13 +266,13 @@ final class Router {
         return nil
     }
 
-    private func intVal(_ v: Any?) -> Int? {
+    func intVal(_ v: Any?) -> Int? {
         if let i = v as? Int { return i }
         if let n = v as? NSNumber, !(v is Bool) { return n.intValue }
         return nil
     }
 
-    private func doubleVal(_ v: Any?) -> Double? {
+    func doubleVal(_ v: Any?) -> Double? {
         if let d = v as? Double { return d }
         if let n = v as? NSNumber, !(v is Bool) { return n.doubleValue }
         return nil
