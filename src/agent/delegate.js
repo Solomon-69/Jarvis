@@ -10,6 +10,7 @@
 // Like a built-in run, a delegated run works on a thread (thread.js): its instruction, steers, tool
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
+import { GUESSED, guessed, heard } from "./addresses.js";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { byHand } from "../fast/by-hand.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
@@ -191,8 +192,12 @@ export class DelegateRun {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];
     }
+    heard(this.instruction, this.context, this.said);
+    const made = guessed(args);
+    if (made.length) return text(GUESSED(made), true);
     const before = this.latest.get(args.app) ?? (this.latest.size === 1 ? [...this.latest.values()][0] : null);
     const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
+    heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
     if (result.said) return result;
     this.outcome.note(name, args, result);
