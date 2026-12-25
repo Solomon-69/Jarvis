@@ -11,6 +11,7 @@ import { fastAct } from "../fast/plan.js";
 import { readLine } from "../fast/slim.js";
 import { View } from "../fast/view.js";
 import { platform } from "../platform/index.js";
+import { isOff } from "./switches.js";
 
 const KEEP = 400, MAX_STEPS = 40, FAILS = 2;
 const FILE = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "routines.json");
@@ -57,7 +58,7 @@ const typed = (steps) => steps.flatMap((s) => [s.type, s.search].filter((v) => t
 const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Off by config (agent.routines: false), and in the unit tests, which must not write to the person's own file. */
-const off = (run) => run.rt?.cfg?.agent?.routines === false || process.env.OPENSKYDIVE_ROUTINES === "0";
+const off = (run) => run.rt?.cfg?.agent?.routines === false || isOff("OPENSKYDIVE_ROUTINES");
 
 /** One call that worked, kept for the routine; anything that cannot be repeated spoils it. */
 export function note(run, name, args, result, before) {

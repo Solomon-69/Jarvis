@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "routines-"));
 process.env.OPENSKYDIVE_LOG_DIR = dir;
-delete process.env.OPENSKYDIVE_ROUTINES;
+process.env.OPENSKYDIVE_ROUTINES = "1";
 const { byName, forgetRoutines, keep, keyOf, mayKeep, note, replay, reloadRoutines, routineFor } = await import("../src/agent/routines.js");
 
 const run = (instruction, more = {}) => ({ instruction, said: [instruction], stats: { started: Date.now() }, rt: { cfg: {} }, ...more });

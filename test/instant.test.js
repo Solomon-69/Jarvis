@@ -82,7 +82,7 @@ test("the bar's own settings are not something the user pointed at, and a readab
   assert.equal(pointed({ point: { batch: "b1" } }), true);
   assert.equal(pointed({ point: { marks: [{ n: 1 }] } }), true);
   const runs = { brains: {}, rt: { cfg: { agent: {} } } }, was = process.env.OPENSKYDIVE_INSTANT;
-  delete process.env.OPENSKYDIVE_INSTANT;
+  process.env.OPENSKYDIVE_INSTANT = "1";
   try {
     assert.equal(readsAsRequest(runs, "Open calculator and add 12 and 44"), process.platform === "darwin");
     assert.equal(readsAsRequest(runs, "I told her we would be late again"), false);

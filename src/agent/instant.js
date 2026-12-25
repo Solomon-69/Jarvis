@@ -19,6 +19,7 @@ import { inFront } from "./native-tools/in-front.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { emptyUsage } from "./chat.js";
+import { isOff } from "./switches.js";
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
@@ -264,7 +265,7 @@ export function besideRun(runs, text, context) {
 }
 
 /** Starts the instruction as an instant action, or returns null when it needs a brain (RunManager.start). */
-const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === false || process.env.OPENSKYDIVE_INSTANT === "0";
+const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === false || isOff("OPENSKYDIVE_INSTANT");
 
 /** Did the user point at something on the screen? The bar's own settings ({ shots: false, mode }) are no mark. */
 export const pointed = (context) => !!(context?.point?.marks?.length || context?.point?.batch || context?.point?.taken);
