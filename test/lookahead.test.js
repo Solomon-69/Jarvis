@@ -12,6 +12,7 @@ test("a spoken request names what to read", () => {
   assert.deepEqual(keys("my desktop is a mess, put the screenshots in a folder"), ["folder Desktop"]);
   assert.deepEqual(keys("what've I got on next week, does anything overlap"), ["calendar 2027-01-24"]);
   assert.deepEqual(keys("find a gap on Wednesday for an hour with Leo"), ["calendar 2027-01-02"]);
+  assert.deepEqual(keys("add it up and stick the total at the end of my oslo trip note"), ["notes oslo trip"]);
   assert.deepEqual(keys("make a note saying buy milk"), []);
   assert.deepEqual(keys("open Safari"), []);
 });

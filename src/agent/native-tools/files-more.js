@@ -17,8 +17,12 @@ async function find({ query, path }, { run, home }) {
   const dir = path ? resolveHomePath(path, { home, searchDesktop: true }) : home;
   const words = String(query).replace(/["\\*]/g, " ").trim().split(/\s+/);
   const q = words.map((w) => `(kMDItemFSName == "*${w}*"cd || kMDItemTextContent == "${w}*"cd)`).join(" && ");
-  const out = await run("/usr/bin/mdfind", ["-onlyin", dir, q], { timeout: 10_000 });
-  const files = out.split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/") && !f.includes("/.") && existsSync(f)).map((f) => ({ f, s: statSync(f) }))
+  const look = async (what) => (await run("/usr/bin/mdfind", ["-onlyin", dir, what], { timeout: 10_000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/") && !f.includes("/.") && existsSync(f));
+  let paths = await look(q);
+  // "zephyr receipts": the folder Receipts inside Zephyr. No name holds both words, the path does.
+  const parts = String(query).toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  if (!paths.length && parts.length > 1) paths = (await look(`kMDItemFSName == "*${parts.at(-1).replace(/["*\\]/g, "")}*"cd`)).filter((f) => parts.every((w) => f.toLowerCase().includes(w)));
+  const files = paths.map((f) => ({ f, s: statSync(f) }))
     .sort((a, b) => b.s.mtimeMs - a.s.mtimeMs);
   if (!files.length) return { text: `ok: no file matches “${query}”` };
   return { text: `ok: ${files.length} found${files.length > 15 ? ", the newest 15 follow" : ""}\n${files.slice(0, 15).map(({ f, s }) => `${short(f, home)} (${s.isDirectory() ? "folder" : size(s.size)}, ${s.mtime.toLocaleDateString("en-CA")})`).join("\n")}` };

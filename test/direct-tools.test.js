@@ -78,3 +78,13 @@ test("a whole folder is read in one call, and what cannot be read is named", asy
   const { text } = await runFiles({ action: "read", path: "~/Bills" }, { home });
   assert.match(text, /^ok: 2 documents[^]*Total 10[^]*Total 20[^]*Not read: c\.png/);
 });
+
+test("only the amounts of the kind asked for are added", () => {
+  const items = [{ what: "ferry", kind: "travel", amount: 112.75 }, { what: "train", kind: "Travel", amount: 48.6 }, { what: "dinner", kind: "food", amount: 31.2 }];
+  assert.match(runMath({ items, kind: "travel" }).text, /^ok: 161\.35 for travel .*left out: dinner 31\.2, food$/);
+  assert.match(runMath({ items }).text, /^ok: 192\.55 /);
+  const all = items.map((x) => ({ ...x, kind: "travel" }));
+  assert.match(runMath({ items: all, kind: "travel" }).text, /^error: not added yet.*dinner/);
+  assert.match(runMath({ items: all, kind: "travel" }).text, /^ok: 192\.55 for travel/);
+  assert.match(runMath({ items, kind: "rent" }).text, /^error: no item/);
+});

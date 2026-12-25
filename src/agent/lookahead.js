@@ -8,7 +8,7 @@ import { runFiles } from "./native-tools/files.js";
 
 const KEEP_MS = 60_000;
 const HOLD_MS = 250; // a partial must hold this long: the recogniser still corrects its last word
-const MAX_CHARS = 5000;
+const MAX_CHARS = 3500;
 const DAY = 86_400_000;
 const LATER = /\b(?:next|in \d+|following|month|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const FOLDERS = [["Desktop", /\bdesktop\b/i], ["Downloads", /\bdownloads?(?: folder)?\b/i], ["Documents", /\b(?:documents folder|in my documents)\b/i]];
@@ -16,7 +16,7 @@ const FOLDERS = [["Desktop", /\bdesktop\b/i], ["Downloads", /\bdownloads?(?: fol
 const ONLY_WRITES = /\b(?:new note|(?:make|take|write|create|add) (?:me )?(?:a|this|that|it)\b.{0,20}\bnotes?)\b/i;
 // The words about the note and not about the doing: "find the notes I made about the trip and put them in a table" looks for "trip".
 const TOPIC = /\bnotes?\b(?:[^.,;]*?\b(?:about|on|for|from|called|titled|regarding|with)\b)\s+([^.,;?!]+)/i;
-const TOPIC_BEFORE = /\b(?:my|the)\s+([\p{L}\d' -]{3,40}?)\s+notes?\b/iu;
+const TOPIC_BEFORE = /\b(?:my|the)\s+((?:(?!(?:my|the|of|in|on|to|at|and)\b)[\p{L}\d'-]+\s+){1,5})notes?\b/iu;
 const TOPIC_END = /\s+(?:and|then|so|but|pull|put|tell|make|turn|which|that|in(?:to)? a)\b.*$/i;
 const FILLER = /\b(?:um+|uh+|er+|like|you know|i mean|sort of|kind of|the|my|that|this|our|a|an)\b/gi;
 

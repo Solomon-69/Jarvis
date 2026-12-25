@@ -26,3 +26,17 @@ Claude was not measured: it needs its owner's sign-in. The 35B models were not r
 - While the user is still speaking, `src/agent/lookahead.js` reads the notes, calendar or folder the words name.
 - Opening apps, settings, volume and sums run without any model (`src/agent/instant.js`).
 - `notes`, `files`, `calendar`, `document`, `check_dates`, `calculate` and `reminders` do a whole job in one call, also for Claude.
+
+## In the real app
+
+Spoken-style tasks on real Notes and files (own test data), Qwen3.5 4B, time from the last word to the answer, 0.9 s pause included:
+
+| Task | First run | Now | Right |
+|---|---|---|---|
+| Find the trip notes, table in a new document, say which clash | 44.8 s | 19 to 24 s | every time |
+| Add up only the travel receipts, add the total to a note | 44.7 s | 16 to 24 s | about 3 of 4 |
+| Put the beach photos in a new folder, count the rest | 19.4 s (put it beside the folder) | about 21 s | the last 2 times |
+
+What is left is the writing speed of the model on this laptop, 13 to 25 words' parts a second; copying ahead (llama.cpp's ngram modes)
+did not help. Skydive's own everyday tasks take about 10 s (`docs/work/skydive-speed.md`). Not tested: Claude (needs its sign-in),
+a real voice, Calendar and Reminders in the real apps.
