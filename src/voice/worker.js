@@ -6,10 +6,11 @@
 // Results, in the shape of sherpa-onnx's own websocket server:
 //   { type: "result", sid, text, segment, is_final, is_eof }
 // Online (streaming) models: partials as the words come, is_final at the model's endpoint (a pause).
-// Offline models (Whisper, SenseVoice, Parakeet): Silero VAD cuts the audio at pauses and each utterance
-// is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
+// Offline models (Whisper, SenseVoice, Parakeet) read the utterance so far again and again (spoken.js): partials as the words come,
+// is_settled at the first quiet, is_final when it lasts. {type: "taken", sid, segment}: the app acted on the settled words.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { Spoken } from "./spoken.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -26,8 +27,8 @@ function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 })
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
     recognizer = new sherpa.OfflineRecognizer(common);
-    // An utterance ends after 0.5 s of silence; a long one is cut at 20 s so its text does not wait.
-    vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
+    // The detector lets go of a voice 0.1 s after its last sound; what that means is decided in spoken.js.
+    vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.1, maxSpeechDuration: 60, windowSize: VAD_WINDOW },
       sampleRate: SAMPLE_RATE, numThreads: 1, provider: "cpu", debug: 0 };
     return;
   }
@@ -58,28 +59,34 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
-function decodeSegments(sid, s) {
-  while (!s.vad.isEmpty()) {
-    const seg = s.vad.front();
-    s.vad.pop();
-    const stream = recognizer.createStream();
-    stream.acceptWaveform({ samples: seg.samples, sampleRate: SAMPLE_RATE });
-    recognizer.decode(stream);
-    const text = recognizer.getResult(stream).text.trim();
-    if (text) { result(sid, s, text, true); s.segment += 1; }
-    s.speaking = false;
-  }
+function decodeWhole(samples) {
+  const stream = recognizer.createStream();
+  stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
+  recognizer.decode(stream);
+  return recognizer.getResult(stream).text;
 }
 
-function feedOffline(sid, s, samples) {
+function openOffline(sid) {
+  const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0 };
+  s.spoken = new Spoken({ decode: decodeWhole, result: (text, { final = false, settled = false }) => {
+    send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled });
+    if (final) s.segment += 1;
+  } });
+  return s;
+}
+
+function feedOffline(s, samples) {
   const all = new Float32Array(s.pending.length + samples.length);
   all.set(s.pending);
   all.set(samples, s.pending.length);
   let i = 0;
-  for (; i + VAD_WINDOW <= all.length; i += VAD_WINDOW) s.vad.acceptWaveform(all.subarray(i, i + VAD_WINDOW));
+  for (; i + VAD_WINDOW <= all.length; i += VAD_WINDOW) {
+    const window = all.subarray(i, i + VAD_WINDOW);
+    s.vad.acceptWaveform(window);
+    while (!s.vad.isEmpty()) s.vad.pop(); // only whether there is a voice is asked of it; the audio is kept in s.spoken
+    s.spoken.feed(window, s.vad.isDetected());
+  }
   s.pending = all.slice(i);
-  if (s.vad.isDetected() && !s.speaking) { s.speaking = true; result(sid, s, "…", false); }
-  decodeSegments(sid, s);
 }
 
 // MARK: messages
@@ -94,22 +101,24 @@ process.on("message", (m) => {
         break;
       case "open":
         streams.set(m.sid, mode === "offline"
-          ? { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), speaking: false, segment: 0 }
+          ? openOffline(m.sid)
           : { stream: recognizer.createStream(), segment: 0, last: "" });
         break;
       case "audio":
         if (!s) return;
-        if (mode === "offline") return feedOffline(m.sid, s, m.samples);
+        if (mode === "offline") return feedOffline(s, m.samples);
         s.stream.acceptWaveform({ samples: m.samples, sampleRate: SAMPLE_RATE });
         stepOnline(m.sid, s);
+        break;
+      case "taken": // the app acted on the settled words of segment m.segment
+        if (s?.spoken && m.segment === s.segment) { s.spoken.taken(); s.segment += 1; }
         break;
       case "done":
         if (!s) return;
         streams.delete(m.sid);
         if (mode === "offline") {
-          feedOffline(m.sid, s, new Float32Array(VAD_WINDOW));
-          s.vad.flush();
-          decodeSegments(m.sid, s);
+          feedOffline(s, new Float32Array(VAD_WINDOW));
+          s.spoken.close();
           return result(m.sid, s, "", true, true);
         }
         // Trailing silence lets the last chunk decode before the stream ends.

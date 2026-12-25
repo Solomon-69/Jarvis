@@ -25,6 +25,20 @@ enum SpokenClauses {
     /// Words after these belong to what is being written, said or looked up.
     private static let dictation = #"\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named|how to|écris|dis à|rappelle|escribe|recuérdame|schreibe)\b"#
 
+    /// Words the user wants written or said as they are ("write to the bank that…"): they are thought of while they are spoken.
+    static func isDictation(_ text: String) -> Bool { text.lowercased().range(of: #"\b(?:saying|says|that says|write|writes|type|remind me|reminder|tweet|draft|dictate|called|named|titled|tell (?!me)\w+|écris|dis à|rappelle|escribe|dile|recuérdame|schreib\w*|sag\b|erinner\w*)\b"#, options: .regularExpression) != nil }
+
+    private static let question = #"(?:^|[.?!] ?)(?:(?:and|so|but|ok|okay|et|y|und) )*(?:which|who|who's|whose|where|when|qui|où|wer|wo|wann)\b|\b(?:what|what's|why|how|can you|could you|would you|will you|i want|i need|i'd like|i would like|let's|quel(?:le)?s?|quand|pourquoi|comment|combien|peux-tu|pouvez|est-ce|je veux|je voudrais|qué|cuál(?:es)?|quién|dónde|cuándo|cómo|cuánto|puedes|quiero|was|warum|wie|welche[rsn]?|kannst|ich möchte|ich will)\b|\?$"#
+
+    /// The words ask for something somewhere: a verb of a request, or a question.
+    static func holdsRequest(_ text: String) -> Bool {
+        let t = text.lowercased().replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespaces)
+        return words(t).map(bare).contains(where: verbs.contains) || t.range(of: question, options: .regularExpression) != nil
+    }
+
+    /// `next` begins with a word that asks for something: a request of its own.
+    static func isRequest(_ next: String) -> Bool { words(next).map(bare).drop { polite.contains($0) || joins.contains($0) }.first.map(verbs.contains) ?? false }
+
     static func words(_ text: String) -> [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
 
     private static func bare(_ word: String) -> String {

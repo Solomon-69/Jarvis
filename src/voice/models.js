@@ -194,6 +194,7 @@ export class VoiceModels {
     w.child.send({ type: "open", sid });
     return {
       feed: (samples) => { this.touch(); w.child.connected && w.child.send({ type: "audio", sid, samples }); },
+      taken: (segment) => w.child.connected && w.child.send({ type: "taken", sid, segment }),
       done: () => w.child.connected && w.child.send({ type: "done", sid }),
       close: () => { w.sessions.delete(sid); w.child.connected && w.child.send({ type: "close", sid }); },
     };

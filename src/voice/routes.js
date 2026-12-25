@@ -8,7 +8,7 @@
 //   GET  /voice/natural, POST /voice/natural/{install,cancel,remove}   the natural spoken voices (natural.js)
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
 //                                           ends the audio. Text frames back: {text, segment, is_final,
-//                                           is_eof} as sherpa-onnx's server sends, or {error}.
+//                                           is_eof, is_settled?} as sherpa-onnx's server sends, or {error}.
 import { acceptWebSocket } from "./ws.js";
 import { level } from "./gate.js";
 import { phrasesWithNames } from "./names.js";
@@ -62,6 +62,8 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}) {
   ws.on("close", () => { closed = true; stream?.close(); });
   ws.on("message", (m) => {
     if (typeof m === "string") {
+      const taken = /^Taken (\d+)$/.exec(m.trim());
+      if (taken) { stream?.taken?.(Number(taken[1])); return; }
       if (m.trim() === "Done") stream ? stream.done() : pending.push("Done");
       return;
     }
@@ -76,7 +78,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}) {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }
     if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
-    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof }));
+    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.is_settled && { is_settled: true }) }));
     if (r.is_eof) ws.close();
   }).then((s) => {
     if (closed) { s.close(); return; }

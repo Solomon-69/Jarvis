@@ -40,6 +40,9 @@ final class SpeechInput {
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
     private var lastWords = Date()
     private var cutSent = false
+    /// When the words in progress began, when the voice of those sent before ended, and the pause between the two.
+    private var began: Date?, spokeUntil: Date?
+    private(set) var resumedAfter: TimeInterval?
     private var lastChange = Date()
     private var lastActivity = Date()
     /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
@@ -153,7 +156,7 @@ final class SpeechInput {
     /// Live text after the last finalized utterance (streaming), or all of the take so far.
     private func heard(partial: String, onPartial: (String) -> Void) {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if partial != segment, !partial.isEmpty { lastWords = Date() }
+        if partial != segment, !partial.isEmpty { lastWords = Date(); if began == nil { began = Date() } }
         segment = partial
         let display = streamingUtterances ? partial : rest(Self.join(committed + (partial.isEmpty ? [] : [partial])))
         guard display != latest else { return }
@@ -183,6 +186,9 @@ final class SpeechInput {
     /// Delivers the joined segments as one utterance (joinsSegments) and starts the next one.
     private func flushSegments(onPartial: (String) -> Void, onUtterance: (String) -> Void) {
         let text = heardSoFar
+        // How long the speaker had been quiet when these words began, counted from the end of those sent before.
+        resumedAfter = spokeUntil.map { (began ?? Date()).timeIntervalSince($0) }
+        spokeUntil = sound.known ? sound.last : lastWords; began = nil
         committed = []; segment = ""; latest = ""; sent = []
         cutSent = false
         recognizer?.flushed()
@@ -217,7 +223,7 @@ final class SpeechInput {
     static var hasAudioInput: Bool { scripted != nil || Microphone.available }
 
     private func startSilenceTimer() {
-        silenceTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
                 let quiet = Date().timeIntervalSince(self.lastChange)
@@ -228,7 +234,8 @@ final class SpeechInput {
                 } else if self.joinsSegments {
                     guard !self.latest.isEmpty else { return }
                     let quiet = Date().timeIntervalSince(self.lastWords)
-                    let pause = VoicePause.wait(for: self.latest, chosen: self.basePause)
+                    let goesOn = self.spokeUntil.map { (self.began ?? Date()).timeIntervalSince($0) < VoicePause.breath } ?? false
+                    let pause = VoicePause.wait(for: self.latest, chosen: self.basePause, goesOn: goesOn)
                     if quiet > min(0.7, pause - 0.2), !self.cutSent {
                         self.cutSent = true
                         self.recognizer?.cut()
@@ -236,7 +243,7 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = quiet > self.basePause + 6 ? quiet : heard
-                    if Self.deliversNow(segment: self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
+                    if Self.deliversNow(segment: self.recognizer?.settled == true ? "" : self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
                         Self.logSend(self.latest, quiet: silent, words: quiet)
                         self.flush()
                     }

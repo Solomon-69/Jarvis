@@ -8,7 +8,9 @@
 // and an offline model sends no partials at all. Only when the level is unknown does the last new word stand in.
 // Punctuation is not used: recognizers put a full stop on a half sentence cut at a pause, and leave it off a
 // finished command. The words are: a request that does not end in the middle of a thought ("… and", "… to the") is
-// sent after 0.9 s. If the speaker does go on, the rest joins the task in progress as a correction.
+// sent almost at once (0.3 s). That never cuts the speaker off: the microphone goes on, and words that follow within a breath join what
+// was sent, which the agent has only begun to think about (HUDModel.deliver). Only what cannot be taken back waits 0.9 s: deleting,
+// sending, closing. Words being dictated wait for the user's own choice.
 import Foundation
 import os
 
@@ -16,7 +18,12 @@ enum VoicePause {
     static let range: ClosedRange<Double> = 1...4
     static let step = 0.5
     static let standard = 2.0
-    static let quick = 0.9
+    static let quick = 0.3
+    static let careful = 0.9
+    /// Speech that goes on this soon after words were sent is still the same thought.
+    static let breath = 1.8
+    /// Not to be done on half a sentence.
+    private static let weighty = #"\b(?:delete|remove|erase|trash|bin|empty|discard|send|post|publish|reply|respond|email|message|text|call|book|cancel|quit|close|shut|restart|log ?out|sign out|move|rename|replace|overwrite|undo|share|supprime\w*|efface\w*|envoie\w*|réponds|ferme\w*|quitte\w*|déplace\w*|renomme\w*|remplace\w*|borra\w*|elimina\w*|envía\w*|cierra\w*|mueve\w*|lösch\w*|send\w*|schließ\w*|verschieb\w*)\b"#
     private static let hanging: Set<String> = ["and", "or", "but", "so", "then", "the", "a", "an", "my", "your", "his", "her", "their", "our", "this", "that", "these", "those", "to", "of", "for",
         "with", "in", "on", "at", "by", "from", "into", "about", "as", "if", "when", "while", "because", "which", "who", "is", "are", "was", "be", "um", "uh", "er", "erm", "like", "also", "plus",
         "maybe", "called", "named", "saying", "says", "no", "wait", "actually", "it's", "i", "i'm", "you", "can", "could", "please", "just", "not", "all", "any", "some", "every", "each", "between", "than"]
@@ -27,15 +34,26 @@ enum VoicePause {
         "would", "should", "will", "called", "named", "saying", "um", "uh", "er", "erm", "for", "to", "about", "et", "ou", "mais", "le", "la", "les", "un", "une", "des", "de", "du", "qui", "que", "avec", "pour",
         "el", "los", "las", "una", "y", "o", "con", "para", "und", "oder", "der", "die", "das", "mit", "für"]
     static let thinking = 4.5
+    /// "I want to know…": the beginning of a request.
+    private static let leadIn = #"^(?!.*\b(?:what|which|where|how|who|quoi|qué|was)\b).*\b(?:i|we)(?:'d)? (?:want|need|like|would like)(?: you)?(?: to(?: (?:know|see|find|find out|do|make|have))?)?$|\bje (?:veux|voudrais)(?: (?:que tu|savoir))?$|\bquiero(?: saber| que)?$|\bich (?:möchte|will)(?: wissen)?$"#
     static func isOpen(_ word: String) -> Bool { open.contains(word) }
 
     /// The pause for these words: short once they can stand as a request, the user's own choice otherwise and when it was set longer.
-    static func wait(for text: String, chosen: Double) -> Double {
+    /// `goesOn`: the words follow, within a breath, a request that was sent already.
+    static func wait(for text: String, chosen: Double, goesOn: Bool = false) -> Double {
         guard chosen <= standard else { return chosen }
         let words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
-        if words.count >= 2, let last = words.last, open.contains(last) { return thinking }
-        guard words.count >= 3, let last = words.last, !hanging.contains(last), !text.hasSuffix(",") else { return chosen }
-        return min(chosen, quick)
+        if words.count >= 2, let last = words.last, open.contains(last) || words.joined(separator: " ").range(of: leadIn, options: .regularExpression) != nil { return thinking }
+        guard let last = words.last, !text.hasSuffix(",") else { return chosen }
+        // Words to be written down come with pauses of their own.
+        let sentence = text.split(whereSeparator: { ".?!。？！".contains($0) }).last.map(String.init) ?? text
+        if SpokenClauses.isDictation(text), SpokenClauses.isDictation(sentence) || !SpokenClauses.holdsRequest(sentence) { return chosen }
+        let ended = text.last.map { ".?!。？！".contains($0) } == true
+        // "So I am planning a party" asks for nothing yet: the request is still to come, and an answer to it would be in the way.
+        guard goesOn || SpokenClauses.holdsRequest(text) else { return chosen }
+        guard words.count >= 3 else { return ended ? min(chosen, careful) : chosen }
+        if hanging.contains(last) { return ended ? min(chosen, careful) : chosen }
+        return min(chosen, text.range(of: weighty, options: [.regularExpression, .caseInsensitive]) == nil ? quick : careful)
     }
 
     static func clamp(_ seconds: Double) -> Double { min(max((seconds / step).rounded() * step, range.lowerBound), range.upperBound) }
@@ -101,6 +119,6 @@ extension SpeechInput {
         guard quiet > pause else { return false }
         if segment.isEmpty { return true }
         if endpointed { return segment != speaking && quiet > pause + 4 }
-        return quiet > pause + (pause <= VoicePause.quick ? 0.5 : 1.3)
+        return quiet > pause + (pause <= VoicePause.careful ? 0.5 : 1.3)
     }
 }

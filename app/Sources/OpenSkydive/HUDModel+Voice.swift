@@ -217,11 +217,17 @@ extension HUDModel {
         if let error { voiceFailed(error) } else if voice.quickEmptyTakes >= 3 { voiceFailed(String(ui: "Voice input keeps stopping")) }
     }
 
+    /// The user had only paused: sent at once after a short quiet, the words before were not the whole of it.
+    private func inOneBreath(_ words: String) -> Bool {
+        guard let pause = voice.speech.resumedAfter, pause < VoicePause.breath else { return false }
+        return !SpokenClauses.isRequest(words)
+    }
+
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
     private func deliver(_ words: String, point: [String: Any]? = nil) {
         // A sentence that goes on after a pause is put back together, or the rest would mean nothing.
-        let before = voice.lastSent.flatMap { voice.checksIntent && SpokenClauses.goesOn(words, after: $0.text, seconds: Date().timeIntervalSince($0.at)) ? $0.text : nil }
+        let before = voice.lastSent.flatMap { voice.checksIntent && (SpokenClauses.goesOn(words, after: $0.text, seconds: Date().timeIntervalSince($0.at)) || inOneBreath(words)) ? $0.text : nil }
         let heard = before.map { $0 + " " + words } ?? words
         voice.lastSent = (heard, Date())
         NSLog("Jarvis: voice take heard: \(heard)")

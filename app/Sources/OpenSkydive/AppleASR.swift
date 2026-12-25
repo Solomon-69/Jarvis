@@ -18,9 +18,14 @@ protocol StreamingRecognizer: AnyObject {
     func cancel()
     /// The words so far were taken: results still to come for them are too late.
     func flushed()
+    var settled: Bool { get }
 }
 
-extension StreamingRecognizer { func flushed() {} }
+extension StreamingRecognizer {
+    func flushed() {}
+    /// The live text holds every word said up to a pause that has begun: it can be acted on before it is final.
+    var settled: Bool { false }
+}
 
 @available(macOS 26, *)
 final class AppleASR: StreamingRecognizer, @unchecked Sendable {

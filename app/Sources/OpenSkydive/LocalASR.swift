@@ -6,6 +6,7 @@
 // contract as AppleASR: each final segment is an utterance.
 import AVFoundation
 import Foundation
+import os
 
 final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private static let chunkSamples = 1600 // 100 ms at 16 kHz
@@ -21,6 +22,10 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var pending = [Float]()
     private var finished = false
     private var lastSegment = -1
+    /// The segment of the newest text, whether the service called it settled, and the last one the app took before it was final.
+    private struct Heard { var segment = 0, settled = false, taken = -1 }
+    private let heard = OSAllocatedUnfairLock(initialState: Heard())
+    var settled: Bool { heard.withLock { $0.settled } }
     /// What errors are prefixed with: the local model.
     private let label: String
 
@@ -71,6 +76,17 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     /// The model ends segments at its own pauses.
     func cut() {}
 
+    /// The app acts on the settled words: the service begins a new segment, and nothing more is heard of this one.
+    func flushed() {
+        let segment = heard.withLock { h -> Int? in
+            guard h.settled else { return nil }
+            h.settled = false; h.taken = h.segment
+            return h.segment
+        }
+        guard let segment else { return }
+        queue.async { if !self.finished { self.task.send(.string("Taken \(segment)")) { _ in } } }
+    }
+
     /// Sends the rest of the audio and "Done"; the last segment and is_eof follow.
     func finish() {
         queue.async {
@@ -108,13 +124,19 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var error: String?; var notice: String?; var model: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
         if let error = r.error { onError(HumanWords.reason(localizedLookup(error), or: String(ui: "I could not hear that. Try again."))); return false }
-        let text = (r.text ?? "").trimmingCharacters(in: .whitespaces)
+        let text = (r.text ?? "").trimmingCharacters(in: .whitespaces), segment = r.segment ?? 0
+        let late = heard.withLock { h -> Bool in
+            guard segment > h.taken else { return true }
+            h.segment = segment; h.settled = r.is_settled == true && !text.isEmpty
+            return false
+        }
+        if late, r.is_eof != true { return true }
         if r.is_final == true {
             if !text.isEmpty, (r.segment ?? 0) != lastSegment || r.is_eof != true {
                 lastSegment = r.segment ?? 0

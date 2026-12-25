@@ -77,3 +77,12 @@ task reach Claude after 0.25 s (it was 4 s). Same two spoken jobs, 2026-12-25, s
 | Haiku 5.5 | 9.0 | 4.9 |
 | Opus 5.6 | 4.1 | 9.7 |
 | Before (4 s wait) | 6.3 | 5.6 |
+
+## Answering at once without cutting anyone off
+
+Parakeet, Whisper and SenseVoice read whole utterances only, so with them nothing could begin before the speaker had stopped. `src/voice/spoken.js`
+reads the utterance so far again about three times a second: the words come live, and at the first quiet they are marked settled. A request
+is then sent after 0.3 s of quiet; one that deletes, sends or closes something after 0.9 s; words that ask for nothing yet ("so I am planning a
+party"), and words being dictated, after the user's own choice. If the speaker goes on within 1.8 s, the rest joins what was sent.
+Measured 2026-12-25 on Parakeet with recordings full of pauses of 0.7 to 1.3 s: sent 0.30 to 0.44 s after the last sound (it was 1.0 to 2.1 s), a short
+follow-up question answered 2.0 s after its last word, no sentence lost or left in two.

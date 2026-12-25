@@ -1,0 +1,36 @@
+// Live words from a model that reads whole utterances (src/voice/spoken.js).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Spoken } from "../src/voice/spoken.js";
+
+const W = 512, win = (v) => new Float32Array(W).fill(v);
+function run() {
+  let t = 0; const out = [];
+  const s = new Spoken({ decode: (a) => { const n = a.filter((x) => x > 0).length; return n ? `w${Math.round(n / W)}` : ""; }, result: (text, f) => out.push([text, !!f.settled, !!f.final]), clock: () => t });
+  return { s, out, say: (n) => { for (let i = 0; i < n; i++) { t += 32; s.feed(win(1), true); } }, hush: (n) => { for (let i = 0; i < n; i++) { t += 32; s.feed(win(0), false); } } };
+}
+
+test("words come while they are said, settle at the first quiet and are final when it lasts", () => {
+  const { out, say, hush } = run(); hush(20); say(30);
+  assert.ok(out.filter(([x]) => x.startsWith("w")).length >= 2, "partials");
+  hush(1); assert.deepEqual(out.at(-1), ["w30", true, false]);
+  hush(40); assert.deepEqual(out.at(-1), ["w30", false, true]);
+  assert.equal(out.filter((o) => o[2]).length, 1);
+});
+
+test("a pause inside an utterance does not cut it in two", () => {
+  const { out, say, hush } = run(); say(20); hush(10); say(20); hush(40);
+  assert.deepEqual(out.filter((o) => o[2]), [["w40", false, true]]);
+});
+
+test("words the app took are not said again; those that follow are kept whole", () => {
+  const a = run(); a.say(20); a.hush(5); a.s.taken(); a.hush(40); assert.equal(a.out.filter((o) => o[2]).length, 0);
+  const b = run(); b.say(20); b.hush(5); b.say(6); b.s.taken(); b.say(14); b.hush(40);
+  assert.deepEqual(b.out.filter((o) => o[2]), [["w20", false, true]]);
+});
+
+test("a noise without words says only that it is over", () => {
+  const out = [], s = new Spoken({ decode: () => "", result: (t, f) => out.push([t, !!f.final]) });
+  for (let i = 0; i < 9; i++) s.feed(win(1), true); for (let i = 0; i < 40; i++) s.feed(win(0), false);
+  assert.deepEqual(out.at(-1), ["", true]);
+});
