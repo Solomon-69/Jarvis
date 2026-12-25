@@ -119,21 +119,12 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 # Developer ID signatures carry a secure timestamp (notarization requires it); ad-hoc ones cannot.
 STAMP=--timestamp
-KEYCHAIN=()
-ASKED=$IDENTITY
-# `--identity local`: this Mac's own certificate, in a keychain file of its own that nothing else uses. Every build then has
-# the same designated requirement, so macOS keeps the permissions the user gave.
-if [[ "$IDENTITY" == local ]]; then
-  LOCAL_SIGN=~/.config/macpilot-signing
-  security unlock-keychain -p "$(<$LOCAL_SIGN/pass)" "$LOCAL_SIGN/signing.keychain-db"
-  IDENTITY=$(<$LOCAL_SIGN/hash) KEYCHAIN=(--keychain "$LOCAL_SIGN/signing.keychain-db") STAMP=--timestamp=none
-fi
 [[ "$IDENTITY" == "-" ]] && STAMP=--timestamp=none
-SIGN=(codesign --force "$STAMP" --options runtime "${KEYCHAIN[@]}" --sign "$IDENTITY")
+SIGN=(codesign --force "$STAMP" --options runtime --sign "$IDENTITY")
 # The helper signs itself (its own entitlements) with the same identity, so its TCC grants match
 # the copy native/build.sh installs; it is nested before the outer app is signed.
 if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
-  "$ROOT/native/build.sh" --identity "$ASKED"
+  "$ROOT/native/build.sh" --identity "$IDENTITY"
   mkdir -p "$OUT/Contents/Helpers"
   ditto "$ROOT/native/build/JarvisHelper.app" "$OUT/Contents/Helpers/JarvisHelper.app"
 elif (( EMBED_NATIVE )); then

@@ -3,7 +3,7 @@
 #
 # Changes the name everywhere it is shown or typed and moves the user's settings folders with it. The hidden identity
 # (bundle id com.solomon.macpilot and the signing certificate) stays, so macOS keeps the permissions the user gave.
-# Build and install afterwards: app/build.sh --identity local --worktree-service --install
+# Build and install afterwards: app/build.sh --worktree-service --install
 set -euo pipefail
 cd "${0:A:h}/.."
 NEW=${1:?usage: app/rename.sh <Name>}
