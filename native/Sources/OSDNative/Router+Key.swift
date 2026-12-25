@@ -36,6 +36,7 @@ extension Router {
                 out["evidence"] = "chose the menu item \"\(title)\""
                 return out
             }
+            PageKeys.reachPage(pid: app.pid, spec: lower)
             for i in 0..<times {
                 if i > 0 { usleep(10_000) }
                 try KeyInput.press(pid: app.pid, spec: key)

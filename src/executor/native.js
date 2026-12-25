@@ -225,6 +225,7 @@ export class NativeExecutor {
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }) }, 2000)).popups ?? []; } catch { return []; } }
+  async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).ok === true; } catch { return false; } }
   /** Presses one button of a pop-up as popups() read it: {result: "closed" | "open" | "changed" | "covered" | ...} (native PopupWatcher). */
   popupPress(_app, popup, button) { return this.op("popup_press", { app: popup.app, popup: popup.id, button, ...(/terminal|iterm/i.test(popup.app) && { sheet: "terminal" }) }, 5000); }
   async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }

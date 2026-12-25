@@ -40,6 +40,7 @@ export const SAID_SEND = any([
 
 export const SAID_PAY = any(["buy\\w*", "purchase\\w*", "pay\\w*", "order\\w*", "check ?out", "book\\w*", "rent\\w*", "donate\\w*", "top up", "subscribe\\w*", "get me", "free trial", "ach[eè]te\\w*", "acheter", "commande\\w*", "paye\\w*", "payer", "r[ée]serve\\w*", "abonne\\w*", "compra\\w*", "paga\\w*", "pide\\w*", "reserva\\w*"]);
 export const SAID_DELETE = any(["discard\\w*", "(?:without|not) saving", "(?:don.?t|do not) (?:save|keep)", "unsaved", "sans (?:l.|les? |la )?enregistrer", "ne pas enregistrer", "abandonn\\w*", "sin guardar", "descart\\w*", "delet\\w*", "remov\\w*", "eras\\w*", "empt(?:y|ies|ying)", "clear\\w*", "clean\\w*", "trash\\w*", "bin", "get rid of", "throw \\w+ (?:away|out)", "supprim\\w*", "effac\\w*", "vide\\w*", "jette\\w*", "elimin\\w*", "borr\\w*", "vac[ií]a\\w*"]);
+export const SAID_NOTICE = any(["notif\\w*", "banners?", "reminder (?:that|in|at|on) \\w+ (?:corner|right|screen)"]);
 export const SAID_REPLACE = any(["replac\\w*", "overwrit\\w*", "over (?:it|the old|the existing)", "same (?:name|file)", "updat\\w*", "remplac\\w*", "écras\\w*", "reemplaz\\w*", "sobrescrib\\w*"]);
 export const LISTENS = /\b(?:camera|microphone|caméra|micro|cámara|micrófono)\b/i;
 export const ALLOW = whole([

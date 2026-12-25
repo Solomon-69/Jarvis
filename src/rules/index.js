@@ -4,7 +4,7 @@
 import { safeButton } from "./boxes.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { knownHighRisk } from "../executor/highrisk.js";
-import { asked, REPLY, SAID_REPLACE } from "./words.js";
+import { asked, REPLY, SAID_NOTICE, SAID_REPLACE } from "./words.js";
 import { judgeKey, judgePress, judgeType, RuleError, ruleText, runsCommands } from "./judge.js";
 
 export { RuleError, ruleText };
@@ -70,6 +70,8 @@ const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Input Method
 /** Before a tool writes a file whose words come from an AI. */
 export const checkWrite = (file) => { if (STARTS.test(String(file))) refuse({ rule: "blocked", how: "never", what: `writing ${file}` }); };
 /** A tool that writes over a different file: only when the person's own words ask for it. */
+/** Whether the person's words are about a notification: only then Notification Centre is opened to look for it. */
+export const aboutNotifications = () => asked(said(), SAID_NOTICE);
 export const replaceAsked = () => asked(said(), SAID_REPLACE);
 export const checkReplace = (file) => { if (!asked(said(), SAID_REPLACE)) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 

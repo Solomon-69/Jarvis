@@ -3,6 +3,7 @@
 // windows are never touched. src/agent/popups.js is the rulebook.
 import { logPopup } from "../popup-log.js";
 import { decide, pressed } from "../popups.js";
+import { aboutNotifications } from "../../rules/index.js";
 import { HOW, givesAccess } from "../../rules/boxes.js";
 
 const YES = /^(?:allow|always allow|allow once|ok|open|open anyway|continue|yes|accept|agree|autoriser|ouvrir|oui|continuer|permitir|abrir|sí|continuar)/i;
@@ -35,13 +36,26 @@ const pick = (buttons, want) => {
   return buttons.find((b) => plain(b) === w) ?? buttons.find((b) => plain(b).startsWith(w) && w.length > 2);
 };
 
+// Notifications share their buttons ("Close"): the one meant is named by a word of its text in `app`.
+const about = (p, word) => p.kind !== "banner" || !word || p.text.toLowerCase().includes(word.toLowerCase());
+const BANNERS = " To press a button of one notification, send press with its button, and a word of its text as app.";
+
 export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x, app = args.app ? String(args.app) : undefined;
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot read pop-ups" };
-  const open = await x.popups(app, { banners: true });
-  if (!open.length) return { text: "ok: no pop-up and no notification is on the screen now, in any app. A notification goes away by itself after some seconds: do not look for it in other apps, say that it is gone." };
-  if (args.action !== "press") return { text: `ok: ${open.map(said).join("; ")}` };
-  const p = open.find((q) => !q.password && decide(q).how !== "hand" && pick(q.buttons, args.button));
+  const read = () => x.popups(app, { banners: true }), theirs = (list) => list.some((p) => p.kind === "banner" && about(p, app));
+  let open = await read(), opened = false;
+  // A banner goes after some seconds, and stays in Notification Centre: looked for there when the person speaks of a notification.
+  if (typeof x.notificationCenter === "function" && aboutNotifications() && !theirs(open) && (opened = await x.notificationCenter(true))) open = await read();
+  try { return await answer(args, open, app, { x, rt, agent }); } finally { if (opened) await x.notificationCenter(false); }
+}
+
+async function answer(args, open, app, { x, rt, agent }) {
+  if (!open.length) return { text: "ok: no pop-up and no notification is open now, in any app. Do not look for it in other apps, say that it is gone." };
+  if (args.action !== "press") return { text: `ok: ${open.map(said).join("; ")}${open.some((p) => p.kind === "banner") ? BANNERS : ""}` };
+  const same = open.filter((q) => q.kind === "banner" && about(q, app) && pick(q.buttons, args.button));
+  if (same.length > 1 && !open.some((q) => q.kind !== "banner" && pick(q.buttons, args.button))) return { text: `error: ${same.length} notifications have that button: ${same.map(said).join("; ")}. Nothing was pressed.${BANNERS}` };
+  const p = open.find((q) => about(q, app) && !q.password && decide(q).how !== "hand" && pick(q.buttons, args.button));
   if (!p) {
     const theirs = open.find((q) => decide(q).how === "hand");
     if (theirs) logPopup(theirs, { ...decide(theirs), result: "left to the person" });

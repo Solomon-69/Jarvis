@@ -39,7 +39,7 @@ enum AXSettle {
         return AXHelpers.bool(area, "AXLoaded") == false
     }
 
-    private static func webArea(_ el: AXUIElement, depth: Int) -> AXUIElement? {
+    static func webArea(_ el: AXUIElement, depth: Int) -> AXUIElement? {
         if AXHelpers.str(el, kAXRoleAttribute) == "AXWebArea" { return el }
         if depth > 7 { return nil }
         for child in AXHelpers.children(el).prefix(12) { if let hit = webArea(child, depth: depth + 1) { return hit } }

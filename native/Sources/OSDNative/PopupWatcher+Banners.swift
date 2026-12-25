@@ -8,6 +8,34 @@ extension PopupWatcher {
 
     static var locked: Bool { ((CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool) == true }
 
+    /// Opens or closes Notification Centre by the clock in the menu bar, where a banner goes after its few seconds. True when it is as asked.
+    static func center(open want: Bool) -> Bool {
+        if centerIsOpen == want { return true }
+        guard let clock else { return false }
+        AXUIElementPerformAction(clock, kAXPressAction as CFString)
+        for _ in 0..<25 { usleep(60_000); if centerIsOpen == want { if want { usleep(250_000) }; return true } }
+        return false
+    }
+
+    private static var centerIsOpen: Bool {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: banners).first else { return false }
+        return !((AXHelpers.attr(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement]) ?? []).isEmpty
+    }
+
+    private static var clock: AXUIElement? {
+        for host in ["com.apple.MenuBarAgent", "com.apple.controlcenter"] { // macOS 27, and the systems before it
+            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: host).first,
+                  let bar = AXHelpers.attr(AXUIElementCreateApplication(app.processIdentifier), "AXExtrasMenuBar"), CFGetTypeID(bar) == AXUIElementGetTypeID() else { continue }
+            var queue = [bar as! AXUIElement], n = 0
+            while !queue.isEmpty, n < 200 {
+                let e = queue.removeFirst(); n += 1
+                if AXHelpers.str(e, kAXIdentifierAttribute) == "com.apple.menuextra.clock" { return e }
+                queue += AXHelpers.children(e)
+            }
+        }
+        return nil
+    }
+
     static func readBanners(_ windows: [AXUIElement], pid: pid_t, app: String, name: String) -> [Popup] {
         var found: [Popup] = [], queue = windows, n = 0
         while !queue.isEmpty, n < 300, found.count < 8 {

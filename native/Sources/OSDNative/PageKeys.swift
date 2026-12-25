@@ -1,0 +1,36 @@
+import ApplicationServices
+import Foundation
+import OSDNativeSupport
+
+/// A browser that just opened a page keeps the keyboard in its address field, so arrows meant for the page (a game, a slide show, scrolling)
+/// go nowhere. Such a key first gives the keyboard to the page, unless something was typed in the field: then the arrows pick a suggestion.
+enum PageKeys {
+    private static let keys: Set<String> = ["up", "down", "left", "right", "space", "pageup", "pagedown", "home", "end"]
+
+    static func reachPage(pid: pid_t, spec: String) {
+        guard keys.contains(spec), let field = element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
+              ["AXTextField", "AXComboBox"].contains(AXHelpers.str(field, kAXRoleAttribute)), inToolbar(field),
+              let win = AXHelpers.mainWindowElement(pid: pid), let page = AXSettle.webArea(win, depth: 0) else { return }
+        var url: CFTypeRef?
+        AXUIElementCopyAttributeValue(page, "AXURL" as CFString, &url)
+        guard AddressField.untouched(AXHelpers.str(field, kAXValueAttribute), url: (url as? URL)?.absoluteString ?? "") else { return }
+        if AXUIElementSetAttributeValue(page, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success { usleep(60_000) }
+    }
+
+    private static func element(_ el: AXUIElement, _ name: String) -> AXUIElement? {
+        guard let v = AXHelpers.attr(el, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+        return (v as! AXUIElement)
+    }
+
+    private static func inToolbar(_ e: AXUIElement) -> Bool {
+        var at = e
+        for _ in 0..<8 {
+            guard let up = element(at, kAXParentAttribute) else { return false }
+            let role = AXHelpers.str(up, kAXRoleAttribute)
+            if role == "AXToolbar" { return true }
+            if role == "AXWebArea" || role == "AXWindow" { return false }
+            at = up
+        }
+        return false
+    }
+}

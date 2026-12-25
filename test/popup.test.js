@@ -101,3 +101,21 @@ test("a crash notice is ignored; a question about access never is", () => {
   assert.deepEqual([box("Adobe Premiere quit unexpectedly.", ["Reopen", "Ignore", "Report…"]).how, box("Adobe Premiere quit unexpectedly.", ["Reopen", "Ignore", "Report…"]).button], ["auto", "Ignore"]);
   assert.notEqual(box("“claude” wants access to control “Numbers”.", ["Don’t Allow", "Allow"]).how, "auto");
 });
+
+test("a notification that went is looked for in Notification Centre, only when the person speaks of it, and it is closed again", async () => {
+  const row = (text) => ({ kind: "banner", app: "com.apple.notificationcenterui", id: text, title: "", text, buttons: ["Show Details", "Close"], signer: "apple" });
+  const make = () => {
+    const log = []; let seen = false;
+    const x = { notificationCenter: async (o) => { log.push(o ? "open" : "shut"); seen = o; return true; }, popups: async () => (seen ? [row("The race is on Friday"), row("Premiere runs in the background")] : []),
+      popupPress: async (_a, p, b) => { log.push(`${b}: ${p.text}`); return { result: "closed" }; } };
+    return { log, f: { rt: { engine: { x } } } };
+  };
+  const go = (m, said, args) => withRules(rulesOf([said]), () => runPopup(args, m.f));
+  const one = make();
+  assert.match((await go(one, "close the notification about Premiere", { action: "press", button: "Close" })).text, /2 notifications have that button/);
+  assert.match((await go(one, "close the notification about Premiere", { action: "press", button: "Close", app: "premiere" })).text, /^ok: pressed/);
+  assert.deepEqual(one.log, ["open", "shut", "open", "Close: Premiere runs in the background", "shut"]);
+  const two = make();
+  assert.match((await go(two, "make the title bold", { action: "read" })).text, /no notification is open/);
+  assert.deepEqual(two.log, []);
+});
