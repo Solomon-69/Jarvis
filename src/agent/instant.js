@@ -187,10 +187,18 @@ export class InstantBrain {
 }
 
 /** Starts the instruction as an instant action, or returns null when it needs a brain (RunManager.start). */
+const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === false || process.env.OPENSKYDIVE_INSTANT === "0";
+
+/** Did the user point at something on the screen? The bar's own settings ({ shots: false, mode }) are no mark. */
+export const pointed = (context) => !!(context?.point?.marks?.length || context?.point?.batch || context?.point?.taken);
+
+/** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
+export const readsAsRequest = (runs, text) => !off(runs) && !!instantPlan(text);
+
 export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
-  if (runs.brains.planner || rt.cfg?.agent?.instant === false || process.env.OPENSKYDIVE_INSTANT === "0") return null;
+  if (off(runs)) return null;
   const prev = runs.active;
   const plan = instantPlan(instruction);
   if (!plan) return null;

@@ -87,7 +87,7 @@ final class SpeechInput {
             // Only Apple needs Speech Recognition; local models only need the microphone.
             var isApple = false
             if case .apple = choice { isApple = true }
-            guard await Self.authorized(speech: isApple) else {
+            guard await Self.mayListen(speech: isApple) else {
                 end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Open Skydive"))
                 return
             }
@@ -198,6 +198,12 @@ final class SpeechInput {
 
     /// The joined segments and the live one, without the speaking placeholder.
     private var heardSoFar: String { Self.join(committed + (segment.isEmpty || segment == Self.speaking ? [] : [segment])) }
+
+    /// A take read from a file uses no microphone, so it asks for none; every other take does.
+    private static func mayListen(speech: Bool) async -> Bool {
+        if scripted != nil { return true }
+        return await authorized(speech: speech)
+    }
 
     private static let scripted = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_FILE"]?
         .split(separator: ":").map(String.init)

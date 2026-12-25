@@ -22,7 +22,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
-import { startInstant } from "./instant.js";
+import { pointed, readsAsRequest, startInstant } from "./instant.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
@@ -157,7 +157,7 @@ export class RunManager {
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
-    const quick = provider || context?.point ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions });
+    const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions });
     if (quick) return quick;
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
@@ -242,6 +242,7 @@ export class RunManager {
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
     const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
+    if (readsAsRequest(this, text)) return { instruction: true, reason: "a request the app runs by itself", by: "instant", ...(options.rewrite && { text: text.trim() }) }; // no model needed to tell
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
