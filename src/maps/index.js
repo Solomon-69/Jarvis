@@ -8,6 +8,8 @@ import { knownHighRisk } from "../executor/highrisk.js";
 import { appMap, installed, mapDir } from "./apps.js";
 import { routesFor } from "./routes.js";
 import { bundleOf } from "./bundles.js";
+import { bestKnow, knowOf } from "./know.js";
+import { frenchMenus, frenchWords } from "./french.js";
 import { best, tokens, wanted } from "./words.js";
 
 const MOST = 3; // apps and sites in one task
@@ -55,9 +57,12 @@ export function appsIn(words, list = installed()) {
 }
 
 const key = (r) => (r[1] ? `${r[0]} (${r[1]})` : r[0]);
-export function appText(m, want) {
+export function appText(m, all) {
+  // The app's own name is in half of its commands ("Quit Premiere") and says nothing about which one is meant.
+  const own = new Set(tokens(`${m.name ?? ""} ${(m.menus?.[0]?.[0] ?? "").split(" > ")[0]}`)), want = new Map([...all].filter(([w]) => !own.has(w)));
   const menus = best(want, m.menus ?? [], (r) => r[0], 12), controls = best(want, m.controls ?? [], (c) => c.replace(/^\S+ /, ""), 8), pages = best(want, m.pages ?? [], (p) => p[0], 4);
-  const rows = [linksText(m.id), menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
+  const know = knowOf(m.id), how = know ? bestKnow(all, know.lines).map((l) => l[1]) : [];
+  const rows = [linksText(m.id), know && `where things are: ${know.always}`, how.length && `how: ${how.join(".\n  how: ")}`, menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
   return rows.length ? `${m.name}: ${rows.join("\n  ")}` : "";
 }
 
@@ -76,7 +81,7 @@ export function mapsFor(words, { app, host } = {}) {
   if (host && !hosts.length && siteMap(host)) hosts.push(host);
   for (const h of hosts) { const t = siteText(h, siteMap(h), want); if (t) { parts.push(t); used.push(h); } }
   const ids = [...new Set([...named.map((a) => bundleOf(a.path)), ...(named.length || hosts.length ? [] : [app])])].filter((id) => id && !(knownHighRisk(id) && knownHighRisk(id).kind !== "browser"));
-  for (const id of ids.slice(0, MOST)) { const m = appMap(id) ?? (APP_LINKS[id] && { name: named.find((a) => bundleOf(a.path) === id)?.name ?? id.split(".").at(-1) }), t = m && appText({ ...m, id }, want); if (t) { parts.push(t); used.push(m.name); } }
+  for (const id of ids.slice(0, MOST)) { const m = appMap(id) ?? (APP_LINKS[id] && { name: named.find((a) => bundleOf(a.path) === id)?.name ?? id.split(".").at(-1) }), t = m && appText({ ...m, id }, frenchMenus(m.menus) !== frenchWords(words) ? wanted(words, { translate: true }) : want); if (t) { parts.push(t); used.push(m.name); } }
   const known = routesFor(tokens(words), { apps: ids, hosts });
   if (known.length) parts.push(`worked before:\n${known.map((r) => `  ${r}`).join("\n")}`);
   return { text: parts.join("\n"), names: used, ids, hosts };
