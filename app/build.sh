@@ -146,6 +146,10 @@ print "built $OUT ($VERSION build $BUILD_NO, signed by ${IDENTITY})"
 # 6. Install into /Applications so Finder, Launchpad and the Dock find it.
 if (( INSTALL )); then
   DEST="/Applications/$NAME.app"
+  # Never under a task: its helper would go away in the middle of a click. The last look is right before the app is quit.
+  busy() { curl -s -m 3 http://127.0.0.1:18950/health 2>/dev/null | grep -q '"active_run":"'; }
+  for _ in {1..60}; do busy || break; sleep 1; done
+  if busy; then print -u2 "not installed: $NAME is working on a task; build is in $OUT"; exit 3; fi
   osascript -e 'if application id "com.solomon.macpilot" is running then quit app id "com.solomon.macpilot"' 2>/dev/null || true
   for _ in {1..40}; do pgrep -f "^$DEST/Contents/MacOS/" >/dev/null || break; sleep 0.1; done
   pkill -f "^$DEST/Contents/" 2>/dev/null || true
