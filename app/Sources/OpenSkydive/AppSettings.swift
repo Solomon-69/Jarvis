@@ -71,6 +71,8 @@ final class AppSettings: ObservableObject {
     @Published var resultsAtBar: Bool { didSet { d.set(resultsAtBar, forKey: "resultsAtBar") } }
     /// The small blob in the top-right corner and the Mac's own pointer (default); off: the original bar and agent cursors.
     @Published var blob: Bool { didSet { d.set(blob, forKey: "blob") } }
+    /// Where the user dragged the orb, as shares of the screen's width and height; nil: it makes room by itself (OrbKeeper).
+    @Published var orbPin: [Double]? { didSet { d.set(orbPin, forKey: "orbPin") } }
 
     /// Port of the service. OPENSKYDIVE_PORT wins, then the stored value, then 18950.
     var servicePort: Int {
@@ -107,6 +109,7 @@ final class AppSettings: ObservableObject {
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
+        orbPin = d.array(forKey: "orbPin") as? [Double]
         blob = d.object(forKey: "blob") == nil ? true : d.bool(forKey: "blob") // also reads a launch argument (-blob NO)
         barLocked = d.bool(forKey: "barLocked")
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))

@@ -23,6 +23,9 @@ Jarvis is based on the OpenSkydive project and is not affiliated with OpenAI.
   minutes after the last request or answer (five while a task runs) it waits for its name again.
 - **Change the keys:** Settings → Shortcuts, or say it, e.g. "change the voice key to Right Command" or
   "把打开命令条改成 Alt+空格".
+- **The orb's place:** the top right corner is its home. Where an app has buttons, text or anything else there, it goes to the
+  nearest free place and stays until you change apps or something comes under it. Drag it anywhere to keep it there; drop it
+  in the corner, or switch on Settings → General → "It makes room by itself", and it looks after itself again.
 - **Dock icon:** clicking it opens Settings.
 
 ## The blue pointer and your mouse

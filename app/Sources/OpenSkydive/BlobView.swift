@@ -39,6 +39,7 @@ struct BlobView: View {
         .padding(.top, Blob.inset)
         .padding(.trailing, Blob.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        .environment(\.layoutDirection, state.opensRight ? .rightToLeft : .leftToRight)
         .animation(.easeInOut(duration: 0.35), value: busy)
         .animation(reduceMotion ? .easeOut(duration: 0.12) : .timingCurve(0.3, 0, 0.15, 1, duration: face == .open ? 0.42 : 0.5), value: face)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: model.activity)

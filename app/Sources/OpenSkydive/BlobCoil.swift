@@ -10,6 +10,8 @@ struct BlobCoil<Row: View, Mark: View>: View, Animatable {
     /// Without movement (Reduce Motion) it only fades.
     var still: Bool
     @ViewBuilder var row: () -> Row
+    /// On the left side of the screen everything runs the other way.
+    @Environment(\.layoutDirection) private var direction
     /// The mark at a share of its resting size.
     @ViewBuilder var mark: (CGFloat) -> Mark
 
@@ -32,7 +34,7 @@ struct BlobCoil<Row: View, Mark: View>: View, Animatable {
                     .environment(\.coil, out)
                     .padding(.leading, 18)
                     .frame(width: max(0, width - Blob.dot), height: Blob.dot)
-                    .offset(x: (width - Blob.dot) * (1 - out) * 0.92)
+                    .offset(x: (width - Blob.dot) * (1 - out) * 0.92 * (direction == .rightToLeft ? -1 : 1))
                     .frame(width: max(0, now - Blob.dot), height: Blob.dot, alignment: .leading)
                     .clipped()
                     // It goes into the circle, not under it: the last stretch before the mark thins out while it moves.

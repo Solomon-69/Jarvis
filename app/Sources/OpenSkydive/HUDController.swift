@@ -123,7 +123,7 @@ final class HUDController {
             guard let self else { return }
             if settings.blob {
                 self.work.stepped()
-                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed) }
+                if let point { self.blob.letThrough(point); self.pointer.glide(to: point, speed: settings.mouseSpeed) }
             } else {
                 self.companion.follow(id: id, agent: agent, point: point, label: label)
             }

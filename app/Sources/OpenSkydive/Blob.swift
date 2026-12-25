@@ -1,6 +1,6 @@
-// The blob: Jarvis is one glass dot in the top-right corner of the Mac, there as long as the app is
-// open. At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
-// left, to the model in use and a few buttons; a click on the
+// The blob: Jarvis is one glass dot, there as long as the app is open. Its home is the top-right corner of the Mac; it makes room by itself
+// where an app has something there (OrbKeeper), and stays where the user drags it (BlobDrag). At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
+// left (to the right on the left side of the screen), to the model in use and a few buttons; a click on the
 // mark talks to it, right there; only typing opens the bar in the middle of the screen. AppSettings.blob off brings back the original
 // layout: a bar at the top centre, RunBadge, and agent cursors.
 import AppKit
@@ -10,6 +10,8 @@ import SwiftUI
 /// What the blob draws. `hovering` comes from the panel's own tracking: SwiftUI's hover needs a key window.
 final class BlobState: ObservableObject {
     @Published var hovering = false
+    /// It opens to the right: there is no room to its left.
+    @Published var opensRight = false
 }
 
 /// Clicks reach the buttons at once, with the panel never taking key: typing stays with the frontmost app.
@@ -44,6 +46,13 @@ final class Blob {
     private let panel: BlobPanel
     private var subs = Set<AnyCancellable>()
     private var leave: DispatchWorkItem?
+    private var keeper: OrbKeeper!, drag: BlobDrag!
+    /// Its centre in points from the top left of the screen; nil: at home.
+    private var spot: CGPoint?
+    private var through: DispatchWorkItem?
+
+    /// The orb's place now as `AppSettings.orbPin`, for the settings page.
+    static var pinHere: (() -> [Double])?
 
     /// The dot, and the panel it opens inside.
     static let dot: CGFloat = 60
@@ -80,7 +89,7 @@ final class Blob {
             guard let self, let host else { return .zero }
             let s = self.contentScale.value, w = (BlobView.width(model: model, supervisor: supervisor, hovering: self.state.hovering) + 8) * s, h = Self.dot * s
             let top = host.isFlipped ? Self.inset * s : host.bounds.height - Self.inset * s - h
-            return NSRect(x: host.bounds.width - Self.inset * s - w, y: top - 4, width: w + 4, height: h + 8)
+            return NSRect(x: self.state.opensRight ? Self.inset * s - 4 : host.bounds.width - Self.inset * s - w, y: top - 4, width: w + 4, height: h + 8)
         }
         panel.contentView = host
         // @Published sinks run before the property changes; sync reads the new value a turn later.
@@ -88,8 +97,21 @@ final class Blob {
         settings.$onboardingDone.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.sync() } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.place() } }.store(in: &subs)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.place() }
+            Task { @MainActor in self?.spot = nil; self?.place(); self?.keeper.changed() }
         }
+        keeper = OrbKeeper(.init(home: { [weak self] in self?.home ?? .zero }, radius: { settings.hudScale * Self.dot / 2 },
+                                 canMove: { [weak self] in self.map { $0.panel.isVisible && !$0.state.hovering && !$0.drag.isDragging } ?? false },
+                                 move: { [weak self] in self?.move(to: $0) }), settings: settings)
+        Self.pinHere = { [weak self] in
+            let p = self?.spot ?? self?.home ?? .zero, f = Self.screen.frame.size
+            return [p.x / f.width, p.y / f.height]
+        }
+        drag = BlobDrag(panel, radius: { settings.hudScale * Self.dot / 2 }, centre: { [weak self] in self?.centre ?? .zero }, move: { [weak self] in
+            guard let self else { return }
+            self.hover(false, now: true)
+            self.spot = self.flipped($0)
+            self.place()
+        }, drop: { [weak self] in if let self { self.keeper.dropped(at: self.spot ?? self.home) } })
     }
 
     /// The blob shows as long as the app is open.
@@ -101,23 +123,63 @@ final class Blob {
         }
         if !panel.isVisible { place() }
         panel.orderFrontRegardless()
+        if !QuietHarness.on { keeper.start() }
     }
 
     /// The dot's centre on the screen: the command bar flies out of it and back into it.
-    var centre: NSPoint {
-        let s = CGFloat(settings.hudScale), vf = Self.screen.visibleFrame
-        return NSPoint(x: vf.maxX - (Self.inset + Self.dot / 2) * s, y: vf.maxY - (Self.inset + Self.dot / 2) * s)
+    var centre: NSPoint { flipped(spot ?? home) }
+
+    /// Between points from the top left of the screen and AppKit's from the bottom left: the same sum both ways.
+    private func flipped(_ p: CGPoint) -> CGPoint {
+        let f = Self.screen.frame
+        return CGPoint(x: p.x, y: f.maxY - p.y)
     }
 
-    /// The screen with the menu bar: the blob keeps one place.
+    /// The corner.
+    private var home: CGPoint {
+        let s = CGFloat(settings.hudScale), vf = Self.screen.visibleFrame, d = (Self.inset + Self.dot / 2) * s
+        return CGPoint(x: vf.maxX - d, y: Self.screen.frame.maxY - vf.maxY + d)
+    }
+
+    /// Goes to a free place: short and smooth, or at once with Reduce Motion.
+    private func move(to p: CGPoint) {
+        spot = p
+        guard panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return place() }
+        let f = frame()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.38
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.1, 1)
+            panel.animator().setFrame(f, display: true)
+        }
+    }
+
+    /// The agent is about to act at `p` (from the top left of the screen): its click goes to the app, not to the orb above it.
+    func letThrough(_ p: CGPoint) {
+        let c = spot ?? home
+        guard hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale else { return }
+        through?.cancel()
+        panel.ignoresMouseEvents = true
+        let back = DispatchWorkItem { [weak self] in self?.panel.ignoresMouseEvents = false }
+        through = back
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: back)
+    }
+
+    /// The screen with the menu bar: the blob stays on it.
     static var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
 
     private func place() {
         contentScale.set(settings.hudScale)
-        let s = CGFloat(settings.hudScale), vf = Self.screen.visibleFrame
-        let size = NSSize(width: (Self.size.width * s).rounded(), height: (Self.size.height * s).rounded())
-        let f = NSRect(x: vf.maxX - size.width, y: vf.maxY - size.height, width: size.width, height: size.height)
+        let f = frame()
         if panel.frame != f { panel.setFrame(f, display: true) }
+    }
+
+    /// The panel round the orb's place, on the side with room for it to open.
+    private func frame() -> NSRect {
+        let s = CGFloat(settings.hudScale), c = centre, d = (Self.inset + Self.dot / 2) * s
+        let size = NSSize(width: (Self.size.width * s).rounded(), height: (Self.size.height * s).rounded())
+        let right = c.x + d - size.width < Self.screen.frame.minX
+        if state.opensRight != right { state.opensRight = right }
+        return NSRect(x: (right ? c.x - d : c.x + d - size.width).rounded(), y: (c.y + d - size.height).rounded(), width: size.width, height: size.height)
     }
 
     /// Opens at once; closes a moment after the pointer leaves, so crossing its edge does not make it flutter.

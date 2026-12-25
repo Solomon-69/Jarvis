@@ -1362,3 +1362,5 @@
 "Let your own Claude Code work this Mac through Jarvis. Claude Code asks you before it uses Jarvis; clicking in a browser needs the switch under Browsers as well." = "让你自己的 Claude Code 通过 Jarvis 操作这台 Mac。Claude Code 使用 Jarvis 前会先问你；要在浏览器中点按，还需打开“浏览器”里的开关。";
 "Listening for its name needs macOS 26 or later." = "聆听名字需要 macOS 26 或更高版本。";
 "It cannot understand you yet: the Mac still has to download its speech model." = "还听不懂你说的话：这台 Mac 还需要下载语音模型。";
+"It makes room by itself" = "自动让位";
+"On: it lives in the corner, and moves to the nearest free place where an app has something there. Drag it anywhere to keep it there; that turns this off." = "开启：它待在角落；如果那里有应用的内容，就移到最近的空位。把它拖到任何位置就会固定在那里，并关闭此项。";
