@@ -24,6 +24,7 @@ import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { apart, going } from "./next.js";
 import { besideRun, pointed, readsAsRequest, startInstant } from "./instant.js";
+import { EarlyClauses } from "./early-clauses.js";
 import { startSuite } from "../suite/runner.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
@@ -68,6 +69,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    this.clauses = new EarlyClauses((words) => { rt.log?.(`voice early: "${words.slice(0, 40)}"`); besideRun(this, words); });
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
@@ -173,6 +175,8 @@ export class RunManager {
     }
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     context = this.early.into(instruction, context);
+    const early = this.clauses.left(instruction); // the parts done while they were still speaking
+    if (early.did.length) { this.rt.log?.(`voice early: ${early.did.length} parts were done already`); instruction = early.rest; context = { ...context, did: early.did.join("; ") }; }
     if (!provider && AGAIN.test(instruction.trim()) && this.lastWords) instruction = this.lastWords; // "do that again"
     else if (!provider) this.lastWords = instruction;
     const switched = provider ? null : switchRun(this, instruction);

@@ -1,0 +1,87 @@
+import AppKit
+import ApplicationServices
+import Foundation
+
+/// Windows, the Mac's own shortcuts and the bin, done with the rights Jarvis has already (Accessibility and its files): no app is
+/// controlled by script for these, so macOS has nothing to ask the person.
+enum Desk {
+    /// Puts the main window of an app on a part of its screen, in front of that app's other windows. Returns where it ended up.
+    static func place(pid: pid_t, where part: String) throws -> [String: Any] {
+        guard let win = AXHelpers.mainWindowElement(pid: pid), let now = AXHelpers.frame(win) else { throw NativeError.notFound("no window to place") }
+        let area = visibleArea(near: now), half = (area.width / 2).rounded(.down)
+        var want = area
+        switch part {
+        case "left": want.size.width = half
+        case "right": want.origin.x += half; want.size.width = half
+        case "fill": break
+        case "centre":
+            want = CGRect(x: (area.midX - now.width / 2).rounded(), y: max(area.minY, (area.midY - now.height / 2).rounded()), width: now.width, height: now.height)
+        default: throw NativeError.invalidArgs("place is left, right, fill or centre")
+        }
+        if AXHelpers.bool(win, "AXFullScreen") == true { throw NativeError.failed("the window is full screen") }
+        if part == "centre" { set(win, want.origin) } else {
+            // Size, place, size: a window near an edge refuses a size that would reach past the screen.
+            set(win, want.size); set(win, want.origin); set(win, want.size)
+        }
+        _ = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+        guard let got = AXHelpers.frame(win) else { throw NativeError.failed("the window is gone") }
+        guard abs(got.minX - want.minX) <= 30, abs(got.minY - want.minY) <= 30 else { throw NativeError.failed("the window did not move") }
+        return ["x": Double(got.minX), "y": Double(got.minY), "width": Double(got.width), "height": Double(got.height)]
+    }
+
+    /// Brings the window at the back of an app to its front: called again and again, it goes through all of them.
+    static func nextWindow(pid: pid_t) throws -> [String: Any] {
+        let all = (AXHelpers.attr(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] ?? [])
+            .filter { AXHelpers.str($0, kAXSubroleAttribute) == kAXStandardWindowSubrole as String && AXHelpers.bool($0, kAXMinimizedAttribute) != true }
+        guard all.count > 1, let last = all.last else { throw NativeError.notFound("only one window here") }
+        guard AXUIElementPerformAction(last, kAXRaiseAction as CFString) == .success else { throw NativeError.failed("the window did not come to the front") }
+        return ["title": AXHelpers.str(last, kAXTitleAttribute)]
+    }
+
+    /// A shortcut macOS itself listens for (the next desktop, lock, the emoji picker).
+    static func systemKey(code: Int, mods: [String]) throws {
+        guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
+        var flags: CGEventFlags = []
+        for m in mods {
+            switch m {
+            case "ctrl": flags.insert(.maskControl)
+            case "cmd": flags.insert(.maskCommand)
+            case "shift": flags.insert(.maskShift)
+            default: throw NativeError.invalidArgs("unknown modifier \(m)")
+            }
+        }
+        if (123...126).contains(code) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) } // an arrow key says so of itself
+        let source = CGEventSource(stateID: .hidSystemState)
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down) else { throw NativeError.failed("no key event") }
+            e.flags = flags
+            e.post(tap: .cghidEventTap)
+            usleep(12_000)
+        }
+    }
+
+    /// Moves a file to the bin, never past it. Returns where it is there, so that it can come back.
+    static func trash(path: String) throws -> [String: Any] {
+        var out: NSURL?
+        try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &out)
+        return ["path": out?.path ?? ""]
+    }
+
+    /// The part of the screen a window is on that the menu bar and the Dock leave free, counted from the top as windows are.
+    private static func visibleArea(near frame: CGRect) -> CGRect {
+        let top = NSScreen.screens.first?.frame.height ?? 0
+        let flipped = { (r: CGRect) in CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height) }
+        let mine = NSScreen.screens.max { a, b in area(flipped(a.frame).intersection(frame)) < area(flipped(b.frame).intersection(frame)) }
+        return flipped((mine ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame)
+    }
+    private static func area(_ r: CGRect) -> CGFloat { r.isNull ? 0 : r.width * r.height }
+
+    private static func set(_ win: AXUIElement, _ p: CGPoint) {
+        var p = p
+        if let v = AXValueCreate(.cgPoint, &p) { _ = AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, v) }
+    }
+    private static func set(_ win: AXUIElement, _ s: CGSize) {
+        var s = s
+        if let v = AXValueCreate(.cgSize, &s) { _ = AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v) }
+    }
+}

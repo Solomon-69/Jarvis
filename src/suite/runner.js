@@ -4,7 +4,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { exec, osascript } from "../agent/native-tools/sh.js";
+import { helper } from "../agent/native-tools/mac.js";
+import { exec } from "../agent/native-tools/sh.js";
 import { setSubject } from "../agent/subject.js";
 import { readList, recipesIn, suiteAsked } from "./list.js";
 import { Results, median, summary } from "./report.js";
@@ -127,7 +128,7 @@ export class SuiteRun {
   async tidy(before) {
     const keep = new Set([...before, "results.csv", "summary.md", ...this.paintings.map((p) => `Jarvis Test ${p.title}.png`)]);
     const mine = readdirSync(this.ask.dir).filter((n) => !n.startsWith(".") && !keep.has(n));
-    for (const n of mine) await osascript(`tell application id "com.apple.finder" to delete (POSIX file ${JSON.stringify(join(this.ask.dir, n))} as alias)`, 15_000).catch((e) => this.runs.rt.log?.(`tests: ${n} stays: ${e.message}`));
+    for (const n of mine) await helper(this.runs.rt)("trash", { path: join(this.ask.dir, n) }).catch((e) => this.runs.rt.log?.(`tests: ${n} stays: ${e.message}`));
     await this.say('Clean up after the test run: delete the notes, reminders, reminder lists, calendar events, contacts, albums, playlists and boards whose name begins with "Jarvis Test", and nothing else. Close windows of test documents without saving.', { agent: true, limit: 180_000, thread: "new" });
   }
 

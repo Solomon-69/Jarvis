@@ -253,6 +253,7 @@ export function besideRun(runs, text, context) {
   const plan = instantPlan(text);
   if (!plan) return false;
   const { rt } = runs;
+  if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
   const run = new AgentRun({ id: randomUUID(), instruction: text, brain: new InstantBrain(plan, { log: (s) => rt.log?.(s) }), rt, context, agent: "Jarvis", verify: false,
     emit: (e) => { if (e.type === "step") runs.publish(e); else if (e.type === "final") rt.log?.(`beside the task: ${e.text}`); } });
   run.closed = run.start().catch((e) => rt.log?.(`beside the task: ${e.message}`)).then(() => run.release());

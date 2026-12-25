@@ -106,6 +106,16 @@ final class Router {
         case "maycontrol":
             guard let app = req["target"] as? String else { throw NativeError.invalidArgs("maycontrol needs a target") }
             return ["state": await MayControl.state(app, ask: req["ask"] as? Bool ?? false)]
+        case "place":
+            let app = try await requireApp(req)
+            return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "") }
+        case "nextwindow": return try Desk.nextWindow(pid: try await requireApp(req).pid)
+        case "systemkey":
+            try Desk.systemKey(code: intVal(req["code"]) ?? -1, mods: req["mods"] as? [String] ?? [])
+            return [:]
+        case "trash":
+            guard let path = req["path"] as? String, path.hasPrefix("/") else { throw NativeError.invalidArgs("trash needs a full path") }
+            return try Desk.trash(path: path)
         case "film":
             guard let path = req["path"] as? String, let times = req["times"] as? [Double] else { throw NativeError.invalidArgs("film needs a path and times") }
             return try await Film.read(path: path, times: times, side: intVal(req["side"]) ?? 320, sheet: intVal(req["columns"]))

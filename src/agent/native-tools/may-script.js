@@ -4,13 +4,12 @@
 import { exec } from "./sh.js";
 
 const TARGETS = /\bapplication\s+(?:id\s+)?"([^"]+)"|\bApplication\("([^"]+)"\)/g;
-const FREE = /^(?:system events|com\.apple\.systemevents|finder|com\.apple\.finder)$/i; // asked for at the first start (Settings › Permissions)
 const known = new Set();
 let ask = null;
 
 /** `fn(app, {ask})` -> "yes" | "no" | "ask" | "off" (not running): the helper's op maycontrol. Null: nothing is checked. */
 export function setScriptGate(fn) { ask = fn; known.clear(); }
-export const targetsOf = (script) => [...new Set([...script.matchAll(TARGETS)].map((m) => m[1] ?? m[2]))].filter((t) => !FREE.test(t));
+export const targetsOf = (script) => [...new Set([...script.matchAll(TARGETS)].map((m) => m[1] ?? m[2]))];
 
 export async function mayScript(script, { open = (app) => exec("/usr/bin/open", ["-g", ...(/^[\w-]+(?:\.[\w-]+){2,}$/.test(app) ? ["-b"] : ["-a"]), app]), wait = 150, tries = 14 } = {}) {
   if (!ask) return;

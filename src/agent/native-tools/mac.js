@@ -17,7 +17,13 @@ const RUNNING = `ObjC.import("AppKit"); const all = ObjC.unwrap($.NSWorkspace.sh
 const named = (app) => `all.filter((a) => [name(a), id(a)].some((n) => n.toLowerCase() === ${JSON.stringify(String(app).toLowerCase())}))`;
 const events = (script, run) => osascript(`tell application "System Events"\n${script}\nend tell`, 8000, run);
 /** A key macOS itself listens for (next desktop, lock): it goes to the system, not to an app. */
-const systemKey = (code, using, run) => events(`key code ${code} using {${using}}`, run);
+const systemKey = (code, mods, rt) => helper(rt)("systemkey", { code, mods });
+/** Jarvis's own helper: it has its rights already, so macOS asks nothing (native/Sources/OSDNative/Desk.swift). */
+export const helper = (rt) => {
+  const x = rt?.executor;
+  if (typeof x?.op !== "function") throw new Error("Jarvis's helper is not running");
+  return (op, args) => x.op(op, args, 5000);
+};
 
 async function hide({ app, others }, { run }) {
   const n = await jxa(`${RUNNING} const front = ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
@@ -69,34 +75,17 @@ async function busiest(_a, { run }) {
 }
 
 /** Windows side by side, filling the screen or in the middle: the frame is set, then read back. */
-async function arrange({ left, right, app, place }, { run }) {
-  const screen = JSON.parse(await jxa(`ObjC.import("AppKit"); const s = $.NSScreen.mainScreen, v = s.visibleFrame, h = s.frame.size.height;
-    JSON.stringify([v.origin.x, h - v.origin.y - v.size.height, v.size.width, v.size.height])`, 5000, run));
-  const [x, y, w, h] = screen.map(Math.round), half = Math.floor(w / 2);
-  const front = (await frontApp().catch(() => null))?.name;
-  const want = [];
-  if (left) want.push([left, [x, y, half, h]]);
-  if (right) want.push([right, [x + half, y, half, h]]);
-  if (place === "fill") want.push([app ?? front, [x, y, w, h]]);
-  if (place === "left") want.push([app ?? front, [x, y, half, h]]);
-  if (place === "right") want.push([app ?? front, [x + half, y, half, h]]);
-  if (place === "centre") want.push([app ?? front, null]);
+async function arrange({ left, right, app, place }, { rt }) {
+  const front = left && right ? null : (await frontApp().catch(() => null))?.name;
+  const want = [...(left ? [[left, "left"]] : []), ...(right ? [[right, "right"]] : []), ...(place ? [[app ?? front, place]] : [])];
   if (!want.length || want.some(([a]) => !a)) return { text: "error: no window to place" };
-  for (const [name, frame] of want) {
-    const target = `tell (first process whose name is ${JSON.stringify(name)})\nset w to first window whose subrole is "AXStandardWindow"\n`;
-    let f = frame;
-    if (!f) { const [sw, sh] = (await events(`${target}return size of w\nend tell`, run)).split(",").map(Number); f = [Math.round(x + (w - sw) / 2), Math.round(y + (h - sh) / 2), sw, sh]; }
-    const at = await events(`${target}set position of w to {${f[0]}, ${f[1]}}\nset size of w to {${f[2]}, ${f[3]}}\nset position of w to {${f[0]}, ${f[1]}}\nperform action "AXRaise" of w\nreturn position of w & size of w\nend tell`, run);
-    const got = at.split(",").map(Number);
-    if (Math.abs(got[0] - f[0]) > 30 || Math.abs(got[1] - f[1]) > 30) return { text: `error: the window of ${name} did not move` };
-  }
+  for (const [name, where] of want) await helper(rt)("place", { app: name, place: where });
   return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : `The window is on the ${place ?? (left ? "left" : "right")}.`);
 }
 
-async function nextWindow({ app }, { run }) {
+async function nextWindow({ app }, { rt }) {
   const name = app ?? (await frontApp())?.name;
-  const title = await events(`tell (first process whose name is ${JSON.stringify(name)})\nset ws to every window whose subrole is "AXStandardWindow"\nif (count of ws) < 2 then return ""\nset w to last item of ws\nperform action "AXRaise" of w\nreturn name of w\nend tell`, run);
-  return title ? ok(`${title} is in front.`) : { text: `error: ${name} has only one window here` };
+  return ok(`${(await helper(rt)("nextwindow", { app: name })).title || "The next window"} is in front.`);
 }
 
 const VIEWS = { all: [], desktop: ["1"], app: ["2"] };
@@ -104,19 +93,19 @@ async function views({ view = "all" }) {
   spawn("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", VIEWS[view] ?? [], { stdio: "ignore", detached: true }).unref();
   return ok(view === "desktop" ? "The desktop shows." : "All windows show.");
 }
-const desktop = async ({ to }, { run }) => { await systemKey(to === "previous" ? 123 : 124, "control down", run); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
+const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 123 : 124, ["ctrl"], rt); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
 
-const setting = (read, write, on, off) => async ({ state }, { run }) => {
+const setting = (read, write, on, off) => async ({ state }, { run, rt }) => {
   const was = (await read(run)) === true, want = state === "toggle" || !state ? !was : state === "on";
-  await write(run, want);
+  await write(run, want, rt);
   for (let i = 0; i < 10 && (await read(run)) !== want; i++) await wait(80);
   return (await read(run)) === want ? ok(want ? on : off) : { text: "error: the setting did not change" };
 };
 const pref = (domain, key) => async (run) => /^(?:1|true|yes)$/i.test(await run("/usr/bin/defaults", ["read", domain, key]).catch(() => "0"));
 const dock = setting(async (run) => (await events("return autohide of dock preferences", run)) === "true", (run, v) => events(`set autohide of dock preferences to ${v}`, run), "The Dock hides by itself.", "The Dock stays on the screen.");
 const stageManager = setting(pref("com.apple.WindowManager", "GloballyEnabled"), (run, v) => run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "GloballyEnabled", "-bool", String(v)]), "Stage Manager is on.", "Stage Manager is off.");
-const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v) => {
-  if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, "command down, shift down", run);
+const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v, rt) => {
+  if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, ["cmd", "shift"], rt);
   else await run("/usr/bin/defaults", ["write", "com.apple.finder", "AppleShowAllFiles", "-bool", String(v)]);
 }, "Hidden files show.", "Hidden files are hidden.");
 
@@ -181,9 +170,9 @@ async function wifi({ state }, { run }) {
   return { text: "error: Wi-Fi is on, but not connected after 15 seconds" };
 }
 
-const sleepNow = async ({ what }, { run }) => {
+const sleepNow = async ({ what }, { run, rt }) => {
   if (what === "saver") { await run("/usr/bin/open", ["-a", "ScreenSaverEngine"]); return ok("The screen saver runs."); }
-  if (what === "lock") { await systemKey(12, "control down, command down", run); return ok("The Mac is locked."); }
+  if (what === "lock") { await systemKey(12, ["ctrl", "cmd"], rt); return ok("The Mac is locked."); }
   await run("/usr/bin/pmset", [what === "display" ? "displaysleepnow" : "sleepnow"]);
   return ok(what === "display" ? "The screen is off." : "The Mac goes to sleep.");
 };
@@ -199,7 +188,7 @@ const font = async ({ name }, { run }) => {
   const all = JSON.parse(await jxa(`ObjC.import("AppKit"); JSON.stringify(ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies))`, 8000, run)), hit = all.find((f) => f.toLowerCase() === name.toLowerCase());
   return ok(hit ? `Yes, you have ${hit}.` : `No, there is no font called ${name}.`);
 };
-const emoji = async (_a, { run }) => { await systemKey(49, "control down, command down", run); return ok("The emoji picker is open."); };
+const emoji = async (_a, { rt }) => { await systemKey(49, ["ctrl", "cmd"], rt); return ok("The emoji picker is open."); };
 
 const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, next_window: nextWindow, views, desktop, dock, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };

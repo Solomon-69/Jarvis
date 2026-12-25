@@ -4,8 +4,8 @@ import { mayScript, setScriptGate, targetsOf } from "../src/agent/native-tools/m
 
 const quick = { open: async () => {}, wait: 1 };
 
-test("the apps a script talks to are found, without the ones asked for at the first start", () => {
-  assert.deepEqual(targetsOf(`tell application id "com.apple.Numbers"\nend tell\ntell application "System Events" to x\nApplication("Calendar").calendars()`), ["com.apple.Numbers", "Calendar"]);
+test("the apps a script talks to are found, System Events and the Finder too", () => {
+  assert.deepEqual(targetsOf(`tell application id "com.apple.Numbers"\nend tell\ntell application "System Events" to x\nApplication("Calendar").calendars()`), ["com.apple.Numbers", "System Events", "Calendar"]);
 });
 
 test("a task never raises the box that asks for control of an app; it goes on on the screen", async () => {

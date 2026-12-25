@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { setSubject, subject } from "../subject.js";
-import { freshPath, toClipboard } from "./mac.js";
+import { freshPath, helper, toClipboard } from "./mac.js";
 import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
 
 const short = (p) => p.replace(homedir(), "~");
@@ -77,19 +77,16 @@ const move = async ({ path, to }, { run }) => {
   setSubject({ ...(COPY.test(path) ? { copy: out } : { file: out }), home: dirname(from) });
   return ok(`Moved to ${short(out)}.`);
 };
-const FINDER = 'tell application id "com.apple.finder"';
-const bin = async ({ path }, { run }) => {
-  const from = await find(path, run);
-  const name = (await osascript(`${FINDER} to return name of (delete (POSIX file ${JSON.stringify(from)} as alias))`, 10_000, run)).trim();
+const bin = async ({ path }, { run, rt }) => {
+  const from = await find(path, run), there = (await helper(rt)("trash", { path: from })).path;
   if (existsSync(from)) fail("it is still there");
-  setSubject({ binned: { from, name } });
+  setSubject({ binned: { from, there } });
   return ok(`${basename(from)} is in the bin.`);
 };
-const putBack = async (_a, { run }) => {
+const putBack = async () => {
   const b = subject("binned") ?? fail("nothing was put in the bin just now");
   if (existsSync(b.from)) fail(`${basename(b.from)} is there again already`);
-  await osascript(`${FINDER}\nset x to move (item ${JSON.stringify(b.name)} of trash) to (POSIX file ${JSON.stringify(dirname(b.from))} as alias)\nset name of x to ${JSON.stringify(basename(b.from))}\nend tell`, 10_000, run);
-  if (!existsSync(b.from)) fail("it did not come back");
+  renameSync(b.there, b.from);
   setSubject({ binned: null });
   return ok(`${basename(b.from)} is back.`);
 };
@@ -129,7 +126,13 @@ const open = async ({ path, app, latest }, { run }) => {
   setSubject({ file: f });
   return ok(`${basename(f)} is open${app ? ` in ${app}` : ""}.`);
 };
-const preview = async ({ path }, { run }) => { const f = await find(path, run); await osascript(`tell application id "com.apple.finder"\nactivate\nreveal (POSIX file ${JSON.stringify(f)} as alias)\nend tell\ntell application "System Events" to keystroke "y" using command down`, 8000, run); return ok(`A preview of ${basename(f)} shows.`); };
+const preview = async ({ path }, { run, rt }) => {
+  const f = await find(path, run);
+  await run("/usr/bin/open", ["-R", f]); // shown and selected in the Finder
+  await new Promise((k) => setTimeout(k, 350));
+  await helper(rt)("key", { app: "com.apple.finder", key: "cmd+y" });
+  return ok(`A preview of ${basename(f)} shows.`);
+};
 const copyPath = async ({ path }, { run }) => { const f = await find(path, run); await toClipboard(f); return (await run("/usr/bin/pbpaste", [])) === f ? ok(`The path is on the clipboard: ${f}`) : fail("the clipboard did not take it"); };
 
 const picture = async ({ path, format, width }, { run }) => {
