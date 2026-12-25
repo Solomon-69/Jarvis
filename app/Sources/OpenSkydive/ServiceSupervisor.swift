@@ -123,13 +123,15 @@ final class ServiceSupervisor: ObservableObject {
         guard mode != .probing, mode != .starting else { return }
         if let h = await probe() {
             if mode == .external, await replaceOrphan(h) { spawn(); return }
-            health = h
+            // Only a change is announced: every announcement redraws all windows, and this runs every 3 s (5% of a processor at rest).
+            if health != h { health = h }
             failures = 0
-            mode = child == nil ? .external : .owned
+            let now: Mode = child == nil ? .external : .owned
+            if mode != now { mode = now }
             return
         }
         failures += 1
-        if failures >= 2 { health = nil }
+        if failures >= 2, health != nil { health = nil }
         // An external service that stays silent for ~20 s is gone; take over.
         if child == nil, failures >= 7 { failures = 0; await locateOrSpawn() }
     }
