@@ -123,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hud.blob.sync()
             hud.blob.state.hovering = surface == "blob-open"
         case "draghelper":
+            if QuietHarness.on { DragHelper.shared.preview(); break }
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
             DragHelper.shared.present(for: .accessibility)
         default: NSLog("Jarvis: unknown surface \(surface)")

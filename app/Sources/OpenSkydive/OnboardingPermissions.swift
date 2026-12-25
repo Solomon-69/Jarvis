@@ -7,8 +7,8 @@ struct PermissionsPage: View {
     @ObservedObject var status: PermissionStatus
     var next: () -> Void
     @State private var start = Date()
-    /// The demo gives way to the list, so each purpose fits on one or two lines.
-    private static let demoScale = 0.77
+    /// As large as the page allows: it is the instruction people follow.
+    private static let demoScale = 1.06
 
     var body: some View {
         OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once, and it can do what you ask without asking again.")) {
@@ -87,18 +87,22 @@ struct PermissionRow: View {
     }
 }
 
-/// The app bundle as a draggable tile; dropping it on a System Settings privacy list adds the app.
+/// The app as a tile to drag; dropping it on a System Settings privacy list adds the app (AppDragSource). The dots say it can be held.
 struct AppTile: View {
+    var large = false
+
     var body: some View {
-        HStack(spacing: 8) {
-            BrandBadge(size: 28)
-            Text(verbatim: "Jarvis").font(.system(size: 13, weight: .semibold))
+        HStack(spacing: large ? 10 : 8) {
+            Image(systemName: "circle.grid.2x2.fill").font(.system(size: large ? 11 : 9)).foregroundStyle(.secondary)
+            BrandBadge(size: large ? 38 : 28)
+            Text(verbatim: "Jarvis").font(.system(size: large ? 15 : 13, weight: .semibold))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
-        .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.16)))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+        .overlay(AppDragSource())
+        .fixedSize()
         .help("Drag into the list in System Settings")
     }
 }

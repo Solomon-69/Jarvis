@@ -181,15 +181,10 @@ struct HUDView: View {
         }
     }
 
-    /// "claude-code/2.1.348 (opus) · mcp" -> "claude-code (opus) · mcp": the client version only crowds the row.
+    /// "claude-code/2.1.348 (Claude Sonnet 5.6) · mcp" -> "Claude Code": the assistant by name, whole. Its model is on the menu's top line and in Settings.
     static func agentTitle(_ label: String) -> String {
-        middleTruncated(label.replacingOccurrences(of: "/[0-9][0-9.]*", with: "", options: .regularExpression), 26)
-    }
-
-    static func middleTruncated(_ s: String, _ limit: Int) -> String {
-        guard s.count > limit, limit > 2 else { return s }
-        let head = (limit - 1) / 2
-        return String(s.prefix(head)) + "…" + String(s.suffix(limit - 1 - head))
+        let name = label.replacingOccurrences(of: #"\s*\(.*\)|\s*· mcp$|/[0-9][0-9.]*"#, with: "", options: .regularExpression)
+        return HUDModel.displayAgent(name)
     }
 
     /// A capsule that fits its text, or stretches to fill remaining row width when `fills` is true.

@@ -101,8 +101,8 @@ struct PermissionDemo: View {
     /// The drag helper as it docks under System Settings: what to do, and the tile to drag.
     private var helperPanel: some View {
         HStack(spacing: 10) {
-            Text("Drop **Jarvis** onto the list above, then switch it on")
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.85))
+            Text("Drag this tile up into the list")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             DemoTile()

@@ -15,12 +15,21 @@ final class DragHelper {
 
     func present(for permission: Permission) {
         self.permission = permission
+        AppDrag.shared.phase = .waiting
         missedTicks = 0
         if panel == nil { panel = makePanel() }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.track() }
         }
+    }
+
+    /// The panel by itself, for a picture (--quiet --show draghelper).
+    func preview() {
+        let p = makePanel()
+        p.setFrame(NSRect(x: 200, y: 200, width: 520, height: 104), display: true)
+        p.orderFrontRegardless()
+        panel = p
     }
 
     func close() {
@@ -31,6 +40,7 @@ final class DragHelper {
 
     private func track() {
         guard let permission, !permission.granted else { close(); return }
+        guard AppDrag.shared.phase != .dragging else { return }
         guard let bounds = Self.settingsWindowBounds() else {
             missedTicks += 1
             if missedTicks > 25 { close() } // ~10 s without a System Settings window
@@ -40,7 +50,7 @@ final class DragHelper {
         missedTicks = 0
         let screenHeight = NSScreen.screens.first?.frame.height ?? 0
         let width = min(bounds.width - 24, 520)
-        let frame = NSRect(x: bounds.midX - width / 2, y: screenHeight - bounds.maxY + 14, width: width, height: 118)
+        let frame = NSRect(x: bounds.midX - width / 2, y: screenHeight - bounds.maxY + 14, width: width, height: 104)
         panel?.setFrame(frame, display: true)
         panel?.orderFrontRegardless()
     }
@@ -62,7 +72,7 @@ final class DragHelper {
     }
 
     private func makePanel() -> NSPanel {
-        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 118),
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 104),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .floating
         p.backgroundColor = .clear
@@ -78,24 +88,35 @@ final class DragHelper {
 struct DragHelperView: View {
     let permission: Permission
     var onClose: () -> Void
+    @ObservedObject private var drag = AppDrag.shared
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var lifted = false
+
+    private var dropped: Bool { drag.phase == .dropped }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white, Color.accentColor)
-                Text("Drop **Jarvis** onto the list above, then switch it on")
-                    .font(.system(size: 13))
-                Spacer()
-                Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 16) {
+            AppTile(large: true)
+                .offset(y: lifted && drag.phase == .waiting ? -5 : 0)
+                .opacity(drag.phase == .dragging ? 0.35 : 1)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(dropped ? "Now switch Jarvis on" : "Drag this tile up into the list").font(.system(size: 15, weight: .semibold))
+                    Image(systemName: dropped ? "checkmark" : "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.accentColor)
+                        .offset(y: lifted && !dropped ? -3 : 0)
+                }
+                Text(dropped ? "It is in the list above." : "Hold it, move it over the list, let go. Then switch it on.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            AppTile().frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+            Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .frame(maxHeight: .infinity, alignment: .top)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glass(in: RoundedRectangle(cornerRadius: 18))
+        .onAppear { if !still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { lifted = true } } }
     }
 }
