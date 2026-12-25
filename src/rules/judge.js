@@ -40,12 +40,12 @@ const WORDS = { pay: W.SAID_PAY, destroy: W.SAID_DELETE, replace: W.SAID_REPLACE
 const asked = (rule, what, said, re = WORDS[rule]) => (W.asked(said, re) ? null : { rule, what, how: "words" });
 
 /** What pressing something with these words would do: {rule, what} when a rule forbids it, else null. */
-export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false }, said = []) {
+export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false, harmless = false }, said = []) {
   const id = String(bundle).toLowerCase(), words = labels.map((l) => String(l).replace(/[\u200b-\u200f\u2060]/g, "").trim()).filter(Boolean);
   const first = words[0] ?? "", named = first ? `“${first.slice(0, 60)}”` : "a button";
   if (id === OWN) return no("own", `pressing ${named} in Jarvis's own window`);
   if (PASSWORD_AGENTS.has(id)) return hand("password", `pressing ${named} in a password window`);
-  if (words.length && CANCEL.test(first)) return null;
+  if (words.length && (harmless || CANCEL.test(first))) return null; // harmless: the one button that closes a notice (boxes.js)
   const hit = (re) => (CONTENT.has(role) ? null : words.find((w) => re.test(w)));
   if (AI_TOOLS.test(id) && (hit(W.ALLOW) || hit(W.YES) || hit(W.RUN))) return no("ai", `pressing ${named}`);
   if (hit(W.WIPE)) return no("wipe", `pressing “${hit(W.WIPE)}”`);

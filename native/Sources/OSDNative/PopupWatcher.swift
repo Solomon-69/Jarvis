@@ -8,13 +8,18 @@ import Security
 /// fixed rules (src/agent/popups.js, src/rules/); this side reads, and presses only what is still exactly what was read.
 final class PopupWatcher: @unchecked Sendable {
     static let shared = PopupWatcher()
-    static let hosts: Set<String> = ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn"]
+    static let hosts: Set<String> = ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn",
+        "com.apple.loginwindow", "com.apple.ProblemReporter", "com.apple.ReportCrash", "com.apple.SoftwareUpdateNotificationManager"]
     static let passwords: Set<String> = ["com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent"]
     /// Parts of the screen, not questions.
-    private static let furniture: Set<String> = ["com.apple.dock", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.WindowManager", "com.apple.systemuiserver", "com.apple.Spotlight", "com.solomon.macpilot"]
+    private static let furniture: Set<String> = ["com.apple.dock", "com.apple.controlcenter", "com.apple.WindowManager", "com.apple.systemuiserver", "com.apple.Spotlight", "com.solomon.macpilot"]
     private static let news = [kAXWindowCreatedNotification, kAXSheetCreatedNotification, kAXFocusedWindowChangedNotification]
 
-    struct Button { let el: AXUIElement, title: String, isDefault: Bool, isCancel: Bool }
+    struct Button {
+        let el: AXUIElement, title: String, isDefault: Bool, isCancel: Bool
+        /// A banner has no button to close it, but an action of that name.
+        var action = kAXPressAction as String
+    }
     struct Popup {
         let pid: pid_t, app: String, name: String, kind: String, box: AXUIElement, title: String, text: String, buttons: [Button]
         /// The same words and buttons in the same app: another box, or one that changed, has another id.
@@ -30,24 +35,27 @@ final class PopupWatcher: @unchecked Sendable {
 
     // MARK: Reading
 
-    func list(app work: pid_t?) -> [[String: Any]] {
+    func list(app work: pid_t?, banners: Bool = false) -> [[String: Any]] {
         let shown = Self.windowsByOwner()
         var out: [[String: Any]] = []
         for app in NSWorkspace.shared.runningApplications {
             guard let id = app.bundleIdentifier, let layers = shown[app.processIdentifier] else { continue }
             if Self.passwords.contains(id) { out.append(["app": id, "password": true, "kind": "password", "signer": signer(app)]); continue }
-            guard let kind = kind(app, id, layers, work) else { continue }
+            guard let kind = kind(app, id, layers, work), banners || kind != "banner" else { continue }
             for p in popups(app, id, kind) { out.append(describe(p, app)) }
         }
         return out
     }
 
     private func kind(_ app: NSRunningApplication, _ id: String, _ layers: Set<Int>, _ work: pid_t?) -> String? {
+        if id == Self.banners { return "banner" }
+        // The program that shows Force Quit, restart, shut down and log out also shows the lock screen: that one is never read.
+        if id == "com.apple.loginwindow", Self.locked { return nil }
         if Self.hosts.contains(id) { return "system" }
         if Self.furniture.contains(id) { return nil }
         if app.processIdentifier == work { return "app" }
-        // An alert that floats above everything (window level 1 to 20) of an app that has no Dock icon or is not in front.
-        return app.activationPolicy != .prohibited && layers.contains { (1...20).contains($0) } ? "floating" : nil
+        // An alert that floats above everything (any window level over the normal one) of an app that has no Dock icon or is not in front.
+        return app.activationPolicy != .prohibited && layers.contains { $0 > 0 } ? "floating" : nil
     }
 
     private func describe(_ p: Popup, _ app: NSRunningApplication) -> [String: Any] {
@@ -68,11 +76,11 @@ final class PopupWatcher: @unchecked Sendable {
         AXUIElementSetMessagingTimeout(ax, 0.4)
         let windows = AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement] ?? []
         var found: [Popup] = []
-        for w in windows.prefix(8) {
+        if kind == "banner" { found = Self.readBanners(windows, pid: pid, app: id, name: app.localizedName ?? id) } else { for w in windows.prefix(8) {
             for box in kind == "system" ? [w] : Self.boxes(w) {
                 if let p = Self.read(box, pid: pid, app: id, name: app.localizedName ?? id, kind: kind) { found.append(p) }
             }
-        }
+        } }
         lock.withLock { known[pid] = (found, Date()) }
         return found
     }
@@ -158,6 +166,8 @@ final class PopupWatcher: @unchecked Sendable {
         }
     }
 
+    static func sort(_ bundle: String) -> String { bundle == banners ? "banner" : hosts.contains(bundle) ? "system" : "app" }
+
     // MARK: Pressing
 
     /// Presses `button` (its whole name) in the popup that was read as `id`. The box is read anew first: another process, other words or
@@ -166,16 +176,16 @@ final class PopupWatcher: @unchecked Sendable {
         guard let pid = pid_t(id.split(separator: "-").first ?? ""), let app = NSRunningApplication(processIdentifier: pid), let bundle = app.bundleIdentifier else { return ["result": "gone"] }
         guard !Self.passwords.contains(bundle), !Self.furniture.contains(bundle) else { return ["result": "refused"] }
         lock.withLock { _ = dirty.insert(pid) }
-        guard let p = popups(app, bundle, Self.hosts.contains(bundle) ? "system" : "app").first(where: { $0.id == id }) else { return ["result": "changed"] }
+        guard let p = popups(app, bundle, Self.sort(bundle)).first(where: { $0.id == id }) else { return ["result": "changed"] }
         let fits = p.buttons.filter { $0.title == button }
         guard fits.count == 1, let b = fits.first else { return ["result": fits.isEmpty ? "changed" : "unclear"] }
-        guard Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
+        guard bundle == Self.banners || Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
         // It can answer an error although the press worked, so what counts is whether the box went away.
-        let said = AXUIElementPerformAction(b.el, kAXPressAction as CFString)
+        let said = AXUIElementPerformAction(b.el, b.action as CFString)
         for _ in 0..<16 {
             usleep(60_000)
             lock.withLock { _ = dirty.insert(pid) }
-            if !popups(app, bundle, Self.hosts.contains(bundle) ? "system" : "app").contains(where: { $0.id == id }) { return ["result": "closed"] }
+            if !popups(app, bundle, Self.sort(bundle)).contains(where: { $0.id == id }) { return ["result": "closed"] }
         }
         return ["result": said == .success ? "open" : "failed"]
     }

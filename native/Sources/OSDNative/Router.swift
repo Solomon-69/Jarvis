@@ -142,7 +142,7 @@ final class Router {
             let app = try await AppResolver.resolve(req["app"] as? String ?? "")
             guard let p = pointVal(req["point"]) else { throw NativeError.invalidArgs("point") }
             return ["tapped": Pen.tap(p, pid: app.pid)]
-        case "popups": return ["popups": PopupWatcher.shared.list(app: AppResolver.findRunning(req["app"] as? String ?? "")?.pid)]
+        case "popups": return ["popups": PopupWatcher.shared.list(app: AppResolver.findRunning(req["app"] as? String ?? "")?.pid, banners: req["banners"] as? Bool ?? false)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
         case "click":
             let app = try await requireApp(req)

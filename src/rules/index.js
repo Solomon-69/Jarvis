@@ -1,6 +1,7 @@
 // Where the fixed rules (judge.js) meet the inputs. Each run carries {said, skipped}: the user's own words in it, and
 // what the rules left out. It travels with the run's calls (AsyncLocalStorage), so every input path sees it and no tool
 // argument can stand in for it. Executors are wrapped once, in guardInputs (src/executor/guard.js).
+import { safeButton } from "./boxes.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { asked, REPLY, SAID_REPLACE } from "./words.js";
@@ -52,7 +53,7 @@ export async function checkInput(x, app, method, args) {
       return null;
     }
     // A pop-up the helper read: it is pressed only while it is still the same one, so its own words are the place.
-    if (method === "popupPress") { p = { bundle_id: args[0].app, app_name: args[0].name, window: args[0].title, dialog: args[0].text }; return judgePress({ ...p, bundle: args[0].app, role: "AXButton", labels: [args[1]] }, said()); }
+    if (method === "popupPress") { p = { bundle_id: args[0].app, app_name: args[0].name, window: args[0].title, dialog: args[0].text }; return judgePress({ ...p, bundle: args[0].app, role: "AXButton", labels: [args[1]], harmless: args[0].kind === "system" && args[0].signer === "apple" && safeButton(args[0])?.button === args[1] }, said()); }
     if (method === "clickText") return judgePress({ labels: [args[0]], bundle: app }, said());
     if (method === "menu") return judgePress({ labels: [String((args[0] ?? []).at(-1) ?? "")], role: "AXMenuItem", bundle: app }, said());
     if (method === "key") { p = await probe(x, app); return judgeKey(args[0], p, said(), app); }

@@ -8,6 +8,7 @@
 //
 // Cookie questions and newsletters are in web pages: src/popups/. Every pop-up is written down once with what was done (popup-log.js).
 import { judgePress } from "../rules/judge.js";
+import { safeButton } from "../rules/boxes.js";
 import { logPopup } from "./popup-log.js";
 
 const whole = (parts) => new RegExp(`^(?:${parts.join("|")})[\\s.…!]*$`, "iu");
@@ -16,17 +17,15 @@ const NOTICE = whole(["ok", "okay", "got it", "close", "dismiss", "done", "d.acc
 /** An offer, a tip or a request for a rating: a thing nobody asked for. */
 const OFFER = /\b(?:updates?|upgrade|new version|what.s new|rate|rating|review|feedback|enjoying|try|trial|premium|\bpro\b|tips?|welcome|tour|notifications?|default browser|sign up|newsletter|discover|introducing|mise à jour|nouveau(?:tés)?|noter|avis|essayer|astuces?|bienvenue|actualización|novedades|valorar|prueba)\b/i;
 
-const CRASHED = /\bquit unexpectedly\b|\ba quitté de manière imprévue\b|\bse cerró inesperadamente\b/i;
-
 /** {how, button?, why} for one pop-up as the helper read it. */
 export function decide(p) {
   if (p.password) return { how: "hand", why: "a password or Touch ID" };
   const press = (label) => judgePress({ labels: [label], role: "AXButton", bundle: p.app, window: p.title, dialog: p.text });
   const verdicts = (p.buttons ?? []).map((b) => ({ b, hit: press(b) }));
   if (verdicts.some((v) => v.hit?.rule === "ai")) return { how: "hand", why: "an AI tool asks its own person" };
-  // An app has crashed: a notice, not a question about access. "Ignore" closes it; opening the app again is the person's choice.
-  const ignore = p.buttons?.find((b) => /^(?:ignore|ignorer|ignorar)$/i.test(b.trim()));
-  if (p.kind === "system" && p.signer === "apple" && CRASHED.test(`${p.title} ${p.text}`) && ignore) return { how: "auto", button: ignore, why: "an app crashed" };
+  // A notice of macOS itself with one harmless way out (rules/boxes.js): closed at once.
+  const safe = p.kind === "system" && p.signer === "apple" ? safeButton(p) : null;
+  if (safe) return { how: "auto", ...safe };
   if (p.kind !== "app" || !p.signer) return { how: "leave", why: p.signer ? (p.kind === "system" ? "a box of macOS" : "another app's window") : "nobody signed this program" };
   const no = p.buttons.filter((b) => NOT_NOW.test(b));
   if (no.length === 1 && OFFER.test(`${p.title} ${p.text}`)) return { how: "auto", button: no[0], why: "an offer" };
@@ -55,6 +54,6 @@ export async function settlePopups(x, app, { run = (fn) => fn(), log = logPopup 
     did.push({ id: p.id, text: `“${(p.text || p.title).slice(0, 80)}”: pressed “${d.button}”, ${how}` });
     open = await x.popups(app);
   }
-  for (const p of open) if (!did.some((o) => o.id === p.id)) log(p, { ...decide(p), result: "left" });
+  for (const p of open) if (p.kind !== "banner" && !did.some((o) => o.id === p.id)) log(p, { ...decide(p), result: "left" });
   return { open, did: did.map((o) => o.text) };
 }

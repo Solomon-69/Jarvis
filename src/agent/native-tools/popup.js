@@ -3,6 +3,7 @@
 // windows are never touched. src/agent/popups.js is the rulebook.
 import { logPopup } from "../popup-log.js";
 import { decide, pressed } from "../popups.js";
+import { HOW, givesAccess } from "../../rules/boxes.js";
 
 const YES = /^(?:allow|always allow|allow once|ok|open|open anyway|continue|yes|accept|agree|autoriser|ouvrir|oui|continuer|permitir|abrir|sí|continuar)/i;
 const NO = /^(?:don.?t allow|cancel|deny|not now|no|done|ne pas autoriser|refuser|annuler|non|no permitir|cancelar)/i;
@@ -23,7 +24,7 @@ export const popupNote = (popups, did = []) => {
   const out = did.length ? [`Pop-ups closed by themselves: ${did.join("; ")}.`] : [];
   // A password window does not stop work in other apps, and a planner can do nothing about it: not worth a line each time.
   const open = (popups ?? []).filter((p) => !p.password && (p.kind === "system" || decide(p).how === "hand"));
-  if (open.length) out.push(`A pop-up is open in front: ${open.map((p) => (decide(p).how === "hand" ? `${said(p)} (only the user may answer this one)` : said(p))).join("; ")}. (system_popup answers it.)`);
+  if (open.length) out.push(`A pop-up is open in front: ${open.map((p) => (decide(p).how === "hand" ? `${said(p)} (only the user may answer this one)` : said(p))).join("; ")}. ${open.some((p) => decide(p).how !== "hand" && !givesAccess(`${p.title} ${p.text}`)) ? HOW : "(system_popup answers it.)"}`);
   return out.length ? `\n${out.join("\n")}` : "";
 };
 
@@ -37,7 +38,7 @@ const pick = (buttons, want) => {
 export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x, app = args.app ? String(args.app) : undefined;
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot read pop-ups" };
-  const open = await x.popups(app);
+  const open = await x.popups(app, { banners: true });
   if (!open.length) return { text: "ok: no pop-up is open" };
   if (args.action !== "press") return { text: `ok: ${open.map(said).join("; ")}` };
   const p = open.find((q) => !q.password && decide(q).how !== "hand" && pick(q.buttons, args.button));
@@ -50,6 +51,6 @@ export async function runPopup(args = {}, { rt, agent } = {}) {
   agent?.status?.("acting");
   const press = () => x.popupPress(p.app, p, label);
   const how = pressed(await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Jarvis system_popup ${label}` }) : press()));
-  logPopup(p, { ...decide(p), button: label, result: how });
+  if (p.kind !== "banner") logPopup(p, { ...decide(p), button: label, result: how });
   return { text: how === "closed" ? `ok: pressed “${label}”; the pop-up is closed` : `error: “${label}”: ${how}` };
 }
