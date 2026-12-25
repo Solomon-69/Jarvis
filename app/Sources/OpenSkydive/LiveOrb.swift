@@ -1,0 +1,140 @@
+// The mark in the corner, alive: its colours always flow, slowly at rest and quicker while it listens or works; its size never changes.
+// The arrow floats at rest, sways while it listens, and while a task runs glides to a place, presses, and glides on.
+import AppKit
+import SwiftUI
+
+enum OrbMood { case rest, listening, working }
+
+struct LiveOrb: NSViewRepresentable {
+    var mood: OrbMood, still: Bool
+
+    func makeNSView(context: Context) -> OrbView { OrbView(frame: NSRect(x: 0, y: 0, width: 56, height: 56)) }
+    func updateNSView(_ v: OrbView, context: Context) { v.set(mood, still: still) }
+}
+
+final class OrbView: NSView {
+    private let glass = CAMetalLayer(), arrow = CAShapeLayer(), ring = CAShapeLayer(), clip = CAShapeLayer()
+    private var link: CADisplayLink?, last: CFTimeInterval = 0
+    private var mood = OrbMood.rest, still = false
+    private var phase: Double = 3, speed = 0.55
+    private var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, vx = 0.0, vy = 0.0, clock = 0.0, step = 0.0, place = 0, press = 0.0
+    /// Where the arrow goes while it works, in the drawing's units (the orb is 584 across).
+    private static let places: [(Double, Double)] = [(-34, -20), (30, -30), (36, 22), (-22, 32), (4, -6)]
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        if let s = OrbShader.shared { glass.device = s.device }
+        glass.pixelFormat = .bgra8Unorm
+        glass.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        glass.isOpaque = false
+        glass.framebufferOnly = true
+        ring.fillColor = nil
+        ring.strokeColor = .white
+        arrow.fillColor = .white
+        arrow.shadowColor = BrandMark.rgb(0x03143c)
+        arrow.shadowOpacity = 0.42
+        [glass, ring, arrow].forEach { layer?.addSublayer($0) }
+        ring.mask = clip
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// Clicks belong to the button round it.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let scale = window?.backingScaleFactor ?? 2
+        glass.frame = bounds
+        glass.contentsScale = scale
+        glass.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        ring.frame = bounds
+        clip.frame = bounds
+        clip.path = CGPath(ellipseIn: bounds.insetBy(dx: bounds.width * 0.045, dy: bounds.height * 0.045), transform: nil)
+        let k = unit
+        arrow.path = BrandMark.orbArrow.copy(using: [CGAffineTransform(scaleX: k, y: k)])
+        arrow.shadowRadius = 22 * k
+        arrow.shadowOffset = CGSize(width: 0, height: 8 * k)
+        arrow.contentsScale = scale
+        CATransaction.commit()
+        draw()
+    }
+
+    private var unit: CGFloat { bounds.width / 630 }
+
+    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
+
+    func set(_ mood: OrbMood, still: Bool) {
+        guard mood != self.mood || still != self.still || link == nil else { return }
+        (self.mood, self.still) = (mood, still)
+        run()
+    }
+
+    /// Moving costs little and even less at rest; hidden or with less motion asked for, it stands still.
+    private func run() {
+        guard window != nil, !still else { link?.invalidate(); link = nil; return draw() }
+        if link == nil {
+            let l = displayLink(target: self, selector: #selector(tick(_:)))
+            l.add(to: .main, forMode: .common)
+            link = l
+            last = 0
+        }
+        link?.preferredFrameRateRange = mood == .rest ? CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+        guard window?.occlusionState.contains(.visible) == true else { return }
+        let dt = last == 0 ? 0.016 : min(0.05, l.timestamp - last)
+        last = l.timestamp
+        advance(dt)
+        draw()
+    }
+
+    func advance(_ dt: Double) {
+        speed += ((mood == .rest ? 0.55 : mood == .listening ? 1.7 : 3.4) - speed) * (1 - exp(-dt * 5))
+        phase += dt * speed
+        clock += dt
+        var tx = 9 * sin(clock * 0.7), ty = 7 * sin(clock * 0.53 + 1), tr = 0.03 * sin(clock * 0.6), ts = 1.0
+        press = 0
+        switch mood {
+        case .rest: step = 0.2
+        case .listening:
+            tx = 16 * sin(clock * 1.5); ty = 5 * sin(clock * 3); tr = 0.13 * sin(clock * 1.5 + 0.4); step = 0.2
+        case .working:
+            step += dt
+            if step > 1.25 { step = 0; place = (place + 1) % Self.places.count }
+            (tx, ty) = Self.places[place]
+            tr = (tx - x) * 0.004
+            let c = step - 0.72
+            if c > 0, c < 0.26 { ts = 1 - 0.17 * sin(.pi * c / 0.26) }
+            if c > 0.1, c < 0.53 { press = (c - 0.1) / 0.43 }
+        }
+        let stiff = mood == .working ? 70.0 : 26, damp = mood == .working ? 14.5 : 9
+        vx += ((tx - x) * stiff - vx * damp) * dt; vy += ((ty - y) * stiff - vy * damp) * dt
+        x += vx * dt; y += vy * dt
+        turn += (tr - turn) * min(1, dt * 9)
+        size += (ts - size) * min(1, dt * 30)
+    }
+
+    private func draw() {
+        guard bounds.width > 0, glass.drawableSize.width > 0 else { return }
+        OrbShader.shared?.draw(OrbLook(phase: Float(phase)), on: glass)
+        let k = Double(unit), mid = CGPoint(x: bounds.midX + x * k, y: bounds.midY + y * k)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        arrow.position = mid
+        arrow.transform = CATransform3DScale(CATransform3DMakeRotation(turn, 0, 0, 1), size, size, 1)
+        ring.opacity = press > 0 ? Float(0.75 * (1 - press)) : 0
+        if press > 0 {
+            let r = bounds.width * (0.06 + 0.31 * press), c = CGPoint(x: mid.x - 60 * k, y: mid.y - 60 * k)
+            ring.path = CGPath(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), transform: nil)
+            ring.lineWidth = bounds.width * 0.022 * (1 - press) + 0.4
+        }
+        CATransaction.commit()
+    }
+}

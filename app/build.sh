@@ -79,7 +79,7 @@ node "$APP_DIR/l10n.js" "$LOC_KEYS" || print -u2 "note: the l10n check found a b
 BRAND="$APP_DIR/build/brand"
 rm -rf "$BRAND"
 "$OUT/Contents/MacOS/$NAME" --render-brand "$BRAND"
-# The Finder and Dock icon is the mark on Apple's own tile (app/Brand/AppIcon.png, 1024 px).
+# The Finder and Dock icon is the orb's flowing colours and the arrow on Apple's own tile (app/Brand/AppIcon.png, 1024 px).
 for px in 16 32 128 256 512; do
   sips -z $px $px "$APP_DIR/Brand/AppIcon.png" --out "$BRAND/AppIcon.iconset/icon_${px}x${px}.png" >/dev/null
   sips -z $((px * 2)) $((px * 2)) "$APP_DIR/Brand/AppIcon.png" --out "$BRAND/AppIcon.iconset/icon_${px}x${px}@2x.png" >/dev/null

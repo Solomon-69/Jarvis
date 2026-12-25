@@ -34,20 +34,28 @@ extension BrandMark {
 
     // MARK: The mark by itself
 
-    /// Which part of the mark a picture for the corner holds.
-    enum Part { case all, ring, pointer }
+    /// The arrow on the orb, round (0,0) in its drawing's units (y down): two long sides, a soft inner corner, everything rounded.
+    static let orbArrow: CGPath = {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: -78, y: -78))
+        p.addLine(to: CGPoint(x: 88, y: -22))
+        p.addArc(tangent1End: CGPoint(x: 4, y: 4), tangent2End: CGPoint(x: -22, y: 88), radius: 70)
+        p.addLine(to: CGPoint(x: -22, y: 88))
+        p.closeSubpath()
+        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    }()
 
-    /// The mark with nothing round it, `d` points across. `.pointer` is the black hole with the pointer on it, `.ring` the ring over it.
-    static func companionImage(diameter d: CGFloat, part: Part = .all) -> NSImage {
-        image(size: CGSize(width: d, height: d)) { ctx, r in
-            enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: d / (2 * R + 40))
-            if part == .ring { drawRing(ctx) }
-            guard part != .ring else { return }
-            // The hole is black, as on the icon: nothing of the screen shows through the mark. It reaches a little under the ring.
-            ctx.setFillColor(rgb(0x111213))
-            ctx.fillEllipse(in: CGRect(x: -innerR - 6, y: -innerR - 6, width: 2 * innerR + 12, height: 2 * innerR + 12))
-            if part == .all { drawRing(ctx) }
-            drawPointer(ctx)
+    /// The mark with nothing round it, `d` points across, standing still.
+    static func companionImage(diameter d: CGFloat) -> NSImage {
+        let orb = OrbShader.shared?.still(OrbLook(), px: Int(d * 2))
+        return image(size: CGSize(width: d, height: d)) { ctx, r in
+            if let orb { ctx.draw(orb, in: r) } else { ctx.setFillColor(rgb(BrandPalette.sky)); ctx.fillEllipse(in: r.insetBy(dx: d * 0.04, dy: d * 0.04)) }
+            ctx.translateBy(x: r.midX, y: r.midY)
+            ctx.scaleBy(x: d / 630, y: -d / 630)
+            ctx.setShadow(offset: CGSize(width: 0, height: -d * 0.012), blur: d * 0.07, color: rgb(0x03143c, 0.42))
+            ctx.addPath(orbArrow)
+            ctx.setFillColor(.white)
+            ctx.fillPath()
         }
     }
 

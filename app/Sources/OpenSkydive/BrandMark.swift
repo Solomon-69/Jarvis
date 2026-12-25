@@ -48,9 +48,16 @@ enum BrandMark {
             ctx.setStrokeColor(rgb(light ? 0xd5dae0 : 0x7a7a7a, 0.8))
             ctx.setLineWidth(14 * u)
             ctx.strokePath()
+            // The app's own surfaces show the same flow of sky as the icon in the Dock.
+            if let sky = OrbShader.shared?.still(OrbLook(phase: 27, tile: 1), px: Int(size)) { ctx.draw(sky, in: tileRect) }
             layer(ctx) {
-                enterMark(ctx, center: CGPoint(x: r.midX, y: r.midY), scale: u * 0.86 * markScale)
-                drawMark(ctx, light: light)
+                let k = 0.52 * tileRect.width / orbArrow.boundingBoxOfPath.width
+                ctx.translateBy(x: r.midX + 8 * k, y: r.midY - 8 * k)
+                ctx.scaleBy(x: k, y: -k)
+                ctx.setShadow(offset: CGSize(width: 0, height: -10 * u), blur: 26 * u, color: rgb(0x03143c, 0.3))
+                ctx.addPath(orbArrow)
+                ctx.setFillColor(.white)
+                ctx.fillPath()
             }
             ctx.restoreGState()
             ctx.addPath(tile)

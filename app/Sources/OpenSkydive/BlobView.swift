@@ -96,7 +96,7 @@ struct BlobView: View {
 
     private func mark(_ size: CGFloat, _ busy: Bool) -> some View {
         Button(action: talk) {
-            LiveMark(active: busy, still: reduceMotion).frame(width: 56, height: 56).scaleEffect(size)
+            LiveOrb(mood: model.phase == .running ? .working : busy ? .listening : .rest, still: reduceMotion).frame(width: 56, height: 56).scaleEffect(size)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }
@@ -122,33 +122,6 @@ struct BlobView: View {
 
     private static func measure(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight) -> CGFloat {
         ceil((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight)]).width) + 13
-    }
-}
-
-/// The mark, always at full strength. While a task runs or it listens, the ring's colours travel round it; its size and
-/// the pointer never change.
-private struct LiveMark: View {
-    var active: Bool, still: Bool
-    private static let ring = BrandMark.companionImage(diameter: 168, part: .ring)
-    private static let pointer = BrandMark.companionImage(diameter: 168, part: .pointer)
-    /// From the lit side to the deep side and back, so the turn has no seam.
-    private static let colours = AngularGradient(colors: [BrandPalette.white, BrandPalette.pale, BrandPalette.sky, BrandPalette.azure, BrandPalette.deep,
-                                                          BrandPalette.azure, BrandPalette.sky, BrandPalette.pale, BrandPalette.white]
-        .map { Color(cgColor: BrandMark.rgb($0)) }, center: .center)
-    /// Seconds for one turn.
-    private static let turn = 1.6
-
-    var body: some View {
-        ZStack {
-            Image(nsImage: Self.pointer).resizable().interpolation(.high)
-            Image(nsImage: Self.ring).resizable().interpolation(.high)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || still)) { ctx in
-                let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.turn) / Self.turn
-                Self.colours.scaleEffect(1.5).rotationEffect(.degrees(still ? -80 : t * 360 - 80))
-            }
-            .mask { Image(nsImage: Self.ring).resizable().interpolation(.high) }
-            .opacity(active ? 1 : 0)
-        }
     }
 }
 
