@@ -2,9 +2,9 @@
 import { randomUUID } from "node:crypto";
 import { exec, jxa } from "./sh.js";
 
-export const CALENDAR_HELP = "Apple Calendar: list events, or add one (repeating too), in one call.";
+export const CALENDAR_HELP = "Apple Calendar: list events, add one (repeating too), change the time of one or delete by exact title (from: the first day to look at), in one call.";
 export const CALENDAR_PROPERTIES = {
-  action: { type: "string", enum: ["list", "add"] },
+  action: { type: "string", enum: ["list", "add", "change", "delete"] },
   from: { type: "string", description: "list: first day, YYYY-MM-DD" },
   to: { type: "string", description: "list: last day" },
   title: { type: "string" },
@@ -32,8 +32,9 @@ export async function runCalendar(args = {}, { run = exec } = {}) {
   try {
     if (args.action === "list") return await list(args, run);
     if (args.action === "add") return await add(args, run);
+    if (args.action === "change" || args.action === "delete") return await alter(args, run);
   } catch (e) { return { text: `error: ${e.message}` }; }
-  return { text: "error: action must be list or add" };
+  return { text: "error: action must be list, add, change or delete" };
 }
 
 async function list({ from, to }, run) {
@@ -48,6 +49,25 @@ async function list({ from, to }, run) {
     JSON.stringify(out)`, 40000, run)).sort((x, y) => x.start - y.start);
   if (!out.length) return { text: `ok: nothing in Calendar from ${show(a, true)} to ${show(b, true)}` };
   return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar})`).join("\n")}` };
+}
+
+/** Changes the one event with this exact title, or deletes every one, from the day `from` (today when left out) for a year. */
+async function alter({ action, title, from, start, repeat }, run) {
+  if (!String(title ?? "").trim()) return { text: "error: title is required" };
+  const now = new Date(), a = from ? when(from).at : new Date(now.getFullYear(), now.getMonth(), now.getDate()), to = start ? when(start) : null;
+  if (action === "change" && !to && !EVERY[repeat]) return { text: "error: change needs start or repeat" };
+  if (to && !to.timed) return { text: "error: start needs a time" };
+  const n = Number(await jxa(`const a = new Date(${+a}), b = new Date(${+a + 366 * 86_400_000}), C = Application("Calendar"); let n = 0;
+    for (const c of C.calendars().filter((x) => x.writable())) {
+      const hits = c.events.whose({ _and: [{ summary: ${JSON.stringify(String(title))} }, { startDate: { _greaterThan: new Date(+a - 1000) } }, { startDate: { _lessThan: b } }] })();
+      for (const e of hits.reverse()) {
+        n++;
+        ${action === "delete" ? "C.delete(e);" : `if (n > 1) break;${to ? ` const long = e.endDate() - e.startDate(), at = new Date(${+to.at}); if (at > e.startDate()) { e.endDate = new Date(+at + long); e.startDate = at; } else { e.startDate = at; e.endDate = new Date(+at + long); }` : ""}${repeat ? ` e.recurrence = "FREQ=${EVERY[repeat]}";` : ""}`}
+      }
+    } String(n)`, 40000, run));
+  if (!n) return { text: `error: no event called “${title}” from ${show(a, true)} on` };
+  if (action === "delete") return { text: `ok: deleted ${n === 1 ? `the event “${title}”` : `${n} events called “${title}”`}` };
+  return { text: `ok: “${title}” ${to ? `is on ${show(to.at)} now` : `repeats every ${repeat} now`}` };
 }
 
 const stamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;

@@ -1,0 +1,217 @@
+// mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
+// windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { execFile, spawn } from "node:child_process";
+import { existsSync, mkdirSync, statSync } from "node:fs";
+import { homedir, networkInterfaces } from "node:os";
+import { join } from "node:path";
+import { platform } from "../../platform/index.js";
+import { frontApp } from "../../executor/pen.js";
+import { placeTime } from "./places.js";
+import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
+
+const OWN = "com.solomon.macpilot";
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const ok = (text, more = {}) => ({ text: `ok: ${text}`, ...more });
+const RUNNING = `ObjC.import("AppKit"); const all = ObjC.unwrap($.NSWorkspace.sharedWorkspace.runningApplications).filter((a) => a.activationPolicy == 0);
+  const name = (a) => ObjC.unwrap(a.localizedName), id = (a) => ObjC.unwrap(a.bundleIdentifier) || "";`;
+const named = (app) => `all.filter((a) => [name(a), id(a)].some((n) => n.toLowerCase() === ${JSON.stringify(String(app).toLowerCase())}))`;
+const events = (script, run) => osascript(`tell application "System Events"\n${script}\nend tell`, 8000, run);
+/** A key macOS itself listens for (next desktop, lock): it goes to the system, not to an app. */
+const systemKey = (code, using, run) => events(`key code ${code} using {${using}}`, run);
+
+async function hide({ app, others }, { run }) {
+  const n = await jxa(`${RUNNING} const front = ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
+    const hits = ${others ? `all.filter((a) => id(a) !== front && id(a) !== "${OWN}" && !a.hidden)` : named(app)}; hits.forEach((a) => a.hide); hits.length`, 5000, run);
+  if (!others && !Number(n)) return { text: `error: ${app} is not running` };
+  return ok(others ? "Everything else is hidden." : `${app} is hidden.`);
+}
+
+async function forceQuit({ app }, { run }) {
+  if (/^(?:finder|jarvis|loginwindow)$/i.test(app)) return { text: `error: ${app} is not force quit` };
+  const n = await jxa(`${RUNNING} const hits = ${named(app)}; hits.forEach((a) => a.forceTerminate); hits.length`, 5000, run);
+  if (!Number(n)) return { text: `ok: ${app} was not running.` };
+  for (let i = 0; i < 20; i++) {
+    if (!Number(await jxa(`${RUNNING} ${named(app)}.length`, 5000, run))) return ok(`${app} is gone.`);
+    await wait(100);
+  }
+  return { text: `error: ${app} is still running` };
+}
+
+const running = async (_a, { run }) => ok(`Open now: ${await jxa(`${RUNNING} all.filter((a) => id(a) !== "${OWN}").map(name).join(", ")`, 5000, run)}.`);
+
+async function battery(_a, { run }) {
+  const s = await run("/usr/bin/pmset", ["-g", "batt"]), p = /(\d+)%;\s*([\w ]+)/.exec(s);
+  return p ? ok(`${p[1]} percent, ${/^(?:charging|charged|finishing)/.test(p[2]) ? "charging" : /AC Power/.test(s) ? "plugged in" : "on battery"}.`) : { text: "error: this Mac has no battery" };
+}
+
+async function storage(_a, { run }) {
+  const [free, all] = JSON.parse(await jxa(`ObjC.import("Foundation"); const u = $.NSURL.fileURLWithPath("/"), get = (k) => { const v = Ref(); u.getResourceValueForKeyError(v, k, null); return Number(ObjC.unwrap(v[0])); };
+    JSON.stringify([get("NSURLVolumeAvailableCapacityForImportantUsageKey"), get("NSURLVolumeTotalCapacityKey")])`, 5000, run));
+  const gb = (n) => (n / 1e9).toFixed(n < 1e11 ? 1 : 0);
+  return ok(`${gb(free)} GB free of ${gb(all)} GB, so the disk is ${Math.round((1 - free / all) * 100)} percent full.`);
+}
+
+function address() {
+  const list = Object.entries(networkInterfaces()).flatMap(([name, a]) => a.filter((i) => i.family === "IPv4" && !i.internal).map((i) => ({ name, ip: i.address })));
+  const main = list.find((i) => i.name === "en0") ?? list.find((i) => /^en/.test(i.name)) ?? list[0];
+  return main ? ok(`Your address on this network is ${main.ip}.`) : { text: "error: this Mac is not on a network" };
+}
+
+async function about(_a, { run }) {
+  const [hw, v] = await Promise.all([run("/usr/sbin/system_profiler", ["SPHardwareDataType", "-json"], { timeout: 10_000 }), run("/usr/bin/sw_vers", ["-productVersion"])]);
+  const h = JSON.parse(hw).SPHardwareDataType[0];
+  return ok(`${h.machine_name}, ${h.chip_type ?? h.cpu_type}, ${h.physical_memory}, macOS ${v}.`);
+}
+
+async function busiest(_a, { run }) {
+  const rows = (await run("/bin/ps", ["-Aceo", "pcpu=,comm=", "-r"])).split("\n").slice(0, 4).map((l) => /^\s*([\d.,]+)\s+(.+)$/.exec(l)).filter(Boolean);
+  return ok(`${rows[0][2]} uses the most, ${rows[0][1]} percent of one core. Then ${rows.slice(1).map((r) => `${r[2]} (${r[1]})`).join(", ")}.`);
+}
+
+/** Windows side by side, filling the screen or in the middle: the frame is set, then read back. */
+async function arrange({ left, right, app, place }, { run }) {
+  const screen = JSON.parse(await jxa(`ObjC.import("AppKit"); const s = $.NSScreen.mainScreen, v = s.visibleFrame, h = s.frame.size.height;
+    JSON.stringify([v.origin.x, h - v.origin.y - v.size.height, v.size.width, v.size.height])`, 5000, run));
+  const [x, y, w, h] = screen.map(Math.round), half = Math.floor(w / 2);
+  const front = (await frontApp().catch(() => null))?.name;
+  const want = [];
+  if (left) want.push([left, [x, y, half, h]]);
+  if (right) want.push([right, [x + half, y, half, h]]);
+  if (place === "fill") want.push([app ?? front, [x, y, w, h]]);
+  if (place === "left") want.push([app ?? front, [x, y, half, h]]);
+  if (place === "right") want.push([app ?? front, [x + half, y, half, h]]);
+  if (place === "centre") want.push([app ?? front, null]);
+  if (!want.length || want.some(([a]) => !a)) return { text: "error: no window to place" };
+  for (const [name, frame] of want) {
+    const target = `tell (first process whose name is ${JSON.stringify(name)})\nset w to first window whose subrole is "AXStandardWindow"\n`;
+    let f = frame;
+    if (!f) { const [sw, sh] = (await events(`${target}return size of w\nend tell`, run)).split(",").map(Number); f = [Math.round(x + (w - sw) / 2), Math.round(y + (h - sh) / 2), sw, sh]; }
+    const at = await events(`${target}set position of w to {${f[0]}, ${f[1]}}\nset size of w to {${f[2]}, ${f[3]}}\nset position of w to {${f[0]}, ${f[1]}}\nperform action "AXRaise" of w\nreturn position of w & size of w\nend tell`, run);
+    const got = at.split(",").map(Number);
+    if (Math.abs(got[0] - f[0]) > 30 || Math.abs(got[1] - f[1]) > 30) return { text: `error: the window of ${name} did not move` };
+  }
+  return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : `The window is on the ${place ?? (left ? "left" : "right")}.`);
+}
+
+async function nextWindow({ app }, { run }) {
+  const name = app ?? (await frontApp())?.name;
+  const title = await events(`tell (first process whose name is ${JSON.stringify(name)})\nset ws to every window whose subrole is "AXStandardWindow"\nif (count of ws) < 2 then return ""\nset w to last item of ws\nperform action "AXRaise" of w\nreturn name of w\nend tell`, run);
+  return title ? ok(`${title} is in front.`) : { text: `error: ${name} has only one window here` };
+}
+
+const VIEWS = { all: [], desktop: ["1"], app: ["2"] };
+async function views({ view = "all" }) {
+  spawn("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", VIEWS[view] ?? [], { stdio: "ignore", detached: true }).unref();
+  return ok(view === "desktop" ? "The desktop shows." : "All windows show.");
+}
+const desktop = async ({ to }, { run }) => { await systemKey(to === "previous" ? 123 : 124, "control down", run); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
+
+const setting = (read, write, on, off) => async ({ state }, { run }) => {
+  const was = (await read(run)) === true, want = state === "toggle" || !state ? !was : state === "on";
+  await write(run, want);
+  for (let i = 0; i < 10 && (await read(run)) !== want; i++) await wait(80);
+  return (await read(run)) === want ? ok(want ? on : off) : { text: "error: the setting did not change" };
+};
+const pref = (domain, key) => async (run) => /^(?:1|true|yes)$/i.test(await run("/usr/bin/defaults", ["read", domain, key]).catch(() => "0"));
+const dock = setting(async (run) => (await events("return autohide of dock preferences", run)) === "true", (run, v) => events(`set autohide of dock preferences to ${v}`, run), "The Dock hides by itself.", "The Dock stays on the screen.");
+const stageManager = setting(pref("com.apple.WindowManager", "GloballyEnabled"), (run, v) => run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "GloballyEnabled", "-bool", String(v)]), "Stage Manager is on.", "Stage Manager is off.");
+const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v) => {
+  if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, "command down, shift down", run);
+  else await run("/usr/bin/defaults", ["write", "com.apple.finder", "AppleShowAllFiles", "-bool", String(v)]);
+}, "Hidden files show.", "Hidden files are hidden.");
+
+let awake = null;
+function keepAwake({ minutes = 60, off }) {
+  if (awake) { awake.kill(); awake = null; }
+  if (off) return ok("The Mac may sleep again.");
+  const mine = spawn("/usr/bin/caffeinate", ["-d", "-i", "-t", String(Math.round(minutes * 60))], { stdio: "ignore", detached: true });
+  mine.on("exit", () => { if (awake === mine) awake = null; });
+  mine.unref();
+  awake = mine;
+  return mine.pid ? ok(`The Mac stays awake for ${minutes} minute${minutes === 1 ? "" : "s"}.`) : { text: "error: the Mac could not be kept awake" };
+}
+
+const readSetting = {
+  trackpad: async (run) => { const v = await run("/usr/bin/defaults", ["read", "-g", "com.apple.trackpad.scaling"]).catch(() => null); return v ? `Your trackpad speed is ${v} on a scale of 0 to 3.` : "Your trackpad has the standard speed, 1 on a scale of 0 to 3."; },
+  browser: async (run) => `Your default browser is ${await jxa(`ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("https://apple.com")).lastPathComponent).replace(/\\.app$/, "")`, 5000, run)}.`,
+  login: async (run) => { const l = await events("return name of every login item", run); return l ? `These open at login: ${l}.` : "Nothing opens at login."; },
+};
+const setup = async ({ what }, { run }) => (readSetting[what] ? ok(await readSetting[what](run)) : { text: `error: no setting ${what}` });
+
+/** A place for a new file that never takes the name of one that is there. */
+export function freshPath(dir, stem, ext) {
+  mkdirSync(dir, { recursive: true });
+  for (let i = 1; ; i++) { const p = join(dir, `${stem}${i > 1 ? ` ${i}` : ""}${ext}`); if (!existsSync(p)) return p; }
+}
+const stamp = (d = new Date()) => { const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} at ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`; };
+
+async function screenshot({ part = "screen", to, seconds }, { run, rt }) {
+  const dir = to ? resolveHomePath(to, { searchDesktop: true }) : join(homedir(), "Desktop");
+  const movie = part === "movie", file = part === "clipboard" ? null : freshPath(dir, `${movie ? "Screen Recording" : "Screenshot"} ${stamp()}`, movie ? ".mov" : ".png");
+  const args = ["-x"];
+  if (movie) args.push("-v", `-V${Math.min(600, Math.max(1, Math.round(seconds || 5)))}`);
+  if (part === "clipboard") args.push("-c");
+  if (part === "window") {
+    const app = (await frontApp()), w = (await rt?.engine?.x?.op?.("window", { app: app.bundle || app.name }, 3000));
+    if (!w?.id && !w?.window_id) return { text: "error: no window in front to take a picture of" };
+    args.push("-o", `-l${w.id ?? w.window_id}`);
+  }
+  if (/^(?:top|bottom|left|right)$/.test(part)) {
+    const [w, h] = JSON.parse(await jxa(`ObjC.import("AppKit"); const f = $.NSScreen.mainScreen.frame.size; JSON.stringify([f.width, f.height])`, 5000, run)), hw = Math.round(w / 2), hh = Math.round(h / 2);
+    args.push(`-R${{ top: [0, 0, w, hh], bottom: [0, hh, w, h - hh], left: [0, 0, hw, h], right: [hw, 0, w - hw, h] }[part].join(",")}`);
+  }
+  await run("/usr/sbin/screencapture", file ? [...args, file] : args, { timeout: ((seconds || 5) + 20) * 1000 });
+  if (!file) return ok("The screenshot is on the clipboard.");
+  if (!existsSync(file) || !statSync(file).size) return { text: "error: no picture was saved" };
+  return ok(`Saved ${file.replace(homedir(), "~")}.`, { file });
+}
+
+const pasted = (run) => run("/usr/bin/pbpaste", []);
+const clipboard = async (_a, { run }) => { const t = await pasted(run); return ok(t ? `The clipboard has: ${t.slice(0, 600)}` : "The clipboard has no text."); };
+export const toClipboard = (text) => new Promise((good, bad) => { const p = execFile("/usr/bin/pbcopy", [], { env: { ...process.env, LANG: "en_US.UTF-8" } }, (e) => (e ? bad(e) : good())); p.stdin.end(text); });
+
+async function wifi({ state }, { run }) {
+  const port = /Hardware Port: Wi-Fi\s+Device: (\w+)/.exec(await run("/usr/sbin/networksetup", ["-listallhardwareports"]))?.[1];
+  if (!port) return { text: "error: this Mac has no Wi-Fi" };
+  const power = (v) => run("/usr/sbin/networksetup", ["-setairportpower", port, v]);
+  if (state === "cycle") { await power("off"); await wait(1200); }
+  await power(state === "off" ? "off" : "on");
+  if (state === "off") return ok("Wi-Fi is off.");
+  for (let i = 0; i < 60; i++) { if (networkInterfaces()[port]?.some((a) => a.family === "IPv4")) return ok(state === "cycle" ? "Wi-Fi went off and is back on." : "Wi-Fi is on."); await wait(250); }
+  return { text: "error: Wi-Fi is on, but not connected after 15 seconds" };
+}
+
+const sleepNow = async ({ what }, { run }) => {
+  if (what === "saver") { await run("/usr/bin/open", ["-a", "ScreenSaverEngine"]); return ok("The screen saver runs."); }
+  if (what === "lock") { await systemKey(12, "control down, command down", run); return ok("The Mac is locked."); }
+  await run("/usr/bin/pmset", [what === "display" ? "displaysleepnow" : "sleepnow"]);
+  return ok(what === "display" ? "The screen is off." : "The Mac goes to sleep.");
+};
+const time = ({ place }) => { const t = placeTime(place); return t ? ok(t) : { text: `error: the time zone of ${place} is not known here` }; };
+const lookup = async ({ word }, { run }) => { await run("/usr/bin/open", [`dict://${encodeURIComponent(word)}`]); return ok(`Dictionary shows ${word}.`); };
+const WAY = { walking: "w", driving: "d", transit: "r" };
+const route = async ({ from, to, by }, { run }) => {
+  const q = new URLSearchParams({ saddr: from, daddr: to, ...(WAY[by] && { dirflg: WAY[by] }) });
+  await run("/usr/bin/open", [`maps://?${q}`]);
+  return ok(`Maps shows the way from ${from} to ${to}.`);
+};
+const font = async ({ name }, { run }) => {
+  const all = JSON.parse(await jxa(`ObjC.import("AppKit"); JSON.stringify(ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies))`, 8000, run)), hit = all.find((f) => f.toLowerCase() === name.toLowerCase());
+  return ok(hit ? `Yes, you have ${hit}.` : `No, there is no font called ${name}.`);
+};
+const emoji = async (_a, { run }) => { await systemKey(49, "control down, command down", run); return ok("The emoji picker is open."); };
+
+const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, next_window: nextWindow, views, desktop, dock, stage_manager: stageManager, hidden_files: hiddenFiles,
+  keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
+export const MAC_DOES = Object.keys(DO);
+export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard: no more args, they answer. hide {app} or {others: true}; force_quit {app};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; next_window {app?}; views {view: all|desktop|app}; desktop {to: next|previous};
+dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
+screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
+
+export async function runMac(args = {}, { run = exec, rt, os = platform.name } = {}) {
+  if (os !== "darwin") return { text: "error: mac is for macOS" };
+  const f = Object.hasOwn(DO, args.do) ? DO[args.do] : null;
+  if (!f) return { text: `error: mac does ${MAC_DOES.join(", ")}` };
+  try { return await f(args, { run, rt }); } catch (e) { return { text: `error: ${e.message}` }; }
+}

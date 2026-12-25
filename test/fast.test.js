@@ -164,15 +164,15 @@ test("what sends or deletes is not pressed twice in one task", async () => {
 });
 
 test("the short tools are short, and the rare ones explain themselves", () => {
-  assert.ok(JSON.stringify(fastTools()).length < 15500);
+  assert.ok(JSON.stringify(fastTools()).length < 16200);
   assert.match(ownHelp("options"), /args: \{/);
   assert.match(ownHelp("x"), /no topic/);
 });
 
-test("Claude is Sonnet 5.6 on low unless something else was picked, and is called that", () => {
+test("Claude is Sonnet 5.6 on medium unless something else was picked, and is called that", () => {
   assert.equal(claudeModelId(""), "claude-sonnet-5-6");
   assert.equal(claudeModelId("opus"), "opus");
-  assert.equal(DEFAULT_CLAUDE_EFFORT, "low");
+  assert.equal(DEFAULT_CLAUDE_EFFORT, "medium");
   assert.equal(claudeName("claude-sonnet-5-6"), "Claude Sonnet 5.6");
   assert.equal(claudeName("claude-haiku-5-5-20261001"), "Claude Haiku 5.5");
   assert.equal(claudeName("opus"), "Claude Opus");

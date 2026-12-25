@@ -25,7 +25,7 @@ const cleanup = () => {
 
 const child = spawn(process.execPath, ["--test", ...extra, ...files], {
   stdio: "inherit",
-  env: { ...process.env, OPENSKYDIVE_INSTANT: "0", TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp },
+  env: { ...process.env, OPENSKYDIVE_INSTANT: "0", OPENSKYDIVE_ROUTINES: "0", TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp },
 });
 
 const onSignal = (sig) => {

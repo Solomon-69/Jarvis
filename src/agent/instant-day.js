@@ -1,0 +1,59 @@
+// Calendar, reminders, notes and a few lookups said in one plain sentence: "add Test tomorrow at 3", "move it to 4", "make it daily",
+// "remind me to test at 6", "mark it done", "define serendipity". An hour without am or pm is the likely one: 1 to 7 is the afternoon.
+import { subject } from "./subject.js";
+
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const bare = (s) => String(s).trim().replace(/^["“”']+|["“”']+$/g, "");
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const HOUR = "(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
+
+/** "3", "3:30", "3 pm" -> "15:00", or null. */
+export function clock(h, m, half) {
+  let hour = Number(h);
+  if (!(hour >= 0 && hour < 24) || Number(m ?? 0) > 59 || (half && (hour < 1 || hour > 12))) return null;
+  if (half) hour = hour % 12 + (/pm/i.test(half) ? 12 : 0); else if (hour >= 1 && hour <= 7) hour += 12;
+  return `${pad(hour)}:${pad(Number(m ?? 0))}`;
+}
+/** "today", "tomorrow", "friday" -> YYYY-MM-DD, or null. */
+export function dayOf(word, now = new Date()) {
+  const w = String(word ?? "today").toLowerCase().replace(/^on\s+/, ""), d = new Date(now), at = DAYS.indexOf(w);
+  if (w === "tomorrow") d.setDate(d.getDate() + 1); else if (at >= 0) d.setDate(d.getDate() + ((at - d.getDay() + 7) % 7 || 7)); else if (w !== "today") return null;
+  return iso(d);
+}
+const DAY = `(today|tomorrow|(?:on )?(?:${DAYS.join("|")}))`;
+const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?) ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
+const REMIND = new RegExp(`^(?:remind me to|add a reminder to|set a reminder to) (.+?)(?: ${DAY})? at ${HOUR}(?: ${DAY})?$`, "i");
+const MOVE = new RegExp(`^(?:move|change) (?:it|that|the event|that event) to ${HOUR}$`, "i");
+
+/** The calls for one sentence about the day, or null. */
+export function dayPlan(t, now = new Date()) {
+  const call = (name, args) => [{ name, args }];
+  let m;
+  if ((m = EVENT.exec(t))) {
+    const day = dayOf(m[2], now), at = clock(m[3], m[4], m[5]);
+    return day && at ? call("calendar", { action: "add", title: bare(m[1]), start: `${day} ${at}` }) : null;
+  }
+  const event = subject("event");
+  if (event && (m = MOVE.exec(t))) { const at = clock(m[1], m[2], m[3]); return at ? call("calendar", { action: "change", title: event.title, from: event.day, start: `${event.day} ${at}` }) : null; }
+  if (event && (m = /^make (?:it|that) (daily|weekly|monthly|yearly)$/i.exec(t))) return call("calendar", { action: "change", title: event.title, from: event.day, repeat: { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[m[1].toLowerCase()] });
+  if ((m = /^delete (?:the |my )?(.+?) events?$/i.exec(t)) && !/^(?:all|every|these|those|this|that|next|last|calendar)\b/i.test(m[1])) return call("calendar", { action: "delete", title: bare(m[1]), from: iso(now) });
+  if ((m = /^what(?:'s| is) on (?:my calendar )?(today|tomorrow)$/i.exec(t))) return call("calendar", { action: "list", from: dayOf(m[1], now) });
+  if ((m = REMIND.exec(t))) {
+    const at = clock(m[3], m[4], m[5]);
+    if (!at) return null;
+    let day = m[2] ?? m[6] ? dayOf(m[2] ?? m[6], now) : iso(now);
+    if (!(m[2] ?? m[6]) && at <= `${pad(now.getHours())}:${pad(now.getMinutes())}`) day = dayOf("tomorrow", now); // past already today
+    return call("reminders", { action: "add", title: bare(m[1]), due_date: day, due_time: at });
+  }
+  const reminder = subject("reminder");
+  if (reminder && /^(?:mark|tick) (?:it|that)(?: as)? (?:done|off|complete)$/i.test(t)) return call("reminders", { action: "complete", title: reminder });
+  if ((m = /^(?:make|create) a (?:reminders? )?list called (.+)$/i.exec(t))) return call("reminders", { action: "make_list", list: bare(m[1]) });
+  const note = subject("note");
+  if (note && (m = /^add (.+) to (?:it|the note|that note)$/i.exec(t))) return call("notes", { add_to: note, text: bare(m[1]) });
+  if ((m = /^(?:define|look up the word|what does) ([\p{L}'-]+)(?: mean)?$/iu.exec(t))) return call("mac", { do: "lookup", word: m[1] });
+  if ((m = /^(?:get |show |give me )?(walking |driving |transit )?directions from (.+) to (.+)$/i.exec(t))) return call("mac", { do: "route", from: bare(m[2]), to: bare(m[3]), by: (m[1] ?? "").trim().toLowerCase() });
+  if ((m = /^run my (.+?) shortcut$/i.exec(t))) return call("shortcuts", { action: "run", name: bare(m[1]) });
+  if ((m = /^do i have (?:the font )?([\p{L} ]+?)(?: font)?(?: installed)?$/iu.exec(t)) && /^[A-Z]/.test(m[1])) return call("mac", { do: "font", name: bare(m[1]) });
+  return null;
+}

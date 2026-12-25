@@ -18,7 +18,6 @@ import { HAND_KEY } from "../fast/server.js";
 import { FAST_PROMPT } from "../fast/words.js";
 import { View } from "../fast/view.js";
 
-export const SAVE_FROM = 0.9; // this much of the plan used: the cheapest model takes over
 export const RENEW_TOKENS = 30000; // a longer history only makes each step slower: start afresh between tasks
 
 export function claudeBin(env = process.env, exists = existsSync) {
@@ -49,9 +48,7 @@ export class HiddenClaude extends HiddenAgent {
 
   picked(s) { return s.claudeHidden === true; }
   key(s) { return `${s.claudeModel ?? ""}|${s.claudeEffort ?? ""}`; }
-  /** The last tenth of the plan lasts much longer on Haiku (20 hard jobs: 18 times cheaper, 16 right, not 20). Never over a model the person picked. */
-  get saving() { return Math.max(this.plan?.hours ?? 0, this.plan?.week ?? 0) >= SAVE_FROM && !(this.plan?.resetsAt < Date.now()); }
-  model(s) { return !s.claudeModel && this.saving ? "haiku" : claudeModelId(s.claudeModel); }
+  model(s) { return claudeModelId(s.claudeModel); }
   shown(model) { return claudeName(model); }
   bin() { return claudeBin(this.env); }
 

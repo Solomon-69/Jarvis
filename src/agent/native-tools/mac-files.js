@@ -1,0 +1,200 @@
+// mac_files: single file jobs by plain words, without Finder: make, copy, duplicate, rename, bin and put back, unzip, tag, size, sort, join
+// PDFs, read the text of a picture, cut out its subject. "it" is the file last worked on (subject.js), else the one selected in Finder.
+// Home folder only. Nothing here replaces a file, and nothing is deleted: the bin is macOS's own, and "undo" takes the file out again.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, extname, join } from "node:path";
+import { platform } from "../../platform/index.js";
+import { setSubject, subject } from "../subject.js";
+import { freshPath, toClipboard } from "./mac.js";
+import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
+
+const short = (p) => p.replace(homedir(), "~");
+const ok = (text, more = {}) => ({ text: `ok: ${text}`, ...more });
+const IT = /^(?:it|this|that|this file|that file|the file|this picture|this image|this photo|this png|the picture|the image)$/i;
+const COPY = /^(?:the|that|this) (?:copy|duplicate)$/i;
+const fail = (m) => { throw new Error(m); };
+
+const selected = async (run) => (await osascript(`tell application id "com.apple.finder" to if (count of (selection as list)) is 1 then return POSIX path of (selection as alias)`, 5000, run).catch(() => "")).trim().replace(/\/$/, "");
+/** The one file or folder the words mean. */
+async function find(words, run) {
+  const w = String(words ?? "it").trim();
+  if (COPY.test(w)) return subject("copy") ?? fail("no copy was made yet");
+  if (IT.test(w)) { const f = subject("file"); return (f && existsSync(f) ? f : null) ?? (await selected(run) || fail("which file is not clear: name it")); }
+  if (/^(?:the|that|this) folder$/i.test(w)) { const f = subject("folder"); return f && existsSync(f) ? f : fail("which folder is not clear: name it"); }
+  const direct = resolveHomePath(w, { searchDesktop: true });
+  if (existsSync(direct)) return direct;
+  const base = subject("folder"), near = [base, join(homedir(), "Documents"), join(homedir(), "Desktop"), join(homedir(), "Downloads")].filter((d) => d && existsSync(d));
+  for (const d of near) { const hit = readdirSync(d).filter((n) => n.toLowerCase() === w.toLowerCase() || basename(n, extname(n)).toLowerCase() === w.toLowerCase()); if (hit.length === 1) return join(d, hit[0]); }
+  const q = w.replace(/["\\*]/g, "");
+  const found = (await run("/usr/bin/mdfind", ["-onlyin", homedir(), `kMDItemFSName == "${q}*"cd`], { timeout: 8000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/"));
+  if (found.length === 1) return found[0];
+  return fail(found.length ? `${found.length} files are called ${w}: say which folder` : `no file called ${w}`);
+}
+const PLACES = { desktop: "Desktop", documents: "Documents", downloads: "Downloads" };
+function folder(words) {
+  const w = String(words).replace(/^(?:the|my)\s+/i, "").replace(/\s+folder$/i, "").trim(), known = PLACES[w.toLowerCase()];
+  if (known) return join(homedir(), known);
+  const last = subject("folder");
+  if (last && basename(last).toLowerCase() === w.toLowerCase()) return last;
+  const d = resolveHomePath(w, { searchDesktop: true });
+  return existsSync(d) && statSync(d).isDirectory() ? d : fail(`no folder called ${w}`);
+}
+const free = (dir, name) => { const p = join(dir, name); return existsSync(p) ? freshPath(dir, `${basename(name, extname(name))} copy`, extname(name)) : p; };
+const named = (n) => (/[/\\]|^\./.test(n) ? fail("that is not a name a file can have") : n);
+
+const makeFolder = ({ name, in: at }) => {
+  const dir = join(at ? folder(at) : join(homedir(), "Documents"), named(name)), there = existsSync(dir);
+  mkdirSync(dir, { recursive: true });
+  setSubject({ folder: dir });
+  return ok(`The folder ${short(dir)} ${there ? "was already there" : "is made"}.`);
+};
+const makeFile = ({ name, in: at, text = "" }) => {
+  const dir = at ? (/^(?:it|there|that folder)$/i.test(at) ? subject("folder") ?? fail("which folder is not clear") : folder(at)) : subject("folder") ?? join(homedir(), "Documents");
+  const file = join(dir, extname(name) ? named(name) : `${named(name)}.txt`);
+  if (existsSync(file)) fail(`${short(file)} is already there`);
+  writeFileSync(file, text ? `${text}\n` : "", { flag: "wx" });
+  setSubject({ file, folder: dir });
+  return ok(`Made ${short(file)}.`);
+};
+const rename = async ({ path, name }, { run }) => {
+  const from = await find(path, run), to = join(dirname(from), extname(name) || statSync(from).isDirectory() ? named(name) : `${named(name)}${extname(from)}`);
+  if (existsSync(to)) fail(`${basename(to)} is already there`);
+  renameSync(from, to);
+  setSubject(statSync(to).isDirectory() ? { folder: to } : { file: to });
+  return ok(`It is called ${basename(to)} now.`);
+};
+const copy = async ({ path, to }, { run }) => {
+  const from = await find(path, run), dir = to ? folder(to) : dirname(from);
+  const out = to ? free(dir, basename(from)) : freshPath(dir, `${basename(from, extname(from))} copy`, extname(from));
+  cpSync(from, out, { recursive: true, errorOnExist: true, force: false });
+  setSubject({ file: from, copy: out, home: dirname(from) });
+  return ok(`Made ${short(out)}.`);
+};
+const move = async ({ path, to }, { run }) => {
+  const from = await find(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));
+  renameSync(from, out);
+  setSubject({ ...(COPY.test(path) ? { copy: out } : { file: out }), home: dirname(from) });
+  return ok(`Moved to ${short(out)}.`);
+};
+const FINDER = 'tell application id "com.apple.finder"';
+const bin = async ({ path }, { run }) => {
+  const from = await find(path, run);
+  const name = (await osascript(`${FINDER} to return name of (delete (POSIX file ${JSON.stringify(from)} as alias))`, 10_000, run)).trim();
+  if (existsSync(from)) fail("it is still there");
+  setSubject({ binned: { from, name } });
+  return ok(`${basename(from)} is in the bin.`);
+};
+const putBack = async (_a, { run }) => {
+  const b = subject("binned") ?? fail("nothing was put in the bin just now");
+  if (existsSync(b.from)) fail(`${basename(b.from)} is there again already`);
+  await osascript(`${FINDER}\nset x to move (item ${JSON.stringify(b.name)} of trash) to (POSIX file ${JSON.stringify(dirname(b.from))} as alias)\nset name of x to ${JSON.stringify(basename(b.from))}\nend tell`, 10_000, run);
+  if (!existsSync(b.from)) fail("it did not come back");
+  setSubject({ binned: null });
+  return ok(`${basename(b.from)} is back.`);
+};
+const zip = async ({ path }, { run }) => {
+  const from = await find(path, run), out = freshPath(dirname(from), basename(from, statSync(from).isDirectory() ? "" : extname(from)), ".zip");
+  await run("/usr/bin/bsdtar", ["--no-mac-metadata", "--exclude", ".DS_Store", "-a", "-cf", out, "-C", dirname(from), `./${basename(from)}`], { timeout: 120_000 });
+  setSubject({ zip: out });
+  return ok(`Made ${short(out)}.`);
+};
+const unzip = async ({ path }, { run }) => {
+  const from = IT.test(path) ? subject("zip") ?? await find(path, run) : await find(path, run);
+  const stem = basename(from, extname(from)), dir = freshPath(dirname(from), stem, "");
+  await run("/usr/bin/ditto", ["-x", "-k", from, dir], { timeout: 120_000 });
+  const inside = readdirSync(dir).filter((n) => n !== "__MACOSX"); // one folder in the zip with the zip's own name: not twice inside each other
+  if (inside.length === 1 && inside[0] === stem && statSync(join(dir, stem)).isDirectory()) { const deep = join(dir, stem); for (const n of readdirSync(deep)) renameSync(join(deep, n), join(dir, `${n}`)); rmdirSync(deep); }
+  return ok(`Unzipped to ${short(dir)}.`);
+};
+const TAGS = { red: 6, orange: 7, yellow: 5, green: 2, blue: 4, purple: 3, grey: 1, gray: 1 };
+const tag = async ({ path, colour }, { run }) => {
+  const f = await find(path, run), c = String(colour).toLowerCase();
+  if (!TAGS[c]) fail(`${colour} is not a tag colour`);
+  const label = c.replace("gray", "grey").replace(/^./, (x) => x.toUpperCase());
+  const set = (await jxa(`ObjC.import("Foundation"); const u = $.NSURL.fileURLWithPath(${JSON.stringify(f)}); u.setResourceValueForKeyError($([${JSON.stringify(label === "Grey" ? "Gray" : label)}]), $.NSURLTagNamesKey, null);
+    const v = Ref(); $.NSURL.fileURLWithPath(${JSON.stringify(f)}).getResourceValueForKeyError(v, $.NSURLTagNamesKey, null); ObjC.deepUnwrap(v[0]).join(",")`, 5000, run)).toLowerCase();
+  return set.includes(c.replace("grey", "gray")) ? ok(`${basename(f)} has the ${label.toLowerCase()} tag.`) : fail("the tag was not set");
+};
+const total = (p) => { const s = statSync(p); return s.isDirectory() ? readdirSync(p).reduce((n, x) => n + total(join(p, x)), 0) : s.size; };
+const size = async ({ path }, { run }) => {
+  const f = await find(path, run), n = total(f);
+  return ok(`${basename(f)} is ${n < 1000 ? `${n} bytes` : n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e9).toFixed(2)} GB`}${statSync(f).isDirectory() ? `, with ${readdirSync(f).filter((x) => !x.startsWith(".")).length} items` : ""}.`);
+};
+const open = async ({ path, app, latest }, { run }) => {
+  const dir = join(homedir(), "Downloads");
+  const f = latest ? readdirSync(dir).filter((n) => !n.startsWith(".") && !/\.(?:crdownload|download|part)$/.test(n)).map((n) => join(dir, n)).sort((a, b) => statSync(b).birthtimeMs - statSync(a).birthtimeMs)[0] ?? fail("Downloads is empty") : await find(path, run);
+  if (latest && /\.(?:app|pkg|dmg|command|sh|mpkg|workflow|scpt)$/i.test(f)) return ok(`Your last download is ${basename(f)}. It is an installer or a program, so it was not started.`);
+  await run("/usr/bin/open", [...(app ? ["-a", app] : []), f]);
+  setSubject({ file: f });
+  return ok(`${basename(f)} is open${app ? ` in ${app}` : ""}.`);
+};
+const preview = async ({ path }, { run }) => { const f = await find(path, run); await osascript(`tell application id "com.apple.finder"\nactivate\nreveal (POSIX file ${JSON.stringify(f)} as alias)\nend tell\ntell application "System Events" to keystroke "y" using command down`, 8000, run); return ok(`A preview of ${basename(f)} shows.`); };
+const copyPath = async ({ path }, { run }) => { const f = await find(path, run); await toClipboard(f); return (await run("/usr/bin/pbpaste", [])) === f ? ok(`The path is on the clipboard: ${f}`) : fail("the clipboard did not take it"); };
+
+const picture = async ({ path, format, width }, { run }) => {
+  const f = await find(path, run), ext = format ? `.${format.toLowerCase().replace("jpeg", "jpg")}` : extname(f), out = freshPath(dirname(f), `${basename(f, extname(f))}${width ? ` ${width}` : ""}`, ext);
+  await run("/usr/bin/sips", [...(width ? ["--resampleWidth", String(width)] : []), "-s", "format", { ".jpg": "jpeg", ".tif": "tiff" }[ext] ?? ext.slice(1), f, "--out", out]);
+  if (!existsSync(out)) fail("the picture could not be made");
+  if (width && !(await run("/usr/bin/sips", ["-g", "pixelWidth", out])).includes(String(width))) fail("the new picture has another width");
+  setSubject({ picture: out });
+  return ok(`Made ${short(out)}.`);
+};
+const joinPdfs = async ({ paths = [] }, { run }) => {
+  const dir = subject("folder") ?? join(homedir(), "Documents");
+  const files = paths.length ? await Promise.all(paths.map((p) => find(p, run))) : readdirSync(dir).filter((n) => /\.pdf$/i.test(n) && !/^Joined/i.test(n)).map((n) => join(dir, n));
+  if (files.length < 2 || (!paths.length && files.length > 2)) fail(`which PDFs to join is not clear: ${files.length} are in ${short(dir)}`);
+  const out = freshPath(dirname(files[0]), "Joined", ".pdf");
+  const [want, got] = JSON.parse(await jxa(`ObjC.import("PDFKit"); const doc = $.PDFDocument.alloc.init, url = (p) => $.NSURL.fileURLWithPath(p); let n = 0;
+    for (const p of ${JSON.stringify(files)}) { const d = $.PDFDocument.alloc.initWithURL(url(p)); for (let i = 0; i < Number(d.pageCount); i++) doc.insertPageAtIndex(d.pageAtIndex(i), n++); }
+    doc.writeToURL(url(${JSON.stringify(out)})); JSON.stringify([n, Number($.PDFDocument.alloc.initWithURL(url(${JSON.stringify(out)})).pageCount)])`, 30_000, run));
+  return want && want === got ? ok(`Made ${short(out)} with all ${got} pages.`) : fail("the joined PDF lacks pages");
+};
+const VISION = (f) => `ObjC.import("Vision"); ObjC.import("AppKit"); const h = $.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(${JSON.stringify(f)}), $.NSDictionary.dictionary);`;
+const textOf = async ({ path }, { run }) => {
+  const f = await find(path, run);
+  const text = await jxa(`${VISION(f)} const r = $.VNRecognizeTextRequest.alloc.init; r.recognitionLevel = 0; r.recognitionLanguages = $(["en-US", "fr-FR", "es-ES"]); h.performRequestsError($([r]), null);
+    ObjC.unwrap(r.results).map((o) => ObjC.unwrap(o.topCandidates(1).objectAtIndex(0).string)).join("\\n")`, 30_000, run);
+  if (!text) return { text: `error: there is no text in ${basename(f)}` };
+  await toClipboard(text);
+  return ok(`The text is on the clipboard: ${text.slice(0, 400)}`);
+};
+const cutOut = async ({ path }, { run }) => {
+  const f = await find(path, run), out = freshPath(dirname(f), `${basename(f, extname(f))} cut out`, ".png");
+  const n = await jxa(`${VISION(f)} ObjC.import("CoreImage"); const r = $.VNGenerateForegroundInstanceMaskRequest.alloc.init; h.performRequestsError($([r]), null);
+    const o = r.results.count > 0 ? r.results.objectAtIndex(0) : null; let n = 0;
+    if (o) { n = Number(o.allInstances.count); const b = o.generateMaskedImageOfInstancesFromRequestHandlerCroppedToInstancesExtentError(o.allInstances, h, false, null);
+      const rep = $.NSBitmapImageRep.alloc.initWithCIImage($.CIImage.imageWithCVPixelBuffer(b)); rep.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $.NSDictionary.dictionary).writeToFileAtomically(${JSON.stringify(out)}, true); } String(n)`, 40_000, run);
+  return Number(n) && existsSync(out) ? ok(`Made ${short(out)}.`) : { text: `error: no clear subject was found in ${basename(f)}` };
+};
+const KIND = [["Pictures", /\.(?:png|jpe?g|heic|gif|tiff?|webp|svg)$/i], ["PDFs", /\.pdf$/i], ["Videos", /\.(?:mov|mp4|m4v)$/i], ["Sound", /\.(?:mp3|m4a|wav|aiff?)$/i], ["Archives", /\.(?:zip|dmg|tar|gz)$/i], ["Tables", /\.(?:csv|xlsx?|numbers)$/i], ["Documents", /\.(?:txt|md|rtf|docx?|pages|key|pptx?)$/i]];
+const sortFolder = ({ path }) => {
+  const dir = path ? folder(path) : subject("folder") ?? fail("which folder is not clear"), done = {};
+  for (const n of readdirSync(dir)) {
+    if (n.startsWith(".") || statSync(join(dir, n)).isDirectory()) continue;
+    const kind = KIND.find(([, re]) => re.test(n))?.[0] ?? "Other";
+    mkdirSync(join(dir, kind), { recursive: true });
+    renameSync(join(dir, n), free(join(dir, kind), n));
+    done[kind] = (done[kind] ?? 0) + 1;
+  }
+  return Object.keys(done).length ? ok(`Sorted into ${Object.entries(done).map(([k, n]) => `${k} (${n})`).join(", ")}.`) : ok("There were no loose files to sort.");
+};
+const search = async ({ query, inside }, { run }) => {
+  const q = String(query).replace(/["\\*]/g, "").trim(), here = subject("folder");
+  const near = here && inside ? readdirSync(here).filter((n) => /\.(?:txt|md|csv)$/i.test(n) && readFileSync(join(here, n), "utf8").toLowerCase().includes(q.toLowerCase())).map((n) => join(here, n)) : [];
+  const hits = near.length ? near : (await run("/usr/bin/mdfind", ["-onlyin", homedir(), inside ? `kMDItemTextContent == "${q}"cd` : `kMDItemFSName == "*${q}*"cd`], { timeout: 8000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/"));
+  if (!hits.length) return { text: `error: nothing found for ${q}` };
+  setSubject({ file: hits[0] });
+  return ok(hits.length === 1 ? `Found ${short(hits[0])}.` : `Found ${hits.length}. First: ${hits.slice(0, 5).map(short).join(", ")}.`);
+};
+
+const DO = { make_folder: makeFolder, make_file: makeFile, rename, copy, move, bin, put_back: putBack, zip, unzip, tag, size, open, preview, copy_path: copyPath, picture, join_pdfs: joinPdfs, text_of: textOf, cut_out: cutOut, sort: sortFolder, search };
+export const FILE_DOES = Object.keys(DO);
+export const MAC_FILES_HELP = `args: {do, path, ...}; path is a full path, a name, or "it" (the last file). make_folder {name, in?}; make_file {name, in?, text?}; rename {path, name}; copy {path, to?: folder}; move {path, to: folder};
+bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder}; search {query, inside?}.`;
+export async function runMacFiles(args = {}, { run = exec, os = platform.name } = {}) {
+  if (os !== "darwin") return { text: "error: mac_files is for macOS" };
+  const f = Object.hasOwn(DO, args.do) ? DO[args.do] : null;
+  if (!f) return { text: `error: mac_files does ${FILE_DOES.join(", ")}` };
+  try { return await f(args, { run }); } catch (e) { return { text: `error: ${e.message}` }; }
+}

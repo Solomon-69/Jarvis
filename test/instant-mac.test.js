@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { instantPlan } from "../src/agent/instant.js";
+import { clock, dayOf, dayPlan } from "../src/agent/instant-day.js";
+import { convert, placeTime } from "../src/agent/native-tools/places.js";
+import { forgetSubject, setSubject } from "../src/agent/subject.js";
+
+const APPS = ["Calculator", "Notes", "Safari", "Calendar"];
+const find = (n) => APPS.find((a) => a.toLowerCase() === String(n).trim().toLowerCase()) ?? null;
+const calls = (t) => instantPlan(t, { find, os: "darwin" })?.rounds.flat().map((c) => [c.name, c.args]);
+
+test("what the Mac does by itself needs no model", () => {
+  forgetSubject();
+  assert.deepEqual(calls("How much battery?"), [["mac", { do: "battery" }]]);
+  assert.deepEqual(calls("Hide everything else"), [["mac", { do: "hide", others: true }]]);
+  assert.deepEqual(calls("Put Safari on the left, Notes on the right").at(-1), ["mac", { do: "arrange", left: "Safari", right: "Notes" }]);
+  assert.deepEqual(calls("Screenshot the top half"), [["mac", { do: "screenshot", part: "top" }]]);
+  assert.deepEqual(calls("Make a text file called hello in it"), [["mac_files", { do: "make_file", name: "hello", in: "it" }]]);
+  assert.deepEqual(calls("Make this picture 800 wide"), [["mac_files", { do: "picture", path: "this picture", width: 800 }]]);
+  assert.deepEqual(calls("Find the trackpad setting"), [["mac_settings", { page: "trackpad" }]]);
+});
+
+test("the second half of a sentence knows what the first was about", () => {
+  assert.deepEqual(calls("Open Notes, then close it"), [["open_app", { app: "Notes" }], ["quit_app", { app: "Notes" }]]);
+  assert.deepEqual(calls("Switch to dark, then light").map((c) => c[1].mode), ["dark", "light"]);
+  assert.deepEqual(calls("Turn Stage Manager on, then off").map((c) => c[1].state), ["on", "off"]);
+  assert.deepEqual(calls("Close this tab, then bring it back").map((c) => c[1].action), ["close_tab", "reopen_tab"]);
+  assert.deepEqual(calls("Bin that copy, then undo").map((c) => c[1].do), ["bin", "put_back"]);
+});
+
+test("a sentence that wants more than one of these goes to the brain", () => {
+  forgetSubject();
+  for (const t of ["delete my notes", "move it to 4", "mark it done", "delete all events", "find the note about milk", "type a line with accents", "hide my bank details", "copy that to an email", "rename the screenshots by date"]) assert.equal(calls(t), undefined, t);
+});
+
+test("days and hours the way people say them", () => {
+  const now = new Date(2026, 11, 25, 20, 0); // a Friday evening
+  assert.equal(clock("3"), "15:00"); assert.equal(clock("9"), "09:00"); assert.equal(clock("12", "30", "am"), "00:30"); assert.equal(clock("25"), null);
+  assert.equal(dayOf("tomorrow", now), "2026-12-26"); assert.equal(dayOf("friday", now), "2027-01-01");
+  assert.deepEqual(dayPlan("Add Test tomorrow at 3", now)[0].args, { action: "add", title: "Test", start: "2026-12-26 15:00" });
+  assert.deepEqual(dayPlan("Remind me to test at 6", now)[0].args, { action: "add", title: "test", due_date: "2026-12-26", due_time: "18:00" });
+  setSubject({ event: { title: "Test", day: "2026-12-26" } });
+  assert.deepEqual(dayPlan("Move it to 4", now)[0].args, { action: "change", title: "Test", from: "2026-12-26", start: "2026-12-26 16:00" });
+  forgetSubject();
+});
+
+test("units and cities", () => {
+  assert.equal(convert("10 miles in km"), "10 miles is 16.09 km.");
+  assert.equal(convert("20 celsius in fahrenheit"), "20 celsius is 68 fahrenheit.");
+  assert.equal(convert("10 miles in kg"), null);
+  assert.match(placeTime("Tokyo", new Date("2026-12-25T19:00:00Z")), /^It is 04:00 on Saturday in Tokyo/);
+  assert.equal(placeTime("Nowhere"), null);
+});

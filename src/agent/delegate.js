@@ -20,6 +20,7 @@ import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { answerBox } from "./box-words.js";
+import { keep, note as noteStep, replay } from "./routines.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js"; import { placeBar } from "./barplace.js";
@@ -73,6 +74,8 @@ export class DelegateRun {
       if (this.result) return;
       const fresh = this.joinThread();
       if (await answerBox(this).catch(() => false) || this.result) return; // a box and the button they mean: no agent is asked
+      const saved = replay(this); // done once by the agent: the same steps again
+      if (saved && (await saved.catch((e) => { this.rt.log?.(`routine: ${e.message}`); return false; }) || this.result)) return;
       // Wait for a bridge only when one dropped lately (a restart); with none, say so at once.
       if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
       if (this.result) return;
@@ -168,6 +171,7 @@ export class DelegateRun {
     this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null, ...(this.stats.tool_calls && { stages: this.stages.summary() }) });
     this.status(state, message);
     this.settle(this.result);
+    if (ok) setImmediate(() => { try { keep(this, answer); } catch (e) { this.rt.log?.(`routine: ${e.message}`); } }); // after the call that ended it is noted
     if (this.did.length) setTimeout(() => afterRun(this, ok).catch((e) => this.rt.log?.(`map: ${e.message}`)), 1500).unref();
     return this.result;
   }
@@ -184,7 +188,9 @@ export class DelegateRun {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];
     }
+    const before = this.latest.get(args.app) ?? (this.latest.size === 1 ? [...this.latest.values()][0] : null);
     const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
+    noteStep(this, name, args, result, before);
     if (result.said) return result;
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);

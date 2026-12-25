@@ -12,7 +12,7 @@ export const REMINDERS_HELP = "Add, list or complete reminders in Apple Reminder
   "Pass due_date (YYYY-MM-DD, \"today\", or \"tomorrow\") and due_time (\"09:00\", \"9 AM\", \"14:30\") when a date or time is requested.";
 
 export const REMINDERS_PROPERTIES = {
-  action: { type: "string", enum: ["add", "list", "complete"], description: "Operation to perform in Reminders" },
+  action: { type: "string", enum: ["add", "list", "complete", "make_list"], description: "Operation to perform in Reminders" },
   title: { type: "string", description: "Reminder title (required for add and complete)" },
   due_date: { type: "string", description: "Optional due date: YYYY-MM-DD, today, or tomorrow" },
   due_time: { type: "string", description: "Optional due time: HH:MM (24h) or 9 AM / 3:30 PM" },
@@ -103,7 +103,16 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     end tell`, 30000, run);
     return { text: out === "done" ? `ok: completed reminder "${args.title}"` : `error: no incomplete reminder named "${args.title}"` };
   }
-  if (action !== "add") return { text: "error: action must be add, list, or complete" };
+  if (action === "make_list") {
+    if (!args.list) return { text: "error: list is required for make_list" };
+    const made = await osascript(`tell application id ${asq(APP)}
+      if exists list ${asq(args.list)} then return "there"
+      make new list with properties {name:${asq(args.list)}}
+      return "made"
+    end tell`, 30000, run);
+    return { text: `ok: the list "${args.list}" ${made === "made" ? "is made" : "was already there"}` };
+  }
+  if (action !== "add") return { text: "error: action must be add, list, complete or make_list" };
   if (!args.title) return { text: "error: title is required for add" };
 
   let dt;

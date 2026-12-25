@@ -13,6 +13,7 @@ const KEYS = {
   top: ["cmd+Up", "At the top."], bottom: ["cmd+Down", "At the bottom."], zoom_in: ["cmd+=", "Bigger."], zoom_out: ["cmd+-", "Smaller."], actual_size: ["cmd+0", "Normal size."],
   new_window: ["cmd+n", "Opened a new window."], close_window: ["cmd+shift+w", "Closed the window.", true], minimise: ["cmd+m", "Minimised."], hide: ["cmd+h", "Hidden."],
   undo: ["cmd+z", "Undone."], redo: ["cmd+shift+z", "Done again."], copy: ["cmd+c", "Copied."], select_all: ["cmd+a", "All selected."], save: ["cmd+s", "Saved."],
+  app_settings: ["cmd+,", "The settings of the app are open."], history: ["cmd+y", "Your history shows.", true], private_window: ["cmd+shift+n", "A private window is open.", true],
 };
 export const wantsInFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && /\b(?:scroll|tabs?|full ?screen|pause|zoom|undo|reload|refresh|minimi[sz]e)\b/i.test(m.content));
 export const IN_FRONT_HELP = "Do one small thing in the app the user sees, in one call, without observing it first: scroll, tabs, back, reload, full screen, play or pause, zoom, undo.";
@@ -49,6 +50,24 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       if (action === "full_screen") { await x.key(app, "ctrl+cmd+f"); return { app, text: "ok: Full screen." }; }
       return { text: `error: nothing in front has a ${action} button` };
     }
+    if (action === "tab") {
+      const want = String(args.name ?? "").toLowerCase(), hits = controls(await x.ax(app)).filter((c) => /tab|radio/.test(c.role) && c.names.some((n) => n.toLowerCase().includes(want)));
+      if (!want || !hits.length) return { text: `error: no tab called ${args.name}` };
+      await x.click(app, hits[0].index);
+      return { app, text: `ok: The ${args.name} tab is in front.` };
+    }
+    if (action === "find" || action === "type") {
+      const said = String(args.text ?? "");
+      if (!said) return { text: "error: no words were given" };
+      if (action === "find") { await x.key(app, "cmd+f"); await new Promise((k) => setTimeout(k, 150)); }
+      await x.type(app, said);
+      return { app, text: action === "find" ? `ok: Looking for “${said}”.` : "ok: Typed." };
+    }
+    if (action === "bookmark") {
+      if (!BROWSER.test(app)) return { text: "error: that works in a browser only" };
+      await x.key(app, "cmd+d"); await new Promise((k) => setTimeout(k, 350)); await x.key(app, "Return");
+      return { app, text: "ok: The page is bookmarked." };
+    }
     const k = KEYS[action];
     if (!k) return { text: `error: unknown action ${action}` };
     if (k[2] && !BROWSER.test(app)) {
@@ -74,6 +93,7 @@ const SAID = [
   [/^(?:make|put|play|go|open)?(?: (?:it|this|that|the video|the window))?(?: in| into| to)?(?: a)? ?full ?screen(?: mode)?$/, () => ({ action: "full_screen" })],
   [/^(?:exit|leave|get out of|close|stop|end) (?:the )?full ?screen(?: mode)?$/, () => ({ action: "leave_full_screen" })],
   [/^(pause|play|resume|unpause)(?: (?:it|this|that|the video|the music|the song))?$/, (m) => ({ action: m[1] === "pause" ? "pause" : "play" })],
+  [/^(?:actual|normal) size$|^reset (?:the )?zoom$/, () => ({ action: "actual_size" })],
   [/^zoom (in|out)$/, (m) => ({ action: `zoom_${m[1]}` })],
   [/^(?:close|shut) (?:this|the|that) window$/, () => ({ action: "close_window" })],
   [/^minimi[sz]e(?: (?:this|the|that) window| it| this)?$/, () => ({ action: "minimise" })],

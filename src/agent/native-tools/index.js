@@ -12,6 +12,9 @@ import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSet
 import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
 import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
 import { runPressNamed } from "./press-named.js";
+import { setSubject } from "../subject.js";
+import { runMac } from "./mac.js";
+import { runMacFiles } from "./mac-files.js";
 import { NOTES_HELP, NOTES_PROPERTIES, runNotes, wantsNotes } from "./notes.js";
 import { NOTES_FIND_HELP, NOTES_FIND_PROPERTIES, runNotesFind } from "./notes-find.js";
 import { MATH_HELP, MATH_PROPERTIES, runMath } from "./math-tool.js";
@@ -53,7 +56,7 @@ const SPECS = [
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "press_named", os: "darwin", run: runPressNamed }];
+const INSTANT_ONLY = [{ name: "press_named", os: "darwin", run: runPressNamed }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 
@@ -69,11 +72,21 @@ export const isNativeTool = (name) => BY_NAME.has(name);
 // default, which osascript sends to its resident worker), so it is set only when the run carries one (tests).
 export const nativeContext = (agent, signal) => ({ rt: agent.rt, agent, signal, ...(agent.nativeExec && { run: agent.nativeExec }) });
 
+/** What "it" means in the next sentence (agent/subject.js). */
+function noteSubject(name, args) {
+  if (name === "new_note") setSubject({ note: String(args.text).trim().split("\n")[0] });
+  else if (name === "notes" && args.add_to) setSubject({ note: String(args.add_to) });
+  else if (name === "reminders" && args.action === "add") setSubject({ reminder: String(args.title) });
+  else if (name === "calendar" && args.action === "add" && /^\d{4}-\d\d-\d\d/.test(args.start ?? "")) setSubject({ event: { title: String(args.title), day: args.start.slice(0, 10) } });
+}
+
 export async function runNativeTool(name, args, ctx = {}) {
   const spec = BY_NAME.get(name);
   if (!spec) return { text: `error: unknown native tool ${name}` };
   if (spec.os !== "both" && spec.os !== (ctx.os ?? platform.name)) {
     return { text: `error: ${name} is not available on this OS` };
   }
-  return spec.run(args, ctx);
+  const out = await spec.run(args, ctx);
+  if (/^ok/.test(out?.text ?? "")) noteSubject(name, args);
+  return out;
 }

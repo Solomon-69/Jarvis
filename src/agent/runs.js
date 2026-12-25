@@ -24,6 +24,7 @@ import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { apart, going } from "./next.js";
 import { besideRun, pointed, readsAsRequest, startInstant } from "./instant.js";
+import { startSuite } from "../suite/runner.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
@@ -45,6 +46,9 @@ const KEEP_RUNS = 50;
 const MODES = ["continue", "new", "same"];
 
 const WAKE_AFTER_MS = 10 * 60_000;
+
+/** The last request once more, in full: it runs as if it had been said again. */
+const AGAIN = /^(?:please )?(?:do|run|repeat) (?:that|it|this)(?: once)?(?: again| more)?[.!]?$|^(?:once more|same again|again)[.!]?$/i;
 
 export class RunManager {
   // `brains` (tests): { planner(provider) -> brain, memory() -> brain } in place of real ones.
@@ -158,12 +162,19 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after } = {}) {
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false } = {}) {
     hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
+    if (!suite && !provider) { // a whole test list (src/suite/); anything else said meanwhile ends one in progress
+      const tests = startSuite(this, instruction);
+      if (tests) return tests;
+      this.suite?.stop("Something else was asked.");
+    }
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     context = this.early.into(instruction, context);
+    if (!provider && AGAIN.test(instruction.trim()) && this.lastWords) instruction = this.lastWords; // "do that again"
+    else if (!provider) this.lastWords = instruction;
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
@@ -234,15 +245,15 @@ export class RunManager {
 
   // A run decided by the attached MCP agent, on a thread picked like start() does. The built-in
   // planner's provider sizes the thread's memory and observes it after the run (afterRun).
-  delegate(instruction, { context, thread = "continue", settings = agentSettings(this.rt) } = {}) {
+  delegate(instruction, { id = randomUUID(), context, thread = "continue", settings = agentSettings(this.rt), after } = {}) {
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
     let p = this.rt.cfg.provider;
     try { p = this.provider(undefined, settings); } catch { /* keep the vision provider */ }
     const limits = limitsFor(contextTokens(p));
-    const run = this.channel.run({ id: randomUUID(), instruction, context, thread: t, emit: (e) => this.publish(e) });
-    run.closed = run.start(prev?.closed).then(() => this.afterRun(run, settings, p, limits));
+    const run = this.channel.run({ id, instruction, context, thread: t, emit: (e) => this.publish(e) });
+    run.closed = run.start(after ?? prev?.closed).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
     this.active = run;
@@ -328,6 +339,7 @@ export class RunManager {
   }
 
   stop(id) {
+    if (this.suite && !this.suite.result) { this.suite.stop(); return this.suite; }
     const run = this.find(id);
     if (!id || run === this.active) for (const n of this.line) n.stopped = true; // "stop" means what waits as well
     if (run && !run.result) run.stop();

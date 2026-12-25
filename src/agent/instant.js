@@ -8,6 +8,10 @@ import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
+import { followUp } from "./instant-follow.js";
+import { macPlan } from "./instant-mac.js";
+import { dayPlan } from "./instant-day.js";
+import { setSubject, subject } from "./subject.js";
 import { evaluate, spokenSum } from "./math.js";
 import { hands } from "../hands.js";
 import { inFront } from "./native-tools/in-front.js";
@@ -27,6 +31,7 @@ const tidy = (s) => {
   return t;
 };
 const call = (name, args) => ({ name, args });
+const lowerCase = (s) => String(s).toLowerCase();
 const appNamed = (words, find) => { const m = APP_WORDS.exec(words.trim()); return m ? find(m[1]) ?? find(words.trim()) : null; };
 const browserNamed = (w, find) => (/^(?:the |my )?browser$/i.test(w) ? "browser" : /^chrome$/i.test(w) ? find("Google Chrome") : /^edge$/i.test(w) ? find("Microsoft Edge") : /^brave$/i.test(w) ? find("Brave Browser") : find(w));
 const DOMAIN = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i;
@@ -52,6 +57,12 @@ function single(t, find, prev) {
   // One small thing in the app in front: scroll, tabs, back, full screen.
   const small = inFront(t);
   if (small) return { rounds: [[call("in_front", small)]], check: last("Done.") };
+  const day = dayPlan(t);
+  if (day) return { rounds: [day], check: last("Done.") };
+  const direct = macPlan(t, find);
+  if (direct?.text) return { rounds: [], check: done(direct.text) };
+  if (direct?.pane) { if (paneId(direct.pane)) return { rounds: [[call("mac_settings", { page: lowerCase(direct.pane) })]], check: done(`System Settings shows ${direct.pane}.`), app: "System Settings" }; }
+  else if (direct) return { rounds: direct.calls.map((c) => [c]), check: last("Done."), app: direct.calls.find((c) => c.name === "open_app")?.args.app };
   // Sums, in Calculator when it is named or was just opened, else answered straight away.
   if ((m = /^(?:(?:what(?:'s| is| are)|calculate|compute|work out|do|how much is|type|enter)\s+)?(.+?)(?:\s+(?:in|on|using|with)\s+(?:the\s+)?calculator)?$/i.exec(t))) {
     const expr = spokenSum(m[1]);
@@ -148,7 +159,7 @@ function planOf(instruction, { find = installed, os = platform.name } = {}) {
   if (!t) return null;
   const clock = clockAnswer(t);
   if (clock) return { rounds: [], check: done(clock) };
-  const other = instantWords(t, find);
+  const other = instantWords(followUp(t, "", subject("app")), find);
   const whole = single(other, find);
   if (whole) return whole;
   const parts = other.split(/\s*(?:,\s*)?\b(?:and then|then|and)\b\s*|\s*,\s*(?=(?:open|turn|set|write|type|search|go|make|add|mute)\b)/i).filter(Boolean);
@@ -157,7 +168,12 @@ function planOf(instruction, { find = installed, os = platform.name } = {}) {
     if (pieces.length < 2 || pieces.length > 5) continue;
     const plans = [];
     let prev;
-    for (const p of pieces) { const x = single(instantWords(tidy(p), find), find, prev); if (!x) break; plans.push(x); prev = x.app ?? prev; }
+    let before = "";
+    for (const p of pieces) {
+      const words = followUp(tidy(p), before, prev), x = single(instantWords(words, find), find, prev);
+      if (!x) break;
+      plans.push(x); prev = x.app ?? prev; before = words;
+    }
     if (plans.length !== pieces.length) continue;
     // "open Calculator and add 12 and 44": the later plan opens the app itself.
     const kept = plans.filter((x, i) => !(x.app && x.rounds.length === 1 && x.rounds[0].length === 1 && x.rounds[0][0].name === "open_app" && !x.rounds[0][0].args.url && !x.rounds[0][0].args.search && plans[i + 1]?.app === x.app));
@@ -188,8 +204,8 @@ function join(plans) {
 /** The scripted planner: hands the run its calls round by round, then the answer. `next()`: the built-in brain that
  * takes over when an action fails, or null. */
 export class InstantBrain {
-  constructor(plan, { next = () => null, log } = {}) {
-    Object.assign(this, { plan, next, log, round: 0, texts: [], name: "instant", model: "instant", stateful: true, usage: emptyUsage(), taken: null });
+  constructor(plan, { next = () => null, leave = () => false, log } = {}) {
+    Object.assign(this, { plan, next, leave, log, left: null, round: 0, texts: [], name: "instant", model: "instant", stateful: true, usage: emptyUsage(), taken: null });
   }
 
   async turn(req) {
@@ -215,6 +231,8 @@ export class InstantBrain {
 
   handOver(req, why) {
     this.log?.(`instant action not finished (${why})`);
+    // The person's own agent (Claude) decides here: it goes on with the whole request, under the same run (startInstant).
+    if (this.leave()) { this.left = why; return { text: "NOT DONE: handed over.", toolCalls: [], ms: 0 }; }
     let brain = null;
     try { brain = this.next(); } catch { /* none connected */ }
     if (!brain) return { text: `NOT DONE: ${why.replace(/^(?:error|failed):\s*/i, "")}.`, toolCalls: [], ms: 0 };
@@ -259,14 +277,20 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();
+  if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
   const t = runs.threads.pick(thread);
   const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
+  const brain = new InstantBrain(plan, { next, leave: () => !!runs.channel?.delegates?.(settings) && !!runs.channel.attached?.(), log: (s) => rt.log?.(s) });
   const run = new AgentRun({
-    id: randomUUID(), instruction, brain: new InstantBrain(plan, { next, log: (s) => rt.log?.(s) }), rt, emit: (e) => runs.publish(e), thread: t, context,
+    id: randomUUID(), instruction, brain, rt, emit: (e) => { if (!brain.left || !["final", "text"].includes(e.type) && !(e.type === "status" && e.state !== "planning")) runs.publish(e); }, thread: t, context,
     agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,
   });
   Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
-  run.closed = run.start(Promise.all([prev?.closed, after])).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });
+  run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
+    if (brain.left && !run.stopped && runs.active === run) return void runs.delegate(instruction, { id: run.id, context: { ...context, tried: brain.left }, thread: "same", settings, after: Promise.resolve() });
+    try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ }
+    run.release();
+  });
   runs.runs.set(run.id, run);
   runs.active = run;
   rt.log?.(`instant ${run.id}: ${plan.rounds.length} rounds`);

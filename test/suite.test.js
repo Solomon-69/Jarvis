@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseList, parseRecipes, suiteAsked } from "../src/suite/list.js";
+import { Results, median, summary } from "../src/suite/report.js";
+import { SuiteRun } from "../src/suite/runner.js";
+
+const LIST = `# List\n\n## 4. Menu bar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 4.1 | Volume | Set volume to 30% | Volume reads 30 | Direct |\n| 4.2 | Dark | Switch to dark | It is dark | Direct |\n
+## 10. Calendar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 10.1 | New event | Add Test tomorrow at 3 | Event on right day | Direct |\n
+## 17. Power\n\n| 17.4 | Sleep (run last) | Sleep my Mac | Mac sleeps | Direct |\n`;
+
+test("a list is read with its categories, what runs last, and test names of our own", () => {
+  const l = parseList(LIST);
+  assert.deepEqual(l.map((t) => [t.id, t.cat, t.last]), [["4.1", "4. Menu bar", false], ["4.2", "4. Menu bar", false], ["10.1", "10. Calendar", false], ["17.4", "17. Power", true]]);
+  assert.equal(l[2].say, "Add Jarvis Test tomorrow at 3");
+  assert.equal(l[3].test, "Sleep");
+});
+
+test("only words that ask for a test list start one", () => {
+  const home = mkdtempSync(join(tmpdir(), "suite-")), dir = join(home, "Documents", "Jarvis Test");
+  mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "Mac test list.md"), LIST);
+  const ask = suiteAsked('Jarvis, test everything in "Mac test list.md" in Documents/Jarvis Test.\n\nRules\n- Only to me.', home);
+  assert.equal(ask.dir, dir); assert.match(ask.rules, /Only to me/); assert.equal(ask.goOn, false);
+  assert.deepEqual(suiteAsked('test categories 4 to 6 and 9 in "Mac test list.md"', home).cats, [4, 5, 6, 9]);
+  assert.deepEqual(suiteAsked('run tests 4.1, 4.2 in "Mac test list.md"', home).ids, ["4.1", "4.2"]);
+  assert.equal(suiteAsked('continue the tests in "Mac test list.md"', home).goOn, true);
+  for (const t of ["test my microphone", "open \"Mac test list.md\"", "run the shortcut called \"Test\""]) assert.equal(suiteAsked(t, home), null, t);
+});
+
+test("recipes are the headings with a number", () => {
+  assert.deepEqual(parseRecipes("# R\n\n## How to\nx\n\n## 1. Sunset\ncode\n\n## 2. Lights\nmore\n\n## Ideas\ny").map((r) => [r.n, r.title]), [[1, "Sunset"], [2, "Lights"]]);
+});
+
+test("the middle time, and the summary of a run", () => {
+  assert.equal(median([3, 1, 2]), 2); assert.equal(median([4, 1, 2, 3]), 2.5); assert.equal(median([]), null);
+  const row = (id, pass, ms, more = {}) => ({ id, cat: "4. Menu bar", test: `T${id}`, pass, ms, method: "direct", note: "why", round: 0, ...more });
+  const s = summary({ rows: [row("4.1", true, 4000), row("4.2", false, 9000), row("4.1", true, 1000, { round: 1 })], rounds: [{ n: 1, before: 4000, after: 1000 }], needs: ["9.7 needs Messages"], started: Date.now() });
+  assert.match(s, /1 passed, 1 failed/); assert.match(s, /\| 4\. Menu bar \| 1 \| 1 \| 4\.00 s \| 1\.00 s \|/); assert.match(s, /4\.2 T4\.2: why/); assert.match(s, /Needs you\n- 9\.7/);
+});
+
+function fakeRuns(answers) {
+  const subs = new Set(), said = [], runs = { runs: new Map(), seq: 0, rt: {}, said_: said, subscribe: (f) => { subs.add(f); return () => subs.delete(f); }, publish: (e) => subs.forEach((f) => f(e)) };
+  const begin = (words, kind) => {
+    const run = { id: `r${said.length}`, instant: kind === "start", stats: kind === "start" ? null : { tool_calls: 2 }, stop() {} }, a = answers(words, kind, said.length);
+    said.push([kind, words]); runs.runs.set(run.id, run);
+    if (a) setImmediate(() => runs.publish({ type: "final", run_id: run.id, ok: a[0], text: a[1] }));
+    return run;
+  };
+  return Object.assign(runs, { start: (w) => begin(w, "start"), delegate: (w) => begin(w, "delegate") });
+}
+const T = { id: "4.1", cat: "4. Menu bar", test: "Volume", say: "Set volume to 30%", passes: "Volume reads 30" };
+
+test("a pass is what the second look says, not what the work says", async () => {
+  let looks = 0;
+  const runs = fakeRuns((w) => (/^Check only/.test(w) ? [true, ++looks === 1 ? "FAIL volume reads 40" : "PASS volume reads 30"] : [true, "Volume is 30."]));
+  const r = await new SuiteRun(runs, { dir: tmpdir(), rules: "" }, "x").one(T);
+  assert.equal(r.pass, true);
+  assert.deepEqual(runs.said_.map(([k]) => k), ["start", "delegate", "delegate", "delegate"], "the second try goes past the direct command");
+});
+
+test("three tries at most, and what only the person can give is written down at once", async () => {
+  const never = new SuiteRun(fakeRuns((w) => (/^Check only/.test(w) ? [true, "FAIL no"] : [true, "Done."])), { dir: tmpdir(), rules: "" }, "x");
+  assert.equal((await never.one(T)).pass, false);
+  assert.equal(never.runs.said_.length, 6);
+  const locked = new SuiteRun(fakeRuns((w) => (/^Check only/.test(w) ? [true, "FAIL it asks for a password"] : [false, "macOS asks for your password."])), { dir: tmpdir(), rules: "" }, "x");
+  assert.equal((await locked.one(T)).pass, false);
+  assert.equal(locked.needs.length, 1);
+  assert.equal(locked.runs.said_.length, 2);
+});
+
+test("results go to disk test by test, and a run goes on where it was", () => {
+  const dir = mkdtempSync(join(tmpdir(), "suite-")), r = new Results(dir);
+  r.add({ ...T, pass: true, ms: 420, method: "direct", note: "reads 30, as asked" });
+  assert.equal(readFileSync(join(dir, "results.csv"), "utf8"), 'id,test,pass or fail,seconds,method,note\n4.1,Volume,pass,0.42,direct,"reads 30, as asked"\n');
+  assert.deepEqual([...new Results(dir, { goOn: true }).done], ["4.1"]);
+});

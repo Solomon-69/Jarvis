@@ -1,0 +1,139 @@
+// Saved routines: a job that Claude did once, done again without Claude. The steps that worked are kept with the words that asked for them
+// (~/.local/state/jarvis/routines.json, on this Mac only); the same words later run the same steps at once. Every step still goes through
+// the usual tools, rules and checks. When a step fails, or the end does not look as it did the first time, the job goes to Claude as if
+// nothing had been saved, and the new way replaces the old one.
+// Never saved, because the same steps would be wrong the next time: questions, anything about now or the newest, what was typed after
+// reading it on the screen, and whatever sends, buys, pays or deletes.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { frontApp } from "../executor/pen.js";
+import { fastAct } from "../fast/plan.js";
+import { readLine } from "../fast/slim.js";
+import { View } from "../fast/view.js";
+import { platform } from "../platform/index.js";
+
+const KEEP = 400, MAX_STEPS = 40, FAILS = 2;
+const FILE = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "routines.json");
+let all = null;
+const load = () => { if (!all) { try { all = JSON.parse(readFileSync(FILE(), "utf8")); } catch { all = {}; } } return all; };
+function store() {
+  try {
+    const rows = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP);
+    all = Object.fromEntries(rows);
+    mkdirSync(join(FILE(), ".."), { recursive: true });
+    writeFileSync(`${FILE()}.tmp`, JSON.stringify(all), { mode: 0o600 });
+    renameSync(`${FILE()}.tmp`, FILE());
+  } catch { /* kept in memory only */ }
+}
+export const forgetRoutines = (key) => { load(); if (key) delete all[key]; else all = {}; store(); };
+export const reloadRoutines = () => { all = null; };
+export const routineCount = () => Object.keys(load()).length;
+
+/** The words without what changes nothing: case, politeness, full stops. */
+export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ")
+  .replace(/^\s*(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|will you|now|just)\s+)+/, "").replace(/\s+(?:please|for me|now|thanks|thank you)\s*$/, "").replace(/\s+/g, " ").trim();
+
+const QUESTION = /^(?:what|which|who|whose|when|where|why|how|is|are|do|does|did|was|were|tell|read|summari[sz]e|compare|check|explain|list|quel|quelle|qui|quand|comment|combien|que|cual)\b/;
+const CHANGING = /\b(?:today|tonight|tomorrow|yesterday|now|current|currently|latest|newest|last|recent|recently|next|top|trending|weather|forecast|price|prices|news|headline|headlines|unread|new (?:mail|messages?|emails?)|aujourd hui|demain|hier|dernier|derniere)\b/;
+const ONCE = /\b(?:send|reply|post|publish|submit|share|text|message|email|call|facetime|buy|order|pay|purchase|checkout|book|delete|remove|erase|bin|trash|empty|cancel|unsubscribe|envoie|envoyer|supprime|supprimer|achete|payer)\b/;
+const POINTS = /\b(?:this|that|it|these|those|them|here|ce|cette|ceci|cela)\b/;
+export const mayKeep = (key) => key.split(" ").length > 1 && key.length < 300 && !QUESTION.test(key) && !CHANGING.test(key) && !ONCE.test(key);
+
+/** Numbers of elements change with every window; the name is what stays. Null when a step cannot be said by name. */
+export function byName(step, tree) {
+  const out = { ...step };
+  for (const k of ["click", "into"]) {
+    const v = out[k];
+    if (v === undefined || (typeof v === "string" && !/^\d+$/.test(v))) continue;
+    if (Array.isArray(v) || !tree) return null;
+    const els = String(tree).split("\n").map(readLine).filter(Boolean), e = els.find((x) => x.n === Number(v)), name = e?.name?.trim();
+    if (!name || name.length > 80 || els.filter((x) => x.name?.trim().toLowerCase() === name.toLowerCase() && !/text|group/.test(x.role)).length !== 1) return null;
+    out[k] = name;
+  }
+  for (const k of ["drag", "scroll", "shift"]) if (out[k] && JSON.stringify(out[k]).match(/"(?:target|from|to)":\s*\d/)) return null;
+  return out.draw ? null : out;
+}
+const LOOKS = new Set(["observe", "check_dates", "calculate"]);
+const typed = (steps) => steps.flatMap((s) => [s.type, s.search].filter((v) => typeof v === "string"));
+const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Off by config (agent.routines: false), and in the unit tests, which must not write to the person's own file. */
+const off = (run) => run.rt?.cfg?.agent?.routines === false || process.env.OPENSKYDIVE_ROUTINES === "0";
+
+/** One call that worked, kept for the routine; anything that cannot be repeated spoils it. */
+export function note(run, name, args, result, before) {
+  const t = (run.trail ??= { calls: [], looked: false, spoiled: "", front: null });
+  if (name === "reply" || t.spoiled) return;
+  if (LOOKS.has(name)) { t.looked = true; return; }
+  if (result?.isError) { t.spoiled = "a step failed"; return; }
+  const { say, ...rest } = args;
+  if (name !== "act") { t.calls.push([name, rest]); return; }
+  let moved = false; // the numbers belong to the window that was read, not to one opened on the way
+  const steps = (args.steps ?? []).map((s) => {
+    const { press, ...o } = s;
+    if ("open" in s || s.app) moved = true;
+    return byName(press === undefined ? o : { click: press, ...o }, moved ? null : before);
+  });
+  if (!steps.length) return;
+  if (steps.includes(null)) { t.spoiled = "a step has no name"; return; }
+  const known = plain(run.said.join(" "));
+  if (t.looked && typed(steps).some((w) => !known.includes(plain(w)))) { t.spoiled = "it types what it read"; return; }
+  t.calls.push([name, { ...rest, steps }]);
+}
+
+/** After a job that worked: is it one to keep? Returns the row, or null with the reason in the log. */
+export function keep(run, answer, now = Date.now()) {
+  const t = run.trail, key = keyOf(run.instruction);
+  if (off(run) || !t || run.replayed || run.said.length > 1 || !t.calls.length) return null;
+  const digits = (String(answer).match(/\d+/g) ?? []).filter((n) => !run.instruction.includes(n)); // the answer tells what was found
+  const size = t.calls.reduce((n, [, a]) => n + (a.steps?.length ?? 1), 0);
+  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : "");
+  if (why) { run.rt?.log?.(`routine not kept: ${why}`); return null; }
+  load();
+  all[key] = { calls: t.calls, answer: String(answer).slice(0, 300), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };
+  store();
+  run.rt?.log?.(`routine kept: ${size} steps`);
+  return all[key];
+}
+
+/** Does a saved routine take these words now? */
+export function routineFor(words, front) {
+  const key = keyOf(words), r = load()[key];
+  return r && (!r.front || r.front === front) ? { key, ...r } : null;
+}
+
+/** Runs the saved steps for `run`. True when the job is done and answered; false: the agent does it. Without a routine nothing is waited for. */
+export function replay(run) {
+  if (off(run)) return false;
+  const key = keyOf(run.instruction), t = (run.trail = { calls: [], looked: false, spoiled: "", front: null });
+  const looked = POINTS.test(key) ? frontApp().then((f) => (t.front = f?.bundle ?? null), () => null) : null;
+  return load()[key] ? again(run, looked) : false;
+}
+
+async function again(run, looked) {
+  const front = await looked, r = routineFor(run.instruction, front);
+  if (!r) return false;
+  const view = new View();
+  let bad = "";
+  for (const [name, args] of r.calls) {
+    const out = name === "act" ? await fastAct(run, args, view) : await run.execute(name, args);
+    const text = out.content?.map((c) => c.text ?? "").join("\n") ?? "";
+    if (run.result) return true; // stopped meanwhile
+    if (out.isError || /^error|not certain/.test(text)) { bad = text.split("\n").slice(0, 2).join(" ").slice(0, 200); break; }
+  }
+  load();
+  const row = all[r.key];
+  if (bad) {
+    if (row && ++row.fails >= FAILS) delete all[r.key];
+    store();
+    run.rt?.log?.(`routine failed, over to the agent: ${bad}`);
+    run.context = { ...run.context, tried: `the saved steps for this: ${bad}` };
+    run.trail = { calls: [], looked: false, spoiled: "", front };
+    return false;
+  }
+  if (row) { row.used++; row.fails = 0; row.at = Date.now(); store(); }
+  run.replayed = true;
+  run.rt?.log?.("routine done, no agent asked");
+  run.finish(true, r.answer);
+  return true;
+}

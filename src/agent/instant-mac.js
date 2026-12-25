@@ -1,0 +1,121 @@
+// More requests that need no model: what the Mac does by one command (native-tools/mac.js, mac-files.js), said the way people say it.
+// Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
+// `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
+import { convert, zoneOf } from "./native-tools/places.js";
+
+const mac = (what, more = {}) => ({ name: "mac", args: { do: what, ...more } });
+const file = (what, more = {}) => ({ name: "mac_files", args: { do: what, ...more } });
+const front = (action, more = {}) => ({ name: "in_front", args: { action, ...more } });
+const pane = (page) => ({ name: "mac_settings", args: { page } });
+const bare = (s) => String(s ?? "").trim().replace(/^["“”']+|["“”']+$/g, "").trim();
+const thing = (s) => bare(s).replace(/^(?:the|my)\s+(?=\S+\.\w{2,4}$)/i, "").replace(/^(?:the )?file (?:called |named )?/i, "");
+const lower = (s) => s.toLowerCase();
+const sideOf = (s) => (/centre|center|middle/i.test(s) ? "centre" : lower(s));
+
+/** [pattern, (match, find) => call | [calls] | null] */
+const ROWS = [
+  // What the Mac knows about itself.
+  [/^(?:what|which) apps (?:are|have i got) (?:open|running)(?: right now)?$|^what(?:'s| is) (?:open|running)$/, () => mac("running")],
+  [/^how much (?:battery|charge)(?: (?:is (?:there|left)|do i have|have i got))?(?: left)?$|^(?:what(?:'s| is) (?:my|the) )?battery(?: level| percentage)?$/, () => mac("battery")],
+  [/^how (?:much (?:disk |storage |free )?space (?:is (?:left|free)|do i have(?: left)?|have i got)|full is (?:my|the) (?:disk|mac|drive|storage))$/, () => mac("storage")],
+  [/^what(?:'s| is) my (?:local )?ip(?: address)?$/, () => mac("address")],
+  [/^(?:what|which) mac is this$|^about this mac$|^what(?:'s| is) my mac$/, () => mac("about")],
+  [/^what(?:'s| is) (?:using|taking) (?:the )?most (?:of )?(?:the |my )?(?:cpu|processor|power)$/, () => mac("busiest")],
+  [/^(?:show|what(?:'s| is)|tell me)(?: me)? my trackpad speed$/, () => mac("setup", { what: "trackpad" })],
+  [/^(?:show|what(?:'s| is)|tell me)(?: me)? my default browser$/, () => mac("setup", { what: "browser" })],
+  [/^(?:show(?: me)? )?what (?:opens|starts) (?:at|on) (?:login|startup|start up)$/, () => mac("setup", { what: "login" })],
+  [/^what(?:'s| is) (?:the time|time is it) in (.+)$|^what time is it in (.+)$/, (m) => (zoneOf(m[1] ?? m[2]) ? mac("time", { place: m[1] ?? m[2] }) : null)],
+  [/^what(?:'s| is) on (?:my|the) clipboard$|^read (?:me )?(?:my|the) clipboard$/, () => mac("clipboard")],
+  // Apps and windows.
+  [/^hide (?:everything|all) else$|^hide (?:all (?:the )?)?other (?:apps|windows)$/, () => mac("hide", { others: true })],
+  [/^hide (?!the |this|that|it|my )(.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("hide", { app }) : null; }],
+  [/^force[- ]quit (.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("force_quit", { app }) : null; }],
+  [/^(?:open|show)(?: me)?(?: the)? (?:settings|preferences) (?:for|of|in) (.+)$/, (m, find) => { const app = find(m[1]); return app ? [{ name: "open_app", args: { app } }, front("app_settings", { app })] : null; }],
+  [/^(?:show|open)(?: me)?(?: all)? my apps$|^show (?:me )?all (?:the )?apps$/, (_m, find) => { const app = find("Apps") ?? find("Launchpad"); return app ? { name: "open_app", args: { app } } : null; }],
+  [/^(?:put|move|place|snap) (.+?) (?:on|to) (?:the )?(left|right)(?: side)?,? (?:and )?(?:put |move )?(.+?) (?:on|to) (?:the )?(left|right)(?: side)?$/, (m, find) => {
+    const a = find(m[1]), b = find(m[3]);
+    return a && b && m[2] !== m[4] ? [...[a, b].map((app) => ({ name: "open_app", args: { app } })), mac("arrange", { [lower(m[2])]: a, [lower(m[4])]: b })] : null;
+  }],
+  [/^(?:open )?(.+?) and (.+?) side by side$/, (m, find) => { const a = find(m[1].replace(/^put /i, "")), b = find(m[2]); return a && b ? [...[a, b].map((app) => ({ name: "open_app", args: { app } })), mac("arrange", { left: a, right: b })] : null; }],
+  [/^(?:make|let) (.+?) fill the screen$/, (m, find) => { const app = /^(?:this|it|this window|the window)$/i.test(m[1]) ? undefined : find(m[1]); return app === null ? null : mac("arrange", { place: "fill", ...(app && { app }) }); }],
+  [/^(?:put|move|snap) (?:this|it|this window|the window) (?:on|to|in) the (left|right|centre|center|middle)$|^(centre|center) (?:this|the)(?: window)?$/, (m) => mac("arrange", { place: sideOf(m[1] ?? m[2]) })],
+  [/^show (?:me )?all (?:the |my )?windows$|^(?:open )?mission control$/, () => mac("views")],
+  [/^show (?:me )?(?:my|the) desktop$/, () => mac("views", { view: "desktop" })],
+  [/^(?:go to |switch to |show )?(?:the )?(next|previous|last) (?:desktop|space)$/, (m) => mac("desktop", { to: m[1] === "next" ? "next" : "previous" })],
+  [/^(?:go to |show )?(?:the )?next (.+?) window$/, (m, find) => { const app = find(m[1]); return app ? mac("next_window", { app }) : null; }],
+  [/^(?:the )?next window$/, () => mac("next_window")],
+  // Switches.
+  [/^(?:turn |switch )?(?:the )?stage manager (on|off)$|^turn (on|off) stage manager$|^turn stage manager (on|off)$/, (m) => mac("stage_manager", { state: m[1] ?? m[2] ?? m[3] })],
+  [/^(hide|show) (?:the )?dock$/, (m) => mac("dock", { state: m[1] === "hide" ? "on" : "off" })],
+  [/^(show|hide) (?:the )?hidden files$/, (m) => mac("hidden_files", { state: m[1] === "show" ? "on" : "off" })],
+  [/^turn (?:the )?wi-?fi off and (?:straight |right )?back on(?:, as one script)?$/, () => mac("wifi", { state: "cycle" })],
+  [/^turn (?:the )?wi-?fi on$|^turn on (?:the )?wi-?fi$/, () => mac("wifi", { state: "on" })],
+  [/^keep (?:my |the |this )?(?:mac|computer|screen) (?:awake|on) for (\d+) (minutes?|hours?)$/, (m) => mac("keep_awake", { minutes: Number(m[1]) * (/^h/.test(m[2]) ? 60 : 1) })],
+  [/^(?:let (?:my |the )?mac sleep again|stop keeping (?:my |the )?mac awake)$/, () => mac("keep_awake", { off: true })],
+  [/^start (?:the |my )?screen ?saver$/, () => mac("sleep", { what: "saver" })],
+  [/^turn (?:the |my )?(?:screen|display) off$|^turn off (?:the |my )?(?:screen|display)$/, () => mac("sleep", { what: "display" })],
+  [/^lock (?:my |the )?(?:mac|screen|computer)$/, () => mac("sleep", { what: "lock" })],
+  [/^(?:sleep (?:my |the )?mac|put (?:my |the )?mac to sleep)$/, () => mac("sleep", { what: "mac" })],
+  [/^(?:show|open)(?: me)?(?: the| my)? bluetooth(?: devices)?$/, () => pane("bluetooth")],
+  [/^(?:find|show me) the (.+?) settings?$/, (m) => ({ pane: m[1] })],
+  [/^check for (?:software )?updates$/, () => pane("software update")],
+  [/^(?:open|show)(?: me)? the emoji (?:picker|keyboard)$/, () => mac("emoji")],
+  // Screenshots.
+  [/^(?:take a )?screenshot(?: (?:the |my )?(?:whole |entire )?screen)?$/, () => mac("screenshot")],
+  [/^(?:take a )?screenshot (?:of )?(?:this|the) window$/, () => mac("screenshot", { part: "window" })],
+  [/^(?:take a )?screenshot (?:of )?the (top|bottom|left|right) half(?: of (?:the|my) screen)?$/, (m) => mac("screenshot", { part: m[1] })],
+  [/^(?:take a )?screenshot to (?:the |my )?clipboard$/, () => mac("screenshot", { part: "clipboard" })],
+  [/^record (\d+) seconds of (?:the |my )?screen$|^record (?:the |my )?screen for (\d+) seconds$/, (m) => mac("screenshot", { part: "movie", seconds: Number(m[1] ?? m[2]) })],
+  // Files.
+  [/^(?:make|create) (?:a |me a )?(?:new )?folder (?:called|named) (.+?)(?: (?:in|on) (?:the |my )?(desktop|documents|downloads))?$/, (m) => file("make_folder", { name: bare(m[1]), ...(m[2] && { in: m[2] }) })],
+  [/^(?:make|create) (?:a |me a )?(?:new )?(?:text )?file (?:called|named) (.+?)(?: (?:in|on) (.+))?$/, (m) => file("make_file", { name: bare(m[1]), ...(m[2] && { in: bare(m[2]) }) })],
+  [/^rename (.+?) to (.+)$/, (m) => file("rename", { path: thing(m[1]), name: bare(m[2]) })],
+  [/^copy (it|this file|that file|.+\.\w{2,4}) to (?:the |my )?(.+)$/, (m) => (/clipboard/i.test(m[2]) ? null : file("copy", { path: thing(m[1]), to: bare(m[2]) }))],
+  [/^move (it|this file|that file|(?:the|that) copy|.+\.\w{2,4}) back$/, (m) => file("move", { path: thing(m[1]), to: "back" })],
+  [/^move (it|this file|that file|(?:the|that) copy|.+\.\w{2,4}) to (?:the |my )?(desktop|documents|downloads|.+ folder)$/, (m) => file("move", { path: thing(m[1]), to: bare(m[2]) })],
+  [/^duplicate (it|this|this file|that file|.+\.\w{2,4})$/, (m) => file("copy", { path: thing(m[1]) })],
+  [/^(?:bin|trash|delete) (that copy|the copy|that file|this file|.+\.\w{2,4})$/, (m) => file("bin", { path: thing(m[1]) })],
+  [/^(?:put (?:it|that|that file) back|undo (?:the )?(?:bin|trash|delete))$/, () => file("put_back")],
+  [/^zip (?:up )?(it|this|the folder|that folder|.+\.\w{2,4})$/, (m) => file("zip", { path: thing(m[1]) })],
+  [/^unzip (it|this|that|.+\.zip)$/, (m) => file("unzip", { path: thing(m[1]) })],
+  [/^find the file (?:that says|with|containing) (.+)$/, (m) => file("search", { query: bare(m[1]), inside: true })],
+  [/^find (?:the file |the folder )?([\w-]*\d[\w-]*|[\w-]+\.\w{2,4})$/, (m) => file("search", { query: bare(m[1]) })],
+  [/^(?:preview|quick ?look(?: at)?) (it|this|that|this file|.+\.\w{2,4})$/, (m) => file("preview", { path: thing(m[1]) })],
+  [/^how big is (it|this|that|this file|that file|that folder|this folder|the folder|.+\.\w{2,4})$/, (m) => file("size", { path: thing(m[1]) })],
+  [/^tag (it|this|this file|that file|.+\.\w{2,4}) (red|orange|yellow|green|blue|purple|gr[ea]y)$/, (m) => file("tag", { path: thing(m[1]), colour: m[2] })],
+  [/^open my (?:last|latest|newest) download$/, () => file("open", { latest: true })],
+  [/^open ([^/]+\.\w{2,5}) in (.+)$/, (m, find) => { const app = find(m[2]); return app ? file("open", { path: thing(m[1]), app }) : null; }],
+  [/^copy the path of (it|this|this file|that file|.+\.\w{2,4})$/, (m) => file("copy_path", { path: thing(m[1]) })],
+  [/^make a (jpe?g|png|heic|tiff) (?:copy|version) of (it|this(?: \w+)?|.+\.\w{2,4})$/, (m) => file("picture", { path: thing(m[2]), format: m[1] })],
+  [/^(?:make|resize) (this picture|this image|this photo|it|.+\.\w{2,4}) (?:to )?(\d{2,5})(?: ?px| pixels)? wide$/, (m) => file("picture", { path: thing(m[1]), width: Number(m[2]) })],
+  [/^(?:join|merge|combine) (?:these|those|the|my) (?:two )?pdfs$/, () => file("join_pdfs")],
+  [/^copy the text (?:in|from|of) (this (?:image|picture|photo)|it|.+\.\w{2,4})$/, (m) => file("text_of", { path: thing(m[1]) })],
+  [/^remove the background (?:from|of) (this (?:photo|picture|image)|it|.+\.\w{2,4})$/, (m) => file("cut_out", { path: thing(m[1]) })],
+  [/^sort the (.+?) folder by (?:file )?type$/, (m) => file("sort", { path: bare(m[1]) })],
+  // Pages of a browser.
+  [/^(?:open|show)(?: me)? my history$/, () => front("history")],
+  [/^bookmark (?:this|the) page$/, () => front("bookmark")],
+  [/^(?:open|give me) a (?:new )?private window$/, () => front("private_window")],
+  [/^(?:go|switch) to the (.+?) tab$/, (m) => (/^(?:next|previous|last|first)$/.test(m[1]) ? null : front("tab", { name: bare(m[1]) }))],
+  [/^find the word (.+)$|^find (.+) (?:on|in) this page$/, (m) => front("find", { text: bare(m[1] ?? m[2]) })],
+  [/^type:? (?:out )?["“]?(.+?)["”]?$/, (m) => (/^(?:a |an |in |into |some |the |my )/i.test(m[1]) ? null : front("type", { text: bare(m[1]) }))],
+  // Words of a pop-up on the screen.
+  [/^press (.+?) in the pop-?up$/, (m) => ({ name: "system_popup", args: { action: "press", button: bare(m[1]) } })],
+];
+
+/** @returns {{calls: object[], text?: string} | null} */
+export function macPlan(t, find) {
+  const s = String(t).replace(/\s+/g, " ").trim();
+  const sum = convert(s);
+  if (sum) return { calls: [], text: sum };
+  for (const [re, to] of ROWS) {
+    const m = new RegExp(re.source, "i").exec(s);
+    if (!m) continue;
+    const got = to(m, find);
+    if (!got) continue;
+
+    if (got.pane) return { pane: got.pane };
+    return { calls: [got].flat() };
+  }
+  return null;
+}

@@ -1,0 +1,190 @@
+// The typed test mode: every phrase of a test list goes into Jarvis as if it had been said, is timed, and is then checked by a second look
+// that did not do the work. "Jarvis, test everything in "Mac test list.md" in Documents/Jarvis Test." starts it (list.js); "stop" or a new
+// request ends it, with what was done so far on disk, and "continue the tests in …" goes on from there.
+import { randomUUID } from "node:crypto";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { exec, osascript } from "../agent/native-tools/sh.js";
+import { setSubject } from "../agent/subject.js";
+import { readList, recipesIn, suiteAsked } from "./list.js";
+import { Results, median, summary } from "./report.js";
+import { makeFiles } from "./setup.js";
+
+const TEST_MS = 75_000, CHECK_MS = 45_000, PAINT_MS = 420_000, SLOWEST = 20, ROUNDS = 4, BETTER = 0.95, FULL = 0.95;
+const ONCE = /\b(?:send|reply|text|email|call|facetime|delete|bin|trash|rename|new|add|make|create|eject|force|quit|restart|log ?out|move)\b/i; // twice is not the same
+const NEEDS = /password|touch id|permission|not allowed|may not control|does not let|sign(?:ed)? in|log(?:ged)? in|grant|settings ›/i;
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+export const CHECK = (t, answer) => `Check only: change nothing, press nothing that changes something. A moment ago Jarvis was asked "${t.say}" and answered "${String(answer).slice(0, 300)}". The test passes when: ${t.passes}. ` +
+  "Look at the real thing yourself (the window, the file, the setting; own with topic mac or mac_files answers much without the screen). What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. " +
+  "Reply with done: true and a text that begins with PASS or FAIL, then the reason in at most 15 words.";
+
+export class SuiteRun {
+  constructor(runs, ask, instruction) {
+    Object.assign(this, { runs, ask, instruction, id: randomUUID(), threadId: null, said: [instruction], suite: true, result: null, halted: "", needs: [], rounds: [], paintings: [], started: Date.now() });
+    this.closed = new Promise((ok) => (this.settle = ok));
+  }
+  emit(e) { this.runs.publish({ ...e, run_id: this.id, t: Date.now() }); }
+  steer() { /* what is said to the run goes to the test in progress (RunManager.said) */ }
+  release() {}
+  stop(why = "You stopped it.") { if (this.result || this.halted) return; this.halted = why; this.child?.stop?.(); }
+
+  /** One request, from the words to its last word: {ok, text, ms, method}. `agent`: past the direct commands and saved routines. */
+  async say(words, { agent = false, tried, limit = TEST_MS, thread = "same", rules = true } = {}) {
+    const t0 = Date.now(), context = { ...(rules && this.ask.rules && { suite: this.ask.rules }), ...(tried && { tried }) };
+    let off, child;
+    const end = new Promise((ok) => {
+      off = this.runs.subscribe((e) => { if (e.type === "final" && child && e.run_id === child.id) ok(e); }, this.runs.seq);
+      child = agent ? this.runs.delegate(words, { context, thread }) : this.runs.start(words, { context, thread, suite: true });
+      if (child.result) ok({ ok: child.result.ok, text: child.result.text });
+    });
+    this.child = child;
+    let clock;
+    const e = await Promise.race([end, new Promise((ok) => { clock = setTimeout(() => ok(null), limit); })]);
+    clearTimeout(clock);
+    off();
+    const now = this.runs.runs.get(child.id) ?? child, ms = Date.now() - t0;
+    if (!e) { now.stop?.(); return { ok: false, text: `not finished after ${limit / 1000} seconds`, ms, method: "Claude" }; }
+    const method = now.instant ? "direct" : now.replayed ? "saved routine" : now.stats ? `Claude, ${now.stats.tool_calls} step${now.stats.tool_calls === 1 ? "" : "s"}` : "direct";
+    return { ok: !!e.ok, text: String(e.text ?? ""), ms, method };
+  }
+
+  async check(t, answer) {
+    const r = await this.say(CHECK(t, answer), { agent: true, limit: CHECK_MS, rules: false });
+    const pass = /^\W*PASS\b/i.test(r.text);
+    return { pass, note: r.text.replace(/^\W*(?:PASS|FAIL)\W*/i, "").slice(0, 200) || (pass ? "" : "the check gave no answer") };
+  }
+
+  async one(t, { round = 0 } = {}) {
+    setSubject({ folder: this.ask.dir });
+    if (/^stop$/i.test(t.say)) return this.stopTest(t);
+    await this.prepare(t);
+    let tried = "", r, c;
+    for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
+      r = await this.say(t.say, i ? { agent: true, tried } : { thread: "same" });
+      if (this.halted) return null;
+      c = r.ok || !/^not finished/.test(r.text) ? await this.check(t, r.text) : { pass: false, note: r.text };
+      if (NEEDS.test(`${r.text} ${c.pass ? "" : c.note}`)) { this.needs.push(`${t.id} ${t.test}: ${(c.pass ? r.text : c.note || r.text).slice(0, 180)}`); if (!c.pass) break; }
+      if (c.pass) break;
+      tried = `${r.text.slice(0, 120)} (${c.note.slice(0, 120)})`;
+    }
+    return r ? { ...t, pass: c.pass, ms: r.ms, method: r.method, note: c.note, round } : null;
+  }
+
+  /** "Stop" needs something to stop: a long piece of writing is begun, and has to end at once. */
+  async stopTest(t) {
+    const run = this.runs.delegate("In TextEdit, write the numbers from 1 to 400 in a new document, one on each line.", { thread: "new" });
+    this.child = run;
+    await pause(2500);
+    const t0 = Date.now();
+    run.stop();
+    const steps = run.stats.tool_calls;
+    await pause(1200);
+    const still = run.stats.tool_calls !== steps || !run.result;
+    return { ...t, pass: !still, ms: still ? 1200 : Math.max(1, run.result.ms - (t0 - run.stats.started)), method: "direct", note: still ? "it went on after stop" : "" };
+  }
+
+  async prepare(t) {
+    if (/\beject\b/i.test(t.say)) await exec("/usr/bin/hdiutil", ["attach", "-quiet", "-noverify", join(this.ask.dir, "Jarvis Test disk.dmg")], { timeout: 30_000 }).catch(() => {});
+  }
+
+  full() {
+    const p = this.runs.deciderInfo?.()?.plan, n = Math.max(p?.hours ?? 0, p?.week ?? 0);
+    if (n < FULL) return false;
+    this.halted = `It paused itself: ${Math.round(n * 100)} percent of the Claude plan is used. Say "continue the tests" later.`;
+    return true;
+  }
+
+  async rounds_(rows) {
+    let set = rows.filter((r) => r.pass && !r.last && !ONCE.test(r.say) && r.method !== "direct").sort((a, b) => b.ms - a.ms).slice(0, SLOWEST);
+    for (let i = 1; i <= ROUNDS && set.length && !this.halted && !this.full(); i++) {
+      const before = median(set.map((r) => r.ms)), next = [];
+      for (const r of set) {
+        if (this.halted) break;
+        this.emit({ type: "status", state: "acting", message: `Speed round ${i}: ${r.id} ${r.test}` });
+        const again = await this.one(r, { round: i });
+        if (again) { this.results.add(again); next.push(again.pass && again.ms < r.ms ? { ...r, ms: again.ms } : r); }
+      }
+      if (!next.length) break;
+      const after = median(next.map((r) => r.ms));
+      this.rounds.push({ n: next.length, before, after });
+      if (after > before * BETTER) break;
+      set = next;
+    }
+  }
+
+  async paint() {
+    for (const p of recipesIn(this.ask)) {
+      if (this.halted || this.full()) return;
+      this.emit({ type: "status", state: "acting", message: `Painting ${p.title}` });
+      const name = `Jarvis Test ${p.title}.png`, file = join(this.ask.dir, name);
+      const r = await this.say(`Paint the picture of this recipe, then save the finished picture as ${file}. Positions are percentages of the canvas. For a recipe of code, put the code on the clipboard and paste it, as the recipe's file says.\n\n${p.text}`, { agent: true, limit: PAINT_MS, thread: "new" });
+      this.paintings.push({ title: p.title, ok: existsSync(file), note: r.text.slice(0, 160) });
+    }
+  }
+
+  /** What the run put in the folder goes to the bin; the results, the pictures and what was there before stay. */
+  async tidy(before) {
+    const keep = new Set([...before, "results.csv", "summary.md", ...this.paintings.map((p) => `Jarvis Test ${p.title}.png`)]);
+    const mine = readdirSync(this.ask.dir).filter((n) => !n.startsWith(".") && !keep.has(n));
+    for (const n of mine) await osascript(`tell application id "com.apple.finder" to delete (POSIX file ${JSON.stringify(join(this.ask.dir, n))} as alias)`, 15_000).catch((e) => this.runs.rt.log?.(`tests: ${n} stays: ${e.message}`));
+    await this.say('Clean up after the test run: delete the notes, reminders, reminder lists, calendar events, contacts, albums, playlists and boards whose name begins with "Jarvis Test", and nothing else. Close windows of test documents without saving.', { agent: true, limit: 180_000, thread: "new" });
+  }
+
+  report() { writeFileSync(join(this.ask.dir, "summary.md"), summary({ rows: this.results.rows, rounds: this.rounds, needs: this.needs, paintings: this.paintings, stopped: this.halted, started: this.started })); }
+
+  async work() {
+    const before = readdirSync(this.ask.dir);
+    this.results = new Results(this.ask.dir, { goOn: this.ask.goOn });
+    this.emit({ type: "status", state: "acting", message: "Making the test files" });
+    const made = await makeFiles(this.ask.dir);
+    for (const m of made.missing) this.needs.push(`${m.file} could not be made: ${m.why}`);
+    const tests = readList(this.ask).filter((t) => !this.results.done.has(t.id)), first = tests.filter((t) => !t.last);
+    let cat = "";
+    for (const [i, t] of first.entries()) {
+      if (this.halted || this.full()) break;
+      if (t.cat !== cat) { cat = t.cat; this.runs.threads?.pick?.("new"); }
+      this.emit({ type: "status", state: "acting", message: `Test ${i + 1} of ${first.length}: ${t.id} ${t.test}` });
+      try { const r = await this.one(t); if (r) this.results.add(r); } catch (e) { this.results.add({ ...t, pass: false, ms: 0, method: "", note: e.message }); }
+      if (i % 10 === 9) this.report();
+    }
+    if (!this.ask.ids) { await this.rounds_(this.results.rows.filter((r) => !r.round)); await this.paint(); }
+    this.report();
+    if (!this.halted && !this.ask.ids && /\bclean ?up\b/i.test(this.ask.rules)) await this.tidy(before);
+    for (const t of this.halted ? [] : tests.filter((x) => x.last)) { // the screen goes dark now: the report is on disk already
+      const r = await this.say(t.say);
+      this.results.add({ ...t, pass: r.ok ? true : false, ms: r.ms, method: r.method, note: "the command was accepted; the screen itself cannot be looked at" });
+    }
+    this.report();
+  }
+
+  finish(ok, text) {
+    this.result = { ok, text };
+    this.runs.suite = null;
+    this.emit({ type: "final", ok, text });
+    this.emit({ type: "status", state: ok ? "done" : "error" });
+    this.settle(this.result);
+  }
+
+  async start() {
+    try {
+      if (!this.ask.dir) return this.finish(false, `There is no "${this.ask.file}" in that folder.`);
+      await this.work();
+      const rows = [...new Map(this.results.rows.filter((r) => !r.round).map((r) => [r.id, r])).values()], p = rows.filter((r) => r.pass).length;
+      this.finish(true, `${p} of ${rows.length} tests passed.${this.halted ? ` ${this.halted}` : ""} The results and the summary are in the ${this.ask.dir.split("/").pop()} folder.${this.needs.length ? ` ${new Set(this.needs).size} things need you: they are in the summary.` : ""}`);
+    } catch (e) { this.finish(false, `The test run stopped: ${e.message}`); }
+  }
+}
+
+/** Starts a test run when the words ask for one, else null. */
+export function startSuite(runs, instruction) {
+  const ask = suiteAsked(instruction);
+  if (!ask) return null;
+  const prev = runs.active;
+  if (prev && !prev.result) prev.stop();
+  const run = new SuiteRun(runs, ask, instruction);
+  runs.suite = run;
+  runs.runs.set(run.id, run);
+  setTimeout(() => run.start(), 60); // the app is told the id first
+  return run;
+}
