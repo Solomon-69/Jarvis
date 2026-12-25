@@ -113,6 +113,12 @@ final class Router {
         case "systemkey":
             try Desk.systemKey(code: intVal(req["code"]) ?? -1, mods: req["mods"] as? [String] ?? [])
             return [:]
+        case "replace":
+            let app = try await requireApp(req)
+            return try ReplaceText.run(pid: app.pid, find: req["find"] as? String ?? "", with: req["with"] as? String ?? "")
+        case "mediakey":
+            try Desk.mediaKey(req["key"] as? String ?? "")
+            return [:]
         case "trash":
             guard let path = req["path"] as? String, path.hasPrefix("/") else { throw NativeError.invalidArgs("trash needs a full path") }
             return try Desk.trash(path: path)

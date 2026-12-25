@@ -51,3 +51,16 @@ test("units and cities", () => {
   assert.match(placeTime("Tokyo", new Date("2026-12-25T19:00:00Z")), /^It is 04:00 on Saturday in Tokyo/);
   assert.equal(placeTime("Nowhere"), null);
 });
+
+test("brightness and music keys; pause never starts what is silent", async () => {
+  assert.deepEqual(calls("Turn brightness up"), [["mac", { do: "brightness", to: "up" }]]);
+  assert.deepEqual(calls("Replace test with check"), [["mac", { do: "replace", find: "test", with: "check" }]]);
+  assert.equal(calls("change the title to something nicer"), undefined);
+  assert.deepEqual(calls("Next song"), [["mac", { do: "music", key: "next" }]]);
+  if (process.platform !== "darwin") return;
+  const { runMac } = await import("../src/agent/native-tools/mac.js"), keys = [], rt = { executor: { op: async (_op, a) => { keys.push(a.key); return {}; } } };
+  assert.match((await runMac({ do: "music", key: "pause" }, { rt, run: async () => "" })).text, /Nothing is playing/);
+  assert.deepEqual(keys, []);
+  await runMac({ do: "music", key: "pause" }, { rt, run: async () => "pid 1(coreaudiod): [0x1] 00:01:00 PreventUserIdleSystemSleep named: \"com.apple.audio.BuiltInSpeakerDevice.context.preventuseridlesleep\"" });
+  assert.deepEqual(keys, ["play"]);
+});

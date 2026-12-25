@@ -26,6 +26,10 @@ const ROWS = [
   [/^(?:show(?: me)? )?what (?:opens|starts) (?:at|on) (?:login|startup|start up)$/, () => mac("setup", { what: "login" })],
   [/^what(?:'s| is) (?:the time|time is it) in (.+)$|^what time is it in (.+)$/, (m) => (zoneOf(m[1] ?? m[2]) ? mac("time", { place: m[1] ?? m[2] }) : null)],
   [/^what(?:'s| is) on (?:my|the) clipboard$|^read (?:me )?(?:my|the) clipboard$/, () => mac("clipboard")],
+  [/^(?:turn |put )?(?:the |my )?(?:screen )?brightness (up|down)$|^(?:turn|put) (up|down) (?:the |my )?(?:screen )?brightness$|^(?:make )?(?:the |my )?screen (brighter|darker|dimmer)$/, (m) => mac("brightness", { to: /up|brighter/i.test(m[1] ?? m[2] ?? m[3]) ? "up" : "down" })],
+  [/^(?:(?:play|skip to) the )?(next|previous|last) (?:song|track)$|^(skip) (?:this |the )?(?:song|track)$/, (m) => mac("music", { key: /next|skip/i.test(m[1] ?? m[2]) ? "next" : "previous" })],
+  [/^(pause|stop|resume|play) (?:the |my )?(?:music|song|track)$/, (m) => mac("music", { key: /pause|stop/i.test(m[1]) ? "pause" : "play" })],
+  [/^(?:replace|change) (?:every |all (?:the )?)?["“]?(.{1,60}?)["”]? (?:with|to|by) ["“]?(.{1,60}?)["”]?(?: everywhere)?$/, (m) => (/^replace\b/i.test(m.input) || /["“]/.test(m.input) ? mac("replace", { find: bare(m[1]), with: bare(m[2]) }) : null)],
   // Apps and windows.
   [/^hide (?:everything|all) else$|^hide (?:all (?:the )?)?other (?:apps|windows)$/, () => mac("hide", { others: true })],
   [/^hide (?!the |this|that|it|my )(.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("hide", { app }) : null; }],

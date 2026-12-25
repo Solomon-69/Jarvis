@@ -41,22 +41,33 @@ enum Desk {
     /// A shortcut macOS itself listens for (the next desktop, lock, the emoji picker).
     static func systemKey(code: Int, mods: [String]) throws {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
-        var flags: CGEventFlags = []
-        for m in mods {
-            switch m {
-            case "ctrl": flags.insert(.maskControl)
-            case "cmd": flags.insert(.maskCommand)
-            case "shift": flags.insert(.maskShift)
-            case "alt": flags.insert(.maskAlternate)
-            default: throw NativeError.invalidArgs("unknown modifier \(m)")
-            }
-        }
-        if (123...126).contains(code) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) } // an arrow key says so of itself
+        let known: [String: (CGKeyCode, CGEventFlags)] = ["ctrl": (59, .maskControl), "cmd": (55, .maskCommand), "shift": (56, .maskShift), "alt": (58, .maskAlternate)]
+        let held = try mods.map { m in guard let k = known[m] else { throw NativeError.invalidArgs("unknown modifier \(m)") }; return k }
         let source = CGEventSource(stateID: .hidSystemState)
-        for down in [true, false] {
-            guard let e = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down) else { throw NativeError.failed("no key event") }
+        func post(_ key: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
+            guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { return }
             e.flags = flags
             e.post(tap: .cghidEventTap)
+            usleep(8_000)
+        }
+        // The modifiers go down and up as keys of their own, as on a keyboard: macOS's own shortcuts look for that.
+        var flags: CGEventFlags = []
+        for (key, flag) in held { flags.insert(flag); post(key, true, flags) }
+        let arrow: CGEventFlags = (123...126).contains(code) ? [.maskSecondaryFn, .maskNumericPad] : [] // an arrow key says so of itself
+        post(CGKeyCode(code), true, flags.union(arrow))
+        post(CGKeyCode(code), false, flags.union(arrow))
+        for (key, flag) in held.reversed() { flags.remove(flag); post(key, false, flags) }
+    }
+
+    /// The keys with a picture on them: brightness and the music keys, as the keyboard sends them.
+    static func mediaKey(_ name: String) throws {
+        guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
+        guard let code = ["brightness_up": 2, "brightness_down": 3, "play": 16, "next": 17, "previous": 18][name] else { throw NativeError.invalidArgs("no such key: \(name)") }
+        for down in [true, false] {
+            let state = down ? 0xA : 0xB
+            let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0,
+                                       windowNumber: 0, context: nil, subtype: 8, data1: (code << 16) | (state << 8), data2: -1)
+            e?.cgEvent?.post(tap: .cghidEventTap)
             usleep(12_000)
         }
     }

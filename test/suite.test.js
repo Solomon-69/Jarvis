@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parseList, parseRecipes, suiteAsked } from "../src/suite/list.js";
 import { Results, median, summary } from "../src/suite/report.js";
 import { SuiteRun } from "../src/suite/runner.js";
-import { putInPlace, sceneOf } from "../src/suite/stage.js";
+import { putBackLater, putInPlace, sceneOf } from "../src/suite/stage.js";
 
 const LIST = `# List\n\n## 4. Menu bar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 4.1 | Volume | Set volume to 30% | Volume reads 30 | Direct |\n| 4.2 | Dark | Switch to dark | It is dark | Direct |\n
 ## 10. Calendar\n\n| ID | Test | Say this | Passes when | Lane |\n| --- | --- | --- | --- | --- |\n| 10.1 | New event | Add Test tomorrow at 3 | Event on right day | Direct |\n
@@ -98,4 +98,20 @@ test("files a test sorted away come back", () => {
   mkdirSync(join(dir, "Documents")); writeFileSync(join(dir, "Documents", "list.md"), "x");
   putInPlace(dir, ["list.md"]);
   assert.equal(readFileSync(join(dir, "list.md"), "utf8"), "x");
+});
+
+test("the volume and a full screen are put back after their test", async () => {
+  const ran = [], said = [], script = async (s) => { ran.push(s); return "16|false"; }, say = async (w) => said.push(w);
+  await (await putBackLater({ say: "Set volume to 30%" }, say, script))();
+  assert.equal(ran.at(-1), "set volume output volume 16 output muted false");
+  await (await putBackLater({ say: "Make this full screen" }, say, script))();
+  assert.deepEqual(said, ["Leave full screen"]); assert.equal(ran.length, 2);
+});
+
+test("\"it\" in the next test means what the last one made", async () => {
+  const seen = [], runs = fakeRuns((w) => (/^Check only/.test(w) ? [true, "PASS yes"] : [true, "Made the note."])), start = runs.start;
+  runs.start = (w, o) => { seen.push(o.context.suite); return start(w); };
+  const run = new SuiteRun(runs, { dir: tmpdir(), rules: "Only mine." }, "x");
+  await run.one({ ...T, say: "Make a note called Jarvis Test" }); await run.one({ ...T, say: "Add milk to it" });
+  assert.equal(seen[0], "Only mine."); assert.match(seen[1], /just before this one was "Make a note called Jarvis Test".*Only mine\./s);
 });

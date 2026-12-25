@@ -9,7 +9,7 @@ import { setSubject } from "../agent/subject.js";
 import { readList, recipesIn, suiteAsked } from "./list.js";
 import { Results, median, summary } from "./report.js";
 import { makeFiles } from "./setup.js";
-import { putInPlace, setScene } from "./stage.js";
+import { putBackLater, putInPlace, setScene } from "./stage.js";
 
 const TEST_MS = 75_000, CHECK_MS = 45_000, PAINT_MS = 420_000, SLOWEST = 20, ROUNDS = 4, BETTER = 0.95, FULL = 0.95;
 const ONCE = /\b(?:send|reply|text|email|call|facetime|delete|bin|trash|rename|new|add|make|create|eject|force|quit|restart|log ?out|move)\b/i; // twice is not the same
@@ -32,7 +32,9 @@ export class SuiteRun {
 
   /** One request, from the words to its last word: {ok, text, ms, method}. `agent`: past the direct commands and saved routines. */
   async say(words, { agent = false, tried, limit = TEST_MS, thread = "same", rules = true } = {}) {
-    const t0 = Date.now(), context = { ...(rules && this.ask.rules && { suite: this.ask.rules }), ...(tried && { tried }) };
+    const t0 = Date.now(), b = rules ? this.before : null;
+    const suite = [b ? `The user's request just before this one was "${b.say}", and it was done: "${b.text}". "It", "that" and "this" mean that thing, or what is in front.` : "", rules ? this.ask.rules : ""].filter(Boolean).join(" ");
+    const context = { ...(suite && { suite }), ...(tried && { tried }) };
     const did = [];
     let off, child;
     const end = new Promise((ok) => {
@@ -63,15 +65,18 @@ export class SuiteRun {
     setSubject({ folder: this.ask.dir });
     if (/^stop$/i.test(t.say)) return this.stopTest(t);
     try { await setScene(t, this.ask.dir); } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
+    const putBack = await putBackLater(t, (words) => this.say(words, { limit: 15_000 }));
     let tried = "", r, c;
     for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
       r = await this.say(t.say, i ? { agent: true, tried } : { thread: "same" });
-      if (this.halted) return null;
+      if (this.halted) { await putBack().catch(() => {}); return null; }
       c = r.ok || !/^not finished/.test(r.text) ? await this.check(t, r.text, r.did) : { pass: false, note: r.text };
       if (NEEDS.test(`${r.text} ${c.pass ? "" : c.note}`)) { this.needs.push(`${t.id} ${t.test}: ${(c.pass ? r.text : c.note || r.text).slice(0, 180)}`); if (!c.pass) break; }
       if (c.pass || c.unsure) break; // doing it again would show no more
       tried = `${r.text.slice(0, 120)} (${c.note.slice(0, 120)})`;
     }
+    await putBack().catch((e) => this.runs.rt.log?.(`tests: not put back: ${e.message}`));
+    if (r) this.before = { say: t.say, text: r.text.slice(0, 160) };
     return r ? { ...t, pass: c.pass, ms: r.ms, method: r.method, note: c.note, round } : null;
   }
 

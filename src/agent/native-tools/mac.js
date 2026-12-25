@@ -84,6 +84,11 @@ async function arrange({ left, right, app, place }, { rt }) {
 }
 
 /** Every window on the screen, front first, with its place: what a second look at "side by side" needs. */
+async function replace({ find, with: by = "" }, { rt }) {
+  const app = (await frontApp())?.bundle, { count } = await helper(rt)("replace", { app, find, with: by });
+  return ok(`Replaced in ${count} place${count === 1 ? "" : "s"}.`);
+}
+
 async function windows(_a, { rt }) {
   const [list, [w, h]] = await Promise.all([helper(rt)("windows", {}), jxa(`ObjC.import("AppKit"); const f = $.NSScreen.mainScreen.frame.size; JSON.stringify([f.width, f.height])`, 5000).then(JSON.parse)]);
   return ok(`the screen is ${w} x ${h}. Front first: ${list.windows.map((x) => { const [l, t, a, b] = String(x.frame).split(","); return `${x.app} "${x.title}" from (${l}, ${t}), ${a} x ${b}`; }).join("; ")}`);
@@ -100,6 +105,26 @@ async function views({ view = "all" }) {
   return ok(view === "desktop" ? "The desktop shows." : "All windows show.");
 }
 const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 123 : 124, ["ctrl"], rt); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
+
+/** How bright the built-in screen is, 0 to 1; null on a Mac without one. */
+async function brightness(run) {
+  const t = await run("/usr/sbin/ioreg", ["-rc", "AppleARMBacklight"]).catch(() => ""), m = /"brightness"=\{([^}]*)\}/.exec(t)?.[1], n = (k) => Number(new RegExp(`"${k}"=(\\d+)`).exec(m ?? "")?.[1]);
+  return m && n("max") ? n("value") / n("max") : null;
+}
+async function bright({ to = "up" }, { run, rt }) {
+  const was = await brightness(run);
+  for (let i = 0; i < 2; i++) await helper(rt)("mediakey", { key: `brightness_${to === "down" ? "down" : "up"}` });
+  let now = was;
+  for (let i = 0; was !== null && i < 12 && now === was; i++) { await wait(60); now = await brightness(run); }
+  if (now !== null && now === was) return was > 0.98 && to === "up" ? ok("The screen is as bright as it goes already.") : { text: "error: the brightness did not change" };
+  return ok(to === "down" ? "The screen is darker." : "The screen is brighter.");
+}
+// The play key starts what is stopped and stops what plays, so first: is there sound now?
+const sounding = async (run) => /coreaudiod[^\n]*audio[^\n]*(?:preventuseridlesleep|audio-out)/i.test(await run("/usr/bin/pmset", ["-g", "assertions"]).catch(() => ""));
+const music = async ({ key = "play" }, { run, rt }) => {
+  if (key === "pause" && !(await sounding(run))) return ok("Nothing is playing.");
+  if (key === "play" && (await sounding(run))) return ok("It is playing.");
+  if (key === "pause") key = "play"; await helper(rt)("mediakey", { key }); return ok({ play: "Done.", next: "Next one.", previous: "The one before." }[key]); };
 
 const setting = (read, write, on, off) => async ({ state }, { run, rt }) => {
   const was = (await read(run)) === true, want = state === "toggle" || !state ? !was : state === "on";
@@ -197,12 +222,12 @@ const font = async ({ name }, { run }) => {
 };
 const emoji = async (_a, { rt }) => { await systemKey(49, ["ctrl", "cmd"], rt); return ok("The emoji picker is open."); };
 
-const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, windows, next_window: nextWindow, views, desktop, dock, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, windows, next_window: nextWindow, views, desktop, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
-arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; next_window {app?}; views {view: all|desktop|app}; desktop {to: next|previous};
-dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 
 export async function runMac(args = {}, { run = exec, rt, os = platform.name } = {}) {

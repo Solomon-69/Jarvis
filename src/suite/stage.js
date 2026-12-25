@@ -43,6 +43,19 @@ export async function setScene(t, dir) {
   await new Promise((ok) => setTimeout(ok, 700)); // until the window is up
 }
 
+// A test that leaves something changed is followed by the words that change it back.
+const BACK = [[/\bfull screen\b/i, "Leave full screen"], [/\bbrightness up\b/i, "Turn brightness down"], [/\bbrightness down\b/i, "Turn brightness up"]];
+const SOUND = /\bvolume\b|\bmute\b|\bsound\b|\blouder\b|\bquieter\b/i;
+/** What a test may leave changed, noted before it runs: the returned function puts it back. `say` runs a phrase. */
+export async function putBackLater(t, say, script = applescript) {
+  const words = BACK.find(([re]) => re.test(t.say))?.[1];
+  const was = SOUND.test(t.say) ? /(\d+)\|(true|false)/.exec(await script('set v to get volume settings\nreturn (output volume of v as text) & "|" & (output muted of v as text)', { timeout: 4000 }).catch(() => "")) : null;
+  return async () => {
+    if (was) await script(`set volume output volume ${was[1]} output muted ${was[2]}`, { timeout: 4000 }).catch(() => {});
+    if (words) await say(words);
+  };
+}
+
 /** "Sort the folder by file type" sorts the list and the results too: what was in the folder before comes back to its place. */
 export function putInPlace(dir, names) {
   const dirs = readdirSync(dir).filter((n) => !n.startsWith(".") && statSync(join(dir, n)).isDirectory());
