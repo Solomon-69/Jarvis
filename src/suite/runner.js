@@ -155,6 +155,7 @@ export class SuiteRun {
     for (const m of made.missing) this.needs.push(`${m.file} could not be made: ${m.why}`);
     this.recipes = recipesIn(this.ask);
     const keep = readdirSync(this.ask.dir);
+    if (this.ask.goOn) this.results.recall(readList(this.ask));
     const tests = readList(this.ask).filter((t) => !this.results.done.has(t.id)), first = tests.filter((t) => !t.last);
     let cat = "";
     for (const [i, t] of first.entries()) {

@@ -6,6 +6,8 @@ const HEAD = ["id", "test", "pass or fail", "seconds", "method", "note"];
 const cell = (v) => { const s = String(v ?? "").replace(/\s+/g, " ").trim(); return /[",]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
 export const csvRow = (r) => HEAD.map((h) => cell(r[h] ?? (h === "pass or fail" ? (r.pass === null ? "skipped" : r.pass ? "pass" : "fail") : h === "seconds" ? (r.ms / 1000).toFixed(2) : ""))).join(",");
 
+const cellsOf = (line) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1].replace(/^"|"$/g, "").replaceAll('""', '"'));
+
 export class Results {
   constructor(dir, { goOn = false } = {}) {
     this.file = join(dir, "results.csv");
@@ -14,6 +16,13 @@ export class Results {
     if (goOn && existsSync(this.file)) for (const l of readFileSync(this.file, "utf8").split("\n").slice(1)) { const id = /^(\d+\.\d+),/.exec(l)?.[1]; if (id && !/,skipped,|,fail,.*(?:screen (?:is |was )?lock|password field)/i.test(l)) this.done.add(id); }
     else writeFileSync(this.file, `${HEAD.join(",")}\n`);
     this.text = readFileSync(this.file, "utf8");
+  }
+  /** The rows of the run that is continued, with what the list says of each test: the summary and the speed rounds count them too. */
+  recall(tests) {
+    for (const line of this.text.split("\n").slice(1)) {
+      const [id, , verdict, seconds, method, note] = cellsOf(line), t = tests.find((x) => x.id === id);
+      if (t && this.done.has(id)) this.rows.push({ ...t, pass: verdict === "pass", ms: Number(seconds) * 1000, method, note, round: 0 });
+    }
   }
   add(r) { this.rows.push(r); writeFileSync(this.file, (this.text += `${csvRow(r)}\n`)); return r; } // whole each time: a test may have moved the file
 }
