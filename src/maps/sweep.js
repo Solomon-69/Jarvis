@@ -13,8 +13,18 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const isOpen = async (id) => /pid/i.test((await run("/usr/bin/lsappinfo", ["info", "-only", "pid", id])) ?? "");
 // Looked at only while the person has them open: these switch the camera on as they open, and a browser opened and closed again would
 // lose the windows of the last time.
-const ONLY_OPEN = /photo ?booth|facetime|magnifier|desk ?view|^com\.(?:google\.chrome|apple\.safari|microsoft\.edgemac|brave\.|operasoftware)|^org\.mozilla|^company\.thebrowser/i;
+// Premiere is too heavy to open just for this.
+const ONLY_OPEN = /premiere|photo ?booth|facetime|magnifier|desk ?view|^com\.(?:google\.chrome|apple\.safari|microsoft\.edgemac|brave\.|operasoftware)|^org\.mozilla|^company\.thebrowser/i;
 export const onlyOpen = (a) => ONLY_OPEN.test(a.id) || ONLY_OPEN.test(a.name);
+/** Has the person opened this app before? The first opening asks them things ("downloaded from the Internet", "would like to access your
+ * Downloads folder"), and those questions are not for us to bring up (founder 2026-12-25). `used` is Spotlight's last use, `mark` the
+ * quarantine mark, whose 0x40 says that the person agreed to open it. Not known counts as never. */
+export function openedBefore(used, mark) {
+  if (!/\d{4}-\d\d-\d\d/.test(used ?? "")) return false;
+  const flags = parseInt(String(mark ?? "").split(";")[0], 16);
+  return !mark?.trim() || (flags & 0x40) !== 0;
+}
+const known = async (path) => openedBefore(await run("/usr/bin/mdls", ["-raw", "-name", "kMDItemLastUsedDate", path]), await run("/usr/bin/xattr", ["-p", "com.apple.quarantine", path]));
 const onPower = async () => /AC Power/.test((await run("/usr/bin/pmset", ["-g", "batt"])) ?? "AC Power");
 
 /** Apps to learn: no map yet, or one of another version. */
@@ -27,12 +37,12 @@ export function toLearn({ again = false } = {}) {
 
 const failed = new Map();
 /** Opens, reads and closes them. x: the executor; quit(id): asks an app to close, saving nothing. stop(): true to end early. */
-export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), stop = () => false, log = () => {} } = {}) {
+export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), stop = () => false, log = () => {}, before = known } = {}) {
   let n = 0;
   for (const a of list) {
     if (stop()) break;
     const was = await isOpen(a.id);
-    if (!was && onlyOpen(a)) continue;
+    if (!was && (onlyOpen(a) || !(await before(a.path)))) continue; // learned once the person has it open
     if (!was && (await run("/usr/bin/open", ["-g", "-j", a.path], 15000)) === null) { failed.set(a.id, a.version); continue; }
     let map = null;
     for (const end = Date.now() + (was ? 1500 : 9000); !map && Date.now() < end && !stop();) { await wait(was ? 50 : 900); map = await learn(x, a, log).catch(() => null); }

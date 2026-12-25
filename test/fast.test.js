@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readLine, slimRows, slimText, slimChange, findRows } from "../src/fast/slim.js";
 import { findNamed, namedTargets } from "../src/fast/targets.js";
-import { menuPath } from "../src/fast/steps.js";
+import { fastStep, menuPath } from "../src/fast/steps.js";
 import { segments, fastAct, appFor } from "../src/fast/plan.js";
 import { fastTools, ownHelp } from "../src/fast/tools.js";
 import { Stages } from "../src/agent/stages.js";
@@ -212,4 +212,13 @@ test("a pop-up menu is found by the word before it, not the word itself", () => 
 
 test("an address of one of the Mac's own apps opens in that app", () => {
   assert.deepEqual(segments("", [{ open: "https://maps.apple.com/?q=Louvre" }, { open: "https://example.org" }]).list.map((l) => l.open.app), ["Maps", "Safari"]);
+});
+
+test("choose is done at once when the app opened the file by itself", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-choose-")), file = join(dir, "crews.csv");
+  writeFileSync(file, "a");
+  for (const name of ["crews", "crews.csv"]) {
+    const x = { ax: async () => `0 standard window ${name}, ID: main, Secondary Actions: Raise\n\t1 button Bold` };
+    assert.equal(await fastStep({ x }, "Numbers", { choose: file }, {}), "crews.csv is open already");
+  }
 });

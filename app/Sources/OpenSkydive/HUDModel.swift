@@ -76,6 +76,9 @@ final class HUDModel: ObservableObject {
     private var ended: Set<String> = []
     /// Runs other clients started while the bar had none of its own (the service is shared).
     private var foreign: Set<String> = []
+    /// A task someone else gave Jarvis (another agent, a script): the orb works for it too. Ends with its final, or after 25 s of quiet.
+    @Published private(set) var otherRun: String?
+    private var otherQuiet: Task<Void, Never>?
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?
     /// Point shots of the take in progress (PointMarks).
@@ -345,7 +348,22 @@ final class HUDModel: ObservableObject {
         }
     }
 
+    private func followOther(_ event: AgentEvent) {
+        guard let run = event.runID, run != runID, run != lastRunID, !ended.contains(run) else { return }
+        var over = false
+        if case .final = event { over = true }
+        if case .status(_, let state, _) = event { over = ["stopped", "error", "done"].contains(state) }
+        otherQuiet?.cancel()
+        if over { if otherRun != nil { otherRun = nil }; return }
+        if otherRun != run { otherRun = run }
+        otherQuiet = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            if !Task.isCancelled { self?.otherRun = nil }
+        }
+    }
+
     private func handle(_ event: AgentEvent) {
+        followOther(event)
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and

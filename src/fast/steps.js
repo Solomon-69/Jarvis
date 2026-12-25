@@ -98,7 +98,11 @@ async function fileCame(dir, name, since) {
 async function choose(engine, app, path, signal) {
   const { x } = engine, file = full(path);
   if (!existsSync(file)) throw new Error(`there is no file ${path}`);
-  const panel = await waitFor(x, app, (els) => byId(els, OK) ?? byId(els, CANCEL), PANEL_MS, signal);
+  // The app may have opened the file by itself meanwhile (Numbers shows its Open window first): its window then has the file's name.
+  const stem = basename(file, extname(file)).toLowerCase();
+  const open = (els) => els.find((e) => /window/.test(e.role) && [stem, basename(file).toLowerCase()].includes(String(e.name).trim().toLowerCase()));
+  const panel = await waitFor(x, app, (els) => byId(els, OK) ?? byId(els, CANCEL) ?? open(els), PANEL_MS, signal);
+  if (panel && /window/.test(panel.hit.role)) return `${basename(file)} is open already`;
   if (!panel) throw new Error("no panel to choose a file in is open: press what opens it first");
   await goTo(engine, app, file, signal);
   const ok = await waitFor(x, app, (els) => { const b = byId(els, OK); return b && !b.states.includes("disabled") ? b : null; }, 2500, signal);

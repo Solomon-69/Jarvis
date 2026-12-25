@@ -96,7 +96,7 @@ struct BlobView: View {
 
     private func mark(_ size: CGFloat, _ busy: Bool) -> some View {
         Button(action: talk) {
-            LiveOrb(mood: model.phase == .running ? .working : busy ? .listening : .rest, still: reduceMotion).frame(width: 56, height: 56).scaleEffect(size)
+            LiveOrb(mood: model.phase == .running || model.otherRun != nil ? .working : busy ? .listening : .rest, still: reduceMotion).frame(width: 56, height: 56).scaleEffect(size)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }
