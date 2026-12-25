@@ -8,9 +8,6 @@ extension ServiceSupervisor {
     /// another program (a LaunchAgent, a terminal) is restarted there.
     var canRestart: Bool { mode != .external }
 
-    /// The service is not running (exited, waiting to start again, or never started): logs go without it.
-    var isDown: Bool { if case .down = mode { return true } else { return false } }
-
     /// Why it stopped, in words for the user; the technical reason stays in the log.
     func exitReason(_ status: Int32) -> String {
         if status != 0, let why = Self.lastFatal(since: logStart) { NSLog("Jarvis: service ended with \(status): \(why)") }

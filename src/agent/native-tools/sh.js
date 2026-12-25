@@ -70,5 +70,3 @@ export function resolveHomePath(raw, { home = homedir(), searchDesktop = false, 
   if (parts.some((p) => BLOCKED_SEGMENTS.has(p))) throw new Error(`refused sensitive path: ${raw}`);
   return target;
 }
-
-export const joinHome = (sub, home = homedir()) => join(resolve(home), sub);

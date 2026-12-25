@@ -7,7 +7,6 @@
 // A provider may name its own clip instead: `"cue": "/path/to/clip.wav"` (16 kHz mono 16-bit PCM WAV).
 import { readFileSync } from "node:fs";
 
-export const CUE_ZH = "请继续。";
 export const CUE_FILE = new URL("./doubao-cue.wav", import.meta.url);
 
 // The PCM samples of a RIFF WAV file (the bytes after its data chunk header).

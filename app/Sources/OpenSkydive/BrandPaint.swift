@@ -1,37 +1,7 @@
-// How the mark is painted (its shapes are in BrandRing.swift): one unbroken ring of sky, pale above and deep below, and a white pointer
-// in the hole. The corner of the screen shows the same mark with nothing round it, in two parts, so its colours can travel round the
-// ring while the app works (BlobView).
+// How the mark is painted (its shapes are in BrandRing.swift): the mark with nothing round it, and the moving pointer.
 import AppKit
 
 extension BrandMark {
-    /// The ring's colours from its lit side to its deep side.
-    static func ringStops(light: Bool = false) -> [(CGFloat, UInt32, CGFloat)] {
-        [(0, light ? 0xb4e6ff : BrandPalette.white, 1), (0.22, BrandPalette.pale, 1), (0.48, BrandPalette.sky, 1),
-         (0.74, BrandPalette.azure, 1), (1, BrandPalette.deep, 1)]
-    }
-
-    static func drawRing(_ ctx: CGContext, light: Bool = false) {
-        ctx.saveGState()
-        ctx.addPath(ring())
-        ctx.clip()
-        ctx.drawLinearGradient(gradient(ringStops(light: light)), start: CGPoint(x: 110, y: -R), end: CGPoint(x: -40, y: R),
-                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        ctx.restoreGState()
-    }
-
-    static func drawPointer(_ ctx: CGContext, color: UInt32 = 0xffffff) {
-        ctx.addPath(pointer)
-        ctx.setFillColor(rgb(color))
-        ctx.fillPath()
-    }
-
-    /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the pointer is ink.
-    /// No rim, gloss or light of its own: the tile's light is the only one.
-    static func drawMark(_ ctx: CGContext, light: Bool = false) {
-        drawRing(ctx, light: light)
-        drawPointer(ctx, color: light ? BrandPalette.ink : 0xffffff)
-    }
-
     // MARK: The mark by itself
 
     /// The mark with nothing round it, `d` points across, standing still.
