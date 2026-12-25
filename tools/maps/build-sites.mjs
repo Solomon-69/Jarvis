@@ -21,7 +21,7 @@ for (const r of looked.values()) {
   const h = r.host, home = r.home?.blocked ? null : r.home, res = r.results?.blocked ? null : r.results;
   seen++;
   if (!home && !res) { blocked++; if (!search[h] && !READY[h]) continue; }
-  const m = {}, bad = res && /404|not found|page introuvable|error/i.test(res.title);
+  const m = {}, bad = res && !/^ebay\./.test(h) /* shows its error page to programs only */ && /404|doesn.t exist|not found|page introuvable|error/i.test(res.title);
   const parts = h.replace(/\.(?:co|com|org|ac|gov|net)\.[a-z]{2}$/, ".x").split("."), stem = parts.length === 2 ? parts[0] : "", same = (n) => n.toLowerCase().replace(/[^\p{L}\d]/gu, "") === stem.replace(/-/g, "");
   const given = [...(names[h] ?? [])].filter((n) => n.length > 1 && n.length < 26 && !/search|\d{3}/i.test(n));
   const all = given.filter((n, i) => same(n) || (i === 0 && given.length < 3)); // "Ikea Canada" and "BBC Food" are not names of the whole site

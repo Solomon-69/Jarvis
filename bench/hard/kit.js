@@ -24,9 +24,9 @@ export const urls = () => osa('tell application "Safari" to get URL of every tab
 
 export function fresh() { rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR, { recursive: true }); }
 
-/** Picture and film material, made once per Mac by ffmpeg. */
+/** Picture and film material, made once per Mac by ffmpeg; tools/pack.sh puts it in media/, for a Mac without ffmpeg. */
 export function media(name, args) {
-  const file = join(tmpdir(), `jarvis-hard-${name}`);
+  const kept = join(import.meta.dirname, "media", name), file = existsSync(kept) ? kept : join(tmpdir(), `jarvis-hard-${name}`);
   if (!existsSync(file)) sh("/opt/homebrew/bin/ffmpeg", ["-y", "-loglevel", "error", ...args, file], 60000);
   sh("cp", [file, at(name)]);
 }

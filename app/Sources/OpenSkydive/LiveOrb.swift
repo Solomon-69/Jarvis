@@ -15,6 +15,10 @@ struct LiveOrb: NSViewRepresentable {
 final class OrbView: NSView {
     private let glass = CAMetalLayer(), arrow = CALayer(), milk = CAGradientLayer(), shape = CAShapeLayer(), edge = CAShapeLayer(), ring = CAShapeLayer(), clip = CAShapeLayer()
     private var link: CADisplayLink?, last: CFTimeInterval = 0
+    /// With nobody at the Mac for this long there is no one to see the colours: they rest until a hand is back, which saves battery.
+    private static let awaySeconds = 120.0
+    private var watch: Timer?, looked: CFTimeInterval = 0
+    private static var away: Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
     private var mood = OrbMood.rest, still = false
     private var phase: Double = 3, speed = 0.55
     private var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, vx = 0.0, vy = 0.0, clock = 0.0, step = 0.0, place = 0, press = 0.0
@@ -84,13 +88,14 @@ final class OrbView: NSView {
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
 
     func set(_ mood: OrbMood, still: Bool) {
-        guard mood != self.mood || still != self.still || link == nil else { return }
+        guard mood != self.mood || still != self.still || (link == nil && watch == nil) else { return }
         (self.mood, self.still) = (mood, still)
         run()
     }
 
     /// Moving costs little and even less at rest; hidden or with less motion asked for, it stands still.
     private func run() {
+        watch?.invalidate(); watch = nil
         guard window != nil, !still else { link?.invalidate(); link = nil; return draw() }
         if link == nil {
             let l = displayLink(target: self, selector: #selector(tick(_:)))
@@ -103,10 +108,27 @@ final class OrbView: NSView {
 
     @objc private func tick(_ l: CADisplayLink) {
         guard window?.occlusionState.contains(.visible) == true else { return }
+        if mood == .rest, l.timestamp - looked > 5 {
+            looked = l.timestamp
+            if Self.away > Self.awaySeconds { return doze() }
+        }
         let dt = last == 0 ? 0.016 : min(0.05, l.timestamp - last)
         last = l.timestamp
         advance(dt)
         draw()
+    }
+
+    private func doze() {
+        link?.invalidate(); link = nil
+        let t = Timer(timeInterval: 1.5, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self else { return t.invalidate() }
+                if Self.away < 3 { self.run() }
+            }
+        }
+        t.tolerance = 0.5
+        RunLoop.main.add(t, forMode: .common)
+        watch = t
     }
 
     func advance(_ dt: Double) {
