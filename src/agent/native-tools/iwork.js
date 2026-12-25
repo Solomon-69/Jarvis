@@ -29,7 +29,7 @@ export const NUMBERS_PROPERTIES = {
   cells: { type: "object", description: "edit_table: cells to set: {\"B7\": \"12\"}" },
   rows: {
     type: "array",
-    description: "create_table: 2D array of rows, e.g. [[\"Region\", \"Q1\", \"Q2\"], [\"North\", \"120\", \"135\"]]",
+    description: "create_table: rows, e.g. [[\"Region\", \"Q1\"], [\"North\", \"120\"]]",
     items: { type: "array", items: { type: "string" } },
   },
 };

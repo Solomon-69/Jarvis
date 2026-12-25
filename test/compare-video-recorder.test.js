@@ -53,7 +53,7 @@ test("guard: an asked stop ends the recorder with SIGINT and finds nothing left 
 test("guard: a take that dies without stopping still ends the recording", { skip: !posix }, async () => {
   const f = fake("ok");
   const gone = spawnSync(process.execPath, ["-e", ""]).pid;
-  const r = await guard({ parent: gone, maxS: 60, cmd: process.execPath, args: [f.script], openRecordings: f.openRecordings, ...quick, control: {} });
+  const r = await guard({ parent: gone, maxS: 60, cmd: process.execPath, args: [f.script], openRecordings: f.openRecordings, ...quick, pollMs: 600, control: {} });
   assert.equal(r.code, 0);
   assert.match(r.reason, /exited without stopping/);
   assert.deepEqual(r.leaked, []);
