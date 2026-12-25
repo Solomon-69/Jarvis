@@ -36,18 +36,19 @@ struct PermissionDemo: View {
                 PrivacyList(title: "System & App Protection Override", added: added, glow: glow, switches: false, lit: s.step(t) == 0, t: t)
             }
             sheet(PermissionPickSheet(chosen: t > 5.1, pressed: t > 7), shown: s.shown(1, t))
-            sheet(PermissionScopeSheet(pressed: t > 9.7), shown: s.shown(2, t))
-            sheet(PermissionReviewSheet(answered: PermissionScript.answered.filter { t > $0 }.count, pressed: t > 15.5), shown: review)
+            sheet(PermissionScopeSheet(files: false, pressed: t > 9.7), shown: s.shown(2, t))
+            sheet(PermissionReviewSheet(files: false, answered: PermissionScript.answered.filter { t > $0 }.count, pressed: t > 15.5), shown: review)
             sheet(PermissionConfirmSheet(pressed: ramp(t, 17.7, 18)), shown: s.shown(5, t))
         case .files:
-            let turnOn = ramp(t, 10.4, 10.65) * (1 - ramp(t, 15.4, 15.6))
-            settings(dim: s.shown(2, t) + turnOn) {
+            let review = ramp(t, 12.9, 13.15) * (1 - ramp(t, 20.4, 20.6))
+            settings(dim: s.shown(2, t) + s.shown(3, t) + review) {
                 if t < 2.7 { PrivacyPage(pressed: t > 2.3) }
                 else { PrivacyList(title: "Full Disk Access", added: added, glow: glow, lit: s.step(t) == 1, t: t) }
             }
             sheet(PermissionPickSheet(chosen: t > 7.6, pressed: t > 9.6), shown: s.shown(2, t))
-            sheet(PermissionTurnOnSheet(pressed: t > 12.4), shown: turnOn)
-            sheet(PermissionConfirmSheet(pressed: ramp(t, 14.8, 15.1)), shown: s.shown(4, t))
+            sheet(PermissionScopeSheet(files: true, pressed: t > 12.2), shown: s.shown(3, t))
+            sheet(PermissionReviewSheet(files: true, answered: PermissionScript.filesAnswered.filter { t > $0 }.count, pressed: t > 17.4), shown: review)
+            sheet(PermissionConfirmSheet(pressed: ramp(t, 19.8, 20.1)), shown: s.shown(6, t))
         case .microphone:
             desktop(done: ramp(t, 3.2, 3.5) * leaving, symbol: "mic.fill", words: "Jarvis can hear you")
             sheet(PermissionAlert(app: nil, pressed: t > 2.5), shown: s.shown(0, t))

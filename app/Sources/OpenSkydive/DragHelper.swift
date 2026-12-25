@@ -136,9 +136,10 @@ struct DragHelperView: View {
             return ("Press + under the list", hint)
         case .pick: return ("Pick Jarvis", "In Applications. Then press Open.")
         case .scope:
-            return permission == .files ? ("Choose what Jarvis may open", "Full Disk Access lets it find any file.")
+            return permission == .files ? ("Press Bypass System Protections", "Choose Folders allows only some.")
                 : ("Press Override System Protections", "Choose Apps allows only some.")
-        case .review: return ("Read each line and press OK", "Then press Allow, bottom left.")
+        case .review:
+            return (permission == .files ? "Press OK on each line, then Turn On" : "Press OK on each line, then Allow", "This warning is normal. Scroll down for the rest.")
         case .confirm: return ("Use Touch ID or your password", "Your Mac checks that it is you.")
         case .done: return ("Jarvis is allowed", "You can go back to Jarvis now.")
         }

@@ -1284,10 +1284,6 @@
 "In Applications. Then press Open." = "在「應用程式」中。然後按一下「打開」。";
 "Press Override System Protections" = "按一下「覆蓋系統保護」";
 "Choose Apps allows only some." = "「選擇 App」只允許部分 App。";
-"Choose what Jarvis may open" = "選擇 Jarvis 可以打開的內容";
-"Full Disk Access lets it find any file." = "「完整磁碟取用權限」讓它能找到任何檔案。";
-"Read each line and press OK" = "閱讀每一行並按一下「好」";
-"Then press Allow, bottom left." = "然後按一下左下角的「允許」。";
 "Use Touch ID or your password" = "使用 Touch ID 或密碼";
 "Your Mac checks that it is you." = "Mac 會確認是你本人。";
 "Jarvis is allowed" = "已允許 Jarvis";
@@ -1299,7 +1295,6 @@
 "Press Allow when your Mac asks" = "Mac 詢問時按一下「允許」";
 "Done. Jarvis can hear you" = "完成。Jarvis 能聽到你了";
 "Open Full Disk Access" = "打開「完整磁碟取用權限」";
-"If your Mac asks, turn it on" = "如果 Mac 詢問，請打開";
 "Done. Jarvis can find your files" = "完成。Jarvis 能找到你的檔案了";
 "Press Allow for each app" = "為每個 App 按一下「允許」";
 "Done. Jarvis can work inside your apps" = "完成。Jarvis 可以在你的 App 中工作了";
@@ -1332,3 +1327,16 @@
 "Don’t Allow" = "不允許";
 "Show how" = "顯示步驟";
 "In the list on this page." = "在此頁面的列表中。";
+"A normal warning. Press OK on each line" = "這是正常的警告。逐行按一下「好」";
+"Press Bypass System Protections" = "按一下「略過系統保護」";
+"Then press Turn On Full Disk Access" = "然後按一下「打開完整磁碟取用權限」";
+"Choose Folders for “Jarvis” to Access Instead of Full Disk Access" = "選擇「Jarvis」可取用的檔案夾，以代替完整磁碟取用權限";
+"You can choose specific folders for this app to access instead." = "你也可以選擇允許此 App 取用的特定檔案夾。";
+"Bypass System Protections" = "略過系統保護";
+"Choose Folders" = "選擇檔案夾";
+"The red warning is normal" = "紅色警告是正常的";
+"Your Mac shows it for every app that can do this much. Jarvis never reads or types your passwords. During a task, it shows the app it is working in to the AI you chose. You can switch all of this off at any time in System Settings." = "Mac 會為每個擁有這類權限的 App 顯示此警告。Jarvis 絕不讀取或輸入你的密碼。執行任務時，它會把正在使用的 App 顯示給你選擇的 AI。你可以隨時在「系統設定」中關閉這些權限。";
+"Choose Folders allows only some." = "「選擇檔案夾」只允許部分檔案夾。";
+"Press OK on each line, then Turn On" = "逐行按一下「好」，然後按一下「打開」";
+"Press OK on each line, then Allow" = "逐行按一下「好」，然後按一下「允許」";
+"This warning is normal. Scroll down for the rest." = "此警告是正常的。向下捲動查看其餘內容。";

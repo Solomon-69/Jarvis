@@ -1,27 +1,29 @@
 // What macOS 27.3 asks before Jarvis may use the Mac, and its question for the microphone and for each app.
 import SwiftUI
 
-/// "Choose Apps for Jarvis to Control": everything, or only some apps.
+/// "Choose Apps for Jarvis to Control", and for Full Disk Access "Choose Folders": everything, or only some.
 struct PermissionScopeSheet: View {
+    let files: Bool
     let pressed: Bool
     var body: some View {
         VStack(spacing: 7) {
             BrandBadge(size: 32).padding(.top, 14)
-            Text("Choose Apps for “Jarvis” to Control").font(.system(size: 12, weight: .bold)).foregroundStyle(.black.opacity(0.85))
-            Text("You can choose specific apps for this app to control instead.").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.6))
+            Text(files ? "Choose Folders for “Jarvis” to Access Instead of Full Disk Access" : "Choose Apps for “Jarvis” to Control")
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(.black.opacity(0.85)).multilineTextAlignment(.center).frame(width: 230)
+            Text(files ? "You can choose specific folders for this app to access instead." : "You can choose specific apps for this app to control instead.").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.6))
                 .multilineTextAlignment(.center).padding(.horizontal, 30)
             Spacer(minLength: 0)
             Divider()
             HStack(spacing: 6) {
-                SheetButton(title: "Override System Protections", pressed: pressed)
+                SheetButton(title: files ? "Bypass System Protections" : "Override System Protections", pressed: pressed).fixedSize()
                     .overlay(Capsule().strokeBorder(Onb.accent, lineWidth: 1.5))
                 Spacer(minLength: 0)
                 SheetButton(title: "Cancel")
-                SheetButton(title: "Choose Apps", main: true)
+                SheetButton(title: files ? "Choose Folders" : "Choose Apps", main: true).fixedSize()
             }
             .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 1)
         }
-        .modifier(SheetCard(size: CGSize(width: 354, height: 166)))
+        .modifier(SheetCard(size: CGSize(width: 366, height: 166)))
     }
 }
 
@@ -31,59 +33,42 @@ private struct StopSign: View {
     }
 }
 
-/// The five things it will be able to do, each with an OK, then Allow.
+/// What it will be able to do, line by line with an OK each (five, or three for Full Disk Access), then the button that allows it.
 struct PermissionReviewSheet: View {
+    let files: Bool
     let answered: Int
     let pressed: Bool
-    private static let lines: [LocalizedStringKey] = ["Read, Change, Delete, and Export All Your Data", "View Hidden and Recently Deleted Photos",
+    private var lines: ArraySlice<LocalizedStringKey> { Self.all.prefix(files ? 3 : 5) }
+    private static let all: [LocalizedStringKey] = ["Read, Change, Delete, and Export All Your Data", "View Hidden and Recently Deleted Photos",
                                                       "View History and Browse As You on Websites", "Control Your Mac, Apps, and Settings", "Read and Monitor Everything"]
     var body: some View {
         VStack(spacing: 0) {
             StopSign().padding(.top, 9)
             Text("Your Mac will not be able to protect your data from “Jarvis”.").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.black.opacity(0.85))
                 .multilineTextAlignment(.center).lineLimit(2).frame(width: 220, height: 30).padding(.top, 2).padding(.bottom, 3)
-            ForEach(Self.lines.indices, id: \.self) { n in
+            ForEach(lines.indices, id: \.self) { n in
                 HStack(spacing: 7) {
                     Image(systemName: n < answered ? "lock.open.fill" : "lock.fill").font(.system(size: 9)).foregroundStyle(n < answered ? Color(hex: 0xe0382b) : .black.opacity(0.4))
                         .frame(width: 13)
-                    Text(Self.lines[n]).font(.system(size: 9, weight: .medium)).foregroundStyle(.black.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(lines[n]).font(.system(size: 9, weight: .medium)).foregroundStyle(.black.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+                        if files { Capsule().fill(Color.black.opacity(0.1)).frame(width: 150, height: 5) }
+                    }
                     Spacer(minLength: 0)
                     Text(n < answered ? "Undo" : "OK").font(.system(size: 8.5, weight: .semibold)).foregroundStyle(n < answered ? .black.opacity(0.35) : Color(hex: 0xe0382b))
                         .frame(width: 34, height: 14).background(Capsule().fill(Color.black.opacity(0.07)))
                 }
-                .padding(.horizontal, 12).frame(height: 18)
+                .padding(.horizontal, 12).frame(height: files ? 30 : 18)
             }
             Spacer(minLength: 0)
             Divider()
             HStack {
-                SheetButton(title: "Allow System & App Protection Override", main: answered == Self.lines.count, pressed: pressed)
-                    .opacity(answered == Self.lines.count ? 1 : 0.5)
+                SheetButton(title: files ? "Turn On Full Disk Access" : "Allow System & App Protection Override", main: answered == lines.count, pressed: pressed)
+                    .opacity(answered == lines.count ? 1 : 0.5)
                 Spacer(minLength: 0)
                 SheetButton(title: "Cancel")
             }
             .padding(.horizontal, 10).frame(height: 30)
-        }
-        .modifier(SheetCard(size: CGSize(width: 324, height: 204)))
-    }
-}
-
-/// The same for Full Disk Access, in short.
-struct PermissionTurnOnSheet: View {
-    let pressed: Bool
-    var body: some View {
-        VStack(spacing: 8) {
-            StopSign().padding(.top, 16)
-            Text("Your Mac will not be able to protect your data from “Jarvis”.").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.black.opacity(0.85))
-                .multilineTextAlignment(.center).lineLimit(2).frame(width: 230)
-            ForEach([210, 170], id: \.self) { w in Capsule().fill(Color.black.opacity(0.12)).frame(width: CGFloat(w), height: 6) }
-            Spacer(minLength: 0)
-            Divider()
-            HStack {
-                SheetButton(title: "Turn On Full Disk Access", main: true, pressed: pressed)
-                Spacer(minLength: 0)
-                SheetButton(title: "Cancel")
-            }
-            .padding(.horizontal, 10).frame(height: 30).padding(.top, -8)
         }
         .modifier(SheetCard(size: CGSize(width: 324, height: 204)))
     }

@@ -11,6 +11,7 @@ struct PermissionsPage: View {
 
     var body: some View {
         OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once, and it can do what you ask without asking again.")) {
+            VStack(spacing: 18) {
             HStack(alignment: .center, spacing: 28) {
                 PermissionTourView(tour: tour, status: status)
                 .scaleEffect(Self.demoScale)
@@ -19,12 +20,7 @@ struct PermissionsPage: View {
                     VStack(spacing: 0) {
                         ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
                             if i > 0 { Divider().overlay(Color.white.opacity(0.08)) }
-                            PermissionRow(permission: p, granted: status.granted[p] == true, ask: { tour.show(p); p.request() })
-                                .frame(maxHeight: .infinity)
-                                .background(Color.white.opacity(tour.shown == p ? 0.1 : 0))
-                                .contentShape(Rectangle())
-                                .onTapGesture { tour.show(p) }
-                                .help("Show how")
+                            PermissionRow(permission: p, granted: status.granted[p] == true, tour: tour)
                         }
                     }
                     .frame(height: PermissionDemo.size.height * Self.demoScale) // level with the drawing
@@ -33,8 +29,10 @@ struct PermissionsPage: View {
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
                 }
             }
+                PermissionPromise()
+            }
             // The drawing and the list are one height; the pair sits nearer the title than Continue.
-            .padding(.top, 16).padding(.bottom, 72)
+            .padding(.top, 4).padding(.bottom, 36)
         } footer: {
             SecondaryLink(title: String(ui: "Set up later"), fill: false, action: next).fixedSize()
             Spacer()
@@ -47,26 +45,32 @@ struct PermissionsPage: View {
 struct PermissionRow: View {
     let permission: Permission
     let granted: Bool
-    var ask: () -> Void
+    @ObservedObject var tour: PermissionTour
+    private var playing: Bool { tour.shown == permission }
 
     var body: some View {
-        HStack(spacing: 14) {
+        PermissionPick(tour: tour, permission: permission) {
+            HStack(spacing: 14) {
             Image(systemName: permission.symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.1)))
+                .background(RoundedRectangle(cornerRadius: 10).fill(playing ? Onb.accent : Color.white.opacity(0.1)))
+                .symbolEffect(.bounce, value: playing)
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).font(.system(size: 15, weight: .semibold))
                 Text(permission.detail).font(.system(size: 11)).foregroundStyle(Onb.secondary)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
+            }
+            .padding(.leading, 16).padding(.vertical, 7).frame(maxHeight: .infinity)
+        } side: {
+            Group {
             if granted {
                 Label("Granted", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(OnbStatus.green)
             } else {
-                Button { ask() } label: {
+                Button { tour.show(permission); permission.request() } label: {
                     HStack(spacing: 5) {
                         Text("Grant access")
                         Image(systemName: "arrow.up.right")
@@ -80,8 +84,9 @@ struct PermissionRow: View {
                 }
                 .buttonStyle(.plain)
             }
+            }
+            .padding(.trailing, 16)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
+        .frame(maxHeight: .infinity)
     }
 }

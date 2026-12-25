@@ -1284,10 +1284,6 @@
 "In Applications. Then press Open." = "在“应用程序”中。然后点按“打开”。";
 "Press Override System Protections" = "点按“覆盖系统保护”";
 "Choose Apps allows only some." = "“选取 App”只允许部分 App。";
-"Choose what Jarvis may open" = "选择 Jarvis 可以打开的内容";
-"Full Disk Access lets it find any file." = "“完全磁盘访问权限”让它能找到任何文件。";
-"Read each line and press OK" = "阅读每一行并点按“好”";
-"Then press Allow, bottom left." = "然后点按左下角的“允许”。";
 "Use Touch ID or your password" = "使用触控 ID 或密码";
 "Your Mac checks that it is you." = "Mac 会确认是你本人。";
 "Jarvis is allowed" = "已允许 Jarvis";
@@ -1299,7 +1295,6 @@
 "Press Allow when your Mac asks" = "Mac 询问时点按“允许”";
 "Done. Jarvis can hear you" = "完成。Jarvis 能听到你了";
 "Open Full Disk Access" = "打开“完全磁盘访问权限”";
-"If your Mac asks, turn it on" = "如果 Mac 询问，请打开";
 "Done. Jarvis can find your files" = "完成。Jarvis 能找到你的文件了";
 "Press Allow for each app" = "为每个 App 点按“允许”";
 "Done. Jarvis can work inside your apps" = "完成。Jarvis 可以在你的 App 中工作了";
@@ -1332,3 +1327,16 @@
 "Don’t Allow" = "不允许";
 "Show how" = "显示步骤";
 "In the list on this page." = "在此页面的列表中。";
+"A normal warning. Press OK on each line" = "这是正常的警告。逐行点按“好”";
+"Press Bypass System Protections" = "点按“绕过系统保护”";
+"Then press Turn On Full Disk Access" = "然后点按“打开完全磁盘访问权限”";
+"Choose Folders for “Jarvis” to Access Instead of Full Disk Access" = "选取“Jarvis”可访问的文件夹，以代替完全磁盘访问权限";
+"You can choose specific folders for this app to access instead." = "你也可以选取允许此 App 访问的特定文件夹。";
+"Bypass System Protections" = "绕过系统保护";
+"Choose Folders" = "选取文件夹";
+"The red warning is normal" = "红色警告是正常的";
+"Your Mac shows it for every app that can do this much. Jarvis never reads or types your passwords. During a task, it shows the app it is working in to the AI you chose. You can switch all of this off at any time in System Settings." = "Mac 会为每个拥有这类权限的 App 显示此警告。Jarvis 绝不读取或输入你的密码。执行任务时，它会把正在使用的 App 显示给你选择的 AI。你可以随时在“系统设置”中关闭这些权限。";
+"Choose Folders allows only some." = "“选取文件夹”只允许部分文件夹。";
+"Press OK on each line, then Turn On" = "逐行点按“好”，然后点按“打开”";
+"Press OK on each line, then Allow" = "逐行点按“好”，然后点按“允许”";
+"This warning is normal. Scroll down for the rest." = "此警告是正常的。向下滚动查看其余内容。";

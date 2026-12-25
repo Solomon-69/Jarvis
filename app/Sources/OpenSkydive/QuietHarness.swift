@@ -11,9 +11,27 @@ enum QuietHarness {
         // Pictures always in the dark look, whatever the Mac shows now.
         if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
+        pressLater()
         swap(#selector(NSWindow.orderFrontRegardless), #selector(NSWindow.osd_quietOrderFront))
         swap(#selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.osd_quietMakeKey(_:)))
         swap(#selector(NSWindow.makeKey as (NSWindow) -> () -> Void), #selector(NSWindow.osd_quietKey))
+    }
+
+    /// `--press x,y,down,up`: a press inside the app's largest window, from its top left, at those seconds. Only the window gets it.
+    @MainActor private static func pressLater() {
+        let all = CommandLine.arguments
+        guard let i = all.firstIndex(of: "--press"), i + 1 < all.count else { return }
+        let n = all[i + 1].split(separator: ",").compactMap { Double($0) }
+        guard n.count == 4 else { return }
+        for (type, at) in [(NSEvent.EventType.leftMouseDown, n[2]), (.leftMouseUp, n[3])] {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(at))
+                guard let w = NSApp.windows.filter(\.isVisible).max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { return }
+                let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: n[0], y: w.frame.height - n[1]), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+                if let e { w.sendEvent(e) }
+            }
+        }
     }
 
     private static func swap(_ a: Selector, _ b: Selector) {

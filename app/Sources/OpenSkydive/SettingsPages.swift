@@ -51,28 +51,26 @@ struct PermissionsSettings: View {
             Section {
                 ForEach(Permission.allCases) { p in
                     let granted = status.granted[p] == true
-                    HStack(alignment: .center, spacing: 12) {
+                    PermissionPick(tour: tour, permission: p, reach: .init(top: 6, leading: 10, bottom: 6, trailing: 10)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(p.title)
                             Text(p.detail).font(.system(size: 11.5)).foregroundStyle(.secondary).lineSpacing(1.5)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
+                    } side: {
                         if granted {
                             Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         } else {
                             Button("Allow…") { tour.show(p); p.request() }
                         }
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture { tour.show(p) }
-                    .help("Show how")
                 }
             } footer: {
                 Text("macOS ties each approval to Jarvis.app. Turning one off in System Settings takes effect at once.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            Section { PermissionPromise() }
             Section("Apps and folders") {
                 HStack {
                     if let now = access.asking { ProgressView().controlSize(.small); Text("Asking about \(now)") } else { Text("macOS asks once for each app Jarvis works in.") }
