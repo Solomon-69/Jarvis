@@ -17,32 +17,39 @@ private struct SheetButton: View {
     let title: LocalizedStringKey
     var main = false
     var pressed = false
+    var wide = false
     var body: some View {
         Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(main ? .white : .black.opacity(0.8)).lineLimit(1)
-            .padding(.horizontal, 12).frame(height: 20)
+            .padding(.horizontal, 12).frame(maxWidth: wide ? .infinity : nil).frame(height: 20)
             .background(Capsule().fill(main ? Onb.accent : Color.black.opacity(0.08)))
             .brightness(pressed ? -0.15 : 0)
     }
 }
 
-/// Touch ID or the password; `pressed` from 0 to 1 fills the fingerprint as it is read.
+/// Touch ID or the password, as macOS 27.3 draws it; `pressed` from 0 to 1 colours the fingerprint as it is read.
 struct PermissionConfirmSheet: View {
     let pressed: Double
     var body: some View {
-        VStack(spacing: 7) {
-            Image(systemName: "touchid").font(.system(size: 34, weight: .regular))
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "touchid").font(.system(size: 24))
                 .foregroundStyle(Color(white: 0.6).mix(Color(hex: 0xff3b5c), pressed))
-            Text("Privacy & Security").font(.system(size: 12, weight: .bold)).foregroundStyle(.black.opacity(0.85))
-            Text("Touch ID or enter your password to allow this.").font(.system(size: 10)).foregroundStyle(.black.opacity(0.6))
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                SheetButton(title: "Use Password…")
-                SheetButton(title: "Cancel")
+                .frame(width: 34, height: 34).background(Circle().fill(.white)).overlay(Circle().strokeBorder(Color.black.opacity(0.08)))
+                .overlay(alignment: .bottomTrailing) {
+                    RoundedRectangle(cornerRadius: 5).fill(Onb.accent).frame(width: 16, height: 16)
+                        .overlay(Image(systemName: "hand.raised.fill").font(.system(size: 9)).foregroundStyle(.white)).offset(x: 5, y: 2)
+                }
+            Text("Privacy & Security is trying to modify your system settings.").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.black.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Touch ID or enter your password to allow this.").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.65))
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) {
+                SheetButton(title: "Use Password…", wide: true)
+                SheetButton(title: "Cancel", wide: true)
             }
             .padding(.top, 2)
         }
         .padding(.horizontal, 14)
-        .modifier(SheetCard(size: CGSize(width: 208, height: 154)))
+        .modifier(SheetCard(size: CGSize(width: 186, height: 178)))
     }
 }
 
