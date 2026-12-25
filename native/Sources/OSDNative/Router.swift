@@ -118,6 +118,7 @@ final class Router {
                 return ["x": pt.x, "y": pt.y, "label": pt.label]
             }
             throw NativeError.invalidArgs("element requires index or want")
+        case "probe": return try await probeOp(req)
         case "click":
             let app = try await requireApp(req)
             let button = (req["button"] as? String) ?? "left"

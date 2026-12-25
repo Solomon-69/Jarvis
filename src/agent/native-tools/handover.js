@@ -16,8 +16,8 @@ const LIMIT_MS = 30 * 60_000;
 const MAX_PER_RUN = 3;
 
 export const HANDOVER_HELP = "Hand the screen to the user for a step only they may do: a check that they are human " +
-  "(CAPTCHA, \"I'm not a robot\", a slider or picture puzzle, 点一下确认是真人, 安全验证), a sign-in or verification code, " +
-  "or a payment confirmation. Never click, solve or get around such a check yourself. The run pauses and tells the user; " +
+  "(CAPTCHA, \"I'm not a robot\", a slider or picture puzzle, 点一下确认是真人, 安全验证) or a sign-in or verification code. " +
+  "Never click, solve or get around such a check yourself. The run pauses and tells the user; " +
   "the call returns once the window changed and settled (the user finished) or the user speaks. Then observe the app " +
   "again and go on.";
 

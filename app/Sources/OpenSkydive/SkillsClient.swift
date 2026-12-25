@@ -33,7 +33,13 @@ struct SkillsClient {
     private func get<T: Decodable>(_ path: String) async throws -> T {
         let root = base.absoluteString.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
         guard let url = URL(string: "\(root)/\(path)") else { throw URLError(.badURL) }
-        guard let (data, resp) = try? await URLSession.shared.data(from: url) else {
+        // The service takes a second to start with the app: ask again for a while before saying so.
+        var answer = try? await URLSession.shared.data(from: url)
+        for _ in 0..<16 where answer == nil {
+            try await Task.sleep(for: .milliseconds(500))
+            answer = try? await URLSession.shared.data(from: url)
+        }
+        guard let (data, resp) = answer else {
             throw Failure(errorDescription: String(ui: "Open Skydive is still starting up. Please try again in a moment."))
         }
         let decoder = JSONDecoder()

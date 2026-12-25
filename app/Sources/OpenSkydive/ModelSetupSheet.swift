@@ -52,7 +52,7 @@ struct ModelSetupSheet: View {
                             SnippetBox(text: "ollama pull \(model)", maxHeight: 40)
                         } else if isLMStudio {
                             Text("Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:")
-                            SnippetBox(text: "~/.lmstudio/bin/lms get \(model) -y\n~/.lmstudio/bin/lms server start", maxHeight: 56)
+                            SnippetBox(text: "~/.lmstudio/bin/lms get \(model) -y\n~/.lmstudio/bin/lms server start --port 1234", maxHeight: 56)
                         } else {
                             Text("Serve a Qwen vision model with oMLX or another OpenAI-compatible server for Apple silicon, under the model name \(model).")
                         }

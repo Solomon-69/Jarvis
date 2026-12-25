@@ -180,6 +180,15 @@ export class NativeExecutor {
 
   async type(app, text) { if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
   async typeTarget(app) { return this.op("typetarget", { app }, 5000); } // where text would go, read without typing (src/chatguard.js)
+  // What an input would reach (native ActionProbe.swift), for the fixed rules: target is an element index, frame pixels,
+  // {global: [x, y]} screen points, or nothing for a key.
+  async probe(app, target) {
+    if (target?.global) {
+      const w = await this.op("window", { app }, 3000);
+      return this.op("probe", { app, target: [target.global[0] - w.x, target.global[1] - w.y], window: w.windowId, size: { width: w.width, height: w.height } }, 3000);
+    }
+    return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
+  }
   async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 

@@ -22,6 +22,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
+import { startInstant } from "./instant.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
@@ -155,6 +156,8 @@ export class RunManager {
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
+    const quick = provider || context?.point ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions });
+    if (quick) return quick;
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here

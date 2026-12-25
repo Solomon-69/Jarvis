@@ -45,6 +45,8 @@ struct ModelStatus: Decodable, Equatable {
     /// "qwen4 · local", "gemini-3.1-flash-live-preview · streaming".
     /// With a source (cloud, local, key, live: src/status.js), the Agent menu's word for it.
     var agentLabel: String {
+        // Nothing is attached and no model is picked: say what to do, not the name of an empty seat.
+        if agent?.kind == "none" || (agent?.kind == "mcp" && agent?.model == "MCP agent") { return String(ui: "Choose a model") }
         let name = agent?.model ?? agent?.provider ?? String(ui: "model")
         guard let a = agent, let source = a.source, a.kind != "mcp" else { return "\(name) · \(localizedLookup(agent?.kind ?? "local"))" }
         return "\(name) · \(MenuNames.source(DeciderStatus.Provider(name: a.provider ?? "", model: name, kind: a.kind ?? "", source: source)))"

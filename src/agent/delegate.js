@@ -10,6 +10,7 @@
 // Like a built-in run, a delegated run works on a thread (thread.js): its instruction, steers, tool
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
+import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { withContext } from "./thread.js";
 import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { agentSettings } from "./settings.js";
@@ -38,6 +39,7 @@ export class DelegateRun {
     Object.assign(this, { id, instruction, context, hub, rt, thread, threadId: thread?.id ?? null, provider: undefined });
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction];
+    this.rules = rulesOf(this.said); // the fixed rules (src/rules/)
     this.inbox = [];
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
@@ -194,8 +196,8 @@ export class DelegateRun {
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
+        : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) })))
+          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) }));
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
@@ -218,7 +220,7 @@ export class DelegateRun {
     }
     // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
     const v = this.outcome.verdict(answer, done, this.said);
-    this.finish(v.ok, v.text, v.ok ? "done" : "error", v.why ?? undefined);
+    this.finish(v.ok, withSkipped(v.text, this.rules), v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");
   }
 
@@ -236,7 +238,7 @@ export class DelegateRun {
     await this.queued(async () => {
       let raised = false;
       if (front && x?.raise) { try { raised = await x.raise(String(app)); } catch (e) { this.rt.log?.(`open_app: raise ${app}: ${e.message}`); } }
-      if (!raised) await openApp(String(app), { front: !!front });
+      if (!raised) await withRules(this.rules, () => openApp(String(app), { front: !!front }));
     }, { reset: false, ...(front ? { exclusive: true } : { app: String(app) }), label: `${CLIENT} open_app ${app}${front ? " (foreground)" : ""}` });
     return text(front ? `ok: ${app} is now the front app` : `ok: ${app} is running in the background`);
   }

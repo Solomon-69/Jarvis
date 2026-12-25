@@ -46,7 +46,7 @@ open, Open Skydive works on the page over the Chrome DevTools Protocol instead o
 
 ## Not yet
 
-- Password fields: never typed into; saved passwords are filled from the Keychain / Credential Manager (`docs/passwords.md`).
+- Password fields: never typed into (`docs/rules.md`).
 - Connected agents (MCP clients) act in a browser only after the user allows it once in Settings › Browsers
   ("Let connected agents control browsers", config.json `mcpBrowserControl`, `src/executor/mcp-browser.js`); one grant
   covers every browser that is on and stays until the user turns it off. The command bar and its delegate need none.

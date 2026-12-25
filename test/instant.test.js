@@ -1,0 +1,76 @@
+// Instant actions (src/agent/instant.js): plain requests run without a model, everything else goes to the brain.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { InstantBrain, instantPlan } from "../src/agent/instant.js";
+import { evaluate, spokenSum } from "../src/agent/math.js";
+import { paneId, runMacSettings } from "../src/agent/native-tools/macsettings.js";
+import { runNotes } from "../src/agent/native-tools/notes.js";
+
+const APPS = ["Calculator", "Notes", "Safari", "Google Chrome", "System Settings", "Mail"];
+const find = (n) => APPS.find((a) => a.toLowerCase() === String(n).trim().toLowerCase()) ?? null;
+const plan = (t) => instantPlan(t, { find, os: "darwin" });
+const calls = (t) => plan(t)?.rounds.flat().map((c) => [c.name, c.args]);
+
+test("spoken sums become plain expressions", () => {
+  for (const [said, expr, value] of [["add 12 and 44", "12+44", 56], ["128 times 36", "128*36", 4608], ["add twelve and forty four", "12+44", 56],
+    ["subtract 5 from 20", "20-5", 15], ["divide 144 by 12", "144/12", 12], ["15% of 80", "15/100*80", 12], ["1,024 multiplied by 1,024", "1024*1024", 1048576],
+    ["two hundred and five plus one", "205+1", 206], ["0.1 plus 0.2", "0.1+0.2", 0.3]]) {
+    assert.equal(spokenSum(said), expr, said);
+    assert.equal(evaluate(expr), value, expr);
+  }
+  for (const s of ["add milk and eggs", "call 0612345678", "chapter 12", "process.exit(1)"]) assert.equal(spokenSum(s), null, s);
+  assert.equal(evaluate("1/0"), null);
+});
+
+test("plain requests become tool calls", () => {
+  assert.deepEqual(calls("Open Calculator and add 12 and 44").at(-1), ["type_text", { app: "Calculator", text: "12+44=" }]);
+  assert.deepEqual(calls("turn on dark mode, please"), [["system_appearance", { mode: "dark" }]]);
+  assert.deepEqual(calls("turn off dark mode"), [["system_appearance", { mode: "light" }]]);
+  assert.deepEqual(calls("set the volume to 30%"), [["mac_settings", { volume: "30" }]]);
+  assert.deepEqual(calls("open wifi settings"), [["mac_settings", { page: "wifi" }]]);
+  assert.deepEqual(calls("open Notes and write call mum and dad"), [["new_note", { text: "call mum and dad" }]]);
+  assert.deepEqual(calls("open Safari and search for the weather in Paris"), [["open_app", { app: "Safari", search: "the weather in Paris" }]]);
+  assert.deepEqual(calls("go to bbc.co.uk"), [["open_app", { app: "browser", url: "https://bbc.co.uk" }]]);
+  assert.deepEqual(calls("open Notes and Mail"), [["open_app", { app: "Notes" }], ["open_app", { app: "Mail" }]]);
+});
+
+test("anything the patterns do not take whole goes to the brain", () => {
+  for (const t of ["open Notes and delete the last note", "delete my notes", "pay for my order", "rename the screenshots by date", "close all windows",
+    "open Notfound", "send Anna a message saying hi", "turn off wifi", "open Mail and reply to Anna", ""]) assert.equal(plan(t), null, t);
+});
+
+test("the scripted planner hands over calls, then answers; a failure goes to the built-in brain or is said", async () => {
+  const p = plan("Open Calculator and add 12 and 44");
+  const b = new InstantBrain(p);
+  const got = [];
+  const messages = [];
+  const turn = () => b.turn({ messages, onToolCall: (c) => got.push(c.function.name) });
+  await turn();
+  messages.push({ role: "tool", content: "ok: Calculator is running" });
+  await turn();
+  messages.push({ role: "tool", content: "ok: pressed" }, { role: "tool", content: "ok: typed\n12+44\n5\u200e6" });
+  assert.equal((await turn()).text, "12 + 44 = 56, in Calculator.");
+  assert.deepEqual(got, ["open_app", "press_key", "type_text"]);
+
+  const failing = (next) => new InstantBrain(plan("mute"), { next });
+  const run = async (x) => { await x.turn({ messages: [], onToolCall() {} }); return x.turn({ messages: [{ role: "tool", content: "error: no sound" }] }); };
+  assert.equal((await run(failing(() => null))).text, "NOT DONE: no sound.");
+  assert.equal((await run(failing(() => ({ name: "m", model: "m", turn: async () => ({ text: "took over" }) })))).text, "took over");
+});
+
+test("mac_settings: page names and volume", async () => {
+  assert.equal(paneId("the Wi-Fi settings"), "com.apple.wifi-settings-extension");
+  assert.equal(paneId("Privacy & Security"), "com.apple.settings.PrivacySecurity.extension");
+  assert.equal(paneId("nonsense"), null);
+  assert.match((await runMacSettings({ volume: "300" }, { run: async () => "" })).text, /^error/);
+});
+
+test("new_note makes its own note, escapes the text and reads it back", async () => {
+  let script = "";
+  const run = async (_cmd, args) => { script = args.join(" "); return "x-coredata://1\na < b & c"; };
+  const r = await runNotes({ text: "a < b & c" }, { run });
+  assert.match(script, /make new note with properties/);
+  assert.match(script, /a &lt; b &amp; c/);
+  assert.match(r.text, /^ok/);
+  assert.match((await runNotes({ text: "something else" }, { run })).text, /does not read back/);
+});

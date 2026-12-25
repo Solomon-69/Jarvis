@@ -7,6 +7,7 @@
 // so runs and MCP clients share its per-app lanes (lanes.js): the tool calls of one turn on
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
+import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { resizeBar, wantsResize } from "./bar.js";
 import { placeBar } from "./barplace.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
@@ -57,6 +58,7 @@ export class AgentRun {
     this.stateful = brain instanceof RealtimeBrain || brain?.stateful === true;
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction]; // the user's own words in this run (no context lines)
+    this.rules = rulesOf(this.said); // the fixed rules read them, and note what they left out (src/rules/)
     this.inbox = [];
     this.stopped = false;
     this.ctl = null;
@@ -92,7 +94,7 @@ export class AgentRun {
     if (this.result) return this.result;
     if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
     this.brain.close?.(); // a realtime brain holds a session per run
-    const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
+    const t = this.thread; text = withBrowserNotice(withSkipped(text, this.rules), this.said); // the one-time "browser control can be turned off" sentence
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
     t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();
@@ -229,7 +231,9 @@ export class AgentRun {
   }
 
   // Run one tool call; never throws (errors go back to the model as the tool result).
-  async exec(call, signal, slot = 0, skipState = null) {
+  exec(call, signal, slot = 0, skipState = null) { return withRules(this.rules, () => this.execCall(call, signal, slot, skipState)); }
+
+  async execCall(call, signal, slot, skipState) {
     const name = call.function.name;
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     let args;

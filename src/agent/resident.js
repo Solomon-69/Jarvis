@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { logCall } from "./carry.js";
 import { withContext } from "./thread.js";
 import { parseFollowup } from "./followup.js";
+import { rulesOf, withRules } from "../rules/index.js";
 
 export const RESIDENT_MS = 15 * 60 * 1000;
 export const CLIENT = "resident";
@@ -88,7 +89,7 @@ export class ResidentRun {
     const args = { app: this.edit.app, steps: [step], state: "none" };
     this.status("acting", "act");
     this.emit({ type: "tool", name: "act", args, state: "started" });
-    const result = await this.rt.call("act", args, CLIENT, { signal: this.ctl.signal, onStep: (s) => this.emit({ type: "step", ...s, agent: "Open Skydive", agent_id: CLIENT }) });
+    const result = await withRules(this.rules ??= rulesOf([this.instruction]), () => this.rt.call("act", args, CLIENT, { signal: this.ctl.signal, onStep: (s) => this.emit({ type: "step", ...s, agent: "Open Skydive", agent_id: CLIENT }) }));
     const text = result.content?.find((c) => c.type === "text")?.text ?? "";
     let r = result.structuredContent ?? {};
     if (!result.structuredContent) { try { r = JSON.parse(text); } catch { /* error text */ } }

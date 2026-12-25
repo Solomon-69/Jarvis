@@ -19,7 +19,8 @@ import { canvasOf, fitLines } from "./canvas.js";
 import { pressKey } from "./keyrepeat.js";
 import { resultForStep, resultForError, summarizeEffects } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
-import { checkSecureTyping, fillPassword } from "./secrets/index.js";
+import { checkSecureTyping } from "./secrets/field.js";
+import { checkDescription } from "./rules/index.js";
 
 export { penLines };
 const q = (v) => JSON.stringify(v);
@@ -145,7 +146,6 @@ export class Engine {
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
     if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
-    if ("fill_password" in step) { await on("fill_password", null, null, "••••"); checkAbort(sig); return fillPassword(this.x, app, step.fill_password ?? {}); } // never shown, logged or traced (secrets/)
     if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
     if ("scroll" in step) {
       const { direction, pages } = step.scroll;
@@ -182,6 +182,7 @@ export class Engine {
     }
     if ("shift" in step) { checkAbort(sig); return shiftStep(this.x, app, { ...step.shift, ...(step.modifiers && { modifiers: modifiersOf(step) }) }, { signal: sig, onStep: hooks.onStep, maxWidth: hooks.maxWidth }); }
     if ("locate_click" in step) {
+      checkDescription(app, step.locate_click);
       let r = located;
       if (!r) {
         const frame = await this.x.frame(app);

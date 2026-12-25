@@ -135,7 +135,7 @@ test("locate_click honours AbortSignal while vision call is in flight", async ()
   const x = makeExecutor({ axDelayMs: 5000 });
   const t0 = Date.now();
   setTimeout(() => ctl.abort(new Error("steered")), 30);
-  const res = await new Engine(x, vision).plan({ app: "Notes", steps: [{ locate_click: "Send" }] }, { signal: ctl.signal });
+  const res = await new Engine(x, vision).plan({ app: "Notes", steps: [{ locate_click: "the toolbar" }] }, { signal: ctl.signal });
   clearTimeout(timer);
   assert.ok(Date.now() - t0 < 500, "aborted vision call promptly");
   assert.equal(seenSignal, ctl.signal);

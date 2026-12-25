@@ -8,6 +8,8 @@ import {
   runNumbers, runPages, runTextEdit, wantsNumbers, wantsPages, wantsTextEdit,
 } from "./iwork.js";
 import { KEYNOTE_HELP, KEYNOTE_PROPERTIES, runKeynote, wantsKeynote } from "./keynote.js";
+import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSettings } from "./macsettings.js";
+import { NOTES_HELP, NOTES_PROPERTIES, runNotes, wantsNotes } from "./notes.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
 import { SHORTCUTS_HELP, SHORTCUTS_PROPERTIES, runShortcuts, wantsShortcuts } from "./shortcuts.js";
@@ -18,7 +20,9 @@ const fn = (name, description, properties, required) =>
 
 const SPECS = [
   { name: "system_appearance", os: "both", wants: wantsAppearance, help: APPEARANCE_HELP, props: APPEARANCE_PROPERTIES, req: ["mode"], run: runAppearance },
+  { name: "mac_settings", os: "darwin", wants: wantsMacSettings, help: MAC_SETTINGS_HELP, props: MAC_SETTINGS_PROPERTIES, req: [], run: runMacSettings },
   { name: "files", os: "both", wants: wantsFiles, help: FILES_HELP, props: FILES_PROPERTIES, req: ["action", "path"], run: runFiles },
+  { name: "new_note", os: "darwin", wants: wantsNotes, help: NOTES_HELP, props: NOTES_PROPERTIES, req: ["text"], run: runNotes },
   { name: "reminders", os: "darwin", wants: wantsReminders, help: REMINDERS_HELP, props: REMINDERS_PROPERTIES, req: ["action"], run: runReminders },
   { name: "shortcuts", os: "darwin", wants: wantsShortcuts, help: SHORTCUTS_HELP, props: SHORTCUTS_PROPERTIES, req: ["action"], run: runShortcuts },
   { name: "numbers", os: "darwin", wants: wantsNumbers, help: NUMBERS_HELP, props: NUMBERS_PROPERTIES, req: ["action"], run: runNumbers },

@@ -1,0 +1,202 @@
+// Instant actions: requests plain enough to need no model at all. "Open Notes", "add 12 and 44 in Calculator", "turn on
+// dark mode", "volume 30", "make a note saying …", "search for …", "open Wi-Fi settings" are read by patterns here and
+// run at once through the same tools, guards and events as a planned task (AgentRun), with a scripted planner in place
+// of a model. They work with no brain connected. A request the patterns do not take whole goes to the brain as usual,
+// and so does one whose first action fails, when a built-in brain is there to take over.
+import { randomUUID } from "node:crypto";
+import { AgentRun } from "./loop.js";
+import { darwinApps } from "./early-apps.js";
+import { evaluate, spokenSum } from "./math.js";
+import { paneId } from "./native-tools/macsettings.js";
+import { platform } from "../platform/index.js";
+import { emptyUsage } from "./chat.js";
+
+const installed = darwinApps();
+const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|skydive|open skydive,|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
+const TRAIL = /(?:[\s,]+(?:please|for me|now|thanks|thank you|right now))+$/i;
+const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
+const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
+
+const tidy = (s) => {
+  let t = String(s).trim().replace(/[.!?。！？]+$/, "").trim();
+  for (let i = 0; i < 3; i++) t = t.replace(LEAD, "").replace(TRAIL, "").trim();
+  return t;
+};
+const call = (name, args) => ({ name, args });
+const appNamed = (words, find) => { const m = APP_WORDS.exec(words.trim()); return m ? find(m[1]) ?? find(words.trim()) : null; };
+const browserNamed = (w, find) => (/^(?:the |my )?browser$/i.test(w) ? "browser" : /^chrome$/i.test(w) ? find("Google Chrome") : /^edge$/i.test(w) ? find("Microsoft Edge") : /^brave$/i.test(w) ? find("Brave Browser") : find(w));
+const DOMAIN = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i;
+
+const calculator = (expr) => ({
+  rounds: [[call("open_app", { app: "Calculator" })], [call("press_key", { app: "Calculator", key: "Escape", repeat: 2 }), call("type_text", { app: "Calculator", text: `${expr}=` })]],
+  check: (texts) => {
+    const v = evaluate(expr), seen = (texts.at(-1) ?? "").replace(/[\u200e\u200f\u2066-\u2069\s,]/g, "");
+    return v !== null && seen.includes(String(v).replace("-", "")) ? { ok: true, text: `${pretty(expr)} = ${v}, in Calculator.` } : { ok: false };
+  },
+});
+const pretty = (e) => e.replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/(\d)-/g, "$1 − ");
+const done = (text) => () => ({ ok: true, text });
+const last = (fallback) => (texts) => ({ ok: true, text: sentence((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, "")) || fallback });
+const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, ".") : "");
+
+/** One request without "and": {rounds, check}, or null when it is not an instant action. */
+function single(t, find, prev) {
+  let m;
+  // Sums, in Calculator when it is named or was just opened, else answered straight away.
+  if ((m = /^(?:(?:what(?:'s| is| are)|calculate|compute|work out|do|how much is|type|enter)\s+)?(.+?)(?:\s+(?:in|on|using|with)\s+(?:the\s+)?calculator)?$/i.exec(t))) {
+    const expr = spokenSum(m[1]);
+    if (expr) {
+      const v = evaluate(expr);
+      if (v === null) return null;
+      return /calculator$/i.test(t) || prev === "Calculator" ? { ...calculator(expr), app: "Calculator" } : { rounds: [], check: done(`${pretty(expr)} = ${v}.`) };
+    }
+  }
+  if ((m = /^(?:turn (?:on|off)|switch (?:to|on|off)|enable|disable|activate|use|go to|set (?:it |the mac |my mac )?to|change to|toggle)\s+(?:the\s+)?(dark|light)\s*(?:mode|appearance|theme)$/i.exec(t) ?? /^(?:make (?:it|the screen|my mac) )?(dark|light) mode$/i.exec(t))) {
+    const off = /\b(off|disable)\b/i.test(t), want = m[1].toLowerCase();
+    const mode = /^toggle/i.test(t) ? "toggle" : off ? (want === "dark" ? "light" : "dark") : want;
+    return { rounds: [[call("system_appearance", { mode })]], check: last("Done.") };
+  }
+  if (/^(?:toggle|switch) (?:the )?appearance$/i.test(t)) return { rounds: [[call("system_appearance", { mode: "toggle" })]], check: last("Done.") };
+  const vol = (v) => ({ rounds: [[call("mac_settings", { volume: String(v) })]], check: last("Done.") });
+  if ((m = /^(?:set |turn |change |put )?(?:the )?(?:sound )?volume (?:to |at )?(\d{1,3})\s*(?:%|per ?cent)?$/i.exec(t)) && Number(m[1]) <= 100) return vol(m[1]);
+  if (/^(?:turn (?:the )?(?:volume|sound) up|turn up (?:the )?(?:volume|sound)|(?:make it )?louder|volume up)$/i.test(t)) return vol("up");
+  if (/^(?:turn (?:the )?(?:volume|sound) down|turn down (?:the )?(?:volume|sound)|(?:make it )?quieter|volume down)$/i.test(t)) return vol("down");
+  if (/^(?:mute|mute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound off|turn off (?:the )?sound)$/i.test(t)) return vol("mute");
+  if (/^(?:unmute|unmute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound on|turn on (?:the )?sound)$/i.test(t)) return vol("unmute");
+  if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|open skydive)$/i.test(m[1]) && paneId(m[1])) {
+    return { rounds: [[call("mac_settings", { page: m[1].toLowerCase() })]], check: done(`System Settings shows ${m[1]}.`), app: "System Settings" };
+  }
+  // The web: a search or an address, in the browser named or the usual one.
+  if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1])) {
+    const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
+    return app ? { rounds: [[call("open_app", { app, search: m[1].replace(/^the web for /i, "") })]], check: last("The search is open."), app } : null;
+  }
+  if ((m = /^(?:open|go to|visit|show me|load)\s+(\S+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && DOMAIN.test(m[1])) {
+    const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
+    const url = /^https?:/i.test(m[1]) ? m[1] : `https://${m[1]}`;
+    return app ? { rounds: [[call("open_app", { app, url })]], check: last("The page is open."), app } : null;
+  }
+  // Notes: a new note with the words as said.
+  const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)|\s*[:,])\s*(.+)$/i.exec(t)
+    ?? /^in (?:the )?notes(?: app)?,?\s+(?:write|type|add)(?:\s*[:,])?\s+(.+)$/i.exec(t) ?? (prev === "Notes" ? /^(?:write|type|add|make a (?:new )?note(?: that says| saying)?)(?:\s*[:,])?\s+(.+)$/i.exec(t) : null);
+  if (note && find("Notes")) {
+    const text = note[1].replace(/^["“](.*)["”]$/, "$1");
+    return { rounds: [[call("new_note", { text })]], check: last("The note is made."), app: "Notes" };
+  }
+  if ((m = /^(?:remind me to|add a reminder to|create a reminder to|set a reminder to)\s+(.+?)(?:\s+(today|tomorrow))?(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))?(?:\s+(today|tomorrow))?$/i.exec(t)) && !/\b(?:on|next|every|in \d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(m[1])) {
+    const due = m[2] ?? m[4];
+    return { rounds: [[call("reminders", { action: "add", title: m[1], ...((due || m[3]) && { due_date: (due ?? "today").toLowerCase() }), ...(m[3] && { due_time: m[3] }) })]], check: last("The reminder is added.") };
+  }
+  if ((m = /^(?:open|launch|start|open up|start up)\s+(.+)$/i.exec(t))) {
+    const names = m[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => (BROWSER.test(w) ? browserNamed(w, find) : appNamed(w, find)));
+    if (names.length && names.every(Boolean)) return { rounds: [names.map((app) => call("open_app", { app }))], check: done(`${list(names.map((n) => (n === "browser" ? "The browser" : n)))} ${names.length > 1 ? "are" : "is"} open.`), app: names.at(-1) };
+  }
+  if ((m = /^(?:quit|close|exit)\s+(.+)$/i.exec(t)) && !/\b(window|tab|tabs|windows|everything|all)\b/i.test(m[1])) {
+    const names = m[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => appNamed(w, find));
+    if (names.length && names.every(Boolean)) return { rounds: [names.map((app) => call("quit_app", { app }))], check: done(`${list(names)} ${names.length > 1 ? "are" : "is"} closed.`) };
+  }
+  return null;
+}
+const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
+
+/** The plan for a whole instruction, one or several instant actions joined by "and" / "then", or null. */
+export function instantPlan(instruction, { find = installed, os = platform.name } = {}) {
+  if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
+  const t = tidy(instruction);
+  if (!t) return null;
+  const whole = single(t, find);
+  if (whole) return whole;
+  const parts = t.split(/\s*(?:,\s*)?\b(?:and then|then|and)\b\s*|\s*,\s*(?=(?:open|turn|set|write|type|search|go|make|add|mute)\b)/i).filter(Boolean);
+  // A comma or "and" inside what the user dictates belongs to the words: only the first join is tried when the rest is free text.
+  for (const pieces of [parts, firstSplit(t)]) {
+    if (pieces.length < 2 || pieces.length > 5) continue;
+    const plans = [];
+    let prev;
+    for (const p of pieces) { const x = single(tidy(p), find, prev); if (!x) break; plans.push(x); prev = x.app ?? prev; }
+    if (plans.length !== pieces.length) continue;
+    // "open Calculator and add 12 and 44": the later plan opens the app itself.
+    const kept = plans.filter((x, i) => !(x.app && x.rounds.length === 1 && x.rounds[0].length === 1 && x.rounds[0][0].name === "open_app" && !x.rounds[0][0].args.url && !x.rounds[0][0].args.search && plans[i + 1]?.app === x.app));
+    return join(kept);
+  }
+  return null;
+}
+const firstSplit = (t) => { const m = /^(.+?)\s*(?:,\s*)?\b(?:and then|then|and)\b\s*(.+)$/i.exec(t); return m ? [m[1], m[2]] : [t]; };
+
+function join(plans) {
+  if (plans.length === 1) return plans[0];
+  return {
+    rounds: plans.flatMap((p) => p.rounds), app: plans.at(-1).app,
+    check: (texts) => {
+      let at = 0;
+      const said = [];
+      for (const p of plans) {
+        const n = p.rounds.reduce((k, r) => k + r.length, 0), r = p.check(texts.slice(at, at + n));
+        if (!r.ok) return r;
+        said.push(r.text);
+        at += n;
+      }
+      return { ok: true, text: said.join(" ") };
+    },
+  };
+}
+
+/** The scripted planner: hands the run its calls round by round, then the answer. `next()`: the built-in brain that
+ * takes over when an action fails, or null. */
+export class InstantBrain {
+  constructor(plan, { next = () => null, log } = {}) {
+    Object.assign(this, { plan, next, log, round: 0, texts: [], name: "instant", model: "instant", stateful: true, usage: emptyUsage(), taken: null });
+  }
+
+  async turn(req) {
+    if (this.taken) return this.taken.turn(req);
+    const t0 = Date.now();
+    if (this.round > 0) {
+      const n = this.plan.rounds[this.round - 1].length, results = req.messages.filter((m) => m.role === "tool").slice(-n).map((m) => String(m.content));
+      this.texts.push(...results);
+      const bad = results.find((t) => /^(?:error|failed|cancelled)/i.test(t));
+      if (bad) return this.handOver(req, bad.split("\n")[0]);
+    }
+    if (this.round < this.plan.rounds.length) {
+      const calls = this.plan.rounds[this.round++].map((c, i) => ({ id: `instant_${this.round}_${i}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } }));
+      for (const c of calls) req.onToolCall?.(c);
+      return { text: "", toolCalls: calls, ms: Date.now() - t0 };
+    }
+    const r = this.plan.check(this.texts);
+    return r.ok ? { text: r.text, toolCalls: [], ms: Date.now() - t0 } : this.handOver(req, "the result could not be confirmed on the screen");
+  }
+
+  handOver(req, why) {
+    this.log?.(`instant action not finished (${why})`);
+    let brain = null;
+    try { brain = this.next(); } catch { /* none connected */ }
+    if (!brain) return { text: `NOT DONE: ${why.replace(/^(?:error|failed):\s*/i, "")}.`, toolCalls: [], ms: 0 };
+    this.taken = brain;
+    Object.assign(this, { name: brain.name, model: brain.model, usage: brain.usage ?? this.usage });
+    return brain.turn(req);
+  }
+
+  close() { this.taken?.close?.(); }
+}
+
+/** Starts the instruction as an instant action, or returns null when it needs a brain (RunManager.start). */
+export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions }) {
+  const { rt } = runs;
+  // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
+  if (runs.brains.planner || rt.cfg?.agent?.instant === false || process.env.OPENSKYDIVE_INSTANT === "0") return null;
+  const prev = runs.active;
+  const plan = instantPlan(instruction);
+  if (!plan) return null;
+  if (prev && !prev.result) prev.stop();
+  const t = runs.threads.pick(thread);
+  const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
+  const run = new AgentRun({
+    id: randomUUID(), instruction, brain: new InstantBrain(plan, { next, log: (s) => rt.log?.(s) }), rt, emit: (e) => runs.publish(e), thread: t, context,
+    agent: "Open Skydive", verify: false, shortcutOnly, missingPermissions,
+  });
+  Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
+  run.closed = run.start(prev?.closed).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });
+  runs.runs.set(run.id, run);
+  runs.active = run;
+  rt.log?.(`instant ${run.id}: ${plan.rounds.length} rounds`);
+  return run;
+}
