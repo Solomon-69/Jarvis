@@ -18,22 +18,63 @@ struct EditionPage: View {
 
     var body: some View {
         OnbPage(title: String(ui: "Who does the thinking?"), subtitle: String(ui: "Pick the AI you already use, or one that lives on this Mac. You can switch at any time.")) {
-            Grid(horizontalSpacing: 14, verticalSpacing: 14) {
-                GridRow {
-                    BrainCard(assistant: .claude, tag: String(ui: "Best results"), chosen: chosen(.claude)) { choose(.claude) }
+            HStack(spacing: 16) {
+                BrainHero(chosen: chosen(.claude)) { choose(.claude) }
+                VStack(spacing: 12) {
                     BrainCard(assistant: .codex, chosen: chosen(.codex)) { choose(.codex) }
-                }
-                GridRow {
                     BrainCard(assistant: .gemini, chosen: chosen(.gemini)) { choose(.gemini) }
                     BrainCard(assistant: nil, tag: String(ui: "Free, works offline"), chosen: chosen(nil)) { choose(nil) }
                 }
             }
-            .padding(.vertical, 22)
+            .frame(height: 324)
         } footer: {
-            Image(systemName: "key").font(.system(size: 13)).foregroundStyle(Onb.secondary)
-            Text("Another AI? Add it with a key later, in Settings › Model.").font(.system(size: 13)).foregroundStyle(Onb.secondary)
+            Label("Another AI? Add it with a key later, in Settings › Model.", systemImage: "key")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                .padding(.horizontal, 14).frame(height: 34)
+                .background(Capsule().fill(Color(white: 0.13)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
             Spacer()
         }
+    }
+}
+
+/// The recommended choice, large: its mark, what it takes, and the button that says what happens.
+struct BrainHero: View {
+    let chosen: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    AssistantTile(assistant: .claude, size: 72)
+                    Spacer()
+                    EditionTag(title: String(ui: "Best results"))
+                }
+                Spacer()
+                Text(verbatim: Assistant.claude.title).font(.system(size: 32, weight: .bold)).tracking(-0.6).foregroundStyle(.white)
+                Text(Assistant.claude.line).font(.system(size: 15)).foregroundStyle(.white.opacity(0.72)).padding(.top, 4)
+                HStack(spacing: 8) {
+                    Text(chosen ? "Continue with Claude" : "Use Claude")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .background(Capsule().fill(Onb.accent))
+                .brightness(hover ? 0.06 : 0)
+                .padding(.top, 22)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(hex: 0x17345f), Color(hex: 0x10161f)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(hover ? 0.28 : 0.14)))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.15), value: hover)
+        .accessibilityIdentifier("brain-claude")
     }
 }
 
@@ -51,7 +92,7 @@ struct BrainCard: View {
                 if let assistant { AssistantTile(assistant: assistant) } else { BrandTile(symbol: "laptopcomputer") }
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 8) {
-                        Text(verbatim: assistant?.title ?? String(ui: "On this Mac")).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                        Text(verbatim: assistant?.title ?? String(ui: "On this Mac")).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                         if let tag { EditionTag(title: tag) }
                     }
                     Text(assistant?.line ?? String(ui: "A model you download once. Private, and no sign-in.")).font(.system(size: 13)).foregroundStyle(Onb.secondary)
@@ -62,9 +103,9 @@ struct BrainCard: View {
                     .foregroundStyle(chosen || hover ? Color.white : Onb.secondary)
                     .frame(width: 34, height: 34).background(Circle().fill(chosen || hover ? Onb.accent : Color.white.opacity(0.1)))
             }
-            .padding(20)
+            .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: hover ? 0.16 : 0.12).opacity(0.94)))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: hover ? 0.17 : 0.12)))
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(chosen ? Onb.accent.opacity(0.8) : Color.white.opacity(0.1), lineWidth: chosen ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }

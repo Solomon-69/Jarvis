@@ -1273,6 +1273,8 @@
 "No" = "否";
 "Clicks, types and reads what is on the screen. In the list: System & App Protection Override." = "點按、輸入並讀取螢幕內容。清單名稱：System & App Protection Override。";
 "Drag this tile up into the list" = "把這個圖塊向上拖進列表";
-"Hold it, move it over the list, let go. Then switch it on." = "按住它，移到列表上再放開，然後打開開關。";
 "Now switch Jarvis on" = "現在打開 Jarvis 的開關";
 "It is in the list above." = "它就在上方的列表裡。";
+"Drop it there, then switch it on." = "放進去，然後打開開關。";
+"Continue with Claude" = "繼續使用 Claude";
+"Use Claude" = "使用 Claude";

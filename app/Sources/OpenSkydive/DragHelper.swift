@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 final class DragHelper {
     static let shared = DragHelper()
+    private static let size = CGSize(width: 452, height: 80), sidebar: CGFloat = 232
     private var panel: NSPanel?
     private var timer: Timer?
     private var permission: Permission?
@@ -27,7 +28,7 @@ final class DragHelper {
     /// The panel by itself, for a picture (--quiet --show draghelper).
     func preview() {
         let p = makePanel()
-        p.setFrame(NSRect(x: 200, y: 200, width: 520, height: 104), display: true)
+        p.setFrame(NSRect(x: 200, y: 200, width: Self.size.width, height: Self.size.height), display: true)
         p.orderFrontRegardless()
         panel = p
     }
@@ -49,8 +50,9 @@ final class DragHelper {
         }
         missedTicks = 0
         let screenHeight = NSScreen.screens.first?.frame.height ?? 0
-        let width = min(bounds.width - 24, 520)
-        let frame = NSRect(x: bounds.midX - width / 2, y: screenHeight - bounds.maxY + 14, width: width, height: 104)
+        // Under the list itself, beside the sidebar.
+        let side = bounds.width > Self.size.width + Self.sidebar + 24 ? Self.sidebar : 0, width = min(bounds.width - 24, Self.size.width)
+        let frame = NSRect(x: bounds.minX + side + (bounds.width - side - width) / 2, y: screenHeight - bounds.maxY + 18, width: width, height: Self.size.height)
         panel?.setFrame(frame, display: true)
         panel?.orderFrontRegardless()
     }
@@ -72,7 +74,7 @@ final class DragHelper {
     }
 
     private func makePanel() -> NSPanel {
-        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 104),
+        let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.size.width, height: Self.size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .floating
         p.backgroundColor = .clear
@@ -107,19 +109,19 @@ struct DragHelperView: View {
                     Image(systemName: dropped ? "checkmark" : "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.accentColor)
                         .offset(y: lifted && !dropped ? -3 : 0)
                 }
-                Text(dropped ? "It is in the list above." : "Hold it, move it over the list, let go. Then switch it on.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(dropped ? "It is in the list above." : "Drop it there, then switch it on.")
+                    .font(.system(size: 12)).foregroundStyle(.primary.opacity(0.7)).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 16)
+        .padding(.leading, 13)
         .padding(.trailing, 40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
-            Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+            Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 26, height: 26).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .padding(8)
+                .padding(4)
         }
         .glass(in: RoundedRectangle(cornerRadius: 18))
         .onAppear { if !still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { lifted = true } } }

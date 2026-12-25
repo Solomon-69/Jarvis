@@ -150,19 +150,20 @@ struct WrapLayout: Layout {
 struct BrandTile: View {
     var brand: String? = nil
     var symbol: String? = nil
+    var size: CGFloat = 46
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white)
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
             if let image = brand.flatMap(Self.image) {
-                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(5)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(size * 0.11)
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.17, style: .continuous))
             } else {
-                Image(systemName: symbol ?? "waveform").font(.system(size: 22, weight: .medium)).foregroundStyle(.black)
+                Image(systemName: symbol ?? "waveform").font(.system(size: size * 0.48, weight: .medium)).foregroundStyle(.black)
             }
         }
-        .frame(width: 46, height: 46)
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.black.opacity(0.08)))
+        .frame(width: size, height: size)
+        .overlay(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(Color.black.opacity(0.08)))
         .compositingGroup()
         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
     }

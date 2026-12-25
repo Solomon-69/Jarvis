@@ -76,7 +76,8 @@ extension Assistant {
 /// The maker's mark on the white tile of the model cards; Gemini's four-pointed star is a system symbol.
 struct AssistantTile: View {
     let assistant: Assistant
-    var body: some View { BrandTile(brand: assistant.brand, symbol: "sparkle") }
+    var size: CGFloat = 46
+    var body: some View { BrandTile(brand: assistant.brand, symbol: "sparkle", size: size) }
 }
 
 /// The one button of a model row: a capsule that answers the pointer, blue for the step to take next.

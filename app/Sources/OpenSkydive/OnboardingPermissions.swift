@@ -87,20 +87,21 @@ struct PermissionRow: View {
     }
 }
 
-/// The app as a tile to drag; dropping it on a System Settings privacy list adds the app (AppDragSource). The dots say it can be held.
+/// The app as a tile to drag; dropping it on a System Settings privacy list adds the app (AppDragSource). The large one, on the
+/// panel under System Settings, is lit and has dots to hold it by.
 struct AppTile: View {
     var large = false
 
     var body: some View {
         HStack(spacing: large ? 10 : 8) {
-            Image(systemName: "circle.grid.2x2.fill").font(.system(size: large ? 11 : 9)).foregroundStyle(.secondary)
+            if large { Image(systemName: "circle.grid.2x2.fill").font(.system(size: 11)).foregroundStyle(.secondary) }
             BrandBadge(size: large ? 38 : 28)
             Text(verbatim: "Jarvis").font(.system(size: large ? 15 : 13, weight: .semibold))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.16)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+        .background(RoundedRectangle(cornerRadius: 12).fill(large ? Color.accentColor.opacity(0.28) : Color(white: 0.17)))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(large ? Color.accentColor : Color.white.opacity(0.14), lineWidth: large ? 1.5 : 1))
         .overlay(AppDragSource())
         .fixedSize()
         .help("Drag into the list in System Settings")

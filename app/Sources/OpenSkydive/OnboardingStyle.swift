@@ -89,20 +89,25 @@ struct OnbPrimaryButton: View {
                 Image(systemName: "arrow.right")
             }
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(.white.opacity(enabled ? 1 : 0.55))
+            .foregroundStyle(.white.opacity(enabled ? 1 : 0.78))
             .padding(.horizontal, 26)
             .frame(maxWidth: wide ? .infinity : nil)
             .frame(height: 44)
             .background(Capsule().fill(enabled
                 ? AnyShapeStyle(Onb.accent)
-                : AnyShapeStyle(Color.white.opacity(0.1))))
+                : AnyShapeStyle(Color(white: 0.24)))) // solid: the digits behind must not run through the word
             .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : 0.12), lineWidth: 1))
             .shadow(color: Onb.accent.opacity(enabled ? 0.3 : 0), radius: 12, y: 4)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SolidStyle())
         .keyboardShortcut(.defaultAction)
     }
+}
+
+/// As drawn, waiting or not: the plain style fades a button that is off, and what is behind shows through its word.
+private struct SolidStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.brightness(configuration.isPressed ? -0.08 : 0) }
 }
 
 /// A line beside a demo: its symbol and text, lit on a glass panel while the demo shows it.
