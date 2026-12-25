@@ -8,6 +8,9 @@ const ROLES = ["standard window", "full screen button", "minimise button", "mini
   "toggle button", "disclosure triangle", "search text field", "secure text field", "text entry area", "text field", "text area", "search field", "combo box", "check box", "scroll area", "scroll bar",
   "split group", "tab group", "radio group", "outline row", "table row", "value indicator", "increment arrow button", "decrement arrow button", "increment page button", "decrement page button", "content list",
   "draggable section", "date time area", "colour well", "color well", "web area", "html content", "layout area", "layout item", "menu bar item", "menu bar", "menu item", "level indicator", "progress indicator",
+  // The typed fields of a web form, as the browser names them: without these, "number field Nights" was read as text and could not be filled in.
+  "number field", "numeric field", "email field", "email address field", "telephone number field", "phone number field", "url field", "date field", "time field", "month field", "month and year field",
+  "week field", "week and year field", "date and time field", "local date and time field", "password field", "field",
   "switch", "button", "link", "text", "heading", "image", "container", "group", "toolbar", "table", "outline", "list", "row", "cell", "column", "sheet", "dialog", "system dialog", "popover", "tab", "slider", "stepper", "incrementor", "checkbox", "unknown", "splitter",
   "navigation", "region", "banner", "main", "article", "form", "search", "footer", "complementary", "status", "alert", "window", "element", "grid", "list marker", "list box", "option", "browser", "matte", "ruler"]
   .sort((a, b) => b.length - a.length);

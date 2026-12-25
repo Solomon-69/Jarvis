@@ -5,6 +5,9 @@ import { readLine } from "./slim.js";
 
 export const WAIT_MS = 4000;
 const EVERY_MS = 60;
+// A screen that has not changed for this long, with nothing loading, will not bring the thing any more: say so at once, not after 4 s.
+const STILL_MS = 900;
+const BUSY = /IsPageLoaded=false|progress indicator|busy indicator|\bLoading\b/i;
 const PRESS = /button|link|field|area|combo box|check ?box|switch|slider|stepper|triangle|^tab$|menu item|option|row|cell|image/;
 const FIELD = /field|text (?:entry )?area|combo box|search/;
 const OVER = /^(?:sheet|dialog|system dialog|popover|alert)$/;
@@ -83,12 +86,18 @@ export function namedTargets(x, app, { signal, waitMs = WAIT_MS, now = Date.now,
     if (typeof target === "string" && /^\d+$/.test(target.trim())) return Number(target);
     if (typeof target !== "string") return target;
     const end = now() + waitMs;
+    let seen = null, since = now();
     for (let last; ; ) {
       if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("aborted");
-      try { last = findNamed(await x.ax(app), target, { field, popup }); } catch (e) { if (now() >= end) throw e; last = null; }
+      try {
+        const tree = await x.ax(app);
+        if (tree !== seen || BUSY.test(tree)) { seen = tree; since = now(); }
+        last = findNamed(tree, target, { field, popup });
+      } catch (e) { if (now() >= end) throw e; last = null; }
       if (last?.n !== undefined) return last.n;
       if (last?.many) throw new TargetError(`"${target}" fits ${last.many.length} things: ${last.many.join("; ")}. Give the number of the one you mean.`);
-      if (now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app} within ${Math.round(waitMs / 1000)} s.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""} Use one of these, a menu step, or observe with find.`);
+      const still = last && now() - since >= STILL_MS;
+      if (still || now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app}${still ? ", and the screen has stopped changing" : ` within ${Math.round(waitMs / 1000)} s`}.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""} Use one of these, a menu step, or observe with find.`);
       await sleep(EVERY_MS);
     }
   };

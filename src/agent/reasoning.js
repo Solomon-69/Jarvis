@@ -22,9 +22,9 @@ export const STYLES = {
 };
 export const CLAUDE_MODELS = ["opus", "sonnet", "haiku"];
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-// Solomon, 25 Dec 2026: Sonnet 5.6 on high. The time high costs in a step is won back by needing fewer steps (src/fast/).
+// Solomon, 25 Dec 2026: first Sonnet 5.6 on high, then as fast as can be and little use of the plan. 20 hard jobs: low 6.3 s median, medium 7.4 s, high 8.6 s.
 export const DEFAULT_CLAUDE_MODEL = "sonnet";
-export const DEFAULT_CLAUDE_EFFORT = "high";
+export const DEFAULT_CLAUDE_EFFORT = "low";
 const CLAUDE_IDS = { sonnet: "claude-sonnet-5-6" }; // asked for by its full name, so the one that answers is the one that is shown
 export const claudeModelId = (m) => CLAUDE_IDS[m || DEFAULT_CLAUDE_MODEL] ?? m;
 /** "claude-sonnet-5-6" -> "Claude Sonnet 5.6", as people write it. */
