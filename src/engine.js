@@ -5,7 +5,7 @@
 // actions (typing, multi-page scrolls, strokes, draw), inside waits and in-flight vision calls;
 // `onStep({app, action, point, size, label})` fires just before each action runs, with the
 // target in frame pixels when the step has one (the HUD's cursor companion moves there).
-import { shiftStep } from "./shift.js";
+import { countingTowards } from "./counting.js"; import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
@@ -208,13 +208,13 @@ export class Engine {
 
   async until(app, cond, baseline, timeoutMs, signal, patient = true) {
     const end = Date.now() + timeoutMs;
-    let polls = 0, last = "", seen = null, since = 0;
+    const isMoving = countingTowards(cond.ax_contains); let polls = 0, last = "", seen = null, since = 0, counts = false;
     for (;;) {
       checkAbort(signal);
       polls++;
       if ("ax_contains" in cond || "ax_absent" in cond) {
         const s = await this.x.ax(app);
-        this.lastDumps.set(app, s); if (s !== seen) { seen = s; since = Date.now(); }
+        this.lastDumps.set(app, s); counts = isMoving(s); if (s !== seen) { seen = s; since = Date.now(); }
         if ("ax_contains" in cond ? s.includes(cond.ax_contains) : !s.includes(cond.ax_absent)) return `held after ${polls} poll(s)`;
       } else if (cond.screen_changed) {
         if ((await this.x.hash(app)) !== baseline) return `screen changed after ${polls} poll(s)`;
@@ -228,7 +228,7 @@ export class Engine {
         throw new Error(`unknown condition ${q(cond)}`);
       }
       if (!patient && seen !== null && Date.now() - since >= STILL_MS) throw new Error(`condition ${q(cond)} not met, and the screen has stood still for ${STILL_MS / 1000} s: look at what it shows`);
-      if (Date.now() >= end) throw new Error(`condition ${q(cond)} not met in ${timeoutMs} ms (${polls} polls)${last ? `; vision said: ${last}` : ""}`);
+      if (Date.now() >= end && !(counts && !patient)) throw new Error(`condition ${q(cond)} not met in ${timeoutMs} ms (${polls} polls)${last ? `; vision said: ${last}` : ""}`);
       await sleep(this.pollMs, signal);
     }
   }

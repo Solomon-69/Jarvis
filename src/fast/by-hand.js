@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { icsEvent } from "../agent/native-tools/calendar.js";
+import { decimalMark, localRows } from "../platform/number-format.js";
 import { dataOf } from "./plan.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,7 +55,7 @@ const HAND = {
   async numbers({ action, rows, title }, run) {
     if (action !== "create_table" || !Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length)) return null;
     const name = plain(title) || "Table";
-    await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(rows)) });
+    await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(localRows(rows, await decimalMark()))) });
     return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table, open in Numbers` };
   },
   /** Calendar takes an event from a file, and asks which calendar when there are several. */

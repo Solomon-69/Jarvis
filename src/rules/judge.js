@@ -40,6 +40,8 @@ const WORDS = { pay: W.SAID_PAY, destroy: W.SAID_DELETE, replace: W.SAID_REPLACE
 /** Null when the person's own words ask for it, else what was left out. */
 const asked = (rule, what, said, re = WORDS[rule]) => (W.asked(said, re) ? null : { rule, what, how: "words" });
 
+const TICKS = new Set(["AXCheckBox", "AXRadioButton", "AXSwitch"]);
+
 /** What pressing something with these words would do: {rule, what} when a rule forbids it, else null. */
 export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false, harmless = false }, said = []) {
   const id = String(bundle).toLowerCase(), words = labels.map((l) => String(l).replace(/[\u200b-\u200f\u2060]/g, "").trim()).filter(Boolean);
@@ -62,6 +64,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
     if (!(app && W.asked(said, W.SAID_OPEN))) { const no = need("allow", yes); if (no) return no; }
   }
   if (id === SETTINGS && W.SECURITY_PAGE.test(window) && !CONTENT.has(role) && words.length && !W.SAFE_IN_SETTINGS.test(first)) return asked("security", `changing ${named} in ${window}`, said);
+  if (TICKS.has(role)) return null; // "Send me the newsletter" is a box to tick: nothing goes out by it
   const send = hit(W.SEND) ?? (written ? hit(W.REPLY) : null);
   return send ? need("send", send) : null;
 }

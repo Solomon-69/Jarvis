@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
+import { decimalMark, localCell, localRows } from "../../platform/number-format.js";
 
 const NUMBERS = "com.apple.Numbers";
 const PAGES = "com.apple.Pages";
@@ -108,9 +109,13 @@ export async function runNumbers(args = {}, { run = exec } = {}) {
     end tell`, 20000, run);
     return { text: out ? `ok: table 1 of document 1:\n${out}` : "ok: no open Numbers document" };
   }
-  if (action === "edit_table") return editTable(args, run);
+  const dot = await decimalMark();
+  if (action === "edit_table") {
+    const { add_rows, cells } = args;
+    return editTable({ ...args, ...(Array.isArray(add_rows) && { add_rows: localRows(add_rows, dot) }), ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, localCell(v, dot)])) }) }, run);
+  }
   if (action !== "create_table") return { text: "error: action must be create_table, read_table or edit_table" };
-  const rows = args.rows;
+  const rows = Array.isArray(args.rows) ? localRows(args.rows, dot) : null;
   if (!Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length > 0)) {
     return { text: "error: rows must be a non-empty 2D array of strings" };
   }

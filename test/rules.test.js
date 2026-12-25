@@ -17,6 +17,8 @@ test("it buys when the user asks, never by itself, and never asks", () => {
   }
   for (const l of ["Pay rent", "Payments", "How to buy a house", "Add to basket", "Order history", "Commander Data", "Display", "Player"]) assert.equal(press(l, [], SAFARI), null, l);
   assert.equal(judgePress({ labels: ["Buy"], role: "AXTextArea" }), null, "words in a document are not a button");
+  assert.equal(judgePress({ labels: ["Send me the newsletter"], role: "AXCheckBox" }), null, "a tick box sends nothing");
+  assert.equal(press("Send me the newsletter"), "send");
 });
 
 test("it deletes for good when the user asks; the Trash is always fine; a disk or an account never", () => {
