@@ -31,7 +31,7 @@ const pick = (buttons, want) => {
   return buttons.find((b) => plain(b) === w) ?? buttons.find((b) => plain(b).startsWith(w) && w.length > 2);
 };
 
-export async function runPopup(args = {}, { rt } = {}) {
+export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x;
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot read macOS pop-ups" };
   const open = await x.popups();
@@ -42,7 +42,10 @@ export async function runPopup(args = {}, { rt } = {}) {
   const label = pick(p.buttons, args.button);
   const tree = await x.ax(p.app), line = tree.split("\n").find((l) => new RegExp(`^\\s*\\d+ button ${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:,|$)`).test(l));
   if (!line) return { text: `error: “${label}” is no longer there` };
-  const press = () => x.click(p.app, Number(line.trim().split(" ")[0]));
+  const index = Number(line.trim().split(" ")[0]);
+  // The pointer goes to the button, as for any other click.
+  await agent?.onStep?.({ app: p.app, action: "click", label: `element ${index}` });
+  const press = () => x.click(p.app, index);
   await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Cielito system_popup ${label}` }) : press());
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 80));

@@ -42,9 +42,11 @@ export async function resolveStep(x, latestAx, { app, action, point, size, label
   const el = line ? parseAxLine(line) : null;
   const [frame, centre] = await Promise.all([
     x.windowFrame?.(app).catch(() => null),
-    el ? x.elementCentre?.(app, el).catch(() => null) : null,
+    // An instant action reads the app itself, so its element is not in latestAx: the helper knows it by its index.
+    el || idx ? x.elementCentre?.(app, el ?? Number(idx)).catch(() => null) : null,
   ]);
   if (el) label = el.label;
+  else if (idx && centre?.label) label = centre.label;
   let sz = size ?? (point ? x.lastSize?.(app) : null);
   if (point && !sz) sz = await x.frame?.(app).then(() => x.lastSize?.(app)).catch(() => null);
   const screen = centre?.point ?? toScreen(point, sz, frame);

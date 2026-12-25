@@ -70,7 +70,7 @@
 "Accessibility" = "輔助使用";
 "Microphone" = "麥克風";
 "Lets Cielito look at the one window it is working in, even behind other windows." = "讓 Cielito 查看它正在操作的那個視窗，即使視窗被其他視窗擋住。";
-"Lets it read buttons and fields and click or type in background apps without moving your pointer." = "讓它讀取按鈕和輸入欄位，並在背景 App 中按一下或輸入，不移動你的指標。";
+"Lets it read buttons and fields and click or type in background apps. Move the mouse and the pointer is yours again." = "讓它讀取按鈕和輸入欄位，並在背景 App 中點按或輸入。你一動滑鼠，指標就歸你控制。";
 "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "只在你說出任務時使用。macOS 支援時，語音在這台 Mac 上轉成文字。";
 
 /* Settings: tabs and General */

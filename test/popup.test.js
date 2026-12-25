@@ -51,3 +51,10 @@ test("an app macOS does not list as blocked is said so, and the words reach the 
   assert.deepEqual(calls("don't allow it"), [["system_popup", { action: "press", button: "no" }]]);
   assert.equal(calls("allow Zoom to use my camera"), undefined);
 });
+
+test("a button the agent never read still gets its place on screen, so the pointer goes there", async () => {
+  const { resolveStep } = await import("../src/step.js");
+  const x = { elementCentre: async (app, want) => (want === 4 ? { point: [300, 200], label: "Allow" } : null) };
+  const ev = await resolveStep(x, undefined, { app: "a", action: "click", label: "element 4" });
+  assert.deepEqual([ev.point, ev.label], [[300, 200], "Allow"]);
+});

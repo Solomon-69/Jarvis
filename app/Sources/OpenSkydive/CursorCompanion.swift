@@ -1,6 +1,6 @@
 // On-screen agent cursors: one click-through small rounded pointer with an agent-name tag per
 // active agent. Several agents can operate on screen at once, each moving independently and
-// disappearing a few seconds after its last step. The real pointer never moves.
+// disappearing a few seconds after its last step. In blob mode the Mac's own pointer moves instead (RealPointer).
 import AppKit
 import SwiftUI
 

@@ -8,6 +8,8 @@ enum QuietHarness {
     @MainActor static func install() {
         guard on else { return }
         NSApp.setActivationPolicy(.accessory)
+        // Pictures always in the dark look, whatever the Mac shows now.
+        if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         swap(#selector(NSWindow.orderFrontRegardless), #selector(NSWindow.osd_quietOrderFront))
         swap(#selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.osd_quietMakeKey(_:)))
         swap(#selector(NSWindow.makeKey as (NSWindow) -> () -> Void), #selector(NSWindow.osd_quietKey))

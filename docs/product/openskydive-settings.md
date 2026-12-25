@@ -10,7 +10,7 @@ Cielito's default macOS executor is its own bundled helper (`CielitoHelper.app` 
 
 Three macOS permissions are requested during onboarding:
 1. **Accessibility (辅助功能 / 輔助使用):** lets Cielito read UI elements and click or type in
-   background apps without moving your pointer.
+   background apps. Move the mouse and the pointer is yours again.
 2. **Screen Recording (屏幕录制 / 螢幕錄製):** lets Cielito capture the target app's window
    (even behind other windows) via ScreenCaptureKit.
 3. **Microphone (麦克风 / 麥克風):** used only while you speak a command in the command bar.

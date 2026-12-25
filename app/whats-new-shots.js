@@ -7,7 +7,7 @@
 // by default) in each language with those options and --window-list, captures the largest window it opened with
 // `screencapture -l`, and writes app/WhatsNew/<slug>.<lang>.webp (at most 1200 px wide, alpha kept).
 // The copy finds the running service and leaves the login item alone (scripted launches do); it never takes focus.
-// Run it in the live queue: the copy shows its windows on screen for a few seconds.
+// Its windows stay off screen (--quiet).
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,7 +42,7 @@ async function shoot(app, item, lang, scratch) {
   const list = join(scratch, `${item.slug}.${lang}.txt`);
   const png = join(scratch, `${item.slug}.${lang}.png`);
   const out = join(FEED_DIR, `${item.slug}.${lang}.webp`);
-  const args = [...item.shot, "--window-list", list, "-AppleLanguages", `(${lang})`];
+  const args = [...item.shot, "--quiet", "--window-list", list, "-AppleLanguages", `(${lang})`, "--dark"];
   const child = spawn(join(app, "Contents/MacOS/Cielito"), args, { stdio: "ignore" });
   const exited = new Promise((r) => child.once("exit", r));
   try {
