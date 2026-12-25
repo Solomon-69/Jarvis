@@ -81,6 +81,10 @@ function twice(run, app, steps) {
 }
 const remember = (run, app, steps, upTo) => { for (const s of steps.slice(0, upTo)) for (const v of [s.click, s.menu]) if (typeof v === "string") run.pressedOnce?.add(`${app}|${v.toLowerCase()}`); };
 
+/** A plan that ends in plain keys (arrows in a game): only the screen can say that they arrived. A wait before them, held because the page
+ * was there, counted for them all once, and "I pressed them" was said of keys that never reached the page. */
+const endsInKeys = (steps) => typeof steps.at(-1)?.key === "string" && !/\b(?:cmd|command|ctrl|control|alt|option)\b/i.test(steps.at(-1).key);
+
 export async function fastAct(run, args = {}, view) {
   const steps = Array.isArray(args.steps) ? args.steps : [];
   const app = args.app ?? (steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle);
@@ -105,6 +109,8 @@ export async function fastAct(run, args = {}, view) {
     }
     const again = twice(run, seg.app, seg.steps);
     if (again) { ok = false; said.push(`not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`); break; }
+    const byScreen = final && args.say && !args.until && endsInKeys(seg.steps);
+    if (byScreen) { const b = await run.execute("observe", { app: seg.app }); if (!b.isError) view.look(seg.app, dataOf(b)?.text ?? b.content[0].text); }
     const r = await run.execute("act", { app: seg.app, steps: seg.steps, state: "settled", ...(final && args.until && { until: args.until }), ...(args.picture && final && { screenshot: true, max_width: 1280 }) });
     const d = dataOf(r);
     if (!d || !Array.isArray(d.events)) { ok = false; said.push(r.content[0].text); break; }
@@ -122,7 +128,7 @@ export async function fastAct(run, args = {}, view) {
       more.push(...pictures(r));
       break;
     }
-    if (final) { more.push(...(args.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || (d.effect !== "confirmed" && changed?.same === true && !args.until); }
+    if (final) { more.push(...(args.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || ((byScreen || d.effect !== "confirmed") && last?.effect !== "confirmed" && changed?.same === true && !args.until); }
     n += seg.steps.length;
   }
   const head = ok ? (unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";

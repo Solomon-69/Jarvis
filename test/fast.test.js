@@ -126,6 +126,16 @@ test("one act does the job and says the words by itself", async () => {
   assert.deepEqual(sent, [["menu", "File>New"], ["click", 11], ["type", " there"]]);
 });
 
+test("keys that changed nothing on the screen are not called done, though a wait before them held", async () => {
+  for (const [moves, words] of [[false, null], [true, "Pressed."]]) {
+    const { run, view } = pretend();
+    let n = 0;
+    run.execute = async (name) => ({ isError: false, content: [{ type: "text", text: name === "observe" ? 'Window: "keys 0", App: Safari.' : JSON.stringify({ ok: true, effect: "confirmed", failed: null, state: `Window: "keys ${moves ? ++n : 0}", App: Safari.`, events: [{ i: 0, effect: "confirmed" }, { i: 1, effect: "unverifiable" }] }) }] });
+    await fastAct(run, { app: "Safari", steps: [{ wait: { ax_contains: "2048" } }, { key: "up" }], say: "Pressed." }, view);
+    assert.equal(run.shown, words);
+  }
+});
+
 test("a step that fails stops the rest, and the words are kept back", async () => {
   const { run, sent, view } = pretend();
   view.look("TextEdit", TREE);
