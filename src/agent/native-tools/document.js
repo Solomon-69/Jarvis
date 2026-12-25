@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { exec, resolveHomePath } from "./sh.js";
+import { exec, resolveHomePath, openFileArgs } from "./sh.js";
 
 export const DOCUMENT_HELP = "Make a new document file with a title, text and optional table, saved and opened, in one call. Use it for a letter, report, list or table in a new document.";
 export const DOCUMENT_PROPERTIES = {
@@ -56,6 +56,6 @@ export async function runDocument(args = {}, { run = exec, home = homedir() } = 
   const back = await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]);
   const missing = [title, ...(table ? [...table.columns, ...table.rows.flat()] : [])].map(String).filter((s) => s.trim() && !back.includes(s.trim().split("\n")[0]));
   if (missing.length) return { text: `error: the document does not show ${missing.slice(0, 3).join(", ")}` };
-  if (!process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", file]).catch(() => {}); // set by scripted tests: no window on a desk in use
+  if (!process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", ...await openFileArgs(file)]).catch(() => {}); // set by scripted tests: no window on a desk in use
   return { text: `ok: made ${file.replace(home, "~")}${table ? ` with a table of ${table.rows.length} rows` : ""} and opened it`, file };
 }

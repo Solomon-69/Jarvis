@@ -5,6 +5,7 @@ import { APP_LINKS, linksText } from "./app-links.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { knownHighRisk } from "../executor/highrisk.js";
+import { newestOf } from "../platform/newest.js";
 import { appMap, installed, mapDir } from "./apps.js";
 import { routesFor } from "./routes.js";
 import { bundleOf } from "./bundles.js";
@@ -80,7 +81,7 @@ export function mapsFor(words, { app, host } = {}) {
   const want = wanted(words), hosts = sitesIn(words), named = appsIn(words), used = [], parts = [];
   if (host && !hosts.length && siteMap(host)) hosts.push(host);
   for (const h of hosts) { const t = siteText(h, siteMap(h), want); if (t) { parts.push(t); used.push(h); } }
-  const ids = [...new Set([...named.map((a) => bundleOf(a.path)), ...(named.length || hosts.length ? [] : [app])])].filter((id) => id && !(knownHighRisk(id) && knownHighRisk(id).kind !== "browser"));
+  const ids = [...new Set([...named.map((a) => bundleOf(a.path)), ...(named.length || hosts.length ? [] : [app])].map((id) => newestOf(id)?.id ?? id))].filter((id) => id && !(knownHighRisk(id) && knownHighRisk(id).kind !== "browser"));
   for (const id of ids.slice(0, MOST)) { const m = appMap(id) ?? (APP_LINKS[id] && { name: named.find((a) => bundleOf(a.path) === id)?.name ?? id.split(".").at(-1) }), t = m && appText({ ...m, id }, frenchMenus(m.menus) !== frenchWords(words) ? wanted(words, { translate: true }) : want); if (t) { parts.push(t); used.push(m.name); } }
   const known = routesFor(tokens(words), { apps: ids, hosts });
   if (known.length) parts.push(`worked before:\n${known.map((r) => `  ${r}`).join("\n")}`);

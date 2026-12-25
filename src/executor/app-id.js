@@ -3,6 +3,7 @@
 // localizedName (which varies by language, e.g. "备忘录" for Notes on a Chinese macOS). A name in a
 // language other than the system's ("微信" for WeChat on an English macOS) resolves through the
 // running app's localized InfoPlist.strings.
+import { newestOf } from "../platform/newest.js";
 import { jxa } from "../osa/pool.js";
 
 const BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -99,6 +100,8 @@ export function clearBundleIdCache() { cache.clear(); }
 export async function resolveBundleId(app, { probe = jxaProbe, now = Date.now, useCache = probe === jxaProbe } = {}) {
   const s = String(app || "").trim();
   if (!s) return null;
+  const newest = newestOf(s);
+  if (newest) return newest.id;
   if (isBundleId(s)) return s;
   const key = s.toLowerCase();
   if (useCache) {

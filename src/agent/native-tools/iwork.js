@@ -1,4 +1,5 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
+import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
 import { dirname } from "node:path";
@@ -173,7 +174,7 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
     if (args.open_with) {
-      try { await run("/usr/bin/open", ["-g", "-a", String(args.open_with), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
+      try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
       return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
     }
     return { text: `ok: saved plain text to ${target} and opened it in TextEdit` };

@@ -7,7 +7,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { setSubject, subject } from "../subject.js";
 import { freshPath, helper, toClipboard } from "./mac.js";
-import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { exec, jxa, osascript, resolveHomePath, openFileArgs } from "./sh.js";
 
 const short = (p) => p.replace(homedir(), "~");
 const ok = (text, more = {}) => ({ text: `ok: ${text}`, ...more });
@@ -135,7 +135,7 @@ const open = async ({ path, app, latest }, { run }) => {
   const dir = join(homedir(), "Downloads");
   const f = latest ? readdirSync(dir).filter((n) => !n.startsWith(".") && !/\.(?:crdownload|download|part)$/.test(n)).map((n) => join(dir, n)).sort((a, b) => statSync(b).birthtimeMs - statSync(a).birthtimeMs)[0] ?? fail("Downloads is empty") : await find(path, run);
   if (latest && /\.(?:app|pkg|dmg|command|sh|mpkg|workflow|scpt)$/i.test(f)) return ok(`Your last download is ${basename(f)}. It is an installer or a program, so it was not started.`);
-  await run("/usr/bin/open", [...(app ? ["-a", app] : []), f]);
+  await run("/usr/bin/open", await openFileArgs(f, { app }));
   setSubject({ file: f });
   return ok(`${basename(f)} is open${app ? ` in ${app}` : ""}.`);
 };

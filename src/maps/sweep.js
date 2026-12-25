@@ -4,6 +4,7 @@
 import { execFile } from "node:child_process";
 import { idleSeconds } from "../presence.js";
 import { appMap, installed, learn, leftOut, learnedHere } from "./apps.js";
+import { newestOf } from "../platform/newest.js";
 import { infoOf } from "./bundles.js";
 
 const AWAY_S = 300, EVERY_MS = 20 * 60_000, PER_ROUND = 12;
@@ -31,7 +32,7 @@ const onPower = async () => /AC Power/.test((await run("/usr/bin/pmset", ["-g", 
 /** Apps to learn: no map yet, or one of another version. */
 export function toLearn({ again = false } = {}) {
   const seen = new Set();
-  return installed().map((a) => ({ ...a, ...infoOf(a.path) })).filter((a) => a.id && !a.hidden && !leftOut(a.id, a.name) && !SKIP.test(a.id) && !SKIP.test(a.name))
+  return installed().map((a) => ({ ...a, ...infoOf(a.path) })).filter((a) => a.id && !newestOf(a.id)?.older.includes(a.id) && !a.hidden && !leftOut(a.id, a.name) && !SKIP.test(a.id) && !SKIP.test(a.name))
     .filter((a) => !seen.has(a.id) && seen.add(a.id))
     .filter((a) => again || !learnedHere(a.id) || appMap(a.id)?.version !== a.version);
 }

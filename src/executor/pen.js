@@ -7,6 +7,7 @@
 // screen points only once the window has settled in front: activating an app whose window lives on
 // another Space (beside a full-screen app) slides Spaces first, and until then the window is off
 // screen or reports a passing frame.
+import { openTarget } from "../platform/newest.js";
 import { execFile } from "node:child_process";
 import { jxa as runJxa } from "../osa/pool.js";
 import { resolveApp } from "./app-id.js";
@@ -132,8 +133,7 @@ function run(argv) {
 const jxa = (...args) => runJxa(JXA, args, { timeout: 120000 }).catch((e) => { throw new Error(`pen: ${e.message}`); });
 
 function open(target) {
-  const args = /^[\w-]+(\.[\w-]+)+$/.test(target) && !target.endsWith(".app") ? ["-b", target] : ["-a", target];
-  return new Promise((ok, fail) => execFile("open", args, { timeout: 15000 }, (e) => (e ? fail(new Error(`open ${target}: ${e.message}`)) : ok())));
+  return new Promise((ok, fail) => execFile("open", openTarget(target), { timeout: 15000 }, (e) => (e ? fail(new Error(`open ${target}: ${e.message}`)) : ok())));
 }
 
 const onScreenFrame = async (app, id) => JSON.parse(await jxa("frame", app, String(id || "")));

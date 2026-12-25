@@ -9,6 +9,7 @@ import { axTrusted } from "../executor/axframe.js";
 import { awaitFile } from "./awaitfile.js";
 import { cachedDir } from "./statedir.js";
 import { helperExit } from "./darwin-helper.js";
+import { newestOf, openTarget } from "./newest.js";
 
 const { join } = posix;
 const home = () => homedir().replaceAll("\\", "/");
@@ -67,11 +68,10 @@ function launchHelper(path, { socket } = {}, spawnFn = nodeSpawn) {
 
 // `open -g` shows a hidden app and reopens its main window without activating it (the front app,
 // focus and pointer stay where they are).
-export function openArgs(app) {
+export function openArgs(app, of = newestOf) {
   const a = String(app);
-  if (a.startsWith("/") || a.endsWith(".app")) return ["-g", a];
-  if (/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+){2,}$/.test(a)) return ["-g", "-b", a];
-  return ["-g", "-a", a];
+  if (!of(a) && (a.startsWith("/") || a.endsWith(".app"))) return ["-g", a];
+  return ["-g", ...openTarget(a, of)];
 }
 
 // The unit tests never start an app on the Mac they run on: one of them opened Calculator on every run.
@@ -103,18 +103,15 @@ export function expandPath(file, homeDir = home()) {
 // no installed app has (e.g. com.apple.iWork.Numbers) is tried once more by its last part as name.
 // A file that is not there yet is waited for briefly (awaitfile.js); `exists` is for tests.
 // With `url` (http or https, checked by agent/weblink.js), the browser opens that address in the background.
-async function openApp(app, { front = false, file = null, url = null, exists } = {}, run = launch) {
+async function openApp(app, { front = false, file = null, url = null, exists, newest = newestOf } = {}, run = launch) {
   const tail = url ? [url] : file ? [expandPath(file)] : [];
   if (file) await awaitFile(tail[0], exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
   const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
     (e, _out, stderr) => (e ? fail(new Error((stderr || e.message).toString().trim())) : ok())));
   const failed = (e) => { throw new Error(`open ${app}: ${e.message}`); };
-  // Both editions of Numbers, Pages and Keynote may be installed under one name ("Numbers Creator Studio" 16 beside Numbers 14);
-  // the newer has the short bundle id, and the scripts of native-tools/sh.js go to it, so the file must open there too.
-  if (/^(?:Numbers|Pages|Keynote)$/i.test(app)) return once(["-b", `com.apple.${app[0].toUpperCase()}${app.slice(1).toLowerCase()}`]).then(() => app, () => once(["-a", app]).then(() => app, failed));
+  if (newest(app)) return once(openTarget(app, newest)).then(() => app, failed); // the newest of the versions that are here
   if (!/^[\w-]+(\.[\w-]+)+$/.test(app) || app.endsWith(".app")) return once(["-a", app]).then(() => app, failed);
   const name = app.split(".").pop();
-  if (/^com\.apple\.iWork\./.test(app)) return once(["-b", `com.apple.${name}`]).then(() => name, () => once(["-b", app]).then(() => app, () => once(["-a", name]).then(() => name, failed)));
   return once(["-b", app]).then(() => app, (e) => once(["-a", name]).then(() => name, () => failed(e)));
 }
 
@@ -188,6 +185,6 @@ export const darwin = {
   // The app starts the service again when its node process exits cleanly.
   stopService: (pid) => process.kill(pid, "SIGTERM"),
   // jarvis queue --app: launched hidden, never activated.
-  startInBackground: (id) => { if (!process.env.NODE_TEST_CONTEXT) execFileSync("/usr/bin/open", ["-g", "-b", id]); },
+  startInBackground: (id) => { if (!process.env.NODE_TEST_CONTEXT) execFileSync("/usr/bin/open", ["-g", ...openTarget(id)]); },
   probeApp: "com.apple.finder",
 };

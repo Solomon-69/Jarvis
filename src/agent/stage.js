@@ -4,6 +4,7 @@
 // waited for longer than it takes, so a task is not slower for it. An app the user has moved away from is not brought
 // back until the task goes on to another app. Tasks of outside MCP agents stay in the background.
 // On when agent.front says so; without a setting, on for the service the app starts (OPENSKYDIVE_FRONT=1).
+import { openTarget } from "../platform/newest.js";
 import { dirname } from "node:path";
 import { homedir } from "node:os";
 import { existsSync, statSync } from "node:fs";
@@ -45,7 +46,7 @@ const NOTE = "function run([id]) { const n = Application('Notes'); n.notes.byId(
 export class Stage {
   constructor(rt, { on = worksInFront(rt), run = execFile, raise, hands = theHands } = {}) {
     Object.assign(this, { rt, on, run, hands, app: null, last: Promise.resolve() });
-    this.raise = raise ?? ((app) => quiet("open", /^[\w-]+(\.[\w-]+)+$/.test(app) ? ["-b", app] : ["-a", app], run));
+    this.raise = raise ?? ((app) => quiet("open", openTarget(app), run));
   }
 
   /** Before a step in `app`: brings it up when the task was working elsewhere. */

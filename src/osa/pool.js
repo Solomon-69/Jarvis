@@ -14,6 +14,7 @@
 // - stdin closing ends a worker, so it never outlives the service.
 // - Workers are unref'd while idle, so a short CLI (doctor, tests) exits without closing the pool.
 // There is no per-call osascript fallback: if a worker cannot start, the call fails with the reason.
+import { newestInScript } from "../platform/newest.js";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -146,7 +147,7 @@ function pump() {
 export function osa(src, { lang = "js", argv = [], timeout = 30000, signal } = {}) {
   return new Promise((ok, fail) => {
     stats.calls++;
-    const job = { id: nextId++, lang, src: String(src), argv: argv.map(String), timeout, signal, done: false, timer: null };
+    const job = { id: nextId++, lang, src: newestInScript(src), argv: argv.map(String), timeout, signal, done: false, timer: null };
     job.ok = (v) => { job.done = true; ok(v); };
     job.fail = (e) => { job.done = true; fail(e); };
     if (signal?.aborted) return job.fail(new Error("aborted"));

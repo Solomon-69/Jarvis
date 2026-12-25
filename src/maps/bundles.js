@@ -14,7 +14,7 @@ export function infoOf(path) {
   try {
     const get = (k) => { try { return execFileSync("/usr/bin/plutil", ["-extract", k, "raw", "-o", "-", file], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
     const id = get("CFBundleIdentifier");
-    info = id ? { id, version: get("CFBundleShortVersionString"), hidden: /^(?:1|true|yes)$/i.test(get("LSUIElement")) || /^(?:1|true|yes)$/i.test(get("LSBackgroundOnly")) } : null;
+    info = id ? { id, version: get("CFBundleShortVersionString"), needs: get("LSMinimumSystemVersion"), hidden: /^(?:1|true|yes)$/i.test(get("LSUIElement")) || /^(?:1|true|yes)$/i.test(get("LSBackgroundOnly")) } : null;
   } catch { /* unreadable: no map */ }
   seen.set(path, { stamp, info });
   return info;

@@ -8,6 +8,7 @@
 // each launch's outcome (an error, or null once the helper answered).
 // `verify` (if given) runs on each new connection; when it resolves true it has stopped a helper
 // that must not serve (a stale build), and the client waits for it to go and connects again.
+import { newestName } from "../../platform/newest.js";
 import { createConnection } from "node:net";
 
 const CLEAN_EXIT_MS = 1000;
@@ -124,6 +125,7 @@ export class NativeClient {
 
   // One request. Rejects on {ok:false}, on timeout, or when the connection drops first.
   async call(op, args = {}, { timeoutMs = 30000, launch = true, _screenRetried = false } = {}) {
+    if (args.app) args = { ...args, app: newestName(args.app) };
     const sock = await this.open({ launch });
     try {
       return await this.send(sock, op, args, timeoutMs);

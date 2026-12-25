@@ -1,6 +1,7 @@
 // Before a script talks to an app: has the person let Jarvis control that app by script? macOS asks once for each app, and until its box is
 // answered the script stands still (40 s of a task, once, and then it failed). Scripts are the second choice (fast/by-hand.js), so a task
 // never raises that box: without the permission the work is done on the screen. Settings › Permissions asks for all apps at once.
+import { newestOf, openTarget } from "../../platform/newest.js";
 import { exec } from "./sh.js";
 
 const TARGETS = /\bapplication\s+(?:id\s+)?"([^"]+)"|\bApplication\("([^"]+)"\)/g;
@@ -9,9 +10,9 @@ let ask = null;
 
 /** `fn(app, {ask})` -> "yes" | "no" | "ask" | "off" (not running): the helper's op maycontrol. Null: nothing is checked. */
 export function setScriptGate(fn) { ask = fn; known.clear(); }
-export const targetsOf = (script) => [...new Set([...script.matchAll(TARGETS)].map((m) => m[1] ?? m[2]))];
+export const targetsOf = (script) => [...new Set([...script.matchAll(TARGETS)].map((m) => newestOf(m[1] ?? m[2])?.id ?? m[1] ?? m[2]))];
 
-export async function mayScript(script, { open = (app) => exec("/usr/bin/open", ["-g", ...(/^[\w-]+(?:\.[\w-]+){2,}$/.test(app) ? ["-b"] : ["-a"]), app]), wait = 150, tries = 14 } = {}) {
+export async function mayScript(script, { open = (app) => exec("/usr/bin/open", ["-g", ...openTarget(app)]), wait = 150, tries = 14 } = {}) {
   if (!ask) return;
   for (const app of targetsOf(script)) {
     if (known.has(app)) continue;

@@ -1,5 +1,6 @@
 // What has to be on the screen before a test: a phrase like "undo that" or "fix the spelling in this note" acts on what is in front, and that
 // must be a file of the test run, never something of the person's own. Boxes the list talks about are made here as well.
+import { openTarget } from "../platform/newest.js";
 import { existsSync, writeFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { exec } from "../agent/native-tools/sh.js";
@@ -14,7 +15,7 @@ const box = (text, buttons, title) => () => {
 const show = (file, app) => async (dir) => {
   const f = join(dir, file);
   if (!existsSync(f)) throw new Error(`${file} is not there`);
-  await exec("/usr/bin/open", ["-a", app, f], { timeout: 10_000 });
+  await exec("/usr/bin/open", [...openTarget(app), f], { timeout: 10_000 });
   setSubject({ file: f, app });
 };
 /** A page of our own in Safari, written into the test folder: a cookie banner, words to bookmark, a video. */

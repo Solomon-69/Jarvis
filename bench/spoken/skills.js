@@ -2,9 +2,9 @@
 // `say` holds two wordings of the same job. `then` is said while the work is under way. The real result is looked at, never the answer alone.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { DIR, osa, page, put, read, sh, show, wait } from "./scene.js";
+import { closePages, DIR, look, page, put, read, sh, show, title } from "./scene.js";
 
-const titles = () => osa('tell application "Safari" to get name of every tab of window 1');
+const titles = () => title("Safari"); // the page in front
 const left = () => readdirSync(DIR).filter((n) => !n.startsWith("."));
 const text = (re) => { const f = left().find((n) => re.test(n)); return f ? read(f) : ""; };
 const inOrder = (t, words) => { let at = -1; return words.every((w) => (at = t.indexOf(w, at + 1)) >= 0); };
@@ -63,13 +63,10 @@ export const TASKS = {
   sheet: { skill: "a file into a table with sums",
     say: ["Put the costs from my Spoken folder into a Numbers table, dearest first, with a total at the bottom", "Turn the costs file in Spoken into a spreadsheet, sorted from most to least expensive, and add it all up"],
     set: () => put("costs.txt", "Timber 184.20\nNails 12.75\nPaint 96.40\nHinges 23.10\nGlass 240.00\n"),
-    right: async () => { const t = await osa('tell application "Numbers" to get value of every cell of table 1 of sheet 1 of document 1'); return inOrder(t, ["Glass", "Timber", "Paint", "Hinges", "Nails"]) && /556[.,]45/.test(t); } },
+    right: async () => { const t = await look("Numbers"); return inOrder(t, ["Glass", "Timber", "Paint", "Hinges", "Nails"]) && /556[.,]45/.test(t); } },
   picture: { skill: "reading a picture",
     say: ["Make a text file called sign in my Spoken folder with the opening hours from the picture in that folder", "There's a photo of a shop sign in Spoken. Write its opening times into a file named sign"],
     set: () => sh("/usr/bin/osascript", ["-l", "JavaScript", "-e", SIGN, join(DIR, "shop.png")]),
     right: () => { const t = text(/^sign\b/i); return /7[:.]15/.test(t) && /16[:.]45|4[:.]45/.test(t) && /8[:.]30/.test(t) && /13[:.]00|1[:.]00|1 ?pm/i.test(t) && /closed/i.test(t); } },
 };
-export const tidy = async () => { // only our own pages and documents
-  await osa(`tell application "Safari"\nrepeat with w in windows\nrepeat with i from (count of tabs of w) to 1 by -1\nif URL of tab i of w contains "/Jarvis%20Test/Spoken/" then close tab i of w\nend repeat\nend repeat\nend tell`);
-  await wait(200);
-};
+export const tidy = closePages; // only our own pages

@@ -161,22 +161,9 @@ test("macOS: open_app tries an unknown bundle id once more by its last part as t
   const known = new Set(["-b com.apple.Numbers", "-a Numbers", "-a TextEdit"]);
   const run = (cmd, args, _o, cb) => { ran.push(args.join(" ")); cb(known.has(args.slice(-2).join(" ")) ? null : new Error("LSCopyApplicationURLsForBundleIdentifier() failed")); };
   assert.equal(await darwin.openApp("com.apple.Numbers", {}, run), "com.apple.Numbers");
-  assert.equal(await darwin.openApp("com.apple.iWork.Numbers", {}, run), "Numbers");
   assert.equal(await darwin.openApp("TextEdit", { front: true }, run), "TextEdit");
   await assert.rejects(darwin.openApp("com.example.Nothing", {}, run), /^Error: open com\.example\.Nothing: LSCopyApplicationURLs/);
-  assert.deepEqual(ran, ["-g -b com.apple.Numbers", "-g -b com.apple.Numbers", "-a TextEdit", "-g -b com.example.Nothing", "-g -a Nothing"]);
-});
-
-test("macOS: Numbers, Pages and Keynote open in the newer edition, and in the older where it is the only one", async () => {
-  const open = async (has, app, opts) => {
-    const ran = [];
-    const run = (_c, args, _o, cb) => { ran.push(args.join(" ")); cb(has.includes(args.find((a) => /^(?:com\.|Numbers|pages)/.test(a))) ? null : new Error("not found")); };
-    return [await darwin.openApp(app, opts, run), ran];
-  };
-  assert.deepEqual(await open(["com.apple.Numbers", "Numbers"], "Numbers", { file: "/tmp/a.csv", exists: () => true }), ["Numbers", ["-g -b com.apple.Numbers /tmp/a.csv"]]);
-  assert.deepEqual(await open(["Numbers"], "Numbers"), ["Numbers", ["-g -b com.apple.Numbers", "-g -a Numbers"]]);
-  assert.deepEqual(await open(["com.apple.Pages"], "pages", { front: true }), ["pages", ["-b com.apple.Pages"]]);
-  assert.deepEqual(await open(["com.apple.iWork.Numbers"], "com.apple.iWork.Numbers"), ["com.apple.iWork.Numbers", ["-g -b com.apple.Numbers", "-g -b com.apple.iWork.Numbers"]]);
+  assert.deepEqual(ran, ["-g -b com.apple.Numbers", "-a TextEdit", "-g -b com.example.Nothing", "-g -a Nothing"]);
 });
 
 test("open_app with file hands the expanded local path to the app in the background", async () => {

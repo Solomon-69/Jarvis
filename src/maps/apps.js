@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { readLine } from "../fast/slim.js";
 import { platform } from "../platform/index.js";
+import { DIRS } from "../platform/newest.js";
 
-const DIRS = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", join(homedir(), "Applications"), "/System/Library/CoreServices/Applications", "/System/Cryptexes/App/System/Applications"];
 const HERE = new URL("./apps.json", import.meta.url);
 export const mapDir = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "maps");
 const fileOf = (id) => join(mapDir(), "apps", `${id.replace(/[^\w.-]/g, "_")}.json`);

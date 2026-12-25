@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { applescript, jxa as runJxa } from "../../osa/pool.js";
+import { newestInScript, newestOf, openTarget } from "../../platform/newest.js";
 import { mayScript } from "./may-script.js";
 
 export function exec(cmd, args = [], opts = {}) {
@@ -14,6 +15,14 @@ export function exec(cmd, args = [], opts = {}) {
       else ok(stdout.toString().trim());
     });
   });
+}
+
+const opener = (file) => runJxa(`ObjC.import("AppKit"); function run([f]) { const u = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.fileURLWithPath(f)); return u.isNil() ? "" : ObjC.unwrap(u.path); }`, [file], { timeout: 3000 });
+/** Arguments of `open` for a file: in `app`, else in the app macOS has for such files, and of that the newest version. */
+export async function openFileArgs(file, { app = null, of = newestOf, ask = process.env.NODE_TEST_CONTEXT ? async () => "" : opener } = {}) {
+  if (app) return [...openTarget(app, of), file];
+  const by = await ask(file).catch(() => ""), newest = by ? of(by) : null;
+  return newest?.older.length ? ["-a", newest.path, file] : [file];
 }
 
 // Quote a string literal for AppleScript.
@@ -27,19 +36,8 @@ const plain = async (script, timeout, run) => {
   return applescript(script, { timeout });
 };
 
-// Numbers, Pages and Keynote have two bundle ids: com.apple.Numbers in the newer edition, com.apple.iWork.Numbers in the App Store one
-// most Macs have. A script names the newer; when it does not compile (no such app here), the older is used, and remembered.
-const IWORK = /com\.apple\.(Numbers|Pages|Keynote)\b/g, older = new Set();
-export async function osascript(script, timeout = 30000, run = exec) {
-  const named = [...new Set([...script.matchAll(IWORK)].map((m) => m[1]))];
-  const as = (list) => script.replace(IWORK, (id, app) => (list.has(app) ? `com.apple.iWork.${app}` : id));
-  try { return await plain(as(older), timeout, run); } catch (e) {
-    if (!named.length || named.every((a) => older.has(a)) || !/syntax error|-1728|get application id/i.test(e.message)) throw e;
-    const out = await plain(as(new Set(named)), timeout, run);
-    named.forEach((a) => older.add(a));
-    return out;
-  }
-}
+// A script talks to the newest version of an app that is on this Mac, and never falls back to an older one when it fails.
+export const osascript = (script, timeout = 30000, run = exec) => plain(newestInScript(script), timeout, run);
 export const jxa = async (script, timeout = 30000, run = exec) =>
   run === exec ? (await mayScript(script), runJxa(script, [], { timeout })) : run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
 
