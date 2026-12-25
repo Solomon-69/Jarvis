@@ -71,6 +71,7 @@ final class Blob {
         }
         let host = BlobHost(rootView: LocalizedRoot { view })
         host.onHover = { [weak self] in self?.hover($0) }
+        if QuietHarness.on, CommandLine.arguments.contains("--blob-hover") { state.hovering = true } // a picture of the open blob
         host.shape = { [weak self, weak host] in
             guard let self, let host else { return .zero }
             let s = self.contentScale.value, w = (BlobView.width(model: model, supervisor: supervisor, hovering: self.state.hovering) + 8) * s, h = Self.dot * s
