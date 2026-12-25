@@ -38,6 +38,8 @@ sections 1 to 5. Each is here with the file that does it, or with the measured r
 | Skim, then zoom in | done another way | `observe` with `find`, and the maps of `src/maps/` name the control before the first look |
 | "Ok" does not cut a reply | done | `SpeechOutput.swift` (`nods`) |
 | Apple's echo cancellation while it speaks | not used | it lowers the sound of everything else on the Mac; its own words are taken out of what is heard instead (`src/agent/voicecmd.js`) |
+| Clicking and typing before scripts | done | `src/fast/by-hand.js`: menus, buttons and typing go first; a script reads tables and lists, or steps in when the hand failed before it wrote |
+| Acts without asking | done | the words of the task are the yes for sending, deleting and buying (`src/rules/judge.js`); passwords and wiping stay refused |
 | A condition that must hold twice | not used | the screen is read only once it is at rest (row 7), which gives the same certainty without the second wait |
 | Live video into the model | not possible | Claude reads pictures and words, not video |
 | One model for hearing and thinking | not used | see below |
