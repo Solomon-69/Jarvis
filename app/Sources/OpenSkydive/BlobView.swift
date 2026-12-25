@@ -39,8 +39,11 @@ struct BlobView: View {
                 mark(face, busy)
             }
             .frame(width: Self.width(model: model, supervisor: supervisor, hovering: state.hovering), height: Blob.dot, alignment: .trailing)
-            // Closed there is only the mark; open, it sits at the end of a bar of glass. The fill keeps the blob clickable.
-            .background(Capsule().fill(Color.black.opacity(0.01)))
+            // Closed there is only the mark; open, it sits at the end of a bar of glass. The fill under the ring keeps its hole clickable
+            // and shows nowhere outside it.
+            .background(alignment: .trailing) {
+                Circle().fill(Color.black.opacity(0.01)).frame(width: 40, height: 40).frame(width: Blob.dot, height: Blob.dot)
+            }
             .clipShape(Capsule())
             .background { if face == .open { Capsule().fill(.clear).darkGlass(in: Capsule()).transition(.opacity) } }
             .contentShape(Capsule())
