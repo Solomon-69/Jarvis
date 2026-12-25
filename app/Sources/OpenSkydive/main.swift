@@ -9,6 +9,7 @@
 //   --run "<instruction>"                                        send an instruction from the command bar
 //   --then "<s>:<instruction>|…"                                 later, send more from the bar ("<s>:" only opens it)
 //   --render-iconset <dir>                                       write a placeholder AppIcon.iconset
+//   --quiet                                                      keep every window off the screen, out of the Dock, without hotkeys
 //   --window-list <file>                                         write "<surface> <windowNumber>" lines
 import AppKit
 
@@ -29,5 +30,6 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
     AppSettings.shared.applyDockPolicy()
+    QuietHarness.install()
     app.run()
 }

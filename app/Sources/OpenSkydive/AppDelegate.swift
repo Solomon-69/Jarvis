@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         signal(SIGTERM, SIG_IGN)
         sigterm.setEventHandler { NSApp.terminate(nil) }
         sigterm.resume()
-        installStatusItem()
+        if !QuietHarness.on { installStatusItem() }
         DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
@@ -243,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Hotkeys
 
     private func registerHotkeys() {
+        if QuietHarness.on { return }
         hotkeys.unregisterAll()
         var unavailable: Set<String> = []
         if !hotkeys.register(settings.launcherHotkey, action: { [weak self] in self?.hud.toggle() }) {
