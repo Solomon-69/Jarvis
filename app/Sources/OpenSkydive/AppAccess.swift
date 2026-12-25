@@ -1,10 +1,9 @@
 // macOS asks the user once per app before another app may work in it ("Jarvis wants access to control Notes"), and again
-// for speech recognition and the Desktop, Documents and Downloads folders. Left alone, each question stops a task in the
+// for the Desktop, Documents and Downloads folders. Left alone, each question stops a task in the
 // middle (Solomon 2026-12-25), so they are all asked in a row, once: right after the update or the setup. Only the user
 // can answer them; a question already answered is not asked again.
 import AppKit
 import ApplicationServices
-import Speech
 
 @MainActor
 final class AppAccess: ObservableObject {
@@ -12,11 +11,9 @@ final class AppAccess: ObservableObject {
     enum State { case granted, denied, notAsked, unknown }
 
     /// The apps the service works in with their own scripting: the ones on this Mac.
-    static let apps: [(id: String, name: String)] = [
-        ("com.apple.systemevents", "System Events"), ("com.apple.finder", "Finder"), ("com.apple.Notes", "Notes"), ("com.apple.iCal", "Calendar"),
-        ("com.apple.reminders", "Reminders"), ("com.apple.Safari", "Safari"), ("com.apple.TextEdit", "TextEdit"), ("com.apple.Pages", "Pages"),
-        ("com.apple.Numbers", "Numbers"), ("com.apple.Keynote", "Keynote"), ("com.microsoft.Word", "Word"), ("com.microsoft.Excel", "Excel"),
-    ].filter { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.id) != nil }
+    static let apps: [(id: String, name: String)] = AppsAccess.ids.compactMap { id in
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { (id, $0.deletingPathExtension().lastPathComponent) }
+    }
 
     @Published private(set) var asking: String?
 
@@ -26,20 +23,17 @@ final class AppAccess: ObservableObject {
         guard asking == nil, !QuietHarness.on, again || !d.bool(forKey: "appAccessAsked") else { return }
         asking = ""
         Task {
-            if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
-                await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in SFSpeechRecognizer.requestAuthorization { _ in c.resume() } }
-            }
             for app in Self.apps {
                 asking = app.name
                 await Self.ask(app.id)
             }
-            asking = String(ui: "your folders")
-            await Task.detached {
+            if !FilesAccess.granted { asking = String(ui: "your folders") } // with Full Disk Access the folders are open already
+            if !FilesAccess.granted { await Task.detached {
                 for f in [FileManager.SearchPathDirectory.desktopDirectory, .documentDirectory, .downloadsDirectory] {
                     guard let url = FileManager.default.urls(for: f, in: .userDomainMask).first else { continue }
                     _ = try? FileManager.default.contentsOfDirectory(atPath: url.path) // the first look is what makes macOS ask
                 }
-            }.value
+            }.value }
             asking = nil
             d.set(true, forKey: "appAccessAsked")
         }

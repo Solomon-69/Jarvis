@@ -36,7 +36,7 @@ struct PermissionScript {
     static let answered = [11.6, 12.2, 12.8, 13.4, 14.0]
     /// The same for the three of Full Disk Access.
     static let filesAnswered = [14.0, 14.9, 15.8]
-    static let asking = ["Notes", "Mail", "Calendar"], askedAt = [0.0, 2.7, 5.1]
+    static let asking = ["Notes", "Calendar", "Reminders"], askedAt = [0.0, 2.7, 5.1]
 
     static func of(_ p: Permission) -> PermissionScript {
         switch p {

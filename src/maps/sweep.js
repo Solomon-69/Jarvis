@@ -1,5 +1,6 @@
-// Learning the apps of this Mac while nobody uses it: each app that has no map for its version is opened out of sight, looked at and
-// closed again. Nothing is pressed. An app that was open stays open; one that shows a question or never answers is left for another day.
+// Learning the apps of this Mac while nobody uses it: each app that is open and has no map for its version is looked at. Nothing is
+// pressed and nothing is opened: an app that opens can ask the person things (founder 2026-12-25, about 50 pop-ups). Maps of the usual
+// apps come with Jarvis; another app is learned the first time it is open. `opens` (the maintainer's /maps/learn {open:true}) opens them.
 import { execFile } from "node:child_process";
 import { idleSeconds } from "../presence.js";
 import { appMap, installed, learn, leftOut, learnedHere } from "./apps.js";
@@ -37,12 +38,12 @@ export function toLearn({ again = false } = {}) {
 
 const failed = new Map();
 /** Opens, reads and closes them. x: the executor; quit(id): asks an app to close, saving nothing. stop(): true to end early. */
-export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), stop = () => false, log = () => {}, before = known } = {}) {
+export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), stop = () => false, log = () => {}, before = known, opens = false } = {}) {
   let n = 0;
   for (const a of list) {
     if (stop()) break;
     const was = await isOpen(a.id);
-    if (!was && (onlyOpen(a) || !(await before(a.path)))) continue; // learned once the person has it open
+    if (!was && (!opens || onlyOpen(a) || !(await before(a.path)))) continue; // learned once the person has it open
     if (!was && (await run("/usr/bin/open", ["-g", "-j", a.path], 15000)) === null) { failed.set(a.id, a.version); continue; }
     let map = null;
     for (const end = Date.now() + (was ? 1500 : 9000); !map && Date.now() < end && !stop();) { await wait(was ? 50 : 900); map = await learn(x, a, log).catch(() => null); }
@@ -66,14 +67,14 @@ export function keepLearning(rt, log = rt.log) {
   return () => clearInterval(t);
 }
 
-/** POST /maps/learn {apps?: [names], again?}: learns now, and says how many. Asked for from this Mac only. */
+/** POST /maps/learn {apps?: [names], again?, now?, open?}: learns now, and says how many. Asked for from this Mac only. */
 export async function learnNow(rt, req, res) {
   let body = {};
   try { const chunks = []; for await (const c of req) chunks.push(c); body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { /* everything */ }
   const names = Array.isArray(body.apps) ? body.apps.map((n) => String(n).toLowerCase()) : null;
   const list = toLearn({ again: !!body.again || !!names }).filter((a) => !names || names.includes(a.name.toLowerCase()) || names.includes(a.id.toLowerCase()));
   const away = idleSeconds() ?? 0;
-  const n = await sweep(rt.engine.x, { list, log: rt.log, stop: () => !body.now && (idleSeconds() ?? 0) < Math.min(away, 2) });
+  const n = await sweep(rt.engine.x, { list, log: rt.log, opens: body.open === true, stop: () => !body.now && (idleSeconds() ?? 0) < Math.min(away, 2) });
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({ asked: list.length, learned: n, without: [...failed.keys()] }));
 }

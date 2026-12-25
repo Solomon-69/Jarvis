@@ -1244,7 +1244,7 @@
 "Clicks, types and reads what is on the screen." = "点击、输入并读取屏幕内容。";
 "Hears you. Speech becomes text on this Mac." = "听你说话。语音在这台 Mac 上转成文字。";
 "Finds and opens anything. In the list: Full Disk Access." = "查找并打开任何内容。列表名称：完全磁盘访问权限。";
-"Notes, Mail and the rest. Press Allow for each one." = "备忘录、邮件等。每个应用都点“允许”。";
+"Notes, Calendar and a few more. Press Allow for each one." = "备忘录、邮件等。每个应用都点“允许”。";
 "On the screen" = "屏幕上";
 "Answers" = "回答";
 "Free and open" = "免费且开源";
@@ -1301,7 +1301,7 @@
 "System & App Protection Override" = "系统与 App 保护覆盖";
 "Full Disk Access" = "完全磁盘访问权限";
 "Jarvis can hear you" = "Jarvis 能听到你了";
-"Notes, Mail, Calendar and the rest" = "备忘录、邮件、日历等";
+"Notes, Calendar, Reminders and a few more" = "备忘录、日历、提醒事项等";
 "Automation" = "自动化";
 "Input Monitoring" = "输入监控";
 "Control your entire Mac and all apps" = "控制整台 Mac 和所有 App";

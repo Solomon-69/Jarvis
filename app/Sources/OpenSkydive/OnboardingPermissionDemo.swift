@@ -53,7 +53,7 @@ struct PermissionDemo: View {
             desktop(done: ramp(t, 3.2, 3.5) * leaving, symbol: "mic.fill", words: "Jarvis can hear you")
             sheet(PermissionAlert(app: nil, pressed: t > 2.5), shown: s.shown(0, t))
         case .apps:
-            desktop(done: ramp(t, 7.6, 7.9) * leaving, symbol: "square.grid.2x2.fill", words: "Notes, Mail, Calendar and the rest")
+            desktop(done: ramp(t, 7.6, 7.9) * leaving, symbol: "square.grid.2x2.fill", words: "Notes, Calendar, Reminders and a few more")
             ForEach(Array(PermissionScript.asking.enumerated()), id: \.offset) { n, app in
                 let from = PermissionScript.askedAt[n], pressed = script.clicks[n].0
                 sheet(PermissionAlert(app: app, pressed: t > pressed), shown: ramp(t, from, from + 0.25) * (1 - ramp(t, pressed + 0.15, pressed + 0.35)))

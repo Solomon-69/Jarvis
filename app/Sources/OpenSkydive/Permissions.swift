@@ -27,7 +27,7 @@ enum Permission: String, CaseIterable, Identifiable {
             return String(ui: "Clicks, types and reads what is on the screen.")
         case .microphone: return String(ui: "Hears you. Speech becomes text on this Mac.")
         case .files: return String(ui: "Finds and opens anything. In the list: Full Disk Access.")
-        case .apps: return String(ui: "Notes, Mail and the rest. Press Allow for each one.")
+        case .apps: return String(ui: "Notes, Calendar and a few more. Press Allow for each one.")
         }
     }
 

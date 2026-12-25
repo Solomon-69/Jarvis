@@ -13,8 +13,9 @@ test("an app counts as opened before only with a last use and the person's yes t
 
 test("learning never opens an app for the first time, nor Premiere", async () => {
   const asked = [];
-  const n = await sweep({}, { list: [{ id: "com.example.never", name: "Never", path: "/nowhere/Never.app", version: "1" }], quit: async () => assert.fail("opened"), before: async (p) => { asked.push(p); return false; } });
+  const n = await sweep({}, { list: [{ id: "com.example.never", name: "Never", path: "/nowhere/Never.app", version: "1" }], quit: async () => assert.fail("opened"), opens: true, before: async (p) => { asked.push(p); return false; } });
   assert.equal(n, 0);
+  assert.equal(await sweep({}, { list: [{ id: "com.example.shut", name: "Shut", path: "/nowhere/Shut.app", version: "1" }], before: async () => assert.fail("considered opening it") }), 0);
   assert.deepEqual(asked, ["/nowhere/Never.app"]);
   assert.equal(onlyOpen({ id: "com.adobe.PremierePro.27", name: "Adobe Premiere Pro 2027" }), true);
 });

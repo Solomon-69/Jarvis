@@ -79,7 +79,7 @@ struct PermissionAlert: View {
     /// The app Jarvis wants to work in, by its English name; nil for the microphone.
     let app: String?
     let pressed: Bool
-    private static let places = ["Notes": "/System/Applications/Notes.app", "Mail": "/System/Applications/Mail.app", "Calendar": "/System/Applications/Calendar.app"]
+    private static let places = ["Notes": "/System/Applications/Notes.app", "Reminders": "/System/Applications/Reminders.app", "Calendar": "/System/Applications/Calendar.app"]
     private var name: String { app.flatMap { Self.places[$0] }.map { FileManager.default.displayName(atPath: $0).replacingOccurrences(of: ".app", with: "") } ?? "" }
 
     var body: some View {
