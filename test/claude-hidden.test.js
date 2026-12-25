@@ -138,3 +138,19 @@ test("a used-up plan: no session until it has room again, what comes next goes t
   assert.deepEqual([h.state, f.sessions.length], ["ready", 2]);
   h.stop();
 });
+
+test("the last tenth of a plan goes to the cheapest model, unless the person picked one", async () => {
+  for (const [picked, next] of [[undefined, "haiku"], ["opus", "opus"]]) {
+    const f = fake(), { h } = make(f, { claudeHidden: true, claudeModel: picked });
+    h.channel.plainEnd = async () => null;
+    await h.sync();
+    const say = (e) => f.sessions[0].stdout.write(`${JSON.stringify(e)}\n`);
+    say({ type: "rate_limit_event", rate_limit_info: { status: "allowed", resetsAt: Date.now() / 1000 + 3600, unifiedWindows: { five_hour: { utilization: 0.93 }, seven_day: { utilization: 0.4 } } } });
+    say({ type: "result", num_turns: 1, usage: {} });
+    await tick(40);
+    const args = f.sessions.at(-1).args;
+    assert.equal(args[args.indexOf("--model") + 1], next);
+    assert.equal(f.sessions.length, picked ? 1 : 2);
+    h.stop();
+  }
+});

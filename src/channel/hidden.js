@@ -79,7 +79,7 @@ export class HiddenAgent {
     this.child = child;
     this.running = this.key(s);
     this.used = this.open = 0;
-    this.detach = this.channel.join({ client: this.client, model: this.shown?.(model) ?? model, view: this.newView?.(), bridge: randomUUID(), write: (m) => { this.open++; this.write(child, m); } });
+    this.detach = this.channel.join({ client: this.client, model: this.shown?.(model) ?? model, view: this.newView?.(model), bridge: randomUUID(), write: (m) => { this.open++; this.write(child, m); } });
     this.state = "ready";
     this.log(`${this.name}: ready out of sight${model ? ` (${model})` : ""}`);
     let buf = "";

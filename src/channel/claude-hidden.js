@@ -18,6 +18,7 @@ import { HAND_KEY } from "../fast/server.js";
 import { FAST_PROMPT } from "../fast/words.js";
 import { View } from "../fast/view.js";
 
+export const SAVE_FROM = 0.9; // this much of the plan used: the cheapest model takes over
 export const RENEW_TOKENS = 30000; // a longer history only makes each step slower: start afresh between tasks
 
 export function claudeBin(env = process.env, exists = existsSync) {
@@ -48,11 +49,14 @@ export class HiddenClaude extends HiddenAgent {
 
   picked(s) { return s.claudeHidden === true; }
   key(s) { return `${s.claudeModel ?? ""}|${s.claudeEffort ?? ""}`; }
-  model(s) { return claudeModelId(s.claudeModel); }
+  /** The last tenth of the plan lasts much longer on Haiku (20 hard jobs: 18 times cheaper, 16 right, not 20). Never over a model the person picked. */
+  get saving() { return Math.max(this.plan?.hours ?? 0, this.plan?.week ?? 0) >= SAVE_FROM && !(this.plan?.resetsAt < Date.now()); }
+  model(s) { return !s.claudeModel && this.saving ? "haiku" : claudeModelId(s.claudeModel); }
   shown(model) { return claudeName(model); }
   bin() { return claudeBin(this.env); }
 
   launch(bin, s) {
+    this.uses = this.model(s);
     mkdirSync(this.dir, { recursive: true });
     const config = join(this.dir, "hidden-mcp.json");
     writeFileSync(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: `http://127.0.0.1:${this.port()}/hand`, headers: { Authorization: `Bearer ${HAND_KEY}` }, alwaysLoad: true } } }), { mode: 0o600 });
@@ -62,7 +66,9 @@ export class HiddenClaude extends HiddenAgent {
 
   // Nothing beside the work itself: no titles for a session nobody sees, no updates while a task runs.
   childEnv() { return { ...super.childEnv(), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1", MCP_TOOL_TIMEOUT: "600000" }; }
-  newView() { return (this.view = new View()); }
+  // Haiku does not take a request that arrives inside a tool result for the user's own, and is right to be careful: with it every
+  // task is a message of its own, sent once the turn before has ended (agent/channel.js).
+  newView(model) { this.view = new View(); this.view.turns = /haiku/i.test(model ?? ""); return this.view; }
 
   write(child, msg) {
     if (this.open <= 1) { this.tools = 0; this.asked = 0; this.lost = false; }
@@ -132,6 +138,7 @@ export class HiddenClaude extends HiddenAgent {
   }
 
   afresh(child, e) {
+    if (this.child === child && !this.open && this.model(this.settings()) !== this.uses) return this.renew(); // the plan runs low, or has room again
     // The usage of a turn adds up its steps, so it is divided by them for the history's own length.
     if (this.child === child && !this.open && this.used / Math.max(1, e.num_turns ?? 1) > RENEW_TOKENS) this.renew();
   }

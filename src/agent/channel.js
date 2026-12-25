@@ -228,7 +228,7 @@ export class Channel {
     const answered = result.said || (name === "reply" && standby && !result.isError && result.content?.[0]?.text === "Shown to the user.");
     if (!answered || unseen) return result;
     // A long history makes each step slower: the turn ends here, and the session starts afresh before the next task.
-    if (view?.long) return note("Shown to the user. End your turn now, with no words.");
+    if (view?.long || view?.turns) return note("Shown to the user. End your turn now, with no words.");
     const next = await this.standby.wait(STANDBY_MS, signal);
     this.standby.returned();
     if (!next) return note(`Shown to the user. Standby ended: no new command-bar words in ${Math.round(STANDBY_MS / 1000)} s. End your turn; the next task arrives as a channel message.`);
