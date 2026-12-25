@@ -6,7 +6,7 @@
 # Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills, docs/product and package.json plus the
 # installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
 # identity flag the first "Developer ID Application" identity is used, else ad-hoc.
-# The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
+# The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (app/Shaders/compiled/), which hold the
 # same MIT source as app/Shaders and Sources/VoiceGlowKit; colours are passed in, not compiled in. .tools/node, when
 # present, is the self-contained Node.js that ships in the app (Homebrew's needs its own libraries).
 # --install quits a running copy, replaces /Applications/Jarvis.app with the build and, with --open, launches it
@@ -58,7 +58,7 @@ cp "$BIN" "$OUT/Contents/MacOS/$NAME"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NO/" "$APP_DIR/Support/Info.plist" > "$OUT/Contents/Info.plist"
 # The voice glow's layer shader (vendored VoiceGlowKit) and the onboarding backdrop's glow; without them the app draws
 # plainer ones. swift build does not compile .metal files.
-METALLIBS=${METALLIBS:-$ROOT/.tools}
+METALLIBS=${METALLIBS:-$APP_DIR/Shaders/compiled}
 shader() { # <name> <source>
   if xcrun --find metal >/dev/null 2>&1 && xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 -o "$OUT/Contents/Resources/$1.metallib" "$2" 2>/dev/null; then return 0; fi
   if [[ -f "$METALLIBS/$1.metallib" ]]; then cp "$METALLIBS/$1.metallib" "$OUT/Contents/Resources/"; else print -u2 "note: no Metal compiler and no $1.metallib"; fi
