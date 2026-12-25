@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { normalizeIcon, stage, tileLines, iconStep } from "../src/sheeticon.js";
 import { parseCell, isSheetStep } from "../src/sheetwrite.js";
-import { laneOf } from "../src/tools.js";
+import { laneOf } from "../src/lane-of.js";
 
 const dir = mkdtempSync(join(tmpdir(), "osk-icon-"));
 const png = (name) => { const p = join(dir, name); writeFileSync(p, Buffer.from("89504e470d0a1a0a", "hex")); return p; };

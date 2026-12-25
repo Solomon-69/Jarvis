@@ -4,7 +4,7 @@ import { FakeExecutor } from "./fake-llm.js";
 import { Engine } from "../src/engine.js";
 import { guardedApp, keyboardRefusal, needsFront } from "../src/keyguard.js";
 import { canFront } from "../src/frontplan.js";
-import { laneOf } from "../src/tools.js";
+import { laneOf } from "../src/lane-of.js";
 
 test("WeChat is recognised by bundle id, name and app path", () => {
   for (const app of ["com.tencent.xinWeChat", "WeChat", "微信", "Weixin", "/Applications/WeChat.app"]) {

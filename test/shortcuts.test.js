@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseVoiceKey, parseChord, validateShortcutArgs, applyShortcuts,
+  validateShortcutArgs, applyShortcuts,
   resolveShortcutReply, resetShortcutState, wantsShortcutChange, hasShortcutUndo, isDirectShortcutOnly,
 } from "../src/agent/shortcuts.js";
+import { parseVoiceKey, parseChord } from "../src/agent/shortcut-keys.js";
 import { changeSettings, wantsAppSettings, appSettingsProperties } from "../src/agent/appsettings.js";
 import { assertCanRun, PermissionError } from "../src/agent/permgate.js";
 import { Verifier } from "../src/agent/verify.js";

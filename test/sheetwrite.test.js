@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCell, asText, setCell, parseGeometry, sheetToScreen, normalizeWrite, normalizeBox, sheetStep, isSheetStep } from "../src/sheetwrite.js";
-import { laneOf } from "../src/tools.js";
+import { laneOf } from "../src/lane-of.js";
 
 test("parseCell reads Excel addresses and refuses anything else", () => {
   assert.deepEqual(parseCell("b3"), { col: 1, row: 3, addr: "B3" });

@@ -1,0 +1,85 @@
+// The part of RunManager that takes the user's words: was a voice take meant for it, steer, queue and stop.
+import { ChatBrain } from "./chat.js";
+import { agentSettings, plannerConfig } from "./settings.js";
+import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
+import { apart, going } from "./next.js";
+import { besideRun, readsAsRequest } from "./instant.js";
+import { RunBrains } from "./runs-brains.js";
+
+// The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
+const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+export class RunWords extends RunBrains {
+  // Is a voice take meant for the agent (intent.js)? Uses the memory provider, else the planner's,
+  // with reasoning off; the task in progress and the agent's last reply give the take its context.
+  // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
+  async intent(text, options = {}) {
+    const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
+    if (readsAsRequest(this, text)) return { instruction: true, reason: "a request the app runs by itself", by: "instant", ...(options.rewrite && { text: text.trim() }) }; // no model needed to tell
+    let brain = null;
+    if (this.brains.intent) brain = this.brains.intent();
+    else {
+      // The planner reads spoken words well by itself, so a plain request goes to it at once and as it was said.
+      if (plainRequest(text)) return { instruction: true, reason: "plainly a request", by: "words", ...(options.rewrite && { text: joinTakes(this.heldTake.take() ?? "", text) }) };
+      try {
+        const settings = agentSettings(this.rt);
+        const planner = this.provider(undefined, settings);
+        const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
+        const cfg = p && !p.realtime && this.mayHear(p, settings) && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
+        // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
+        const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
+        if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
+      } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
+    }
+    const a = this.active;
+    const running = a && !a.result ? (a.said ?? [a.instruction]).join(" / ") : null;
+    const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
+    const t0 = Date.now();
+    const before = this.heldTake.take();
+    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before, sinceLast: Date.now() - (this.talkedAt ?? 0) }, options).then((v) => (early ? { ...v, instruction: true } : v));
+    if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
+    this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
+    return verdict;
+  }
+
+  find(id) { return id ? this.runs.get(id) : this.active; }
+  // Steer the run in progress. A finished run continues: the text starts a new run on its thread.
+  steer(id, text, context) {
+    if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
+    const run = this.find(id);
+    if (!run) return null;
+    this.talkedAt = Date.now();
+    if (run.result) {
+      const same = run.threadId != null && run.threadId === this.threads.current?.id;
+      return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
+    }
+    // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
+    if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
+    if (!run.instant && besideRun(this, text, context)) return run;
+    run.steer(text, this.early.into(text, context));
+    return run;
+  }
+
+  // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
+  // Resolves with the run that carries the words; null when "stop" came first.
+  said(id, text, context) {
+    const busy = going(this.active) ? this.active : null;
+    if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
+    this.talkedAt = Date.now();
+    this.rt.log?.(`agent next in line (${this.line.length + 1})`);
+    const next = { stopped: false };
+    const before = this.line.at(-1)?.over ?? busy.closed.catch(() => {});
+    const begun = before.then(() => (next.stopped ? null : this.start(text, { context, thread: "same", speak: busy.speak, after: delay(ADOPT_MS) })));
+    next.over = begun.then((run) => run?.closed).catch(() => {}).then(() => { this.line = this.line.filter((x) => x !== next); });
+    this.line.push(next);
+    return begun;
+  }
+
+  stop(id) {
+    if (this.suite && !this.suite.result) { this.suite.stop(); return this.suite; }
+    const run = this.find(id);
+    if (!id || run === this.active) for (const n of this.line) n.stopped = true; // "stop" means what waits as well
+    if (run && !run.result) run.stop();
+    return run;
+  }
+}
