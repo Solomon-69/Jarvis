@@ -21,7 +21,10 @@ enum Permission: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .screen: return String(ui: "Sees the window it is working in.")
-        case .accessibility: return String(ui: "Clicks, types and reads what is on the screen.")
+        // macOS 27.3 moved the switch into a list of that name.
+        case .accessibility:
+            if #available(macOS 27.3, *) { return String(ui: "Clicks, types and reads what is on the screen. In the list: System & App Protection Override.") }
+            return String(ui: "Clicks, types and reads what is on the screen.")
         case .microphone: return String(ui: "Hears you. Speech becomes text on this Mac.")
         case .files: return String(ui: "Finds and opens anything. In the list: Full Disk Access.")
         case .apps: return String(ui: "Notes, Mail and the rest. Press Allow for each one.")

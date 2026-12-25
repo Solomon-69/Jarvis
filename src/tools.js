@@ -8,6 +8,7 @@
 // capture stream outlives a request.
 import { setScriptGate } from "./agent/native-tools/may-script.js";
 import { popupNote } from "./agent/native-tools/popup.js";
+import { settlePopups } from "./agent/popups.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -226,7 +227,8 @@ export class Runtime {
         }
         throw new Error(`unknown tool ${name}`);
       }, { ...lane, label, signal: queued, owner: who });
-      const popup = popupNote(await this.engine.x?.popups?.());
+      const seen = await settlePopups(this.engine.x, args.app, { run: (fn) => this.run(fn, { ...lane, reset: false, label: `Jarvis pop-up ${args.app}`, signal: queued, owner: who }) });
+      const popup = popupNote(seen.open, seen.did);
       if (popup) result.content.push({ type: "text", text: popup.trim() });
       this.log(`${client} ${name} ${args.app} ok=${!result.isError} ${Date.now() - t0}ms owner=${who.slice(0, 20)}`);
       return result;

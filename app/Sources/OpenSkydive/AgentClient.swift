@@ -18,6 +18,9 @@ enum AgentEvent {
     /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
     /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
     case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
+    /// Jarvis asks the person before it sends, deletes or buys (AskCard.swift); `askEnd` when it is settled.
+    case ask(AskQuestion)
+    case askEnd(id: String)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a run while the macOS helper
@@ -83,6 +86,11 @@ struct AgentClient {
         _ = try? await post("agent/stop", runID.map { ["run_id": $0] } ?? [:])
     }
 
+    /// The person's click on AskCard.
+    func answer(_ id: String, _ ok: Bool) async {
+        _ = try? await post("agent/answer", ["id": id, "ok": ok, "key": AskCard.key])
+    }
+
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
         var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
         req.httpMethod = "POST"
@@ -142,6 +150,10 @@ struct AgentClient {
             guard let p = point(o) else { return nil }
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
+        case "ask":
+            return AskQuestion(o).map { .ask($0) }
+        case "ask_end":
+            return .askEnd(id: o["id"] as? String ?? "")
         case "final", "done", "answer":
             // code "no_model": no brain is connected;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
@@ -186,6 +198,7 @@ extension AgentEvent {
         switch self {
         case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
         case .voice(let v): return v.runID
+        case .ask, .askEnd: return nil
         }
     }
 }

@@ -11,6 +11,7 @@
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
+import { askPerson } from "../rules/ask.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { withContext } from "./thread.js";
 import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
@@ -46,7 +47,7 @@ export class DelegateRun {
     Object.assign(this, { id, instruction, context, hub, rt, thread, threadId: thread?.id ?? null, provider: undefined });
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction];
-    this.rules = rulesOf(this.said); // the fixed rules (src/rules/)
+    this.rules = rulesOf(this.said, this); // the fixed rules (src/rules/)
     this.inbox = [];
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
@@ -107,6 +108,15 @@ export class DelegateRun {
     this.runStart = t.log.length;
     t.push({ role: "user", content: withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id });
     return fresh;
+  }
+
+  /** The card "Send this?" and its like (src/rules/ask.js). The time the person takes is not the agent's silence. */
+  async askPerson(q) {
+    if (this.result) return "stopped";
+    clearTimeout(this.idle);
+    this.status("waiting", "waiting for your yes or no");
+    try { return await askPerson({ emit: (e) => this.emit(e), onStop: (f) => { for (const c of this.ctls) c.signal.addEventListener("abort", f, { once: true }); } }, q); }
+    finally { if (!this.result) { this.status("acting"); this.arm(); } }
   }
 
   // Watchdog: an agent that neither calls a tool nor replies has dropped the task.

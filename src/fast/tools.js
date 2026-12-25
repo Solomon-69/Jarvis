@@ -26,7 +26,7 @@ const JOBS = {
   calculate: "Exact sums: amounts by kind, or an expression.",
   mac_settings: "Open a page of System Settings (page), or set the sound volume.",
   system_appearance: "Dark or light mode.",
-  system_popup: "Read or answer a macOS pop-up that is in front of everything.",
+  system_popup: "Read a pop-up in front of everything, or answer one of an app.",
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
   hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",

@@ -13,7 +13,7 @@ test("refuses before it saves, saves before it accepts, and reads several langua
   assert.deepEqual(wayOut(page(COOKIE, "\t\t\t41 button Accept all", "\t\t\t42 button Reject all")), { index: 42, label: "reject all", how: "refuse", about: "we use cookies" });
   assert.equal(wayOut(page(COOKIE, "\t\t\t41 button Yay! free", "\t\t\t42 button Manage options")).how, "options");
   assert.equal(wayOut(page(COOKIE, "\t\t\t41 button Accept all", "\t\t\t42 button Confirm choices")).how, "save");
-  assert.equal(wayOut(page(COOKIE, "\t\t\t41 button Accept all", "\t\t\t42 button Reject all and subscribe")).how, "accept", "accept or pay: never the paid one");
+  assert.equal(wayOut(page(COOKIE, "\t\t\t41 button Accept all", "\t\t\t42 button Reject all and subscribe")).stuck, true, "accept or pay: a yes is the person's");
   for (const w of ["Tout refuser", "Continuer sans accepter", "Rechazar todo", "Alle ablehnen", "Necessary cookies only"]) assert.equal(wayOut(page(COOKIE, `\t\t\t41 button ${w}`))?.how, "refuse", w);
 });
 

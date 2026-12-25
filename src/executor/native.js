@@ -222,7 +222,9 @@ export class NativeExecutor {
   async mayControl(target, { ask = false } = {}) { return (await this.op("maycontrol", { target, ask }, ask ? 120000 : 3000)).state; }
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
-  async popups() { try { return (await this.op("popups", {}, 2000)).popups ?? []; } catch { return []; } }
+  async popups(app) { try { return (await this.op("popups", { ...(app && { app }) }, 2000)).popups ?? []; } catch { return []; } }
+  /** Presses one button of a pop-up as popups() read it: {result: "closed" | "open" | "changed" | "covered" | ...} (native PopupWatcher). */
+  popupPress(_app, popup, button) { return this.op("popup_press", { app: popup.app, popup: popup.id, button }, 5000); }
   async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 

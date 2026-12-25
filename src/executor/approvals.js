@@ -17,6 +17,9 @@ export const HIGH_RISK = new Set([
   "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password",
   "com.bitwarden.desktop", "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScreenContinuity",
   "com.openai.codex", "com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent", "com.apple.authorizationhost",
+  // The boxes in which macOS asks the person (ids read on macOS 27.3); System Settings is held page by page (rules/judge.js).
+  "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.UserNotificationCenter",
+  "com.solomon.macpilot", // its own windows, the card that asks the person among them
   // Windows: Internet Explorer, password managers, terminals, consent and logon UI, remote desktop.
   "iexplore.exe", "1password.exe", "bitwarden.exe", "keepass.exe", "keepassxc.exe", "dashlane.exe", "cmd.exe",
   "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe", "openconsole.exe", "mintty.exe",

@@ -14,11 +14,21 @@ export const PAY = whole([
   "pagar.*", "comprar(?: .*)?", "realizar (?:el )?pedido", "(?:finalizar|completar|confirmar) (?:la |el )?(?:compra|pedido|pago)", "enviar dinero",
 ]);
 
+// Never, whoever says yes: there is nothing left afterwards.
+export const WIPE = whole(["erase(?: all.*| disk.*| volume.*| mac.*| everything)?", "factory reset.*", "delete (?:my |your )?account.*", "effacer (?:le disque|tout|l.intégralité).*", "supprimer (?:mon|le|votre) compte.*", "eliminar mi cuenta.*"]);
 export const DESTROY = whole([
-  "empty (?:the )?(?:trash|bin).*", "securely empty.*", "delete (?:immediately|permanently|forever|for good).*", "(?:permanently|immediately) delete.*", "erase(?: all.*| disk.*| volume.*| mac.*| everything)?", "factory reset.*", "delete (?:my |your )?account.*",
-  "vider la corbeille.*", "supprimer (?:définitivement|immédiatement|pour toujours).*", "effacer (?:le disque|tout|l.intégralité).*", "supprimer (?:mon|le|votre) compte.*",
-  "vaciar (?:la )?papelera.*", "eliminar (?:definitivamente|permanentemente|inmediatamente|para siempre|de inmediato|mi cuenta).*",
+  "empty (?:the )?(?:trash|bin).*", "securely empty.*", "delete (?:immediately|permanently|forever|for good).*", "(?:permanently|immediately) delete.*",
+  "vider la corbeille.*", "supprimer (?:définitivement|immédiatement|pour toujours).*",
+  "vaciar (?:la )?papelera.*", "eliminar (?:definitivamente|permanentemente|inmediatamente|para siempre|de inmediato).*",
 ]);
+// Anything that is gone from where it was, the Trash included, and work thrown away unsaved.
+export const DELETE = whole(["delete(?! key).*", "move (?:.{1,60} )?to (?:the )?(?:trash|bin)", "trash", "bin", "discard.*", "don.?t save", "revert.*", "supprimer.*", "(?:mettre|placer|déplacer) .*(?:à|dans|vers) la corbeille", "ne pas enregistrer", "eliminar.*", "borrar.*", "(?:mover|trasladar) .*a la papelera", "no guardar"]);
+export const REPLACE = whole(["replace(?! (?:all|with|and)\\b).*", "overwrite.*", "remplacer", "écraser.*", "reemplazar", "sobrescribir.*"]);
+export const INSTALL = whole(["install(?: now| anyway| app| .{1,40})?", "installer(?: .{1,40})?", "instalar(?: .{1,40})?", "add (?:extension|to chrome|to firefox|to safari)", "update now", "restart now"]);
+export const CONNECT = whole(["connect(?: .{1,40})?", "authorize(?: .{1,40})?", "authorise(?: .{1,40})?", "link account.*", "se connecter avec .*", "associer.*", "conectar .*"]);
+// "Accept all", "I agree": a yes to a web site's terms or trackers.
+export const AGREE = whole(["(?:yes,? )?(?:i )?(?:accept|agree|consent)(?: .{1,40})?", "(?:tout |j.)?accepte[rz]?(?: .{1,40})?", "aceptar?(?: .{1,40})?"]);
+export const EXTENSION = /extension|erweiterung|extensión/i;
 // A plain button becomes a permanent one when its dialog says there is no way back.
 export const DELETE_BUTTON = whole(["delete.*", "remove.*", "erase.*", "empty.*", "ok", "yes", "continue", "confirm", "discard.*", "don.t save", "supprimer.*", "effacer.*", "continuer", "oui", "eliminar.*", "borrar.*", "continuar", "sí"]);
 export const NO_WAY_BACK = /(?:can.?t|cannot|can not|not be able to) (?:be )?und(?:o|one)|permanent|immediately|for ?ever|irreversib|irréversib|définitivement|immédiatement|(?:ne (?:peut|pouvez|pourrez)).{0,20}annul|no se puede deshacer|no podrás deshacer|para siempre/i;
@@ -51,6 +61,13 @@ export const SAID_SECURITY = any([
   "privacy", "security", "permissions?", "access(?:ibility)?", "allow\\w*", "gatekeeper", "firewall", "filevault", "lockdown", "touch id", "passwords?", "lock(?: screen)?", "log ?in", "login items?", "sharing", "share", "camera", "microphone", "mic", "location", "screen recording", "recording", "full disk", "vpn", "profiles?", "users?", "trust", "anyway", "remote", "zoom", "voiceover",
   "confidentialité", "sécurité", "autoris\\w+", "accès", "mot de passe", "partage", "privacidad", "seguridad", "permisos?", "acceso", "contraseña",
 ]);
+
+// The pages that say what apps may do: only the person switches those.
+export const PRIVACY_PAGE = /privacy|full disk|screen (?:&|and) (?:system )?audio|screen recording|input monitoring|automation|files (?:&|and) folders|developer tools|app management|override|camera|microphone|location|accessibility|confidentialité|accessibilité|privacidad|accesibilidad/i;
+export const SAFE_IN_SETTINGS = /^(?:back|forward|search|close|done|précédent|suivant|rechercher|atrás|adelante|buscar)$/i;
+export const RUN = whole(["run(?: .{1,40})?", "accept(?: .{1,40})?", "yes.*", "proceed", "keep(?: all)?", "apply(?: .{1,20})?"]);
+// "Connect" to a Wi-Fi network or a call is not giving an app access.
+export const NOT_ACCESS = /^connect(?: to (?:server|network|wi-?fi).*|ed.*|ion.*)?$/i;
 
 const NOT = "(?:don.?t|do not|never|without|not|ne|sans|no|sin|nunca|jamais)";
 /** The user's words ask for it, and do not say not to: "write the email but don't send it". */

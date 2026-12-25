@@ -1,9 +1,10 @@
 // Clears the pop-ups of the page a browser shows (page.js finds them): one after another, until the page is free. Runs by itself after Jarvis
 // opens a page, and before an agent reads or uses one, so a cookie question is never what a task stops at.
+import { logPopup } from "../agent/popup-log.js";
 import { pageRead, wayOut } from "./page.js";
 
 const ROUNDS = 6, EVERY_MS = 350;
-const HOW = { refuse: "refused", save: "saved with everything off", options: "", close: "closed", accept: "accepted, the page could not be read otherwise" };
+const HOW = { refuse: "refused", save: "saved with everything off", options: "", close: "closed" };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -22,6 +23,7 @@ export async function clearPopups(x, app, { quietMs = 0, only = "", press = (ind
       tried.push(way.label);
       try { await press(way.index); } catch (e) { log(`popups: ${way.label}: ${e.message}`); }
       log(`popups: ${app}: "${way.about}" ${way.how} with "${way.label}"`);
+      logPopup({ app, title: way.about, kind: "page" }, { how: "auto", button: way.label, why: "a pop-up of the page", result: HOW[way.how] || "its options opened" });
       if (HOW[way.how]) done.push(`${way.about}: ${HOW[way.how]}`);
       await sleep(EVERY_MS); // the page takes it away, or shows its next part
       continue;

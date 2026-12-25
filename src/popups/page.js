@@ -1,6 +1,7 @@
 // Pop-ups inside a web page: cookie questions, newsletter offers, "get the app". Found in the accessibility tree and answered by fixed
 // words, without a model: refuse, or close; where a cookie question offers neither, its options are opened and saved as they are (all off
-// is what the law makes them start as). "Accept or pay" walls leave no other way to the page: only those are accepted, and never paid.
+// is what the law makes them start as). An "accept or pay" wall is left open: accepting is
+// a yes, and a yes is the person's (the press is asked about, src/rules/).
 // Never pressed here: sign in, subscribe, buy, anything that is not plainly a way out.
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[’‘]/g, "'").replace(/[\u200b-\u200f\u2060]/g, "").replace(/\s+/g, " ").replace(/^[\s.»›>→]+|[\s.!»›>→]+$/g, "").trim();
 const whole = (words) => new RegExp(`^(?:${words.join("|")})$`, "iu");
@@ -56,7 +57,6 @@ export function wayOut(tree, { tried = [], only = "" } = {}) {
     if (cookies && fresh(by(buttons, SAVE))) return pick(by(buttons, SAVE), "save", about);
     if (cookies && fresh(by(buttons, OPTIONS))) return pick(by(buttons, OPTIONS), "options", about);
     if (fresh(by(buttons, CLOSE))) return pick(by(buttons, CLOSE), "close", about);
-    if (cookies && fresh(by(buttons, ACCEPT))) return pick(by(buttons, ACCEPT), "accept", about);
     if (cookies) stuck = { about, stuck: true };
   }
   if (!COOKIES.test(nodes.map((n) => n.rest).join(" "))) return stuck;
@@ -67,8 +67,8 @@ export function wayOut(tree, { tried = [], only = "" } = {}) {
   const end = nodes.slice(-END), accept = COOKIES.test(end.map((n) => n.rest).join(" ")) ? all.find((b) => end.some((n) => n.index === b.index) && b.names.some((n) => ACCEPT.test(n))) : null;
   if (!accept) return stuck;
   const beside = all.filter((b) => fresh(b) && Math.abs(b.index - accept.index) <= BESIDE);
-  for (const [re, how] of [[REFUSE, "refuse"], [SAVE, "save"], [OPTIONS, "options"], [ACCEPT, "accept"]]) if (by(beside, re)) return pick(by(beside, re), how, about);
-  return stuck;
+  for (const [re, how] of [[REFUSE, "refuse"], [SAVE, "save"], [OPTIONS, "options"]]) if (by(beside, re)) return pick(by(beside, re), how, about);
+  return { about, stuck: true };
 }
 
 /** Whether a tree shows a web page at all. */
