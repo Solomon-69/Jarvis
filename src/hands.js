@@ -6,9 +6,12 @@ const STALE_MS = 3000; // no word from the app for this long: it has gone, and n
 const APART_MS = 60000; // how long an app the person went to themselves stays theirs
 
 export class Hands {
-  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; }
+  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; this.until = 0; }
 
-  get busy() { return this.on && this.now() - this.at < STALE_MS; }
+  get busy() { return this.on && this.now() - this.at < STALE_MS && this.now() >= this.until; }
+
+  /** A small thing they asked for just now ("scroll up") is done at once, though their hand still rests on the trackpad. */
+  grace(ms = 2500) { this.until = this.now() + ms; }
 
   /** The app's report. `app`: bundle id of the app in front when the person let go, if they went there themselves. */
   set({ on, app } = {}) {

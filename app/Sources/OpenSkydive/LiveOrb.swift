@@ -84,7 +84,7 @@ final class OrbView: NSView {
             link = l
             last = 0
         }
-        link?.preferredFrameRateRange = mood == .rest ? CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link?.preferredFrameRateRange = mood == .rest ? CAFrameRateRange(minimum: 10, maximum: 20, preferred: 15) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     }
 
     @objc private func tick(_ l: CADisplayLink) {

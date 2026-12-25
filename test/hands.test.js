@@ -14,6 +14,10 @@ test("a step waits while the person uses the Mac and goes on by itself when they
   h.set({ on: false }); await p; assert.equal(went, true);
 });
 
+test("a small thing just asked for does not wait", async () => {
+  let t = 10000; const h = new Hands({ now: () => t }); h.set({ on: true }); h.grace(); assert.equal(await h.free(), 0); t += 2600; assert.equal(h.busy, true);
+});
+
 test("a stop ends the wait, and an app that has gone holds nothing", async () => {
   const h = new Hands(), c = new AbortController(); h.set({ on: true }); const p = h.free(c.signal); c.abort(new Error("stopped")); await assert.rejects(p, /stopped/);
   let t = 0; const g = new Hands({ now: () => t }); g.set({ on: true }); t = 4000; assert.equal(g.busy, false);

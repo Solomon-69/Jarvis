@@ -86,3 +86,11 @@ is then sent after 0.3 s of quiet; one that deletes, sends or closes something a
 party"), and words being dictated, after the user's own choice. If the speaker goes on within 1.8 s, the rest joins what was sent.
 Measured 2026-12-25 on Parakeet with recordings full of pauses of 0.7 to 1.3 s: sent 0.30 to 0.44 s after the last sound (it was 1.0 to 2.1 s), a short
 follow-up question answered 2.0 s after its last word, no sentence lost or left in two.
+
+## Small things, and whose hands are on the Mac
+
+What people say most (scroll, tabs, back, reload, full screen, play or pause, going to an app, pressing a named pop-up) is read by patterns and done
+with one key or press (`src/agent/native-tools/in-front.js`). Of sixteen spoken requests of 2026-12-25, four that took 2.3 to 20.8 s need no model now.
+While a task runs, the person's first touch holds every press, key, stroke and raised window (`Hands.swift`, `src/hands.js`), and 0.9 s after the last
+touch (1.4 s after typing) the task goes on by itself. Hardware events carry no process id, posted ones do, so the agent never takes its own for theirs.
+Turning the model's thinking off changed nothing (4.1 to 3.9 s): a step costs about a second, so time is won by fewer steps.

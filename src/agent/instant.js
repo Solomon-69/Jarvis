@@ -9,6 +9,7 @@ import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
 import { evaluate, spokenSum } from "./math.js";
+import { hands } from "../hands.js";
 import { inFront } from "./native-tools/in-front.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
@@ -257,6 +258,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   const plan = instantPlan(instruction);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
+  hands.grace();
   const t = runs.threads.pick(thread);
   const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
   const run = new AgentRun({
