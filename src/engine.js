@@ -22,7 +22,7 @@ import { checkDescription } from "./rules/index.js";
 import { fastStep, isFastStep } from "./fast/steps.js"; import { namedTargets } from "./fast/targets.js";
 
 export { penLines };
-const q = (v) => JSON.stringify(v);
+const q = (v) => JSON.stringify(v); const STILL_MS = 3000; // words do not come any more on a screen that stood still so long (until(); patient: the plan gave its own time)
 const DREW_NOTHING = (app, n) => `posted ${n} stroke segment(s) with the real mouse, but nothing changed in ${app}'s window: no drawing tool was active. Choose the pen first and check it on a screenshot; when the drawing or markup button is not in the toolbar, the window is too narrow for it: open the toolbar's overflow pop-up at its right end, or use the app's menu bar`;
 // Warm executor kernel overhead is ~3-13 ms/call; 12 code points per chunk keeps overhead
 // small while letting a voice or typed correction cut in within ~150-300 ms.
@@ -206,16 +206,15 @@ export class Engine {
     throw new Error(`unknown step ${q(step)}`);
   }
 
-  async until(app, cond, baseline, timeoutMs, signal) {
+  async until(app, cond, baseline, timeoutMs, signal, patient = true) {
     const end = Date.now() + timeoutMs;
-    let polls = 0;
-    let last = "";
+    let polls = 0, last = "", seen = null, since = 0;
     for (;;) {
       checkAbort(signal);
       polls++;
       if ("ax_contains" in cond || "ax_absent" in cond) {
         const s = await this.x.ax(app);
-        this.lastDumps.set(app, s);
+        this.lastDumps.set(app, s); if (s !== seen) { seen = s; since = Date.now(); }
         if ("ax_contains" in cond ? s.includes(cond.ax_contains) : !s.includes(cond.ax_absent)) return `held after ${polls} poll(s)`;
       } else if (cond.screen_changed) {
         if ((await this.x.hash(app)) !== baseline) return `screen changed after ${polls} poll(s)`;
@@ -228,6 +227,7 @@ export class Engine {
       } else {
         throw new Error(`unknown condition ${q(cond)}`);
       }
+      if (!patient && seen !== null && Date.now() - since >= STILL_MS) throw new Error(`condition ${q(cond)} not met, and the screen has stood still for ${STILL_MS / 1000} s: look at what it shows`);
       if (Date.now() >= end) throw new Error(`condition ${q(cond)} not met in ${timeoutMs} ms (${polls} polls)${last ? `; vision said: ${last}` : ""}`);
       await sleep(this.pollMs, signal);
     }
@@ -268,7 +268,7 @@ export class Engine {
         checkAbort(hooks.signal);
         let note;
         if (step.wait) {
-          note = await this.until(app, step.wait, baseline, step.timeout_ms ?? timeout_ms, hooks.signal);
+          note = await this.until(app, step.wait, baseline, step.timeout_ms ?? timeout_ms, hooks.signal, step.timeout_ms != null || args.timeout_ms != null);
         } else {
           if (needHash) baseline = await this.x.hash(app);
           if (static_layout && "locate_click" in step && pre.length === 0) pre = await this.prelocate(app, all, i, hooks.signal);

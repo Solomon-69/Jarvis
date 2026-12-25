@@ -99,6 +99,6 @@ test("an empty Safari tab in front is closed before a page is opened, a page nev
     return keys;
   };
   assert.deepEqual(await at("Start Page"), ["cmd+w"]);
-  for (const t of ["Ada Lovelace - Wikipedia", "", "Untitled form - Google Forms"]) assert.deepEqual(await at(t), [], t);
+  for (const t of ["Ada Lovelace - Wikipedia", "", "Untitled", "Untitled form - Google Forms"]) assert.deepEqual(await at(t), [], t);
   assert.deepEqual(await at("Start Page", "Notes"), []);
 });

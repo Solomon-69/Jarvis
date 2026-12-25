@@ -11,7 +11,7 @@ const obj = (properties, required = []) => ({ type: "object", properties, ...(re
 export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app" };
 // Whole jobs in one call, without the screen (agent/native-tools/), and how each is told here.
 const JOBS = {
-  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (names or patterns; zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
+  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
   new_note: "A new note in Notes; its first line is the title.",
   notes: "Find notes by words and read them; add_to appends text to the note with that title.",
   calendar: "List events from one day to another, or add one (alert, place and notes too).",
@@ -43,7 +43,7 @@ function lean(schema) {
 export const ACT = {
   name: "act",
   description: `Do a whole job in one call: the steps run in order and stop at the first that fails. Steps:
-{open: "App"} or {open: "https://…"} (app: the browser) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
+{open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
 {menu: "File > Export To > PDF…"} any command of the app's menus, without opening them
 {press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional

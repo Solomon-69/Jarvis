@@ -8,7 +8,8 @@ const F = `${NAME} folder in Documents`;
 const TABLE = [["Region", "Units", "Price"], ["North", "412", "18"], ["South", "387", "21"], ["West", "295", "17"]];
 const numbers = () => osa('tell application id "com.apple.Numbers" to get value of every cell of table 1 of active sheet of front document');
 const PAGES = "com.apple.Pages", NUMBERS = "com.apple.Numbers";
-const ownNumbers = async () => { await closeOwn(NUMBERS, ["North", "Heron"]); await osa(`tell application id "${NUMBERS}" to quit saving no`); }, ownPages = async () => { await closeOwn(PAGES, ["Alex"]); await osa(`tell application id "${PAGES}" to quit saving no`); };
+const newNumbers = () => sh("pgrep", ["-f", "/Numbers Creator Studio.app/"]);
+const ownNumbers = async () => { if (sh("pgrep", ["-f", "/Applications/Numbers.app/"])) await osa('tell application id "com.apple.iWork.Numbers" to quit'); if (!newNumbers()) return; await closeOwn(NUMBERS, ["North", "Heron"]); await osa(`tell application id "${NUMBERS}" to quit saving no`); for (let i = 0; i < 40 && newNumbers(); i++) await wait(200); }, ownPages = async () => { await closeOwn(PAGES, ["Alex"]); await osa(`tell application id "${PAGES}" to quit saving no`); };
 const safari = () => quit("Safari");
 const PAGE = "<title>keys 0</title><h1>2048</h1><script>let n=0;addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){n++;document.title='keys '+n}})</script>";
 
@@ -32,7 +33,7 @@ export const JOBS = [
   { id: "game-keys", apps: ["Safari"], ready: async () => { await safari(); put("2048.html", PAGE); await page("2048.html", "keys"); }, say: "Play the 2048 game that's open in Safari: press up, left, down, right five times.",
     right: async () => Number((await osa('tell application "Safari" to get name of front document')).match(/keys (\d+)/)?.[1] ?? 0) >= 20 },
 
-  { id: "sort-total", apps: ["Numbers"], ready: async () => { await ownNumbers(); put("boats.csv", "Boat,Races,Total\nHeron,4,310\nTeal,5,720\nCoot,3,190\nSwan,6,540\n"); show("-b", NUMBERS, at("boats.csv")); await wait(3500); },
+  { id: "sort-total", apps: ["Numbers"], ready: async () => { await ownNumbers(); put("boats.csv", "Boat,Races,Total\nHeron,4,310\nTeal,5,720\nCoot,3,190\nSwan,6,540\n"); show("-b", NUMBERS, at("boats.csv")); for (let i = 0; i < 40 && !(await numbers()).includes("Heron"); i++) await wait(300); },
     say: "In the Numbers table that's open, sort it by Total with the biggest first, then add a row at the bottom with the sum of Total.", tidy: ownNumbers,
     right: async () => { const v = await numbers(); const i = (n) => v.indexOf(n); return i("Teal") > 0 && i("Teal") < i("Swan") && i("Swan") < i("Heron") && i("Heron") < i("Coot") && /1[.,]?760/.test(v.slice(i("Coot"))); } },
   { id: "edit-notice", apps: ["TextEdit"], ready: async () => { put("n.txt", "Regatta notice\nThe race is on Tuesday at noon.\nBoats must be in the water by Tuesday morning.\nOn Tuesday evening there is soup.\n"); sh("textutil", ["-convert", "rtf", "-font", "Helvetica", "-fontsize", "14", "-output", at("notice.rtf"), at("n.txt")]); sh("rm", [at("n.txt")]); show("-a", "TextEdit", at("notice.rtf")); await wait(1500); },

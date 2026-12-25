@@ -88,3 +88,10 @@ describe("ActionResult contract", () => {
     assert.equal(resultForStep({ wait: { ax_contains: "x" } }, "held after 1 poll(s)").effect, "confirmed");
   });
 });
+
+it("a wait ends early on a screen that stands still, unless the plan gave its own time", async () => {
+  const eng = new Engine({ ax: async () => "0 text Value: hello" }, {}), from = Date.now();
+  await assert.rejects(eng.until("App", { ax_contains: "other" }, null, 8000, undefined, false), /stood still/);
+  assert.ok(Date.now() - from < 5000);
+  await assert.rejects(eng.until("App", { ax_contains: "other" }, null, 300), /not met in 300 ms/);
+});

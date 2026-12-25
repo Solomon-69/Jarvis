@@ -26,7 +26,7 @@ const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|
 export const isBrowser = (app) => BROWSER.test(String(app ?? ""));
 
 // A new tab's own title: not a loaded page.
-const BLANK = /^(new tab|untitled|about:blank|start page|favorites|page de départ|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
+const BLANK = /^(new tab|untitled|about:blank|start page|favorites|新标签页|新分頁|新索引標籤|起始页|起始頁|個人收藏|个人收藏)?$/i;
 
 // The search page of a query in this browser: Edge's own engine is Bing, every other browser's is Google.
 export function searchUrl(app, query) {
@@ -137,12 +137,15 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
   }
 }
 
+// Not "Untitled": a page without a title is called that too, and may hold something.
+const EMPTY = /^(?:start page|page de départ|new tab|nouvel onglet|起始页|起始頁)$/i;
+
 /** Safari puts each page it is given in a tab of its own. An empty tab in front (cmd+t was pressed for it) would stay behind, and clearing
  * it away afterwards took a comparison of two pages 20 s: it is closed first. Only a tab that shows nothing at all. */
 export async function closeEmptyTab(app, x, os = platform.name) {
   if (os !== "darwin" || !/^(?:safari|com\.apple\.safari)$/i.test(app) || typeof x?.ax !== "function" || typeof x.key !== "function") return false;
   const title = /^Window: "([^"]*)"/.exec(String(await x.ax(app).catch(() => "")))?.[1]?.trim();
-  if (!title || !BLANK.test(title)) return false;
+  if (!EMPTY.test(title ?? "")) return false;
   return x.key(app, "cmd+w").then(() => true, () => false);
 }
 
