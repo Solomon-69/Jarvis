@@ -5,7 +5,7 @@ import AppKit
 
 @MainActor
 final class RealPointer: NSObject {
-    /// The work never waits for the pointer (Solomon 2026-12-25). `defaults write … showPointer -bool NO` leaves the pointer alone.
+    /// The work never waits for the pointer. `defaults write … showPointer -bool NO` leaves the pointer alone.
     static let wanted = UserDefaults.standard.object(forKey: "showPointer") as? Bool ?? true
     /// How long the pointer takes over `d` points: seen by the eye, over before the next step.
     static func travel(_ d: CGFloat) -> TimeInterval { 0.04 + min(0.06, Double(d) * 0.00008) }

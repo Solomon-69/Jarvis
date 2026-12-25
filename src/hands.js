@@ -1,5 +1,5 @@
 // Whose hands are on the Mac. The person comes first: from the moment they move the mouse, scroll, click or type, no step presses,
-// types, draws or brings a window up; it waits, and goes on by itself shortly after they let go (Solomon 2026-12-25). Thinking and
+// types, draws or brings a window up; it waits, and goes on by itself shortly after they let go. Thinking and
 // reading go on meanwhile, so the next step is ready. The app watches the input (Hands.swift: only events that come from hardware,
 // never the agent's own) while a task runs and reports it on POST /hands, once a second for as long as it lasts.
 const STALE_MS = 3000; // no word from the app for this long: it has gone, and nothing is held

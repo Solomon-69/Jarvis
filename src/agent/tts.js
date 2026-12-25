@@ -3,7 +3,7 @@
 // (voiceconf.js) on this Mac by the natural voices (voice/natural.js, sentence by sentence, so the first words come at once).
 // The first line fetches them when they are missing; until they are there the answer is on the screen only. macOS's own
 // synthesizer (mac-voice.js) speaks Chinese, which the natural voices do not know, and nothing else: it was taken for a
-// fault (Solomon 2026-12-25). Nothing is sent anywhere. The audio
+// fault. Nothing is sent anywhere. The audio
 // reaches the app as the same `voice` events a live planner's own voice uses (voiceout.js), one generation per line,
 // so playing, barge-in, echo filter and mute are the same. When a line cannot be synthesized the run stays silent
 // and the app is told once ({type: "voice", run_id, error}).

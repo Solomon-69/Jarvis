@@ -1,4 +1,4 @@
-// The mark's colours: sky flowing through a round drop of glass (Solomon 2026-12-25). Drawn by the graphics chip from a few lines of
+// The mark's colours: sky flowing through a round drop of glass. Drawn by the graphics chip from a few lines of
 // arithmetic, compiled at the first use, so the build needs no Metal tools. The app icon is the same flow filling its tile.
 import Metal
 import QuartzCore

@@ -1,6 +1,6 @@
 // macOS asks the user once per app before another app may work in it ("Jarvis wants access to control Notes"), and again
 // for the Desktop, Documents and Downloads folders. Left alone, each question stops a task in the
-// middle (Solomon 2026-12-25), so they are all asked in a row, once: right after the update or the setup. Only the user
+// middle, so they are all asked in a row, once: right after the update or the setup. Only the user
 // can answer them; a question already answered is not asked again.
 import AppKit
 import ApplicationServices

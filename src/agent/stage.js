@@ -1,5 +1,5 @@
 // The stage: with "work in front" on, the app a command-bar task works in is the one the user sees, as with a person at
-// the keyboard (Solomon 2026-12-25). Opening an app brings it up, the first step in another app brings that one up, and
+// the keyboard. Opening an app brings it up, the first step in another app brings that one up, and
 // a job done without the screen (a note, a folder, an event) is shown once it is done. Raising is best effort and never
 // waited for longer than it takes, so a task is not slower for it. An app the user has moved away from is not brought
 // back until the task goes on to another app. Tasks of outside MCP agents stay in the background.

@@ -1,5 +1,5 @@
 // The first opening of an app the person asked for. macOS shows its box once: "“Memo” is an app downloaded from the Internet. Are you sure
-// you want to open it?". Asking Jarvis to download an app from GitHub is the yes to it (Solomon 2026-12-25), so from that moment the box is
+// you want to open it?". Asking Jarvis to download an app from GitHub is the yes to it, so from that moment the box is
 // answered with Open, whoever does the downloading and even when the task ends first. Only macOS's own box, only for an app named in the
 // person's words, and only when it says that Apple's check found nothing. Every other box stays with the rules of popups.js.
 import { rulesOf, withRules } from "../rules/index.js";
