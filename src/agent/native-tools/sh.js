@@ -20,8 +20,22 @@ export const asq = (s) => `"${String(s ?? "").replaceAll("\\", "\\\\").replaceAl
 
 // AppleScript and JXA run in the service's resident osascript worker (src/osa/pool.js), never in a
 // new osascript per call. A test passes its own `run` and sees the osascript command it stands for.
-export const osascript = (script, timeout = 30000, run = exec) =>
+const plain = (script, timeout, run) =>
   run === exec ? applescript(script, { timeout }) : run("/usr/bin/osascript", ["-e", script], { timeout });
+
+// Numbers, Pages and Keynote have two bundle ids: com.apple.Numbers in the newer edition, com.apple.iWork.Numbers in the App Store one
+// most Macs have. A script names the newer; when it does not compile (no such app here), the older is used, and remembered.
+const IWORK = /com\.apple\.(Numbers|Pages|Keynote)\b/g, older = new Set();
+export async function osascript(script, timeout = 30000, run = exec) {
+  const named = [...new Set([...script.matchAll(IWORK)].map((m) => m[1]))];
+  const as = (list) => script.replace(IWORK, (id, app) => (list.has(app) ? `com.apple.iWork.${app}` : id));
+  try { return await plain(as(older), timeout, run); } catch (e) {
+    if (!named.length || named.every((a) => older.has(a)) || !/syntax error|-1728|get application id/i.test(e.message)) throw e;
+    const out = await plain(as(new Set(named)), timeout, run);
+    named.forEach((a) => older.add(a));
+    return out;
+  }
+}
 export const jxa = (script, timeout = 30000, run = exec) =>
   run === exec ? runJxa(script, [], { timeout }) : run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
 

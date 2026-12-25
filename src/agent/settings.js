@@ -181,3 +181,19 @@ export function systemPrompt(settings, past = [], current = "", base = SYSTEM_PR
   }
   return s;
 }
+
+// Solomon, 25 Dec 2026: every install, new or old, thinks with Sonnet 5.6 on high. An older install that had picked another Claude or
+// level is moved over once; what the person picks after that is theirs and stays.
+export const CLAUDE_CHOICE = "sonnet-5-6-high";
+export function moveToSonnet(rt) {
+  const file = rt.cfg.file;
+  if (!file || !existsSync(file)) return false;
+  let root;
+  try { root = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch { return false; }
+  if (!root.agent || root.agent.claudeChoice === CLAUDE_CHOICE) return false;
+  const { claudeModel, claudeEffort, ...agent } = root.agent;
+  writeFileSync(file, JSON.stringify({ ...root, agent: { ...agent, claudeChoice: CLAUDE_CHOICE } }, null, 2), { mode: 0o600 });
+  rt.cfg.agent = { ...rt.cfg.agent, claudeModel: undefined, claudeEffort: undefined, claudeChoice: CLAUDE_CHOICE };
+  if (claudeModel || claudeEffort) rt.log?.(`settings: Claude is Sonnet 5.6 on high now (was ${claudeModel || "the default"}, ${claudeEffort || "the default"})`);
+  return true;
+}

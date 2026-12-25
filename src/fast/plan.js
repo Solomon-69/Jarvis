@@ -28,7 +28,9 @@ export function segments(app, steps) {
     if ("open" in step) {
       const v = String(step.open);
       if (OUT.test(v) && !/\.app$/i.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
-      else if ("search" in step) list.push({ open: { app: (at = v), search: step.search } });
+      else if ("search" in step && isBrowser(v)) list.push({ open: { app: (at = v), search: step.search } });
+      // Any other app has a search box of its own.
+      else if ("search" in step) list.push({ open: { app: (at = v) } }, { app: v, steps: [{ into: "search", type: String(step.search), replace: true }, { key: "Return" }] });
       else if (step.file || FILE.test(v)) { const file = step.file ?? v; at = step.file ? v : appFor(file); list.push({ open: { app: at, file } }); }
       else list.push({ open: { app: (at = v) } });
       continue;
@@ -96,6 +98,7 @@ export async function fastAct(run, args = {}, view) {
     const d = dataOf(r);
     if (!d || !Array.isArray(d.events)) { ok = false; said.push(r.content[0].text); break; }
     remember(run, seg.app, seg.steps, d.failed ? d.failed.i : seg.steps.length);
+    if (!d.failed && d.effect !== "suspected_noop") run.did?.push({ app: seg.app, steps: seg.steps });
     said.push(...notes(d.events.filter((e) => !d.failed || e.i !== d.failed.i), n), ...extras(r));
     const was = changed;
     changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(seg.app, d.state), app: seg.app } : was;

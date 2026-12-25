@@ -30,6 +30,10 @@ export function findNamed(tree, want, { field = false } = {}) {
   for (const l of String(tree ?? "").split("\n")) { const e = readLine(l); if (!e) continue; if (e.role === "menu bar") break; all.push(e); }
   const m = ROLE_WORD.exec(String(want).trim()), wants = [{ w: norm(want), role: null }, ...(m ? [{ w: norm(m[2]), role: m[1].toLowerCase().replace("checkbox", "check box") }] : [])];
   const front = inFront(all);
+  if (field && /^(?:the )?search(?: (?:field|box|bar))?$/.test(norm(want))) {
+    const box = (front ?? all).filter((e) => /search/.test(e.role) && FIELD.test(e.role));
+    if (box.length === 1) return { n: box[0].n, el: box[0] };
+  }
   for (const els of front ? [front, all] : [all]) for (const { w, role } of wants) {
     if (!w) continue;
     const pool = els.filter((e) => (field ? FIELD.test(e.role) : true) && (!role || e.role.includes(role)));

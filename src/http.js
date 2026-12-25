@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
-import { agentSettings } from "./agent/settings.js";
+import { agentSettings, moveToSonnet } from "./agent/settings.js";
 import { HiddenAgents } from "./channel/hidden.js";
 import { HiddenClaude } from "./channel/claude-hidden.js";
 import { HiddenCodex } from "./channel/codex-hidden.js";
@@ -32,6 +32,7 @@ import { guidesRoute } from "./guides.js";
 import { handRoute } from "./fast/server.js";
 import { providersRoute } from "./provider-ops.js";
 import { browserList } from "./executor/browsers.js";
+import { keepLearning, learnNow } from "./maps/sweep.js";
 import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
@@ -97,6 +98,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   // Local run traces (docs/run-traces.md); runs is set below, before the first run.
   let runs = null;
   const traces = startTraces(rt, { version: VERSION, lookup: (id) => runs?.runs.get(id) });
+  moveToSonnet(rt); // once per install (agent/settings.js)
   runs = new RunManager(rt);
   const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
   runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
@@ -155,6 +157,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
     // Settings › Browsers: the installed browsers and their switches, read only; only the app writes them (browsers.js).
+    if (url.pathname === "/maps/learn" && req.method === "POST") return learnNow(rt, req, res); // tools/maps, and a check of what is known
     if (url.pathname === "/browsers" && req.method === "GET") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ browsers: browserList(), mcp: mcpBrowserAllowed() })); return; }
     if (url.pathname !== "/mcp") { res.writeHead(404).end(); return; }
     try {
@@ -200,6 +203,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     setShortcutPort(http.address()?.port ?? port);
     rt.log(`app: listening on http://${host}:${port}/mcp`);
     runs.agents.sync();
+    keepLearning(rt);
   });
   const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);

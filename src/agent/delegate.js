@@ -32,6 +32,8 @@ import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
 import { fastAct, fastObserve, appFor } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
+import { Stages } from "./stages.js";
+import { afterRun } from "../maps/after.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
@@ -48,6 +50,8 @@ export class DelegateRun {
     this.inbox = [];
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
+    this.stages = new Stages();
+    this.did = []; // the steps that worked, for the maps (src/maps/after.js)
     this.settled = new Promise((ok) => (this.settle = ok));
     this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
@@ -71,6 +75,7 @@ export class DelegateRun {
       if (this.result) return;
       this.status("planning", this.hub.label());
       if (!(await this.hub.sendTask(this, fresh))) return this.noAgent();
+      this.stages.sent();
       this.arm();
     };
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
@@ -157,13 +162,14 @@ export class DelegateRun {
       t.lastActive = Date.now();
     }
     this.result = { ok, text: answer, state, ...(this.code && { code: this.code }), ...this.stats, ms };
-    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
+    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null, ...(this.stats.tool_calls && { stages: this.stages.summary() }) });
     this.status(state, message);
     this.settle(this.result);
+    if (this.did.length) setTimeout(() => afterRun(this, ok).catch((e) => this.rt.log?.(`map: ${e.message}`)), 1500).unref();
     return this.result;
   }
 
-  release() { this.latest.clear(); this.inbox = []; this.thread = null; }
+  release() { this.inbox = []; this.thread = null; }
 
   // One tool call from the agent for this run. A call that is answered while the run is open
   // enters the thread log (before the user's newer words are appended to its result).
@@ -195,7 +201,7 @@ export class DelegateRun {
     this.stats.tool_calls++;
     this.emit({ type: "tool", name, args, state: "started" });
     this.status("acting", name);
-    const t0 = Date.now();
+    const t0 = this.stages.begin(name);
     const ctl = new AbortController();
     this.ctls.add(ctl);
     const signal = ctl.signal;
@@ -221,7 +227,8 @@ export class DelegateRun {
     if (signal.aborted) result = text(`interrupted: ${signal.reason?.message ?? "aborted"} before the step finished.`, true);
     const note = result.content?.find((c) => c.type === "text")?.text ?? "";
     this.remember(name, args, note);
-    this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
+    const timing = this.stages.end(name, t0, result);
+    this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300), ...(timing && { timing }) });
     if (!this.result) this.status("planning");
     return result;
   }
@@ -325,6 +332,7 @@ export class DelegateRun {
   // Step event in global screen points, with the attached channel agent's name; a plan of
   // act_together adds its cursor name, so each plan has its own cursor on screen.
   async onStep(step, cursor) {
+    this.stages.step();
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     const raw = this.hub.label();
     this.emit({ ...ev, agent: cursor ? `${agentName(raw)} · ${cursor}` : agentName(raw), agent_id: `channel:${raw}${cursor ? `#${cursor}` : ""}` });

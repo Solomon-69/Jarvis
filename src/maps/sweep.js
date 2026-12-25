@@ -1,0 +1,62 @@
+// Learning the apps of this Mac while nobody uses it: each app that has no map for its version is opened out of sight, looked at and
+// closed again. Nothing is pressed. An app that was open stays open; one that shows a question or never answers is left for another day.
+import { execFile } from "node:child_process";
+import { idleSeconds } from "../presence.js";
+import { appMap, installed, learn, leftOut, learnedHere } from "./apps.js";
+import { infoOf } from "./bundles.js";
+
+const AWAY_S = 300, EVERY_MS = 20 * 60_000, PER_ROUND = 12;
+// Heavy, or something else than a window with menus starts with them.
+const SKIP = /installer|uninstall|migration|erase assistant|boot camp|setup assistant|feedback assistant|screen ?sharing|remote desktop|activity monitor|console|automator application stub|^com\.adobe\.(?!premiere)|epic|steam_osx|studio display|calculator/i;
+const run = (cmd, args, ms = 8000) => new Promise((ok) => execFile(cmd, args, { timeout: ms }, (e, out) => ok(e ? null : String(out))));
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const isOpen = async (id) => /pid/i.test((await run("/usr/bin/lsappinfo", ["info", "-only", "pid", id])) ?? "");
+const onPower = async () => /AC Power/.test((await run("/usr/bin/pmset", ["-g", "batt"])) ?? "AC Power");
+
+/** Apps to learn: no map yet, or one of another version. */
+export function toLearn({ again = false } = {}) {
+  return installed().map((a) => ({ ...a, ...infoOf(a.path) })).filter((a) => a.id && !a.hidden && !leftOut(a.id, a.name) && !SKIP.test(a.id) && !SKIP.test(a.name))
+    .filter((a) => again || !learnedHere(a.id) || appMap(a.id)?.version !== a.version);
+}
+
+const failed = new Map();
+/** Opens, reads and closes them. x: the executor; quit(id): asks an app to close, saving nothing. stop(): true to end early. */
+export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), stop = () => false, log = () => {} } = {}) {
+  let n = 0;
+  for (const a of list) {
+    if (stop()) break;
+    const was = await isOpen(a.id);
+    if (!was && (await run("/usr/bin/open", ["-g", "-j", "-F", a.path], 15000)) === null) { failed.set(a.id, a.version); continue; }
+    let map = null;
+    for (const end = Date.now() + (was ? 1500 : 9000); !map && Date.now() < end && !stop();) { await wait(was ? 50 : 900); map = await learn(x, a, log).catch(() => null); }
+    if (map) n++; else { failed.set(a.id, a.version); log(`map: ${a.name} showed no menus`); }
+    if (!was) await quit(a.id).catch(() => {});
+  }
+  return n;
+}
+
+/** The quiet round: only with nobody at the Mac, on mains power, with no task running. */
+const busy = (rt) => !!rt.lanes?.detail?.().running.length;
+export function keepLearning(rt, log = rt.log) {
+  let going = false;
+  const t = setInterval(async () => {
+    const x = rt.engine?.x;
+    if (going || typeof x?.menus !== "function" || (idleSeconds() ?? 0) < AWAY_S || busy(rt) || !(await onPower())) return;
+    going = true;
+    try { const list = toLearn().filter((a) => failed.get(a.id) !== a.version).slice(0, PER_ROUND); if (list.length) await sweep(x, { list, log, stop: () => (idleSeconds() ?? 0) < 20 || busy(rt) }); } catch (e) { log(`map: ${e.message}`); } finally { going = false; }
+  }, EVERY_MS);
+  t.unref();
+  return () => clearInterval(t);
+}
+
+/** POST /maps/learn {apps?: [names], again?}: learns now, and says how many. Asked for from this Mac only. */
+export async function learnNow(rt, req, res) {
+  let body = {};
+  try { const chunks = []; for await (const c of req) chunks.push(c); body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { /* everything */ }
+  const names = Array.isArray(body.apps) ? body.apps.map((n) => String(n).toLowerCase()) : null;
+  const list = toLearn({ again: !!body.again || !!names }).filter((a) => !names || names.includes(a.name.toLowerCase()) || names.includes(a.id.toLowerCase()));
+  const away = idleSeconds() ?? 0;
+  const n = await sweep(rt.engine.x, { list, log: rt.log, stop: () => !body.now && (idleSeconds() ?? 0) < Math.min(away, 2) });
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ asked: list.length, learned: n, without: [...failed.keys()] }));
+}

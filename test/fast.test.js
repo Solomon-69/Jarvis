@@ -173,3 +173,12 @@ test("the save routine checks the folder and never saves over a file", async () 
   assert.match(await at({ name: "a.txt", folder: dir }), /already in .* nothing was saved over it/);
   assert.match(await at({ name: "a.txt", folder: join(dir, "none") }), /there is no folder/);
 });
+
+test("a script for Numbers finds the App Store edition when the newer id is not on this Mac", async () => {
+  const { osascript } = await import("../src/agent/native-tools/sh.js");
+  const seen = [], run = async (_c, a) => { seen.push(a[1]); if (!a[1].includes("iWork")) throw new Error("5:39: syntax error: Can’t get application id \"com.apple.Numbers\". (-1728)"); return "ok"; };
+  const src = 'tell application id "com.apple.Numbers" to get count documents';
+  assert.equal(await osascript(src, 1000, run), "ok");
+  assert.equal(await osascript(src, 1000, run), "ok");
+  assert.equal(seen.length, 3); // remembered: the second script goes straight to the edition that is here
+});
