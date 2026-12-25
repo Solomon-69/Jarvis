@@ -10,7 +10,11 @@ enum PageKeys {
     static func reachPage(pid: pid_t, spec: String) {
         guard keys.contains(spec), let field = element(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
               ["AXTextField", "AXComboBox"].contains(AXHelpers.str(field, kAXRoleAttribute)), inToolbar(field),
-              let win = AXHelpers.mainWindowElement(pid: pid), let page = AXSettle.webArea(win, depth: 0) else { return }
+              let win = AXHelpers.mainWindowElement(pid: pid) else { return }
+        // A browser builds the tree of its page only when it is first asked for it.
+        var found = AXSettle.webArea(win, depth: 0)
+        for _ in 0..<10 where found == nil { usleep(60_000); found = AXSettle.webArea(win, depth: 0) }
+        guard let page = found else { return }
         var url: CFTypeRef?
         AXUIElementCopyAttributeValue(page, "AXURL" as CFString, &url)
         guard AddressField.untouched(AXHelpers.str(field, kAXValueAttribute), url: (url as? URL)?.absoluteString ?? "") else { return }
