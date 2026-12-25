@@ -19,9 +19,11 @@ const only = arg("only", "").split(",").filter(Boolean);
 async function one(task) {
   const world = new World(task.world), brain = new ChatBrain(cfg), t0 = Date.now();
   // What the app reads while the user is still speaking (lookahead.js); --plain 1 leaves it out.
-  const ahead = arg("plain") ? "" : await new LookAhead({ on: true, now: () => +NOW, run: async (tool, args) => ({ text: world.run(tool, args) }) }).note(task.say);
+  const ahead = arg("plain") ? null : await new LookAhead({ on: true, now: () => +NOW, run: async (tool, args) => ({ text: world.run(tool, args) }) }).take(task.say);
   world.calls.length = 0;
-  const messages = [{ role: "system", content: LOCAL_PROMPT }, { role: "user", content: [nowLine(task.say, NOW), settled(task.say), ahead && `\n${ahead}`].filter(Boolean).join("\n") }];
+  const messages = [{ role: "system", content: LOCAL_PROMPT }, { role: "user", content: [nowLine(task.say, NOW), settled(task.say)].filter(Boolean).join("\n") }];
+  if (ahead) messages.push({ role: "assistant", content: "", tool_calls: ahead.calls.map((c, i) => ({ id: `ahead_${i}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) },
+    ...ahead.calls.map((c, i) => ({ role: "tool", tool_call_id: `ahead_${i}`, content: c.result }))); // as loop.js does
   let answer = "", turns = 0, first = null, out = 0;
   while (turns < 12) {
     const r = await brain.turn({ messages, tools: localTools(), signal: AbortSignal.timeout(180_000), onText() {}, onThought() {}, onToolCall() {}, onRetry() {} });
@@ -43,7 +45,7 @@ const rows = [];
 for (const t of TASKS.filter((x) => !only.length || only.includes(x.id))) {
   const r = await one(t).catch((e) => ({ id: t.id, ok: false, wrong: [e.message], turns: 0, s: 0, first_s: 0, out: 0 }));
   rows.push(r);
-  console.log(`${r.ok ? "PASS" : "FAIL"} ${r.id.padEnd(17)} ${r.s.toFixed(1).padStart(5)} s  ${r.turns} turns  first ${r.first_s.toFixed(1)} s  ${r.out} tok${r.ok ? "" : `  | missing: ${r.wrong.join("; ")} | ${String(r.answer ?? "").slice(0, 140).replace(/\s+/g, " ")}`}`);
+  console.log(`${r.ok ? "PASS" : "FAIL"} ${r.id.padEnd(17)} ${r.s.toFixed(1).padStart(5)} s  ${r.turns} turns  first ${r.first_s.toFixed(1)} s  ${r.out}tok ${(r.calls ?? []).map((c) => c[0]).join(",")}${r.ok ? "" : `  | missing: ${r.wrong.join("; ")} | ${String(r.answer ?? "").slice(0, 140).replace(/\s+/g, " ")}`}`);
 }
 const mid = [...rows].sort((a, b) => a.s - b.s)[rows.length >> 1];
 console.log(`${rows.filter((r) => r.ok).length}/${rows.length} right, median ${mid?.s.toFixed(1)} s`);

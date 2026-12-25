@@ -61,7 +61,7 @@ export async function brainsRoute(req, res, url, brains, { rt, runs }) {
         await brains.use(b.id);
         savePick(rt, brains, b.id);
         runs.claude?.sync();
-        await runs.warm();
+        await runs.warm({ up: true });
         break;
       default: return json(res, 404, { error: "not found" });
     }

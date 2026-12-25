@@ -64,3 +64,17 @@ test("a sum is exact, with brackets and thousands, and nonsense is refused", () 
   assert.match(t("12 abc"), /^error/);
   assert.match(t("(1+2"), /^error/);
 });
+
+test("a telling word beats one that many notes have", () => {
+  const n = (title, text) => ({ title, text, changed: 1 });
+  const many = Array.from({ length: 18 }, (_, i) => n(`Trip ${i}`, "a trip"));
+  assert.deepEqual(rankNotes([...many, n("Lisbon trips", "14 to 19 March")], "lisbon trips").map((x) => x.title), ["Lisbon trips"]);
+  assert.deepEqual(rankNotes([...many, n("Paint", "white"), n("Boiler", "gas")], "paint boiler").map((x) => x.title).sort(), ["Boiler", "Paint"]);
+});
+
+test("a whole folder is read in one call, and what cannot be read is named", async () => {
+  const home = mkdtempSync(join(tmpdir(), "home-"));
+  mkdirSync(join(home, "Bills")); writeFileSync(join(home, "Bills", "a.txt"), "Total 10"); writeFileSync(join(home, "Bills", "b.txt"), "Total 20"); writeFileSync(join(home, "Bills", "c.png"), "x");
+  const { text } = await runFiles({ action: "read", path: "~/Bills" }, { home });
+  assert.match(text, /^ok: 2 documents[^]*Total 10[^]*Total 20[^]*Not read: c\.png/);
+});

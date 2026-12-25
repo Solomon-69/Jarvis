@@ -2,8 +2,9 @@
 // fast it answers. It gets a short prompt and one fixed list of tools: the same bytes at the start of every request, which the
 // model server keeps from the last one (prompt cache) and does not read again. warm() has it read them once at start.
 import { isLocal } from "../status.js";
+import { speedNote, speedTools } from "./closing.js";
 import { ChatBrain } from "./chat.js";
-import { plannerConfig } from "./settings.js";
+import { plannerConfig, systemPrompt } from "./settings.js";
 
 const S = { type: "string" }, I = { type: "integer" };
 const fn = (name, description, properties, required) => ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
@@ -18,7 +19,7 @@ const TOOLS = [
   fn("press_key", "Press a key such as Return, Escape or cmd+a", { app: S, key: S }, ["app", "key"]),
   fn("scroll", "Scroll an element", { app: S, element: I, direction: one("up", "down", "left", "right") }, ["app", "element", "direction"]),
   fn("quit_app", "Quit an app", { app: S }, ["app"]),
-  fn("files", "Files without Finder. find: by words in name or text; read: a document or PDF as text; list; make_folder; move names (such as *.png) from path into folder to; rename_all in order with pattern such as trip-{n}",
+  fn("files", "Files without Finder. find: by words in name or text; read: a document or PDF as text, or all documents of a folder at once; list; make_folder; move names (such as *.png) from path into folder to (a plain name is made inside path); rename_all in order with pattern such as trip-{n}",
     { action: one("find", "read", "list", "move", "make_folder", "rename_all"), path: S, query: S, names: list(S), to: S, pattern: S }, ["action"]),
   fn("notes", "Find notes by words and read them in full; add_to with text appends to the note with that title", { query: S, add_to: S, text: S }, []),
   fn("new_note", "Make a new note", { text: S }, ["text"]),
@@ -36,6 +37,7 @@ export const localTools = () => TOOLS;
 export const LOCAL_PROMPT = `You operate macOS apps for the user through tools, in the background.
 - The request was spoken: it may ramble, repeat, correct itself or hold a misheard word. Do what the person means; a later correction wins.
 - Do every part of it, in order. Look things up before you write them; never make up a fact, a name or a date.
+- A <looked-up> block holds what the app already read for this request: work from it at once, without reading it again.
 - Use a dedicated tool when one fits: notes, files, calendar, document and reminders need no app open. Otherwise open_app, observe, then act.
 - In Calculator press Escape, then type the whole sum at once: "15*12-30=".
 - Call every tool you already need in the same turn. A result starting with "ok" is done: never repeat it.
@@ -47,12 +49,13 @@ export const LOCAL_PROMPT = `You operate macOS apps for the user through tools, 
 export const localOptions = (p) => (isLocal(p) ? { fixedTools: localTools(), judge: false } : {});
 
 /** Has the model server load the model and read the fixed start of every request. Best effort. */
-export async function warm(p, settings, log = () => {}) {
+export async function warm(p, settings, log = () => {}, speed = {}) {
   if (!isLocal(p)) return false;
-  const t0 = Date.now();
+  // The same bytes a run sends (closing.js adds to both): anything else in front and the model reads it all again.
+  const t0 = Date.now(), tools = speedTools(speed, localTools()), system = systemPrompt(settings, [], "", LOCAL_PROMPT) + speedNote(speed, localTools());
   try {
     await new ChatBrain({ ...plannerConfig(p, settings), agentMaxTokens: 1 }).turn({
-      messages: [{ role: "system", content: LOCAL_PROMPT }, { role: "user", content: "ready" }], tools: localTools(), toolChoice: "none",
+      messages: [{ role: "system", content: system }, { role: "user", content: "ready" }], tools, toolChoice: "none",
       signal: AbortSignal.timeout(120_000), onText() {}, onThought() {}, onToolCall() {}, onRetry() {},
     });
     log(`local model ${p.model} ready in ${Date.now() - t0} ms`);

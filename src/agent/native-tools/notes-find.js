@@ -16,17 +16,19 @@ const STOP = new Set("a an and any about all are at for from have i in is it mad
 const words = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
 const stem = (w) => (w.length > 4 ? w.replace(/(ings?|ies|es|s|ed)$/, "") : w);
 
-/** Notes that hold the query's words, best first: a word in the title counts three times. All words missing: not a match. */
+/**
+ * Notes that hold the query's words, best first. A word few notes have says more than one that many have ("lisbon trip": every trip
+ * note has "trip"), and a word in the title a little more. A note far behind the best one is left out: it would only be read for nothing.
+ */
 export function rankNotes(notes, query) {
   const want = [...new Set(words(query).filter((w) => !STOP.has(w)).map(stem))];
   if (!want.length) return [...notes].sort((a, b) => b.changed - a.changed);
-  const scored = notes.map((n) => {
-    const title = new Set(words(n.title).map(stem)), body = new Set(words(n.text).map(stem));
-    const hits = want.filter((w) => title.has(w) || body.has(w));
-    return { n, hits: hits.length, score: hits.reduce((s, w) => s + (title.has(w) ? 3 : 1), 0) };
-  }).filter((x) => x.hits);
-  const most = Math.max(0, ...scored.map((x) => x.hits));
-  return scored.filter((x) => x.hits >= Math.max(1, most / 2)).sort((a, b) => b.score - a.score || b.n.changed - a.n.changed).map((x) => x.n);
+  const read = notes.map((n) => ({ n, title: new Set(words(n.title).map(stem)), body: new Set(words(n.text).map(stem)) }));
+  const has = (x, w) => x.title.has(w) || x.body.has(w);
+  const rare = new Map(want.map((w) => [w, Math.log(1 + notes.length / Math.max(1, read.filter((x) => has(x, w)).length))]));
+  const scored = read.map((x) => ({ n: x.n, score: want.reduce((s, w) => s + (has(x, w) ? rare.get(w) * (x.title.has(w) ? 1.5 : 1) : 0), 0) })).filter((x) => x.score > 0);
+  const best = Math.max(0, ...scored.map((x) => x.score));
+  return scored.filter((x) => x.score >= best * 0.5).sort((a, b) => b.score - a.score || b.n.changed - a.n.changed).map((x) => x.n);
 }
 
 const READ = `const N = Application("Notes"); const all = N.notes;

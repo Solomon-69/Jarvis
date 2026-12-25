@@ -149,8 +149,8 @@ export function nowLine(text, now = new Date()) {
 }
 
 export function withContext(text, context) {
-  const lines = [nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
+  const lines = [typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
-  return typeof context?.lookedUp === "string" && context.lookedUp ? `${said}\n\n${context.lookedUp}` : said; // lookahead.js
+  return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it
 }

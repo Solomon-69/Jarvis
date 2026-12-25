@@ -1,0 +1,28 @@
+# Brains on this Mac
+
+Cielito can download a language model and run it by itself (`src/brains/`): no other app is needed. The welcome page "Choose a brain",
+Settings > Model and the Agent menu show the same list. Models come straight from Hugging Face, are checked against a pinned
+sha256 (the ones found by search: against the checksum Hugging Face states), and run in llama.cpp's own server on `127.0.0.1`.
+
+- **The suggestion** fits the Mac's memory: at most 38 % of it, so other apps keep theirs. On 16 GB that is Qwen3.5 4B.
+- **Search** finds any GGUF model on Hugging Face; the file size that suits this Mac is picked, and the others are in its menu.
+- **Asleep** after 20 minutes without work, the model gives its memory back.
+
+## Measured
+
+`node bench/brains/run.js` gives a brain 12 requests as people speak them, with corrections and several steps, on a pretend Mac.
+MacBook Air M3, 16 GB, other apps open, 25 December 2026. A fanless Mac slows down under a long test, so single requests are faster.
+
+| Brain | Right | Median | Note |
+|---|---|---|---|
+| LFM3 1.7B | 5 of 12 | about 12 s | good for one-step requests |
+| Qwen3.5 4B | 8 of 12, then volume and weekday fixed in the app | 17.7 s | the suggestion |
+| Qwen3.5 9B | 1 of 1, stopped | 82 s | memory was full |
+
+Claude was not measured: it needs its owner's sign-in. The 35B models were not run here (`docs/work/decisions.md`).
+
+## Faster by not asking
+
+- While the user is still speaking, `src/agent/lookahead.js` reads the notes, calendar or folder the words name.
+- Opening apps, settings, volume and sums run without any model (`src/agent/instant.js`).
+- `notes`, `files`, `calendar`, `document`, `check_dates`, `calculate` and `reminders` do a whole job in one call, also for Claude.

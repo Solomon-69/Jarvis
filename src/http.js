@@ -95,7 +95,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs = new RunManager(rt);
   const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
   runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
-  runs.ready.then(() => runs.warm());
+  runs.ready.then(() => runs.warm({ up: !!pickedBrain(rt) }));
   runs.claude = new HiddenClaude({ channel: runs.channel, settings: () => agentSettings(rt), port: () => http.address()?.port ?? port, log: (m) => rt.log(m) });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }

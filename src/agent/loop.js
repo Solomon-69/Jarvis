@@ -137,7 +137,12 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id });
+    const ahead = this.fixedTools ? this.context?.lookedUp?.calls ?? [] : [];
+    const said = withContext(this.instruction, ahead.length ? { ...this.context, lookedUp: null } : this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id });
+    if (ahead.length) { // read while the user was speaking (lookahead.js)
+      t.push({ role: "assistant", content: "", tool_calls: ahead.map((c, i) => ({ id: `ahead_${i}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) }, { kind: "calls", run: this.id });
+      ahead.forEach((c, i) => t.push({ role: "tool", tool_call_id: `ahead_${i}`, content: c.result }, { kind: "result", run: this.id }));
+    }
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {

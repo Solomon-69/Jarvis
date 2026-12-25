@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
+import { plainWords } from "./plain-words.js";
 import { evaluate, spokenSum } from "./math.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
@@ -118,7 +119,14 @@ function single(t, find, prev) {
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 /** The plan for a whole instruction, one or several instant actions joined by "and" / "then", or null. */
-export function instantPlan(instruction, { find = installed, os = platform.name } = {}) {
+export function instantPlan(instruction, options = {}) {
+  const exact = planOf(instruction, options);
+  if (exact) return exact;
+  const plain = plainWords(instruction);
+  return plain && plain !== instruction ? planOf(plain, options) : null;
+}
+
+function planOf(instruction, { find = installed, os = platform.name } = {}) {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
   const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
   if (!t) return null;

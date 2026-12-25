@@ -158,13 +158,17 @@ export class AgentMemory {
 // is being made again, and that run's answer ("I have created …") would read as already done.
 const sameWords = (a, b) => String(a).trim().toLowerCase().replace(/\s+/g, " ") === String(b).trim().toLowerCase().replace(/\s+/g, " ");
 
+/** The recent tasks as a note for the planner, or "". */
+export function recentTasks(past = [], current = "", keep = Infinity) {
+  const runs = (Array.isArray(past) ? past : past.load()).filter((r) => !current || !sameWords(r.instruction, current)).slice(-keep);
+  if (!runs.length) return "";
+  return `Recent tasks, newest last (context only: an answer is what was said then, not the screen now; do not redo them unless asked. What blocked them, such as a locked screen or a missing window, may have changed since: look again with a tool before you answer from them):\n` +
+    runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${String(r.answer).slice(0, 200)}`}`).join("\n");
+}
+
 export function systemPrompt(settings, past = [], current = "", base = SYSTEM_PROMPT) {
-  let s = base;
-  const runs = (Array.isArray(past) ? past : past.load()).filter((r) => !current || !sameWords(r.instruction, current));
-  if (runs.length) {
-    s += `\n\nRecent tasks, newest last (context only: an answer is what was said then, not the screen now; do not redo them unless asked. What blocked them, such as a locked screen or a missing window, may have changed since: look again with a tool before you answer from them):\n` +
-      runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${String(r.answer).slice(0, 200)}`}`).join("\n");
-  }
+  const recent = recentTasks(past, current);
+  let s = recent ? `${base}\n\n${recent}` : base;
   if (typeof settings.instructions === "string" && settings.instructions.trim()) {
     s += `\n\nThe user's standing instructions:\n${settings.instructions.trim().slice(0, 4000)}`;
   }

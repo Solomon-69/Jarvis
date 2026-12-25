@@ -10,7 +10,7 @@ const FILES_RE = /重命名|改名|批量|文件夹|目录|\b(rename|files?|fold
 export const wantsFiles = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && FILES_RE.test(m.content));
 
-export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document or PDF as text, make_folder, move files (names or patterns such as *.png) into a folder (to), or batch-rename. " +
+export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document or PDF as text or every document of a folder in one call (path: the folder), make_folder, move files (names or patterns such as *.png) into a folder (to), or batch-rename. " +
   "Use rename to rename multiple files in one call instead of renaming one by one in Finder/Explorer. Use read_pdf to read tables or text from a PDF directly.";
 
 export const FILES_PROPERTIES = {
@@ -75,7 +75,8 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     try { dir = resolveHomePath(args.path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${dir}` };
     const names = readdirSync(dir).filter((n) => !n.startsWith(".")).sort();
-    return { text: `ok: ${dir} (${names.length} items):\n${names.join("\n")}` };
+    const docs = names.filter((n) => /\.(?:txt|md|pdf|docx?|rtf|csv|html?)$/i.test(n)).length;
+    return { text: `ok: ${dir} (${names.length} items):\n${names.join("\n")}${docs > 1 ? `\n(read with path ${dir} gives the text of all ${docs} documents in one call)` : ""}` };
   }
 
   if (action === "rename" || action === "rename_all") {

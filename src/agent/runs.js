@@ -7,7 +7,7 @@ import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
 import { RealtimeBrain } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
+import { agentSettings, plannerConfig, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -38,6 +38,8 @@ import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } f
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
 const MODES = ["continue", "new", "same"];
+
+const WAKE_AFTER_MS = 10 * 60_000;
 
 export class RunManager {
   // `brains` (tests): { planner(provider) -> brain, memory() -> brain } in place of real ones.
@@ -178,13 +180,16 @@ export class RunManager {
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (planner-failure.js)
+    // A local model keeps what it read of a request that starts the same (local.js): what changes goes beside the user's words.
+    const fixed = !this.brains.planner && isLocal(p), past = p.realtime ? this.memory.load() : t.past, recent = fixed ? recentTasks(past, instruction, 3) : "";
+    if (recent) context = { ...context, recent };
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns,
       shortcutOnly, missingPermissions, ...(!this.brains.planner && localOptions(p)),
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, isLocal(p) && !this.brains.planner ? LOCAL_PROMPT : undefined) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
+      system: systemPrompt(settings, fixed ? [] : past, instruction, fixed ? LOCAL_PROMPT : undefined) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
@@ -195,15 +200,24 @@ export class RunManager {
   }
 
   /** At service start: a local model the user picked loads and reads the fixed part of its requests ahead (local.js). */
-  async warm() {
+  async warm({ up = false } = {}) {
     const settings = agentSettings(this.rt);
     try {
       const p = this.provider(undefined, settings);
-      if (!p.realtime && isLocal(p) && !this.channel.delegates(settings) && (await this.reach.refresh(p))) await warm(p, settings, (m) => this.rt.log?.(m));
+      if (up && isLocal(p)) this.reach.mark(p, true); // its server just came up: a probe made a moment before said no
+      this.warmedAt = Date.now();
+      if (!p.realtime && isLocal(p) && !this.channel.delegates(settings) && (await this.reach.refresh(p))) await warm(p, settings, (m) => this.rt.log?.(m), { skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) });
     } catch { /* no brain picked */ }
   }
 
+  /** The user starts to speak: a local model that fell asleep meanwhile (engine.js) wakes while they talk, not after. */
+  wake() {
+    if (this.active && !this.active.result) return;
+    if (Date.now() - Math.max(this.warmedAt ?? 0, this.ranAt ?? 0) > WAKE_AFTER_MS) this.warm();
+  }
+
   recordRun(run, p) {
+    this.ranAt = Date.now();
     if (!run.result) return;
     // A local planner that refused the connection: the next words go to the MCP agent (reach.js).
     if (isLocal(p) && /fetch failed|ECONNREFUSED/i.test(run.result.text ?? "")) this.reach.mark(p, false);
