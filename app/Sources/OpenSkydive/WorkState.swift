@@ -15,10 +15,12 @@ final class WorkState: ObservableObject {
     var onUnderWay: (Bool) -> Void = { _ in }
     /// A task of the app, or one another agent started through it, is running.
     var task = false { didSet { if task != oldValue { settle() } } }
+    /// Claude has the Mac from outside (BrandTheme): one piece of work from its first call to its last, thinking included.
+    var claude = false { didSet { if claude != oldValue { settle() } } }
     /// The person's own hands are on the Mac.
     var hands = false { didSet { if hands != oldValue { settle() } } }
     private var single: DispatchWorkItem?
-    private var underWay = false
+    private var underWay = false, oldClaude = false
 
     /// One step of an agent. Outside a task it counts as work for a moment.
     func stepped() {
@@ -32,7 +34,9 @@ final class WorkState: ObservableObject {
 
     private func settle() {
         if task { single?.cancel(); single = nil }
-        let now = task || single != nil
+        if !claude, oldClaude { single?.cancel(); single = nil }
+        oldClaude = claude
+        let now = task || claude || single != nil
         if now != underWay { underWay = now; onUnderWay(now) }
         let on = now && !hands
         guard on != self.on else { return }

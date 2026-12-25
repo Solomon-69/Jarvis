@@ -246,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func installStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = BrandMark.menuBarImage()
+        BrandTheme.shared.onChange = { [weak self] on in self?.statusItem.button?.image = on ? BrandMark.claudeMenuBarImage() : BrandMark.menuBarImage() }
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu

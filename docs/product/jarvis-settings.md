@@ -38,7 +38,7 @@ You can also just say what to change:
 1. **Nothing happens:** check Accessibility and Screen Recording, then quit Jarvis and open it again.
 2. **It says the service stopped:** open Settings → Service and restart it.
 3. **It does not understand the task:** check that a brain is chosen in Settings → Model and shows as ready.
-4. **It does not hear you:** check Microphone and Speech Recognition, and Settings → Voice.
+4. **It does not hear you:** check Microphone, and what Settings → Voice says under "Hey Jarvis". `~/.local/state/jarvis/listening.log` has every change.
 5. **One app will not respond:** see "What Jarvis never does".
 
 ## Is Jarvis free?

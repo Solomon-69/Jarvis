@@ -64,6 +64,8 @@ final class HUDModel: ObservableObject {
     var onStep: ((String, String, CGPoint?, String) -> Void)?
     /// The agent is typing now.
     var onTyping: () -> Void = {}
+    /// Claude has the Mac, or no longer has it.
+    var onControl: (Bool) -> Void = { _ in }
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
     var onRunStarted: (() -> Void)?
@@ -365,6 +367,7 @@ final class HUDModel: ObservableObject {
     }
 
     private func handle(_ event: AgentEvent) {
+        if case .control(let on) = event { onControl(on); return }
         followOther(event)
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
@@ -398,7 +401,7 @@ final class HUDModel: ObservableObject {
             guard message != "steered" else { return }
             activity = HumanWords.step(state, message)
             note(activity)
-        case .step, .mark:
+        case .step, .mark, .control:
             break
         case .voice(let chunk):
             voiceEvent(chunk)

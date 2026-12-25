@@ -179,13 +179,16 @@ function events(req, res, url, runs) {
     const first = id ? runs.events.find((e) => e.run_id === id) : null;
     after = first ? first.seq - 1 : runs.seq;
   }
+  let live = false; // who controls the Mac is news only while it happens: old changes are not told again
   const send = (ev) => {
-    if (only && ev.run_id !== only) return;
+    if ((only && ev.run_id !== only) || (ev.type === "control" && !live)) return;
     const { seq, ...rest } = ev;
     res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
+  live = true;
   const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
+  if (!only && runs.rt?.claude?.on) res.write(`data: ${JSON.stringify({ type: "control", on: true })}\n\n`); // an app that lost the stream in the middle of Claude's work
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
   req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
 }

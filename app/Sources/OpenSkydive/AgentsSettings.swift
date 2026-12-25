@@ -43,11 +43,12 @@ struct AgentsSettings: View {
 
     var body: some View {
         SettingsPage(pane: .agents) {
+            ClaudeCodeSection()
             Section {
                 FilterChips(selection: $filter, all: Filter.allCases, symbol: \.symbol, title: \.title)
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Connect an agent").font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    Text("Connect another agent").font(.title3.weight(.semibold)).foregroundStyle(.primary)
                     Text("Pick your agent and click Connect: Jarvis gives you a prompt to paste into it, and the agent sets up the connection itself.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }

@@ -39,13 +39,12 @@ enum PointerSkin {
 
     /// Every pointer becomes `images` (one per scale). Nothing changes when macOS does not offer it.
     static func wear(_ images: [CGImage], size: CGSize, hot: CGPoint) {
-        guard !worn else { return }
-        // Another size in System Settings since the start: write them down again.
-        if let now = read(names[0]), let was = own[names[0]], now.size != was.size || now.hot != was.hot { note() }
+        // Another size in System Settings since the start: write them down again. Never while ours are worn.
+        if !worn, let now = read(names[0]), let was = own[names[0]], now.size != was.size || now.hot != was.hot { note() }
         guard !own.isEmpty, FileManager.default.createFile(atPath: mark.path, contents: nil) else { return }
         worn = true
-        let blue = Arrow(size: size, hot: hot, frames: 1, duration: 0, images: images)
-        for n in own.keys { put(n, blue) }
+        let ours = Arrow(size: size, hot: hot, frames: 1, duration: 0, images: images)
+        for n in own.keys { put(n, ours) }
         _ = select?(me, 0)
     }
 

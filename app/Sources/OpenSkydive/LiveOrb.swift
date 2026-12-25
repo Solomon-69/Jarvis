@@ -8,9 +8,11 @@ enum OrbMood { case rest, listening, working }
 
 struct LiveOrb: NSViewRepresentable {
     var mood: OrbMood, still: Bool
+    /// Orange while Claude works the Mac.
+    var claude = false
 
     func makeNSView(context: Context) -> OrbView { OrbView(frame: NSRect(x: 0, y: 0, width: 56, height: 56)) }
-    func updateNSView(_ v: OrbView, context: Context) { v.set(mood, still: still) }
+    func updateNSView(_ v: OrbView, context: Context) { v.set(mood, still: still, claude: claude) }
 }
 
 final class OrbView: NSView {
@@ -88,7 +90,17 @@ final class OrbView: NSView {
 
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
 
-    func set(_ mood: OrbMood, still: Bool) {
+    /// The colour turns within about a third of a second; with less motion asked for, at once.
+    private var claude = false, warm = 0.0
+
+    func set(_ mood: OrbMood, still: Bool, claude: Bool) {
+        if claude != self.claude {
+            self.claude = claude
+            if still { warm = claude ? 1 : 0 }
+            milk.colors = (claude ? BrandMark.warmMilk : BrandMark.milk).map { BrandMark.rgb($0.1, $0.2) }
+            arrow.shadowColor = claude ? BrandMark.warmShadow : BrandMark.arrowShadow
+            if watch != nil || link == nil { run() }
+        }
         guard mood != self.mood || still != self.still || (link == nil && watch == nil) else { return }
         (self.mood, self.still) = (mood, still)
         run()
@@ -135,6 +147,7 @@ final class OrbView: NSView {
     func advance(_ dt: Double) {
         speed += ((mood == .rest ? 0.55 : mood == .listening ? 1.7 : 3.4) - speed) * (1 - exp(-dt * 5))
         stir += ((mood == .rest ? 0 : mood == .listening ? 0.45 : 1) - stir) * (1 - exp(-dt * 3))
+        warm += ((claude ? 1 : 0) - warm) * (1 - exp(-dt * 9))
         phase += dt * speed
         clock += dt
         var tx = 9 * sin(clock * 0.7), ty = 7 * sin(clock * 0.53 + 1), tr = 0.03 * sin(clock * 0.6), ts = 1.0
@@ -161,7 +174,7 @@ final class OrbView: NSView {
 
     private func draw() {
         guard bounds.width > 0, glass.drawableSize.width > 0 else { return }
-        OrbShader.shared?.draw(OrbLook(phase: Float(phase), stir: Float(stir)), on: glass)
+        OrbShader.shared?.draw(OrbLook(phase: Float(phase), stir: Float(stir), warm: Float(warm)), on: glass)
         let k = Double(unit), mid = CGPoint(x: bounds.midX + x * k, y: bounds.midY + y * k)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

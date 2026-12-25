@@ -15,9 +15,12 @@ Jarvis is based on the OpenSkydive project and is not affiliated with OpenAI.
 ## Talking and typing
 <!-- keywords: 说话,說話,语音,語音,打字,输入,輸入,命令栏,命令列,指令栏,指令列,快捷键,快捷鍵,热键,熱鍵,talk,speak,type,typing,voice,orb,command bar,shortcut,hotkey,hey jarvis,wake word -->
 
-- **Talk:** say "Hey Jarvis" and then what you want, click the orb, or tap Left Control on its own. Tap it again to send,
+- **Talk:** say "Jarvis" or "Hey Jarvis" and then what you want, click the orb, or tap Left Control on its own. Tap it again to send,
   or hold it while you talk. Speech is also sent after you stop talking for a moment.
 - **Type:** press `Ctrl+Space`, or point at the orb and press the keyboard button. A bar opens in the middle of the screen.
+- **Its name:** it always listens for it while the app is open, and starts listening again by itself after sleep, a locked
+  screen, or another microphone. Settings → Voice says what it is doing now. After the name, go on talking without it; two
+  minutes after the last request or answer (five while a task runs) it waits for its name again.
 - **Change the keys:** Settings → Shortcuts, or say it, e.g. "change the voice key to Right Command" or
   "把打开命令条改成 Alt+空格".
 - **Dock icon:** clicking it opens Settings.
@@ -63,3 +66,7 @@ Pick in Settings → Model who decides what to do:
 
 Other AI agents on this Mac can use Jarvis over MCP at `http://127.0.0.1:18950/mcp`. Settings → Connected Agents shows
 how to connect them and what they have done. The service only answers on this Mac.
+
+**Claude Code:** Settings → Connected Agents → Claude Code has three steps: find it, press Connect, try it. Jarvis is orange
+(orb, pointer, Dock icon and Settings) while Claude works the Mac, and blue again when Claude gives it back with the tool
+`release`, or 20 seconds after its last call.

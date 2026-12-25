@@ -45,7 +45,7 @@ private struct ASCIIGlow: View, Animatable {
     /// The glyphs, sparse to dense; the first is blank.
     static let characters = Array(" 01")
     /// The brand's deep, sky and pale blue, out to a near-white core, as OKLab.
-    static let ramp = BrandPalette.ramp.map { oklab(Int($0)) }
+    static var ramp: [SIMD3<Float>] { BrandPalette.ramp.map { oklab(Int($0)) } }
     /// The intro's decode reveal, in seconds.
     static let introSeconds: Float = 2.4
 

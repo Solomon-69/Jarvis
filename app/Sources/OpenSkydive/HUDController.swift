@@ -136,6 +136,11 @@ final class HUDController {
                 self.board.step(id: id, agent: agent, line: label)
             }
         }
+        model.onControl = { [weak self] on in
+            BrandTheme.shared.isClaude = on // first, so that the pointer puts the right colour on
+            self?.pointer.recolour()
+            self?.work.claude = on
+        }
         model.onTyping = { [weak self] in self?.pointer.typing() }
         model.openModels = { [weak self] in SettingsView.request(.model); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }

@@ -10,6 +10,8 @@ import Foundation
 enum AgentEvent {
     case status(runID: String?, state: String, message: String?)
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
+    /// Claude has the Mac, or no longer has it (src/claude-control.js): the app is orange meanwhile (BrandTheme).
+    case control(on: Bool)
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when no brain is connected, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
@@ -115,6 +117,7 @@ struct AgentClient {
                             }
                         }
                     } catch {}
+                    continuation.yield(.control(on: false)) // whoever had the Mac says so again at the next call
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                 }
                 continuation.finish()
@@ -137,6 +140,8 @@ struct AgentClient {
             return .step(runID: run, agentID: agentID, agent: agent, app: o["app"] as? String,
                          action: (o["action"] ?? o["tool"]) as? String,
                          label: (o["label"] ?? o["description"]) as? String, point: PointerPath.target(of: o))
+        case "control":
+            return (o["on"] as? Bool).map { .control(on: $0) }
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark":
@@ -177,6 +182,7 @@ extension AgentEvent {
         switch self {
         case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
         case .voice(let v): return v.runID
+        case .control: return nil
         }
     }
 }

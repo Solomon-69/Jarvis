@@ -19,18 +19,20 @@ extension BrandMark {
 
     /// From the tip to the tail.
     static let milk: [(CGFloat, UInt32, CGFloat)] = [(0, 0xfbfeff, 1), (0.42, 0xe2f4ff, 0.98), (1, 0xb2e0ff, 0.95)]
+    /// The same frost over Claude's orange.
+    static let warmMilk: [(CGFloat, UInt32, CGFloat)] = [(0, 0xfffdfb, 1), (0.42, 0xffeee4, 0.98), (1, 0xffcfb6, 0.95)]
     static let milkFrom = CGPoint(x: -96, y: -100), milkTo = CGPoint(x: 62, y: 92)
-    static let arrowShadow = rgb(0x03143c, 0.46)
+    static let arrowShadow = rgb(0x03143c, 0.46), warmShadow = rgb(0x3c1403, 0.46)
 
     /// Paints the arrow in the current drawing units (y down). `blur` and `drop` are the shadow's, in pixels of the picture.
-    static func drawOrbArrow(_ ctx: CGContext, blur: CGFloat, drop: CGFloat) {
+    static func drawOrbArrow(_ ctx: CGContext, blur: CGFloat, drop: CGFloat, claude: Bool = false) {
         let open: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -drop), blur: blur, color: arrowShadow)
+        ctx.setShadow(offset: CGSize(width: 0, height: -drop), blur: blur, color: claude ? warmShadow : arrowShadow)
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         ctx.addPath(orbArrow)
         ctx.clip()
-        ctx.drawLinearGradient(gradient(milk), start: milkFrom, end: milkTo, options: open)
+        ctx.drawLinearGradient(gradient(claude ? warmMilk : milk), start: milkFrom, end: milkTo, options: open)
         ctx.addPath(orbArrowEdge)
         ctx.clip()
         ctx.drawLinearGradient(gradient([(0, 0xffffff, 0.55), (1, 0xffffff, 0.12)]), start: milkFrom, end: milkTo, options: open)

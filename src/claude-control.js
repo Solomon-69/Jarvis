@@ -1,0 +1,53 @@
+// Whether Claude (Claude Code or the Claude app, connected over MCP) has the Mac now, told to the app as {type: "control"} events: the app
+// is orange meanwhile. It begins with Claude's first call and ends when Claude says it is done (the `release` tool) or has been quiet for a
+// while: between two calls Claude thinks, and that is still its turn. Jarvis's own hidden Claude does not come over MCP and is not counted.
+import { INTERNAL } from "./executor/mcp-browser.js";
+
+export const QUIET_MS = 20_000;
+
+export const isClaude = (client) => /^claude\b/i.test(String(client ?? "").trim()) && !INTERNAL.has(String(client));
+
+export const RELEASE_TOOL = {
+  name: "release",
+  description: "Call once when your work on this Mac is finished: Jarvis turns from orange back to blue and the pointer is the user's own again. Takes no arguments.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  outputSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+};
+export const RELEASED = { content: [{ type: "text", text: "Released: the Mac is the user's again." }], structuredContent: { ok: true } };
+
+export class ClaudeControl {
+  constructor(tell, { quietMs = QUIET_MS } = {}) {
+    this.tell = tell;
+    this.quietMs = quietMs;
+    this.calls = 0;
+    this.on = false;
+    this.timer = null;
+  }
+
+  /** Runs one call of `client`; the Mac is Claude's from its start until a while after its end. */
+  async during(client, name, call) {
+    if (!isClaude(client)) return call();
+    if (name === RELEASE_TOOL.name) { this.end(); return call(); }
+    this.calls += 1;
+    clearTimeout(this.timer);
+    this.on = true;
+    this.say(client); // at every call, so an app that opened late knows too
+    try { return await call(); } finally {
+      this.calls -= 1;
+      if (this.calls === 0 && this.on) {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.end(), this.quietMs);
+        this.timer.unref?.();
+      }
+    }
+  }
+
+  end() {
+    clearTimeout(this.timer);
+    if (!this.on) return;
+    this.on = false;
+    this.say(null);
+  }
+
+  say(client) { this.tell({ type: "control", on: this.on, ...(client && { client: String(client) }), t: Date.now() }); }
+}

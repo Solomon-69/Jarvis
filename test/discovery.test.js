@@ -69,7 +69,7 @@ function fakeRuntime(extraExec = {}) {
 }
 
 test("TOOLS exposes fixed 6-tool surface without per-capability bloat", () => {
-  assert.deepEqual(TOOLS.map((t) => t.name), ["observe", "act", "list_apps", "search_actions", "get_action_guide", "execute_action"]);
+  assert.deepEqual(TOOLS.map((t) => t.name), ["observe", "act", "list_apps", "search_actions", "get_action_guide", "execute_action", "release"]);
   const act = TOOLS.find((t) => t.name === "act");
   assert.ok(act.description.length < 3500, `act description should stay lean, got ${act.description.length}`);
   assert.doesNotMatch(act.description, /christmas-tree/);

@@ -21,7 +21,7 @@ enum BrandMark {
 
     /// The icon: a tile on the 824/1024 grid with a soft bevel inside its edge. `tileOnly`: the tile fills the image,
     /// for the app's own surfaces (Settings sidebar, What's New).
-    static func appIcon(size: CGFloat, light: Bool = false, tileOnly: Bool = false) -> NSImage {
+    static func appIcon(size: CGFloat, light: Bool = false, tileOnly: Bool = false, claude: Bool = false) -> NSImage {
         image(size: CGSize(width: size, height: size)) { ctx, r in
             let u = r.width / (tileOnly ? 824 : 1024), tileRect = tileOnly ? r : r.insetBy(dx: 100 * u, dy: 100 * u)
             let tile = CGPath(roundedRect: tileRect, cornerWidth: 185 * u, cornerHeight: 185 * u, transform: nil)
@@ -43,12 +43,12 @@ enum BrandMark {
             ctx.setLineWidth(14 * u)
             ctx.strokePath()
             // The app's own surfaces show the same flow of sky as the icon in the Dock.
-            if let sky = OrbShader.shared?.still(OrbLook(phase: 27, tile: 1), px: Int(size)) { ctx.draw(sky, in: tileRect) }
+            if let sky = OrbShader.shared?.still(OrbLook(phase: 27, tile: 1, warm: claude ? 1 : 0), px: Int(size)) { ctx.draw(sky, in: tileRect) }
             layer(ctx) {
                 let k = 0.52 * tileRect.width / orbArrow.boundingBoxOfPath.width
                 ctx.translateBy(x: r.midX + 8 * k, y: r.midY - 8 * k)
                 ctx.scaleBy(x: k, y: -k)
-                drawOrbArrow(ctx, blur: 28 * u, drop: 10 * u)
+                drawOrbArrow(ctx, blur: 28 * u, drop: 10 * u, claude: claude)
             }
             ctx.restoreGState()
             ctx.addPath(tile)
@@ -69,10 +69,13 @@ enum BrandMark {
         return img
     }
 
-    static func drawnMenuBarImage() -> NSImage {
+    /// While Claude works the Mac the menu bar shows the same orb in orange, no longer in the menu bar's own black or white.
+    static func claudeMenuBarImage() -> NSImage { drawnMenuBarImage(NSColor(cgColor: rgb(BrandPalette.orangeMark.azure)) ?? .orange) }
+
+    static func drawnMenuBarImage(_ colour: NSColor = .black) -> NSImage {
         image(size: CGSize(width: 18, height: 18)) { ctx, r in
             layer(ctx) {
-                ctx.setFillColor(.black)
+                ctx.setFillColor(colour.cgColor)
                 ctx.fillEllipse(in: r.insetBy(dx: 1, dy: 1))
                 // The arrow is cut out of the orb, larger than on the orb itself, so it reads at 18 points.
                 let k = 9.7 / orbArrow.boundingBoxOfPath.width

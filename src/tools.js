@@ -30,6 +30,7 @@ import { needsFront } from "./keyguard.js";
 import { OBSERVE_OUTPUT_SCHEMA, ACT_OUTPUT_SCHEMA, formatObserveResult, formatActResult, formatErrorResult } from "./mcp-output.js";
 import { checkAppGrant, appNotAllowedResult } from "./tokens.js";
 import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
+import { ClaudeControl, RELEASE_TOOL, RELEASED } from "./claude-control.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
@@ -86,6 +87,7 @@ export const TOOLS = [
     outputSchema: ACT_OUTPUT_SCHEMA,
   },
   ...DISCOVERY_TOOLS,
+  RELEASE_TOOL,
 ];
 
 export class Runtime {
@@ -110,6 +112,7 @@ export class Runtime {
     this.owners = new Map(); // app key -> {owner, label} of the request that last read or changed it
     this.latest = new Map(); // app -> newest AX text, for naming element targets in MCP step events
     this.onStep = null; // optional sink wired by RunManager to publish direct MCP steps to /events
+    this.claude = new ClaudeControl((ev) => this.onStep?.(ev)); // whether Claude has the Mac (the app is orange then)
     this.grantDeps = deps.grantDeps; // optional overrides for checkAppGrant (tests)
   }
 
@@ -179,6 +182,7 @@ export class Runtime {
   // hooks.queued (the MCP request's signal) drops the call while it waits for its lane.
   async call(name, args = {}, client = "unknown", { owner, queued = null, grant = null, ...hooks } = {}) {
     const t0 = Date.now();
+    if (name === RELEASE_TOOL.name) { this.log(`${client} release ok=true`); return RELEASED; }
     if (isDiscoveryTool(name)) {
       const result = await callDiscoveryTool(this, name, args, client, { owner, queued, grant, ...hooks });
       this.log(`${client} ${name} ${args?.action_id ?? args?.app ?? args?.query ?? ""} ok=${!result.isError} ${Date.now() - t0}ms`.trim());
@@ -249,7 +253,8 @@ export class Runtime {
     s.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
     s.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
       const client = s.getClientVersion()?.name ?? clientHint ?? "unknown";
-      return this.call(req.params.name, req.params.arguments, client, { owner: owner ?? undefined, queued: extra?.signal ?? null, grant });
+      return this.claude.during(client, req.params.name, () =>
+        this.call(req.params.name, req.params.arguments, client, { owner: owner ?? undefined, queued: extra?.signal ?? null, grant }));
     });
     return s;
   }

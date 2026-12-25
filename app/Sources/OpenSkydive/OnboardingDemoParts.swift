@@ -50,7 +50,7 @@ struct DemoPointer: View {
     enum Kind { case agent, you }
     let kind: Kind
     let at: CGPoint
-    private static let blue = BrandMark.pointerImage(size: BluePointer.size, tip: BluePointer.tip)
+    private static let blue = BrandMark.pointerImage(size: BluePointer.size, tip: BluePointer.tip, paint: BrandPalette.blueMark)
 
     var body: some View {
         let arrow = NSCursor.arrow, image = kind == .you ? arrow.image : Self.blue, tip = kind == .you ? arrow.hotSpot : BluePointer.tip

@@ -69,6 +69,6 @@ struct StateDot: View {
 }
 
 extension Color {
-    /// Switches, sliders, ticks and links in Settings: the logo's blue.
-    static let sky = Color(hex: BrandPalette.azure)
+    /// Switches, sliders, ticks and links in Settings: the logo's colour.
+    static var sky: Color { Color(hex: BrandPalette.azure) }
 }

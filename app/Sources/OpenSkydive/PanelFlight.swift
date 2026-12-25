@@ -16,7 +16,7 @@ final class FlightState: ObservableObject {
 
 struct FlightEffect: ViewModifier {
     @ObservedObject var state: FlightState
-    private static let glyph = BrandMark.companionImage(diameter: 96)
+    private static var glyph: NSImage { BrandMark.companionImage(diameter: 96) }
 
     func body(content: Content) -> some View {
         ZStack {

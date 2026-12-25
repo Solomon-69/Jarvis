@@ -1,4 +1,5 @@
 // What a deciding agent is offered over the channel (channel.js serves it; src/fast/tools.js says the same in fewer words).
+import { RELEASE_TOOL } from "../claude-control.js";
 import { TOOLS } from "../tools.js";
 import { SETTINGS_HELP, WEB } from "./tools.js";
 import { BAR_HELP, BAR_PROPERTIES } from "./bar.js";
@@ -14,7 +15,7 @@ import { nativeTools } from "./native-tools/index.js";
 export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "calculate", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front"]);
 
 export const CHANNEL_TOOLS = [
-  ...TOOLS,
+  ...TOOLS.filter((t) => t !== RELEASE_TOOL), // giving the Mac back is for agents from outside
   TOGETHER_TOOL,
   {
     name: "open_app",

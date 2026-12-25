@@ -82,8 +82,16 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         return q.isEmpty || title.lowercased().contains(q) || keywords.contains { $0.contains(q) }
     }
 
-    /// The tile's colours, top then bottom. One family, the logo's sky: each group of panes is one step deeper than the one above it.
+    /// The tile's colours, top then bottom. One family, the logo's colour (BrandTheme): each group of panes is one step deeper than the one above it.
     var tint: (top: Color, bottom: Color) {
+        if BrandTheme.shared.isClaude {
+            switch self {
+            case .general, .shortcuts: return (Self.hex(0xC9B1A6), Self.hex(0xA3857A))
+            case .voice, .model, .skills: return (Self.hex(0xF6AE92), Self.hex(0xE07F5C))
+            case .permissions, .browsers: return (Self.hex(0xE88A68), Self.hex(0xCF6440))
+            case .agents, .service: return (Self.hex(0xD9704B), Self.hex(0xB04A28))
+            }
+        }
         switch self {
         case .general, .shortcuts: return (Self.hex(0x9DB4C9), Self.hex(0x6F8AA3))
         case .voice, .model, .skills: return (Self.hex(0x6BD0FF), Self.hex(0x1FA2FF))

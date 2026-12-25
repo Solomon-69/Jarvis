@@ -3,8 +3,9 @@
 import Metal
 import QuartzCore
 
-/// `stir`, 0 to 1: how much the edge ripples and the colours churn on top of their slow flow. The size stays.
-struct OrbLook { var phase: Float = 3, tile: Float = 0, pixel: Float = 0, stir: Float = 0 }
+/// `stir`, 0 to 1: how much the edge ripples and the colours churn on top of their slow flow. The size stays. `warm`, 0 to 1: from sky blue
+/// to Claude's orange (BrandTheme).
+struct OrbLook { var phase: Float = 3, tile: Float = 0, pixel: Float = 0, stir: Float = 0, warm: Float = 0 }
 
 final class OrbShader {
     static let shared = OrbShader()
@@ -66,7 +67,7 @@ final class OrbShader {
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Look { float phase, tile, pixel, stir; };
+    struct Look { float phase, tile, pixel, stir, warm; };
     struct At { float4 position [[position]]; float2 p; };
     vertex At corner(uint i [[vertex_id]]) { float2 v = float2(i == 1 ? 3.0 : -1.0, i == 2 ? 3.0 : -1.0); return { float4(v, 0, 1), v }; }
     static float3 m289(float3 x) { return x - floor(x / 289.0) * 289.0; }
@@ -87,24 +88,25 @@ final class OrbShader {
       float4 q = max(0.6 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0); q *= q;
       return 42.0 * dot(q * q, float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
     }
-    static float3 ramp(float t) {
-      float3 a = float3(0.075, 0.18, 0.72), b = float3(0.04, 0.45, 1), c = float3(0.2, 0.7, 1), d = float3(0.62, 0.9, 1); t = clamp(t, 0.0, 1.0);
+    static float3 ramp(float t, float w) {
+      float3 a = mix(float3(0.075, 0.18, 0.72), float3(0.78, 0.31, 0.16), w), b = mix(float3(0.04, 0.45, 1), float3(0.87, 0.44, 0.29), w);
+      float3 c = mix(float3(0.2, 0.7, 1), float3(0.95, 0.59, 0.44), w), d = mix(float3(0.62, 0.9, 1), float3(1, 0.83, 0.73), w); t = clamp(t, 0.0, 1.0);
       return t < 0.33 ? mix(a, b, t / 0.33) : t < 0.68 ? mix(b, c, (t - 0.33) / 0.35) : mix(c, d, (t - 0.68) / 0.32);
     }
-    static float3 flow(float2 p, float s, float ph) {
+    static float3 flow(float2 p, float s, float ph, float w) {
       float2 q = float2(sn(float3(p * s, ph * 0.22)), sn(float3(p * s + 4.7, ph * 0.19)));
-      return ramp(0.5 + 0.4 * sn(float3(p * s * 0.95 + q * 0.58, ph * 0.17 + 3.0)) + 0.2 * p.y - 0.07 * p.x);
+      return ramp(0.5 + 0.4 * sn(float3(p * s * 0.95 + q * 0.58, ph * 0.17 + 3.0)) + 0.2 * p.y - 0.07 * p.x, w);
     }
     fragment float4 orb(At in [[stage_in]], constant Look &k [[buffer(0)]]) {
       float2 p = in.p; float r = length(p), a = atan2(p.y, p.x), ph = k.phase;
-      if (k.tile > 0.5) return float4(clamp(flow(p, 0.62, ph), 0.0, 1.0), 1);
+      if (k.tile > 0.5) return float4(clamp(flow(p, 0.62, ph, k.warm), 0.0, 1.0), 1);
       float edge = 0.05 * (0.8 * sn(float3(cos(a) * 0.7, sin(a) * 0.7, ph * 0.42)) + 0.22 * sn(float3(cos(a) * 1.15, sin(a) * 1.15, ph * 0.6 + 9.0)));
       edge = mix(edge, edge * 0.5 + 0.034 * sn(float3(cos(a) * 1.25, sin(a) * 1.25, ph * 0.75 + 20.0)), k.stir);
       float R = min(0.93 * (1.0 + edge), 0.99);
       float2 u = p / 1.2; float ru = r / 1.2, Ru = R / 1.2;
       float A = smoothstep(k.pixel, -k.pixel, r - R), e = smoothstep(Ru - 0.3, Ru, ru);
-      float3 c = flow(u + k.stir * 0.16 * float2(sin(ph * 0.55), cos(ph * 0.43)), 0.8, ph); c = mix(c, c * float3(0.5, 0.7, 0.95), e * 0.4);
-      c += float3(0.45, 0.6, 0.7) * smoothstep(Ru - 0.075, Ru - 0.01, ru) * (0.18 + 0.3 * smoothstep(-0.3, 0.8, u.y));
+      float3 c = flow(u + k.stir * 0.16 * float2(sin(ph * 0.55), cos(ph * 0.43)), 0.8, ph, k.warm); c = mix(c, c * mix(float3(0.5, 0.7, 0.95), float3(0.95, 0.7, 0.5), k.warm), e * 0.4);
+      c += mix(float3(0.45, 0.6, 0.7), float3(0.7, 0.55, 0.42), k.warm) * smoothstep(Ru - 0.075, Ru - 0.01, ru) * (0.18 + 0.3 * smoothstep(-0.3, 0.8, u.y));
       c += float3(0.5, 0.6, 0.6) * smoothstep(0.46, 0.0, length((u - float2(-0.2, 0.44)) * float2(0.8, 1.3))) * 0.3;
       return float4(clamp(c, 0.0, 1.0) * A, A);
     }

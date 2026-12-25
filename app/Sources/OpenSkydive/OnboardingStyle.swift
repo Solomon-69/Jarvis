@@ -6,8 +6,8 @@ enum Onb {
     static let size = CGSize(width: 1060, height: 624)
     /// The one accent (sky blue): main actions, step numbers, progress.
     /// Everything else is white or grey, and green (OnbStatus.green) only says something is set up.
-    static let accent = Color(hex: BrandPalette.accent)
-    static let ember = accent
+    static var accent: Color { Color(hex: BrandPalette.accent) }
+    static var ember: Color { accent }
     static let secondary = Color.white.opacity(0.62)
     static let rowInactive = Color.white.opacity(0.72)
     /// The page headline: plain white, so the accent stays the only colour.
