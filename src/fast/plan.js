@@ -1,0 +1,130 @@
+// One call for a whole job: the fast path's `act`. Its steps may open apps and pages, choose menu commands, press things by name, type,
+// wait and go from one app to another. They run in order and stop at the first that fails; the answer says what each did (confirmed,
+// unsure, did nothing) and only what is new on the screen. With `say`, the words for the user go out by themselves once every step is
+// known to have worked, so a finished job costs no further thought of the model.
+import { isBrowser } from "../agent/weblink.js";
+import { frontApp } from "../executor/pen.js";
+import * as W from "../rules/words.js";
+
+const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
+const FILE = /^(?:~|\/)/;
+const ONCE = /\b(?:send|post|submit|publish|share|reply|delete|move to (?:trash|bin)|envoyer|publier|supprimer|enviar|publicar|eliminar|senden)\b/i;
+const out = (text, isError = false, more = []) => ({ content: [{ type: "text", text }, ...more], ...(isError && { isError: true }) });
+
+const KINDS = [["Preview", /\.(?:pdf|png|jpe?g|heic|gif|tiff?|webp)$/i], ["TextEdit", /\.(?:txt|rtfd?|md|html?|css|js|json|xml|log)$/i], ["QuickTime Player", /\.(?:mov|mp4|m4v|m4a|mp3|wav)$/i],
+  ["Pages", /\.pages$/i], ["Numbers", /\.(?:numbers|csv|tsv)$/i], ["Keynote", /\.key$/i], ["Microsoft Word", /\.docx?$/i], ["Microsoft Excel", /\.xlsx?$/i], ["Microsoft PowerPoint", /\.pptx?$/i]];
+/** The app a file is opened with when none is named. */
+export const appFor = (file) => KINDS.find(([, re]) => re.test(String(file)))?.[0] ?? "Finder";
+
+/** The steps in runs of one app: [{open: {app, url}} | {app, steps}]. */
+export function segments(app, steps) {
+  const list = [];
+  let at = app;
+  for (const raw of steps) {
+    if (!raw || typeof raw !== "object") return { error: `a step must be an object, not ${JSON.stringify(raw)}` };
+    const { app: other, press, ...rest } = raw;
+    const step = press !== undefined ? { click: press, ...rest } : rest;
+    if (other) at = other;
+    if ("open" in step) {
+      const v = String(step.open);
+      if (OUT.test(v) && !/\.app$/i.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
+      else if ("search" in step) list.push({ open: { app: (at = v), search: step.search } });
+      else if (step.file || FILE.test(v)) { const file = step.file ?? v; at = step.file ? v : appFor(file); list.push({ open: { app: at, file } }); }
+      else list.push({ open: { app: (at = v) } });
+      continue;
+    }
+    if (!Object.keys(step).length) continue;
+    if (!at) return { error: "name the app the steps are for" };
+    const last = list.at(-1);
+    if (last?.steps && last.app === at) last.steps.push(step); else list.push({ app: at, steps: [step] });
+  }
+  return { list, app: at };
+}
+
+const WORD = { confirmed: "done", partial: "only partly done", suspected_noop: "did nothing", refused: "refused", unverifiable: "sent" };
+const short = (v) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 60 ? `${s.slice(0, 57)}…` : s; };
+
+/** One line per step that says more than that it was done. */
+function notes(events = [], from = 0) {
+  return events.flatMap((e) => {
+    const plain = /^(?:clicked|pressed|typed|scrolled|dragged)$/.test(e.note ?? "") && ["confirmed", "unverifiable", undefined].includes(e.effect);
+    return plain ? [] : [`step ${from + e.i + 1} ${WORD[e.effect] ?? "sent"}: ${short(e.note ?? "").slice(0, 60) === (e.note ?? "") ? e.note : String(e.note).slice(0, 700)}${e.effect === "suspected_noop" && e.evidence ? ` (${e.evidence})` : ""}`];
+  });
+}
+
+const dataOf = (r) => { if (r?.structuredContent) return r.structuredContent; try { return JSON.parse(r.content[0].text); } catch { return null; } };
+const pictures = (r) => (r.content ?? []).filter((c) => c.type === "image" || (c.type === "text" && /^Screenshot/.test(c.text)));
+const extras = (r) => (r.content ?? []).slice(1).filter((c) => c.type === "text" && !/^Screenshot/.test(c.text)).map((c) => c.text);
+
+/** A press that sends or deletes, already made in this run: never made again on a guess. */
+function twice(run, app, steps) {
+  run.pressedOnce ??= new Set();
+  for (const s of steps) {
+    const name = typeof s.click === "string" ? s.click : Array.isArray(s.menu) ? s.menu.at(-1) : typeof s.menu === "string" ? s.menu : null;
+    if (!name || !(ONCE.test(name) || W.SEND.test(name)) || s.again) continue;
+    if (run.pressedOnce.has(`${app}|${name.toLowerCase()}`)) return name;
+  }
+  return null;
+}
+const remember = (run, app, steps, upTo) => { for (const s of steps.slice(0, upTo)) for (const v of [s.click, s.menu]) if (typeof v === "string") run.pressedOnce?.add(`${app}|${v.toLowerCase()}`); };
+
+export async function fastAct(run, args = {}, view) {
+  const steps = Array.isArray(args.steps) ? args.steps : [];
+  const app = args.app ?? (steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle);
+  const plan = segments(app, steps);
+  if (plan.error) return out(`error: ${plan.error}`, true);
+  if (!steps.length) return out("error: no steps", true);
+  const said = [], more = [];
+  let n = 0, changed = null, ok = true, unsure = false, last = null;
+  for (const [i, seg] of plan.list.entries()) {
+    const final = i === plan.list.length - 1;
+    if (seg.open) {
+      const r = await run.execute("open_app", { ...seg.open, front: args.front });
+      n++;
+      const text = r.content[0].text;
+      if (r.isError) { ok = false; said.push(`step ${n} failed: ${text.replace(/^error: /, "")}`); more.push(...pictures(r)); break; }
+      if (seg.open.url || seg.open.search) said.push(`step ${n} done: ${text.replace(/^ok: /, "")}`);
+      if (final && (args.picture || !args.say)) {
+        const s = await run.execute("observe", { app: seg.open.app, settle: true, ...(args.picture && { screenshot: true, max_width: 1280 }) });
+        if (!s.isError) { changed = view.after(seg.open.app, dataOf(s)?.text ?? s.content[0].text); changed.app = seg.open.app; more.push(...pictures(s)); said.push(...extras(s)); }
+      }
+      continue;
+    }
+    const again = twice(run, seg.app, seg.steps);
+    if (again) { ok = false; said.push(`not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`); break; }
+    const r = await run.execute("act", { app: seg.app, steps: seg.steps, state: "settled", ...(final && args.until && { until: args.until }), ...(args.picture && final && { screenshot: true, max_width: 1280 }) });
+    const d = dataOf(r);
+    if (!d || !Array.isArray(d.events)) { ok = false; said.push(r.content[0].text); break; }
+    remember(run, seg.app, seg.steps, d.failed ? d.failed.i : seg.steps.length);
+    said.push(...notes(d.events.filter((e) => !d.failed || e.i !== d.failed.i), n), ...extras(r));
+    const was = changed;
+    changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(seg.app, d.state), app: seg.app } : was;
+    last = d.events.at(-1);
+    if (d.failed) {
+      ok = false;
+      const rest = plan.list.slice(i).reduce((k, s) => k + (s.steps?.length ?? 1), 0) - d.failed.i - 1;
+      said.push(`step ${n + d.failed.i + 1} (${short(seg.steps[d.failed.i] ?? "until")}) failed: ${d.failed.error}${rest > 0 ? ` The ${rest} step(s) after it did not run.` : ""}`);
+      more.push(...pictures(r));
+      break;
+    }
+    if (final) { more.push(...(args.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || (d.effect !== "confirmed" && changed?.same === true && !args.until); }
+    n += seg.steps.length;
+  }
+  const head = ok ? (unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";
+  const screen = changed ? `${changed.whole ? `screen of ${changed.app} now:\n` : ""}${changed.text}` : "";
+  if (ok && !unsure && args.say && !run.inbox.length) {
+    const r = run.reply(String(args.say), args.done ?? true);
+    if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
+  }
+  const kept = args.say ? `\n(${ok ? "Your words were not shown: check the result" : "Your words were not shown"}, then reply.)` : "";
+  return out(`${head}${said.length ? `\n${said.join("\n")}` : ""}${screen ? `\n${screen}` : ""}${kept}`, !ok, more);
+}
+
+/** `observe` of the fast path: the front app without a name, short text, a picture only when asked. */
+export async function fastObserve(run, args = {}, view) {
+  const app = args.app ?? (await frontApp().catch(() => null))?.bundle;
+  if (!app) return out("error: name the app to look at", true);
+  const r = await run.execute("observe", { app, settle: true, ...(args.picture && { screenshot: true, max_width: 1280 }) });
+  if (r.isError) return r;
+  return out([view.look(app, dataOf(r)?.text ?? r.content[0].text, { find: args.find }), ...extras(r)].join("\n"), false, pictures(r));
+}

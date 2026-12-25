@@ -22,7 +22,17 @@ export const STYLES = {
 };
 export const CLAUDE_MODELS = ["opus", "sonnet", "haiku"];
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-export const DEFAULT_CLAUDE_EFFORT = "low";
+// Solomon, 25 Dec 2026: Sonnet 5.6 on high. The time high costs in a step is won back by needing fewer steps (src/fast/).
+export const DEFAULT_CLAUDE_MODEL = "sonnet";
+export const DEFAULT_CLAUDE_EFFORT = "high";
+const CLAUDE_IDS = { sonnet: "claude-sonnet-5-6" }; // asked for by its full name, so the one that answers is the one that is shown
+export const claudeModelId = (m) => CLAUDE_IDS[m || DEFAULT_CLAUDE_MODEL] ?? m;
+/** "claude-sonnet-5-6" -> "Claude Sonnet 5.6", as people write it. */
+export function claudeName(id) {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/i.exec(String(id ?? ""));
+  if (m) return `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ""}`;
+  return id ? `Claude ${String(id)[0].toUpperCase()}${String(id).slice(1)}` : "Claude";
+}
 
 // Output budget of a planner turn at a level: thinking tokens count against max_tokens, and a turn
 // cut off mid-thought never reaches its tool call.

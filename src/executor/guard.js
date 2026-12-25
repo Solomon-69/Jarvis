@@ -10,11 +10,11 @@ import { noteBrowserUse } from "./browsers.js";
 import { checkInput, checkRead } from "../rules/index.js";
 
 // quit is not input: it asks the app to quit as its Quit menu does (highrisk.js), so it passes.
-export const INPUT_METHODS = ["click", "type", "key", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText"];
+export const INPUT_METHODS = ["click", "type", "key", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText", "menu"];
 // Helper requests that send input: checked on the native helper's client itself, so an app found
 // on the way (a Windows Start menu name resolved to its .exe or AUMID, a macOS shared bundle id sent
 // as its .app path) is checked by what the helper is actually asked to drive.
-export const INPUT_OPS = new Set(["click", "type", "key", "drag", "scroll"]);
+export const INPUT_OPS = new Set(["click", "type", "key", "drag", "scroll", "menu"]);
 
 export function guardInputs(x, opts = {}) {
   if (x.highRisk) return x;
@@ -27,7 +27,7 @@ export function guardInputs(x, opts = {}) {
     x[name] = async function guarded(app, ...rest) { await check(app); await checkInput(x, app, name, rest); return fn.call(this, app, ...rest); };
   }
   // Password managers are not even read (rules/index.js).
-  for (const name of ["ax", "frame", "capture", "screenText"]) {
+  for (const name of ["ax", "settled", "frame", "capture", "screenText"]) {
     const fn = x[name];
     if (typeof fn === "function") x[name] = async function readable(app, ...rest) { checkRead(app); return fn.call(this, app, ...rest); };
   }

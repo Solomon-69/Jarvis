@@ -16,50 +16,21 @@
 // live a moment ago and waits for it to reattach instead of handing the next task to its own planner.
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TOOLS } from "../tools.js";
 import { isDrawAction } from "../discovery/index.js";
-import { SETTINGS_HELP, WEB } from "./tools.js";
-import { BAR_HELP, BAR_PROPERTIES } from "./bar.js"; import { PLACE_HELP, PLACE_PROPERTIES } from "./barplace.js";
-import { APP_SETTINGS_HELP, APP_SETTINGS_PROPERTIES } from "./appsettings.js";
-import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, lookupProductDocs } from "./product-docs.js";
+import { lookupProductDocs } from "./product-docs.js";
 import { DelegateRun, CLIENT } from "./delegate.js";
-import { TOGETHER_TOOL, togetherPlans, drawsIn, actTogether } from "./together.js";
+import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { withContext } from "./thread.js";
-import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, forwardPoints } from "../point/agent-tool.js";
-import { MARK_HELP, MARK_PROPERTIES, markScreen } from "../point/mark.js";
-import { nativeTools, runNativeTool } from "./native-tools/index.js";
+import { forwardPoints } from "../point/agent-tool.js";
+import { markScreen } from "../point/mark.js";
+import { runNativeTool } from "./native-tools/index.js";
 import { taskText } from "./carry.js";
 import { Standby, STANDBY_MS, channelTag } from "./standby.js";
+import { CHANNEL_TOOLS, DIRECT } from "./channel-tools.js";
+import { isFastTool } from "../fast/tools.js";
+import { fastTask } from "../fast/brief.js";
 
-// The tools that do a whole job in one call without the screen (native-tools/). A deciding agent has them beside observe and act.
-export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "calculate", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front"]);
-
-export const CHANNEL_TOOLS = [
-  ...TOOLS,
-  TOGETHER_TOOL,
-  {
-    name: "open_app",
-    description: "Launch an app in the background (it is not brought to the front unless front: true, which only the user may ask for). " +
-      "In a browser, url opens a website and search searches the web for words: the browser shows the page (Chrome and Edge come to the front), and the result says which page it shows. " +
-      "Use it to search or open a site (在浏览器搜索 X, 打开 X 网站) instead of typing into the address bar, where a Return in a background browser may load nothing.",
-    inputSchema: { type: "object", required: ["app"], properties: { app: { type: "string", description: "Bundle id, app name or .app path" }, front: { type: "boolean" }, ...WEB } },
-  },
-  { name: "open_settings", description: SETTINGS_HELP, inputSchema: { type: "object", properties: {} } },
-  { name: "resize_bar", description: BAR_HELP, inputSchema: { type: "object", properties: BAR_PROPERTIES } },
-  { name: "place_bar", description: PLACE_HELP, inputSchema: { type: "object", required: ["target"], properties: PLACE_PROPERTIES } },
-  { name: "change_settings", description: APP_SETTINGS_HELP, inputSchema: { type: "object", properties: APP_SETTINGS_PROPERTIES } },
-  { name: "product_docs", description: PRODUCT_DOCS_HELP, inputSchema: { type: "object", properties: PRODUCT_DOCS_PROPERTIES } },
-  { name: "forward_points", description: FORWARD_POINTS_HELP, inputSchema: { type: "object", properties: FORWARD_POINTS_PROPERTIES } },
-  { name: "mark_screen", description: MARK_HELP, inputSchema: { type: "object", properties: MARK_PROPERTIES } },
-  ...nativeTools().map((t) => t.function).filter((f) => DIRECT.has(f.name)).map((f) => ({ name: f.name, description: f.description, inputSchema: f.parameters })),
-  {
-    name: "reply",
-    description: "Answer the command bar user for the task run_id: one or two short sentences in the user's language. Call it once, when the task is done or cannot be done. " +
-      "done: true only when the whole task is done and the app shows it; false when any part was not done (an act failed or was refused), and then text says what was not done and why. " +
-      "standby: true then keeps waiting for the user's next command-bar words (about 2 minutes) and returns them as this call's result, so a follow-up starts at once.",
-    inputSchema: { type: "object", required: ["run_id", "text"], properties: { run_id: { type: "string" }, text: { type: "string" }, done: { type: "boolean" }, standby: { type: "boolean" } } },
-  },
-];
+export { CHANNEL_TOOLS, DIRECT };
 
 const REATTACH_MS = 15000; // a bridge that just dropped (service or session restart) counts as attached
 const BEAT_MS = 15000;
@@ -149,7 +120,7 @@ export class Channel {
 
   // Send a run's task. The thread's memory goes with it unless this bridge was already given this
   // thread with these observations; a fresh thread says that earlier tasks are not part of it.
-  sendTask(run, fresh) {
+  async sendTask(run, fresh) {
     const b = this.attached();
     if (!b) return false;
     const t = run.thread;
@@ -164,7 +135,10 @@ export class Channel {
     this.delivered.set(b.bridge, { thread: t.id, observations: t.observations });
     if (this.delivered.size > 50) this.delivered.delete(this.delivered.keys().next().value);
     this.rt.log?.(`channel thread ${t.id} -> ${b.bridge}: ${fresh ? "new" : known ? "continuing" : "memory sent"}`);
-    return this.send({ type: "task", run_id: run.id, thread_id: t.id, text });
+    if (!b.view) return this.send({ type: "task", run_id: run.id, thread_id: t.id, text });
+    const whole = await fastTask(run, b.view, known && !done ? instruction : text); // with what is on the screen, already read
+    if (run.result) return true; // stopped meanwhile
+    return this.attached() === b ? this.send({ type: "task", run_id: run.id, thread_id: t.id, text: whole }) : this.sendTask(run, fresh);
   }
 
   // agent.decider: "auto" (default) delegates when an agent is attached, or when the built-in planner
@@ -208,8 +182,9 @@ export class Channel {
   }
 
   // An agent that takes tasks: over the stream above, or inside this process (claude-hidden.js). Returns how it leaves.
-  join({ id = ++this.ids, client, bridge, model, write }) {
-    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write };
+  // view: what this session has been told of the screen (src/fast/view.js); such a session has the short tools.
+  join({ id = ++this.ids, client, bridge, model, write, view }) {
+    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view };
     this.bridges.push(b);
     this.rt.log?.(`channel attach ${b.id} ${b.client}`);
     for (const w of [...this.waiters]) w(b);
@@ -226,8 +201,8 @@ export class Channel {
 
   // One call from the agent. Words pushed after its last tool result are queued in its session and
   // arrive with this result: a call planned without them is not run.
-  async call(name, args, signal) {
-    if (!CHANNEL_TOOLS.some((t) => t.name === name)) return note(`unknown tool ${name}`, true);
+  async call(name, args, signal, { fast = false } = {}) {
+    if (fast ? !isFastTool(name) : !CHANNEL_TOOLS.some((t) => t.name === name)) return note(`unknown tool ${name}`, true);
     const unseen = this.standby.unseen(args, this.runs.active?.id);
     if (unseen?.type === "steer") {
       this.standby.returned();
@@ -236,24 +211,30 @@ export class Channel {
       return note(`not ${name === "reply" ? "shown as final" : "run"}: the user spoke after your last tool result. Their words reach you with this result ` +
         `as a channel message (run_id ${unseen.run_id}); follow them${name === "reply" ? ", then reply again" : ""}.`, true);
     }
-    const result = await this.dispatch(name, args);
+    const view = fast ? this.attached()?.view ?? null : null;
+    if (view && name === "reply") args = { ...args, standby: true };
+    const result = await this.dispatch(name, args, view);
     this.standby.returned();
     const standby = args.standby === true || args.standby === "true"; // an agent with an older tool schema sends a string
-    if (name !== "reply" || !standby || unseen || result.isError || result.content?.[0]?.text !== "Shown to the user.") return result;
+    const answered = result.said || (name === "reply" && standby && !result.isError && result.content?.[0]?.text === "Shown to the user.");
+    if (!answered || unseen) return result;
+    // A long history makes each step slower: the turn ends here, and the session starts afresh before the next task.
+    if (view?.long) return note("Shown to the user. End your turn now, with no words.");
     const next = await this.standby.wait(STANDBY_MS, signal);
     this.standby.returned();
     if (!next) return note(`Shown to the user. Standby ended: no new command-bar words in ${Math.round(STANDBY_MS / 1000)} s. End your turn; the next task arrives as a channel message.`);
     return note(`Shown to the user. The user spoke again while you stood by; handle it like a channel message:\n${channelTag(next)}`);
   }
 
-  async dispatch(name, args) {
+  async dispatch(name, args, view = null) {
     const active = this.runs.active instanceof DelegateRun ? this.runs.active : null;
     const run = name === "reply" ? this.runs.runs.get(String(args.run_id ?? "")) ?? active : active;
     if (run instanceof DelegateRun && run.result && name !== "reply") {
       return { content: [{ type: "text", text: run.stopped ? "The user stopped this task. Do not continue it and do not call more tools for it."
         : "This command-bar task has ended. Do not act further; wait for the next task." }], isError: true };
     }
-    if (run instanceof DelegateRun) return run.call(name, args);
+    if (run instanceof DelegateRun) return run.call(name, args, view);
+    if (view) return note("No task is open now: end your turn with no words.", true);
     if ((name === "act" && Array.isArray(args.steps) && args.steps.some((s) => s && "draw" in s)) || isDrawAction(name, args)) {
       return { content: [{ type: "text", text: "not run: draw needs a command-bar task that asked for a drawing." }], isError: true };
     }

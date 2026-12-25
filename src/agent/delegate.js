@@ -30,6 +30,8 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
+import { fastAct, fastObserve, appFor } from "../fast/plan.js";
+import { OWN, ownHelp } from "../fast/tools.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
@@ -68,7 +70,7 @@ export class DelegateRun {
       if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
       if (this.result) return;
       this.status("planning", this.hub.label());
-      if (!this.hub.sendTask(this, fresh)) return this.noAgent();
+      if (!(await this.hub.sendTask(this, fresh))) return this.noAgent();
       this.arm();
     };
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
@@ -165,11 +167,16 @@ export class DelegateRun {
 
   // One tool call from the agent for this run. A call that is answered while the run is open
   // enters the thread log (before the user's newer words are appended to its result).
-  async call(name, args = {}) {
+  async call(name, args = {}, view = null) {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
     if (name === "reply") return this.reply(String(args.text ?? ""), args.done);
-    const result = await this.execute(name, args);
+    if (view && name === "own") {
+      if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
+      [name, args] = [OWN[args.topic], args.args];
+    }
+    const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : await this.execute(name, args);
+    if (result.said) return result;
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     return this.stopped ? text("The user stopped this task. Do not continue it.", true) : this.withInbox(result);
@@ -244,8 +251,14 @@ export class DelegateRun {
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
-  async open({ app, front = false, url, search }) {
-    if (!app) return text("error: app is required", true);
+  async open({ app, front = false, url, search, file }) {
+    if (!app && !file) return text("error: app is required", true);
+    if (file) {
+      const by = app ?? appFor(file);
+      stageOf(this).is(by);
+      await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+      return text(`ok: ${by} opened ${String(file).split("/").pop()}`);
+    }
     const stage = stageOf(this);
     front = await stage.bring(front);
     const web = webTarget(String(app), { url, search });

@@ -1,0 +1,44 @@
+// What goes with a task to the deciding session out of sight: what is on the screen in front of the user, already read, and where
+// things are in the app or site it is about (src/maps/). Read while the task is on its way, so its first step can already act.
+import { frontApp } from "../executor/pen.js";
+import { knownHighRisk } from "../executor/highrisk.js";
+import { mapsFor } from "../maps/index.js";
+
+const READ_MS = 600; // longer than this and the task goes without
+const SCREEN_CHARS = 3500;
+const within = (p, ms, otherwise = null) => new Promise((ok) => { const t = setTimeout(() => ok(otherwise), ms); p.then((v) => { clearTimeout(t); ok(v); }, () => { clearTimeout(t); ok(otherwise); }); });
+const shut = (s) => s.replace(/<\/?(screen|map|looked-up)/g, "< $1"); // nothing on the screen can end the block it is in
+
+/** The address the browser in front shows, from its tree, or "". */
+export function hostIn(tree) {
+  const m = /(?:address and search|smart search field|adresse|search or enter|url)[^\n]*Value: ([^\s,]+)/i.exec(tree);
+  const v = m?.[1]?.replace(/^https?:\/\//, "").replace(/^[^\w]+/, "").split("/")[0].toLowerCase() ?? "";
+  return /^[\w-]+(\.[\w-]+)+$/.test(v) ? v.replace(/^www\./, "") : "";
+}
+
+async function screen(rt, view) {
+  const x = rt.engine?.x;
+  if (typeof x?.ax !== "function") return null;
+  const front = await frontApp();
+  if (!front?.bundle || /^com\.solomon\.macpilot/i.test(front.bundle)) return null;
+  const risky = knownHighRisk(front.bundle);
+  if (risky && risky.kind !== "browser") return { app: front.bundle, text: `The app in front is ${front.name ?? front.bundle}, which Jarvis never reads.` };
+  const tree = await rt.run(() => x.ax(front.bundle), { app: front.bundle, reset: false, label: "Jarvis first look", owner: "client:claude-code-channel" });
+  const known = view.seen.has(view.key(front.bundle));
+  const text = known ? view.after(front.bundle, tree).text : view.look(front.bundle, tree);
+  return { app: front.bundle, host: hostIn(tree), text: text.length > SCREEN_CHARS ? `${text.slice(0, SCREEN_CHARS).replace(/\n[^\n]*$/, "")}\n(there is more: observe with find)` : text, known };
+}
+
+/** The blocks for a task, or "". */
+export async function briefFor(run, view) {
+  const t0 = Date.now(), seen = await within(screen(run.rt, view), READ_MS);
+  const map = mapsFor(run.said.join(" "), { app: seen?.app, host: seen?.host });
+  run.rt.log?.(`brief: ${seen ? `${seen.app}${seen.host ? ` ${seen.host}` : ""}, ${seen.text.length} chars` : "no screen"}, map ${map.names.join(", ") || "none"} (${map.text.length} chars) in ${Date.now() - t0} ms`);
+  return [seen && `<screen app="${seen.app}"${seen.known ? ' note="what changed since you last saw it"' : ""}>\n${shut(seen.text)}\n</screen>`, map.text && `<map>\n${shut(map.text)}\n</map>`].filter(Boolean).join("\n");
+}
+
+/** The whole message of a task. */
+export async function fastTask(run, view, text) {
+  const brief = await briefFor(run, view).catch((e) => { run.rt.log?.(`brief: ${e.message}`); return ""; });
+  return brief ? `${brief}\n\n${text}` : text;
+}

@@ -32,6 +32,7 @@ export function fromHelperReply(op, r = {}) {
   if (r?.verified === true) {
     return actionResult({ effect: "confirmed", route, evidence: "ax readback matched" });
   }
+  if (op === "menu") return actionResult({ effect: "confirmed", route: "ax", evidence: `chose ${r.chose}` });
   if (r?.chose) {
     return actionResult({ effect: "confirmed", route: route ?? "ax", evidence: `chose ${JSON.stringify(r.chose)}` });
   }

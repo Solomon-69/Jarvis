@@ -75,9 +75,9 @@ export { openArgs };
 export function reopenInBackground(app, run, os = platform) { return run ? os.reopenApp(app, run) : os.reopenApp(app); }
 
 // ax(app), reopening the app in the background once when it has no window. Returns {ax, reopened}.
-export async function axWithReopen(x, app, { run, waitMs = 3000, sleep = delay, os = platform } = {}) {
+export async function axWithReopen(x, app, { run, waitMs = 3000, sleep = delay, os = platform, settle = false } = {}) {
   try {
-    return { ax: await x.ax(app), reopened: false };
+    return { ax: await (settle && x.settled ? x.settled(app) : x.ax(app)), reopened: false };
   } catch (e) {
     if (!NO_WINDOW.test(e.message)) throw e;
     await reopenInBackground(app, run, os);
@@ -102,12 +102,12 @@ const BLANK = "(The window's screenshot is blank: the app has not drawn its cont
 
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
-export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality } = {}) {
+export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality, settle = false } = {}) {
   const t0 = Date.now();
   const frameOpts = (max_width || format || quality != null) ? { ...(max_width && { maxWidth: max_width }), ...(format && { format }), ...(quality != null && { quality }) } : undefined;
   // Fetch AX and screenshot concurrently for already-open apps; falls back to sequential if reopened or thin-AX OCR runs.
   const preFrame = screenshot && !ocr && typeof x.frame === "function" ? x.frame(app, frameOpts).catch(() => null) : null;
-  const { ax, reopened } = await axWithReopen(x, app);
+  const { ax, reopened } = await axWithReopen(x, app, { settle });
   const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
   const thin = axIsThin(ax);

@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { platform } from "../platform/index.js";
 import { loadConfig } from "../config.js";
 import { systemPrompt } from "./instructions.js";
+import { DEFAULT_CLAUDE_EFFORT } from "../agent/reasoning.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const SERVER = "jarvis";
@@ -42,12 +43,11 @@ export function configuredClaudeModel(env = process.env) {
   try { return String(loadConfig(env).agent?.claudeModel ?? "").trim(); } catch { return ""; }
 }
 
-// Reasoning effort of the deciding session: agent.claudeEffort (or OPENSKYDIVE_CLAUDE_EFFORT), low by
-// default (founder 2026-12-16: Opus at its default effort took 12.5 s per Calculator task). "default"
-// passes no --effort, so Claude Code's own default applies.
+// Reasoning effort of the deciding session: agent.claudeEffort (or OPENSKYDIVE_CLAUDE_EFFORT), high by default
+// (reasoning.js). "default" passes no --effort, so Claude Code's own default applies.
 export function configuredClaudeEffort(env = process.env) {
   if (env.OPENSKYDIVE_CLAUDE_EFFORT) return env.OPENSKYDIVE_CLAUDE_EFFORT.trim();
-  try { return String(loadConfig(env).agent?.claudeEffort ?? "low").trim(); } catch { return "low"; }
+  try { return String(loadConfig(env).agent?.claudeEffort ?? DEFAULT_CLAUDE_EFFORT).trim(); } catch { return DEFAULT_CLAUDE_EFFORT; }
 }
 
 export const SYSTEM_PROMPT = systemPrompt();

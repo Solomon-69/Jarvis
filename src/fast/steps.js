@@ -1,0 +1,119 @@
+// The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
+// own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { existsSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, extname, join } from "node:path";
+import { readLine } from "./slim.js";
+
+export const FAST_STEPS = ["menu", "save", "choose", "into"];
+const PANEL_MS = 5000;
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
+
+export const menuPath = (v) => (Array.isArray(v) ? v : String(v).split(/\s*(?:>|›|→|\|)\s*/)).map((s) => String(s).trim()).filter(Boolean);
+export const isFastStep = (step) => FAST_STEPS.some((k) => k in step);
+
+const parts = (tree) => String(tree).split("\n").map(readLine).filter(Boolean);
+const byId = (els, re) => els.find((e) => re.test(e.id));
+async function waitFor(x, app, test, ms = PANEL_MS, signal) {
+  for (const end = Date.now() + ms; ; ) {
+    if (signal?.aborted) throw signal.reason ?? new Error("aborted");
+    const els = parts(await x.ax(app).catch(() => ""));
+    const hit = test(els);
+    if (hit) return { els, hit };
+    if (Date.now() > end) return null;
+    await pause(60);
+  }
+}
+
+/** Replaces what is in a field. */
+async function fill(engine, app, n, text, signal) {
+  await engine.x.click(app, n);
+  await engine.x.key(app, "cmd+a");
+  await engine.typeText(app, text, signal);
+}
+
+/** Goes to `path` in an open panel, by the panel's own "go to folder" box. */
+async function goTo(engine, app, path, signal) {
+  const { x } = engine;
+  const fields = (els) => els.filter((e) => /field|combo/.test(e.role)).length;
+  const before = fields(parts(await x.ax(app)));
+  await x.key(app, "cmd+shift+g");
+  const box = await waitFor(x, app, (els) => byId(els, /^PathTextField$/i) ?? (fields(els) > before && els.filter((e) => /field|combo/.test(e.role)).at(-1)), 2500, signal);
+  if (!box) throw new Error("the panel did not show its box for a folder");
+  await x.key(app, "cmd+a");
+  await engine.typeText(app, path, signal);
+  await x.key(app, "Return");
+  await waitFor(x, app, (els) => !byId(els, /^PathTextField$/i) && fields(els) <= before, 2500, signal);
+}
+
+const NAME = /^saveAsNameTextField$/i, OK = /^OKButton$/i, CANCEL = /^CancelButton$/i;
+
+async function save(engine, app, { name, folder } = {}, signal) {
+  const { x } = engine;
+  if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
+  const dir = folder ? full(folder) : null;
+  if (dir && !existsSync(dir)) throw new Error(`there is no folder ${folder}: make it with files first`);
+  if (dir && existsSync(join(dir, name))) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
+  const open = (els) => byId(els, NAME);
+  let panel = await waitFor(x, app, open, 0, signal);
+  if (!panel) { await x.key(app, "cmd+s"); panel = await waitFor(x, app, open, PANEL_MS, signal); }
+  if (!panel) throw new Error("no save panel came up: the document may already have a file of its own (then it is saved now), or use a menu step such as File > Save As…");
+  const t0 = Date.now();
+  if (dir) await goTo(engine, app, dir, signal);
+  const field = await waitFor(x, app, open, 1500, signal);
+  await fill(engine, app, field.hit.n, name, signal);
+  const button = await waitFor(x, app, (els) => byId(els, OK) ?? els.find((e) => e.role === "button" && /^(?:save|enregistrer|guardar|sichern)$/i.test(e.name)), 1500, signal);
+  await x.click(app, button.hit.n);
+  const gone = await waitFor(x, app, (els) => !open(els), PANEL_MS, signal);
+  if (!gone) throw new Error("the save panel is still open: it may be asking something; observe it");
+  if (!dir) return `saved as ${name} in the folder the panel showed`;
+  // The app may add its own ending; what counts is the file on the disk.
+  const at = await fileCame(dir, name, t0);
+  if (!at) throw new Error(`the panel closed, but ${name} is not in ${folder}: look before saving again`);
+  return `saved, the file is there: ${at}`;
+}
+
+async function fileCame(dir, name, since) {
+  const { readdirSync } = await import("node:fs");
+  const stem = extname(name) ? basename(name, extname(name)) : name;
+  for (let i = 0; i < 50; i++) {
+    const hit = readdirSync(dir).find((f) => (f === name || basename(f, extname(f)) === stem) && statSync(join(dir, f)).mtimeMs >= since - 1500);
+    if (hit) return join(dir, hit);
+    await pause(60);
+  }
+  return null;
+}
+
+/** An open or upload panel: goes to the file and takes it. */
+async function choose(engine, app, path, signal) {
+  const { x } = engine, file = full(path);
+  if (!existsSync(file)) throw new Error(`there is no file ${path}`);
+  const panel = await waitFor(x, app, (els) => byId(els, OK) ?? byId(els, CANCEL), PANEL_MS, signal);
+  if (!panel) throw new Error("no panel to choose a file in is open: press what opens it first");
+  await goTo(engine, app, file, signal);
+  const ok = await waitFor(x, app, (els) => { const b = byId(els, OK); return b && !b.states.includes("disabled") ? b : null; }, 2500, signal);
+  if (!ok) throw new Error(`the panel does not take ${basename(file)}: it may want another kind of file`);
+  await x.click(app, ok.hit.n);
+  if (!(await waitFor(x, app, (els) => !byId(els, OK), PANEL_MS, signal))) throw new Error("the panel is still open: observe it");
+  return `chose ${basename(file)} from ${dirname(file)}`;
+}
+
+/** Runs one of the steps above; returns its note. */
+export async function fastStep(engine, app, step, { signal, target, on }) {
+  const { x } = engine;
+  if ("menu" in step) {
+    const path = menuPath(step.menu);
+    if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "File > Export To > PDF…"}');
+    if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
+    await on("click", null, null, path.at(-1));
+    return `chose ${(await x.menu(app, path)).chose ?? path.join(" > ")}`;
+  }
+  if ("save" in step) return save(engine, app, step.save, signal);
+  if ("choose" in step) return choose(engine, app, step.choose, signal);
+  const at = await target(step.into, { field: true });
+  await on("click", Array.isArray(at) ? at : null, null, Array.isArray(at) ? undefined : `element ${at}`);
+  await x.click(app, at);
+  if (step.replace) await x.key(app, "cmd+a");
+  return null; // the engine types, with its own checks
+}

@@ -1,0 +1,175 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readLine, slimRows, slimText, slimChange, findRows } from "../src/fast/slim.js";
+import { findNamed, namedTargets } from "../src/fast/targets.js";
+import { menuPath } from "../src/fast/steps.js";
+import { segments, fastAct, appFor } from "../src/fast/plan.js";
+import { fastTools, ownHelp } from "../src/fast/tools.js";
+import { View } from "../src/fast/view.js";
+import { Engine } from "../src/engine.js";
+import { claudeName, claudeModelId, DEFAULT_CLAUDE_EFFORT } from "../src/agent/reasoning.js";
+
+const TREE = `Window: "Untitled", App: TextEdit.
+0 standard window Untitled, ID: _NS:34, Secondary Actions: Raise
+\t1 split group
+\t\t2 outline ID: list
+\t\t\t3 outline row (selected)
+\t\t\t\t4 cell
+\t\t\t\t\t5 text Value: Trips
+\t\t\t\t\t6 text Value: 3 notes
+\t\t\t7 outline row
+\t\t\t\t8 cell
+\t\t\t\t\t9 text Value: Recipes
+\t10 button (disabled) Share, Help: Share it
+\t11 text entry area ID: First Text View, Value: hello
+\t12 check box Description: Wrap, Value: 1
+\t13 scroll bar
+\t14 text Value: Ready
+\t15 button Description: close, ID: _XCUI:CloseWindow
+16 menu bar
+\t17 TextEdit
+\t18 File`;
+
+test("a line of the tree is read into its parts", () => {
+  assert.deepEqual(readLine("\t10 button (disabled) Share, Help: Share it"), { n: 10, depth: 1, role: "button", states: ["disabled"], name: "Share", help: "Share it", value: "", id: "" });
+  const pop = readLine("3 pop up button Description: Font, Value: Helvetica, Neue, ID: f1");
+  assert.deepEqual([pop.role, pop.name, pop.value, pop.id], ["pop up button", "Font", "Helvetica, Neue", "f1"]);
+});
+
+test("the short screen keeps what can be used and drops the boxes", () => {
+  const t = slimText(slimRows(TREE));
+  assert.match(t, /3 row \(selected\) "Trips · 3 notes"/);
+  assert.match(t, /7 row "Recipes"/);
+  assert.match(t, /10 button "Share" \(off\)/);
+  assert.match(t, /11 text area "First Text View" = "hello"/);
+  assert.match(t, /12 check box "Wrap" \(ticked\)/);
+  assert.match(t, /menus: TextEdit, File/);
+  assert.ok(!/scroll bar|split group|_NS:34/.test(t));
+  assert.ok(t.length < TREE.length / 2);
+  assert.match(findRows(slimRows(TREE), "recipes|zebra"), /7 row "Recipes"/);
+  assert.match(findRows(slimRows(TREE), "zebra"), /nothing on the screen says zebra/);
+});
+
+test("after an action only what changed is said", () => {
+  const a = slimRows(TREE), b = slimRows(TREE.replace("Value: hello", "Value: hello world").replace("\t10 button (disabled) Share, Help: Share it\n", ""));
+  const r = slimChange(a, b);
+  assert.equal(r.whole, false);
+  assert.match(r.text, /11 text area .*hello world/);
+  assert.match(r.text, /gone: 10 button/);
+  assert.ok(!/Recipes/.test(r.text));
+  assert.equal(slimChange(a, slimRows(TREE)).same, true);
+  assert.equal(slimChange(a, slimRows(TREE.replace('"Untitled"', '"Letter"'))).whole, true);
+});
+
+const SHEET = `Window: "Doc", App: Pages.
+0 standard window Doc
+\t1 button Delete
+\t2 link Read more
+\t\t3 text Value: Read more
+\t4 button Read more about cookies
+\t5 sheet
+\t\t6 text Value: Delete it?
+\t\t7 button Delete
+\t\t8 button Cancel
+\t9 text field Description: Search
+\t10 button Page 1
+\t11 button Page 2`;
+
+test("a name finds the one thing that fits, and the open sheet comes first", () => {
+  assert.equal(findNamed(SHEET, "Delete").n, 7);
+  assert.equal(findNamed(SHEET, "read more").n, 2);
+  assert.equal(findNamed(SHEET, "Search", { field: true }).n, 9);
+  assert.equal(findNamed(SHEET, "button Page 2").n, 11);
+  assert.equal(findNamed(SHEET, "Page").many.length, 2);
+  assert.ok(findNamed(SHEET, "Export").none);
+});
+
+test("a name that is not there yet is waited for; one that never comes names what is there", async () => {
+  let reads = 0, t = 0;
+  const x = { ax: async () => (++reads < 3 ? SHEET : SHEET.replace("Cancel", "Continue")) };
+  const opts = { now: () => t, sleep: async (ms) => { t += ms; } };
+  assert.equal(await namedTargets(x, "Pages", opts)("Continue"), 8);
+  await assert.rejects(namedTargets(x, "Pages", opts)("Export"), /nothing called "Export" came up.*There is: /s);
+  assert.equal(await namedTargets(x, "Pages", opts)(12), 12);
+});
+
+test("steps are put together by app; a link goes to a browser, a file to its app", () => {
+  assert.deepEqual(menuPath("File > Export To > PDF…"), ["File", "Export To", "PDF…"]);
+  const s = segments("Notes", [{ press: "New" }, { type: "x" }, { open: "https://example.org/a" }, { press: 3 }, { app: "Finder", key: "cmd+n" }, { open: "~/a/b.pdf" }]);
+  assert.deepEqual(s.list, [{ app: "Notes", steps: [{ click: "New" }, { type: "x" }] }, { open: { app: "Safari", url: "https://example.org/a" } }, { app: "Safari", steps: [{ click: 3 }] },
+    { app: "Finder", steps: [{ key: "cmd+n" }] }, { open: { app: "Preview", file: "~/a/b.pdf" } }]);
+  assert.equal(appFor("x.csv"), "Numbers");
+});
+
+// A run that records what it is asked, over a pretend app whose text field takes what is typed.
+function pretend({ stuck = false } = {}) {
+  const sent = [];
+  let value = "hello";
+  const x = { ax: async () => TREE.replace("Value: hello", `Value: ${value}`), settled: async () => TREE.replace("Value: hello", `Value: ${value}`),
+    click: async (_a, n) => { sent.push(["click", n]); return "ok"; }, key: async (_a, k) => { sent.push(["key", k]); }, type: async (_a, s) => { sent.push(["type", s]); if (!stuck) value += s; },
+    menu: async (_a, p) => { sent.push(["menu", p.join(">")]); return { chose: p.join(" > ") }; } };
+  const engine = new Engine(x, null);
+  const run = { inbox: [], shown: null, execute: async (name, args) => { const r = await engine.plan(args); return { content: [{ type: "text", text: JSON.stringify(r) }], isError: !r.ok }; },
+    reply: (t) => { run.shown = t; return { content: [{ type: "text", text: "Shown to the user." }] }; } };
+  return { run, sent, view: new View() };
+}
+
+test("one act does the job and says the words by itself", async () => {
+  const { run, sent, view } = pretend();
+  const r = await fastAct(run, { app: "TextEdit", steps: [{ menu: "File > New" }, { type: " there", into: "First Text View" }], say: "Written." }, view);
+  assert.equal(run.shown, "Written.");
+  assert.equal(r.said, true);
+  assert.deepEqual(sent, [["menu", "File>New"], ["click", 11], ["type", " there"]]);
+});
+
+test("a step that fails stops the rest, and the words are kept back", async () => {
+  const { run, sent, view } = pretend();
+  view.look("TextEdit", TREE);
+  const r = await fastAct(run, { app: "TextEdit", steps: [{ key: "cmd+n" }, { press: "Share" , option: 5 }, { type: "never" }], say: "Done." }, view);
+  assert.equal(run.shown, null);
+  assert.ok(r.isError);
+  assert.match(r.content[0].text, /step 2 .* failed: .*The 1 step\(s\) after it did not run/s);
+  assert.ok(!sent.some(([k]) => k === "type"));
+});
+
+test("when nothing on the screen changed it says that it is not certain", async () => {
+  const { run, view } = pretend({ stuck: true });
+  view.look("TextEdit", TREE);
+  const r = await fastAct(run, { app: "TextEdit", steps: [{ type: "x" }], say: "Done." }, view);
+  assert.equal(run.shown, null);
+  assert.match(r.content[0].text, /not certain/);
+});
+
+test("what sends or deletes is not pressed twice in one task", async () => {
+  const { run, sent, view } = pretend();
+  await fastAct(run, { app: "TextEdit", steps: [{ menu: "Message > Send" }] }, view);
+  const r = await fastAct(run, { app: "TextEdit", steps: [{ menu: "Message > Send" }] }, view);
+  assert.match(r.content[0].text, /already pressed/);
+  assert.equal(sent.length, 1);
+});
+
+test("the short tools are short, and the rare ones explain themselves", () => {
+  assert.ok(JSON.stringify(fastTools()).length < 15000);
+  assert.match(ownHelp("options"), /args: \{/);
+  assert.match(ownHelp("x"), /no topic/);
+});
+
+test("Claude is Sonnet 5.6 on high unless something else was picked, and is called that", () => {
+  assert.equal(claudeModelId(""), "claude-sonnet-5-6");
+  assert.equal(claudeModelId("opus"), "opus");
+  assert.equal(DEFAULT_CLAUDE_EFFORT, "high");
+  assert.equal(claudeName("claude-sonnet-5-6"), "Claude Sonnet 5.6");
+  assert.equal(claudeName("claude-haiku-5-5-20261001"), "Claude Haiku 5.5");
+  assert.equal(claudeName("opus"), "Claude Opus");
+});
+
+test("the save routine checks the folder and never saves over a file", async () => {
+  const { run, view } = pretend(), dir = mkdtempSync(join(tmpdir(), "fast-"));
+  writeFileSync(join(dir, "a.txt"), "x");
+  const at = (save) => fastAct(run, { app: "TextEdit", steps: [{ save }] }, view).then((r) => r.content[0].text);
+  assert.match(await at({ name: "a.txt", folder: dir }), /already in .* nothing was saved over it/);
+  assert.match(await at({ name: "a.txt", folder: join(dir, "none") }), /there is no folder/);
+});

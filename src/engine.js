@@ -10,17 +10,16 @@ import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
 import { fillStep } from "./sheet.js";
-import { isSheetStep, sheetStep } from "./sheetwrite.js";
-import { isQuitStep, quitStep } from "./quit.js";
+import { isSheetStep, sheetStep } from "./sheetwrite.js"; import { isQuitStep, quitStep } from "./quit.js";
 import { isJianyingStep, jianyingStep } from "./jianying/step.js";
 import { elementTargets, modifiersOf, penLines } from "./stepargs.js";
-import { smoothLines } from "./smooth.js";
-import { canvasOf, fitLines } from "./canvas.js";
+import { smoothLines } from "./smooth.js"; import { canvasOf, fitLines } from "./canvas.js";
 import { pressKey } from "./keyrepeat.js";
 import { resultForStep, resultForError, summarizeEffects } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
 import { checkSecureTyping } from "./secrets/field.js";
 import { checkDescription } from "./rules/index.js";
+import { fastStep, isFastStep } from "./fast/steps.js"; import { namedTargets } from "./fast/targets.js";
 
 export { penLines };
 const q = (v) => JSON.stringify(v);
@@ -134,6 +133,7 @@ export class Engine {
     const sig = hooks.signal;
     const on = (action, point, size, label) => hooks.onStep?.({ app, action, point, size, label });
     if (isQuitStep(step, this.x)) { checkAbort(sig); return quitStep(this.x, app, on); }
+    if (isFastStep(step)) { checkAbort(sig); const note = await fastStep(this, app, step, { signal: sig, on, target: hooks.target ?? namedTargets(this.x, app, { signal: sig }) }); if (note !== null) return note; }
     if ("click" in step) {
       const t = await (hooks.target ?? elementTargets(this.x, app))(step.click);
       await on("click", Array.isArray(t) ? t : null, Array.isArray(t) ? this.x.lastSize?.(app) : null, Array.isArray(t) ? undefined : `element ${t}`);
@@ -254,7 +254,7 @@ export class Engine {
     const needHash = all.some((s) => s.wait?.screen_changed);
     const events = [];
     let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
-    const target = elementTargets(this.x, app, args.capture_id ?? null);
+    const target = stateMode === "settled" ? namedTargets(this.x, app, { signal: hooks.signal }) : elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
     const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
     if (!refused && !this.front && canFront(this.x) && needsFront(app, all)) return frontPlan(this, args, hooks);
@@ -284,10 +284,10 @@ export class Engine {
       }
     }
     const aborted = !!hooks.signal?.aborted, t1 = Date.now(), last = all.at(-1);
-    const fresh = !failed && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
+    const fresh = !failed && stateMode !== "settled" && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
     const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && hooks.skipState?.();
     this.lastDumps.delete(app);
-    const needState = !aborted && !gone && !skipState, needImage = !aborted && !gone && (screenshot || failed);
+    const needState = !aborted && !gone && !skipState, needImage = !aborted && !gone && (screenshot || (failed && stateMode !== "settled"));
     let stateMs = 0, imageMs = 0;
     const [state, image] = await Promise.all([
       needState ? stateFor(this.x, app, stateMode, fresh).then((s) => ((stateMs = Date.now() - t1), s)) : Promise.resolve(aborted || skipState ? "" : `${app} is no longer running`),

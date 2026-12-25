@@ -71,8 +71,15 @@ final class Router {
             return out
         case "ax":
             let app = try await requireApp(req)
-            let snap = try AXTree.dump(app: app, store: axStore)
-            return ["text": snap.text, "capture_id": snap.captureId]
+            let snap = try await AXSettle.dump(app: app, store: axStore, quietMs: intVal(req["quiet_ms"]) ?? 0, maxMs: intVal(req["max_ms"]) ?? 1500, before: req["before"] as? String)
+            return ["text": snap.text, "capture_id": snap.captureId, "settled_ms": snap.ms]
+        case "menus":
+            let app = try await requireApp(req)
+            return ["items": AppMenus.list(pid: app.pid), "name": app.name]
+        case "menu":
+            let app = try await requireApp(req)
+            guard let path = req["path"] as? [String], !path.isEmpty else { throw NativeError.invalidArgs("menu needs a path of titles") }
+            return try AppMenus.press(pid: app.pid, path: path)
         case "frame":
             guard CGPreflightScreenCaptureAccess() else { throw NativeError.permission("screen-recording") }
             let app = try await requireApp(req)

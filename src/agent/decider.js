@@ -9,7 +9,7 @@ import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
 import { providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
-import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
+import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT, claudeModelId, claudeName } from "./reasoning.js";
 import { isLocal } from "../status.js";
 
 // Where a model runs, for the menu: local (a server on this computer), key (an API key the user gave: an official API
@@ -41,6 +41,7 @@ export function deciderInfo(runs) {
     claude_efforts: CLAUDE_EFFORTS,
     delegating: runs.channel.delegates(s),
     bridges: runs.channel.bridgesInfo(),
+    claude_name: claudeName(runs.claude?.answers ?? claudeModelId(s.claudeModel)), // the model that really answers, as people write it
     claude: runs.claude?.state ?? "off", // the hidden Claude Code session (src/channel/claude-hidden.js)
     agents: runs.agents?.states() ?? {}, // every agent the service can keep out of sight (src/channel/hidden.js)
     providers,

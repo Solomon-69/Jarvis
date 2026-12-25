@@ -29,6 +29,7 @@ import { NaturalVoice } from "./voice/natural.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
 import { guidesRoute } from "./guides.js";
+import { handRoute } from "./fast/server.js";
 import { providersRoute } from "./provider-ops.js";
 import { browserList } from "./executor/browsers.js";
 import { osaStats } from "./osa/pool.js";
@@ -126,6 +127,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
         osa: osaStats() }));
       return;
     }
+    if (url.pathname === "/hand") return handRoute(req, res, runs.channel); // the session out of sight, by a key of its own
     const auth = authorizeHttp(req, res, url, { masterToken: token, store: tokenStore });
     if (!auth) return;
     if (url.pathname === "/shutdown" && req.method === "POST") {

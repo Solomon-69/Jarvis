@@ -12,12 +12,13 @@ import { scaleDown } from "./native/scale.js";
 import { Quits, notRunning } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
 import { noteHelper, launchHint } from "./native/launch-status.js";
+import { createHash } from "node:crypto";
 import { platform } from "../platform/index.js";
 import { hands } from "../hands.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
-const ACTIONS = new Set(["click", "type", "key", "drag", "scroll"]);
+const ACTIONS = new Set(["click", "type", "key", "drag", "scroll", "menu"]);
 const NO_LAUNCH = new Set(["pid", "reset", "quit"]);
 const PID_TTL_MS = 10000;
 
@@ -128,6 +129,18 @@ export class NativeExecutor {
     if (r.capture_id) this.captureIds.set(app, r.capture_id);
     return r.text;
   }
+  // The tree once the window has come to rest: the helper looks again every 40 ms and goes on after 120 ms without a change, at the
+  // latest after 1.5 s (AXSettle.swift). The mark of the last tree tells it whether the app has begun to change at all.
+  async settled(app, { quietMs = 120, maxMs = 1500 } = {}) {
+    const was = this.dumps.get(app);
+    const r = await this.op("ax", { app, quiet_ms: quietMs, max_ms: maxMs, ...(was && { before: createHash("sha256").update(was).digest("hex").slice(0, 16) }) });
+    this.dumps.set(app, r.text);
+    if (r.capture_id) this.captureIds.set(app, r.capture_id);
+    return r.text;
+  }
+  /** One command of the menu bar, by its path of titles; every command, for the layout maps. */
+  async menu(app, path) { return this.op("menu", { app, path }, 5000); }
+  async menus(app) { return (await this.op("menus", { app }, 20000)).items ?? []; }
   lastCaptureId(app) { return this.captureIds.get(app) ?? null; }
 
   // maxWidth caps the frame's width; format "jpeg" encodes in-memory in the helper (no sips fork).

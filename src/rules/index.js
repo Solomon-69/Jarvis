@@ -33,6 +33,8 @@ export async function checkInput(x, app, method, args) {
     refuse(judgePress({ ...p, bundle: p.bundle_id ?? app, labels: [...(option ? [option] : []), ...(p.labels ?? [])] }, said()));
   } else if (method === "clickText") {
     refuse(judgePress({ labels: [args[0]], bundle: app }, said()));
+  } else if (method === "menu") {
+    refuse(judgePress({ labels: [String((args[0] ?? []).at(-1) ?? "")], role: "AXMenuItem", bundle: app }, said()));
   } else if (method === "key") {
     refuse(judgeKey(args[0], await probe(x, app), said(), app));
   } else if (method === "type") {

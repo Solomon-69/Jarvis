@@ -3,6 +3,7 @@
 // so the agent may ask for none, or for only the lines it will check.
 //   undefined | "full"  the tree, cut at MAX_CHARS
 //   "none"              nothing (no tree is read)
+//   "settled"           the whole tree, read once the window has come to rest (the fast path makes it short: src/fast/slim.js)
 //   "a|b|c"             the window line plus the tree lines containing any of the substrings
 export const MAX_CHARS = 12000;
 
@@ -15,6 +16,7 @@ export function filterState(tree, pattern) {
 
 export async function stateFor(x, app, mode, fresh = null) {
   if (mode === "none") return "";
+  if (mode === "settled") { try { return await (x.settled ? x.settled(app) : x.ax(app)); } catch (e) { return `AX state unavailable: ${e.message}`; } }
   let tree = fresh;
   if (tree == null) {
     try { tree = await x.ax(app); } catch (e) { return `AX state unavailable: ${e.message}`; }

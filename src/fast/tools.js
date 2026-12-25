@@ -1,0 +1,80 @@
+// The tools of the deciding session that Jarvis keeps running out of sight. The same work as the channel's tools, said in far fewer
+// words: every word here is read again at each step. What is rarely needed (Jarvis's own window, its options, marks on the screen,
+// several pointers at once) is behind one tool, `own`, which gives its instructions when asked.
+import { CHANNEL_TOOLS } from "../agent/channel-tools.js";
+import { nativeTools } from "../agent/native-tools/index.js";
+
+const S = (description) => ({ type: "string", ...(description && { description }) });
+const obj = (properties, required = []) => ({ type: "object", properties, ...(required.length && { required }) });
+
+/** What `own` leads to: topic -> the channel's tool. */
+export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app" };
+// Whole jobs in one call, without the screen (agent/native-tools/), and how each is told here.
+const JOBS = {
+  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (names or patterns), make_folder.",
+  new_note: "A new note in Notes; its first line is the title.",
+  notes: "Find notes by words and read them; add_to appends text to the note with that title.",
+  calendar: "List events from one day to another, or add one.",
+  reminders: "Add, list or complete reminders.",
+  document: "A new document file with a title, text and optional table, saved and opened.",
+  textedit: "Write plain text or code in TextEdit, saved to save_path when given.",
+  pages: "A new Pages document with this text.",
+  numbers: "A new Numbers table from rows, or read the open one.",
+  keynote: "Change the chart on the current Keynote slide.",
+  quicktime: "Look at frames of the open film (sample_frames) and jump to a second (seek).",
+  check_dates: "Which events overlap. Always use it before saying whether dates clash.",
+  calculate: "Exact sums: amounts by kind, or an expression.",
+  mac_settings: "Open a page of System Settings (page), or set the sound volume.",
+  system_appearance: "Dark or light mode.",
+  system_popup: "Read or answer a macOS pop-up that is in front of everything.",
+  shortcuts: "Create, list or run Apple Shortcuts.",
+  in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
+  hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",
+};
+const PARAM_CUT = 90;
+
+/** A parameter list with its longest explanations cut short. */
+function lean(schema) {
+  if (Array.isArray(schema)) return schema.map(lean);
+  if (!schema || typeof schema !== "object") return schema;
+  return Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, k === "description" && typeof v === "string" && v.length > PARAM_CUT ? `${v.slice(0, PARAM_CUT).replace(/\s+\S*$/, "")}…` : lean(v)]));
+}
+
+export const ACT = {
+  name: "act",
+  description: `Do a whole job in one call: the steps run in order and stop at the first that fails. Steps:
+{open: "App"} or {open: "https://…"} (app: the browser) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
+{menu: "File > Export To > PDF…"} any command of the app's menus, without opening them
+{press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; option: "Title" picks from a pop-up menu
+{type: "text", into: "Search", replace: true} into and replace are optional
+{key: "cmd+shift+n"}, with repeat; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
+{save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel
+{wait: {ax_contains: "text"}} or {ax_absent: "text"}
+{draw: [[[x, y], …], …]} lines with the real pen, only when a drawing was asked for; {shift: {target, by, px_per_unit}} moves a clip or slider by an amount
+A step with app: "Other" goes on in that app. say: your final words, shown to the user by themselves if every step worked.`,
+  inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),
+};
+export const OBSERVE = {
+  name: "observe",
+  description: "Read an app's window: what can be pressed or typed in, by number, and its text. find: only rows with a word (\"a|b\"). picture: only when text is not enough (drawings, images, layout).",
+  inputSchema: obj({ app: S("the app in front when left out"), find: S(), picture: { type: "boolean" } }),
+};
+const REPLY = { name: "reply", description: "Your answer to the user; ends the task. done: false when any part was not done, and text says which.", inputSchema: obj({ text: S(), done: { type: "boolean" } }, ["text"]) };
+const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked). Without args it answers how to use the topic.`,
+  inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
+
+let made = null;
+export function fastTools() {
+  if (made) return made;
+  const byName = new Map(nativeTools().map((t) => [t.function.name, t.function]));
+  const jobs = Object.entries(JOBS).filter(([n]) => byName.has(n)).map(([name, description]) => ({ name, description, inputSchema: lean(byName.get(name).parameters) }));
+  return (made = [ACT, OBSERVE, ...jobs, OWN_TOOL, REPLY]);
+}
+export const isFastTool = (name) => fastTools().some((t) => t.name === name);
+export const fastNames = () => fastTools().map((t) => t.name);
+
+/** How a topic of `own` is used: the full words of the tool behind it. */
+export function ownHelp(topic) {
+  const name = OWN[topic], t = CHANNEL_TOOLS.find((x) => x.name === name) ?? nativeTools().map((x) => x.function).find((f) => f.name === name);
+  return t ? `${t.description}\nargs: ${JSON.stringify(t.inputSchema ?? t.parameters)}` : `error: no topic ${topic}`;
+}
