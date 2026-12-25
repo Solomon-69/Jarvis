@@ -25,6 +25,7 @@ const TOOLS = [
   fn("document", "Make a new document file: title, text and an optional table", { title: S, text: S, table: { type: "object", properties: { columns: list(S), rows: list(list(S)) }, required: ["columns", "rows"] } }, ["title"]),
   fn("calendar", "list the events from one day to another, or add one; start and end as YYYY-MM-DD HH:MM", { action: one("list", "add"), from: S, to: S, title: S, start: S, end: S }, ["action"]),
   fn("check_dates", "Which events overlap; dates as YYYY-MM-DD, with HH:MM when known. Always use it before saying whether dates clash", { events: list({ type: "object", properties: { name: S, start: S, end: S }, required: ["name", "start"] }) }, ["events"]),
+  fn("calculate", "Work out a sum exactly, such as 310.50+1025. Always use it to add up amounts", { expression: S }, ["expression"]),
   fn("reminders", "Add a reminder; due_date YYYY-MM-DD, today or tomorrow; due_time such as 5 PM", { action: one("add"), title: S, due_date: S, due_time: S }, ["action", "title"]),
   fn("mac_settings", "Open a page of System Settings, or set volume (0-100, up, down, mute)", { page: S, volume: S }, []),
   fn("system_appearance", "Dark or light mode", { mode: one("dark", "light", "toggle") }, ["mode"]),

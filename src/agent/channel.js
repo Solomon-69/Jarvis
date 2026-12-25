@@ -32,7 +32,7 @@ import { taskText } from "./carry.js";
 import { Standby, STANDBY_MS, channelTag } from "./standby.js";
 
 // The tools that do a whole job in one call without the screen (native-tools/). A deciding agent has them beside observe and act.
-export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts"]);
+export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "calculate", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts"]);
 
 export const CHANNEL_TOOLS = [
   ...TOOLS,

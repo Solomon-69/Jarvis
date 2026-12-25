@@ -17,7 +17,7 @@ import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tool
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { agentName } from "../step.js";
-import { HeldTake, classifyIntent } from "./intent.js";
+import { HeldTake, classifyIntent, plainRequest, joinTakes } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
@@ -248,6 +248,8 @@ export class RunManager {
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
+      // The planner reads spoken words well by itself, so a plain request goes to it at once and as it was said.
+      if (plainRequest(text)) return { instruction: true, reason: "plainly a request", by: "words", ...(options.rewrite && { text: joinTakes(this.heldTake.take() ?? "", text) }) };
       try {
         const settings = agentSettings(this.rt);
         const planner = this.provider(undefined, settings);

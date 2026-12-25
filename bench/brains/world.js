@@ -1,5 +1,6 @@
 // A pretend Mac for bench/brains: notes, files, calendar, reminders, documents and settings held in memory. The tools have the
 // names, arguments and answers of the real ones, so a model is judged on its planning, fast and without touching anybody's files.
+import { runMath } from "../../src/agent/native-tools/math-tool.js";
 import { rankNotes } from "../../src/agent/native-tools/notes-find.js";
 import { runDates } from "../../src/agent/native-tools/dates.js";
 
@@ -36,6 +37,7 @@ export class World {
     const found = rankNotes(this.notes, query);
     return found.length ? `ok: ${found.length} notes\n${found.slice(0, 5).map((n) => `## ${n.title}\n${n.text}`).join("\n\n")}` : `ok: no note mentions “${query}”`;
   }
+  t_calculate(a) { return runMath(a).text; }
   t_new_note({ text }) { if (!text) return "error: text is required"; this.made.push(text); return `ok: a new note says “${text.slice(0, 100)}”`; }
   t_document({ title, text, table }) {
     if (typeof table === "string") try { table = JSON.parse(table); } catch { table = null; }

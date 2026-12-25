@@ -64,6 +64,22 @@ export function isFiller(text) {
   return words.every((w) => FILLER.test(w) || [...w].every((c) => FILLER.test(c)));
 }
 
+const LEAD = /^(?:(?:so|ok(?:ay)?|right|now|well|hey|hi|um+|uh+|er+|and|also|then|actually|cielito|please|just|like|alright|listen)[\s,.]+)*/i;
+const ASKS = new RegExp("^(?:(?:can|could|would|will) you\\b|i(?:'d| would)? (?:need|want|like) (?:you )?to\\b|(?:let's|go(?: ahead)?(?: and)?|help me|tell me|show me|give me|remind me|get me)\\b" +
+  "|(?:open|close|quit|find|search|look (?:up|for|through|at)|make|create|write|draft|add|put|move|rename|sort|tidy|clean|copy|set|turn|switch|play|pause|stop|start|check|read|list|count|compare|summari[sz]e|" +
+  "translate|book|schedule|cancel|delete|remove|save|send|reply|take|click|press|type|go to|scroll|download|fill|pull|grab|change|update|convert|merge|split|print)\\s+\\S+" +
+  "|(?:what|what's|what've|when|when's|where|where's|which|who|how (?:many|much|long)|do i|am i|is there|are there|have i)\\b.*\\b(?:my|mine|i|i've|me|calendar|notes?|files?|folder|desktop|downloads|screen|mac)\\b)", "i");
+
+// "my desktop's a mess, take all the screenshots…": the asking comes later in a longer take.
+const ASKS_LATER = /\b(?:(?:tell|remind|show|give) me|(?:can|could) you|go through|(?:put|stick|add|move|take|save|turn|set) (?:it|them|that|those|all|the|everything))\b/i;
+
+/** A take that plainly asks for something ("um, find my notes about…"): it needs no model to say so, which saves a round before the task. */
+export function plainRequest(text) {
+  const s = String(text ?? "").replace(/’/g, "'").replace(LEAD, "");
+  const n = s.split(/\s+/).length;
+  return (n >= 3 && ASKS.test(s)) || (n >= 8 && ASKS_LATER.test(s));
+}
+
 /** Joins two takes: a space between Latin ones, a comma between Chinese ones that have no punctuation. */
 export function joinTakes(a, b) {
   const x = String(a).trim(), y = String(b).trim();

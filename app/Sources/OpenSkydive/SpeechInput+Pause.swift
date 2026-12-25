@@ -7,7 +7,8 @@
 // cloud recognizer shows the first word after a pause half a second late, a local model decodes a second behind,
 // and an offline model sends no partials at all. Only when the level is unknown does the last new word stand in.
 // Punctuation is not used: recognizers put a full stop on a half sentence cut at a pause, and leave it off a
-// finished command.
+// finished command. The words are: a request that does not end in the middle of a thought ("… and", "… to the") is
+// sent after 0.9 s. If the speaker does go on, the rest joins the task in progress as a correction.
 import Foundation
 import os
 
@@ -15,6 +16,19 @@ enum VoicePause {
     static let range: ClosedRange<Double> = 1...4
     static let step = 0.5
     static let standard = 2.0
+    static let quick = 0.9
+    private static let hanging: Set<String> = ["and", "or", "but", "so", "then", "the", "a", "an", "my", "your", "his", "her", "their", "our", "this", "that", "these", "those", "to", "of", "for",
+        "with", "in", "on", "at", "by", "from", "into", "about", "as", "if", "when", "while", "because", "which", "who", "is", "are", "was", "be", "um", "uh", "er", "erm", "like", "also", "plus",
+        "maybe", "called", "named", "saying", "says", "no", "wait", "actually", "it's", "i", "i'm", "you", "can", "could", "please", "just", "not", "all", "any", "some", "every", "each", "between", "than"]
+
+    /// The pause for these words: short once they can stand as a request, the user's own choice otherwise and when it was set longer.
+    static func wait(for text: String, chosen: Double) -> Double {
+        guard chosen <= standard else { return chosen }
+        let words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+        guard words.count >= 3, let last = words.last, !hanging.contains(last), !text.hasSuffix(",") else { return chosen }
+        return min(chosen, quick)
+    }
+
     static func clamp(_ seconds: Double) -> Double { min(max((seconds / step).rounded() * step, range.lowerBound), range.upperBound) }
 }
 
@@ -78,6 +92,6 @@ extension SpeechInput {
         guard quiet > pause else { return false }
         if segment.isEmpty { return true }
         if endpointed { return segment != speaking && quiet > pause + 4 }
-        return quiet > pause + 1.3
+        return quiet > pause + (pause <= VoicePause.quick ? 0.5 : 1.3)
     }
 }

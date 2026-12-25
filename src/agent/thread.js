@@ -6,6 +6,7 @@
 //   currentTask    the observer's view of what the user wants now
 // Observations, the current task and the last activity time are persisted with the agent memory
 // (agent-memory.json), so a service restart keeps them; the raw log is not.
+import { settled } from "./settled.js";
 import { askNote, takeAsk } from "./clarify.js";
 export { ASK_LEAD } from "./clarify.js";
 import { randomUUID } from "node:crypto";
@@ -141,12 +142,15 @@ const WHEN = /\b(?:to(?:day|morrow|night)|yesterday|dates?|days?|weeks?|weekend|
 export function nowLine(text, now = new Date()) {
   if (!WHEN.test(String(text ?? ""))) return "";
   const p = (n) => String(n).padStart(2, "0");
-  return `[now: ${now.toLocaleDateString("en-US", { weekday: "long" })} ${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}]`;
+  const ymd = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, day = (d, weekday = "long") => d.toLocaleDateString("en-US", { weekday });
+  // Counting weekdays forward is where a small model slips, so the coming week is written out.
+  const coming = [1, 2, 3, 4, 5, 6, 7].map((n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n)).map((d) => `${day(d, "short")} ${ymd(d).slice(5)}`);
+  return `[now: ${day(now)} ${ymd(now)} ${p(now.getHours())}:${p(now.getMinutes())}; coming days: ${coming.join(", ")}]`;
 }
 
 export function withContext(text, context) {
   const lines = [nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
-  const body = withPlaybooks(text);
+  const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp === "string" && context.lookedUp ? `${said}\n\n${context.lookedUp}` : said; // lookahead.js
 }

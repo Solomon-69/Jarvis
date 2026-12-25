@@ -221,18 +221,19 @@ final class SpeechInput {
                 } else if self.joinsSegments {
                     guard !self.latest.isEmpty else { return }
                     let quiet = Date().timeIntervalSince(self.lastWords)
-                    if quiet > 0.7, !self.cutSent {
+                    let pause = VoicePause.wait(for: self.latest, chosen: self.basePause)
+                    if quiet > min(0.7, pause - 0.2), !self.cutSent {
                         self.cutSent = true
                         self.recognizer?.cut()
                     }
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = quiet > self.basePause + 6 ? quiet : heard
-                    if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {
+                    if Self.deliversNow(segment: self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
                         Self.logSend(self.latest, quiet: silent, words: quiet)
                         self.flush()
                     }
-                } else if !self.streamingUtterances, !self.latest.isEmpty, quiet > self.basePause {
+                } else if !self.streamingUtterances, !self.latest.isEmpty, quiet > VoicePause.wait(for: self.latest, chosen: self.basePause) + (self.keepsOpen ? 0 : 0.3) {
                     self.finishNow()
                 }
             }

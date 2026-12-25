@@ -1,3 +1,4 @@
+import { runMath } from "../src/agent/native-tools/math-tool.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
@@ -52,6 +53,14 @@ test("files move by pattern into a new folder, never over another file, never ou
 
 test("a request that speaks of time is told the date", () => {
   const at = new Date(2026, 11, 25, 9, 5);
-  assert.equal(nowLine("remind me tomorrow", at), "[now: Friday 2026-12-25 09:05]");
+  assert.equal(nowLine("remind me tomorrow", at), "[now: Friday 2026-12-25 09:05; coming days: Sat 12-26, Sun 12-27, Mon 12-28, Tue 12-29, Wed 12-30, Thu 12-31, Fri 01-01]");
   assert.equal(nowLine("open Safari", at), "");
+});
+
+test("a sum is exact, with brackets and thousands, and nonsense is refused", () => {
+  const t = (expression) => runMath({ expression }).text;
+  assert.equal(t("310.50 + 1,025 + €310"), "ok: 1645.5");
+  assert.equal(t("(12+3)*4"), "ok: 60");
+  assert.match(t("12 abc"), /^error/);
+  assert.match(t("(1+2"), /^error/);
 });
