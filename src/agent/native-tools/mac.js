@@ -89,14 +89,14 @@ async function replace({ find, with: by = "" }, { rt }) {
   return ok(`Replaced in ${count} place${count === 1 ? "" : "s"}.`);
 }
 
-const HIDDEN_MS = 350;
+const HIDDEN_MS = 150;
 const IS_OFF = /\b(?:off|inactive|disabled|paused|stopped)\b/i;
 /** Turns a menu bar app on or off by its icon, which says which it is. An icon that says neither: the app being there is "on". */
 async function menuSwitch(app, want, rt) {
   let there = null; // since when the app runs without an icon to be seen
   const icon = (press) => helper(rt)("menuicon", { app, press }).then((r) => r.icon ?? "", (e) => { if (/no icon in the menu bar/.test(e.message)) there ??= Date.now(); return null; }), off = want === "off";
   const until = async (test, ms) => { for (const end = Date.now() + ms; ; ) { const s = await icon(false); if (s !== null && test(s)) return s; if (Date.now() > end || (there && Date.now() - there > HIDDEN_MS)) return null; await new Promise((k) => setTimeout(k, 80)); } };
-  const says = await until(() => true, 4000);
+  const says = await until(() => true, 8000);
   // A full menu bar: macOS keeps the icons that do not fit behind its « and gives them to nobody. The app itself runs.
   if (says === null && there && !off) return ok(`${app} is on; the menu bar is full, so macOS keeps its icon behind the «.`);
   if (says === null) throw new Error(`${app} has no icon in the menu bar that can be seen`);

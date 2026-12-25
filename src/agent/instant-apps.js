@@ -8,6 +8,14 @@ const DELETE = new RegExp(`\\b(?:delete|remove|uninstall|bin)\\s+(?:the\\s+)?${N
 /** All the words that may be left once the parts above are read: anything else is more than this plan does. */
 const REST = /\b(?:quit|close|open|launch|start|install|download|get|turn|switch|put|then|and|it|that|the|app|again|back|on|in|from|to|my|menu bar|applications?|folder|newest|latest|version|go|git ?hub|please|now|mac|for|of)\b|[\s,.!]/gi;
 
+/** The app a sentence about GitHub is about, even when it is not finished yet; null when that is not clear. */
+export function appHeard(t, find) {
+  const got = DOWNLOAD.exec(t), it = (n) => /^(?:it|that|this)$/i.test(n);
+  if (!got) return null;
+  const said = it(got[1]) ? DELETE.exec(t)?.[1] : got[1];
+  return !said || it(said) || NOT_THESE.test(said) ? null : find(said) ?? said;
+}
+
 /** The clicks for deleting, installing and turning on, or null. `owner`: whose GitHub page (config agent.github). */
 export function appsPlan(t, find, owner) {
   if (!owner || !OWNER.test(owner)) return null;
@@ -19,5 +27,5 @@ export function appsPlan(t, find, owner) {
   if (t.replace(new RegExp(`\\b${said.replace(/[.+]/g, "\\$&")}\\b`, "gi"), "").replace(DELETE, "").replace(REST, "").replace(/delete|remove|uninstall|reinstall|bin/gi, "")) return null;
   const have = find(said), name = have ?? said;
   if (have && !gone && !/\breinstall|\bagain\b/i.test(t)) return null; // the copy that is there would be in the way, and nobody said to delete it
-  return { calls: [call("app_web", { name, owner, replace: !!have })], app: name };
+  return { calls: [call("app_web", { name, owner, replace: !!(gone || have) })], app: name };
 }

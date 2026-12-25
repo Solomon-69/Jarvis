@@ -88,6 +88,7 @@ enum Desk {
 
     /// Presses an app's own icon in the menu bar, as a click does: many small apps have nothing else. Returns the icon's words.
     static func menuIcon(pid: pid_t, press: Bool) throws -> [String: Any] {
+        guard NSRunningApplication(processIdentifier: pid)?.isFinishedLaunching == true else { throw NativeError.failed("this app is still opening") }
         guard let b = AXHelpers.attr(AXUIElementCreateApplication(pid), "AXExtrasMenuBar"), CFGetTypeID(b) == AXUIElementGetTypeID(),
               let icon = AXHelpers.children(b as! AXUIElement).first else { throw NativeError.notFound("this app has no icon in the menu bar") }
         let words = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].map { AXHelpers.str(icon, $0) }.filter { !$0.isEmpty }.joined(separator: ", ")

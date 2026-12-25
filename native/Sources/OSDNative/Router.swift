@@ -117,7 +117,13 @@ final class Router {
             let app = try await requireApp(req)
             return try ReplaceText.run(pid: app.pid, find: req["find"] as? String ?? "", with: req["with"] as? String ?? "")
         case "brightness": return try Desk.brightness(by: req["step"] as? Double ?? 0)
-        case "menuicon": return try Desk.menuIcon(pid: try await requireApp(req).pid, press: req["press"] as? Bool ?? true)
+        case "menuicon":
+            // Only looking: an app that is not there yet is not started (that takes seconds), the caller looks again.
+            if req["press"] as? Bool == false {
+                guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { throw NativeError.failed("this app is not open") }
+                return try Desk.menuIcon(pid: app.pid, press: false)
+            }
+            return try Desk.menuIcon(pid: try await requireApp(req).pid, press: true)
         case "mediakey":
             try Desk.mediaKey(req["key"] as? String ?? "")
             return [:]

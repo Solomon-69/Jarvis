@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appsPlan } from "../src/agent/instant-apps.js";
+import { appHeard, appsPlan } from "../src/agent/instant-apps.js";
 
 const find = (n) => ({ memo: "Memo", awayke: "Awayke" })[String(n).toLowerCase()] ?? null;
 const plan = (t) => appsPlan(t, find, "me");
@@ -20,4 +20,14 @@ test("an app that is there is never binned unasked, and more than this plan does
   assert.equal(plan("reinstall Jarvis from GitHub"), null);
   assert.equal(appsPlan("delete Memo and download it from GitHub", find, undefined), null);
   assert.equal(plan("download Roomy from GitHub and open it").calls[0].args.replace, false);
+});
+
+test("an app the list of apps does not know yet is replaced all the same when the person says delete", () => {
+  assert.equal(appsPlan("delete Nova, download it from GitHub and open it", () => null, "me").calls[0].args.replace, true);
+});
+
+test("the app is known before the sentence ends", () => {
+  assert.equal(appHeard("Delete Memo, download it from GitHub", find), "Memo");
+  assert.equal(appHeard("Delete Memo, download it", find), null);
+  assert.equal(appHeard("download it from GitHub", find), null);
 });
