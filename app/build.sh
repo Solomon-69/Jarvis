@@ -148,7 +148,7 @@ if (( INSTALL )); then
   rm -rf "$DEST"
   ditto "$OUT" "$DEST"
   codesign --verify --deep --strict "$DEST"
-  [[ -x "$DEST/Contents/Helpers/JarvisHelper.app/Contents/MacOS/"*(#qN[1]) ]] || { print -u2 "installed without its helper"; exit 1; }
+  [[ -x "$DEST/Contents/Helpers/JarvisHelper.app/Contents/MacOS/JarvisHelper" ]] || { print -u2 "installed without its helper"; exit 1; }
   print "installed $DEST"
   OUT=$DEST
 fi
