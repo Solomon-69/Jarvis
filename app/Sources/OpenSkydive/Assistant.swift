@@ -31,6 +31,11 @@ enum Assistant: String, CaseIterable, Identifiable {
         var places = ["\(home)/.local/bin/\(command)", "/opt/homebrew/bin/\(command)", "/usr/local/bin/\(command)"]
         if self == .claude { places.append("\(home)/.claude/local/claude") }
         if self == .codex { places += ["/Applications/ChatGPT.app/Contents/Resources/codex", "/Applications/Codex.app/Contents/Resources/codex"] }
+        // Then where Node's version managers and package installers put it, nvm's newest Node first.
+        let nvm = "\(home)/.nvm/versions/node"
+        let versions = ((try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        places += (versions.map { "\(nvm)/\($0)/bin" } + [".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims"].map { "\(home)/\($0)" })
+            .map { "\($0)/\(command)" }
         return places.first { FileManager.default.isExecutableFile(atPath: $0) }.map(URL.init(fileURLWithPath:))
     }
 
