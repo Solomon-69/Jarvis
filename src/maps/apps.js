@@ -10,7 +10,7 @@ import { platform } from "../platform/index.js";
 
 const DIRS = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", join(homedir(), "Applications"), "/System/Library/CoreServices/Applications", "/System/Cryptexes/App/System/Applications"];
 const HERE = new URL("./apps.json", import.meta.url);
-export const mapDir = () => join(platform.stateDir(), "maps");
+export const mapDir = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "maps");
 const fileOf = (id) => join(mapDir(), "apps", `${id.replace(/[^\w.-]/g, "_")}.json`);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
 

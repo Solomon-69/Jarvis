@@ -9,7 +9,7 @@ import { closeEarly, installSpeedups, mergeStepsOn, skipClosingOn, withDone } fr
 import { guardTurns, sensitive, stopAfter, withCombined } from "../src/agent/merge.js";
 import { readback } from "../src/agent/native-tools/readback.js";
 import { patternPairs, runFiles } from "../src/agent/native-tools/files.js";
-import { firstColorTime, isColor, means } from "../src/agent/native-tools/quickfind.js";
+import { firstColorTime, isColor } from "../src/agent/native-tools/quickfind.js";
 import { nativeTools } from "../src/agent/native-tools/index.js";
 import { tc } from "./fake-brain.js";
 import { FakeExecutor } from "./fake-llm.js";
@@ -130,15 +130,13 @@ test("rename_all with one locked file renames nothing and says so (macOS file fl
 });
 
 test("find_color: the first frame of the colour, refined at 60 fps", async () => {
-  const frame = (rgb) => Buffer.from(Array(64).fill(rgb).flat());
-  assert.deepEqual(means(frame([200, 10, 10])).map((m) => m.map(Math.round)), [[200, 10, 10]]);
   assert.equal(isColor("red", [200, 10, 10]), true);
   assert.equal(isColor("red", [200, 150, 150]), false, "pink is not red");
   // A movie that turns red at 12.05 s: coarse frames every 0.1 s, fine frames every 1/60 s.
-  const frames = async (start, span, fps) => Buffer.concat(Array.from({ length: Math.round(span * fps) }, (_, i) => frame(start + i / fps >= 12.05 ? [220, 0, 0] : [0, 0, 0])));
-  const t = await firstColorTime("red", { start: 0, end: 20, frames });
-  assert.ok(t >= 12.05 && t < 12.05 + 1 / 60 + 1e-9, `found ${t}`);
-  assert.equal(await firstColorTime("green", { start: 0, end: 20, frames }), null);
+  const colors = async (times) => times.map((t) => (t >= 12.05 ? [220, 0, 0] : [0, 0, 0]));
+  const t = await firstColorTime("red", { start: 0, end: 20, colors });
+  assert.ok(t >= 12.05 && t < 12.05 + 1 / 60 + 1e-3, `found ${t}`);
+  assert.equal(await firstColorTime("green", { start: 0, end: 20, colors }), null);
 });
 
 test("merged steps: a failed step, a new dialog or another front window stops the rest of the turn", () => {

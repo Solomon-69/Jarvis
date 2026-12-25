@@ -1,12 +1,9 @@
 // QuickTime find_color (merged steps, merge.js): find the first frame of the open movie whose picture is
 // mostly one named colour, locally, then seek there and pause. One call instead of a contact sheet, a
-// narrower contact sheet and a seek (three model turns). The scan decodes on the GPU (VideoToolbox) and
-// reads 8x8 RGB thumbnails as raw pixels: a coarse pass at 10 fps, then a fine pass at 60 fps over the
-// tenth of a second before the first hit, so the time found is within one 60 fps step of the change.
-import { execFile } from "node:child_process";
+// narrower contact sheet and a seek (three model turns). Apple's own decoder reads small frames (native/ Film.swift): a coarse
+// pass at 10 a second, then a fine one at 60 a second just before the first hit.
 
 export const COLORS = ["red", "green", "blue", "yellow", "white", "black"];
-const SIDE = 8, FRAME = SIDE * SIDE * 3;
 
 // Whether a frame's mean colour is the named one.
 export function isColor(name, [r, g, b]) {
@@ -21,34 +18,13 @@ export function isColor(name, [r, g, b]) {
   }
 }
 
-// Mean RGB of each 8x8 frame in a raw rgb24 buffer.
-export function means(buf) {
-  const out = [];
-  for (let o = 0; o + FRAME <= buf.length; o += FRAME) {
-    let r = 0, g = 0, b = 0;
-    for (let i = o; i < o + FRAME; i += 3) { r += buf[i]; g += buf[i + 1]; b += buf[i + 2]; }
-    const n = SIDE * SIDE;
-    out.push([r / n, g / n, b / n]);
-  }
-  return out;
-}
-
-const rawFrames = (ffmpeg, file, start, span, fps) => new Promise((ok, fail) => {
-  const args = ["-hide_banner", "-loglevel", "error", "-hwaccel", "videotoolbox", "-ss", String(start), "-t", String(span), "-i", file,
-    "-vf", `fps=${fps},scale=${SIDE}:${SIDE},format=rgb24`, "-f", "rawvideo", "-"];
-  execFile(ffmpeg, args, { encoding: "buffer", maxBuffer: 64 * 1024 * 1024, timeout: 30000 }, (e, stdout) => (e ? fail(e) : ok(stdout)));
-});
-
-// The time of the first frame of `color` in [start, end), or null. frames(start, span, fps) -> Buffer.
-export async function firstColorTime(color, { start, end, frames }) {
-  const coarse = means(await frames(start, end - start, 10));
-  const i = coarse.findIndex((m) => isColor(color, m));
+// The time of the first frame of `color` in [start, end), or null. colors(times) -> [[r, g, b]] for these seconds.
+export async function firstColorTime(color, { start, end, colors }) {
+  const step = Math.max(0.1, (end - start) / 600), from = Array.from({ length: Math.ceil((end - start) / step) }, (_, i) => +(start + i * step).toFixed(3));
+  const i = (await colors(from)).findIndex((m) => m?.length && isColor(color, m));
   if (i < 0) return null;
-  const hit = start + i / 10;
-  const from = Math.max(start, hit - 0.1);
-  const fine = means(await frames(from, hit - from + 0.02, 60));
-  const j = fine.findIndex((m) => isColor(color, m));
-  return +(j < 0 ? hit : from + j / 60).toFixed(3);
+  if (i === 0) return from[0];
+  const n = Math.ceil(step * 60), fine = Array.from({ length: n + 1 }, (_, k) => +(from[i - 1] + (k * step) / n).toFixed(3));
+  const j = (await colors(fine)).findIndex((m) => m?.length && isColor(color, m));
+  return j < 0 ? from[i] : fine[j];
 }
-
-export const rawFramesOf = (ffmpeg, file) => (start, span, fps) => rawFrames(ffmpeg, file, start, span, fps);

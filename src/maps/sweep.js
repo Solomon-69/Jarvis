@@ -11,11 +11,17 @@ const SKIP = /installer|uninstall|migration|erase assistant|boot camp|setup assi
 const run = (cmd, args, ms = 8000) => new Promise((ok) => execFile(cmd, args, { timeout: ms }, (e, out) => ok(e ? null : String(out))));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const isOpen = async (id) => /pid/i.test((await run("/usr/bin/lsappinfo", ["info", "-only", "pid", id])) ?? "");
+// Looked at only while the person has them open: these switch the camera on as they open, and a browser opened and closed again would
+// lose the windows of the last time.
+const ONLY_OPEN = /photo ?booth|facetime|magnifier|desk ?view|^com\.(?:google\.chrome|apple\.safari|microsoft\.edgemac|brave\.|operasoftware)|^org\.mozilla|^company\.thebrowser/i;
+export const onlyOpen = (a) => ONLY_OPEN.test(a.id) || ONLY_OPEN.test(a.name);
 const onPower = async () => /AC Power/.test((await run("/usr/bin/pmset", ["-g", "batt"])) ?? "AC Power");
 
 /** Apps to learn: no map yet, or one of another version. */
 export function toLearn({ again = false } = {}) {
+  const seen = new Set();
   return installed().map((a) => ({ ...a, ...infoOf(a.path) })).filter((a) => a.id && !a.hidden && !leftOut(a.id, a.name) && !SKIP.test(a.id) && !SKIP.test(a.name))
+    .filter((a) => !seen.has(a.id) && seen.add(a.id))
     .filter((a) => again || !learnedHere(a.id) || appMap(a.id)?.version !== a.version);
 }
 
@@ -26,7 +32,8 @@ export async function sweep(x, { list = toLearn(), quit = (id) => x.quit(id), st
   for (const a of list) {
     if (stop()) break;
     const was = await isOpen(a.id);
-    if (!was && (await run("/usr/bin/open", ["-g", "-j", "-F", a.path], 15000)) === null) { failed.set(a.id, a.version); continue; }
+    if (!was && onlyOpen(a)) continue;
+    if (!was && (await run("/usr/bin/open", ["-g", "-j", a.path], 15000)) === null) { failed.set(a.id, a.version); continue; }
     let map = null;
     for (const end = Date.now() + (was ? 1500 : 9000); !map && Date.now() < end && !stop();) { await wait(was ? 50 : 900); map = await learn(x, a, log).catch(() => null); }
     if (map) n++; else { failed.set(a.id, a.version); log(`map: ${a.name} showed no menus`); }

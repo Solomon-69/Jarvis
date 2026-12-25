@@ -21,7 +21,7 @@ const JOBS = {
   pages: "A new Pages document with this text.",
   numbers: "A new Numbers table from rows, or read the open one.",
   keynote: "Change the chart on the current Keynote slide.",
-  quicktime: "Look at frames of the open film (sample_frames) and jump to a second (seek).",
+  quicktime: "The open film: go to the first frame of a colour and pause (find_color), look at frames (sample_frames), jump to a second (seek).",
   check_dates: "Which events overlap. Always use it before saying whether dates clash.",
   calculate: "Exact sums: amounts by kind, or an expression.",
   mac_settings: "Open a page of System Settings (page), or set the sound volume.",

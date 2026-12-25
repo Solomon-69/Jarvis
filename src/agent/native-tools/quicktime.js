@@ -1,9 +1,7 @@
 // macOS QuickTime Player tool: info, exact timestamp seek, and labeled frame contact-sheet sampling.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { asq, exec, osascript } from "./sh.js";
-import { COLORS, firstColorTime, rawFramesOf } from "./quickfind.js";
+import { COLORS, firstColorTime } from "./quickfind.js";
 
 const QT = "com.apple.QuickTimePlayerX";
 const QUICKTIME_RE = /\bquicktime\b|视频|影片|帧|\b(video|movie|clip|frame|scrub|seek)\b/i;
@@ -16,7 +14,8 @@ export const QUICKTIME_HELP = "Inspect, sample frames from, or seek QuickTime Pl
   "then use seek to jump QuickTime directly to the exact timestamp (paused).";
 
 export const QUICKTIME_PROPERTIES = {
-  action: { type: "string", enum: ["info", "seek", "sample_frames"], description: "Operation to perform in QuickTime Player" },
+  action: { type: "string", enum: ["info", "seek", "sample_frames", "find_color"], description: "Operation to perform in QuickTime Player" },
+  color: { type: "string", enum: COLORS, description: "For find_color: goes to the first frame that is mostly this colour, and pauses there" },
   seconds: { type: "number", description: "For seek: target playback time in seconds (e.g. 12.0)" },
   pause: { type: "boolean", description: "For seek: whether to pause after seeking (default true)" },
   start: { type: "number", description: "For sample_frames: start time in seconds (default 0)" },
@@ -39,12 +38,8 @@ async function qtDocInfo(run) {
   return { name, file, duration: Number(dur), current_time: Number(cur), playing: playing === "true" };
 }
 
-function findFfmpeg() {
-  for (const p of ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"]) {
-    if (p === "ffmpeg" || existsSync(p)) return p;
-  }
-  return "ffmpeg";
-}
+/** The helper's film reader (native/ Film.swift), or null without it. */
+const filmOf = (ctx) => { const x = ctx.x ?? ctx.rt?.engine?.x; return typeof x?.film === "function" ? (...a) => x.film(...a) : null; };
 
 export async function runQuickTime(args = {}, ctx = {}) {
   const { run = exec } = ctx;
@@ -85,29 +80,15 @@ export async function runQuickTime(args = {}, ctx = {}) {
     const span = end - start;
     const step = span / count;
     const timestamps = Array.from({ length: count }, (_, i) => +(start + i * step).toFixed(3));
-    const fps = count / span;
-
-    const dir = mkdtempSync(join(tmpdir(), "osd-qt-"));
-    try {
-      const sheet = join(dir, "sheet.jpg");
-      const ffmpeg = findFfmpeg();
-      // Pick the first frame at or after each start + i*step so cell i matches its reported timestamp within ~1 frame.
-      const vf = `select=isnan(prev_selected_t)+gte(t-prev_selected_t\\,${step.toFixed(6)}),scale=320:-1,tile=${cols}x${rows}`;
-      await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-hwaccel", "videotoolbox", "-ss", String(start), "-t", String(span + 0.05), "-i", info.file, "-vf", vf, "-fps_mode", "vfr", "-frames:v", "1", "-q:v", "4", sheet], { timeout: 20000 });
-      if (!existsSync(sheet)) return { text: "error: failed to extract contact sheet frames" };
-      const image = readFileSync(sheet);
-      const gridLines = [];
-      for (let r = 0; r < rows; r++) {
-        const cells = timestamps.slice(r * cols, (r + 1) * cols).map((t) => `${t.toFixed(2)}s`);
-        if (cells.length) gridLines.push(`Row ${r + 1}: [${cells.join(" | ")}]`);
-      }
-      return {
-        text: `ok: contact sheet of "${info.name}" (${info.duration.toFixed(2)}s total, ${cols}x${rows} grid, left-to-right top-to-bottom):\n${gridLines.join("\n")}\nCall quicktime seek with the exact timestamp (or sample_frames on a narrower [start, end] range to zoom in).`,
-        image,
-      };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const film = filmOf(ctx);
+    if (!film) return { text: "error: the helper is not running" };
+    const got = await film(info.file, timestamps, { side: 320, columns: cols });
+    if (!got.jpeg) return { text: "error: failed to extract contact sheet frames" };
+    const grid = Array.from({ length: rows }, (_, r) => timestamps.slice(r * cols, (r + 1) * cols).map((t) => `${t.toFixed(2)}s`)).filter((c) => c.length).map((c, r) => `Row ${r + 1}: [${c.join(" | ")}]`);
+    return {
+      text: `ok: contact sheet of "${info.name}" (${info.duration.toFixed(2)}s total, ${cols}x${rows} grid, left-to-right top-to-bottom):\n${grid.join("\n")}\nCall quicktime seek with the time of the frame you want.`,
+      image: Buffer.from(got.jpeg, "base64"),
+    };
   }
 
   // find_color (merged steps, merge.js): scan locally for the first frame of a colour, seek there, pause.
@@ -119,7 +100,7 @@ export async function runQuickTime(args = {}, ctx = {}) {
     if (!info.file || !existsSync(info.file)) return { text: "error: QuickTime document has no readable local file path; use sample_frames instead" };
     const start = Math.max(0, Number.isFinite(Number(args.start)) ? Number(args.start) : 0);
     const end = Math.min(info.duration, Number.isFinite(Number(args.end)) ? Number(args.end) : info.duration);
-    const t = await (ctx.firstColorTime ?? firstColorTime)(color, { start, end, frames: rawFramesOf(findFfmpeg(), info.file) });
+    const t = await (ctx.firstColorTime ?? firstColorTime)(color, { start, end, colors: async (times) => (await filmOf(ctx)(info.file, times, { side: 32 })).colors });
     if (t == null) return { text: `ok: no ${color} frame in "${info.name}" between ${start.toFixed(2)}s and ${end.toFixed(2)}s; nothing was changed` };
     const out = await osascript(`tell application id ${asq(QT)}
       set d to document 1

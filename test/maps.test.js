@@ -8,6 +8,7 @@ const { cleanMenus, cleanControls, learn, appMap, leftOut } = await import("../s
 const { appText, siteText, sitesIn, appsIn } = await import("../src/maps/index.js");
 const { remember, routesFor, plainStep } = await import("../src/maps/routes.js");
 const { tokens, wanted, best } = await import("../src/maps/words.js");
+const { onlyOpen } = await import("../src/maps/sweep.js");
 const { moveToSonnet } = await import("../src/agent/settings.js");
 
 test("menus keep commands and leave out what is the person's", () => {
@@ -66,4 +67,9 @@ test("an older install moves to Sonnet 5.6 on high once, and a later pick stays"
   writeFileSync(file, JSON.stringify({ ...now, agent: { ...now.agent, claudeModel: "opus" } }));
   assert.equal(moveToSonnet(rt), false);
   assert.equal(JSON.parse(readFileSync(file, "utf8")).agent.claudeModel, "opus");
+});
+
+test("cameras and browsers are never opened to be learned", () => {
+  for (const a of [{ id: "com.apple.FaceTime", name: "FaceTime" }, { id: "com.apple.PhotoBooth", name: "Photo Booth" }, { id: "com.google.Chrome", name: "Google Chrome" }, { id: "com.apple.Safari", name: "Safari" }]) assert.ok(onlyOpen(a), a.name);
+  assert.equal(onlyOpen({ id: "com.apple.Notes", name: "Notes" }), false);
 });

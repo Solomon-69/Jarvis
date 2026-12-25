@@ -103,6 +103,9 @@ final class Router {
             let win = try requireWindow(app)
             let h = try await FrameCapture.hash(pid: app.pid, window: win)
             return ["hash": h]
+        case "film":
+            guard let path = req["path"] as? String, let times = req["times"] as? [Double] else { throw NativeError.invalidArgs("film needs a path and times") }
+            return try await Film.read(path: path, times: times, side: intVal(req["side"]) ?? 320, sheet: intVal(req["columns"]))
         case "windows": return ["windows": WindowList.onScreen()]
         case "window":
             let app = try await requireApp(req)

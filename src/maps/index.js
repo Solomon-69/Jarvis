@@ -1,9 +1,10 @@
 // What Jarvis knows about where things are: the layouts of the apps on this Mac (apps.js), of popular web pages (sites.json, made by
 // tools/maps/) and the ways that worked before (routes.js). A task gets only the part that fits its words, for the app or page in
 // front and the ones it names: a few lines, so the first step can go straight to the right control. Names and places only.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { knownHighRisk } from "../executor/highrisk.js";
-import { appMap, installed } from "./apps.js";
+import { appMap, installed, mapDir } from "./apps.js";
 import { routesFor } from "./routes.js";
 import { bundleOf } from "./bundles.js";
 import { best, tokens, wanted } from "./words.js";
@@ -69,6 +70,7 @@ export function siteText(host, m, want) {
 
 /** The map lines for a task: {text, names}. app: bundle id in front, host: the page in front. */
 export function mapsFor(words, { app, host } = {}) {
+  if (existsSync(join(mapDir(), "off"))) return { text: "", names: [], ids: [], hosts: [] }; // to time tasks without them (bench/hard)
   const want = wanted(words), hosts = sitesIn(words), named = appsIn(words), used = [], parts = [];
   if (host && !hosts.length && siteMap(host)) hosts.push(host);
   for (const h of hosts) { const t = siteText(h, siteMap(h), want); if (t) { parts.push(t); used.push(h); } }
