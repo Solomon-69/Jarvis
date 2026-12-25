@@ -59,10 +59,24 @@ enum Desk {
         for (key, flag) in held.reversed() { flags.remove(flag); post(key, false, flags) }
     }
 
-    /// The keys with a picture on them: brightness and the music keys, as the keyboard sends them.
+    private typealias GetBright = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
+    private typealias SetBright = @convention(c) (CGDirectDisplayID, Float) -> Int32
+    private static let displays = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
+
+    /// Makes the main screen brighter or darker by a part of the whole, and tells how bright it is now (0 to 1).
+    static func brightness(by step: Double) throws -> [String: Any] {
+        guard let lib = displays, let g = dlsym(lib, "DisplayServicesGetBrightness"), let s = dlsym(lib, "DisplayServicesSetBrightness") else { throw NativeError.failed("this Mac does not tell its brightness") }
+        let get = unsafeBitCast(g, to: GetBright.self), set = unsafeBitCast(s, to: SetBright.self), id = CGMainDisplayID()
+        var was: Float = 0, now: Float = 0
+        guard get(id, &was) == 0 else { throw NativeError.failed("this screen has no brightness to change") }
+        guard set(id, min(1, max(0.05, was + Float(step)))) == 0, get(id, &now) == 0 else { throw NativeError.failed("the brightness did not change") }
+        return ["was": Double(was), "now": Double(now)]
+    }
+
+    /// The music keys, as the keyboard sends them.
     static func mediaKey(_ name: String) throws {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
-        guard let code = ["brightness_up": 2, "brightness_down": 3, "play": 16, "next": 17, "previous": 18][name] else { throw NativeError.invalidArgs("no such key: \(name)") }
+        guard let code = ["play": 16, "next": 17, "previous": 18][name] else { throw NativeError.invalidArgs("no such key: \(name)") }
         for down in [true, false] {
             let state = down ? 0xA : 0xB
             let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0,

@@ -64,3 +64,12 @@ test("brightness and music keys; pause never starts what is silent", async () =>
   await runMac({ do: "music", key: "pause" }, { rt, run: async () => "pid 1(coreaudiod): [0x1] 00:01:00 PreventUserIdleSystemSleep named: \"com.apple.audio.BuiltInSpeakerDevice.context.preventuseridlesleep\"" });
   assert.deepEqual(keys, ["play"]);
 });
+
+test("a capital letter changes nothing: speech begins its sentences with one", () => {
+  forgetSubject();
+  for (const t of ["hide the dock", "show the dock", "show hidden files", "next desktop", "previous desktop", "turn on stage manager", "screenshot the top half", "keep my mac awake for 2 hours", "turn brightness down", "put safari on the left, notes on the right"]) {
+    const up = t.replace(/\b\w/g, (c) => c.toUpperCase());
+    assert.deepEqual(JSON.stringify(calls(up)).toLowerCase(), JSON.stringify(calls(t)).toLowerCase(), t);
+  }
+  assert.deepEqual(calls("Hide the dock"), [["mac", { do: "dock", state: "on" }]]);
+});

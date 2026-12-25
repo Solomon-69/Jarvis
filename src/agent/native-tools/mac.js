@@ -106,17 +106,9 @@ async function views({ view = "all" }) {
 }
 const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 123 : 124, ["ctrl"], rt); return ok(to === "previous" ? "The desktop on the left." : "The next desktop."); };
 
-/** How bright the built-in screen is, 0 to 1; null on a Mac without one. */
-async function brightness(run) {
-  const t = await run("/usr/sbin/ioreg", ["-rc", "AppleARMBacklight"]).catch(() => ""), m = /"brightness"=\{([^}]*)\}/.exec(t)?.[1], n = (k) => Number(new RegExp(`"${k}"=(\\d+)`).exec(m ?? "")?.[1]);
-  return m && n("max") ? n("value") / n("max") : null;
-}
-async function bright({ to = "up" }, { run, rt }) {
-  const was = await brightness(run);
-  for (let i = 0; i < 2; i++) await helper(rt)("mediakey", { key: `brightness_${to === "down" ? "down" : "up"}` });
-  let now = was;
-  for (let i = 0; was !== null && i < 12 && now === was; i++) { await wait(60); now = await brightness(run); }
-  if (now !== null && now === was) return was > 0.98 && to === "up" ? ok("The screen is as bright as it goes already.") : { text: "error: the brightness did not change" };
+async function bright({ to = "up" }, { rt }) {
+  const { was, now } = await helper(rt)("brightness", { step: to === "down" ? -0.125 : 0.125 });
+  if (Math.abs(now - was) < 0.01) return ok(to === "down" ? "The screen is as dark as it goes." : "The screen is as bright as it goes already.");
   return ok(to === "down" ? "The screen is darker." : "The screen is brighter.");
 }
 // The play key starts what is stopped and stops what plays, so first: is there sound now?

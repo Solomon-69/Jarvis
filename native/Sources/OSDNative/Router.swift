@@ -116,6 +116,7 @@ final class Router {
         case "replace":
             let app = try await requireApp(req)
             return try ReplaceText.run(pid: app.pid, find: req["find"] as? String ?? "", with: req["with"] as? String ?? "")
+        case "brightness": return try Desk.brightness(by: req["step"] as? Double ?? 0)
         case "mediakey":
             try Desk.mediaKey(req["key"] as? String ?? "")
             return [:]
