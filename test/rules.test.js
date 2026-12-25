@@ -117,6 +117,18 @@ test("a yes lets one press through, a no none, and nobody to ask is a no", async
   assert.equal(withSkipped("Done.", rulesOf([])), "Done.");
 });
 
+test("the card says what it is about, and other things picked meanwhile are not deleted", async () => {
+  let picked = { selected: ["a.txt", "b.txt"], count: 5 };
+  const sent = [], asked = [];
+  const x = guardInputs({ probe: async () => ({}), subject: async () => picked, menu: async (_a, p) => { sent.push(p); return "ok"; } }, { resolve: null, notice: false });
+  const run = { askPerson: async (q) => { asked.push(q.dialog); return "yes"; } };
+  await withRules(rulesOf([], run), () => x.menu("Finder", ["File", "Move to Trash"]));
+  assert.deepEqual([asked, sent.length], [["a.txt, b.txt and 3 more"], 1]);
+  run.askPerson = async () => { picked = { selected: ["c.txt"], count: 1 }; return "yes"; };
+  await assert.rejects(withRules(rulesOf([], run), () => x.menu("Finder", ["File", "Move to Trash"])), /changed before the press/);
+  assert.equal(sent.length, 1);
+});
+
 test("a window that changed after the yes is not pressed", async () => {
   let place = SEND_PLACE;
   const { x, sent } = mail(() => place);

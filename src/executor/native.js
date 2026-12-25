@@ -217,6 +217,8 @@ export class NativeExecutor {
     }
     return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
   }
+  /** What the next command is about: {selected, count} or {text, to} (native ActionProbe.subject), for the card that asks the person. */
+  async subject(app) { try { return await this.op("subject", { app }, 2000); } catch { return {}; } }
   // The macOS questions open now (native SystemPopups): [{app, text, buttons}] or {app, password: true}.
   /** May Jarvis send Apple Events to this app (agent/native-tools/may-script.js)? */
   async mayControl(target, { ask = false } = {}) { return (await this.op("maycontrol", { target, ask }, ask ? 120000 : 3000)).state; }

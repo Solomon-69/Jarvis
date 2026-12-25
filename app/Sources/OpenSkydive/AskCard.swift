@@ -11,7 +11,8 @@ struct AskQuestion: Equatable {
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String else { return nil }
         func s(_ k: String) -> String { (o[k] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
-        (self.id, rule, app, window, detail, button) = (id, s("rule"), s("app"), s("window"), s("detail"), s("button"))
+        let named = NSWorkspace.shared.urlForApplication(withBundleIdentifier: s("app")).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
+        (self.id, rule, app, window, detail, button) = (id, s("rule"), named ?? s("app"), s("window"), s("detail"), s("button"))
     }
 
     var title: String {
@@ -42,8 +43,15 @@ final class AskCard {
     private var panel: NSPanel?
     private(set) var question: AskQuestion?
 
+    /// A moment later: a service that has just been joined tells its last events again, a settled question among them.
     func show(_ q: AskQuestion) {
         question = q
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            if self?.question == q { self?.open(q) }
+        }
+    }
+
+    private func open(_ q: AskQuestion) {
         let view = AskView(q: q) { [weak self] ok in self?.answered(q.id, ok) }
         let host = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
         host.layoutSubtreeIfNeeded()
@@ -90,7 +98,7 @@ private struct AskView: View {
             Text(q.title).font(.system(size: 15, weight: .semibold))
             VStack(alignment: .leading, spacing: 3) {
                 if !q.place.isEmpty { Text(verbatim: q.place).font(.system(size: 12.5, weight: .medium)).lineLimit(2) }
-                if !q.detail.isEmpty { Text(verbatim: q.detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.66)).lineLimit(4) }
+                if !q.detail.isEmpty { Text(verbatim: q.detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.66)).lineLimit(6) }
             }
             HStack(spacing: 8) {
                 HandButton(title: String(ui: "No"), strong: false) { answer(false) }

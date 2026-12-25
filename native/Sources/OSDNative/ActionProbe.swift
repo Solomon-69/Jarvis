@@ -112,3 +112,55 @@ extension Router {
         return out
     }
 }
+
+extension ActionProbe {
+    /// `subject`: what the next command is about, for the card that asks the person: the names of the selected items, or who a message
+    /// goes to and its first words. Reads only; a password field is never read.
+    static func subject(pid: pid_t) -> [String: Any] {
+        guard let start = focused(pid: pid) ?? ui(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute) else { return [:] }
+        var out: [String: Any] = [:], cur: AXUIElement? = start
+        for _ in 0..<8 {
+            guard let el = cur else { break }
+            let picked = [kAXSelectedRowsAttribute, kAXSelectedChildrenAttribute, kAXSelectedCellsAttribute].lazy.compactMap { AXHelpers.attr(el, $0) as? [AXUIElement] }.first { !$0.isEmpty }
+            if let picked {
+                out["selected"] = picked.prefix(6).map(name).filter { !$0.isEmpty }
+                out["count"] = picked.count
+                return out
+            }
+            cur = ui(el, kAXParentAttribute)
+        }
+        if AXHelpers.str(start, kAXRoleAttribute) == "AXTextArea" { out["text"] = String(AXHelpers.str(start, kAXValueAttribute).prefix(200)) }
+        if let window = ui(start, kAXWindowAttribute) { out["to"] = fields(window) }
+        return out
+    }
+
+    /// The first words in an item of a list: a file's name, a mail's sender.
+    private static func name(_ el: AXUIElement) -> String {
+        var queue = [el], n = 0
+        while !queue.isEmpty, n < 40 {
+            let e = queue.removeFirst(); n += 1
+            for key in [kAXValueAttribute, kAXTitleAttribute, kAXFilenameAttribute, kAXDescriptionAttribute] {
+                let s = AXHelpers.str(e, key).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !s.isEmpty { return String(s.prefix(80)) }
+            }
+            queue += AXHelpers.children(e)
+        }
+        return ""
+    }
+
+    /// "To: Anna", "Subject: Lunch" of a window in which a message is written.
+    private static func fields(_ window: AXUIElement) -> [String] {
+        var out: [String] = [], queue = [window], n = 0
+        while !queue.isEmpty, n < 160, out.count < 3 {
+            let e = queue.removeFirst(); n += 1
+            let role = AXHelpers.str(e, kAXRoleAttribute)
+            if role == "AXTextField" || role == "AXComboBox", AXHelpers.str(e, kAXSubroleAttribute) != "AXSecureTextField" {
+                let label = own(e).first { $0.range(of: "^(to|cc|subject|à|objet|para|asunto)\\b", options: [.regularExpression, .caseInsensitive]) != nil } ?? ""
+                let value = AXHelpers.str(e, kAXValueAttribute)
+                if !label.isEmpty, !value.isEmpty { out.append("\(label) \(value.prefix(80))") }
+            }
+            queue += AXHelpers.children(e)
+        }
+        return out
+    }
+}

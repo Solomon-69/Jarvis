@@ -20,5 +20,6 @@ cd "${0:A:h}"
 HARD_OUT="${0:A:h}/results" /Applications/Jarvis.app/Contents/Resources/runtime/node bench/hard/run.js 18950 "$@"
 R
 chmod +x "$test/run.sh"
+cp tools/sign-app.sh "$out/sign-app.sh"
 (cd "$out" && shasum -a 256 Jarvis.zip > Jarvis.zip.sha256)
 du -sh "$out/Jarvis.zip" "$test" | cat

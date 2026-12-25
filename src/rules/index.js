@@ -19,16 +19,17 @@ function refuse(hit, answer = "") {
 }
 const BROWSER_WAIT_MS = 700; // Chrome and Firefox ignore a press in the first half second of their boxes
 /** Lets the input through, asks the person, or throws. `again` reads the place anew after a yes: it must still be the same. */
-async function settle(hit, { app, probe: p = {}, again = null } = {}) {
+async function settle(hit, { app, probe: p = {}, again = null, subject = async () => "" } = {}) {
   if (!hit) return;
   const s = store.getStore();
   if (hit.how !== "ask" || !s?.run?.askPerson) refuse(hit);
-  const how = await s.run.askPerson({ ...hit, app: p.app_name ?? app, window: p.window, dialog: p.dialog });
+  const about = await subject();
+  const how = await s.run.askPerson({ ...hit, app: p.app_name ?? app, window: p.window, dialog: [p.dialog, about].filter(Boolean).join("\n") });
   logPopup({ app: p.bundle_id ?? app, name: p.app_name, title: p.window, text: p.dialog }, { how: "ask", why: hit.rule, button: hit.button, result: `the person: ${how}` });
   if (how === "stopped") throw new Error("stopped while the person was asked");
   if (how !== "yes") refuse(hit, how);
   if (hit.rule === "allow") await new Promise((ok) => setTimeout(ok, BROWSER_WAIT_MS));
-  if (again) { const now = await again(); if (now?.what !== hit.what || now?.rule !== hit.rule) throw new RuleError(hit, { answer: "changed" }); }
+  if (again) { const now = await again(); if (now?.what !== hit.what || now?.rule !== hit.rule || (await subject()) !== about) throw new RuleError(hit, { answer: "changed" }); }
 }
 const said = () => store.getStore()?.said ?? [];
 
@@ -36,6 +37,14 @@ const said = () => store.getStore()?.said ?? [];
 async function probe(x, app, target) {
   if (typeof x.probe !== "function") return {};
   try { return (await x.probe(app, target)) ?? {}; } catch { return {}; }
+}
+
+/** In words, what would be sent or deleted: "old berths.txt, crew.txt and 3 more", or who a message goes to and its first words. */
+async function subjectOf(x, app) {
+  if (typeof x.subject !== "function") return "";
+  const { selected = [], count = 0, text = "", to = [] } = (await x.subject(app)) ?? {};
+  if (selected.length) return `${selected.join(", ")}${count > selected.length ? ` and ${count - selected.length} more` : ""}`;
+  return [...to, text.trim()].filter(Boolean).join("\n");
 }
 
 /** Checks one input method of an executor before it runs; throws RuleError. */
@@ -55,7 +64,7 @@ export async function checkInput(x, app, method, args) {
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };
-  await settle(await judge(), { app, probe: p, again: judge });
+  await settle(await judge(), { app, probe: p, again: judge, subject: () => subjectOf(x, app) });
 }
 
 /** For a tool that does such a thing without a press (it writes over a file, say): asks the person, and throws unless they say yes. */

@@ -39,6 +39,6 @@ export function askPerson({ emit, onStop }, { rule, what, app = "", window = "",
     late.unref?.();
     open.set(id, settle);
     onStop?.(() => settle("stopped"));
-    emit({ type: "ask", id, title, yes, no: "No", rule, app: String(app).slice(0, 80), window: String(window).slice(0, 160), button: String(button).slice(0, 80), detail: String(dialog || what).slice(0, 300) });
+    emit({ type: "ask", id, title, yes, no: "No", rule, app: String(app).slice(0, 80), window: String(window).slice(0, 160), button: String(button).slice(0, 80), detail: String(dialog || "").slice(0, 400) || (window || button ? "" : String(what)) });
   });
 }

@@ -132,6 +132,7 @@ final class Router {
             }
             throw NativeError.invalidArgs("element requires index or want")
         case "probe": return try await probeOp(req)
+        case "subject": return ActionProbe.subject(pid: try await AppResolver.resolve(req["app"] as? String ?? "").pid)
         case "draw":
             let app = try await AppResolver.resolve(req["app"] as? String ?? "")
             let lines = (req["lines"] as? [[Any]] ?? []).map { $0.compactMap(pointVal) }
