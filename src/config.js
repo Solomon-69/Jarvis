@@ -11,9 +11,8 @@ import { savedKey } from "./provider-keys.js";
 import { pointConfig } from "./point/config.js";
 
 // The built-in local preset: Qwen4 served by oMLX with reasoning off (fast grounding). It is the vision model behind
-// the MCP tools until the user sets another, but no longer the command bar's planner: that default is the hosted
-// Mars-2.0 Flare, which needs sign-in (founder 2026-12-21, src/agent/planner-pick.js); this preset plans only when
-// the user picks it or its server answers.
+// the MCP tools until the user sets another. It plans the command bar's tasks only when the user picks it or its
+// server answers (src/agent/planner-pick.js).
 export const DEFAULT_PROVIDER = {
   name: "local-qwen4",
   baseUrl: "http://127.0.0.1:8130/v1",
@@ -124,11 +123,6 @@ export function loadConfig(env = process.env) {
     logDir: env.OPENSKYDIVE_LOG_DIR || platform.stateDir(),
     // Local run traces (docs/run-traces.md): the folder, or null when "traces": false.
     traces: env.OPENSKYDIVE_TRACES_DIR || (fromFile.traces === false ? null : join(env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "traces")),
-    // Optional MarsDataAI account (docs/account.md): its server and where the device token is kept.
-    account: {
-      api: String(env.OPENSKYDIVE_ACCOUNT_API || fromFile.account?.api || "https://marsdata.ai").replace(/\/+$/, ""),
-      file: env.OPENSKYDIVE_ACCOUNT_FILE || join(platform.stateDir(), "account.json"),
-    },
   };
 }
 

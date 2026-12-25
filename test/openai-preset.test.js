@@ -1,4 +1,4 @@
-// OpenAI preset contract (PR #232): macOS and Windows "Connect OpenAI" presets must NOT pre-fill
+// OpenAI preset contract (PR #232): the "Connect OpenAI" preset must NOT pre-fill
 // a default Base URL (users supply their own API URL), must not fall back to api.openai.com when
 // empty, and must save and test user-supplied Base URLs verbatim.
 import { test } from "node:test";
@@ -10,13 +10,10 @@ import { join } from "node:path";
 import { providerOp } from "../src/provider-ops.js";
 import { resetOpenAICompatCache } from "../src/relay/openai-compat.js";
 
-test("macOS and Windows Connect OpenAI presets leave Base URL empty and never hardcode api.openai.com", () => {
+test("the Connect OpenAI preset leaves Base URL empty and never hardcodes api.openai.com", () => {
   const swift = readFileSync("app/Sources/OpenSkydive/RelaySheet.swift", "utf8");
-  const cs = readFileSync("app-win/src/OpenSkydive.Win/Settings/RelayPane.cs", "utf8");
   assert.ok(!swift.includes("api.openai.com"), "RelaySheet.swift must not hardcode api.openai.com");
-  assert.ok(!cs.includes("api.openai.com"), "RelayPane.cs must not hardcode api.openai.com");
   assert.match(swift, /e\.baseUrl\s*=\s*""/, "RelayEdit.openai must leave baseUrl empty");
-  assert.match(cs, /BaseUrl\s*=\s*""/, "OpenAIPreset must leave BaseUrl empty");
 });
 
 test("providers.set refuses empty base_url (no broken config, no fallback) and saves user-supplied relay URL verbatim", async () => {

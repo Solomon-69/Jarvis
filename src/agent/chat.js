@@ -6,12 +6,9 @@
 // as a JSON object, when the next call index starts, or when the stream ends.
 
 import { resolveApiKey } from "../config.js";
-import { FREE_USED_TEXT } from "../account/free.js";
 import { postChat } from "../relay/transport.js";
 import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
 import { quotaGone } from "./failure.js";
-import { newCallId } from "./receipts.js";
-import { isCloud } from "../account/index.js";
 
 // A provider that failed is skipped for this long while it has fallbacks, so each turn does not wait on it again.
 const COOL_MS = 60000;
@@ -30,7 +27,6 @@ export class ChatBrain {
     this.cfg = cfg;
     this.fallbacks = fallbacksOf(cfg);
     this.cool = new Map(); // provider name -> time it may be tried again
-    this.calls = []; // receipt ids of the hosted calls this brain made (receipts.js)
     this.troubles = 0; // model calls that failed, were retried or moved on
     // Ask for the usage chunk at the end of each stream (stream_options.include_usage); a server
     // that refuses the field gets the request again without it, and is not asked again.
@@ -140,14 +136,8 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
   const target = self ? { ...c, baseUrl: this.baseUrl } : c;
   for (let attempt = 0; ; attempt++) {
     let res;
-    // A hosted call carries a receipt id: the server tells what it cost, failed ones included (receipts.js).
-    const id = isCloud(c.name) ? newCallId() : null;
-    if (id) this.calls.push(id);
     try {
-      // The id rides in the query: the account server's gateway forwards the query, not unlisted headers. A fallback
-      // brain's calls say so (osd_fallback=1): the server does not bill them, up to a daily cap (fallback.js). Each call
-      // names its task (osd_task) so an unfinished task can be refunded (refund.js).
-      res = await postChat(target, body, { key, signal, task: this.task ?? null, ...(id && { query: `osd_call=${id}${this.task ? `&osd_task=${this.task}` : ""}${this.fallbackCalls ? "&osd_fallback=1" : ""}`, headers: { "x-openskydive-call": id } }) });
+      res = await postChat(target, body, { key, signal, task: this.task ?? null, });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;
@@ -170,8 +160,6 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
       attempt--;
       continue;
     }
-    // Signed out, the install's free credits are spent (account/free.js): the run asks for sign-in, no retry.
-    if (res.status === 402 && /sign_in_required/.test(text)) throw Object.assign(new Error(FREE_USED_TEXT), { status: 402, code: "free_used" });
     this.troubles++;
     // failFast: a used-up quota is told to the user at once (fallback.js), so it is not retried.
     if (!RETRY.has(res.status) || attempt >= maxRetries || (this.failFast && quotaGone(res.status, text))) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });

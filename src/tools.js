@@ -183,7 +183,6 @@ export class Runtime {
       const check = await checkAppGrant(grant, args?.app, this.grantDeps);
       if (!check.allowed) {
         this.log(`${client} ${name} ${args?.app} denied=${check.code} token=${grant.id}`);
-        this.usage?.action({ tool: name, app: args?.app, steps: args?.steps, ok: false, error: check.message, at: t0, ms: Date.now() - t0, client });
         return appNotAllowedResult(check);
       }
     }
@@ -194,8 +193,8 @@ export class Runtime {
     const lane = laneOf(name, args);
     const label = `${client} ${name}${lane.app ? ` ${lane.app}` : ""}${lane.exclusive ? " (foreground)" : ""}`;
     const who = owner ?? `client:${client}`;
-    // The usage log (docs/usage-log.md) gets kinds and codes only; record.js drops every text.
-    const used = (o) => this.usage?.action({ tool: name, app: args?.app, steps: args?.steps, ...o, at: t0, ms: Date.now() - t0, client });
+    // Steps of an MCP client go to the local traces (docs/run-traces.md).
+    const used = (o) => client !== "agent" && this.traces?.action({ tool: name, app: args?.app, steps: args?.steps, ...o, at: t0, ms: Date.now() - t0, client });
     try {
       const mode = this.cfg.mcpOutputMode ?? "compatible";
       const result = await this.run(async () => {

@@ -51,8 +51,8 @@ test("normalizeBaseUrl adds /v1 and drops endpoints and slashes", () => {
   assert.throws(() => normalizeBaseUrl("ftp://relay.example.com"), /http/);
 });
 
-test("checkName refuses hosted names and names whose key variable collides", () => {
-  assert.throws(() => checkName("openskydive-cloud"), /reserved/);
+test("checkName refuses the no-brain name and names whose key variable collides", () => {
+  assert.throws(() => checkName("no-brain"), /reserved/);
   assert.throws(() => checkName("my relay"), /letters/);
   assert.throws(() => checkName("my_relay", [{ name: "my-relay" }]), /too close/);
   assert.equal(checkName("my-relay", [{ name: "my-relay" }]), "my-relay");
@@ -83,9 +83,8 @@ test("useProvider switches vision, planner or both; removeProvider hands over an
     let l = listProviders(s.file, { env: s.env });
     assert.deepEqual([l.vision, l.planner], ["local-qwen4", "relay"]);
     useProvider(s.file, { name: "relay" });
-    l = listProviders(s.file, { env: s.env, hosted: "openskydive-cloud" });
-    assert.deepEqual([l.vision, l.planner], ["relay", "openskydive-cloud"]);
-    assert.match(l.planner_note, /hosted/);
+    l = listProviders(s.file, { env: s.env });
+    assert.deepEqual([l.vision, l.planner], ["relay", "relay"]);
     assert.throws(() => useProvider(s.file, { name: "nope" }), /unknown provider/);
     removeProvider(s.file, { name: "relay" }, { env: s.env });
     l = listProviders(s.file, { env: s.env });
@@ -145,42 +144,6 @@ test("providers.set over MCP tests first, switches on success, and applies witho
     assert.equal(denied.structuredContent.error, "token_scope_denied");
     const listed = await providerOp(rt, "list");
     assert.equal(listed.providers.find((p) => p.name === "relay").key, "saved");
-  } finally {
-    if (prev === undefined) delete process.env.OPENSKYDIVE_KEYS_FILE; else process.env.OPENSKYDIVE_KEYS_FILE = prev;
-    r.close();
-    s.done();
-  }
-});
-
-test("providers.set(use) and providers.use turn off use_hosted when switching planner, not for vision-only", async () => {
-  const s = sandbox();
-  const r = await relay();
-  const prev = process.env.OPENSKYDIVE_KEYS_FILE;
-  process.env.OPENSKYDIVE_KEYS_FILE = s.env.OPENSKYDIVE_KEYS_FILE;
-  let useHosted = true;
-  const account = {
-    hostedProvider: () => (useHosted ? "openskydive-cloud" : null),
-    setUseHosted: (on) => { useHosted = !!on; return { use_hosted: useHosted }; },
-  };
-  const rt = { cfg: { file: s.file, providers: [{ name: "local-qwen4" }], provider: { name: "local-qwen4" } }, account, log: () => {} };
-  try {
-    const setRes = await providerOp(rt, "set", { name: "relay", base_url: r.url, api_key: KEY, model: "gpt-4o", use: true });
-    assert.equal(setRes.ok, true);
-    assert.equal(useHosted, false);
-    assert.equal(setRes.planner, "relay");
-    assert.equal(setRes.planner_note, undefined);
-    // Turning hosted back on, then switching vision only must keep use_hosted on.
-    useHosted = true;
-    const visRes = await providerOp(rt, "use", { name: "relay", for: "vision" });
-    assert.equal(visRes.ok, true);
-    assert.equal(useHosted, true);
-    assert.equal(visRes.planner, "openskydive-cloud");
-    // Switching both (the Relay card's Use button) turns use_hosted off again.
-    const bothRes = await providerOp(rt, "use", { name: "relay", for: "both" });
-    assert.equal(bothRes.ok, true);
-    assert.equal(useHosted, false);
-    assert.equal(bothRes.planner, "relay");
-    assert.equal(bothRes.planner_note, undefined);
   } finally {
     if (prev === undefined) delete process.env.OPENSKYDIVE_KEYS_FILE; else process.env.OPENSKYDIVE_KEYS_FILE = prev;
     r.close();

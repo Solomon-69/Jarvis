@@ -38,8 +38,8 @@ function runs({ planner, delegates = false, health }) {
   };
 }
 
-test("assertCanRun refuses a hosted run without the approvals, with code permission and status 409", async () => {
-  await assert.rejects(assertCanRun(runs({ planner: "openskydive-cloud", health: { accessibility: false, screenRecording: true } }), undefined, mac), (e) => {
+test("assertCanRun refuses a built-in run without the approvals, with code permission and status 409", async () => {
+  await assert.rejects(assertCanRun(runs({ planner: "my-key", health: { accessibility: false, screenRecording: true } }), undefined, mac), (e) => {
     assert.ok(e instanceof PermissionError);
     assert.equal(e.status, 409);
     assert.deepEqual(e.extra, { code: "permission", missing: ["accessibility"] });
@@ -48,9 +48,9 @@ test("assertCanRun refuses a hosted run without the approvals, with code permiss
   });
 });
 
-test("assertCanRun lets local planners and runs an MCP agent decides through", async () => {
+test("assertCanRun lets runs an MCP agent decides through, and any run with both approvals", async () => {
   const bad = { accessibility: false, screenRecording: false };
-  await assertCanRun(runs({ planner: "local-qwen4", health: bad }), undefined, mac);
-  await assertCanRun(runs({ planner: "openskydive-cloud", delegates: true, health: bad }), undefined, mac);
-  await assertCanRun(runs({ planner: "openskydive-cloud", health: { accessibility: true, screenRecording: true } }), undefined, mac);
+  await assert.rejects(assertCanRun(runs({ planner: "local-qwen4", health: bad }), undefined, mac), PermissionError);
+  await assertCanRun(runs({ planner: "my-key", delegates: true, health: bad }), undefined, mac);
+  await assertCanRun(runs({ planner: "my-key", health: { accessibility: true, screenRecording: true } }), undefined, mac);
 });

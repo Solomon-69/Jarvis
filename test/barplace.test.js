@@ -61,11 +61,10 @@ test("every MCP decider is offered place_bar and told when to call it", () => {
   for (const os of ["darwin", "win32"]) assert.match(instructions(os), /call place_bar/);
 });
 
-test("both apps know every place, the nudges and the lock of the link", () => {
+test("the app knows every place, the nudges and the lock of the link", () => {
   const list = PLACES.map((p) => `"${p}"`).join(", ");
   assert.ok(read("app/Sources/OpenSkydive/BarSpot.swift").includes(`[${list}]`));
-  assert.ok(read("app-win/src/OpenSkydive.Win/CommandBar/BarSpot.cs").includes(`[${list}]`));
-  for (const f of ["app/Sources/OpenSkydive/SettingsLink.swift", "app-win/src/OpenSkydive.Win/Shell/SettingsLink.cs"]) {
+  for (const f of ["app/Sources/OpenSkydive/SettingsLink.swift"]) {
     for (const key of ["barPlace", "barNudge", "barLocked"]) assert.ok(read(f).includes(`"${key}"`), `${f} ${key}`);
   }
 });

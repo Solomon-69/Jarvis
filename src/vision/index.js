@@ -17,8 +17,7 @@ const REFUSED = (e) => { const s = Number(/: HTTP (\d{3})/.exec(String(e?.messag
 
 export class Vision {
   // fallback (optional): () => a provider config to use when this one's server is unreachable, or
-  // null. The service passes the signed-in account's hosted model (http.js), so a computer with no
-  // local vision model still grounds clicks (docs/account.md, "No model setup").
+  // null.
   constructor(providerCfg, { fallback = null } = {}) {
     this.provider = new Provider(providerCfg);
     this.fallback = fallback;

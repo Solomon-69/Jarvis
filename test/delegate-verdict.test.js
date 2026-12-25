@@ -44,7 +44,7 @@ test("done: false, a NOT DONE prefix or an honest failure sentence end the run u
   assert.equal(o.verdict("已删除 1 张重复照片，剩 4 张。", true, ["删除重复照片"]).ok, true);
 });
 
-test("a delegated run that was refused shows not done, with billing that says nothing was charged", async () => {
+test("a delegated run that was refused shows not done", async () => {
   const provider = { name: "local", baseUrl: "http://127.0.0.1:1/v1", model: "m" };
   const rt = {
     cfg: { provider, providers: [provider], agent: {}, logDir: mkdtempSync(join(tmpdir(), "osd-")) }, engine: { x: {} }, log() {},
@@ -60,6 +60,5 @@ test("a delegated run that was refused shows not done, with billing that says no
   const final = ev.find((e) => e.type === "final");
   assert.equal(final.ok, false);
   assert.match(final.text, /^未完成：/);
-  assert.deepEqual(final.billing, { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 });
   assert.equal(ev.filter((e) => e.type === "status").at(-1).state, "error");
 });

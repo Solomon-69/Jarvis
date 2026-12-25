@@ -10,7 +10,6 @@ import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from "node
 import { cleanVoice } from "./voiceconf.js";
 import { dirname, join } from "node:path";
 import { loadConfig } from "../config.js";
-import { isCloud } from "../account/index.js";
 import { SYSTEM_PROMPT } from "./tools.js";
 import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS } from "./reasoning.js";
 
@@ -42,16 +41,14 @@ export function agentSettings(rt) {
 }
 
 // Providers saved in Settings without a restart (Windows "Save", a hand edit) reach the planner: the file's
-// list and default provider replace the ones read at start, and the plan's hosted models (in memory only,
-// account/index.js) stay. A file that is unreadable or lists no providers (loadConfig would fall back to the
+// list and default provider replace the ones read at start; a file that is unreadable or lists no providers (loadConfig would fall back to the
 // built-in default) changes nothing. MCP grounding keeps its provider until a restart.
 function refreshProviders(rt, fresh) {
   if (fresh.configError || fresh.configWarning || !Array.isArray(rt.cfg.providers) || !rt.cfg.provider) return;
   let listed = false;
   try { listed = JSON.parse(readFileSync(rt.cfg.file, "utf8").replace(/^\uFEFF/, "")).providers?.length > 0; } catch { /* unreadable */ }
   if (!listed) return;
-  const cloud = rt.cfg.providers.filter((p) => isCloud(p.name));
-  rt.cfg.providers = [...fresh.providers.filter((p) => !isCloud(p.name)), ...cloud];
+  rt.cfg.providers = fresh.providers;
   rt.cfg.provider = fresh.provider;
 }
 

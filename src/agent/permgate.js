@@ -6,7 +6,6 @@
 // approvals, and a backend without a helper (chatgpt) or a helper that does not answer in time passes.
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
-import { isCloud } from "../account/index.js";
 import { isDirectShortcutOnly } from "./shortcuts.js";
 
 const HEALTH_MS = 3000;
@@ -45,9 +44,7 @@ export async function assertCanRun(runs, provider, os = platform, instruction = 
   const rt = runs.rt;
   const settings = agentSettings(rt);
   if (runs.channel?.delegates?.(settings, provider)) return null;
-  let name;
-  try { name = runs.provider(provider, settings).name; } catch { return null; }
-  if (!isCloud(name)) return null;
+  try { runs.provider(provider, settings); } catch { return null; }
   const missing = await permissionGap(rt.executor?.client, os);
   if (!missing) return null;
   if (isDirectShortcutOnly(instruction)) return { shortcutOnly: true, missing };

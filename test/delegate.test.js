@@ -119,13 +119,8 @@ test("decider: auto without an agent and local use the built-in planner; mcp wit
   const run = strict.start("anything");
   assert.ok(run instanceof DelegateRun);
   await held(run.closed);
-  assert.equal(run.result.code, "no_model"); // signed out: the apps tell the user to sign in or add a model
-  assert.match(run.result.text, /Sign in to use the default model/);
-  const signed = new RunManager({ ...fakeRuntime({ decider: "mcp" }), account: { token: "t", hostedProvider: () => null } });
-  const run2 = signed.start("anything");
-  await held(run2.closed);
-  assert.equal(run2.result.code, "no_agent");
-  assert.match(run2.result.text, /No agent is connected/);
+  assert.equal(run.result.code, "no_agent");
+  assert.match(run.result.text, /No agent is connected/);
 });
 
 test("openskydive claude loads only the channel bridge and pre-allows its tools", () => {
@@ -194,7 +189,7 @@ test("openskydive claude is lean by default: no settings, skills, built-in tools
   assert.equal(at("--tools"), "");
   assert.ok(a.includes("--disable-slash-commands"));
   assert.match(at("--system-prompt"), /OpenSkydive command-bar decider/);
-  assert.equal(JSON.parse(at("--settings")).skipDangerousModePermissionPrompt, true);
+  assert.equal(JSON.parse(at("--settings")).skipDangerousModePermissionPrompt, undefined, "Claude Code's own warnings stay");
   assert.equal(a.filter((x) => x === "--system-prompt").length, 1);
   const own = claudeArgs("/x/mcp.json", ["--system-prompt", "mine"]);
   assert.deepEqual(own.filter((x) => x === "--system-prompt").length, 1);

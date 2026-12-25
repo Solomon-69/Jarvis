@@ -53,10 +53,9 @@ export function configuredFull(env = process.env) {
   try { return loadConfig(env).agent?.claudeFull === true; } catch { return false; }
 }
 
-// With no user settings, a launcher's --dangerously-skip-permissions would stop at the bypass
-// warning (default "No, exit"), so the lean flags carry that one setting. Claude Code keeps only the
-// last --settings flag: a later one (limit-resume --no-advisor adds one) brings the warning back.
-export const SLIM_SETTINGS = JSON.stringify({ skipDangerousModePermissionPrompt: true, advisorModel: "off" });
+// The lean session needs no second model. Claude Code's own warnings and questions are left alone: the person
+// answers them.
+export const SLIM_SETTINGS = JSON.stringify({ advisorModel: "off" });
 
 // Flags that keep the session lean; a --system-prompt in extra replaces ours.
 export function slimArgs(extra = []) {

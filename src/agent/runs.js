@@ -16,23 +16,21 @@ import { Channel } from "./channel.js";
 import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
-import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
 import { HeldTake, classifyIntent } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
-import { CloudFallback } from "./fallback.js";
+import { PlannerFailure } from "./planner-failure.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
-import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
+import { plannerName, isPreset, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
-import { refreshCatalog } from "./voiceconf.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -59,9 +57,8 @@ export class RunManager {
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
-    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen), refresh: () => refreshCatalog(rt?.cfg?.account?.api, undefined, { force: true }) });
-    refreshCatalog(rt?.cfg?.account?.api).catch(() => {}); // the voices the account offers (voiceconf.js)
-    this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: Gemini TTS through the account (tts.js)
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen) });
+    this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: this Mac's own voices (tts.js)
   }
 
   publish(e) {
@@ -91,13 +88,13 @@ export class RunManager {
     const cfg = this.rt.cfg;
     const wanted = name ?? this.plannerName(settings);
     const p = cfg.providers.find((x) => x.name === wanted);
-    if (!p && needsSignIn(this.rt, wanted)) throw Object.assign(new Error(`Sign in to use the default model, ${HOSTED_DEFAULT_MODEL}.`), { code: "no_model" });
+    if (!p && wanted === NO_BRAIN) throw Object.assign(new Error(NO_BRAIN_TEXT), { code: "no_model" });
     if (!p) throw new Error(`unknown provider "${wanted}"`);
     return p;
   }
 
   // The planner provider when the run names none (planner-pick.js): live video, a model pinned in the command bar,
-  // a hosted model while a plan is active, a model the user set up, else the hosted default (free credits signed out).
+  // a model the user set up, else none (NO_BRAIN).
   plannerName(settings = {}) { return plannerName(this.rt, settings, this.reach); }
   // false when the planner is a local model whose server does not answer (none installed): "auto"
   // then hands the words to the MCP agent, and the observer and intent check go without a model.
@@ -127,12 +124,22 @@ export class RunManager {
     } catch { return null; }
   }
 
+  // May the side jobs that read the user's words (the intent check, the memory observer) use provider `p`? A model on
+  // this computer always may. A model elsewhere only when the user picked that very one and it is what decides the
+  // tasks: with an MCP agent such as Claude deciding, their words go to that agent and to nobody else.
+  mayHear(p, settings = {}) {
+    if (!p || isPreset(p) || isLocal(p)) return !!p;
+    if (settings.decider === "mcp" || this.channel.delegates(settings)) return false;
+    const picked = settings.memoryProvider ?? settings.provider ?? this.rt.cfg.agent?.provider ?? this.rt.cfg.provider?.name;
+    return p.name === picked;
+  }
+
   // Observer and reflector: agent.memoryProvider, else the planner's provider (not a realtime one).
   memoryBrain(settings, planner) {
     if (this.brains.memory) return this.brains.memory();
     if (!this.plannerUsable(settings)) return null;
     const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-    if (!p || p.realtime) return null;
+    if (!p || p.realtime || !this.mayHear(p, settings)) return null;
     return new ChatBrain({ ...plannerConfig(p, { reasoning: "off" }), agentMaxTokens: 2048 });
   }
 
@@ -151,7 +158,7 @@ export class RunManager {
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
-    const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
+    const fallback = this.brains.planner ? null : new PlannerFailure(p);
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
@@ -164,14 +171,14 @@ export class RunManager {
     if (onScreen) context = { ...context, screenDraw: true };
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
-    brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
+    brain.failFast = true; // a used-up quota is told at once, never retried (planner-failure.js)
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
-      maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
+      maxTurns: maxTurns ?? settings.maxTurns,
       shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
+      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
@@ -181,14 +188,10 @@ export class RunManager {
     return run;
   }
 
-  // One usage-log record per built-in run (docs/usage-log.md): its outcome and counts, never its words.
   recordRun(run, p) {
     if (!run.result) return;
-    if (run.result.code === "free_used") this.rt.account?.free?.spent?.(); // stop planning on the spent free credits
     // A local planner that refused the connection: the next words go to the MCP agent (reach.js).
     if (isLocal(p) && /fetch failed|ECONNREFUSED/i.test(run.result.text ?? "")) this.reach.mark(p, false);
-    const planner = isCloud(p.name) ? `hosted:${p.model ?? p.name}` : isLocal(p) ? "local" : "byok";
-    this.rt.usage?.run({ result: run.result, message: run.endMessage, apps: [...run.appsUsed], planner, at: run.stats.started });
   }
 
   // A run decided by the attached MCP agent, on a thread picked like start() does. The built-in
@@ -218,8 +221,6 @@ export class RunManager {
       t.compact();
       scheduleObservation(t, this.memoryBrain(settings, p), limits, log);
     } catch (e) { log(`agent: observation not started: ${e.message}`); }
-    // Long-term memory (docs/account.md), when the user turned it on: in the background, never failing a run.
-    this.rt.cloud?.pushObservations(t.observations).catch(() => {});
     run.release();
   }
 
@@ -235,7 +236,7 @@ export class RunManager {
         const settings = agentSettings(this.rt);
         const planner = this.provider(undefined, settings);
         const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-        const cfg = p && !p.realtime && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
+        const cfg = p && !p.realtime && this.mayHear(p, settings) && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
         // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
         const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
         if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
@@ -277,19 +278,7 @@ export class RunManager {
 
   setDecider(body = {}) {
     setDecider(this, body);
-    if (body.provider !== undefined) this.followPick(String(body.provider).trim());
     return this.deciderInfo();
-  }
-
-  // A pick in the model menu wins over the hosted default (issue #48): picking one of the user's own
-  // providers turns "Use the hosted model" off, so plannerName stops overriding it; picking a hosted
-  // chat model turns it back on. The streaming model is picked through live video, so it changes nothing.
-  followPick(name) {
-    const account = this.rt.account;
-    const p = (this.rt.cfg.providers ?? []).find((x) => x.name === name);
-    if (!p || p.realtime || !account?.setUseHosted || !(account.store?.load?.().token || account.free?.token)) return;
-    const hosted = isCloud(p.name);
-    if (hosted !== (account.hostedProvider() != null)) account.setUseHosted(hosted);
   }
 
   threadInfo() {

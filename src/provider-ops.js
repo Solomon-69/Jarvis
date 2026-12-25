@@ -3,34 +3,24 @@
 // config.json into the running service, so a switch applies to the next click and the next task without
 // a restart. Log lines name the operation and provider only; keys never reach a log or a result.
 import { loadConfig } from "./config.js";
-import { isCloud } from "./account/index.js";
 import { Vision } from "./vision/index.js";
 import { listProviders, setProvider, useProvider, removeProvider, readRoot, redact } from "./providers.js";
 import { testProvider } from "./provider-test.js";
 
 export const PROVIDER_OPS = ["list", "set", "use", "test", "remove"];
 
-// config.json -> rt.cfg (the hosted models stay, they live in memory only) and a fresh vision provider.
+// config.json -> rt.cfg and a fresh vision provider.
 export function reloadProviders(rt) {
   if (!rt.cfg?.file) return;
   const fresh = loadConfig({ ...process.env, OPENSKYDIVE_CONFIG: rt.cfg.file });
-  const cloud = (rt.cfg.providers ?? []).filter((p) => isCloud(p.name));
-  rt.cfg.providers = [...fresh.providers.filter((p) => !isCloud(p.name)), ...cloud];
+  rt.cfg.providers = fresh.providers;
   rt.cfg.provider = fresh.provider;
   rt.cfg.agent = fresh.agent;
   const v = rt.engine?.vision;
   if (v instanceof Vision) rt.engine.vision = new Vision(fresh.provider, { fallback: v.fallback });
 }
 
-const hostedPlanner = (rt) => { try { return rt.account?.hostedProvider?.() ?? null; } catch { return null; } };
-const list = (rt) => listProviders(rt.cfg.file, { hosted: hostedPlanner(rt) });
-
-// Switching the planner to a user-configured provider turns "Use the hosted model" off so the pick
-// takes effect on both macOS and Windows (#45, #48), matching ModelCards and runs.js followPick.
-function disableHostedForPlanner(rt, switched) {
-  if (switched !== "both" && switched !== "planner") return;
-  if (rt.account?.setUseHosted && rt.account.hostedProvider?.() != null) rt.account.setUseHosted(false);
-}
+const list = (rt) => listProviders(rt.cfg.file);
 
 // A saved provider with this input's unsaved changes, for a test before or without saving.
 function testTarget(rt, input) {
@@ -69,7 +59,6 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
         test = input.test === false ? null : found.test ?? await testProvider(testTarget(rt, { name: saved.name }), deps);
         if (!test || test.ok || input.force) {
           switched = useProvider(rt.cfg.file, { name: saved.name, for: input.for ?? "both" }).switched;
-          disableHostedForPlanner(rt, switched);
         }
       }
       reloadProviders(rt);
@@ -80,7 +69,6 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
     }
     if (op === "use") {
       const r = useProvider(rt.cfg.file, { name: input.name, for: input.for ?? "both" });
-      disableHostedForPlanner(rt, r.switched);
       reloadProviders(rt);
       rt.log?.(`providers: ${client} use ${r.name} for ${r.switched}`);
       return { ok: true, switched: r.switched, ...list(rt) };

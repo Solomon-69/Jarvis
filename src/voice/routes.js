@@ -7,13 +7,8 @@
 //   POST /voice/models/load     {id}        load the model now, so the first take starts without a wait
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
 //                                           ends the audio. Text frames back: {text, segment, is_final,
-//                                           is_eof} as sherpa-onnx's server sends, or {error}. model=mars
-//                                           is Mars Voice (mars.js), with &locale= and &phrases=; with
-//                                           &fallback=auto|<id> it moves to an on-device model when Mars
-//                                           Voice fails (fallback.js), announced by one {notice, model} frame.
+//                                           is_eof} as sherpa-onnx's server sends, or {error}.
 import { acceptWebSocket } from "./ws.js";
-import { MARS_VOICE, openMarsVoice } from "./mars.js";
-import { openWithFallback, pickFallback } from "./fallback.js";
 import { level } from "./gate.js";
 import { phrasesWithNames } from "./names.js";
 
@@ -52,7 +47,7 @@ export async function voiceRoute(req, res, url, voice) {
 }
 
 /** The HTTP server's "upgrade" handler for /voice/stream. Returns false for any other path. */
-export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null) {
+export function voiceUpgrade(req, socket, url, voice, log = () => {}) {
   if (url.pathname !== "/voice/stream") return false;
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
@@ -72,9 +67,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     stream ? stream.feed(samples) : pending.push(samples);
   });
   url.searchParams.set("phrases", phrasesWithNames(url.searchParams.get("phrases"))); // app and site names (names.js)
-  const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
-  const open = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
-    : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
+  const open = (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
   open((r) => {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }

@@ -1,9 +1,8 @@
 # Uninstall OpenSkydive completely
 
-Deleting the app (or running Windows uninstall) keeps your settings and state, so a reinstall picks them up.
+Deleting the app keeps your settings and state, so a reinstall picks them up.
 App cleaner tools match files by bundle id and miss the hidden folders in your home directory. These steps
-remove the rest. Removing local files does not delete your account: for that, use **Settings > Account >
-Delete data or account** before you uninstall (see [account.md](account.md)).
+remove the rest.
 
 ## macOS
 

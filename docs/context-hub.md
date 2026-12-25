@@ -29,8 +29,7 @@ So today the memory reaches only our own planner. Claude Code or OpenCode, conne
    is about, through MCP tools, without the user setting anything up.
 2. Works for any number of files without slowing the Mac: indexing is incremental, throttled and paused on
    battery or under load; recall answers in under 300 ms from local data.
-3. Local first. Every hub feature that needs no model works without an account. Signing in adds hosted
-   summarisation, sync across devices and backup, the same split as the rest of [account.md](account.md).
+3. Local first. Every hub feature that needs no model works without an account.
 4. The user sees and controls everything: what is indexed, what each agent may read, and every note.
 
 Non-goals: running tasks (the agents do that), editing or moving user files, uploading file contents by default.

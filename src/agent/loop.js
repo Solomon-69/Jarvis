@@ -30,7 +30,7 @@ import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
-import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
+import { retryStatus } from "./retry-status.js";
 import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
@@ -46,9 +46,9 @@ const GUARDS = {
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, creditCap, shortcutOnly = false, missingPermissions = null }) {
-    // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, creditCap, shortcutOnly, missingPermissions }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, missingPermissions = null }) {
+    // fallback: names why the picked planner failed (planner-failure.js).
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, shortcutOnly, missingPermissions }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -63,7 +63,7 @@ export class AgentRun {
     this.seen = new Map(); // app -> last AX state shown to the model
     this.latest = new Map(); // app -> newest AX state read, for naming element targets
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
-    this.appsUsed = new Set(); // apps it acted on, for the usage log
+    this.appsUsed = new Set(); // apps it acted on
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
     this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat }); // repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
@@ -73,9 +73,8 @@ export class AgentRun {
   // run at a time.
   start(after) {
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })()
-      // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
-      .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
+      .catch((e) => this.finish(false, `Error: ${e.message}`, "error", e.message))
+      .then(async (r) => { await this.settled; return r; }); // the final event is out
     return this.done;
   }
 
@@ -102,10 +101,11 @@ export class AgentRun {
     const u = this.brain?.usage;
     const usage = u?.turns || u?.requests ? { ...u } : null;
     this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms, ...(usage && { usage }) };
-    this.endMessage = message; // classified into an error code by the usage log, never sent
+    this.endMessage = message;
     const final = { type: "final", ok, text, ...(this.code && { code: this.code }), ...(this.browserOff && { browser_off: this.browserOff }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(usage && { usage }) };
-    // A run that had trouble says what its failed calls cost, from the server's receipts (receipts.js).
-    this.settled = runBilling(this, ok || state === "stopped", { refund: !String(message ?? "").startsWith("paused") }).catch(() => null).then((billing) => { this.emit({ ...final, ...(billing && { billing }) }); this.status(state, message); });
+    this.emit(final);
+    this.status(state, message);
+    this.settled = Promise.resolve();
     return this.result;
   }
 
@@ -137,7 +137,6 @@ export class AgentRun {
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
-      const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
       if (this.inbox.length) budget.reset();
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
@@ -281,7 +280,6 @@ export class AgentRun {
     if (tool) {
       const app = p.observe?.app ?? p.plan?.app ?? p.open;
       this.appsUsed.add(app);
-      this.rt.usage?.action({ tool, app, steps: p.plan?.steps, ok, failed: out.failed, error: ok ? null : out.text, at: t0, ms: Date.now() - t0, client: "agent" });
     }
     this.emit({ type: "tool", name, state: ok ? "done" : "failed", ms: Date.now() - t0, note: out.text.slice(0, 300), ...(out.timing && { timing: out.timing }) });
     return { call, ...out };

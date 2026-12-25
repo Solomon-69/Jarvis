@@ -104,9 +104,9 @@ test("change_settings: voice and pace go to the service's config, volume to the 
   assert.deepEqual(saved, [{ name: "aurora", pace: "slow" }]);
   assert.deepEqual(opened, []);
   assert.match(note, /new voice now.*slowly/);
-  assert.match(await changeSettings({ voice_name: "男声" }), /voice: 溪流（男声，Gemini/);
+  assert.match(await changeSettings({ voice_name: "男声" }), /voice: 溪流（男声，本机/);
   assert.deepEqual(saved.at(-1), { name: "river" });
-  assert.match(await changeSettings({ voice_name: "current" }), /you speak in 溪流（男声，Gemini/);
+  assert.match(await changeSettings({ voice_name: "current" }), /you speak in 溪流（男声，本机/);
   assert.equal(saved.length, 2, "current changes nothing");
   await changeSettings({ voice_volume: "quieter" }, async (u) => opened.push(u));
   assert.deepEqual(opened, ["openskydive://set?voiceVolume=down"]);

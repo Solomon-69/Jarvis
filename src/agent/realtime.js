@@ -19,10 +19,6 @@
 // (2026-12-17, gemini-3.1-flash-live-preview, TextEdit). Frames never trigger a turn themselves, and
 // the session uses a sliding context window, since audio-video sessions end after about 2 minutes
 // without one.
-// Mars-Live (`"realtime": "mars-live"`, added by the account for a running plan, docs/account.md) opens the
-// account's hosted live session at baseUrl with the device token as a bearer header, never in the URL.
-// Its refusals are close codes 4000 + an HTTP status (4401 sign in again, 4402 no plan or credits used up)
-// with the message to show as the reason.
 // Voice (src/agent/audio.js): while a run works, the user's microphone can stream into the same session
 // (sendAudio). Live's own voice activity detection turns speech into a user turn, and its input transcription
 // is only shown. Speech while tool calls wait cancels them (toolCallCancellation, measured 2026-12-18): the
@@ -43,7 +39,6 @@ export class RealtimeBrain {
     this.apiKey = resolveApiKey(cfg);
     this.modality = cfg.responseModality ?? "AUDIO";
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.hosted = cfg.realtime === "mars-live";
     this.speech = cfg.speech ?? null; // agent.voice {name, pace} (voiceconf.js)
     this.ws = null;
     this.sent = 0; // messages already in the session
@@ -104,9 +99,7 @@ export class RealtimeBrain {
     if (this.ws) return;
     // Node gained a global WebSocket in 22; the apps bundle a newer Node, a CLI install may run 20.
     if (typeof globalThis.WebSocket !== "function") throw new Error(`${this.name}: live video needs Node 22 or later (this is Node ${process.versions.node})`);
-    const ws = this.hosted
-      ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
-      : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
+    const ws = new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
     const base = messages.find((m) => m.role === "system")?.content;
     const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
@@ -232,9 +225,7 @@ export const VIDEO_NOTE = "Live video: once you have read or acted on an app, yo
   "and observe again only when you need element numbers or a screenshot to click pixels on: pixel coordinates " +
   "always refer to the last screenshot an observe or action returned, never to a video frame.";
 
-// A hosted refusal (4401/4402) reads as its reason, with code "no_plan" for 4402 as a task without a plan has.
 function closeError(name, e, what = "session closed") {
-  if (e.code === 4402 || e.code === 4401) return Object.assign(new Error(e.reason || `${name}: ${what} (${e.code})`), { code: e.code === 4402 ? "no_plan" : "signed_out" });
   return new Error(`${name}: ${what} (${e.code} ${e.reason})`);
 }
 

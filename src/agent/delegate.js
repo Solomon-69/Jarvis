@@ -11,7 +11,8 @@
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
 import { withContext } from "./thread.js";
-import { FREE_USED_TEXT } from "../account/free.js";
+import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
+import { agentSettings } from "./settings.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { openWeb, webTarget } from "./weblink.js";
@@ -68,21 +69,16 @@ export class DelegateRun {
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
   }
 
-  // Nothing can decide the task: no MCP agent and no usable planner model. Signed out, the planner is the
-  // hosted default (planner-pick.js), so the user is asked to sign in, or to add their own model; the final
-  // event carries code "no_model" so the apps show it in their own language with a Sign in button (issue #10).
+  // Nothing can decide the task: no MCP agent and no usable planner model. With no brain chosen at all the final
+  // event carries code "no_model", which the app shows in its own language with a button to choose one.
   noAgent() {
-    if (!this.rt.account?.token) {
-      // The free credits were had and spent (account/free.js): say so, and that signing in brings the trial.
-      if (this.rt.account?.free?.credits?.()) { this.code = "free_used"; return this.finish(false, FREE_USED_TEXT, "error"); }
-      this.code = "no_model";
-      return this.finish(false, "Sign in to use the default model, Mars-2.0 Flare: new accounts get free credits. Or add your own model under Settings > Model.", "error");
-    }
-    // Signed in without a running trial or plan: the hosted model is not there to decide (docs/account.md).
-    if (this.rt.account.hostedGap?.() === "no_plan") {
-      this.code = "no_plan";
-      return this.finish(false, "Your account has no active plan, so the hosted model is off. Choose a plan under Settings > Account, or add a model under Settings > Model.", "error");
-    }
+    let picked = NO_BRAIN, decider = "auto";
+    try {
+      const s = agentSettings(this.rt);
+      decider = s.decider ?? "auto";
+      picked = plannerName(this.rt, s, this.hub.runs?.reach);
+    } catch { /* no settings: none chosen */ }
+    if (picked === NO_BRAIN && decider !== "mcp") { this.code = "no_model"; return this.finish(false, NO_BRAIN_TEXT, "error"); }
     this.code = "no_agent";
     return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `openskydive claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
   }
@@ -154,9 +150,7 @@ export class DelegateRun {
       t.lastActive = Date.now();
     }
     this.result = { ok, text: answer, state, ...(this.code && { code: this.code }), ...this.stats, ms };
-    // The agent decides on its own model: a delegated run makes no hosted call (receipts.js), so an unfinished one says it cost nothing.
-    const billing = !ok && state !== "stopped" && !this.code ? { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 } : null;
-    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), ...(billing && { billing }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
+    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
     this.status(state, message);
     this.settle(this.result);
     return this.result;

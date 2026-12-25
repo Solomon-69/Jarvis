@@ -1,5 +1,5 @@
 // What spoken feedback says outside live video (founder 2026-12-21: "操作完成后告知用户操作进度和情况"; 2026-12-22: the
-// voice is Gemini's, through the account, never the system synthesizer): tts.js speaks these lines with Gemini TTS
+// voice is one of the Mac's own): tts.js speaks these lines with mac-voice.js
 // for runs whose app asked for voice. A live-video planner speaks for itself (voiceout.js) and gets none of them.
 // Lines are short and natural: an acknowledgement as the run starts, a progress line when the task moves to
 // another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS, and the answer cut for speech

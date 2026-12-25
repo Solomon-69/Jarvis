@@ -41,12 +41,8 @@ Three macOS permissions are requested during onboarding:
 - **Vision and built-in planner:** works with any OpenAI-compatible endpoint with image input —
   local models (Qwen4, Ollama, LM Studio, vLLM, llama.cpp) or hosted gateways, configured in
   Settings → Model.
-- **Gemini Live video streaming:** with a Gemini Live model as planner, OpenSkydive streams changed
-  frames of the target window (up to 1 fps) directly into the session so the model sees changes live
-  without extra screenshot calls.
-- **External command-bar decider:** attach Claude Code (`openskydive claude`) on macOS or
-  Antigravity (`openskydive antigravity`) on Windows to decide command-bar tasks; the built-in
-  planner acts as fallback when no decider is attached.
+- **External command-bar decider:** start Claude in Settings → Model (or run `openskydive claude`) to
+  let your own Claude Code session decide command-bar tasks; without it, the model you picked decides.
 
 ## In-place settings and interface language
 <!-- keywords: 设置,設定,语言,語言,中文,英文,简体,簡體,繁体,繁體,放大,缩小,縮小,输入框,輸入框,程序坞,程式塢,settings,language,resize,bar size,dock,in-place -->
@@ -62,39 +58,23 @@ Settings (`openskydive://settings`) or by telling the command bar directly:
   also moves it and the place is kept; once locked, dragging does not move it. Settings → General has the
   "Lock position" switch and the "Reset to center" button.
 
-## Is OpenSkydive free? Plans, credits and top-ups
+## Is OpenSkydive free?
 <!-- keywords: 免费,免費,收费,收費,付费,付費,要钱,要錢,不是免费,不是免費,价格,價格,多少钱,多少錢,套餐,方案,充值,儲值,额度,額度,积分,點數,试用,試用,本地模型,托管模型,託管模型,订阅,訂閱,free,is it free,price,pricing,cost,plan,plans,credits,top up,top-up,trial,hosted model,local model,subscription,quota,limit -->
 
-**Yes, OpenSkydive itself is free and open source (MIT).** You pay only if you choose OpenSkydive's
-hosted models. Everything else costs nothing and needs no account:
-- **Local models are free:** point Settings → Model at a model on your own computer (Qwen4, Ollama,
-  LM Studio, vLLM, llama.cpp) and the command bar runs entirely on it. Local voice models (Whisper,
-  SenseVoice, Parakeet) are free too.
-- **Your own agent is free:** connecting Claude Code, Codex, Antigravity or any MCP client is free on
-  every plan and uses no credits. So is your own API key for any OpenAI-compatible endpoint (you pay
-  that provider, not OpenSkydive).
+**Yes. Everything is free.** There is no account, no plan, no credits and nothing to buy. Tasks are decided by a brain
+you choose in Settings → Model:
+- **Instant actions:** opening apps, simple sums and many settings need no model at all.
+- **Claude:** press Start Claude. It opens a normal Claude Code session that you sign in to yourself, with the Claude
+  plan you already have.
+- **A model on this Mac:** LM Studio, Ollama or the built-in Qwen4 preset. It works offline.
 
-**What costs credits:** only the hosted Mars models (Mars-1.8 Ember, Mars-2.0 Flare, Mars-2.0 Blaze,
-Mars-Live) and Mars Voice, used through an optional MarsDataAI account. New accounts get **2,000 free
-credits for 30 days** (the free trial, no payment). Plans (Starter, Pro, Max) each grant credits for 30
-days, run 30 days and do not renew; buying again adds the new credits to what is left.
-
-**The credits strip:** when less than half of your plan's credits are left, a strip under the command
-bar says how much remains ("45% of credits left") with **Top up** (buys your plan again, or Starter
-during the trial, in the browser) and **Plans** (compare every plan). The × hides it until fewer credits
-are left. When credits run out, hosted models pause; switch Settings → Model to a local model or your own
-key to keep working for free, or top up. Settings → Account shows the plan, credits and end date.
+Speech is turned into text on this Mac, and answers are spoken with the Mac's own voices.
 
 ## Platforms and safety defaults
 <!-- keywords: 平台,windows,win,macos,mac,linux,安全,浏览器,瀏覽器,终端,終端,密码,密碼,隐私,隱私,platform,safety,security,blocked,browser,terminal,password manager,localhost -->
 
 - **macOS:** native service, MCP endpoint, `OpenSkydiveNative.app` executor, menu-bar app and
   command bar.
-- **Windows 10 (19041+) and 11:** desktop app, service, MCP endpoint and Rust `native-win/` executor; classic
-  Win32, Explorer and XAML apps run in the background, while Chromium/Electron apps take a brief focus that is handed
-  back, or CDP when they expose a debugging port (`docs/windows-executor.md`).
-  Command-bar decider uses Antigravity (`openskydive antigravity`).
-- **Linux:** planned behind the same executor interface.
 - **Safety defaults:**
   - The local service listens only on `127.0.0.1:18790` and refuses browser `Origin` requests.
   - `OPENSKYDIVE_TOKEN` optionally requires a bearer token.
@@ -112,6 +92,3 @@ When something does not work as expected:
 3. **App did not respond:** check whether the target app is a restricted category (browser, terminal,
    password manager) or requires foreground mode (e.g. WeChat on macOS, or Chromium/Electron on
    Windows).
-4. **Contact support:** open Help / Support in the app or visit `https://openskydive.bot` and click
-   the support chat button, or email `support@openskydive.bot`. Share your OS version, how you
-   triggered the task (command bar or which MCP client) and `openskydive doctor` output.

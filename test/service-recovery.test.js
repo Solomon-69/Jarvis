@@ -1,5 +1,5 @@
-// Issue #157: why the service stopped reaches openskydive.log, and logs reach support while the service is down.
-import { test, after } from "node:test";
+// Issue #157: why the service stopped reaches openskydive.log.
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -9,12 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installCrashLog, recordFatal, fatalSummary, FATAL_PREFIX } from "../src/crash-log.js";
-import { logsCommand } from "../src/account/offline-logs.js";
-import { Account } from "../src/account/index.js";
-import { fakeAccountServer } from "./fake-account-server.js";
 
-const fakes = [];
-after(() => { for (const f of fakes) f.close(); });
 const BIN = fileURLToPath(new URL("../bin/openskydive.js", import.meta.url));
 const sink = () => { const s = { text: "", write(t) { s.text += t; return true; } }; return s; };
 
@@ -74,46 +69,3 @@ async function signedInCfg() {
   return { fake, cfg, dir };
 }
 
-test("logs without the service: preview, then the same redacted files the service sends", async () => {
-  const { fake, cfg } = await signedInCfg();
-  const doctor = async () => ["executor ok"];
-  const out = sink();
-  assert.equal(await logsCommand(["--preview"], cfg, { out, doctor, version: "test" }), 0);
-  assert.deepEqual(JSON.parse(out.text).files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt"]);
-  const sent = sink();
-  const input = Readable.from([JSON.stringify({ note: "service keeps exiting", client: "Windows app" })]);
-  assert.equal(await logsCommand([], cfg, { input, out: sent, doctor, version: "test" }), 0);
-  assert.equal(JSON.parse(sent.text).id, "T-1");
-  const body = fake.state.logs[0];
-  assert.equal(body.client, "Windows app");
-  assert.deepEqual(body.files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt", "note.txt"]);
-  assert.match(body.files[0].text, /Bearer \[redacted\]/);
-});
-
-test("logs without the service while signed out: a refusal the app can show", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
-  const cfg = { account: { api: "http://127.0.0.1:9", file: join(dir, "account.json") }, logDir: dir, executor: {} };
-  const out = sink();
-  assert.equal(await logsCommand([], cfg, { input: Readable.from(["{}"]), out, doctor: async () => [] }), 1);
-  assert.deepEqual(JSON.parse(out.text), { error: "signed_out", message: "Sign in to OpenSkydive first." });
-});
-
-test("openskydive logs --preview runs as a command and exits", () => {
-  const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
-  const env = { ...process.env, OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json"), OPENSKYDIVE_CONFIG: join(dir, "config.json") };
-  const r = spawnSync(process.execPath, [BIN, "logs", "--preview"], { encoding: "utf8", env, timeout: 30000 });
-  assert.equal(r.status, 0, r.stderr);
-  assert.ok(JSON.parse(r.stdout.trim().split("\n").at(-1)).files.some((f) => f.name === "system.txt"));
-});
-
-test("openskydive logs still works when the config stops the service", () => {
-  const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
-  writeFileSync(join(dir, "config.json"), '{"providers":[]}');
-  writeFileSync(join(dir, "openskydive.log"), "app: stopped by startup: Error: provider missing\n");
-  const env = { ...process.env, OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json"),
-    OPENSKYDIVE_CONFIG: join(dir, "config.json"), OPENSKYDIVE_PROVIDER: "not-there" };
-  const r = spawnSync(process.execPath, [BIN, "logs", "--preview"], { encoding: "utf8", env, timeout: 30000 });
-  assert.equal(r.status, 0, r.stderr);
-  const files = JSON.parse(r.stdout.trim().split("\n").at(-1)).files;
-  assert.ok(files.find((f) => f.name === "openskydive.log").bytes > 0);
-});

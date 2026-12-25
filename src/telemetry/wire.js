@@ -1,8 +1,5 @@
-// Service wiring of the local run traces and the install-path events (docs/run-traces.md,
-// docs/usage-log.md): built once in serve(), each failure logged, never thrown.
-import { join } from "node:path";
+// Service wiring of the local run traces (docs/run-traces.md), which never leave this computer: built once in serve(), each failure logged, never thrown.
 import { TraceLog } from "./traces.js";
-import { Lifecycle } from "./lifecycle.js";
 import { AgentRun } from "../agent/loop.js";
 
 // The traces of this service, or null when turned off ("traces": false). lookup(id): the run object.
@@ -21,10 +18,4 @@ export function startTraces(rt, { version, lookup }) {
   });
   traces.prune();
   return traces;
-}
-
-export function startLifecycle(rt, { version, check }) {
-  const lc = new Lifecycle({ usage: rt.usage, file: join(rt.cfg.logDir, "install.json"), version: String(version), check, log: rt.log });
-  try { lc.start(); } catch (e) { rt.log(`lifecycle: not started: ${e.message}`); }
-  return lc;
 }

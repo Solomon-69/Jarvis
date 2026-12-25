@@ -4,9 +4,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AccountApiError } from "../src/account/api.js";
-import { accountRoute } from "../src/account/routes.js";
-import { describe, listSkills, readSkill } from "../src/account/skill-index.js";
+import { skillsRoute } from "../src/agent/skills-http.js";
+import { describe, listSkills, readSkill } from "../src/agent/skill-index.js";
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "osd-skills-"));
@@ -40,22 +39,15 @@ test("one skill reads with its body; an unknown id is null", () => {
   assert.equal(describe({ body: "## Head\n\n- first step\n" }), "first step");
 });
 
-test("routes: skills are for signed-in users only", async () => {
+test("routes: the list, one skill with its body, and nothing but GET", async () => {
   const { playbooks, builtin } = fixture();
-  let token = null;
-  const cloud = {
-    playbookDir: playbooks, builtinDir: builtin,
-    need() { if (!token) throw new AccountApiError(401, "signed_out", "Sign in to OpenSkydive first."); return token; },
-  };
-  const svc = createServer((req, res) => accountRoute(req, res, new URL(req.url, "http://x"), { account: {}, cloud }));
+  const svc = createServer((req, res) => skillsRoute(req, res, new URL(req.url, "http://x"), playbooks, builtin));
   await new Promise((r) => svc.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${svc.address().port}`;
   try {
-    assert.equal((await fetch(`${base}/account/skills`)).status, 401);
-    assert.equal((await fetch(`${base}/account/skills/local%3Afilm`)).status, 401);
-    token = "t";
-    assert.equal((await (await fetch(`${base}/account/skills`)).json()).skills.length, 4);
-    assert.equal((await (await fetch(`${base}/account/skills/synced%3Amail`)).json()).body, "Use a warm tone.");
-    assert.equal((await fetch(`${base}/account/skills/local%3Anope`)).status, 404);
+    assert.equal((await (await fetch(`${base}/skills`)).json()).skills.length, 4);
+    assert.equal((await (await fetch(`${base}/skills/synced%3Amail`)).json()).body, "Use a warm tone.");
+    assert.equal((await fetch(`${base}/skills/local%3Anope`)).status, 404);
+    assert.equal((await fetch(`${base}/skills`, { method: "POST" })).status, 405);
   } finally { svc.close(); }
 });

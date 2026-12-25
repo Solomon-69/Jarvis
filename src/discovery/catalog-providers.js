@@ -65,7 +65,6 @@ export const PROVIDER_ACTIONS = [
     keywords: ["use", "switch", "activate", "切换", "启用", "provider"],
     description: "Switch OpenSkydive to a saved provider for vision, planning or both; applies to the next click and task, no restart.",
     inputSchema: { type: "object", required: ["name"], additionalProperties: false, properties: { name: NAME, for: FOR } },
-    notes: "A signed-in account with \"Use the hosted model\" on still plans on the hosted model: the result's planner_note says so.",
     example: { action_id: "providers.use", input: { name: "my-relay" } },
   }),
   op({

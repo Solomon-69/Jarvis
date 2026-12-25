@@ -3,7 +3,6 @@
 // and reasoning tokens count against the output budget. Applied in one place (src/relay/transport.js)
 // so connection tests, planner, vision, judge and voice intent share the same behavior without
 // affecting DeepSeek, local servers, older relays or hosted models.
-import { isCloud } from "../account/index.js";
 
 // Reasoning tokens share max_completion_tokens with visible output; keep enough headroom so
 // small callers (connection test 1, vision 256, intent 256, planner 1024) do not return empty text.
@@ -81,7 +80,7 @@ export function isOpenAIReasoningModel(model) {
 
 /** Whether this OpenAI-format call should route to /responses (auto for reasoning models unless unsupported). */
 export function shouldUseResponses(p, body) {
-  if (!p || isCloud(p.name) || p.format === "anthropic") return false;
+  if (!p || p.format === "anthropic") return false;
   if (p.format === "openai-responses") return true;
   if (!isOpenAIHost(p.baseUrl) && noResponses.has(cacheKey(p, body))) return false;
   return isOpenAIReasoningModel(body?.model ?? p.model);
@@ -122,7 +121,7 @@ function quirksFor(p, body) {
 
 /** Return the request body adapted for OpenAI reasoning models when needed; never mutates `body`. */
 export function prepareOpenAIBody(p, body) {
-  if (!body || isCloud(p?.name)) return body;
+  if (!body) return body;
   const q = quirksFor(p, body);
   if (!q) return body;
   let out = null;
@@ -143,7 +142,7 @@ export function prepareOpenAIBody(p, body) {
 
 /** Inspect an HTTP 400 body from an OpenAI-format endpoint; returns true when a new quirk was learned. */
 export function learnOpenAI400(p, sentBody, errorText) {
-  if (!sentBody || isCloud(p?.name)) return false;
+  if (!sentBody) return false;
   const text = String(errorText ?? "");
   const key = cacheKey(p, sentBody);
   const cur = { ...(learned.get(key) ?? {}) };

@@ -22,7 +22,7 @@ import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
-import { paceNote, realtimeSpeaker } from "./voiceconf.js";
+import { paceNote } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -45,7 +45,7 @@ export class DoubaoBrain {
     this.model = cfg.model || DOUBAO_MODEL;
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.voice = cfg.voice || realtimeSpeaker(cfg.speech) || VOICE; // a provider pin, else the picked Doubao voice
+    this.voice = cfg.voice || VOICE; // a provider pin, else its default
     this.speech = cfg.speech ?? null; // agent.voice (voiceconf.js): a Doubao voice and the pace
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));

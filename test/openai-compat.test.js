@@ -127,14 +127,13 @@ test("official api.openai.com reasoning models route to /v1/responses with max_o
   assert.equal(seen[0].body.max_output_tokens, MIN_REASONING_TOKENS);
 });
 
-test("DeepSeek, local models, gpt-4o and hosted openskydive-cloud are never rewritten", () => {
+test("DeepSeek, local models and gpt-4o are never rewritten", () => {
   resetOpenAICompatCache();
   const body = { model: "gpt-6.2-sol", messages: [], max_tokens: 256, temperature: 0 };
   for (const p of [
     { name: "deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-reasoner" },
     { name: "local-qwen4", baseUrl: "http://127.0.0.1:8130/v1", model: "qwen4" },
     { name: "openai-4o", baseUrl: "https://api.openai.com/v1", model: "gpt-4o" },
-    { name: "openskydive-cloud", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol" },
   ]) {
     const out = prepareOpenAIBody(p, { ...body, model: p.model });
     assert.equal(out.max_tokens, 256, p.name);

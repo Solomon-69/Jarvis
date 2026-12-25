@@ -7,7 +7,7 @@
 // No function here logs or returns a key: results say only where a key comes from.
 import { existsSync, readFileSync } from "node:fs";
 import { storedKeyVar, DEFAULT_PROVIDER, canGround } from "./config.js";
-import { isCloud } from "./account/index.js";
+import { NO_BRAIN } from "./agent/planner-pick.js";
 
 import { readKeys, writeKeys, writeAtomic, savedKey } from "./provider-keys.js";
 
@@ -49,7 +49,7 @@ function checkFallbacks(list, name, raw) {
   const out = [];
   for (const n of raw.map((x) => String(x).trim()).filter(Boolean)) {
     if (n === name) throw new Error("a provider cannot fall back to itself");
-    if (!list.some((p) => p.name === n) && !isCloud(n)) throw new Error(`unknown fallback provider "${n}"; providers.list names them`);
+    if (!list.some((p) => p.name === n)) throw new Error(`unknown fallback provider "${n}"; providers.list names them`);
     if (!out.includes(n)) out.push(n);
   }
   return out;
@@ -58,7 +58,7 @@ function checkFallbacks(list, name, raw) {
 export function checkName(name, providers = []) {
   const n = String(name ?? "").trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(n)) throw new Error("name must be 1-48 letters, digits, '.', '_' or '-', starting with a letter or digit");
-  if (isCloud(n)) throw new Error(`"${n}" is reserved for the hosted model`);
+  if (n === NO_BRAIN) throw new Error(`"${n}" is reserved`);
   const twin = providers.find((p) => p.name !== n && storedKeyVar(p.name) === storedKeyVar(n));
   if (twin) throw new Error(`"${n}" is too close to the existing provider "${twin.name}"; pick another name`);
   return n;
@@ -84,18 +84,18 @@ export function keySource(p, env = process.env) {
   return "none";
 }
 
-/** The providers in config.json with what serves now; never a key. hosted: the planner name the account forces, if any. */
-export function listProviders(file, { env = process.env, hosted = null } = {}) {
+/** The providers in config.json with what serves now; never a key. */
+export function listProviders(file, { env = process.env } = {}) {
   const root = readRoot(file);
   const list = providersOf(root);
   const vision = visionOf(root, list);
   const chosenPlanner = list.some((p) => p.name === root.agent?.provider) ? root.agent.provider : vision;
   return {
-    vision, planner: hosted ?? chosenPlanner, ...(hosted && { planner_note: `the hosted model ${hosted} plans while you are signed in with "Use the hosted model" on; ${chosenPlanner} plans once it is off` }),
+    vision, planner: chosenPlanner,
     providers: list.map((p) => ({
       name: p.name, base_url: p.baseUrl, model: p.model, format: p.format === "anthropic" ? "anthropic" : "openai", convention: p.convention ?? "norm1000", key: keySource(p, env),
       ...(Array.isArray(p.fallbacks) && p.fallbacks.length && { fallbacks: p.fallbacks }),
-      in_use: [p.name === vision && "vision", p.name === (hosted ?? chosenPlanner) && "planner"].filter(Boolean),
+      in_use: [p.name === vision && "vision", p.name === chosenPlanner && "planner"].filter(Boolean),
     })),
   };
 }

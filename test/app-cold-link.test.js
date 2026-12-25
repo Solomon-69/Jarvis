@@ -61,13 +61,3 @@ print("ok")
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-test("Windows handles a launch link only after the command bar exists", () => {
-  const shell = read("app-win/src/OpenSkydive.Win/Shell/ShellApp.cs");
-  const launch = between(shell, "public void Launch(string[] args)", "\n    }\n");
-  // Launch runs on the UI thread, so a link forwarded by a second instance (TryEnqueue) runs after it.
-  assert.match(launch, /StartListening\(forwarded => _dispatcher\.TryEnqueue\(\(\) => HandleActivation\(forwarded\)\)\)/);
-  assert.ok(launch.indexOf("_ = CommandBar;") < launch.indexOf("HandleActivation(args, isStartup: true)"), "the bar exists before the launch link");
-  // The command bar is created on first use, so no route can reach a missing one.
-  assert.match(shell, /if \(_commandBar == null\)\s*\{\s*_commandBar = new OpenSkydive\.CommandBar\.CommandBarHost\(/);
-});

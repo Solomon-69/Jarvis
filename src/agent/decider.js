@@ -2,34 +2,25 @@
 // menu in the command bar on macOS and Windows, typed switches in switch.js): the decider mode, the attached MCP
 // agent, the Claude Code model and effort, the built-in planner model, its thinking level, and live video.
 //
-// A model picked here wins over the hosted default of a signed-in account (agent.plannerPinned, set for a
-// model that is not hosted and cleared for a hosted one), so "my own key" takes effect without turning the
-// hosted model off for grounding. Live video on (agent.realtime with a realtime provider as agent.provider, the
-// same keys Settings > Model > Live video writes) remembers the model it replaced in agent.beforeLive; off
-// returns to it.
-//
-// The live video services are always offered (founder 2026-12-20: Doubao belongs in the menu): Mars-Live while a plan
-// includes it, Gemini Live and Doubao Seed-Realtime 1.0 always. One with no provider entry yet is added to
-// config.json when picked, as Settings > Model > Live video adds it (app LiveVideo.swift / LiveVideoPane.cs); its key
-// comes from there or from the environment, and a missing key makes the run fall back to the cloud model (fallback.js).
+// A model picked here is pinned (agent.plannerPinned). Live video on (agent.realtime with a realtime provider as
+// agent.provider, the same keys the config file uses) remembers the model it replaced in agent.beforeLive; off returns
+// to it. A live service is offered only when config.json lists it: it is a paid service the user sets up themselves.
 import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
 import { providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
 import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
 import { isLocal } from "../status.js";
-import { isCloud, LIVE_PROVIDER } from "../account/index.js";
 
-// Where a model runs, for the menu: cloud (the plan's hosted models), local (a server on this computer), key (an
-// API key the user gave: an official API or a relay), live (a live video service).
-// The live video services the menu offers whether or not config.json lists them yet, with their display names.
+// Where a model runs, for the menu: local (a server on this computer), key (an API key the user gave: an official API
+// or a relay), live (a live video service). The live video services this build knows, with their display names.
 export const LIVE_SERVICES = [
   { name: "gemini-live", realtime: "gemini-live", model: "gemini-3.1-flash-live-preview", label: "Gemini Live", convention: "norm1000", stream: true },
   { name: "doubao-live", realtime: "doubao", model: DOUBAO_MODEL, label: "Doubao Seed-Realtime 1.0", convention: "norm1000", stream: true },
 ];
-const liveLabel = (p) => p.name === LIVE_PROVIDER ? p.model : LIVE_SERVICES.find((x) => x.realtime === p.realtime)?.label;
+const liveLabel = (p) => LIVE_SERVICES.find((x) => x.realtime === p.realtime)?.label;
 
-export const sourceOf = (p) => p.realtime ? "live" : isCloud(p.name) ? "cloud" : isLocal(p) ? "local" : "key";
+export const sourceOf = (p) => p.realtime ? "live" : isLocal(p) ? "local" : "key";
 
 export function deciderInfo(runs) {
   const s = agentSettings(runs.rt);
@@ -38,10 +29,6 @@ export function deciderInfo(runs) {
     name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted", source: sourceOf(x),
     ...(x.realtime && { label: liveLabel(x) ?? x.model }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
   }));
-  // A live service with no entry yet: offered all the same (added when picked).
-  for (const v of LIVE_SERVICES) {
-    if (!all.some((p) => p.realtime === v.realtime)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, levels: [], level: "" });
-  }
   const live = livePlanner(s, all);
   return {
     decider: s.decider ?? "auto",
@@ -58,11 +45,11 @@ export function deciderInfo(runs) {
   };
 }
 
-// The live video service turning live video on picks: the saved one when it is realtime, else the hosted
-// Mars-Live, else the first realtime provider in the config.
+// The live video service turning live video on picks: the saved one when it is realtime, else
+// the first realtime provider in the config.
 function livePick(s, all) {
   const live = all.filter((p) => p.realtime);
-  return live.find((p) => p.name === s.provider)?.name ?? live.find((p) => p.name === LIVE_PROVIDER)?.name ?? live[0]?.name;
+  return live.find((p) => p.name === s.provider)?.name ?? live[0]?.name;
 }
 
 // reasoning: the thinking level of `provider` (or of the current planner provider).
@@ -86,13 +73,13 @@ export function setDecider(runs, { decider, provider, bridge_id, claude_model, c
   } else if (realtime === false) {
     const back = provider ?? (all.some((p) => p.name === s.beforeLive && !p.realtime) ? s.beforeLive : "");
     Object.assign(patch, { realtime: false, provider: back, beforeLive: "" });
-    if (back) patch.plannerPinned = !isCloud(back);
+    if (back) patch.plannerPinned = true;
   } else if (provider !== undefined) {
     patch.provider = provider;
     const p = all.find((x) => x.name === provider);
     // A realtime provider picked as the model is live video on; any other pick turns live video off.
     if (p?.realtime) Object.assign(patch, { realtime: true, beforeLive: livePlanner(s, all) ? s.beforeLive ?? "" : runs.plannerName(s) ?? "" });
-    else if (p) Object.assign(patch, { plannerPinned: !isCloud(p.name), ...(s.realtime && { realtime: false, beforeLive: "" }) });
+    else if (p) Object.assign(patch, { plannerPinned: true, ...(s.realtime && { realtime: false, beforeLive: "" }) });
   }
   if (reasoning !== undefined) patch.reasoning = { provider: provider ?? runs.provider(undefined, s).name, level: reasoning };
   if (Object.keys(patch).length) saveAgentSettings(runs.rt, patch);

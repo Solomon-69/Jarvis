@@ -42,7 +42,7 @@ import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
-import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
+import { voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 import { resolveShortcutReply } from "./shortcuts.js";
 
@@ -61,7 +61,6 @@ export async function agentRoute(req, res, url, runs) {
   if (req.method === "GET" && url.pathname === "/agent/thread") return json(res, 200, runs.threadInfo());
   if (req.method === "GET" && url.pathname === "/agent/decider") return json(res, 200, runs.deciderInfo());
   if (req.method === "GET" && url.pathname === "/agent/voice") {
-    await refreshCatalog(runs.rt?.cfg?.account?.api);
     return json(res, 200, voiceState(agentSettings(runs.rt)));
   }
   if (req.method === "GET" && url.pathname === "/agent/task") {
