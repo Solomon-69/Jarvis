@@ -96,3 +96,26 @@ test("the claude command is looked for where its installers put it", () => {
   assert.equal(claudeBin({ HOME: "/h" }, (p) => p === "/opt/homebrew/bin/claude"), "/opt/homebrew/bin/claude");
   assert.equal(claudeBin({ HOME: "/h" }, () => false), null);
 });
+
+test("an answer that got lost is asked for again, but never while a tool works", async () => {
+  const f = fake(), { h, joined } = make(f);
+  h.silentMs = 30;
+  await h.sync();
+  const c = f.sessions[0], says = (e) => c.stdout.write(`${JSON.stringify(e)}\n`), again = () => c.sent.filter((m) => m.type === "control_request").length;
+  joined[0].write({ type: "task", run_id: "r1", text: "open Notes" });
+  says({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "act" }] } });
+  await tick(70);
+  assert.equal(again(), 0);
+  says({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t" }] } });
+  await tick(45);
+  assert.equal(again(), 1);
+  says({ type: "result", is_error: true, subtype: "error_during_execution" });
+  await tick(10);
+  assert.match(c.sent.at(-1).message.content, /was lost on the way/);
+  assert.equal(h.open, 1);
+  says({ type: "result", usage: {} });
+  await tick(60);
+  assert.equal(again(), 1);
+  assert.equal(h.open, 0);
+  h.stop();
+});

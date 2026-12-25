@@ -24,4 +24,10 @@ final class MenuPickTests: XCTestCase {
         XCTAssertNil(MenuPick.index(of: "Radar", in: types))
         XCTAssertNil(MenuPick.index(of: "  ", in: types))
     }
+
+    func testClosingDotsDoNotMatter() {
+        XCTAssertEqual(MenuPick.index(of: "New", in: ["New…", "New…", "New Window", "Open…"]), 0)
+        XCTAssertEqual(MenuPick.index(of: "Open…", in: ["New…", "Open", "Open Recent"]), 1)
+        XCTAssertEqual(MenuPick.index(of: "Save", in: ["Save As…", "Save"]), 1)
+    }
 }

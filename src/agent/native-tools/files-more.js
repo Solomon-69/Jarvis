@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
+import { picture, zip } from "./files-make.js";
 import { exec, resolveHomePath } from "./sh.js";
 
 const MAX_CHARS = 12_000;
@@ -62,7 +63,7 @@ async function makeFolder({ path }, { home }) {
 const wild = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
 
 /** Moves files out of folder `path` into folder `to` (made when missing): names, or patterns such as *.png. */
-async function move({ path, to, names }, { home }) {
+async function move({ path, to, names, zip: zipped }, { run, home }) {
   const list = Array.isArray(names) ? names : names ? [names] : [];
   // Full paths in names say the folder themselves.
   if (!path && list.length && String(list[0]).includes("/")) path = String(list[0]).slice(0, String(list[0]).lastIndexOf("/"));
@@ -77,10 +78,11 @@ async function move({ path, to, names }, { home }) {
   if (taken.length) return { text: `error: already in ${short(target, home)}: ${taken.join(", ")}` };
   mkdirSync(target, { recursive: true });
   for (const n of pick) renameSync(join(dir, n), join(target, n));
-  return { text: `ok: moved ${pick.length} to ${short(target, home)}: ${pick.join(", ")}` };
+  const done = `ok: moved ${pick.length} to ${short(target, home)}: ${pick.join(", ")}`;
+  return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {

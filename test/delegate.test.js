@@ -244,3 +244,15 @@ test("multiple attached bridges report their models and setDecider switches betw
   assert.equal(info.claude_model, "sonnet");
   assert.equal(modelStatus(rt, {}, runs.channel).agent.kind, "local");
 });
+
+test("plain words at the end of a turn are the reply; none at all sends the agent back to work", async () => {
+  const runs = new RunManager(fakeRuntime());
+  attach(runs);
+  const run = runs.start("open Calculator");
+  await tick();
+  assert.match(await runs.channel.plainEnd(""), /still open/);
+  assert.equal(run.result, undefined);
+  assert.equal(await runs.channel.plainEnd("Calculator is open."), null);
+  assert.equal(run.result.text, "Calculator is open.");
+  assert.equal(await runs.channel.plainEnd("more"), null);
+});

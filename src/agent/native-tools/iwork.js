@@ -18,9 +18,13 @@ export const wantsPages = (messages) =>
 export const wantsTextEdit = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && TEXTEDIT_RE.test(m.content));
 
-export const NUMBERS_HELP = "Create a new Apple Numbers spreadsheet populated with a 2D table of rows, or read tables from an open Numbers document, directly via Apple Events.";
+export const NUMBERS_HELP = "Create a new Apple Numbers spreadsheet populated with a 2D table of rows, or read, sort and add to the table of the open Numbers document, directly via Apple Events.";
 export const NUMBERS_PROPERTIES = {
-  action: { type: "string", enum: ["create_table", "read_table"], description: "Operation to perform in Apple Numbers" },
+  action: { type: "string", enum: ["create_table", "read_table", "edit_table"], description: "edit_table does all of sort_by, add_rows and cells that are given, in this order, and returns the table" },
+  sort_by: { type: "string", description: "For edit_table: the heading of the column to sort by" },
+  descending: { type: "boolean", description: "Biggest or latest first" },
+  add_rows: { type: "array", description: "For edit_table: rows to add at the bottom; a value may be a formula: [[\"Total\", \"\", \"=SUM(C2:C5)\"]]", items: { type: "array", items: { type: "string" } } },
+  cells: { type: "object", description: "For edit_table: cells to set: {\"B7\": \"12\"}" },
   rows: {
     type: "array",
     description: "For create_table: 2D array of rows, e.g. [[\"Region\", \"Q1\", \"Q2\"], [\"North\", \"120\", \"135\"]]",
@@ -42,23 +46,67 @@ export const TEXTEDIT_PROPERTIES = {
   save_path: { type: "string", description: "Optional path inside the home folder to save the file (e.g. ~/Desktop/osd-compare/fish.html)" },
 };
 
+// The front table as lines of tabs. A whole number is written without the ",0" AppleScript gives every number of a table.
+const TABLE_TEXT = `set t to table 1 of active sheet of document 1
+      set out to {}
+      set AppleScript's text item delimiters to tab
+      repeat with r in rows of t
+        set line_ to {}
+        repeat with v in (value of every cell of r) as list
+          set v to contents of v
+          if v is missing value then set v to ""
+          if class of v is real then
+            if v = (v div 1) and v < 1.0E+9 then set v to v as integer
+          end if
+          set end of line_ to v as text
+        end repeat
+        set end of out to line_ as text
+      end repeat
+      set AppleScript's text item delimiters to linefeed
+      return out as text`;
+
+/** Sorts by a heading, adds rows (values or formulas) at the bottom and sets cells, in one script, and gives the table as it is then. */
+async function editTable({ sort_by, descending, add_rows, cells }, run) {
+  const steps = [];
+  if (sort_by !== undefined) {
+    steps.push(`set heads to value of every cell of row 1 of t
+      set at_ to 0
+      repeat with i from 1 to count of heads
+        if (item i of heads as text) is ${asq(sort_by)} then set at_ to i
+      end repeat
+      if at_ is 0 then return "error: no column called " & ${asq(sort_by)}
+      sort t by column at_ direction ${descending ? "descending" : "ascending"}`);
+  }
+  for (const row of Array.isArray(add_rows) ? add_rows : []) {
+    if (!Array.isArray(row)) return { text: "error: add_rows must be a list of rows" };
+    steps.push(`add row below last row of t
+      ${row.map((v, i) => (String(v ?? "") === "" ? "" : `set value of cell ${i + 1} of last row of t to ${asq(v)}`)).filter(Boolean).join("\n      ")}`);
+  }
+  for (const [cell, v] of Object.entries(cells ?? {})) {
+    if (!/^[A-Z]{1,3}\d{1,5}$/i.test(cell)) return { text: `error: ${cell} is not a cell` };
+    steps.push(`set value of cell ${asq(cell.toUpperCase())} of t to ${asq(v)}`);
+  }
+  if (!steps.length) return { text: "error: edit_table needs sort_by, add_rows or cells" };
+  const out = await osascript(`tell application id ${asq(NUMBERS)}
+      if (count of documents) is 0 then return "error: no open Numbers document"
+      set t to table 1 of active sheet of document 1
+      ${steps.join("\n      ")}
+      ${TABLE_TEXT}
+    end tell`, 30000, run);
+  return { text: out.startsWith("error:") ? out : `ok: the table is now:\n${out}` };
+}
+
 export async function runNumbers(args = {}, { run = exec } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "read_table") {
     const out = await osascript(`tell application id ${asq(NUMBERS)}
       if (count of documents) is 0 then return ""
-      set AppleScript's text item delimiters to tab
-      set t to table 1 of sheet 1 of document 1
-      set out to {}
-      repeat with r in rows of t
-        set end of out to (value of every cell of r) as text
-      end repeat
-      set AppleScript's text item delimiters to linefeed
-      return out as text
+      ${TABLE_TEXT}
     end tell`, 20000, run);
     return { text: out ? `ok: table 1 of document 1:\n${out}` : "ok: no open Numbers document" };
   }
-  if (action !== "create_table") return { text: "error: action must be create_table or read_table" };
+  if (action === "edit_table") return editTable(args, run);
+  if (action !== "create_table") return { text: "error: action must be create_table, read_table or edit_table" };
   const rows = args.rows;
   if (!Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length > 0)) {
     return { text: "error: rows must be a non-empty 2D array of strings" };

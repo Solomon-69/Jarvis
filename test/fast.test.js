@@ -198,3 +198,18 @@ test("the stages of a spoken request start at its last word", () => {
   s.heard = 480;
   assert.equal(s.summary().heard_ms, 480);
 });
+
+test("a row of keys goes so many times over", () => {
+  const r = segments("Safari", [{ keys: ["up", "left"], repeat: 3 }, { key: "return" }]);
+  assert.deepEqual(r.list[0].steps.map((k) => k.key), ["up", "left", "up", "left", "up", "left", "return"]);
+  assert.match(segments("Safari", [{ keys: ["a", "b", "c", "d", "e", "f"], repeat: 60 }]).error, /300/);
+});
+
+test("a pop-up menu is found by the word before it, not the word itself", () => {
+  const tree = "0 standard window Export\n\t1 text Format:\n\t2 pop up button PNG\n\t3 button Save";
+  assert.equal(findNamed(tree, "Format", { popup: true }).n, 2);
+});
+
+test("an address of one of the Mac's own apps opens in that app", () => {
+  assert.deepEqual(segments("", [{ open: "https://maps.apple.com/?q=Louvre" }, { open: "https://example.org" }]).list.map((l) => l.open.app), ["Maps", "Safari"]);
+});

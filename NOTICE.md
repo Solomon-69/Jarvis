@@ -30,6 +30,12 @@ License) and the Anthropic transformation and router fallbacks in [LiteLLM](http
 (Copyright (c) 2023 Berri AI, MIT License; nothing from its separately licensed `enterprise/` folder). No code
 from either project is copied verbatim and neither is a dependency.
 
+### Search addresses of web sites
+
+`src/maps/sites.json` uses search addresses and site names from [bangs](https://github.com/kagisearch/bangs) (Copyright (c) 2024
+Kagi Search, MIT License), corrected by hand in `tools/maps/ready-links.mjs`. Everything else in it (menus, search boxes, the wording
+of cookie answers) was read from the public pages themselves by `tools/maps/sites.swift`.
+
 ## Point shots
 
 Point shots (`src/point/`, docs/point-shots.md) take the idea of pointing at the screen while speaking from

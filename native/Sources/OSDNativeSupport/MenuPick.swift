@@ -1,7 +1,8 @@
 import Foundation
 
 /// The menu item an option names: its exact title first, then the same title ignoring case and
-/// surrounding spaces, then the one title that starts with it, then the one title that contains it.
+/// surrounding spaces, then the same without its closing dots ("New" for "New…"; twins are one command and its variant with a key
+/// held, the first being the plain one), then the one title that starts with it, then the one title that contains it.
 /// Ambiguous or missing: nil, so nothing is pressed on a guess.
 public enum MenuPick {
     public static func index(of option: String, in titles: [String]) -> Int? {
@@ -10,6 +11,8 @@ public enum MenuPick {
         if let i = titles.firstIndex(of: option) { return i }
         let normed = titles.map(norm)
         if let i = normed.firstIndex(of: want) { return i }
+        let bare = undotted(want)
+        if let i = normed.firstIndex(where: { !$0.isEmpty && undotted($0) == bare }) { return i }
         for test in [{ (t: String) in t.hasPrefix(want) }, { (t: String) in t.contains(want) }] {
             let hits = normed.indices.filter { !normed[$0].isEmpty && test(normed[$0]) }
             if hits.count == 1 { return hits[0] }
@@ -17,6 +20,8 @@ public enum MenuPick {
         }
         return nil
     }
+
+    private static func undotted(_ s: String) -> String { s.hasSuffix("...") ? String(s.dropLast(3)) : s }
 
     static func norm(_ s: String) -> String {
         s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "…", with: "...").lowercased()

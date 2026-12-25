@@ -226,6 +226,18 @@ export class Channel {
     return note(`Shown to the user. The user spoke again while you stood by; handle it like a channel message:\n${channelTag(next)}`);
   }
 
+  /** The agent ended its turn with plain words while its task is still open: they are its reply. What it must hear back, or null. */
+  async plainEnd(text) {
+    const run = this.runs.active instanceof DelegateRun ? this.runs.active : null;
+    if (!run || run.result || run.stopped) return null;
+    run.plainEnds = (run.plainEnds ?? 0) + 1;
+    if (!text) return run.plainEnds > 2 ? (run.finish(false, "Claude stopped before the task was done.", "error"), null) : "The task is still open: go on with it, or end it with reply.";
+    const r = await this.dispatch("reply", { text, done: true }, this.attached()?.view ?? null);
+    if (!r?.isError) return null;
+    if (run.plainEnds > 2) { run.finish(false, text, "error"); return null; }
+    return r.content?.[0]?.text ?? "The task is still open: go on with it, or end it with reply.";
+  }
+
   async dispatch(name, args, view = null) {
     const active = this.runs.active instanceof DelegateRun ? this.runs.active : null;
     const run = name === "reply" ? this.runs.runs.get(String(args.run_id ?? "")) ?? active : active;

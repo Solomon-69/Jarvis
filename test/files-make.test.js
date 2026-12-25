@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runMore } from "../src/agent/native-tools/files-more.js";
+import { runCalendar } from "../src/agent/native-tools/calendar.js";
+
+const mac = { skip: process.platform !== "darwin" };
+
+test("files are moved and zipped in one call, and nothing is replaced", mac, async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-"))), dir = join(home, "Trip");
+  mkdirSync(dir);
+  for (const n of ["a.pdf", "b.pdf", "c.txt"]) writeFileSync(join(dir, n), n);
+  const r = await runMore("move", { path: "~/Trip", names: ["*.pdf"], to: "Receipts", zip: true }, { home });
+  assert.match(r.text, /moved 2[\s\S]*ok: made ~\/Trip\/Receipts\.zip/);
+  assert.match(execFileSync("/usr/bin/unzip", ["-l", join(dir, "Receipts.zip")], { encoding: "utf8" }), /Receipts\/a\.pdf[\s\S]*Receipts\/b\.pdf/);
+  assert.match((await runMore("zip", { path: "~/Trip/Receipts" }, { home })).text, /already there/);
+  assert.match((await runMore("zip", { path: "/etc" }, { home })).text, /^error/);
+});
+
+test("a picture is turned and saved in another format, the original stays", mac, async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-"))), png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZGBgAGfgD/VVQ6hUAAAAASUVORK5CYII=";
+  writeFileSync(join(home, "p.png"), Buffer.from(png, "base64"));
+  const r = await runMore("picture", { path: "~/p.png", turn: "right", to: "turned.jpg" }, { home });
+  assert.match(r.text, /^ok: made ~\/turned\.jpg, turned 90/);
+  assert.match(execFileSync("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "format", join(home, "turned.jpg")], { encoding: "utf8" }), /pixelWidth: 1[\s\S]*pixelHeight: 2[\s\S]*jpeg/);
+  assert.ok(existsSync(join(home, "p.png")));
+  assert.match((await runMore("picture", { path: "~/p.png", to: "x.exe" }, { home })).text, /not a picture format/);
+});
+
+test("an event can have an alert, a place and notes", async () => {
+  let script = "";
+  const run = async (cmd, args) => { script = args.at(-1); return "Home"; };
+  const r = await runCalendar({ action: "add", title: "Survey", start: "2027-03-14 15:00", alert_minutes: 60, location: "Pier 2" }, { run });
+  assert.match(r.text, /alert 60 minutes before/);
+  assert.match(script, /location: "Pier 2"[\s\S]*DisplayAlarm\(\{ triggerInterval: -60 \}\)/);
+});

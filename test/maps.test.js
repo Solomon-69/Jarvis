@@ -73,3 +73,17 @@ test("cameras and browsers are never opened to be learned", () => {
   for (const a of [{ id: "com.apple.FaceTime", name: "FaceTime" }, { id: "com.apple.PhotoBooth", name: "Photo Booth" }, { id: "com.google.Chrome", name: "Google Chrome" }, { id: "com.apple.Safari", name: "Safari" }]) assert.ok(onlyOpen(a), a.name);
   assert.equal(onlyOpen({ id: "com.apple.Notes", name: "Notes" }), false);
 });
+
+test("a control that was not there has the app looked at again", async () => {
+  const { afterRun } = await import("../src/maps/after.js");
+  const { installed } = await import("../src/maps/apps.js"), { infoOf } = await import("../src/maps/bundles.js");
+  const a = installed().map((i) => ({ ...i, ...infoOf(i.path) })).find((i) => i.id === "com.apple.TextEdit");
+  if (!a) return;
+  let looked = 0;
+  const x = { menus: async () => { looked++; return [{ path: ["File", "New"] }]; }, ax: async () => "" };
+  const run = (o) => ({ rt: { engine: { x }, run: (fn) => fn(), log() {} }, did: [{ app: a.id, steps: [{ menu: "File > New" }] }], latest: new Map(), said: ["write a letter to the harbour"], ...o });
+  await afterRun(run(), true); await afterRun(run(), true);
+  assert.equal(looked, 1);
+  await afterRun(run({ missed: new Set([a.id]) }), false);
+  assert.equal(looked, 2);
+});

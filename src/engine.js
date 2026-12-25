@@ -135,7 +135,7 @@ export class Engine {
     if (isQuitStep(step, this.x)) { checkAbort(sig); return quitStep(this.x, app, on); }
     if (isFastStep(step)) { checkAbort(sig); const note = await fastStep(this, app, step, { signal: sig, on, target: hooks.target ?? namedTargets(this.x, app, { signal: sig }) }); if (note !== null) return note; }
     if ("click" in step) {
-      const t = await (hooks.target ?? elementTargets(this.x, app))(step.click);
+      const t = await (hooks.target ?? elementTargets(this.x, app))(step.click, step.option != null ? { popup: true } : undefined);
       await on("click", Array.isArray(t) ? t : null, Array.isArray(t) ? this.x.lastSize?.(app) : null, Array.isArray(t) ? undefined : `element ${t}`);
       checkAbort(sig);
       if (step.hold_ms != null && !(Number.isFinite(step.hold_ms) && step.hold_ms >= 0 && step.hold_ms <= 5000)) throw new Error("hold_ms must be 0-5000");

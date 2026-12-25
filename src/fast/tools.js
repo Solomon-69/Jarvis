@@ -11,15 +11,15 @@ const obj = (properties, required = []) => ({ type: "object", properties, ...(re
 export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app" };
 // Whole jobs in one call, without the screen (agent/native-tools/), and how each is told here.
 const JOBS = {
-  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (names or patterns), make_folder.",
+  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (names or patterns; zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file).",
   new_note: "A new note in Notes; its first line is the title.",
   notes: "Find notes by words and read them; add_to appends text to the note with that title.",
-  calendar: "List events from one day to another, or add one.",
+  calendar: "List events from one day to another, or add one (alert, place and notes too).",
   reminders: "Add, list or complete reminders.",
   document: "A new document file with a title, text and optional table, saved and opened.",
   textedit: "Write plain text or code in TextEdit, saved to save_path when given.",
   pages: "A new Pages document with this text.",
-  numbers: "A new Numbers table from rows, or read the open one.",
+  numbers: "A new Numbers table from rows (create_table); read the open one; or sort it, add rows with sums and set cells, all in one edit_table.",
   keynote: "Change the chart on the current Keynote slide.",
   quicktime: "The open film: go to the first frame of a colour and pause (find_color), look at frames (sample_frames), jump to a second (seek).",
   check_dates: "Which events overlap. Always use it before saying whether dates clash.",
@@ -47,7 +47,7 @@ export const ACT = {
 {menu: "File > Export To > PDF…"} any command of the app's menus, without opening them
 {press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional
-{key: "cmd+shift+n"}, with repeat; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
+{key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row of keys, 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}
 {draw: [[[x, y], …], …]} lines with the real pen, only when a drawing was asked for; {shift: {target, by, px_per_unit}} moves a clip or slider by an amount

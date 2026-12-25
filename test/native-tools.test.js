@@ -153,3 +153,14 @@ test("toolsFor: intent-gates native tools and Verifier trusts direct native tool
   assert.equal(v.unchecked.size, 0);
   assert.equal(await v.review([], null, "Dark Mode is now on."), null);
 });
+
+test("Numbers: sort, add a row with a sum and set a cell go in one script", async () => {
+  const { runNumbers } = await import("../src/agent/native-tools/iwork.js");
+  let script = "";
+  const run = async (cmd, args) => { script = args[1]; return "Boat\tTotal\nTeal\t720"; };
+  const r = await runNumbers({ action: "edit_table", sort_by: "Total", descending: true, add_rows: [["Total", "", "=SUM(C2:C5)"]], cells: { b7: "12" } }, { run });
+  assert.match(r.text, /^ok: the table is now:\nBoat/);
+  assert.match(script, /sort t by column at_ direction descending[\s\S]*add row below last row of t[\s\S]*cell 3 of last row of t to "=SUM\(C2:C5\)"[\s\S]*cell "B7" of t to "12"/);
+  assert.match((await runNumbers({ action: "edit_table" }, { run })).text, /needs sort_by/);
+  assert.match((await runNumbers({ action: "edit_table", cells: { "x; quit": 1 } }, { run })).text, /not a cell/);
+});

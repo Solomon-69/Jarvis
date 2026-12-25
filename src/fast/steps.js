@@ -39,7 +39,12 @@ async function goTo(engine, app, path, signal) {
   const fields = (els) => els.filter((e) => /field|combo/.test(e.role)).length;
   const before = fields(parts(await x.ax(app)));
   await x.key(app, "cmd+shift+g");
-  const box = await waitFor(x, app, (els) => byId(els, /^PathTextField$/i) ?? (fields(els) > before && els.filter((e) => /field|combo/.test(e.role)).at(-1)), 2500, signal);
+  const there = (els) => byId(els, /^PathTextField$/i) ?? (fields(els) > before && els.filter((e) => /field|combo/.test(e.role)).at(-1));
+  let box = await waitFor(x, app, there, 1200, signal);
+  if (!box) { // the panel did not have the keys yet (Preview's own Export panel): give them to its name field and ask again
+    const name = byId(parts(await x.ax(app)), NAME);
+    if (name) { await x.click(app, name.n); await x.key(app, "cmd+shift+g"); box = await waitFor(x, app, there, 2500, signal); }
+  }
   if (!box) throw new Error("the panel did not show its box for a folder");
   await x.key(app, "cmd+a");
   await engine.typeText(app, path, signal);

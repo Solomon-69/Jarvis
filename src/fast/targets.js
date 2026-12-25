@@ -25,7 +25,7 @@ function inFront(els) {
 const say = (e) => `${e.n} ${e.role} "${(e.name || e.help || e.value || e.id).slice(0, 50)}"`;
 
 /** {n} of the one element that fits, {many: [...]} or {none: true}. field: only something to type in. */
-export function findNamed(tree, want, { field = false } = {}) {
+export function findNamed(tree, want, { field = false, popup = false } = {}) {
   const all = [];
   for (const l of String(tree ?? "").split("\n")) { const e = readLine(l); if (!e) continue; if (e.role === "menu bar") break; all.push(e); }
   const m = ROLE_WORD.exec(String(want).trim()), wants = [{ w: norm(want), role: null }, ...(m ? [{ w: norm(m[2]), role: m[1].toLowerCase().replace("checkbox", "check box") }] : [])];
@@ -36,7 +36,7 @@ export function findNamed(tree, want, { field = false } = {}) {
   }
   for (const els of front ? [front, all] : [all]) for (const { w, role } of wants) {
     if (!w) continue;
-    const pool = els.filter((e) => (field ? FIELD.test(e.role) : true) && (!role || e.role.includes(role)));
+    const pool = els.filter((e) => (field ? FIELD.test(e.role) : popup ? /pop ?up|menu button|combo/.test(e.role) : true) && (!role || e.role.includes(role)));
     const names = (e) => [e.name, e.id, e.help, FIELD.test(e.role) || !/button|link/.test(e.role) ? e.value : ""].map(norm).filter(Boolean);
     for (const fits of [(n) => n === w, (n) => n.startsWith(w), (n) => w.length > 2 && n.includes(w)]) {
       const hits = pool.filter((e) => names(e).some(fits));
@@ -48,6 +48,12 @@ export function findNamed(tree, want, { field = false } = {}) {
       if (lone.length === 1) return { n: lone[0].n, el: lone[0] };
       return { many: lone.slice(0, 6).map(say) };
     }
+  }
+  if (popup) { // a pop-up menu often has its name in the words just before it: "Format: [JPEG]"
+    const els = front ?? all, w = norm(want).replace(/:$/, ""), at = els.findIndex((e) => /text/.test(e.role) && [e.name, e.value].map((v) => norm(v ?? "").replace(/:$/, "")).includes(w));
+    const next = at < 0 ? null : els.slice(at + 1, at + 4).find((e) => /pop ?up|menu button/.test(e.role));
+    if (next) return { n: next.n, el: next };
+    return findNamed(tree, want, { field });
   }
   if (field) { // the only field there is, when its own name says nothing
     const f = (front ?? all).filter((e) => FIELD.test(e.role) && !e.states.includes("disabled"));
@@ -73,13 +79,13 @@ export class TargetError extends Error {}
 
 /** (target) => what the executor takes. A name is looked for until it is there, at most `waitMs`. */
 export function namedTargets(x, app, { signal, waitMs = WAIT_MS, now = Date.now, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) } = {}) {
-  return async (target, { field = false } = {}) => {
+  return async (target, { field = false, popup = false } = {}) => {
     if (typeof target === "string" && /^\d+$/.test(target.trim())) return Number(target);
     if (typeof target !== "string") return target;
     const end = now() + waitMs;
     for (let last; ; ) {
       if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new Error("aborted");
-      try { last = findNamed(await x.ax(app), target, { field }); } catch (e) { if (now() >= end) throw e; last = null; }
+      try { last = findNamed(await x.ax(app), target, { field, popup }); } catch (e) { if (now() >= end) throw e; last = null; }
       if (last?.n !== undefined) return last.n;
       if (last?.many) throw new TargetError(`"${target}" fits ${last.many.length} things: ${last.many.join("; ")}. Give the number of the one you mean.`);
       if (now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app} within ${Math.round(waitMs / 1000)} s.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""} Use one of these, a menu step, or observe with find.`);

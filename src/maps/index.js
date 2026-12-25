@@ -1,6 +1,7 @@
 // What Jarvis knows about where things are: the layouts of the apps on this Mac (apps.js), of popular web pages (sites.json, made by
 // tools/maps/) and the ways that worked before (routes.js). A task gets only the part that fits its words, for the app or page in
 // front and the ones it names: a few lines, so the first step can go straight to the right control. Names and places only.
+import { APP_LINKS, linksText } from "./app-links.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { knownHighRisk } from "../executor/highrisk.js";
@@ -56,7 +57,7 @@ export function appsIn(words, list = installed()) {
 const key = (r) => (r[1] ? `${r[0]} (${r[1]})` : r[0]);
 export function appText(m, want) {
   const menus = best(want, m.menus ?? [], (r) => r[0], 12), controls = best(want, m.controls ?? [], (c) => c.replace(/^\S+ /, ""), 8), pages = best(want, m.pages ?? [], (p) => p[0], 4);
-  const rows = [menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
+  const rows = [linksText(m.id), menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
   return rows.length ? `${m.name}: ${rows.join("\n  ")}` : "";
 }
 
@@ -75,7 +76,7 @@ export function mapsFor(words, { app, host } = {}) {
   if (host && !hosts.length && siteMap(host)) hosts.push(host);
   for (const h of hosts) { const t = siteText(h, siteMap(h), want); if (t) { parts.push(t); used.push(h); } }
   const ids = [...new Set([...named.map((a) => bundleOf(a.path)), ...(named.length || hosts.length ? [] : [app])])].filter((id) => id && !(knownHighRisk(id) && knownHighRisk(id).kind !== "browser"));
-  for (const id of ids.slice(0, MOST)) { const m = appMap(id), t = m && appText(m, want); if (t) { parts.push(t); used.push(m.name); } }
+  for (const id of ids.slice(0, MOST)) { const m = appMap(id) ?? (APP_LINKS[id] && { name: named.find((a) => bundleOf(a.path) === id)?.name ?? id.split(".").at(-1) }), t = m && appText({ ...m, id }, want); if (t) { parts.push(t); used.push(m.name); } }
   const known = routesFor(tokens(words), { apps: ids, hosts });
   if (known.length) parts.push(`worked before:\n${known.map((r) => `  ${r}`).join("\n")}`);
   return { text: parts.join("\n"), names: used, ids, hosts };

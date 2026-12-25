@@ -144,8 +144,8 @@ test("src/ starts osascript only through the resident pool", () => {
   }
   assert.deepEqual(bad, []);
   const sh = readFileSync(join(root, "agent/native-tools/sh.js"), "utf8");
-  assert.match(sh, /run === exec \? applescript\(/);
-  assert.match(sh, /run === exec \? runJxa\(/);
+  assert.match(sh, /if \(run !== exec\) return run\([^\n]*\n\s*await mayScript\(script\);\s*return applescript\(/);
+  assert.match(sh, /run === exec \? \(await mayScript\(script\), runJxa\(/);
 });
 
 const mac = process.platform === "darwin";

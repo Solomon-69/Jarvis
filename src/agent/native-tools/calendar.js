@@ -9,6 +9,9 @@ export const CALENDAR_PROPERTIES = {
   title: { type: "string", description: "add: the event's title" },
   start: { type: "string", description: "add: YYYY-MM-DD HH:MM, or YYYY-MM-DD for the whole day" },
   end: { type: "string", description: "add: same form; one hour later when left out" },
+  alert_minutes: { type: "number", description: "add: an alert so many minutes before (60 for an hour)" },
+  location: { type: "string", description: "add: where" },
+  notes: { type: "string", description: "add: notes" },
   calendar: { type: "string", description: "add: calendar name, only when the user names one" },
 };
 
@@ -43,14 +46,15 @@ async function list({ from, to }, run) {
   return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar})`).join("\n")}` };
 }
 
-async function add({ title, start, end, calendar }, run) {
+async function add({ title, start, end, calendar, alert_minutes, location, notes }, run) {
+  const alert = Number.isFinite(alert_minutes) && alert_minutes >= 0 ? -Math.round(alert_minutes) : null;
   if (!String(title ?? "").trim()) return { text: "error: title is required" };
   const a = when(start), b = end ? when(end) : { at: new Date(+a.at + 3_600_000) };
   if (a.timed && b.at <= a.at) return { text: "error: end must be after start" };
   const name = await jxa(`const C = Application("Calendar"), want = ${JSON.stringify(calendar ?? "")};
     const c = C.calendars().find((x) => x.writable() && (!want || x.name().toLowerCase() === want.toLowerCase()));
     if (!c) throw new Error("no calendar" + (want ? " called " + want : "") + " can be written to");
-    const e = C.Event({ summary: ${JSON.stringify(String(title))}, startDate: new Date(${+a.at}), endDate: new Date(${+b.at}), alldayEvent: ${!a.timed} });
-    c.events.push(e); c.name()`, 30000, run);
-  return { text: `ok: added “${title}” on ${show(a.at, !a.timed)} to the calendar ${name}` };
+    const e = C.Event({ summary: ${JSON.stringify(String(title))}, startDate: new Date(${+a.at}), endDate: new Date(${+b.at}), alldayEvent: ${!a.timed}${location ? `, location: ${JSON.stringify(String(location))}` : ""}${notes ? `, description: ${JSON.stringify(String(notes))}` : ""} });
+    c.events.push(e);${alert === null ? "" : ` e.displayAlarms.push(C.DisplayAlarm({ triggerInterval: ${alert} }));`} c.name()`, 30000, run);
+  return { text: `ok: added “${title}” on ${show(a.at, !a.timed)} to the calendar ${name}${alert === null ? "" : `, with an alert ${-alert} minutes before`}` };
 }

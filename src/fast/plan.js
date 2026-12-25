@@ -4,6 +4,7 @@
 // known to have worked, so a finished job costs no further thought of the model.
 import { isBrowser } from "../agent/weblink.js";
 import { frontApp } from "../executor/pen.js";
+import { appOfAddress } from "../maps/app-links.js";
 import * as W from "../rules/words.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -26,7 +27,8 @@ export function segments(app, steps) {
     const step = press !== undefined ? { click: press, ...rest } : rest;
     if (other) at = other;
     if ("open" in step) {
-      const v = String(step.open);
+      const v = String(step.open), own = appOfAddress(step.file ?? v);
+      if (own) { list.push({ open: { app: (at = own), file: step.file ?? v } }); continue; }
       if (OUT.test(v) && !/\.app$/i.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
       else if ("search" in step && isBrowser(v)) list.push({ open: { app: (at = v), search: step.search } });
       // Any other app has a search box of its own.
@@ -36,6 +38,14 @@ export function segments(app, steps) {
       continue;
     }
     if (!Object.keys(step).length) continue;
+    if (Array.isArray(step.keys)) { // a row of keys, so many times over
+      const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ({ key: String(key) }));
+      if (!at) return { error: "name the app the steps are for" };
+      if (row.length * times > 300) return { error: "more than 300 keys in one step" };
+      const all = Array.from({ length: times }, () => row.map((k) => ({ ...k }))).flat(), last = list.at(-1);
+      if (last?.steps && last.app === at) last.steps.push(...all); else list.push({ app: at, steps: all });
+      continue;
+    }
     if (!at) return { error: "name the app the steps are for" };
     const last = list.at(-1);
     if (last?.steps && last.app === at) last.steps.push(step); else list.push({ app: at, steps: [step] });
@@ -105,6 +115,7 @@ export async function fastAct(run, args = {}, view) {
     last = d.events.at(-1);
     if (d.failed) {
       ok = false;
+      if (/no single menu item|nothing called/.test(d.failed.error)) (run.missed ??= new Set()).add(seg.app); // its map may be old (maps/after.js)
       const rest = plan.list.slice(i).reduce((k, s) => k + (s.steps?.length ?? 1), 0) - d.failed.i - 1;
       said.push(`step ${n + d.failed.i + 1} (${short(seg.steps[d.failed.i] ?? "until")}) failed: ${d.failed.error}${rest > 0 ? ` The ${rest} step(s) after it did not run.` : ""}`);
       more.push(...pictures(r));

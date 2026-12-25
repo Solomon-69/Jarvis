@@ -23,6 +23,9 @@ export const QUICKTIME_PROPERTIES = {
   count: { type: "integer", description: "For sample_frames: number of frames to sample (4-25, default 16)" },
 };
 
+/** AppleScript writes numbers the way the person's Mac does: "12,5" in France. */
+const secs = (t) => Number(String(t).replace(",", "."));
+
 async function qtDocInfo(run) {
   const out = await osascript(`tell application id ${asq(QT)}
     if (count of documents) is 0 then return ""
@@ -35,7 +38,7 @@ async function qtDocInfo(run) {
   end tell`, 10000, run);
   if (!out) return null;
   const [name, file, dur, cur, playing] = out.split("\t");
-  return { name, file, duration: Number(dur), current_time: Number(cur), playing: playing === "true" };
+  return { name, file, duration: secs(dur), current_time: secs(cur), playing: playing === "true" };
 }
 
 /** The helper's film reader (native/ Film.swift), or null without it. */
@@ -64,7 +67,7 @@ export async function runQuickTime(args = {}, ctx = {}) {
     end tell`, 10000, run);
     if (out === "none") return { text: "error: no open document in QuickTime Player" };
     const [cur, playing] = out.split("\t");
-    return { text: `ok: QuickTime seeked to ${Number(cur).toFixed(3)}s (playing=${playing})` };
+    return { text: `ok: QuickTime seeked to ${secs(cur).toFixed(3)}s (playing=${playing})` };
   }
 
   if (action === "sample_frames") {
@@ -109,7 +112,7 @@ export async function runQuickTime(args = {}, ctx = {}) {
       return (current time of d as text) & tab & (playing of d as text)
     end tell`, 10000, run);
     const [cur, playing] = out.split("\t");
-    return { text: `ok: QuickTime sought ${Number(cur).toFixed(3)}s, the first ${color} frame of "${info.name}" (playing=${playing})` };
+    return { text: `ok: QuickTime sought ${secs(cur).toFixed(3)}s, the first ${color} frame of "${info.name}" (playing=${playing})` };
   }
 
   return { text: "error: action must be info, seek, sample_frames or find_color" };

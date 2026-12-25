@@ -4,7 +4,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { READY, SEARCH } from "./ready-links.mjs";
 
-const [, , outFile, searchFile, bangsFile] = process.argv, search = JSON.parse(readFileSync(searchFile, "utf8")), bangs = JSON.parse(readFileSync(bangsFile, "utf8"));
+// Several out files, joined by commas: a later one replaces the results page of an earlier one.
+const [, , outFiles, searchFile, bangsFile] = process.argv, search = JSON.parse(readFileSync(searchFile, "utf8")), bangs = JSON.parse(readFileSync(bangsFile, "utf8"));
 const host = (u) => { try { return new URL(u.replace("{{{s}}}", "x")).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const DULL = /^(?:skip|jump|aller au|passer|sign|log|connexion|se connecter|s'inscrire|register|create account|join|subscribe|privacy|terms|cookie|accessibility|main content|menu|more|home|accueil|results?|next|previous|\d|main navigation|footer|show|close|open|toggle|en|fr|english|français)\b/i;
 const OTHER_LANGUAGE = /^https:\/\/[a-z]{2,3}\.(?:wiki|m\.wiki)/;
@@ -14,8 +15,10 @@ for (const b of bangs) (names[host(b.u)] ??= new Set()).add(b.s.replace(/\s*\(.*
 Object.assign(search, SEARCH);
 const out = {};
 let seen = 0, blocked = 0;
-for (const line of readFileSync(outFile, "utf8").split("\n").filter(Boolean)) {
-  const r = JSON.parse(line), h = r.host, home = r.home?.blocked ? null : r.home, res = r.results?.blocked ? null : r.results;
+const looked = new Map();
+for (const f of outFiles.split(",")) for (const line of readFileSync(f, "utf8").split("\n").filter(Boolean)) { const r = JSON.parse(line), had = looked.get(r.host); looked.set(r.host, had ? { ...had, ...r, home: r.home && !r.home.blocked ? r.home : had.home } : r); }
+for (const r of looked.values()) {
+  const h = r.host, home = r.home?.blocked ? null : r.home, res = r.results?.blocked ? null : r.results;
   seen++;
   if (!home && !res) { blocked++; if (!search[h] && !READY[h]) continue; }
   const m = {}, bad = res && /404|not found|page introuvable|error/i.test(res.title);

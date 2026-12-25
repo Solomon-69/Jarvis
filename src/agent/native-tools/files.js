@@ -14,11 +14,14 @@ export const FILES_HELP = "Work with files inside the user's home folder without
   "Use rename to rename multiple files in one call instead of renaming one by one in Finder/Explorer. Use read_pdf to read tables or text from a PDF directly.";
 
 export const FILES_PROPERTIES = {
-  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf"], description: "File operation to perform" },
+  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture"], description: "File operation to perform" },
   path: { type: "string", description: "Folder path (for list/rename) or PDF file path/name (for read_pdf). Relative paths check ~, ~/Desktop, and ~/Documents." },
   query: { type: "string", description: "find: words in the file name or text" },
   names: { type: "array", items: { type: "string" }, description: "move: file names or patterns such as *.png, inside path" },
-  to: { type: "string", description: "move: the folder to move into; made when missing" },
+  to: { type: "string", description: "move: the folder to move into, made when missing; zip, picture: the new file's name" },
+  zip: { type: "boolean", description: "move: also zip `to`" },
+  turn: { type: "string", enum: ["right", "left", "around"], description: "picture: turn it" },
+  width: { type: "number", description: "picture: new width in pixels" },
   renames: {
     type: "array",
     description: "For rename: list of {from, to} filenames inside path (keeps files in the same folder, never overwrites existing files)",
