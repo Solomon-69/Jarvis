@@ -9,12 +9,13 @@ import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
 import { evaluate, spokenSum } from "./math.js";
+import { inFront } from "./native-tools/in-front.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { emptyUsage } from "./chat.js";
 
 const installed = darwinApps();
-const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|jarvis|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
+const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
 const TRAIL = /(?:[\s,]+(?:please|for me|now|thanks|thank you|right now))+$/i;
 const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
 const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
@@ -47,6 +48,9 @@ const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, "."
 /** One request without "and": {rounds, check}, or null when it is not an instant action. */
 function single(t, find, prev) {
   let m;
+  // One small thing in the app in front: scroll, tabs, back, full screen.
+  const small = inFront(t);
+  if (small) return { rounds: [[call("in_front", small)]], check: last("Done.") };
   // Sums, in Calculator when it is named or was just opened, else answered straight away.
   if ((m = /^(?:(?:what(?:'s| is| are)|calculate|compute|work out|do|how much is|type|enter)\s+)?(.+?)(?:\s+(?:in|on|using|with)\s+(?:the\s+)?calculator)?$/i.exec(t))) {
     const expr = spokenSum(m[1]);
@@ -87,6 +91,7 @@ function single(t, find, prev) {
     const w = m[1].toLowerCase(), button = /^(?:allow|yes|ok|okay|accept)$/.test(w) ? "yes" : "no";
     return { rounds: [[call("system_popup", { action: "press", button })]], check: last("Done.") };
   }
+  if ((m = /^(?:press|click|hit|tap|choose) (allow|don['’]?t allow)\b.{0,90}\bpop.?up$/i.exec(t))) return { rounds: [[call("system_popup", { action: "press", button: /^allow/i.test(m[1]) ? "yes" : "no" })]], check: last("Done.") };
   if ((m = /^(?:open|launch|run|allow)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app)?\s+(?:to open\s+)?anyway$/i.exec(t))) return { rounds: [[call("open_blocked_app", { app: m[1] })]], check: last("Done.") };
   // The web: a search or an address, in the browser named or the usual one. "Search Safari for X" names the browser first.
   t = t.replace(/^(search|look) (?:in |on |through |up )?(safari|google chrome|chrome|firefox|arc|brave|microsoft edge|edge|google|the (?:web|internet)|online) for (.+)$/i, (_, v, where, what) => `search for ${what}${BROWSER.test(where) ? ` in ${where}` : ""}`);
@@ -111,6 +116,10 @@ function single(t, find, prev) {
   if ((m = /^(?:remind me to|add a reminder to|create a reminder to|set a reminder to)\s+(.+?)(?:\s+(today|tomorrow))?(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))?(?:\s+(today|tomorrow))?$/i.exec(t)) && !/\b(?:on|next|every|in \d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(m[1])) {
     const due = m[2] ?? m[4];
     return { rounds: [[call("reminders", { action: "add", title: m[1], ...((due || m[3]) && { due_date: (due ?? "today").toLowerCase() }), ...(m[3] && { due_time: m[3] }) })]], check: last("The reminder is added.") };
+  }
+  if ((m = /^(?:go back to|get back to|take me (?:back )?to|bring (?:up|back)|switch (?:back |over )?to|go to|return to|back to)\s+(.+)$/i.exec(t))) {
+    const app = BROWSER.test(m[1]) ? browserNamed(m[1], find) : appNamed(m[1], find);
+    if (app) return { rounds: [[call("open_app", { app })]], check: done(`${app === "browser" ? "The browser" : app} is in front.`), app };
   }
   if ((m = /^(?:open|launch|start|open up|start up)\s+(.+)$/i.exec(t))) {
     const names = m[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => (BROWSER.test(w) ? browserNamed(w, find) : appNamed(w, find)));

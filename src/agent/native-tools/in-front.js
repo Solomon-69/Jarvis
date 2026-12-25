@@ -1,0 +1,88 @@
+// The small things people say most, done in the app in front without a look at the screen: scroll, close a tab, go back, full screen,
+// play or pause. Each is one key or one press, so it takes a fraction of a second where a planned step takes two or more.
+import { frontApp } from "../../executor/pen.js";
+import { platform } from "../../platform/index.js";
+import { controls } from "./press-named.js";
+
+const BROWSER = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\.browser|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
+/** action -> [key, what was done, only in a browser]. */
+const KEYS = {
+  close_tab: ["cmd+w", "Closed the tab."], new_tab: ["cmd+t", "Opened a new tab."], reopen_tab: ["cmd+shift+t", "Brought the tab back.", true],
+  next_tab: ["ctrl+Tab", "Next tab."], previous_tab: ["ctrl+shift+Tab", "Previous tab."],
+  back: ["cmd+[", "Went back."], forward: ["cmd+]", "Went forward."], reload: ["cmd+r", "Reloaded.", true],
+  top: ["cmd+Up", "At the top."], bottom: ["cmd+Down", "At the bottom."], zoom_in: ["cmd+=", "Bigger."], zoom_out: ["cmd+-", "Smaller."], actual_size: ["cmd+0", "Normal size."],
+  new_window: ["cmd+n", "Opened a new window."], close_window: ["cmd+shift+w", "Closed the window.", true], minimise: ["cmd+m", "Minimised."], hide: ["cmd+h", "Hidden."],
+  undo: ["cmd+z", "Undone."], redo: ["cmd+shift+z", "Done again."], copy: ["cmd+c", "Copied."], select_all: ["cmd+a", "All selected."], save: ["cmd+s", "Saved."],
+};
+export const wantsInFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && /\b(?:scroll|tabs?|full ?screen|pause|zoom|undo|reload|refresh|minimi[sz]e)\b/i.test(m.content));
+export const IN_FRONT_HELP = "Do one small thing in the app the user sees, in one call, without observing it first: scroll, tabs, back, reload, full screen, play or pause, zoom, undo.";
+export const IN_FRONT_PROPERTIES = {
+  action: { type: "string", enum: [...Object.keys(KEYS), "scroll_up", "scroll_down", "full_screen", "leave_full_screen", "play", "pause"] },
+  pages: { type: "number", description: "How far to scroll, in screens (default 0.8)" },
+  app: { type: "string", description: "Another app than the one in front" },
+};
+
+/** The one button of a page or player whose name says `what`. */
+export function playerButton(ax, what) {
+  const hits = controls(ax).filter((c) => /button|toggle|check ?box/.test(c.role) && !c.disabled && c.names.some((n) => what.test(n)));
+  return hits[0]?.index ?? null;
+}
+const FULL = /^(?:enter |go )?full ?screen(?: mode)?(?: \(?f\)?| keyboard shortcut f)?$|^(?:plein écran|pantalla completa|vollbild)/i;
+const EXIT = /^exit full ?screen/i;
+const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboard shortcut k)?$/i;
+
+export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp } = {}) {
+  const x = rt?.engine?.x, action = String(args.action ?? "");
+  if (os !== "darwin" || typeof x?.key !== "function") return { text: "error: not available here" };
+  try {
+    const f = args.app ? { bundle: String(args.app) } : await front(), app = f?.bundle || f?.name;
+    if (!app || app === "com.solomon.macpilot") return { text: "error: no app is in front" };
+    if (/^scroll_(up|down)$/.test(action)) {
+      const pages = Math.min(20, Math.max(0.1, Number(args.pages) || 0.8));
+      await x.scroll(app, undefined, action.slice(7), pages);
+      return { app, text: "ok: Scrolled." };
+    }
+    if (action === "play" || action === "pause" || action === "full_screen" || action === "leave_full_screen") {
+      const what = action === "full_screen" ? FULL : action === "leave_full_screen" ? EXIT : PLAY, ax = await x.ax(app), i = playerButton(ax, what);
+      if (i !== null) { await x.click(app, i); return { app, text: action === "full_screen" ? "ok: Full screen." : "ok: Done." }; }
+      if (action === "leave_full_screen") { await x.key(app, "Escape"); return { app, text: "ok: Done." }; }
+      if (action === "full_screen") { await x.key(app, "ctrl+cmd+f"); return { app, text: "ok: Full screen." }; }
+      return { text: `error: nothing in front has a ${action} button` };
+    }
+    const k = KEYS[action];
+    if (!k) return { text: `error: unknown action ${action}` };
+    if (k[2] && !BROWSER.test(app)) {
+      if (action !== "close_window") return { text: "error: that works in a browser only" };
+      await x.key(app, "cmd+w");
+    } else await x.key(app, k[0]);
+    return { app, text: `ok: ${k[1]}` };
+  } catch (e) { return { text: `error: ${e.message}` }; }
+}
+
+// What people say for each, whole sentences only.
+const SAID = [
+  [/^(?:scroll|go|move|page)(?: scroll)*(?: (?:the|this) page)? (up|down)(?: (?:a )?(?:bit|little)(?: more)?| more| again| some more)?$/, (m, t) => ({ action: `scroll_${m[1]}`, ...(/\b(?:bit|little)\b/.test(t) && { pages: 0.4 }) })],
+  [/^keep scrolling(?: down)?$/, () => ({ action: "scroll_down" })],
+  [/^(?:scroll|go) (?:all the way )?(?:back )?(?:up )?to the (top|bottom)(?: of (?:the|this) page)?$/, (m) => ({ action: m[1] })],
+  [/^(?:close|shut) (?:this|the|that|the current) tab$/, () => ({ action: "close_tab" })],
+  [/^(?:open|make|give me) a new tab$|^new tab$/, () => ({ action: "new_tab" })],
+  [/^(?:reopen|bring back|open again) (?:the|that|my) (?:last |closed )?tab$/, () => ({ action: "reopen_tab" })],
+  [/^(?:go to |switch to |show )?(?:the )?(next|previous|last) tab$/, (m) => ({ action: m[1] === "next" ? "next_tab" : "previous_tab" })],
+  [/^(?:go )?back(?: a page| one page| to the (?:last|previous) page)?$/, () => ({ action: "back" })],
+  [/^go forward(?: a page| one page)?$/, () => ({ action: "forward" })],
+  [/^(?:reload|refresh)(?: (?:the|this) page| it| this)?$/, () => ({ action: "reload" })],
+  [/^(?:make|put|play|go|open)?(?: (?:it|this|that|the video|the window))?(?: in| into| to)?(?: a)? ?full ?screen(?: mode)?$/, () => ({ action: "full_screen" })],
+  [/^(?:exit|leave|get out of|close|stop|end) (?:the )?full ?screen(?: mode)?$/, () => ({ action: "leave_full_screen" })],
+  [/^(pause|play|resume|unpause)(?: (?:it|this|that|the video|the music|the song))?$/, (m) => ({ action: m[1] === "pause" ? "pause" : "play" })],
+  [/^zoom (in|out)$/, (m) => ({ action: `zoom_${m[1]}` })],
+  [/^(?:close|shut) (?:this|the|that) window$/, () => ({ action: "close_window" })],
+  [/^minimi[sz]e(?: (?:this|the|that) window| it| this)?$/, () => ({ action: "minimise" })],
+  [/^hide (?:this|the|that) (?:window|app)$/, () => ({ action: "hide" })],
+  [/^undo(?: (?:that|this|it))?$/, () => ({ action: "undo" })], [/^redo(?: (?:that|this|it))?$/, () => ({ action: "redo" })],
+  [/^copy (?:that|this|it)$/, () => ({ action: "copy" })], [/^select (?:all|everything)$/, () => ({ action: "select_all" })],
+];
+export function inFront(t) {
+  const s = String(t).toLowerCase().replace(/\s+/g, " ").trim();
+  for (const [re, to] of SAID) { const m = re.exec(s); if (m) return to(m, s); }
+  return null;
+}

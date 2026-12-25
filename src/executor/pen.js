@@ -197,7 +197,9 @@ export async function drawFront(app, pixelLines, { size, window, signal, stroke,
   let done = 0;
   let regained = 0, lost = false, taken = 0;
   try {
-    const frame = await bringUp(target, id);
+    // The app the user already sees needs no bringing up and no settling: three seconds less for every drawing step.
+    const seen = stroke && isApp(was, target) ? await onScreenFrame(target, id) : null;
+    const frame = seen && seen.top !== false && sameShape(size, seen) ? seen : await bringUp(target, id);
     if (!frame) throw new Error(`${app}'s window${id ? ` ${id} (the one the screenshot shows)` : ""} did not come to the top of the screen; nothing was drawn`);
     const lines = pixelLines.map((l) => l.map((p) => toScreen(p, size, frame)));
     const where = `window ${frame.id ?? "?"} ${frame.width}x${frame.height} pt at (${frame.x}, ${frame.y}), screenshot ${size.width}x${size.height} px`;
@@ -209,14 +211,14 @@ export async function drawFront(app, pixelLines, { size, window, signal, stroke,
     // The first events after the service starts can be dropped while macOS settles its decision,
     // so the hover is tried three times.
     let at = null;
-    for (let t = 0; t < 3; t++) {
+    for (let t = 0; t < 3 && !stroke; t++) {
       if (t) await pause(500);
       await jxa("move", JSON.stringify(lines[0][0]));
       await pause(WARM_MS);
       at = JSON.parse(await jxa("point"));
       if (Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) <= 2) break;
     }
-    if (Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) > 2) {
+    if (at && Math.hypot(at[0] - lines[0][0][0], at[1] - lines[0][0][1]) > 2) {
       throw new Error(`nothing drawn: macOS dropped the mouse events because this service process (${process.execPath}) has no Accessibility. Let Jarvis.app host the service (it holds Accessibility and its child processes inherit it), or grant Accessibility to that binary`);
     }
     let i = 0, at0 = frame, now = lines;
@@ -245,10 +247,14 @@ export async function drawFront(app, pixelLines, { size, window, signal, stroke,
     }
     return { segments: done, where: regained ? `${where}; front regained ${regained} time(s)` : where, ...(taken && { taken }) };
   } finally {
-    await jxa("move", JSON.stringify(pointer)).catch(() => {});
-    await restore(was);
+    if (!isApp(was, target)) {
+      await jxa("move", JSON.stringify(pointer)).catch(() => {});
+      await restore(was);
+    }
   }
 }
+
+const isApp = (f, target) => [f?.bundle, f?.name].some((n) => (n || "").toLowerCase() === String(target).toLowerCase());
 
 const MAX_REGAINS = 3;
 const STROKE_PT = 1500; // points drawn per call of the helper: under a second, so a correction by voice is heard between two
