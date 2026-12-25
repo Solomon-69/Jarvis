@@ -76,7 +76,7 @@ struct BlobView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: name.title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
                     HStack(spacing: 5) {
-                        Circle().fill(name.ready ? Color.green : BrandPalette.accent).frame(width: 6, height: 6)
+                        Circle().fill(name.ready ? Color.green : Color(hex: BrandPalette.accent)).frame(width: 6, height: 6)
                         Text(verbatim: name.detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
