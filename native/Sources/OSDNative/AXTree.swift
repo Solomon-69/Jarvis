@@ -155,18 +155,21 @@ enum AXTree {
 
     private static func walk(
         _ el: AXUIElement, depth: Int,
-        lines: inout [String], map: inout [Int: AXUIElement], labels: inout [Int: String], nextIndex: inout Int
+        lines: inout [String], map: inout [Int: AXUIElement], labels: inout [Int: String], nextIndex: inout Int, inPage: Bool = false, most: Int = maxNodes
     ) {
-        if nextIndex >= maxNodes || depth > maxDepth { return }
+        if nextIndex >= most || depth > maxDepth { return }
         let p = fetchProps(el)
-        let sec = skipActionRoles.contains(p.role) ? [] : secondaryActions(el)
+        // Everything on a web page offers "Show Menu" and "Scroll To Visible": saying so on each line made pages three times as long to read,
+        // and kept every empty box around the text in the tree.
+        let page = inPage || p.role == "AXWebArea"
+        let sec = (page && p.role != "AXSlider" && p.role != "AXIncrementor") || skipActionRoles.contains(p.role) ? [] : secondaryActions(el)
 
         if depth > 0 && p.role == "AXGroup" && !p.children.isEmpty
             && clean(p.title).isEmpty && clean(p.desc).isEmpty && clean(p.id).isEmpty
             && clean(p.help).isEmpty && formatValue(p.value, role: p.role).isEmpty && sec.isEmpty {
             for child in p.children {
-                if nextIndex >= maxNodes { break }
-                walk(child, depth: depth, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex)
+                if nextIndex >= most { break }
+                walk(child, depth: depth, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex, inPage: page, most: most)
             }
             return
         }
@@ -179,8 +182,13 @@ enum AXTree {
         let isList = p.role == "AXOutline" || p.role == "AXTable" || p.role == "AXList"
         let limit = isList ? min(p.children.count, maxListChildren) : p.children.count
         for i in 0..<limit {
-            if nextIndex >= maxNodes { break }
-            walk(p.children[i], depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex)
+            if nextIndex >= most { break }
+            walk(p.children[i], depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex, inPage: page, most: most)
+        }
+        if p.role == "AXWebArea", !inPage, nextIndex >= most {
+            for late in PagePopups.late(in: el, seen: Array(map.values)) {
+                walk(late, depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex, inPage: true, most: most + PagePopups.room)
+            }
         }
     }
 

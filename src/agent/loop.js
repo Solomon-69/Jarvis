@@ -7,6 +7,7 @@
 // so runs and MCP clients share its per-app lanes (lanes.js): the tool calls of one turn on
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
+import { afterOpen } from "../popups/watch.js";
 import { project } from "./projection.js";
 import { popupNote } from "./native-tools/popup.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
@@ -231,6 +232,13 @@ export class AgentRun {
     return this.finish(false, text || `Paused: ${why}. Reply "continue" to resume.`, "error", `paused: ${why}`);
   }
 
+  /** The pop-ups of a page just opened (src/popups/). An instant "open x" does not wait for them. */
+  async clearPage(app, said) {
+    if (!said.startsWith("ok")) return "";
+    const alone = this.brain?.name === "instant", cleared = afterOpen(this.rt, app, { said: this.said, alone });
+    return alone ? "" : cleared;
+  }
+
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
@@ -267,7 +275,7 @@ export class AgentRun {
       if (p.open && !p.web && stage.on) { p.front = true; stage.is(p.open); }
       if (p.plan?.app && !p.error && !denied && name !== "draw" && name !== "quit_app") await stage.enter(p.plan.app);
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
-      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
+      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }, out.text += await this.clearPage(p.open, out.text); // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
         const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Jarvis ${name} ${p.open}` });

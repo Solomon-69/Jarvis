@@ -114,16 +114,24 @@ export function movedTitles(before, after, { query, host } = {}) {
   });
 }
 
+const STAYS_MS = 1000;
+const newTitle = (before, after) => after.find((t) => { const bare = t.replace(SUFFIX, "").trim(); return bare && !before.includes(t) && !BLANK.test(bare) && !/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(bare); }) ?? null;
+
 // Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.
-export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 15000, every = 400, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 15000, every = 200, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const end = now() + timeoutMs;
   let after = [];
-  let moved = false;
+  let moved = false, fresh = null, since = 0;
   for (;;) {
     after = await titles(app);
     moved ||= movedTitles(before, after, { query, host });
     const title = landedTitle(before, after, { query, host, moved, bar: host ? await bar(app).catch(() => null) : null });
     if (title) return { title };
+    // A page need not be named after its address (neal.fun shows "The Deep Sea"), and an address may lead to another site: a name that is
+    // new since the page was asked for, and stays, is that page. Waiting for the address's own name took the whole 15 s, then said it failed.
+    const own = query ? null : newTitle(before, after);
+    if (own !== fresh) { fresh = own; since = now(); }
+    if (own && now() - since >= STAYS_MS) return { title: own };
     if (now() >= end) return { title: null, titles: after };
     await sleep(every);
   }

@@ -19,6 +19,7 @@ import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
+import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js"; import { placeBar } from "./barplace.js";
 import { changeSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
@@ -202,6 +203,11 @@ export class DelegateRun {
         : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) })))
           : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) }));
+      // A cookie question over the page is answered here, so no step of the agent is spent on it (src/popups/).
+      if ((name === "observe" || name === "act") && args.app && !signal.aborted && await clearInResult(this.rt, String(args.app), result.content?.map((c) => c.text ?? "").join("\n"))) {
+        result = name === "observe" ? await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal }))
+          : { ...result, content: [...result.content, text("A cookie question that covered the page was answered meanwhile: observe again before using element numbers.").content[0]] };
+      }
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
@@ -246,7 +252,7 @@ export class DelegateRun {
     if (web?.error) return text(`error: ${web.error}`, true);
     if (web) {
       const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x, ...stage.web(app) }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
-      return text(said, said.startsWith("error"));
+      return text(said + (said.startsWith("ok") ? await afterOpen(this.rt, String(app), { said: this.said }) : ""), said.startsWith("error"));
     }
     stage.is(app);
     const x = this.rt.engine?.x;
