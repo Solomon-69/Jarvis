@@ -10,6 +10,7 @@
 // Like a built-in run, a delegated run works on a thread (thread.js): its instruction, steers, tool
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
+import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { withContext } from "./thread.js";
 import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
@@ -193,6 +194,7 @@ export class DelegateRun {
     try {
       result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
+        : isNativeTool(name) ? await this.direct(name, args, signal)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
@@ -207,6 +209,12 @@ export class DelegateRun {
     this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
     if (!this.result) this.status("planning");
     return result;
+  }
+
+  // A whole job in one call, without the screen (native-tools/).
+  async direct(name, args, signal) {
+    const r = await runNativeTool(name, args, nativeContext(this, signal));
+    return text(r.text, r.text.startsWith("error"));
   }
 
   // The answer for the command bar. Words the user added since the agent last looked keep the run

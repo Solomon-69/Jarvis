@@ -1,13 +1,15 @@
 // Spoken feedback outside live video: when the app asked for voice (POST /agent `speak`), the lines narrate.js chooses
 // (an acknowledgement, a progress line, the answer cut for speech) are spoken in the picked catalog voice
-// (voiceconf.js) by this Mac's own synthesizer (mac-voice.js): free, offline, nothing sent anywhere. The audio
+// (voiceconf.js) on this Mac: by the natural voices once they are downloaded (voice/natural.js, sentence by sentence, so the
+// first words come at once), else by macOS's own synthesizer (mac-voice.js). Nothing is sent anywhere. The audio
 // reaches the app as the same `voice` events a live planner's own voice uses (voiceout.js), one generation per line,
 // so playing, barge-in, echo filter and mute are the same. When a line cannot be synthesized the run stays silent
 // and the app is told once ({type: "voice", run_id, error}).
 
 import { Narrator, briefAnswer } from "./narrate.js";
-import { macVoice } from "./voiceconf.js";
+import { macVoice, voiceOf } from "./voiceconf.js";
 import { synthesize, RATE } from "./mac-voice.js";
+import { pieces } from "../voice/natural.js";
 
 const MAX_CHARS = 600;
 const CHUNK_BYTES = RATE; // half a second of PCM16 per event
@@ -60,27 +62,40 @@ export class SpokenLines {
     if (fill && out?.isFlushed?.(run, gen)) return;
     if (!fill && out?.wouldRepeat?.(run, text)) return;
     const picked = this.runs.rt?.cfg?.agent?.voice;
-    let pcm;
-    try { pcm = await this.synth(text, { voice: macVoice(picked, isChinese(text)), pace: picked?.pace ?? "normal" }); } catch (e) {
-      this.log(`tts: ${e.message}`);
-      return this.unavailable(run, "speech_failed");
-    }
-    if (fill && out.isFlushed?.(run, gen)) return;
-    if (!fill) out.hearRun(run, { serverContent: { outputTranscription: { text } } });
-    for (let at = 0; at < pcm.length; at += CHUNK_BYTES) {
-      const data = pcm.subarray(at, at + CHUNK_BYTES).toString("base64");
-      if (fill) out.fill(run, gen, data, RATE);
-      else out.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: `audio/pcm;rate=${RATE}`, data } }] } } });
+    const natural = this.natural?.speaks(text) ? this.natural : null, t0 = Date.now();
+    let bytes = 0, first = 0;
+    for (const part of natural ? pieces(text) : [text]) {
+      let pcm;
+      try { pcm = await this.make(part, picked, natural); } catch (e) {
+        this.log(`tts: ${e.message}`);
+        return bytes ? undefined : this.unavailable(run, "speech_failed");
+      }
+      if (fill && out.isFlushed?.(run, gen)) return;
+      if (this.runs.runs.get(run)?.stopped) return;
+      if (!fill && !bytes) out.hearRun(run, { serverContent: { outputTranscription: { text } } });
+      first ||= Date.now() - t0;
+      for (let at = 0; at < pcm.length; at += CHUNK_BYTES) {
+        const data = pcm.subarray(at, at + CHUNK_BYTES).toString("base64");
+        if (fill) out.fill(run, gen, data, RATE);
+        else out.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: `audio/pcm;rate=${RATE}`, data } }] } } });
+      }
+      bytes += pcm.length;
     }
     if (!fill) out.hearRun(run, { serverContent: { turnComplete: true } });
-    this.log(`tts: run ${run} spoke ${Math.round((pcm.length / (RATE * 2)) * 10) / 10} s on this Mac`);
+    this.log(`tts: run ${run} spoke ${Math.round((bytes / (RATE * 2)) * 10) / 10} s on this Mac, first sound after ${first} ms${natural ? ", natural voice" : ""}`);
+  }
+
+  /** One line as samples: the natural voice, or the Mac's own when that fails. */
+  async make(text, picked, natural) {
+    if (natural) try { return await natural.synthesize(text, { name: voiceOf(picked?.name)?.id, pace: picked?.pace, lang: "en" }); } catch (e) { this.log(`tts: natural voice: ${e.message}`); }
+    return this.synth(text, { voice: macVoice(picked, isChinese(text)), pace: picked?.pace ?? "normal" });
   }
 
   /** The Settings picker's sample of a voice: {audio: base64 PCM16 24 kHz, rate} or {error}. */
   async preview(voice, lang = "en") {
     const zh = String(lang).startsWith("zh");
     try {
-      const pcm = await this.synth(zh ? SAMPLE.zh : SAMPLE.en, { voice: macVoice({ name: voice }, zh) });
+      const pcm = await this.make(zh ? SAMPLE.zh : SAMPLE.en, { name: voice }, !zh && this.natural?.installed() ? this.natural : null);
       return { audio: Buffer.from(pcm).toString("base64"), rate: RATE };
     } catch (e) {
       this.log(`tts: preview: ${e.message}`);

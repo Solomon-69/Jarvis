@@ -27,8 +27,12 @@ import { TOGETHER_TOOL, togetherPlans, drawsIn, actTogether } from "./together.j
 import { withContext } from "./thread.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, forwardPoints } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, markScreen } from "../point/mark.js";
+import { nativeTools, runNativeTool } from "./native-tools/index.js";
 import { taskText } from "./carry.js";
 import { Standby, STANDBY_MS, channelTag } from "./standby.js";
+
+// The tools that do a whole job in one call without the screen (native-tools/). A deciding agent has them beside observe and act.
+export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts"]);
 
 export const CHANNEL_TOOLS = [
   ...TOOLS,
@@ -47,6 +51,7 @@ export const CHANNEL_TOOLS = [
   { name: "product_docs", description: PRODUCT_DOCS_HELP, inputSchema: { type: "object", properties: PRODUCT_DOCS_PROPERTIES } },
   { name: "forward_points", description: FORWARD_POINTS_HELP, inputSchema: { type: "object", properties: FORWARD_POINTS_PROPERTIES } },
   { name: "mark_screen", description: MARK_HELP, inputSchema: { type: "object", properties: MARK_PROPERTIES } },
+  ...nativeTools().map((t) => t.function).filter((f) => DIRECT.has(f.name)).map((f) => ({ name: f.name, description: f.description, inputSchema: f.parameters })),
   {
     name: "reply",
     description: "Answer the command bar user for the task run_id: one or two short sentences in the user's language. Call it once, when the task is done or cannot be done. " +
@@ -266,6 +271,7 @@ export class Channel {
     if (name === "product_docs") { const s = lookupProductDocs(args); return note(s, s.startsWith("error")); }
     if (name === "forward_points") { const s = await forwardPoints(this.rt.points, args); return note(s, s.startsWith("error")); }
     if (name === "mark_screen") { const s = await markScreen({ args, emit: (e) => this.runs?.publish?.({ ...e, t: Date.now() }), points: this.rt.points }); return note(s, s.startsWith("error")); }
+    if (DIRECT.has(name)) { const r = await runNativeTool(name, args, { rt: this.rt }); return note(r.text, r.text.startsWith("error")); }
     return this.rt.call(name, args, CLIENT);
   }
 

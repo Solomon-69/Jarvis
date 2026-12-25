@@ -10,6 +10,7 @@
 // `cielito claude --args` only writes the config and prints the flags, shell-quoted, for a
 // launcher that picks the account itself:
 //   limit-resume launch --cwd ~/.local/state/cielito/claude --claude-args "$(cielito claude --args)" --prompt ...
+import { DIRECT } from "../agent/channel.js";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -20,7 +21,7 @@ import { systemPrompt } from "./instructions.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const SERVER = "cielito";
-export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply"].map((t) => `mcp__${SERVER}__${t}`);
+export const ALLOWED = ["observe", "act", "act_together", "open_app", "open_settings", "resize_bar", "place_bar", "change_settings", "reply", ...DIRECT].map((t) => `mcp__${SERVER}__${t}`);
 
 // The value of --<flag> in extra (as "--flag v" or "--flag=v"), or "".
 export function extractFlag(extra = [], flag) {

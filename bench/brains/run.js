@@ -6,6 +6,7 @@ import { writeFileSync } from "node:fs";
 import { LOCAL_PROMPT, localTools } from "../../src/agent/local.js";
 import { ChatBrain } from "../../src/agent/chat.js";
 import { nowLine } from "../../src/agent/thread.js";
+import { LookAhead } from "../../src/agent/lookahead.js";
 import { TASKS } from "./tasks.js";
 import { World } from "./world.js";
 
@@ -16,7 +17,10 @@ const only = arg("only", "").split(",").filter(Boolean);
 
 async function one(task) {
   const world = new World(task.world), brain = new ChatBrain(cfg), t0 = Date.now();
-  const messages = [{ role: "system", content: LOCAL_PROMPT }, { role: "user", content: [nowLine(task.say, NOW), task.say].filter(Boolean).join("\n") }];
+  // What the app reads while the user is still speaking (lookahead.js); --plain 1 leaves it out.
+  const ahead = arg("plain") ? "" : await new LookAhead({ on: true, now: () => +NOW, run: async (tool, args) => ({ text: world.run(tool, args) }) }).note(task.say);
+  world.calls.length = 0;
+  const messages = [{ role: "system", content: LOCAL_PROMPT }, { role: "user", content: [nowLine(task.say, NOW), task.say, ahead && `\n${ahead}`].filter(Boolean).join("\n") }];
   let answer = "", turns = 0, first = null, out = 0;
   while (turns < 12) {
     const r = await brain.turn({ messages, tools: localTools(), signal: AbortSignal.timeout(180_000), onText() {}, onThought() {}, onToolCall() {}, onRetry() {} });

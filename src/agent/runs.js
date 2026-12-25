@@ -28,6 +28,7 @@ import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
+import { LookAhead } from "./lookahead.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, isPreset, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
@@ -56,6 +57,7 @@ export class RunManager {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
+    this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)

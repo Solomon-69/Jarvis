@@ -5,6 +5,7 @@
 //   POST /voice/models/remove   {id}        delete a downloaded model, forget an added one
 //   POST /voice/models/add      {name, url, sha256?} | {name, path}   add a model by link or folder
 //   POST /voice/models/load     {id}        load the model now, so the first take starts without a wait
+//   GET  /voice/natural, POST /voice/natural/{install,cancel,remove}   the natural spoken voices (natural.js)
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
 //                                           ends the audio. Text frames back: {text, segment, is_final,
 //                                           is_eof} as sherpa-onnx's server sends, or {error}.
@@ -30,7 +31,10 @@ function json(res, code, value) {
 export async function voiceRoute(req, res, url, voice) {
   try {
     if (url.pathname === "/voice/models" && req.method === "GET") return json(res, 200, voice.list());
+    if (url.pathname === "/voice/natural" && req.method === "GET") return json(res, 200, voice.natural.state());
     if (req.method !== "POST") return json(res, 404, { error: "not found" });
+    const act = /^\/voice\/natural\/(install|cancel|remove)$/.exec(url.pathname)?.[1];
+    if (act) { voice.natural[act](); return json(res, 200, voice.natural.state()); }
     const b = await body(req);
     switch (url.pathname) {
       case "/voice/models/install": voice.install(b.id); break;

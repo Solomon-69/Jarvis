@@ -75,7 +75,8 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
-      const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
+      const [shots, lookedUp] = await Promise.all([withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log), body.provider ? "" : runs.lookahead.note(body.instruction)]);
+      const context = lookedUp ? { ...shots, lookedUp } : shots;
       const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
@@ -100,10 +101,11 @@ export async function agentRoute(req, res, url, runs) {
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
-      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      if (body.drop) { runs.lookahead.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      if (typeof body.text === "string") runs.lookahead.heard(body.take, body.text);
       const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
       return json(res, 200, { app: done?.app ?? null });
     }

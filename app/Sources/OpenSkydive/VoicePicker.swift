@@ -8,6 +8,7 @@ struct VoicePicker: View {
 
     var body: some View {
         Section("Voices") {
+            NaturalVoicesRow()
             ForEach(output.voices, id: \.self) { v in
                 HStack(spacing: 10) {
                     Image(systemName: output.name == v.name ? "checkmark.circle.fill" : "circle")

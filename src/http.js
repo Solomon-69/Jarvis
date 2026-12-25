@@ -22,6 +22,7 @@ import { skillsRoute } from "./agent/skills-http.js";
 import { VoiceModels } from "./voice/models.js";
 import { Brains } from "./brains/brains.js";
 import { brainsRoute, pickedBrain } from "./brains/routes.js";
+import { NaturalVoice } from "./voice/natural.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
 import { guidesRoute } from "./guides.js";
@@ -99,6 +100,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  voice.natural = runs.lines.natural = new NaturalVoice({ voices: voice, log: (m) => rt.log(m) });
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};
@@ -181,7 +183,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     rt.log(`app: listening on http://${host}:${port}/mcp`);
     runs.claude.sync();
   });
-  const stop = async () => { voice.stop(); brains.stop(); runs.claude.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.claude.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }
