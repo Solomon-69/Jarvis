@@ -215,7 +215,8 @@ export function retryDelay(header, body, attempt) {
 // Gemma on Google's gateway wraps its thinking in <thought> tags inside content; the flagged
 // thought deltas never reach text, but the closing tag can arrive in a plain delta.
 export function stripThought(text) {
-  return text.replace(/<thought>[\s\S]*?<\/thought>/g, "").replace(/<\/?thought>/g, "").trim();
+  return text.replace(/<thought>[\s\S]*?<\/thought>/g, "").replace(/<\/?thought>/g, "").trim()
+    .replace(/^done_message:\s*/i, ""); // a small model may write the tool argument's name in front of its answer
 }
 
 // SSE `data:` payloads from a fetch body.

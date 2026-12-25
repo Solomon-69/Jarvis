@@ -56,3 +56,9 @@ test("a rule's no ends the request without asking a model", async () => {
   assert.match(r.text, /^NOT DONE: .*never pays or buys\.$/);
   assert.equal(asked, 0);
 });
+
+test("an answer does not carry the tool argument's name a small model wrote in front of it", async () => {
+  const { stripThought } = await import("../src/agent/chat.js");
+  assert.equal(stripThought("done_message: Renamed 3 files."), "Renamed 3 files.");
+  assert.equal(stripThought("<thought>x</thought>Done."), "Done.");
+});
