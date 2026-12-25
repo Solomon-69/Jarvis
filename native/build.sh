@@ -45,17 +45,8 @@ if [[ -z "$IDENTITY" ]]; then
   [[ -z "$IDENTITY" ]] && IDENTITY="-"
 fi
 STAMP=--timestamp
-KEYCHAIN=()
-ASKED=$IDENTITY
-# `--identity local`: this Mac's own certificate, in a keychain file of its own that nothing else uses. Every build then has
-# the same designated requirement, so macOS keeps the permissions the user gave.
-if [[ "$IDENTITY" == local ]]; then
-  LOCAL_SIGN=~/.config/macpilot-signing
-  security unlock-keychain -p "$(<$LOCAL_SIGN/pass)" "$LOCAL_SIGN/signing.keychain-db"
-  IDENTITY=$(<$LOCAL_SIGN/hash) KEYCHAIN=(--keychain "$LOCAL_SIGN/signing.keychain-db") STAMP=--timestamp=none
-fi
 [[ "$IDENTITY" == "-" ]] && STAMP=--timestamp=none
-codesign --force "$STAMP" --options runtime "${KEYCHAIN[@]}" --sign "$IDENTITY" \
+codesign --force "$STAMP" --options runtime --sign "$IDENTITY" \
   --entitlements "$NATIVE_DIR/Support/helper.entitlements" "$OUT"
 codesign --verify --deep --strict "$OUT"
 print "built $OUT ($VERSION build $BUILD_NO, signed by ${IDENTITY})"

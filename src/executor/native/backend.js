@@ -11,7 +11,6 @@ import { NativeExecutor } from "../native.js";
 import { platform } from "../../platform/index.js";
 
 export const BACKENDS = ["chatgpt", "native"];
-export const DEFAULT_BACKEND = platform.chatgpt ? "chatgpt" : "native";
 export const CHATGPT_UNAVAILABLE = "the chatgpt executor backend drives the ChatGPT app for macOS and is not available on Windows; use the native backend (executor.backend \"native\")";
 
 export function createExecutor(cfg = {}, log = () => {}, os = platform) {

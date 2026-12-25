@@ -1,7 +1,7 @@
 # Changelog
 
-What's new in each Jarvis release, newest first. Downloads and checksums are on
-[GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://jarvis.bot.
+This is the release history of the OpenSkydive project that Jarvis is based on, newest first. Its downloads are on
+[OpenSkydive's GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases); they are not Jarvis builds.
 
 ## [v0.1.54](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.54) - 2026-12-24
 
@@ -47,7 +47,7 @@ What's new in each Jarvis release, newest first. Downloads and checksums are on
 
 ### Improved
 
-- Updates download through jarvis.bot first, so networks that cannot reach GitHub's download servers (including mainland China) still get new versions. The download is checked against the same SHA-256 either way, and GitHub stays as the fallback.
+- Updates download through the project's website first, so networks that cannot reach GitHub's download servers (including mainland China) still get new versions. The download is checked against the same SHA-256 either way, and GitHub stays as the fallback.
 
 ## [v0.1.51](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.51) - 2026-12-24
 

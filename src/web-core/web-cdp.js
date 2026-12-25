@@ -128,7 +128,6 @@ export class WebPage {
 // takes focus. Later element actions on that browser go to the leased page first. A lease ends when its tab closes
 // or the next page is opened; the tab itself stays so the user sees the result (a lease is only Jarvis's claim).
 const leases = new Map(); // browser id -> targetId
-export const forgetLeases = () => leases.clear();
 
 // Where to reach browser `id`: an endpoint the caller already holds (a gateway lease's http endpoint, which lists and
 // creates only its own pages), else the browser's own port. {base, path}: base is the HTTP root, path the browser socket.

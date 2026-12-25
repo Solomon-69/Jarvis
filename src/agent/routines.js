@@ -27,7 +27,6 @@ function store() {
 }
 export const forgetRoutines = (key) => { load(); if (key) delete all[key]; else all = {}; store(); };
 export const reloadRoutines = () => { all = null; };
-export const routineCount = () => Object.keys(load()).length;
 
 /** The words without what changes nothing: case, politeness, full stops. */
 export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ")

@@ -19,7 +19,7 @@ describe("product_docs self-knowledge", () => {
   it("matches Chinese and English queries for virtual cursors and permissions", () => {
     const cursorHits = searchProductDocs("明明开了所有权限为什么看不到鼠标");
     assert.ok(cursorHits.length >= 1);
-    assert.equal(cursorHits[0].heading, "Virtual agent cursors");
+    assert.equal(cursorHits[0].heading, "The blue pointer and your mouse");
 
     const permHits = searchProductDocs("Accessibility Screen Recording onboarding");
     assert.ok(permHits.length >= 1);
@@ -27,13 +27,13 @@ describe("product_docs self-knowledge", () => {
 
     const twHits = searchProductDocs("虛擬滑鼠 輔助使用");
     assert.ok(twHits.length >= 1);
-    assert.ok(twHits.some((h) => h.heading === "Virtual agent cursors" || h.heading === "Permissions and onboarding (macOS)"));
+    assert.ok(twHits.some((h) => h.heading === "The blue pointer and your mouse" || h.heading === "Permissions and onboarding (macOS)"));
   });
 
   it("formats list and search responses for the model", () => {
     const listed = lookupProductDocs({ list: true });
     assert.ok(listed.startsWith("ok:"));
-    assert.ok(listed.includes("Virtual agent cursors"));
+    assert.ok(listed.includes("The blue pointer and your mouse"));
 
     const found = lookupProductDocs({ query: "快捷键 语音" });
     assert.ok(found.startsWith("ok:"));

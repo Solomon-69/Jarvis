@@ -4,9 +4,9 @@
 // The person signs in themselves with that program's own sign-in, which this app never reads, copies or stores; the
 // program talks to its maker by itself. A subclass says how its program is found, started and spoken to.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
@@ -16,9 +16,14 @@ const MAX_QUICK_EXITS = 3;
 const SPENT_MS = 30 * 60_000; // tried again after this long when the program does not say when the plan has room
 
 /** The first place of the usual ones where the program is installed, or null. */
-export function findBin(name, env = process.env, exists = existsSync, more = []) {
-  const home = env.HOME || homedir();
-  return [join(home, ".local/bin", name), join("/opt/homebrew/bin", name), join("/usr/local/bin", name), ...more].find((p) => exists(p)) ?? null;
+export function findBin(name, env = process.env, exists = existsSync, more = [], list = readdirSync) {
+  const home = env.HOME || homedir(), nvm = join(home, ".nvm/versions/node");
+  let versions = [];
+  try { versions = list(nvm).sort((a, b) => b.localeCompare(a, "en", { numeric: true })); } catch { /* no nvm */ }
+  // Then where Node's version managers and package installers put it, nvm's newest Node first.
+  const managed = [...versions.map((v) => join(nvm, v, "bin")), ...[".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims"].map((d) => join(home, d))];
+  return [join(home, ".local/bin", name), join("/opt/homebrew/bin", name), join("/usr/local/bin", name), ...more, ...managed.map((d) => join(d, name))]
+    .find((p) => exists(p)) ?? null;
 }
 
 export class HiddenAgent {
@@ -63,6 +68,9 @@ export class HiddenAgent {
   childEnv() {
     const env = { ...this.env, OPENSKYDIVE_PORT: String(this.port()) };
     delete env.CLAUDECODE; // a service started from inside a Claude Code session is not part of it
+    // A program installed with npm starts "env node", which lies beside it; the app's own PATH has none.
+    const bin = this.bin?.();
+    if (bin) env.PATH = [env.PATH, dirname(bin)].filter(Boolean).join(delimiter);
     return env;
   }
 

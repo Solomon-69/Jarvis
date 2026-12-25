@@ -759,7 +759,6 @@
 "In Orca, open Settings → Plugins and install Jarvis from the community catalog, or run:" = "在 Orca 中打开 Settings → Plugins，从社区目录安装 Jarvis，或者运行：";
 "Settings → MCP servers → From plugins: choose the agents and workspaces it is on for." = "Settings → MCP servers → From plugins：选择启用它的智能体和工作区。";
 "Runs in the cloud and reaches this Mac through \"Execution on this computer\"." = "运行在云端，通过“Execution on this computer”访问这台 Mac。";
-"Read https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md and follow its \"For Grok Bot\" part to use Jarvis on my local computer. Then: <your task>" = "阅读 https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md，按其中“For Grok Bot”部分的说明，在我的本地电脑上使用 Jarvis。然后：<你的任务>";
 "Start a Grok Bot chat with it, with your task in place of <your task>. Approve each command card after reading it." = "用它开始一个 Grok Bot 对话，把 <你的任务> 换成你的任务。每张命令卡片看过后再批准。";
 "In Grok Bot, keep Settings → Computer → Execution on this computer at \"Ask every time\"." = "在 Grok Bot 中，把 Settings → Computer → Execution on this computer 保持为“Ask every time”。";
 

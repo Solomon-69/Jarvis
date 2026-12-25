@@ -26,10 +26,6 @@ export function playbookDir(env = process.env) {
   return env.OPENSKYDIVE_PLAYBOOKS || join(dirname(platform.configFile(env)), "playbooks");
 }
 
-export function syncedPlaybookDir(env = process.env) {
-  return join(playbookDir(env), "synced");
-}
-
 // {name, description, triggers, body} of one playbook file's text.
 export function parsePlaybook(name, text) {
   const m = /^---\s*\n([\s\S]*?)\n---\s*\n?/.exec(text);

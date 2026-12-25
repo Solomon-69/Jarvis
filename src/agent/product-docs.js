@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DOCS_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "docs", "product");
-const FILES = ["openskydive-guide.md", "openskydive-settings.md"];
+const FILES = ["jarvis-guide.md", "jarvis-settings.md"];
 
 export const PRODUCT_DOCS_HELP = "Look up Jarvis's own official feature, cursor, permission, shortcut, model, MCP and troubleshooting documentation. " +
   "Use it when the user asks what Jarvis can do, why they cannot see the virtual cursor, how permissions/shortcuts/voice/MCP/models work, or how to fix a Jarvis issue. " +

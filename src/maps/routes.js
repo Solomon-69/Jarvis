@@ -10,7 +10,6 @@ const KEEP = 300, FILE = () => join(mapDir(), "routes.json");
 const ASKING = new Set("find search sort filter rename move copy paste delete add create write draw save export print share play pause skip rotate crop resize bold italic total sum row column table chart picture image photo video song note reminder event calendar folder file zip pdf page tab window letter list document slide shape colour size price cheap date time map direction route weather news result comment release review form box button setting volume brightness translate define word meaning compare newest oldest biggest smallest first last next previous top bottom left right".split(" ").map(stem));
 let all = null;
 const load = () => { if (!all) { try { all = JSON.parse(readFileSync(FILE(), "utf8")); } catch { all = []; } } return all; };
-export const forgetRoutes = () => { all = null; };
 
 /** One step as a line without anything of the person's, or "" when it says nothing of use. */
 export function plainStep(step, known) {

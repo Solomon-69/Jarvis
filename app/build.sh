@@ -3,10 +3,10 @@
 #
 #   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--worktree-service] [--install] [--open]
 #
-# Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills and package.json plus the
+# Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills, docs/product and package.json plus the
 # installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
 # identity flag the first "Developer ID Application" identity is used, else ad-hoc.
-# The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
+# The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (app/Shaders/compiled/), which hold the
 # same MIT source as app/Shaders and Sources/VoiceGlowKit; colours are passed in, not compiled in. .tools/node, when
 # present, is the self-contained Node.js that ships in the app (Homebrew's needs its own libraries).
 # --install quits a running copy, replaces /Applications/Jarvis.app with the build and, with --open, launches it
@@ -58,7 +58,7 @@ cp "$BIN" "$OUT/Contents/MacOS/$NAME"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NO/" "$APP_DIR/Support/Info.plist" > "$OUT/Contents/Info.plist"
 # The voice glow's layer shader (vendored VoiceGlowKit) and the onboarding backdrop's glow; without them the app draws
 # plainer ones. swift build does not compile .metal files.
-METALLIBS=${METALLIBS:-$ROOT/.tools}
+METALLIBS=${METALLIBS:-$APP_DIR/Shaders/compiled}
 shader() { # <name> <source>
   if xcrun --find metal >/dev/null 2>&1 && xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 -o "$OUT/Contents/Resources/$1.metallib" "$2" 2>/dev/null; then return 0; fi
   if [[ -f "$METALLIBS/$1.metallib" ]]; then cp "$METALLIBS/$1.metallib" "$OUT/Contents/Resources/"; else print -u2 "note: no Metal compiler and no $1.metallib"; fi
@@ -89,18 +89,21 @@ cp "$BRAND"/*.png "$OUT/Contents/Resources/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE.md" "$OUT/Contents/Resources/"
 
 # 4. Service and runtime.
-#    The service is the committed HEAD (bin, src, skills, package.json), so uncommitted work in a shared
+#    The service is the committed HEAD (bin, src, skills, docs/product, package.json), so uncommitted work in a shared
 #    checkout never ships; --worktree-service takes the working tree instead.
 SERVICE_SRC="$ROOT"
 if (( ! WORKTREE_SERVICE )); then
   SERVICE_SRC="$APP_DIR/build/service-head"
   rm -rf "$SERVICE_SRC"; mkdir -p "$SERVICE_SRC"
-  git -C "$ROOT" archive HEAD bin src skills package.json | tar -x -C "$SERVICE_SRC"
+  git -C "$ROOT" archive HEAD bin src skills docs/product package.json | tar -x -C "$SERVICE_SRC"
 fi
 #    Of the libraries only what runs goes along: no type files, source maps, readmes or second copies in another module format.
 rsync -a --delete --exclude test --exclude bench --exclude '*.d.ts' --exclude '*.d.cts' --exclude '*.d.mts' --exclude '*.map' --exclude 'README*' --exclude 'CHANGELOG*' \
   --exclude '/node_modules/zod/src' --exclude '/node_modules/zod/**/*.cjs' --exclude '/node_modules/@modelcontextprotocol/sdk/dist/cjs' --exclude '/node_modules/.package-lock.json' "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
+# Jarvis's answers about itself (src/agent/product-docs.js reads service/docs/product).
+mkdir -p "$OUT/Contents/Resources/service/docs"
+cp -R "$SERVICE_SRC/docs/product" "$OUT/Contents/Resources/service/docs/"
 if (( EMBED_NODE )); then
   NODE_BIN=${NODE:-$([[ -x "$ROOT/.tools/node" ]] && print "$ROOT/.tools/node" || command -v node)}
   mkdir -p "$OUT/Contents/Resources/runtime"
@@ -116,21 +119,12 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 # Developer ID signatures carry a secure timestamp (notarization requires it); ad-hoc ones cannot.
 STAMP=--timestamp
-KEYCHAIN=()
-ASKED=$IDENTITY
-# `--identity local`: this Mac's own certificate, in a keychain file of its own that nothing else uses. Every build then has
-# the same designated requirement, so macOS keeps the permissions the user gave.
-if [[ "$IDENTITY" == local ]]; then
-  LOCAL_SIGN=~/.config/macpilot-signing
-  security unlock-keychain -p "$(<$LOCAL_SIGN/pass)" "$LOCAL_SIGN/signing.keychain-db"
-  IDENTITY=$(<$LOCAL_SIGN/hash) KEYCHAIN=(--keychain "$LOCAL_SIGN/signing.keychain-db") STAMP=--timestamp=none
-fi
 [[ "$IDENTITY" == "-" ]] && STAMP=--timestamp=none
-SIGN=(codesign --force "$STAMP" --options runtime "${KEYCHAIN[@]}" --sign "$IDENTITY")
+SIGN=(codesign --force "$STAMP" --options runtime --sign "$IDENTITY")
 # The helper signs itself (its own entitlements) with the same identity, so its TCC grants match
 # the copy native/build.sh installs; it is nested before the outer app is signed.
 if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
-  "$ROOT/native/build.sh" --identity "$ASKED"
+  "$ROOT/native/build.sh" --identity "$IDENTITY"
   mkdir -p "$OUT/Contents/Helpers"
   ditto "$ROOT/native/build/JarvisHelper.app" "$OUT/Contents/Helpers/JarvisHelper.app"
 elif (( EMBED_NATIVE )); then

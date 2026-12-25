@@ -5,8 +5,6 @@ import AppKit
 extension BrandMark {
     /// Mark radius in mark units; the mark is drawn in SVG coordinates (y down).
     static let R: CGFloat = 400
-    /// Mark scale that fits the mark on the 824/1024 icon tile, before the 0.86 icon factor.
-    static let markScale: CGFloat = 0.93
     static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
@@ -28,9 +26,6 @@ extension BrandMark {
     static func polar(_ r: CGFloat, _ deg: CGFloat) -> CGPoint {
         CGPoint(x: r * cos(deg * .pi / 180), y: r * sin(deg * .pi / 180))
     }
-
-    /// The petal edge.
-    static let bloom = petalEdge(notch: notch)
 
     static func petalEdge(notch: CGFloat) -> CGPath {
         let p = CGMutablePath()

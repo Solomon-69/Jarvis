@@ -1,6 +1,6 @@
 // Which languages voice input listens in. "Automatic" listens in every language this Mac is set up in at once and keeps the
 // one that was spoken (MultiASR.swift); a fixed language can be picked in Settings. It once followed the keyboard layout,
-// so a French keyboard turned English speech into French words (Solomon 2026-12-25).
+// so a French keyboard turned English speech into French words.
 import Foundation
 import Speech
 

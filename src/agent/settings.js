@@ -182,7 +182,7 @@ export function systemPrompt(settings, past = [], current = "", base = SYSTEM_PR
   return s;
 }
 
-// Solomon, 25 Dec 2026: every install, new or old, thinks with Sonnet 5.6 on high. An older install that had picked another Claude or
+// The owner: every install, new or old, thinks with Sonnet 5.6 on high. An older install that had picked another Claude or
 // level is moved over once; what the person picks after that is theirs and stays.
 export const CLAUDE_CHOICE = "sonnet-5-6-high";
 export function moveToSonnet(rt) {

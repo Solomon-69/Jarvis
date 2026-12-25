@@ -4,12 +4,6 @@
 import AppKit
 
 enum BrandMark {
-    /// Moves the origin to `c` and scales mark units by `scale`, y pointing down as in an SVG.
-    static func enterMark(_ ctx: CGContext, center c: CGPoint, scale: CGFloat) {
-        ctx.translateBy(x: c.x, y: c.y)
-        ctx.scaleBy(x: scale, y: -scale)
-    }
-
     static func image(size: CGSize, draw: @escaping (CGContext, CGRect) -> Void) -> NSImage {
         NSImage(size: size, flipped: false) { rect in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }

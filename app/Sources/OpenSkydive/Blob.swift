@@ -1,4 +1,4 @@
-// The blob: Jarvis is one glass dot in the top-right corner of the Mac (Solomon 2026-12-25), there as long as the app is
+// The blob: Jarvis is one glass dot in the top-right corner of the Mac, there as long as the app is
 // open. At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
 // left, to the model in use and a few buttons; a click on the
 // mark talks to it, right there; only typing opens the bar in the middle of the screen. AppSettings.blob off brings back the original
