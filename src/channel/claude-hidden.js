@@ -38,14 +38,15 @@ export class HiddenClaude extends HiddenAgent {
 
   picked(s) { return s.claudeHidden === true; }
   key(s) { return `${s.claudeModel ?? ""}|${s.claudeEffort ?? ""}`; }
-  model(s) { return s.claudeModel; }
+  // Unless the user picked one: the quickest that was right on every spoken job (docs/voice-early.md), by its family name so it stays current.
+  model(s) { return s.claudeModel || "sonnet"; }
   bin() { return claudeBin(this.env); }
 
   launch(bin, s) {
     mkdirSync(this.dir, { recursive: true });
     const config = join(this.dir, "hidden-mcp.json");
     writeFileSync(config, JSON.stringify({ mcpServers: { [SERVER]: { command: process.execPath, args: [BIN, "channel", "--tools-only"], env: { OPENSKYDIVE_PORT: String(this.port()) } } } }, null, 1));
-    return this.run(bin, hiddenArgs(config, { model: s.claudeModel, effort: s.claudeEffort ?? configuredClaudeEffort(this.env) }),
+    return this.run(bin, hiddenArgs(config, { model: this.model(s), effort: s.claudeEffort ?? configuredClaudeEffort(this.env) }),
       { cwd: this.dir, env: this.childEnv(), stdio: ["pipe", "pipe", "pipe"] });
   }
 

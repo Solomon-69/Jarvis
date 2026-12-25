@@ -75,7 +75,7 @@ export class RunManager {
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
-    if (ev.type === "final" && ev.run_id) this.voice.end(ev.run_id);
+    if (ev.type === "final" && ev.run_id) { this.talkedAt = Date.now(); this.voice.end(ev.run_id); }
     this.lines.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
@@ -158,6 +158,7 @@ export class RunManager {
   start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after } = {}) {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
+    this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     context = this.early.into(instruction, context);
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
@@ -282,7 +283,7 @@ export class RunManager {
     const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
     const t0 = Date.now();
     const before = this.heldTake.take();
-    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options).then((v) => (early ? { ...v, instruction: true } : v));
+    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before, sinceLast: Date.now() - (this.talkedAt ?? 0) }, options).then((v) => (early ? { ...v, instruction: true } : v));
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;
@@ -294,6 +295,7 @@ export class RunManager {
     if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
     const run = this.find(id);
     if (!run) return null;
+    this.talkedAt = Date.now();
     if (run.result) {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });

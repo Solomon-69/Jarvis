@@ -26,6 +26,8 @@ final class VoiceSession {
     var hushed: Set<String> = []
     /// The words sent last and when, for a sentence that goes on after a pause.
     var lastSent: (text: String, at: Date)?
+    /// The apps that had the microphone when the conversation opened.
+    var othersBefore: Set<String> = []
     /// Takes sent since the conversation opened: the first is always for the app, later ones must sound like it.
     var turns = 0
     /// The last word heard, step taken or answer given: a conversation left alone closes by itself.
@@ -68,12 +70,13 @@ extension HUDModel {
         voice.quickEmptyTakes = 0
         isListening = true
         listeningLanguage = languageLine
-        if continuous { watchConversation() }
+        if continuous { voice.othersBefore = Set(MicUsers.others()); watchConversation() }
         listen()
     }
 
-    /// Seconds a conversation stays open after the last word, step or answer.
-    static let patience: TimeInterval = 8
+    /// Seconds a conversation stays open after the last word, step or answer: long enough to think, read and go on without calling
+    /// again. "Thanks" or Esc twice ends it at once, and later words must ask for something, so talk with other people does nothing.
+    static let patience: TimeInterval = 120
 
     /// Closes a conversation nobody goes on with; the wake word opens the next one.
     private func watchConversation() {
@@ -163,7 +166,7 @@ extension HUDModel {
     private func utteranceHeard(_ raw: String) {
         let line = Vocabulary.correct(raw, extra: settings.vocabulary)
         let heard = WakePhrase.strip(line).trimmingCharacters(in: .whitespacesAndNewlines), called = WakePhrase.calls(in: line)
-        if called { voice.turns = 0; voice.lastSent = nil }
+        if called { voice.othersBefore = Set(MicUsers.others()); voice.turns = 0; voice.lastSent = nil }
         voice.lastActive = Date()
         guard !heard.isEmpty else { return }
         capturePointer()
@@ -173,8 +176,9 @@ extension HUDModel {
         if send { deliver(heard, point: point) } else { keepMarkCommand() }
     }
 
-    /// Another app is taking the user's words down (dictation, a call): only "Hey Jarvis" is for this one.
-    private var elsewhere: Bool { !MicUsers.others().isEmpty }
+    /// Another app began to take the user's words down (dictation, a call) after Jarvis was called: only "Hey Jarvis" is for this one.
+    /// One that already had the microphone then does not count: some keep it open all day, and every further word was lost to them.
+    private var elsewhere: Bool { !Set(MicUsers.others()).subtracting(voice.othersBefore).isEmpty }
 
     /// "Stop" and "thanks, that's all" are for the app itself, at once and without a model.
     private func saidStop(_ heard: String) -> Bool {

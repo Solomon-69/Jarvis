@@ -1206,7 +1206,7 @@
 "Sign in with Google. When it greets you, type /quit and press Return." = "用 Google 登入。看到歡迎語後，輸入 /quit 並按 Return。";
 "The first time, a Terminal window opens so you can sign in." = "第一次會開啟一個終端機視窗，讓你登入。";
 "This is the brain that decides what to do. Use the AI you already have, or one that lives on this Mac." = "這是決定怎麼做的大腦。用你已有的 AI，或裝在這台 Mac 上的模型。";
-"Three approvals let it see, click and listen. You can take them back any time in System Settings." = "三項授權讓它能看、能點、能聽。可隨時在「系統設定」裡收回。";
+"Allow these once and it can do anything you ask, without stopping to ask you again. You can take them back any time in System Settings." = "只需允許一次，它就能完成你的任何要求，不再反覆詢問。你可以隨時在系統設定中收回。";
 "Waiting for you to sign in…" = "等待你登入…";
 "Who does the thinking?" = "由誰來思考？";
 "Words appear as you talk, and it learns your names and terms." = "邊說邊出字，並會記住你的人名和術語。";
@@ -1239,3 +1239,7 @@
 "a part of Jarvis is missing. Install it again" = "Jarvis 缺少一部分，請重新安裝";
 "it is taking longer than usual to start" = "啟動時間比平常久";
 "Connected assistants" = "已連接的助手";
+"All your files" = "你的所有檔案";
+"Inside your apps" = "在你的 App 中";
+"Finds and opens anything on this Mac. In System Settings it is called Full Disk Access." = "尋找並開啟這台 Mac 上的任何內容。在系統設定中稱為「完整磁碟取用權限」。";
+"Notes, Calendar, Mail and the rest. macOS asks once for each app; press Allow each time." = "備忘錄、行事曆、郵件等。macOS 會對每個 App 詢問一次，每次都按「允許」。";

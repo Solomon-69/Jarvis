@@ -5,7 +5,7 @@ import ApplicationServices
 import Speech
 
 enum Permission: String, CaseIterable, Identifiable {
-    case screen, accessibility, microphone
+    case screen, accessibility, microphone, files, apps
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,8 @@ enum Permission: String, CaseIterable, Identifiable {
         case .screen: return String(ui: "Screen Recording")
         case .accessibility: return String(ui: "Accessibility")
         case .microphone: return String(ui: "Microphone")
+        case .files: return String(ui: "All your files")
+        case .apps: return String(ui: "Inside your apps")
         }
     }
 
@@ -21,6 +23,8 @@ enum Permission: String, CaseIterable, Identifiable {
         case .screen: return String(ui: "Lets Jarvis see the window it is working in.")
         case .accessibility: return String(ui: "Lets it read buttons and fields, click and type. Move the mouse and the pointer is yours again.")
         case .microphone: return String(ui: "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it.")
+        case .files: return String(ui: "Finds and opens anything on this Mac. In System Settings it is called Full Disk Access.")
+        case .apps: return String(ui: "Notes, Calendar, Mail and the rest. macOS asks once for each app; press Allow each time.")
         }
     }
 
@@ -29,6 +33,8 @@ enum Permission: String, CaseIterable, Identifiable {
         case .screen: return "rectangle.dashed.badge.record"
         case .accessibility: return "hand.point.up.left.and.text"
         case .microphone: return "mic"
+        case .files: return "externaldrive"
+        case .apps: return "square.grid.2x2"
         }
     }
 
@@ -38,6 +44,8 @@ enum Permission: String, CaseIterable, Identifiable {
         case .screen: anchor = "Privacy_ScreenCapture"
         case .accessibility: anchor = "Privacy_Accessibility"
         case .microphone: anchor = "Privacy_Microphone"
+        case .files: anchor = "Privacy_AllFiles"
+        case .apps: anchor = "Privacy_Automation"
         }
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!
     }
@@ -47,6 +55,8 @@ enum Permission: String, CaseIterable, Identifiable {
         case .screen: return CGPreflightScreenCaptureAccess()
         case .accessibility: return AXIsProcessTrusted()
         case .microphone: return AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        case .files: return FilesAccess.granted
+        case .apps: return AppsAccess.granted
         }
     }
 
@@ -65,6 +75,10 @@ enum Permission: String, CaseIterable, Identifiable {
             case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { _ in }
             default: openSettings()
             }
+        case .files:
+            if !FilesAccess.granted { openSettings(); DragHelper.shared.present(for: self) }
+        case .apps:
+            UserDefaults.standard.bool(forKey: "appsAccessAsked") ? openSettings() : AppsAccess.askAll()
         }
     }
 

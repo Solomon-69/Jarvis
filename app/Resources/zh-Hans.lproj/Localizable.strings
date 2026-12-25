@@ -1206,7 +1206,7 @@
 "Sign in with Google. When it greets you, type /quit and press Return." = "用 Google 登录。看到欢迎语后，输入 /quit 并按回车。";
 "The first time, a Terminal window opens so you can sign in." = "第一次会打开一个终端窗口，让你登录。";
 "This is the brain that decides what to do. Use the AI you already have, or one that lives on this Mac." = "这是决定怎么做的大脑。用你已有的 AI，或装在这台 Mac 上的模型。";
-"Three approvals let it see, click and listen. You can take them back any time in System Settings." = "三项授权让它能看、能点、能听。可随时在“系统设置”里收回。";
+"Allow these once and it can do anything you ask, without stopping to ask you again. You can take them back any time in System Settings." = "只需允许一次，它就能完成你的任何要求，不再反复询问。你可以随时在系统设置中收回。";
 "Waiting for you to sign in…" = "等待你登录…";
 "Who does the thinking?" = "由谁来思考？";
 "Words appear as you talk, and it learns your names and terms." = "边说边出字，并会记住你的人名和术语。";
@@ -1239,3 +1239,7 @@
 "a part of Jarvis is missing. Install it again" = "Jarvis 缺少一部分，请重新安装";
 "it is taking longer than usual to start" = "启动时间比平时长";
 "Connected assistants" = "已连接的助手";
+"All your files" = "你的所有文件";
+"Inside your apps" = "在你的应用中";
+"Finds and opens anything on this Mac. In System Settings it is called Full Disk Access." = "查找并打开这台 Mac 上的任何内容。在系统设置中叫“完全磁盘访问权限”。";
+"Notes, Calendar, Mail and the rest. macOS asks once for each app; press Allow each time." = "备忘录、日历、邮件等。macOS 会对每个应用询问一次，每次都点“允许”。";

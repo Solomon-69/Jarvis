@@ -31,7 +31,7 @@ import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
-const STEER_PUSH_MS = 4000;
+const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
 const IDLE_MS = 180000; // no tool call and no reply for this long: the agent has dropped the task
 const STOPPED = "(Stopped by the user before finishing.)";
 const text = (t, isError = false) => ({ content: [{ type: "text", text: t }], ...(isError && { isError: true }) });

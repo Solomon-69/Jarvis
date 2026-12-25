@@ -1,4 +1,4 @@
-// Onboarding page 3: the three macOS approvals with live status and a Grant action each, beside a demo
+// Onboarding page 3: the macOS approvals with live status and a Grant action each, beside a demo
 // of the part people get stuck on: dragging Jarvis from the helper panel into a System Settings
 // list and switching it on. Continue unlocks once everything is granted; Set up later moves on anyway.
 import SwiftUI
@@ -9,7 +9,7 @@ struct PermissionsPage: View {
     @State private var start = Date()
 
     var body: some View {
-        OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Three approvals let it see, click and listen. You can take them back any time in System Settings.")) {
+        OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once and it can do anything you ask, without stopping to ask you again. You can take them back any time in System Settings.")) {
             HStack(alignment: .center, spacing: 24) {
                 TimelineView(.animation) { ctx in
                     PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))

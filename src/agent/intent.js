@@ -108,6 +108,14 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
   return n <= 4 && SHORT_REPLY.test(text) && !!running;
 }
 
+// Said straight after the last words to the app ("the blue one, not the red one"): it goes on with them. The agent itself answers
+// "nothing" when it held no request (delegate-verdict.js), so only talk that is plainly about or to other people is left out here.
+const TO_OTHERS = /^\W*(?:(?:and|so|yeah|no|well|oh)[\s,]+)*(?:he|she|they|we|mum|mom|dad|il|elle|ils|elles|nous|on|él|ella|ellos)\b|\b(?:love you|see you|bye|good ?night|how are you|dinner'?s)\b/i;
+export const GOES_ON_MS = 12_000;
+export function goesOnTalking(text, { sinceLast = Infinity } = {}) {
+  return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && !TO_OTHERS.test(text);
+}
+
 /** Joins two takes: a space between Latin ones, a comma between Chinese ones that have no punctuation. */
 export function joinTakes(a, b) {
   const x = String(a).trim(), y = String(b).trim();
@@ -182,6 +190,7 @@ async function classify(brain, text, context, options) {
   if (typeof text !== "string" || !text.trim()) return { instruction: false, reason: "empty", by: "filler" };
   if (isFiller(text)) return { instruction: false, reason: "filler words", by: "filler" };
   if (options.strict && plainRequestElsewhere(text)) return { instruction: true, reason: "plainly a request", by: "words" };
+  if (!brain && options.strict && goesOnTalking(text, context)) return { instruction: true, reason: "goes on with what was said", by: "words" };
   if (!brain && options.strict) return plainlyMeant(text, context) ? { instruction: true, reason: "plainly meant", by: "words" } : { instruction: false, reason: "no request in it", by: "words" };
   if (!brain) return { instruction: true, reason: "no model to check with", by: "fallback" };
   const lines = [];

@@ -67,3 +67,13 @@ progress. It never cuts inside words that are dictated ("make a note saying buy 
 right after it (`RunManager.steer`). A sentence that stops on a word nobody ends with ("…that can") is given 4.5 s, and one that goes on
 after a pause is put back together. Nothing is spoken over the user. Measured 2026-12-25 with an 11.6 s request to Claude: the first file
 was read 5 s before the last word, the answer came 5 s after it.
+
+A conversation stays open for two minutes after the last word, step or answer, so nobody has to call again after thinking. Words added to a
+task reach Claude after 0.25 s (it was 4 s). Same two spoken jobs, 2026-12-25, seconds from the last request to the right answer:
+
+| Claude model | Flights with one tight connection | Double charges in 56 lines |
+|---|---|---|
+| Sonnet 5.6 (the default here) | 4.5 | 3.9 |
+| Haiku 5.5 | 9.0 | 4.9 |
+| Opus 5.6 | 4.1 | 9.7 |
+| Before (4 s wait) | 6.3 | 5.6 |
