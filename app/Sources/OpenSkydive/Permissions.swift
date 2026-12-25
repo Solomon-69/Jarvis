@@ -130,7 +130,7 @@ final class PermissionStatus: ObservableObject {
             // A helper started before a grant (or by an older LaunchServices launch) restarts to pick it up.
             ServiceSupervisor.stopNestedHelper()
         }
-        if now != granted { granted = now }
+        if now != granted { granted = now; PermissionRepair.note(now) }
     }
 
     var allGranted: Bool { Permission.allCases.allSatisfy { granted[$0] == true } }

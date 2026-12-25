@@ -19,6 +19,9 @@ enum AppsAccess {
     /// Every app was asked about and none was refused. Remembered, never looked up here: this is read every second for the settings page.
     static var granted: Bool { asked && (UserDefaults.standard.stringArray(forKey: refusedKey) ?? []).isEmpty }
 
+    /// Nothing asked yet, as on a new Mac.
+    static func forget() { for k in [askedKey, refusedKey] { UserDefaults.standard.removeObject(forKey: k) } }
+
     static func answer(_ status: OSStatus) -> Answer {
         switch status {
         case noErr: return .allowed
