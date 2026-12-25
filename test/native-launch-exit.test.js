@@ -51,12 +51,12 @@ test("a clean exit while the lock holder opens the socket still connects", async
   }
 });
 
-test("a launch failure while the host app is gone says to reopen Cielito", async () => {
+test("a launch failure while the host app is gone says to reopen Jarvis", async () => {
   const x = make(socketPath(), { launchWaitMs: 200 }, {
     launchHelper: async () => {},
-    host: () => ({ pid: 99, app: "/Applications/Cielito.app", gone: true }),
+    host: () => ({ pid: 99, app: "/Applications/Jarvis.app", gone: true }),
   });
-  await assert.rejects(x.ax("A"), /did not open .* within 200 ms after launch.*Cielito app that started this service \(pid 99\) has quit/);
+  await assert.rejects(x.ax("A"), /did not open .* within 200 ms after launch.*Jarvis app that started this service \(pid 99\) has quit/);
 });
 
 test("darwin launchHelper: a non-default socket gets its own lock, and the handle reports the exit", async () => {

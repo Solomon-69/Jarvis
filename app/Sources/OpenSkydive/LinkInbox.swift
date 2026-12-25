@@ -1,5 +1,5 @@
-// cielito:// links that arrive before the app has finished launching.
-// A link that launches the app (cielito://bar while it is not running) reaches
+// jarvis:// links that arrive before the app has finished launching.
+// A link that launches the app (jarvis://bar while it is not running) reaches
 // application(_:open:) before applicationDidFinishLaunching, when the command bar does not exist
 // yet; handling it then unwrapped a nil HUDController. Links wait here until launch is done and are
 // then handled in arrival order; after that they pass straight through.

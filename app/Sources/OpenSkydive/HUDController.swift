@@ -10,7 +10,11 @@ final class HUDController {
     let companion = CursorCompanion()
     /// The Mac's own pointer, which goes to each step while the blob is on (no agent cursor, no glow).
     let pointer = RealPointer()
-    /// The bar at rest: a dot in the top-right corner it opens out of (AppSettings.blob).
+    /// "Hey Jarvis" while the app rests (HUDController+Wake).
+    let wake = WakeWord()
+    var wakeSubs = Set<AnyCancellable>()
+    var escapes: Any?
+    /// The app itself in the top-right corner (AppSettings.blob).
     var blob: Blob!
     /// The other tasks acting on the Mac (MCP agents, runs of other clients), listed under the bar.
     let board = TaskBoard()
@@ -74,8 +78,9 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
-        blob = Blob(model: model, settings: settings, supervisor: supervisor, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
-                    openSettings: { [weak self] in self?.onOpenSettings?() }, barVisible: { [weak self] in self?.panel.isVisible ?? false })
+        blob = Blob(model: model, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.show(listen: true) },
+                    type: { [weak self] in self?.show(listen: false) }, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
+                    openSettings: { [weak self] in self?.onOpenSettings?() })
         badge.blob = blob
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
@@ -101,6 +106,7 @@ final class HUDController {
             Task { @MainActor in self?.resize(scale: s) }
         }
         watchPlace()
+        watchWakeWord()
         pointer.busy = { [weak model] in model?.phase == .running }
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }

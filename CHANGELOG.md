@@ -1,53 +1,53 @@
 # Changelog
 
-What's new in each Cielito release, newest first. Downloads and checksums are on
-[GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://cielito.bot.
+What's new in each Jarvis release, newest first. Downloads and checksums are on
+[GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://jarvis.bot.
 
 ## [v0.1.54](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.54) - 2026-12-24
 
 ### New
 
-- Connect OpenAI with your own API address and key. Settings › Models has a new "Connect OpenAI" button: it opens the relay form with the name, the model (gpt-6.2-sol) and the coordinates already filled in. You enter your own API address (for example OpenAI's official one) and your own OpenAI API key, then click Test connection. Cielito does not include or provide any OpenAI key or address; requests go to the address you enter and are billed to your own key (#232).
+- Connect OpenAI with your own API address and key. Settings › Models has a new "Connect OpenAI" button: it opens the relay form with the name, the model (gpt-6.2-sol) and the coordinates already filled in. You enter your own API address (for example OpenAI's official one) and your own OpenAI API key, then click Test connection. Jarvis does not include or provide any OpenAI key or address; requests go to the address you enter and are billed to your own key (#232).
 - OpenAI reasoning models (GPT 6.1, 6.2 and 6.3) now work with your own key, on OpenAI's API or on a relay that serves them, and can use tools while they reason. A relay without the Responses API falls back to Chat Completions. On macOS, the command bar offers thinking levels for these models (#230, #231, #232).
 - Move, lock or re-centre the command bar by asking, for example "move the bar to the top" or "lock the bar". Settings › General has "Command bar position / Reset to center" and "Lock position" on macOS and Windows. A locked bar does not move when dragged, and the bar always stays whole on its screen (#177).
 
 ### Improved
 
-- Point marks appear only when you ask Cielito to mark the screen. Clicks are not marked unless you asked for a mark or turned the switch on in Settings, and you can say "turn off click marks" or "turn on click marks" (#219).
+- Point marks appear only when you ask Jarvis to mark the screen. Clicks are not marked unless you asked for a mark or turned the switch on in Settings, and you can say "turn off click marks" or "turn on click marks" (#219).
 - Windows: in the light theme, the command bar's text and icons stay readable over bright desktops (#192).
-- When you pick a relay for planning, Cielito uses it right away instead of its hosted model (#230).
+- When you pick a relay for planning, Jarvis uses it right away instead of its hosted model (#230).
 
 ### Fixed
 
 - Asking for the same thing again in one conversation now does it again, instead of answering that it was already done (#234).
-- Cielito no longer shows its service as stopped when its sign-in file on your computer was left empty or damaged; it now reads as signed out right away and you can sign in again.
+- Jarvis no longer shows its service as stopped when its sign-in file on your computer was left empty or damaged; it now reads as signed out right away and you can sign in again.
 - Windows: the command bar can be dragged again (#177).
-- Windows: an update no longer stops halfway while Cielito's helper is still running. The installer now closes it and checks that its files are free first; if an update still cannot go ahead, your current version keeps running and the update is tried again later (#200).
+- Windows: an update no longer stops halfway while Jarvis's helper is still running. The installer now closes it and checks that its files are free first; if an update still cannot go ahead, your current version keeps running and the update is tried again later (#200).
 
 ## [v0.1.53](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.53) - 2026-12-24
 
 ### Improved
 
-- Tasks finish faster. When Cielito can check the result of the last step directly in the app or on disk, it answers from that check instead of asking the model once more, and steps it already knows are sent together in one turn. A failed or doubtful step, or a new dialog, stops the rest of the turn; a step that sends, pays, deletes or confirms always runs on its own (#181).
+- Tasks finish faster. When Jarvis can check the result of the last step directly in the app or on disk, it answers from that check instead of asking the model once more, and steps it already knows are sent together in one turn. A failed or doubtful step, or a new dialog, stops the rest of the turn; a step that sends, pays, deletes or confirms always runs on its own (#181).
 - If you added DeepSeek's official API yourself, planning starts right away: thinking is off by default for it, and you can still turn it up in the Agent menu (#221).
 
 ### Fixed
 
-- Point marks no longer appear on every click or every "this" and "here" while Cielito listens. Both point-mark switches in Settings are now off by default, and this update turns them off once; switch them back on in Settings if you want them (#220).
-- Signing in works even if creating your account on the website takes longer than 10 minutes, or Cielito restarts meanwhile.
+- Point marks no longer appear on every click or every "this" and "here" while Jarvis listens. Both point-mark switches in Settings are now off by default, and this update turns them off once; switch them back on in Settings if you want them (#220).
+- Signing in works even if creating your account on the website takes longer than 10 minutes, or Jarvis restarts meanwhile.
 - A spoken reply that would only repeat the previous one is no longer requested, so it no longer uses credits; what you hear is unchanged (#225).
 
 ## [v0.1.52](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.52) - 2026-12-24
 
 ### Fixed
 
-- macOS: Cielito can now bring an app to the front and type into it even while Cielito's own window is the active one (#214).
-- macOS: apps you open after Cielito has started, and the app currently in front, are now recognised right away when Cielito pastes or types into them.
-- macOS: you can name an app in another language and Cielito finds it, for example "微信" for WeChat (#212).
+- macOS: Jarvis can now bring an app to the front and type into it even while Jarvis's own window is the active one (#214).
+- macOS: apps you open after Jarvis has started, and the app currently in front, are now recognised right away when Jarvis pastes or types into them.
+- macOS: you can name an app in another language and Jarvis finds it, for example "微信" for WeChat (#212).
 
 ### Improved
 
-- Updates download through cielito.bot first, so networks that cannot reach GitHub's download servers (including mainland China) still get new versions. The download is checked against the same SHA-256 either way, and GitHub stays as the fallback.
+- Updates download through jarvis.bot first, so networks that cannot reach GitHub's download servers (including mainland China) still get new versions. The download is checked against the same SHA-256 either way, and GitHub stays as the fallback.
 
 ## [v0.1.51](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.51) - 2026-12-24
 
@@ -56,29 +56,29 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 - macOS voice input now hears a microphone plugged into the second (or any later) input of a multi-channel USB audio interface. Before, only the first input was used, so the waveform stayed flat and no words came through (#206).
 - Windows: clicking Restart service (or any action that refreshes a Settings page) no longer moves the cursor into the sidebar search box (#190).
 - Windows: notice windows now grow with their text. With a larger Windows text size, or a long message, the whole message and every button stay in view and can be clicked (#186).
-- Signing in stays in place when two Cielito services share one account on the same machine (#201).
+- Signing in stays in place when two Jarvis services share one account on the same machine (#201).
 
 ### Improved
 
-- Voice commands act faster and more safely: Cielito starts on clear commands sooner, asks one short question when it may have misheard you, and never opens a terminal on a guess (#165).
-- When a task reaches a step only you can do (for example a sign-in check), Cielito pauses with a short waiting line and continues by itself once you are done (#165).
+- Voice commands act faster and more safely: Jarvis starts on clear commands sooner, asks one short question when it may have misheard you, and never opens a terminal on a guess (#165).
+- When a task reaches a step only you can do (for example a sign-in check), Jarvis pauses with a short waiting line and continues by itself once you are done (#165).
 
 ## [v0.1.50](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.50) - 2026-12-24
 
 ### New
 
 - **A simpler purchase page (Mac and Windows):** the plan window is now one page with plan tabs, one plan card, your payment methods and a single pay button, with clear waiting, paid, expired and error states in your interface language. It also tells you that switching plans starts a new 30 days and that the days left are not kept.
-- **Restart a stopped service from Settings (Mac and Windows):** if the local service stops, Settings › Service shows why it stopped, lets you start it again, and offers "Send logs to support…". You can also send logs with `cielito logs` when the service is not running.
+- **Restart a stopped service from Settings (Mac and Windows):** if the local service stops, Settings › Service shows why it stopped, lets you start it again, and offers "Send logs to support…". You can also send logs with `jarvis logs` when the service is not running.
 
 ### Improved
 
 - **Windows first-run setup fits small windows and large text:** the setup pages now adapt to small screens and large text settings. Text stays readable and wraps, anything that does not fit scrolls, and the main button is always visible.
-- **Windows microphone:** when the standard Windows audio path cannot open your microphone, Cielito now tries another one (WASAPI) before giving up. If microphone access is turned off in Windows privacy settings, it says so instead of reporting that no microphone was found.
+- **Windows microphone:** when the standard Windows audio path cannot open your microphone, Jarvis now tries another one (WASAPI) before giving up. If microphone access is turned off in Windows privacy settings, it says so instead of reporting that no microphone was found.
 - **Windows Settings › Voice:** the Mars Voice card now shows the Mars logo, as it does on Mac.
 
 ### Fixed
 
-- **macOS: opening a cielito:// link no longer crashes the app when it is not yet running.** A link that starts Cielito now waits until the app has finished launching, then runs as expected.
+- **macOS: opening a jarvis:// link no longer crashes the app when it is not yet running.** A link that starts Jarvis now waits until the app has finished launching, then runs as expected.
 - **Windows: Settings pages named by their link work.** A task that names a Settings page such as `ms-settings:display` now finds and reads the Settings window in about a second, instead of waiting 12 seconds and reporting that nothing was found. An unknown link answers right away and opens nothing.
 
 ## [v0.1.49](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.49) - 2026-12-23
@@ -86,36 +86,36 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### What's New
 
 - **Each connected agent shows its own icon:** Settings › Connected Agents now shows each agent's own app icon (Claude Code, Codex, DeepSeek Harness, WorkBuddy, Cindy, OpenCode, Oh My Pi, Hermes Agent, OpenClaw, Orca and Grok Bot) instead of initials.
-- **Change shortcuts by typing or talking:** tell the command bar what you want, such as which key should be the voice key, and Cielito changes the shortcut on the spot. It warns you when the new keys clash with another shortcut, and you can undo the change or restore the defaults the same way. Works on Mac and Windows.
+- **Change shortcuts by typing or talking:** tell the command bar what you want, such as which key should be the voice key, and Jarvis changes the shortcut on the spot. It warns you when the new keys clash with another shortcut, and you can undo the change or restore the defaults the same way. Works on Mac and Windows.
 - **Windows: the voice key is now Left Alt:** to stay clear of everyday Ctrl shortcuts, the default voice key on Windows is Left Alt. If you used the old default (Left Ctrl), a one-time notice after the update explains the change and offers "Use Left Ctrl" to switch back; you can also switch back in Settings or say "change voice key back to Left Ctrl". A voice key you chose yourself is kept. Tapping Left Alt on its own does not open the menu bar or Ribbon of the app you are in.
 
 ### Fixed
 
 - **Windows: pointing screenshots reach Orca again:** forwarding a pointing screenshot to an Orca bot or terminal failed on Windows since v0.1.36; it works again.
 - **Mac: recording stops when you let go of the voice key:** if another key or device was holding the same modifier (the other Control key, Caps Lock remapped to Control, or a Karabiner virtual keyboard), letting go of the voice key did not end the recording. It now ends on the voice key's own release.
-- **Sign-in survives a brief network drop:** when a VPN or proxy dropped the connection at the moment of sign-in, the sign-in failed with "could not reach the server". Cielito now retries automatically and finishes the sign-in.
+- **Sign-in survives a brief network drop:** when a VPN or proxy dropped the connection at the moment of sign-in, the sign-in failed with "could not reach the server". Jarvis now retries automatically and finishes the sign-in.
 - **Windows: voice errors show their reason:** when the voice service refused a connection right away, Windows reported a plain disconnect; it now shows the reason.
 
 ### Improvements
 
 - **Wider model pill:** the model pill in the command bar now fills the row, with equal gaps on both sides, so longer model names fit.
-- **Windows: faster start in Notepad and Paint:** Cielito starts typing much sooner in the built-in Notepad and Paint apps.
+- **Windows: faster start in Notepad and Paint:** Jarvis starts typing much sooner in the built-in Notepad and Paint apps.
 
 ## [v0.1.48](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.48) - 2026-12-23
 
 ### New
 
-- **Choose Cielito's voice:** Settings › Voice has a new Voices list, and the voice menu in the command bar has a Voice output section. Each voice shows its name, whether it is female or male, and its style (for example Aurora, female, calm; Cedar, male, steady), with a Preview button to hear it before you pick it. Your choice is kept after a restart.
-- **Switch voice by talking:** say "switch to a female voice", "switch to a male voice" or a voice's name (in Chinese, 「换成女声」「换成男声」「换成雪松」), and Cielito confirms in the new voice.
-- **Spoken feedback without live video:** with live video off, Cielito now reads its short progress and result lines aloud in your chosen voice through your signed-in account. When the online voice is unavailable (offline, signed out, or out of credits), it stays silent and the command bar says why. It never falls back to a system voice.
-- **Pause before sending:** Settings › Voice has a "Send after a pause of" slider (default 2.0 s). In voice mode, Cielito waits this long after you stop talking before it sends, so a short pause no longer sends half a sentence.
+- **Choose Jarvis's voice:** Settings › Voice has a new Voices list, and the voice menu in the command bar has a Voice output section. Each voice shows its name, whether it is female or male, and its style (for example Aurora, female, calm; Cedar, male, steady), with a Preview button to hear it before you pick it. Your choice is kept after a restart.
+- **Switch voice by talking:** say "switch to a female voice", "switch to a male voice" or a voice's name (in Chinese, 「换成女声」「换成男声」「换成雪松」), and Jarvis confirms in the new voice.
+- **Spoken feedback without live video:** with live video off, Jarvis now reads its short progress and result lines aloud in your chosen voice through your signed-in account. When the online voice is unavailable (offline, signed out, or out of credits), it stays silent and the command bar says why. It never falls back to a system voice.
+- **Pause before sending:** Settings › Voice has a "Send after a pause of" slider (default 2.0 s). In voice mode, Jarvis waits this long after you stop talking before it sends, so a short pause no longer sends half a sentence.
 - **Onboarding:** the permission and setup pages have a cleaner left-hand list and card backgrounds.
 
 ### Fixed
 
 - **The app starts again when a live video service is the only model in config.json (#158):** before, such a configuration stopped the service from starting at all; it now starts and uses the built-in model for screenshots.
 - **Windows command bar glass (#149):** the command bar's glass no longer keeps showing an old copy of the desktop after windows behind it change. A dark edge can still appear briefly while the bar is being dragged; that is being worked on separately.
-- **Live video answers are always spoken:** when the live video model sent an answer as text without audio (seen on Windows), Cielito now speaks it in your chosen voice instead of staying silent.
+- **Live video answers are always spoken:** when the live video model sent an answer as text without audio (seen on Windows), Jarvis now speaks it in your chosen voice instead of staying silent.
 
 ## [v0.1.47](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.47) - 2026-12-22
 
@@ -137,11 +137,11 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### What's New
 
-- **Delete your Cielito data or your whole account from Settings.** On Mac and Windows, Settings › Account › Delete data or account… offers two choices, each confirmed twice. Delete my Cielito data removes your memory, skills, uploaded logs and usage history right away, and keeps your account, purchases, plan and credits. Delete my account deletes the account and everything in it, unused credits included, after 7 days; a code sent to your email or phone confirms it, and signing in again within the 7 days cancels it. Orders stay only as anonymous billing records. Both choices sign out every device at once.
+- **Delete your Jarvis data or your whole account from Settings.** On Mac and Windows, Settings › Account › Delete data or account… offers two choices, each confirmed twice. Delete my Jarvis data removes your memory, skills, uploaded logs and usage history right away, and keeps your account, purchases, plan and credits. Delete my account deletes the account and everything in it, unused credits included, after 7 days; a code sent to your email or phone confirms it, and signing in again within the 7 days cancels it. Orders stay only as anonymous billing records. Both choices sign out every device at once.
 
 ### Fixed
 
-- **Reminders: a new reminder goes to the list you have open.** With a list open in Reminders, asking Cielito to add a reminder now adds it to that list, in any app language, instead of a list named "Reminders" or the default list. When the open list cannot be used (a smart list such as Today, or two lists with the same name), the reminder goes to the default list and the answer says which list. More ways of asking, such as "新建一条提醒" or "加个提醒", now reach the Reminders tool directly.
+- **Reminders: a new reminder goes to the list you have open.** With a list open in Reminders, asking Jarvis to add a reminder now adds it to that list, in any app language, instead of a list named "Reminders" or the default list. When the open list cannot be used (a smart list such as Today, or two lists with the same name), the reminder goes to the default list and the answer says which list. More ways of asking, such as "新建一条提醒" or "加个提醒", now reach the Reminders tool directly.
 
 ## [v0.1.44](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.44) - 2026-12-22
 
@@ -154,22 +154,22 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### What's New
 
-- **Saved passwords, filled safely:** Cielito never types a password into a password field itself. When you ask it to sign in somewhere, it fills the password you saved in the macOS Keychain or the Windows Credential Manager under that site's address, only into the password field that has the focus, and the password never reaches the AI model, logs or history. On Windows you confirm each fill once in a dialog; on a Mac the Keychain asks you itself.
-- **You decide whether connected agents may use your browsers:** agents that connect to Cielito over MCP (Claude Code, Cursor and others) can click and type in your browsers only after you allow it once in **Settings > Browsers > Let connected agents control browsers**. You can turn it off there at any time. The command bar itself needs no such permission.
+- **Saved passwords, filled safely:** Jarvis never types a password into a password field itself. When you ask it to sign in somewhere, it fills the password you saved in the macOS Keychain or the Windows Credential Manager under that site's address, only into the password field that has the focus, and the password never reaches the AI model, logs or history. On Windows you confirm each fill once in a dialog; on a Mac the Keychain asks you itself.
+- **You decide whether connected agents may use your browsers:** agents that connect to Jarvis over MCP (Claude Code, Cursor and others) can click and type in your browsers only after you allow it once in **Settings > Browsers > Let connected agents control browsers**. You can turn it off there at any time. The command bar itself needs no such permission.
 
 ### Improvements
 
-- **Browser core for other tools:** the web-page engine inside Cielito (`src/web-core`) can now drive a page through a browser endpoint another tool hands it, not only through the browser's own port. Nothing changes in how you use Cielito.
+- **Browser core for other tools:** the web-page engine inside Jarvis (`src/web-core`) can now drive a page through a browser endpoint another tool hands it, not only through the browser's own port. Nothing changes in how you use Jarvis.
 
 ## [v0.1.42](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.42) - 2026-12-22
 
 ### Fixed
 
-- **Long answers:** when an answer reaches the model's output limit, Cielito now asks the model to continue it instead of showing the cut-off text as complete.
+- **Long answers:** when an answer reaches the model's output limit, Jarvis now asks the model to continue it instead of showing the cut-off text as complete.
 
 ### Improvements
 
-- **No more system voice:** spoken feedback no longer uses the speech synthesizer built into macOS or Windows. With live video on, you hear the live model's own voice (Gemini Live, Mars-Live or Doubao Seed-Realtime). Otherwise Cielito stays silent, and the command bar tells you why when it is open. The speaker button, Settings > Voice and saying "别说话了" still turn voice feedback off.
+- **No more system voice:** spoken feedback no longer uses the speech synthesizer built into macOS or Windows. With live video on, you hear the live model's own voice (Gemini Live, Mars-Live or Doubao Seed-Realtime). Otherwise Jarvis stays silent, and the command bar tells you why when it is open. The speaker button, Settings > Voice and saying "别说话了" still turn voice feedback off.
 
 ## [v0.1.41](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.41) - 2026-12-22
 
@@ -179,13 +179,13 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Improvements
 
-- **Lighter on macOS:** Cielito now runs its AppleScript and JavaScript for Automation steps in one long-lived helper process instead of starting a new `osascript` process each time. On a test Mac, the processes it started during a set of everyday tasks fell from 100 to 4. The system's window server also built up stale connections about a third more slowly, and the tasks finished slightly faster.
+- **Lighter on macOS:** Jarvis now runs its AppleScript and JavaScript for Automation steps in one long-lived helper process instead of starting a new `osascript` process each time. On a test Mac, the processes it started during a set of everyday tasks fell from 100 to 4. The system's window server also built up stale connections about a third more slowly, and the tasks finished slightly faster.
 
 ## [v0.1.40](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.40) - 2026-12-22
 
 ### What's New
 
-- **A pen on your screen.** Ask Cielito to circle, underline, box, tick or point an arrow at something ("circle where my mouse is", "圈出这里", "draw an arrow at this"), typed or spoken: it draws in red right on your screen for a few seconds, without moving your mouse, clicking or taking focus. It can also draw freehand strokes.
+- **A pen on your screen.** Ask Jarvis to circle, underline, box, tick or point an arrow at something ("circle where my mouse is", "圈出这里", "draw an arrow at this"), typed or spoken: it draws in red right on your screen for a few seconds, without moving your mouse, clicking or taking focus. It can also draw freehand strokes.
 
 ### Fixed
 
@@ -201,13 +201,13 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### What's New
 
-- **Browser control on by default:** Cielito can now work in your web browsers without extra setup. Each browser has its own switch in **Settings › Browsers** (macOS and Windows), and when a browser is turned off the command bar offers to turn it back on. Password managers and terminals are still never controlled. Chromium browsers with remote debugging enabled get a faster route that clicks page elements directly in a background tab.
+- **Browser control on by default:** Jarvis can now work in your web browsers without extra setup. Each browser has its own switch in **Settings › Browsers** (macOS and Windows), and when a browser is turned off the command bar offers to turn it back on. Password managers and terminals are still never controlled. Chromium browsers with remote debugging enabled get a faster route that clicks page elements directly in a background tab.
 - **Faster everyday tasks in built-in apps:** Common requests now finish in a few steps instead of many: switching Dark/Light mode, listing and batch-renaming files, reading PDFs, adding and completing Reminders, creating and running Shortcuts, writing Numbers, Pages and TextEdit documents, jumping to a moment in a QuickTime video, and updating Keynote charts.
 
 ### Fixed
 
 - **Windows Settings › Browsers after start-up:** The page now waits for the service to finish starting instead of saying the service is not running.
-- **Sign-in links that never return:** If a sign-in link opened in the browser never comes back to the app, Cielito now reports it so the problem can be investigated, rather than failing silently.
+- **Sign-in links that never return:** If a sign-in link opened in the browser never comes back to the app, Jarvis now reports it so the problem can be investigated, rather than failing silently.
 
 ### Improvements
 
@@ -218,7 +218,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Fixed
 
-- **Signing in behind a proxy or VPN (#116):** Cielito now uses the system proxy (Windows Internet Settings, macOS network proxies) or `HTTPS_PROXY`, so a sign-in that works in the browser also finishes in the app. If the app still cannot reach the server, the sign-in page says so and suggests letting the proxy or VPN cover other apps (system proxy or TUN mode). Set `OPENSKYDIVE_PROXY` to a proxy URL, or to `off`, to override.
+- **Signing in behind a proxy or VPN (#116):** Jarvis now uses the system proxy (Windows Internet Settings, macOS network proxies) or `HTTPS_PROXY`, so a sign-in that works in the browser also finishes in the app. If the app still cannot reach the server, the sign-in page says so and suggests letting the proxy or VPN cover other apps (system proxy or TUN mode). Set `OPENSKYDIVE_PROXY` to a proxy URL, or to `off`, to override.
 - **Settings on Windows with a hand-edited config (#113):** Opening Settings no longer closes the app when `config.json` repeats a key; the last value wins, as in the service.
 - **"Close the browser":** Asked to open or close "the browser" without a name, the built-in agent now uses your default browser (or the only one open) instead of guessing, and asks which one when several are open.
 
@@ -231,36 +231,36 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### Fixed
 
 - **Model switching in Settings › Model (#45):** Picking a local or OpenRouter model in **Settings › Model** now automatically turns off the hosted model so your chosen model takes effect right away. You can switch back to the hosted model at any time from the hosted card on macOS or the hosted toggle on Windows.
-- **Closing apps with confirmation prompts on Windows (#102):** When closing a Windows app that asks to save or confirm before quitting, Cielito now leaves the confirmation dialog on screen instead of cancelling and re-triggering it, and avoids repeating the quit request so the agent can answer the prompt directly.
+- **Closing apps with confirmation prompts on Windows (#102):** When closing a Windows app that asks to save or confirm before quitting, Jarvis now leaves the confirmation dialog on screen instead of cancelling and re-triggering it, and avoids repeating the quit request so the agent can answer the prompt directly.
 
 ### Improvements
 
-- **Faster agent runs (#105):** Clicking standard buttons, fields, and menu items now skips unnecessary canvas screenshot checks, and Cielito automatically verifies changed apps before finishing instead of spending extra model turns to re-observe.
+- **Faster agent runs (#105):** Clicking standard buttons, fields, and menu items now skips unnecessary canvas screenshot checks, and Jarvis automatically verifies changed apps before finishing instead of spending extra model turns to re-observe.
 
 ## [v0.1.36](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.36) - 2026-12-21
 
 ### What's New
 
-- **Voice feedback**: Cielito tells you out loud that it is on it, says when it moves to another app, and reads you the result. Talk over it to interrupt, say "stop talking" to mute it, or use the new speaker button in the command bar (Mac and Windows).
+- **Voice feedback**: Jarvis tells you out loud that it is on it, says when it moves to another app, and reads you the result. Talk over it to interrupt, say "stop talking" to mute it, or use the new speaker button in the command bar (Mac and Windows).
 - **Act while you speak**: say "open Calculator, then…" and the app opens while you are still talking, so the rest of the task starts sooner.
 - **Point shots**: say "this" or "here", or click while listening, to take a screenshot of what you point at, marked and numbered with your words. Shots stay on your computer and are sent on only when you ask.
 - **Refunds for unfinished tasks**: when a task cannot be finished, the credits it used are refunded and the result card says how many.
 - **Find a reply again**: a result now stays on screen for up to 60 seconds, and "what did you say?" or "say that again" brings back the last reply.
 - **Mars Voice keeps working offline**: when Mars Voice cannot answer (offline, out of credits, slow), your take moves to a voice model that runs on your computer. Qwen3-ASR and X-ASR are now in the model list.
 - **Liquid glass on Windows**: the Windows command bar uses a refractive glass look, with easy-to-read result cards.
-- **Browsers are not controlled**: for safety, Cielito no longer clicks or types inside web browsers (Safari, Chrome, Edge and others), as it already promised for password managers and terminals. Opening web pages and searching the web work as before. A per-browser opt-in is planned for a later release.
+- **Browsers are not controlled**: for safety, Jarvis no longer clicks or types inside web browsers (Safari, Chrome, Edge and others), as it already promised for password managers and terminals. Opening web pages and searching the web work as before. A per-browser opt-in is planned for a later release.
 
 ### Fixed
 
-- A task that could not be finished never shows as done: when another agent drives Cielito (Antigravity on Windows, Claude) and a step is refused or left unfinished, the card says why and that no credits were charged.
+- A task that could not be finished never shows as done: when another agent drives Jarvis (Antigravity on Windows, Claude) and a step is refused or left unfinished, the card says why and that no credits were charged.
 - Web searches and websites open straight in the browser, and a search typed into the address bar but never loaded no longer counts as done.
 - "Delete the duplicate photos" now really deletes them, and an answer like "nothing to delete" is checked on screen first.
 - Numbers: typing goes into the cell you clicked. Shortcuts: text that ends with a new line lands in the right field.
 - Windows: clicking the tray icon no longer closes the command bar right after it opens.
 - Windows: the "Update ready" banner is one dark rounded card, with no white edge in dark or light mode.
 - Windows: the Permissions page keeps focus on its Re-check button, and the glass never shows a stale copy of the desktop.
-- Cielito never types into or clicks in apps marked high-risk, on any backend.
-- Contact Support shows Cielito's own support avatar.
+- Jarvis never types into or clicks in apps marked high-risk, on any backend.
+- Contact Support shows Jarvis's own support avatar.
 
 ## [v0.1.35](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.35) - 2026-12-21
 
@@ -273,19 +273,19 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Fixed
 
-- Asking Cielito to just open an app ("open Calculator") now brings that app to the front instead of starting it hidden behind your current window. Requests that work inside an app still run in the background as before. (#59)
+- Asking Jarvis to just open an app ("open Calculator") now brings that app to the front instead of starting it hidden behind your current window. Requests that work inside an app still run in the background as before. (#59)
 
 ### Changes
 
-- The page you return to after signing in to your Cielito account now shows the same animated scene as the app's welcome screen.
+- The page you return to after signing in to your Jarvis account now shows the same animated scene as the app's welcome screen.
 
 ## [v0.1.33](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.33) - 2026-12-20
 
 ### What's New
 
-- **Works right after install, no account needed.** The default model is now the hosted Mars-2.0 Flare, so a new install can do tasks at once. Without signing in you get free credits to try Cielito; when they are used up, Cielito asks you to sign in, and a new account gets the free trial: 2,000 credits for 30 days. macOS and Windows.
+- **Works right after install, no account needed.** The default model is now the hosted Mars-2.0 Flare, so a new install can do tasks at once. Without signing in you get free credits to try Jarvis; when they are used up, Jarvis asks you to sign in, and a new account gets the free trial: 2,000 credits for 30 days. macOS and Windows.
 - **Free credits on the credits strip.** While signed out, the strip under the command bar shows how many free credits are left, with a Sign in button.
-- **Your own model stays yours.** If you picked a local model or added your own API key, Cielito keeps using it.
+- **Your own model stays yours.** If you picked a local model or added your own API key, Jarvis keeps using it.
 - **Credits strip shows up sooner.** If the app opens before its service is ready, the strip keeps asking for a minute instead of staying empty.
 
 ## [v0.1.32](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.32) - 2026-12-20
@@ -296,9 +296,9 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 - **Geek edition labels.** In Settings › Model, relays (中转站) and the local and OpenRouter models are marked "Geek edition", so you know you set them up yourself.
 - **Calmer onboarding.** One accent colour plus white and grey; green only where something is set up.
 - **Switch model and live video from the command bar.** The Agent menu lists every model with where it runs (Cloud, Your API key, Local) and the live video services; a pick applies at once. macOS and Windows.
-- **Not stuck when your own model fails.** If your key, relay or live service fails mid-task, Cielito finishes the task on the hosted model, tells you what happened and what the failed calls cost.
+- **Not stuck when your own model fails.** If your key, relay or live service fails mid-task, Jarvis finishes the task on the hosted model, tells you what happened and what the failed calls cost.
 - **Mars Voice listens for free until you speak.** In voice mode silence is no longer sent to the cloud, and a dictation always ends cleanly.
-- **Typing only where you asked.** In chat apps, Cielito types a message only into the chat you named, after checking that chat is open, and stops to tell you otherwise. (#52)
+- **Typing only where you asked.** In chat apps, Jarvis types a message only into the chat you named, after checking that chat is open, and stops to tell you otherwise. (#52)
 - **Lighter on long app windows.** The agent now sends a much shorter description of apps with long lists, and skips a screen it has already seen, so tasks use fewer tokens and the model keeps the controls it needs in view.
 - **Doubao Seed clicks land where intended.** Points the Doubao Seed model writes as `x y` are now read as coordinates instead of failing.
 
@@ -322,7 +322,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### Fixed
 
 - Choosing a model in the command bar menu now sticks: your own provider is no longer replaced by the hosted default. (#48)
-- Windows: when another program already uses Cielito's port, the app moves to a free port and restarts on its own instead of stopping. (#47)
+- Windows: when another program already uses Jarvis's port, the app moves to a free port and restarts on its own instead of stopping. (#47)
 
 ## [v0.1.29](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.29) - 2026-12-20
 
@@ -332,7 +332,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Improvements
 
-- **Faster answers with live-video models**: when a live-video model (Gemini Live, Doubao) already saw an app change in its video, Cielito no longer asks it to look again before answering, so results arrive sooner.
+- **Faster answers with live-video models**: when a live-video model (Gemini Live, Doubao) already saw an app change in its video, Jarvis no longer asks it to look again before answering, so results arrive sooner.
 - **Doubao stays on task**: Doubao now acts on your newest request first and no longer answers with small talk instead of the result.
 
 ## [v0.1.28](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.28) - 2026-12-20
@@ -372,7 +372,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### What's new
 
-- **One switch for each macOS permission.** Cielito no longer needs a separate "CielitoHelper" entry in System Settings. Turn on Cielito under Accessibility and Screen Recording and everything works. If you allowed Cielito before but tasks still failed with a permission error, update and they will work; an old CielitoHelper entry can stay or be removed.
+- **One switch for each macOS permission.** Jarvis no longer needs a separate "JarvisHelper" entry in System Settings. Turn on Jarvis under Accessibility and Screen Recording and everything works. If you allowed Jarvis before but tasks still failed with a permission error, update and they will work; an old JarvisHelper entry can stay or be removed.
 - The voice and agent buttons on the command bar show just an icon and a name.
 - Mars-2.0 Flare and Mars Voice cards show the Mars logo; a closed dropdown no longer slips under the settings button.
 - The credits strip shows at most once a day, with a clearer Top up button.
@@ -415,23 +415,23 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### What's New
 
 - **Credits strip (macOS):** When less than half of your plan's or free trial's credits are left, a strip under the command bar shows how much remains, with **Top up** (buy more credits in the browser) and **Plans** (compare every plan). The × hides it until fewer credits are left.
-- **"Is Cielito free?" answered in the app and the Wiki:** Ask the command bar and it explains that Cielito is free with a local model, your own key or any MCP agent; credits pay only for the optional hosted Mars models and Mars Voice.
+- **"Is Jarvis free?" answered in the app and the Wiki:** Ask the command bar and it explains that Jarvis is free with a local model, your own key or any MCP agent; credits pay only for the optional hosted Mars models and Mars Voice.
 
 ## [v0.1.20](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.20) - 2026-12-19
 
 ### Fixed
 
-- **Windows updates no longer come back after "Update & Restart":** clicking it now checks for a newer release first, so an "Update Ready" notice that has been waiting for hours installs the latest version, not an outdated one. While the update installs (up to a minute), opening Cielito again no longer starts a second copy that offers the same update; the installer reopens the new version when it is done.
+- **Windows updates no longer come back after "Update & Restart":** clicking it now checks for a newer release first, so an "Update Ready" notice that has been waiting for hours installs the latest version, not an outdated one. While the update installs (up to a minute), opening Jarvis again no longer starts a second copy that offers the same update; the installer reopens the new version when it is done.
 
 ### Improvements
 
-- Windows: the in-app updater now keeps an installer log (`%LOCALAPPDATA%\Cielito\updates\setup.log`) to help troubleshoot updates.
+- Windows: the in-app updater now keeps an installer log (`%LOCALAPPDATA%\Jarvis\updates\setup.log`) to help troubleshoot updates.
 
 ## [v0.1.19](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.19) - 2026-12-19
 
 ### Fixed
 
-- Windows: Local service requests now bypass the Windows system proxy so Cielito connects reliably when a system proxy is enabled (#33).
+- Windows: Local service requests now bypass the Windows system proxy so Jarvis connects reliably when a system proxy is enabled (#33).
 
 ### Improvements
 
@@ -460,7 +460,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Fixed
 
-- **Starts on every Mac (#27):** On some Macs the app stayed at "Looking for the service…" and sign-in failed with "Could not connect to the server." Cielito now starts its background service by itself whatever the state of your home folder, settings file or network port, with no setup needed. While it starts, the Account page waits and explains in plain words instead of showing an error.
+- **Starts on every Mac (#27):** On some Macs the app stayed at "Looking for the service…" and sign-in failed with "Could not connect to the server." Jarvis now starts its background service by itself whatever the state of your home folder, settings file or network port, with no setup needed. While it starts, the Account page waits and explains in plain words instead of showing an error.
 - **Spoken feedback (#26):** Optional spoken feedback on macOS and Windows.
 - **Live video (#25):** Hosted live video (Mars-Live 1.0); live planners act before they answer.
 
@@ -477,7 +477,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Fixes
 
-- **Onboarding sign-in returns to onboarding (#24):** Clicking **Open Cielito** after signing in from onboarding page 2 now brings the onboarding window forward and updates its status immediately instead of opening Settings on top of it. Sign-ins started from Settings still return to Settings.
+- **Onboarding sign-in returns to onboarding (#24):** Clicking **Open Jarvis** after signing in from onboarding page 2 now brings the onboarding window forward and updates its status immediately instead of opening Settings on top of it. Sign-ins started from Settings still return to Settings.
 - **Active model in tray and menu bar (#23):** The Windows tray status line and macOS menu bar status line now show the model the command bar actually runs (such as hosted `Mars-2.0 Flare`, a live video model, or an MCP agent) rather than the default local vision model.
 
 ### Improvements
@@ -497,7 +497,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### Changes
 
 - **Out-of-the-box 5-page onboarding (macOS & Windows):** Unified 5-page first-run onboarding on both platforms with preflight readiness checks, live voice tryout, automatic text fallback when no microphone is available, and clean demo subtitles.
-- **Settings Connect & Model cards:** Connect cards include a setup prompt for each agent, model cards include local setup, and Contact Support opens the support chat directly (with "Cielito 客服" header on Windows).
+- **Settings Connect & Model cards:** Connect cards include a setup prompt for each agent, model cards include local setup, and Contact Support opens the support chat directly (with "Jarvis 客服" header on Windows).
 - **macOS controls & reliability:** Tapping the voice key during a run stops the task and voice mode, ⌃Space closes the command bar cleanly without reopening it in listening mode, repeated `press_key` sends all repeats in one helper op, and the native helper skips reading movie/sound window contents.
 - **Windows UI parity:** Aligned Agent capsule layout, name tags, shortcuts demo, and support labels with macOS.
 
@@ -535,7 +535,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ### Fixed
 
-- **macOS Screen Recording after Quit & Reopen (#16, #17):** Stopped and refreshed the bundled `CielitoHelper.app` helper on app quit/relaunch, when Screen Recording flips to granted, and once automatically on a stale `permission: screen-recording` error so fresh installs never get stuck on a pre-grant helper process.
+- **macOS Screen Recording after Quit & Reopen (#16, #17):** Stopped and refreshed the bundled `JarvisHelper.app` helper on app quit/relaunch, when Screen Recording flips to granted, and once automatically on a stale `permission: screen-recording` error so fresh installs never get stuck on a pre-grant helper process.
 - **macOS permissions flow (#15):** Opening Screen Recording or Accessibility permissions from onboarding or Settings now goes directly to the matching System Settings pane with the drag helper, without spawning redundant macOS system alert panels behind System Settings that remained visible after Quit & Reopen.
 
 ## [v0.1.7](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.7) - 2026-12-18
@@ -633,7 +633,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 ### What's New
 
 #### Command Bar & Voice
-- **Compact run indicator and output bubble:** While a task runs, the command bar collapses into the Cielito mark and a small status capsule. Replies appear in a thought bubble with streaming wrapped text in both text and voice modes.
+- **Compact run indicator and output bubble:** While a task runs, the command bar collapses into the Jarvis mark and a small status capsule. Replies appear in a thought bubble with streaming wrapped text in both text and voice modes.
 - **Quick interrupt with voice key:** Pressing the voice shortcut during a run stops the current task and reopens the command bar ready for either voice or typing.
 - **UI polish and fixes:** Refined the companion mark appearance in dark mode and fixed an issue where a stray close on a hidden command bar prevented it from closing properly afterward.
 
@@ -641,7 +641,7 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 - Streams live video of the target application window into Gemini Live sessions while a task is working on an app.
 
 #### Windows
-- **Per-user Windows installer & auto-update checks:** Introduces `Cielito-Setup-0.1.1.exe`, which installs without administrator rights, stops running components cleanly before upgrading or uninstalling, and checks for new releases automatically.
+- **Per-user Windows installer & auto-update checks:** Introduces `Jarvis-Setup-0.1.1.exe`, which installs without administrator rights, stops running components cleanly before upgrading or uninstalling, and checks for new releases automatically.
 - **macOS-matched command bar:** Adds the translucent glass command bar with voice glow, compact run indicator, and output bubble on Windows.
 - **Chinese IME & reliability fixes:** Improves command bar shortcut handling for Chinese Windows users, hardens the Windows service and native helper, and restricts local account token files to the current Windows user.
 
@@ -652,4 +652,4 @@ What's new in each Cielito release, newest first. Downloads and checksums are on
 
 ## [v0.1.0](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.0) - 2026-12-16
 
-First release of the macOS app: a Dock and menu bar app that hosts the Cielito service, owns its permissions and gives you a command bar for the built-in agent.
+First release of the macOS app: a Dock and menu bar app that hosts the Jarvis service, owns its permissions and gives you a command bar for the built-in agent.

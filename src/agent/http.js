@@ -81,7 +81,7 @@ export async function agentRoute(req, res, url, runs) {
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
-      const client = String(req.headers["x-cielito-client"] ?? "").trim().slice(0, 60) || "another app";
+      const client = String(req.headers["x-jarvis-client"] ?? "").trim().slice(0, 60) || "another app";
       await assertCanRun(runs);
       const run = runs.tasks.start(body, client);
       return json(res, 200, { run_id: run.id });
@@ -101,6 +101,7 @@ export async function agentRoute(req, res, url, runs) {
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
+      if (body.text && body.speak) runs.lines?.warm();
       if (body.drop) { runs.lookahead.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
@@ -127,7 +128,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
-      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary });
+      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, strict: body.strict === true });
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/claude") { // {on}: the hidden Claude Code session as the decider, or not
@@ -158,7 +159,7 @@ export async function agentRoute(req, res, url, runs) {
 
 function events(req, res, url, runs) {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
-  res.write(": cielito events\n\n");
+  res.write(": jarvis events\n\n");
   const raw = req.headers["last-event-id"] ?? url.searchParams.get("after");
   const only = url.searchParams.get("run_id");
   let after = raw != null && raw !== "" ? Number(raw) : NaN;

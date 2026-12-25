@@ -1,4 +1,4 @@
-// resize_bar: the deciders' way to scale Cielito's own command bar (cielito://scale).
+// resize_bar: the deciders' way to scale Jarvis's own command bar (jarvis://scale).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { barChange, scaleLink, barNote, resizeBar, wantsResize } from "../src/agent/bar.js";
@@ -38,9 +38,9 @@ test("arguments become a change, a reset or an exact percent", () => {
 });
 
 test("the link names the change for the app", () => {
-  assert.equal(scaleLink({ change: "smaller", steps: 1 }), "cielito://scale?change=smaller&steps=1");
-  assert.equal(scaleLink({ change: "reset" }), "cielito://scale?change=reset");
-  assert.equal(scaleLink({ percent: 120 }), "cielito://scale?percent=120");
+  assert.equal(scaleLink({ change: "smaller", steps: 1 }), "jarvis://scale?change=smaller&steps=1");
+  assert.equal(scaleLink({ change: "reset" }), "jarvis://scale?change=reset");
+  assert.equal(scaleLink({ percent: 120 }), "jarvis://scale?percent=120");
   assert.match(barNote({ change: "larger", steps: 2 }), /^ok: .*2 steps \(20%\) larger/);
   assert.match(barNote({ percent: 80 }), /^ok: .*80%/);
 });
@@ -50,22 +50,22 @@ test("resizeBar opens the link, and returns bad arguments to the model without o
   const open = async (link) => { opened.push(link); };
   assert.match(await resizeBar({ change: "smaller" }, open), /^ok: the command bar is one step \(10%\) smaller/);
   assert.match(await resizeBar({ change: "sideways" }, open), /^error: /);
-  assert.deepEqual(opened, ["cielito://scale?change=smaller&steps=1"]);
+  assert.deepEqual(opened, ["jarvis://scale?change=smaller&steps=1"]);
 });
 
 test("every MCP decider is offered resize_bar and told when to call it", () => {
   const t = CHANNEL_TOOLS.find((x) => x.name === "resize_bar");
   assert.ok(t && /command bar/.test(t.description) && t.inputSchema.properties.change);
-  assert.ok(ALLOWED.includes("mcp__cielito__resize_bar"));
+  assert.ok(ALLOWED.includes("mcp__jarvis__resize_bar"));
   assert.match(instructions("darwin"), /call resize_bar/);
   assert.match(instructions("win32"), /call resize_bar/);
 });
 
-test("the link goes to the Cielito app: open -b on macOS, the cielito:// handler on Windows", async () => {
+test("the link goes to the Jarvis app: open -b on macOS, the jarvis:// handler on Windows", async () => {
   const calls = [];
-  await darwin.openAppLink("cielito://scale?change=reset", (cmd, args, _o, cb) => { calls.push([cmd, ...args]); cb(null); });
-  assert.deepEqual(calls, [["/usr/bin/open", "-b", "com.solomon.macpilot", "cielito://scale?change=reset"]]);
-  await assert.rejects(darwin.openAppLink("x", (_c, _a, _o, cb) => cb(new Error("boom"))), /could not reach the Cielito app/);
+  await darwin.openAppLink("jarvis://scale?change=reset", (cmd, args, _o, cb) => { calls.push([cmd, ...args]); cb(null); });
+  assert.deepEqual(calls, [["/usr/bin/open", "-b", "com.solomon.macpilot", "jarvis://scale?change=reset"]]);
+  await assert.rejects(darwin.openAppLink("x", (_c, _a, _o, cb) => cb(new Error("boom"))), /could not reach the Jarvis app/);
   const noApp = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u", runSync: () => { throw new Error("no key"); } });
-  await assert.rejects(noApp.openAppLink("x"), /the Cielito app for Windows is not installed/);
+  await assert.rejects(noApp.openAppLink("x"), /the Jarvis app for Windows is not installed/);
 });

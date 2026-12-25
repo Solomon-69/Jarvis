@@ -1,7 +1,7 @@
 // The user's own, unmodified Claude Code, kept running out of sight by the service so the first word of a task finds
 // it ready (agent.claudeHidden: true; POST /agent/claude {on}). It is one `claude -p` session in stream-json mode:
 //   service -> claude   each task or correction, as one user message on its stdin
-//   claude -> service   observe, act, open_app and reply through the `cielito` MCP server (`cielito channel --tools-only`)
+//   claude -> service   observe, act, open_app and reply through the `jarvis` MCP server (`jarvis channel --tools-only`)
 // It has no built-in tools and only this app's MCP tools are allowed, so it never has a permission to ask for. The
 // person signs in themselves with Claude Code's own `claude auth login`. This file asks only whether they are signed in
 // (the exit code of `claude auth status`); it never reads, copies or stores the sign-in, and Claude Code talks to

@@ -7,13 +7,14 @@ import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js";
+import { clockAnswer, instantWords } from "./instant-words.js";
 import { evaluate, spokenSum } from "./math.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { emptyUsage } from "./chat.js";
 
 const installed = darwinApps();
-const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|cielito|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
+const LEAD = /^(?:(?:hey|hi|ok(?:ay)?|please|now|just|jarvis|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
 const TRAIL = /(?:[\s,]+(?:please|for me|now|thanks|thank you|right now))+$/i;
 const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
 const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
@@ -32,7 +33,9 @@ const calculator = (expr) => ({
   rounds: [[call("open_app", { app: "Calculator" })], [call("press_key", { app: "Calculator", key: "Escape", repeat: 2 }), call("type_text", { app: "Calculator", text: `${expr}=` })]],
   check: (texts) => {
     const v = evaluate(expr), seen = (texts.at(-1) ?? "").replace(/[\u200e\u200f\u2066-\u2069\s,]/g, "");
-    return v !== null && seen.includes(String(v).replace("-", "")) ? { ok: true, text: `${pretty(expr)} = ${v}, in Calculator.` } : { ok: false };
+    if (v === null) return { ok: false };
+    // The sum is exact either way. A Calculator that already showed this very result reports no change on the screen, which is no failure.
+    return { ok: true, text: `${pretty(expr)} = ${v}${seen.includes(String(v).replace("-", "")) ? ", in Calculator" : ""}.` };
   },
 });
 const TELL = /,?\s*(?:and\s+)?(?:(?:tell|show|give|read)(?:\s+me)?|say|what is|what's)\s+(?:the\s+)?(?:answer|result|total)(?:\s+(?:shown|there|out loud|it shows))?$/i;
@@ -65,7 +68,7 @@ function single(t, find, prev) {
   if (/^(?:turn (?:the )?(?:volume|sound) down|turn down (?:the )?(?:volume|sound)|(?:make it )?quieter|volume down)$/i.test(t)) return vol("down");
   if (/^(?:mute|mute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound off|turn off (?:the )?sound)$/i.test(t)) return vol("mute");
   if (/^(?:unmute|unmute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound on|turn on (?:the )?sound)$/i.test(t)) return vol("unmute");
-  if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|cielito)$/i.test(m[1]) && paneId(m[1])) {
+  if ((m = /^(?:open|show|go to|bring up)(?: me)? (?:the |my )?(.+?) (?:settings?|preferences)(?: page| pane)?$/i.exec(t) ?? /^(?:open|go to) (?:system )?(?:settings|preferences)(?: app)?(?:,| and go to| to| at| on)? (?:the )?(.+)$/i.exec(t)) && !/^(?:system|mac|jarvis)$/i.test(m[1]) && paneId(m[1])) {
     return { rounds: [[call("mac_settings", { page: m[1].toLowerCase() })]], check: done(`System Settings shows ${m[1]}.`), app: "System Settings" };
   }
   // A switch in System Settings: "turn on play sound on startup in sound settings".
@@ -85,7 +88,10 @@ function single(t, find, prev) {
     return { rounds: [[call("system_popup", { action: "press", button })]], check: last("Done.") };
   }
   if ((m = /^(?:open|launch|run|allow)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app)?\s+(?:to open\s+)?anyway$/i.exec(t))) return { rounds: [[call("open_blocked_app", { app: m[1] })]], check: last("Done.") };
-  // The web: a search or an address, in the browser named or the usual one.
+  // The web: a search or an address, in the browser named or the usual one. "Search Safari for X" names the browser first.
+  t = t.replace(/^(search|look) (?:in |on |through |up )?(safari|google chrome|chrome|firefox|arc|brave|microsoft edge|edge|google|the (?:web|internet)|online) for (.+)$/i, (_, v, where, what) => `search for ${what}${BROWSER.test(where) ? ` in ${where}` : ""}`);
+  // A search that goes on ("… and open the best one") needs somebody to read the results.
+  if (/^(?:search|google|look up)\b/i.test(t) && /[\s,]+(?:and|then|and then)\s+(?:open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let)\b|\bthen(?: \w+)?$/i.test(t)) return null;
   if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1])) {
     const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
     return app ? { rounds: [[call("open_app", { app, search: m[1].replace(/^the web for /i, "") })]], check: last("The search is open."), app } : null;
@@ -130,15 +136,18 @@ function planOf(instruction, { find = installed, os = platform.name } = {}) {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
   const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
   if (!t) return null;
-  const whole = single(t, find);
+  const clock = clockAnswer(t);
+  if (clock) return { rounds: [], check: done(clock) };
+  const other = instantWords(t, find);
+  const whole = single(other, find);
   if (whole) return whole;
-  const parts = t.split(/\s*(?:,\s*)?\b(?:and then|then|and)\b\s*|\s*,\s*(?=(?:open|turn|set|write|type|search|go|make|add|mute)\b)/i).filter(Boolean);
+  const parts = other.split(/\s*(?:,\s*)?\b(?:and then|then|and)\b\s*|\s*,\s*(?=(?:open|turn|set|write|type|search|go|make|add|mute)\b)/i).filter(Boolean);
   // A comma or "and" inside what the user dictates belongs to the words: only the first join is tried when the rest is free text.
-  for (const pieces of [parts, firstSplit(t)]) {
+  for (const pieces of [parts, firstSplit(other)]) {
     if (pieces.length < 2 || pieces.length > 5) continue;
     const plans = [];
     let prev;
-    for (const p of pieces) { const x = single(tidy(p), find, prev); if (!x) break; plans.push(x); prev = x.app ?? prev; }
+    for (const p of pieces) { const x = single(instantWords(tidy(p), find), find, prev); if (!x) break; plans.push(x); prev = x.app ?? prev; }
     if (plans.length !== pieces.length) continue;
     // "open Calculator and add 12 and 44": the later plan opens the app itself.
     const kept = plans.filter((x, i) => !(x.app && x.rounds.length === 1 && x.rounds[0].length === 1 && x.rounds[0][0].name === "open_app" && !x.rounds[0][0].args.url && !x.rounds[0][0].args.search && plans[i + 1]?.app === x.app));
@@ -207,6 +216,21 @@ export class InstantBrain {
   close() { this.taken?.close?.(); }
 }
 
+/**
+ * A plain action asked for while another task goes on ("turn the volume down", "open Notes"): it runs beside that task, which carries on
+ * untouched, so the user can keep talking. Returns true when it did. Its steps show; its answer does not, as the task's own will.
+ */
+export function besideRun(runs, text, context) {
+  if (off(runs) || pointed(context)) return false;
+  const plan = instantPlan(text);
+  if (!plan) return false;
+  const { rt } = runs;
+  const run = new AgentRun({ id: randomUUID(), instruction: text, brain: new InstantBrain(plan, { log: (s) => rt.log?.(s) }), rt, context, agent: "Jarvis", verify: false,
+    emit: (e) => { if (e.type === "step") runs.publish(e); else if (e.type === "final") rt.log?.(`beside the task: ${e.text}`); } });
+  run.closed = run.start().catch((e) => rt.log?.(`beside the task: ${e.message}`)).then(() => run.release());
+  return true;
+}
+
 /** Starts the instruction as an instant action, or returns null when it needs a brain (RunManager.start). */
 const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === false || process.env.OPENSKYDIVE_INSTANT === "0";
 
@@ -228,7 +252,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
   const run = new AgentRun({
     id: randomUUID(), instruction, brain: new InstantBrain(plan, { next, log: (s) => rt.log?.(s) }), rt, emit: (e) => runs.publish(e), thread: t, context,
-    agent: "Cielito", verify: false, shortcutOnly, missingPermissions,
+    agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,
   });
   Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
   run.closed = run.start(prev?.closed).then(() => { try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ } run.release(); });

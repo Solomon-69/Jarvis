@@ -1,4 +1,4 @@
-// The words Settings > Connected Agents hands to an agent so it connects itself to Cielito: one intro,
+// The words Settings > Connected Agents hands to an agent so it connects itself to Jarvis: one intro,
 // numbered steps (edit a config file, run a command, restart) and a check. The same pieces build the
 // "set it up by hand" steps. Every URL carries ?client=<id>, which the service logs as the client name
 // (src/http.js resolveHttpClient), so the card can tell when that agent has called.
@@ -11,7 +11,7 @@ enum AgentPrompts {
     }
 
     static func intro(_ name: String, _ url: String) -> String {
-        String(ui: "Connect Cielito to \(name) for me. Cielito is a computer-use MCP server running on this Mac at \(url) (Streamable HTTP, no credentials).")
+        String(ui: "Connect Jarvis to \(name) for me. Jarvis is a computer-use MCP server running on this Mac at \(url) (Streamable HTTP, no credentials).")
     }
 
     static func file(_ path: String, _ snippet: String) -> String {
@@ -25,7 +25,7 @@ enum AgentPrompts {
     }
 
     static var check: String {
-        String(ui: "Once the cielito tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the cielito tools for this, no shell commands.")
+        String(ui: "Once the jarvis tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the jarvis tools for this, no shell commands.")
     }
 
     /// The intro, then the steps numbered.
@@ -45,10 +45,10 @@ enum AgentPrompts {
     static func dsh(_ url: String) -> String {
         """
         - insert:
-            - id: mcp-cielito
+            - id: mcp-jarvis
               name: '@deepseek-ai/dsh-mcp-client'
               config:
-                serverName: cielito
+                serverName: jarvis
                 transport: streamable-http
                 url: \(url)
                 toolCallTimeoutMs: 120000
@@ -61,7 +61,7 @@ enum AgentPrompts {
         return """
         {
           "mcpServers": {
-            "cielito": {
+            "jarvis": {
               "type": "http",
               "url": "\(url)"\(t)
             }
@@ -76,7 +76,7 @@ enum AgentPrompts {
           "$schema": "https://opencode.ai/config.json",
           "mcp": {
             "servers": {
-              "cielito": {
+              "jarvis": {
                 "type": "remote",
                 "url": "\(url)",
                 "oauth": false,
@@ -91,7 +91,7 @@ enum AgentPrompts {
     static func hermes(_ url: String) -> String {
         """
         mcp_servers:
-          cielito:
+          jarvis:
             url: "\(url)"
             timeout: 180
         """

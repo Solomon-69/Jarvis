@@ -18,9 +18,9 @@ function pngHeader(width, height) {
   return b;
 }
 
-test("screenLine names the windows on screen front first, without Cielito's own or repeats", () => {
+test("screenLine names the windows on screen front first, without Jarvis's own or repeats", () => {
   const line = screenLine([
-    { app: "Cielito", title: "Command bar" },
+    { app: "Jarvis", title: "Command bar" },
     { app: "Google Chrome", title: '2048 · keys 0 · score 0 "seeded"' },
     { app: "Google Chrome", title: '2048 · keys 0 · score 0 "seeded"' },
     { app: "Finder", title: "" },

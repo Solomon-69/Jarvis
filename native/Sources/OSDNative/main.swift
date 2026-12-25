@@ -2,12 +2,12 @@ import AppKit
 import Darwin
 import Foundation
 
-/// ~/.local/state/cielito, or Application Support when that cannot be created or written (a root-owned
+/// ~/.local/state/jarvis, or Application Support when that cannot be created or written (a root-owned
 /// ~/.local); the same order as the service's src/platform/statedir.js, so both find one socket.
 private func stateDir() -> String {
     let home = NSHomeDirectory() as NSString
-    let candidates = [home.appendingPathComponent(".local/state/cielito"),
-                      home.appendingPathComponent("Library/Application Support/Cielito/state")]
+    let candidates = [home.appendingPathComponent(".local/state/jarvis"),
+                      home.appendingPathComponent("Library/Application Support/Jarvis/state")]
     let fm = FileManager.default
     for dir in candidates {
         try? fm.createDirectory(atPath: dir, withIntermediateDirectories: true)

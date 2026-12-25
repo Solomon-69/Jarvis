@@ -1,13 +1,13 @@
 # Run traces
 
-Every run of Cielito leaves a local JSON trace on the machine, in the spirit of Claude Code's session
+Every run of Jarvis leaves a local JSON trace on the machine, in the spirit of Claude Code's session
 transcripts: the user or another agent can open it at any time to replay what happened, step by step.
 Traces never leave the machine: there is no upload.
 
 ## Where
 
 ```
-<state dir>/traces/                 macOS: ~/.local/state/cielito/traces
+<state dir>/traces/                 macOS: ~/.local/state/jarvis/traces
   index.jsonl                       one line per finished run, newest last
   2026-12-17/
     142603-<run id>.jsonl           one run: every event, one JSON object per line
@@ -15,8 +15,8 @@ Traces never leave the machine: there is no upload.
     lifecycle.jsonl                 install, update, launch and permission checks that day
 ```
 
-`cielito traces` lists the newest runs from the index; `cielito traces show <run id or prefix>` prints
-one run; `cielito traces path` prints the folder. `OPENSKYDIVE_TRACES_DIR` moves the folder, and
+`jarvis traces` lists the newest runs from the index; `jarvis traces show <run id or prefix>` prints
+one run; `jarvis traces path` prints the folder. `OPENSKYDIVE_TRACES_DIR` moves the folder, and
 `"traces": false` in `config.json` turns traces off. Day folders older than 30 days are deleted at service
 start, and the oldest days go first while the folder is over 200 MB.
 

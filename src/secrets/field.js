@@ -1,4 +1,4 @@
-// Password fields: Cielito never types a password (docs/rules.md). Before every typed text the service asks where it
+// Password fields: Jarvis never types a password (docs/rules.md). Before every typed text the service asks where it
 // would go; a password field (macOS AXSecureTextField, a web page's input[type=password]) refuses the text. Executors
 // without typeTarget (the chatgpt backend, test fakes) and pages without a DevTools port skip the check.
 import { knownHighRisk } from "../executor/highrisk.js";
@@ -21,7 +21,7 @@ export async function secureTarget(x, app, { open = openPage } = {}) {
 
 export class PasswordFieldError extends Error {
   constructor(app) {
-    super(`password field: the keyboard focus in ${app} is on a password field, and Cielito never types a password, so nothing was typed. ` +
+    super(`password field: the keyboard focus in ${app} is on a password field, and Jarvis never types a password, so nothing was typed. ` +
       "Only the user can type it. Do the rest of the task, then say this part was left out. Never ask the user to tell you the password.");
     this.code = "password_field";
   }

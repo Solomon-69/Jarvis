@@ -46,7 +46,7 @@ export async function runPopup(args = {}, { rt, agent } = {}) {
   // The pointer goes to the button, as for any other click.
   await agent?.onStep?.({ app: p.app, action: "click", label: `element ${index}` });
   const press = () => x.click(p.app, index);
-  await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Cielito system_popup ${label}` }) : press());
+  await (rt.run ? rt.run(press, { reset: false, app: p.app, label: `Jarvis system_popup ${label}` }) : press());
   for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 80));
     if (!(await x.popups()).some((q) => q.app === p.app && q.text === p.text)) return { text: `ok: pressed “${label}”; the pop-up is closed` };

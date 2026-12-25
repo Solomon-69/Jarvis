@@ -85,3 +85,23 @@ test("the text goes to `say` on stdin, never as an argument, and the WAV file's 
   assert.deepEqual(got.args.slice(0, 4), ["-v", "Daniel", "-r", "230"]);
   assert.throws(() => wavSamples(Buffer.from("nope")), /not a WAV/);
 });
+
+test("the natural voice speaks each language as itself, is asked twice, and the Mac's own voice never steps in for it", async () => {
+  const asked = [], { lines, cast, said } = harness();
+  let failing = true;
+  lines.natural = { state: () => ({ supported: true, installed: true }), speaks: () => true, stop() {}, synthesize: async (text, o) => { asked.push(o.lang); if (failing) { failing = false; throw new Error("gone"); } return Buffer.alloc(4); } };
+  await lines.speak("r1", "The note is open in Notes.");
+  await lines.speak("r1", "La note est dans le dossier.");
+  await lines.speak("r1", "La nota está en el documento.");
+  assert.deepEqual(asked, ["en", "en", "fr", "es"]);
+  assert.equal(said.length, 0);
+  assert.ok(cast.length > 0);
+});
+
+test("without the natural voices a line starts their download and stays silent", async () => {
+  let fetched = 0;
+  const { lines, cast, said } = harness();
+  lines.natural = { state: () => ({ supported: true, installed: false }), install: () => { fetched++; }, speaks: () => false };
+  await lines.speak("r1", "Notes is open.");
+  assert.deepEqual([fetched, said.length, cast.length], [1, 0, 0]);
+});

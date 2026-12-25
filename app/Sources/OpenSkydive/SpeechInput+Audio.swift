@@ -4,12 +4,12 @@ import AVFoundation
 import Speech
 
 extension SpeechInput {
-    /// Reads an audio file in real time (100 ms buffers), then 3 s of silence, into a recognizer sink.
-    nonisolated static func feed(file url: URL, into sink: @escaping (AVAudioPCMBuffer) -> Void) {
+    /// Reads an audio file in real time (100 ms buffers), then `tail` seconds of silence, into a recognizer sink.
+    nonisolated static func feed(file url: URL, tail: Int = 3, into sink: @escaping (AVAudioPCMBuffer) -> Void) {
         Thread.detachNewThread {
             guard let file = try? AVAudioFile(forReading: url) else { return }
             let format = file.processingFormat, frames = AVAudioFrameCount(format.sampleRate / 10)
-            for _ in 0..<Int(file.length / Int64(frames)) + 30 {
+            for _ in 0..<Int(file.length / Int64(frames)) + tail * 10 {
                 guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return }
                 if (try? file.read(into: buffer, frameCount: frames)) == nil || buffer.frameLength == 0 {
                     buffer.frameLength = frames // silence after the recording
@@ -30,19 +30,6 @@ extension SpeechInput {
             guard speech else { return false }
         }
         return await AVCaptureDevice.requestAccess(for: .audio)
-    }
-
-    /// The engine's input node, with the system's voice processing (echo cancellation) on for realtime audio, where the
-    /// microphone goes straight into the live session whose voice plays from the speakers (SpeechOutput): without
-    /// it the planner hears itself and interrupts its own answer. Measured 2026-12-22 on Studio Display speakers:
-    /// the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Off for every other engine.
-    static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool) -> AVAudioInputNode {
-        let input = engine.inputNode
-        if input.isVoiceProcessingEnabled != on {
-            if engine.isRunning { engine.stop() }
-            do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("Cielito: voice processing \(on) failed: \(error)") }
-        }
-        return input
     }
 
     nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> CGFloat {

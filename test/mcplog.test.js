@@ -25,10 +25,10 @@ test("a request without a body logs its HTTP method", () => {
   assert.equal(mcpLine(req("x"), undefined), "mcp POST from 127.0.0.1 ua=x");
 });
 
-test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is cielito", () => {
+test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is jarvis", () => {
   const sessions = new Map();
   const seen = {};
-  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "cielito", version: "1.0.0" } } };
+  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "jarvis", version: "1.0.0" } } };
   const r1 = resolveHttpClient(req("WorkBuddy/5.11.4"), new URL("http://127.0.0.1:18950/mcp"), initBody, sessions, seen);
   assert.equal(r1.client, "WorkBuddy/5.11.4");
   assert.ok(r1.sessionId);
@@ -40,8 +40,8 @@ test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is c
   assert.equal(r2.client, "WorkBuddy/5.11.4");
 });
 
-test("mcpLine logs explicit ?client= query when clientInfo is absent or cielito", () => {
-  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "cielito", version: "1.0.0" } } };
+test("mcpLine logs explicit ?client= query when clientInfo is absent or jarvis", () => {
+  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "jarvis", version: "1.0.0" } } };
   assert.equal(
     mcpLine(req("node", { url: "/mcp?client=workbuddy" }), initBody),
     "mcp initialize from 127.0.0.1 ua=node client=workbuddy",

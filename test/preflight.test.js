@@ -20,7 +20,7 @@ test("AgentRun preflight failure stops before calling the planner model", async 
     preflight: async () => ({
       ok: false,
       code: "not_ready",
-      message: "Cielito helper is not ready.",
+      message: "Jarvis helper is not ready.",
     }),
   });
 

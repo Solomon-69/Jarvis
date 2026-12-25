@@ -1,6 +1,6 @@
 // Screenshots the planner sees, kept small enough for a hosted model's request limit. A full
 // Retina window frame is a PNG of several megabytes; two of them pass the 2 MiB body cap in front
-// of the Cielito model gateway (HTTP 413 payload_too_large). Each frame goes to the model at
+// of the Jarvis model gateway (HTTP 413 payload_too_large). Each frame goes to the model at
 // most SHOT_WIDTH pixels wide, as JPEG where the platform can encode it, and the pixel coordinates
 // the model answers with (click x/y, draw lines) are mapped back to the full frame, the space the
 // executor's coordinate input reads. A frame whose OCR text lines quote frame pixels keeps its size

@@ -91,7 +91,7 @@ struct VoiceLocalSection: View {
             EmptyView()
         } body: {
             Picker("Language", selection: $settings.speechLanguage) {
-                Text("Automatic (follow the input source)").tag(SpeechLanguage.automatic)
+                Text("Automatic (finds your language)").tag(SpeechLanguage.automatic)
                 Divider()
                 ForEach(SpeechLanguage.choices, id: \.id) { Text($0.name).tag($0.id) }
             }

@@ -1,4 +1,4 @@
-// open_settings: the deciders' way to show Cielito's own Settings window (cielito://settings).
+// open_settings: the deciders' way to show Jarvis's own Settings window (jarvis://settings).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toolsFor, toPlan, wantsSettings } from "../src/agent/tools.js";
@@ -10,7 +10,7 @@ const user = (content) => [{ role: "user", content }];
 const names = (tools) => tools.map((t) => t.function.name);
 
 test("the built-in planner gets open_settings only once the user named settings", () => {
-  for (const said of ["打开设置界面", "open settings", "show the preferences", "打开 Cielito 的设置"]) {
+  for (const said of ["打开设置界面", "open settings", "show the preferences", "打开 Jarvis 的设置"]) {
     assert.ok(wantsSettings(user(said)), said);
     assert.ok(names(toolsFor(user(said))).includes("open_settings"), said);
   }
@@ -25,20 +25,20 @@ test("open_settings needs no app and becomes a settings action", () => {
 
 test("the MCP decider (channel) is offered open_settings", () => {
   const t = CHANNEL_TOOLS.find((x) => x.name === "open_settings");
-  assert.ok(t && /Cielito's own Settings/.test(t.description));
+  assert.ok(t && /Jarvis's own Settings/.test(t.description));
 });
 
-test("on macOS open_settings sends cielito://settings to the Cielito app", async () => {
+test("on macOS open_settings sends jarvis://settings to the Jarvis app", async () => {
   const calls = [];
   const run = (cmd, args, _o, cb) => { calls.push([cmd, ...args]); cb(null); };
   const open = darwin.openSettings;
   assert.equal(typeof open, "function");
   await open(run);
-  assert.deepEqual(calls, [["/usr/bin/open", "-b", "com.solomon.macpilot", "cielito://settings"]]);
-  await assert.rejects(open((_c, _a, _o, cb) => cb(new Error("boom"))), /could not open Cielito Settings/);
+  assert.deepEqual(calls, [["/usr/bin/open", "-b", "com.solomon.macpilot", "jarvis://settings"]]);
+  await assert.rejects(open((_c, _a, _o, cb) => cb(new Error("boom"))), /could not open Jarvis Settings/);
 });
 
-test("Windows opens Settings through the app's cielito:// handler, and says when the app is missing", async () => {
+test("Windows opens Settings through the app's jarvis:// handler, and says when the app is missing", async () => {
   const noApp = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u", runSync: () => { throw new Error("no key"); } });
-  await assert.rejects(noApp.openSettings(), /could not open Cielito Settings: the Cielito app for Windows is not installed/);
+  await assert.rejects(noApp.openSettings(), /could not open Jarvis Settings: the Jarvis app for Windows is not installed/);
 });

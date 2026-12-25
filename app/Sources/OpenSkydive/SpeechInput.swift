@@ -8,15 +8,16 @@ import AVFoundation
 import Speech
 
 enum SpeechEngine {
-    case apple(Locale)
+    /// On-device dictation in these languages; with several, the one that was spoken is found by itself (MultiASR).
+    case apple([Locale])
     /// A local model (src/voice), streamed to the service on this port.
     case local(model: String, port: Int)
 }
 
 @MainActor
 final class SpeechInput {
-    private let engine = AVAudioEngine()
-    private var tapInstalled = false
+    /// This take's place at the shared microphone.
+    private var mic: UUID?
     private var recognizer: StreamingRecognizer?
     private var latest = ""
     private var committed: [String] = []
@@ -46,7 +47,7 @@ final class SpeechInput {
     private var onEnd: ((String?, String?) -> Void)?
     private var flush: () -> Void = {}
 
-    func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false, pause: TimeInterval = VoicePause.standard,
+    func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false, pause: TimeInterval = VoicePause.standard, since: Date? = nil,
                onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void = { _ in },
                onLevel: @escaping (CGFloat) -> Void, onEnd: @escaping (String?, String?) -> Void) {
         self.onEnd = onEnd
@@ -88,7 +89,7 @@ final class SpeechInput {
             var isApple = false
             if case .apple = choice { isApple = true }
             guard await Self.mayListen(speech: isApple) else {
-                end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Cielito"))
+                end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Jarvis"))
                 return
             }
             guard take == generation else { return } // stopped while macOS asked for access
@@ -98,13 +99,16 @@ final class SpeechInput {
                                       onFinished: finished, onError: failed)
                 joinsSegments = continuous
                 endpointed = true
-            case .apple(let locale):
-                if #available(macOS 26, *), let dictation = await AppleASR.supportedLocale(for: locale) {
-                    guard take == generation else { return }
-                    recognizer = AppleASR(locale: dictation, vocabulary: vocabulary, onPartial: partial,
-                                          onUtterance: utterance, onFinished: finished, onError: failed)
+            case .apple(let locales):
+                var dictation: [Locale] = []
+                if #available(macOS 26, *) { for l in locales { if let d = await AppleASR.supportedLocale(for: l), !dictation.contains(d) { dictation.append(d) } } }
+                guard take == generation else { return }
+                if #available(macOS 26, *), let first = dictation.first {
+                    recognizer = dictation.count > 1
+                        ? MultiASR(locales: dictation, vocabulary: vocabulary, onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
+                        : AppleASR(locale: first, vocabulary: vocabulary, onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                     joinsSegments = continuous
-                } else if let legacy = LegacyASR(locale: locale, vocabulary: vocabulary, onPartial: partial,
+                } else if let legacy = LegacyASR(locale: locales.first ?? Locale(identifier: "en-US"), vocabulary: vocabulary, onPartial: partial,
                                                  onUtterance: utterance, onFinished: finished) {
                     recognizer = legacy
                 } else {
@@ -126,31 +130,15 @@ final class SpeechInput {
                 if take <= scripted.count { Self.feed(file: URL(fileURLWithPath: scripted[take - 1]), into: metered) }
                 return
             }
-            guard AVCaptureDevice.default(for: .audio) != nil else {
-                end(error: String(ui: "No microphone is available on this Mac"))
-                return
-            }
-            let input = Self.echoCancelled(engine, keepsOpen) // realtime audio: the planner's voice must not hear itself
-            let hwFormat = input.inputFormat(forBus: 0)
-            let format = input.outputFormat(forBus: 0)
-            guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,
-                  format.sampleRate > 0, format.channelCount > 0 else {
-                end(error: String(ui: "No microphone is available on this Mac"))
-                return
-            }
-            if tapInstalled { input.removeTap(onBus: 0); tapInstalled = false }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { tapped, _ in
-                let buffer = InputChannels.loudest(tapped); sink(buffer) // a mic on input 2+ of an interface (#206)
-                level(Self.rms(buffer))
-                onMain { $0.lastAudio = Date() }()
-            }
-            tapInstalled = true
             lastAudio = Date()
             do {
-                engine.prepare()
-                try engine.start()
+                mic = try Microphone.shared.add(since: since) { buffer in
+                    sink(buffer)
+                    level(Self.rms(buffer))
+                    onMain { $0.lastAudio = Date() }()
+                }
             } catch {
-                end(error: String(ui: "Microphone could not start: \(error.localizedDescription)"))
+                end(error: error.localizedDescription)
                 return
             }
             startSilenceTimer()
@@ -192,6 +180,7 @@ final class SpeechInput {
         let text = heardSoFar
         committed = []; segment = ""; latest = ""
         cutSent = false
+        recognizer?.flushed()
         onPartial("")
         if !text.isEmpty { onUtterance(text) }
     }
@@ -201,13 +190,13 @@ final class SpeechInput {
 
     /// A take read from a file uses no microphone, so it asks for none; every other take does.
     private static func mayListen(speech: Bool) async -> Bool {
-        if scripted != nil { return true }
+        if scripted != nil || Microphone.scripted != nil { return true }
         return await authorized(speech: speech)
     }
 
     private static let scripted = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_FILE"]?
         .split(separator: ":").map(String.init)
-    static var hasAudioInput: Bool { scripted != nil || AVCaptureDevice.default(for: .audio) != nil }
+    static var hasAudioInput: Bool { scripted != nil || Microphone.available }
 
     private func startSilenceTimer() {
         silenceTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -256,11 +245,8 @@ final class SpeechInput {
     func stop() { onEnd = nil; end(error: nil) }
 
     private func stopAudio() {
-        if engine.isRunning { engine.stop() }
-        if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
-            tapInstalled = false
-        }
+        if let mic { Microphone.shared.remove(mic) }
+        mic = nil
     }
 
     private func end(error: String?) {

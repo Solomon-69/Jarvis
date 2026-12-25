@@ -39,7 +39,7 @@ enum ClaudeSession {
         let dir = StateDir.url.appendingPathComponent("claude"), file = dir.appendingPathComponent("Sign in to Claude.command")
         let text = """
         #!/bin/zsh
-        # Written by Cielito (Start Claude): Claude Code's own sign-in, then the session starts out of sight.
+        # Written by Jarvis (Start Claude): Claude Code's own sign-in, then the session starts out of sight.
         clear
         \(quote(claude.path)) auth login || exit 1
         curl -s -o /dev/null -X POST -H 'content-type: application/json' -d '{"on":true}' \(quote(url.absoluteString))

@@ -47,5 +47,5 @@ tool lists the names it finds.
 
 ## First run on a Mac
 
-macOS asks once whether Cielito may control Microsoft Excel (Privacy & Security > Automation).
+macOS asks once whether Jarvis may control Microsoft Excel (Privacy & Security > Automation).
 Allow it; until then the step fails with Excel's "Not authorized to send Apple events" error.

@@ -1,12 +1,12 @@
-/* Cielito interface strings, Traditional Chinese (Taiwan wording). The key is the English text in the
+/* Jarvis interface strings, Traditional Chinese (Taiwan wording). The key is the English text in the
    Swift source; `node app/l10n.js` lists keys the code uses that a table lacks. */
 
 /* Menus and windows */
-"About Cielito" = "關於 Cielito";
-"Hide Cielito" = "隱藏 Cielito";
+"About Jarvis" = "關於 Jarvis";
+"Hide Jarvis" = "隱藏 Jarvis";
 "Hide Others" = "隱藏其他";
 "Show All" = "顯示全部";
-"Quit Cielito" = "結束 Cielito";
+"Quit Jarvis" = "結束 Jarvis";
 "Edit" = "編輯";
 "Undo" = "還原";
 "Redo" = "重做";
@@ -23,19 +23,19 @@
 "Permissions…" = "權限…";
 "Settings…" = "設定…";
 "Settings" = "設定";
-"Welcome to Cielito" = "歡迎使用 Cielito";
-"Cielito Settings" = "Cielito 設定";
+"Welcome to Jarvis" = "歡迎使用 Jarvis";
+"Jarvis Settings" = "Jarvis 設定";
 
 /* Onboarding and permissions */
-"Give Cielito a hand" = "幫 Cielito 一把";
+"Give Jarvis a hand" = "幫 Jarvis 一把";
 "Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings." = "開啟三項 macOS 授權後，它就能在背景工作時查看、按一下和聆聽。你隨時可以在「系統設定」中收回授權。";
 "Not in the list?" = "列表裡沒有？";
 "Drag into the list in System Settings" = "拖進「系統設定」中的列表";
-"Drop **Cielito** onto the list above, then switch it on" = "把 **Cielito** 拖到上方列表，然後打開開關";
+"Drop **Jarvis** onto the list above, then switch it on" = "把 **Jarvis** 拖到上方列表，然後打開開關";
 "Done" = "完成";
 "Granted" = "已授權";
 "Hand it the busywork" = "瑣事交給它";
-"Say or type a task. Cielito does it in the apps you already use, while you keep working." = "說出或輸入一項任務。Cielito 會在你常用的 App 裡把它做完，你照常做自己的事。";
+"Say or type a task. Jarvis does it in the apps you already use, while you keep working." = "說出或輸入一項任務。Jarvis 會在你常用的 App 裡把它做完，你照常做自己的事。";
 "Ask in your own words, by voice or by typing" = "用你自己的話說，開口或打字都行";
 "Works in apps behind your windows" = "被遮住的視窗裡照樣工作";
 "Your pointer and keyboard stay yours" = "指標和鍵盤始終歸你";
@@ -46,11 +46,11 @@
 "Drag this tile into it." = "把這個圖塊拖進去。";
 "Call it from anywhere" = "隨時隨地喚起它";
 "Change these keys any time in Settings › Shortcuts." = "隨時可在「設定 › 快速鍵」中更改這些按鍵。";
-"Start using Cielito" = "開始使用 Cielito";
+"Start using Jarvis" = "開始使用 Jarvis";
 "Open or close the command bar from any app" = "在任何 App 中打開或關閉命令列";
 "Tap to talk and tap again to send, or hold it while you speak" = "輕點開始說話，再點一下傳送；也可以按住說話";
 "Stop a running task at once" = "立即停止正在執行的任務";
-"Ask Cielito…" = "問問 Cielito…";
+"Ask Jarvis…" = "問問 Jarvis…";
 "Add oat milk, lemons and basil to my groceries" = "把燕麥奶、檸檬和羅勒加進購物清單";
 "Adding to Groceries…" = "正在加入「購物清單」…";
 "Done · 3 items added" = "完成 · 已加入 3 項";
@@ -69,7 +69,7 @@
 "Screen Recording" = "螢幕錄製";
 "Accessibility" = "輔助使用";
 "Microphone" = "麥克風";
-"Lets Cielito look at the one window it is working in, even behind other windows." = "讓 Cielito 查看它正在操作的那個視窗，即使視窗被其他視窗擋住。";
+"Lets Jarvis look at the one window it is working in, even behind other windows." = "讓 Jarvis 查看它正在操作的那個視窗，即使視窗被其他視窗擋住。";
 "Lets it read buttons and fields and click or type in background apps. Move the mouse and the pointer is yours again." = "讓它讀取按鈕和輸入欄位，並在背景 App 中點按或輸入。你一動滑鼠，指標就歸你控制。";
 "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "只在你說出任務時使用。macOS 支援時，語音在這台 Mac 上轉成文字。";
 
@@ -78,8 +78,8 @@
 "Model" = "模型";
 "Service" = "服務";
 "App" = "App";
-"Show Cielito in the Dock" = "在 Dock 中顯示 Cielito";
-"Off: Cielito runs from the menu bar only and leaves the app switcher." = "關閉後：Cielito 只在選單列執行，也不出現在 App 切換器中。";
+"Show Jarvis in the Dock" = "在 Dock 中顯示 Jarvis";
+"Off: Jarvis runs from the menu bar only and leaves the app switcher." = "關閉後：Jarvis 只在選單列執行，也不出現在 App 切換器中。";
 "Interface language" = "介面語言";
 "Same as macOS" = "跟隨 macOS";
 "While it works" = "工作期間";
@@ -98,7 +98,7 @@
 "The voice key is off; click the waveform in the bar to speak." = "語音鍵已關閉；按一下命令列裡的波形即可說話。";
 "Tap %@ on its own, anywhere, to open the bar and start talking; tap again to send. Or hold %@ while you talk and let go to send." = "在任何地方單獨輕按 %1$@，即可打開命令列並開始說話，再按一次傳送。也可以按住 %2$@ 說話，放開即傳送。";
 "Click a shortcut, then press the new keys (Esc cancels). %@ Esc in the bar stops listening, then the task." = "按一下快速鍵，然後按下新的組合鍵（Esc 取消）。%@在命令列中按 Esc 先停止聆聽，再按停止任務。";
-"macOS uses %@ for “%@”, so Cielito never sees it." = "macOS 已把 %1$@ 用於「%2$@」，Cielito 收不到它。";
+"macOS uses %@ for “%@”, so Jarvis never sees it." = "macOS 已把 %1$@ 用於「%2$@」，Jarvis 收不到它。";
 "Turn off in macOS" = "在 macOS 中關閉";
 "%@ is taken by another app. Pick another shortcut." = "%@ 已被其他 App 佔用，請換一個快速鍵。";
 "macOS also runs “%@” when you press Fn. Set “Press 🌐 key to” to Do Nothing in Keyboard settings." = "按下 Fn 時 macOS 還會執行「%@」。請在「鍵盤」設定中把「按下 🌐 鍵以」設為「不執行任何動作」。";
@@ -134,7 +134,7 @@
 "From the Volcengine speech console: an app with Doubao streaming ASR 2.0 enabled. Speech is sent to Volcengine." = "在火山引擎語音主控台建立一個已開通豆包串流語音辨識 2.0 的應用程式。語音會傳送到火山引擎。";
 "From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine." = "在火山引擎語音主控台取得：新版主控台直接填 API Key（App ID 留空），舊版主控台填 App ID 和 Access Token。語音會傳送到火山引擎。";
 "Language" = "語言";
-"Automatic (follow the input source)" = "自動（跟隨輸入方式）";
+"Automatic (finds your language)" = "自動（辨識你說的語言）";
 
 /* Settings: model */
 "Provider" = "供應商";
@@ -160,7 +160,7 @@
 "Sonnet (faster)" = "Sonnet（較快）";
 "Opus" = "Opus";
 "Haiku (fastest)" = "Haiku（最快）";
-"Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `cielito claude` (use `/model sonnet` inside a running session)." = "決策方和規劃器供應商在儲存後的下一個任務生效。Claude Code 模型在啟動 `cielito claude` 時生效（執行中的工作階段裡用 `/model sonnet` 切換）。";
+"Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `jarvis claude` (use `/model sonnet` inside a running session)." = "決策方和規劃器供應商在儲存後的下一個任務生效。Claude Code 模型在啟動 `jarvis claude` 時生效（執行中的工作階段裡用 `/model sonnet` 切換）。";
 "Model speed" = "模型速度";
 "Fast" = "快速";
 "Balanced" = "平衡";
@@ -171,7 +171,7 @@
 "Saved" = "已儲存";
 "Unsaved changes" = "有未儲存的變更";
 "Written to %@. The service reads it when it starts. Only local-qwen4 has been measured; check a new model's coordinate convention before relying on it." = "寫入 %@，服務啟動時讀取。目前只實測過 local-qwen4；使用新模型前請先確認它的座標慣例。";
-"Reset what Cielito remembers?" = "要重置 Cielito 記住的內容嗎？";
+"Reset what Jarvis remembers?" = "要重置 Jarvis 記住的內容嗎？";
 "Learned preferences and past task notes are deleted. Settings stay." = "學到的偏好和過往任務記錄會被刪除，設定維持不變。";
 "Reset" = "重置";
 "Cancel" = "取消";
@@ -188,7 +188,7 @@
 "Connected agents" = "已連線的代理程式";
 "Reload" = "重新載入";
 "Reload the connected agents" = "重新載入已連線的代理程式";
-"Cielito command bar (built-in agent)" = "Cielito 命令列（內建代理程式）";
+"Jarvis command bar (built-in agent)" = "Jarvis 命令列（內建代理程式）";
 "Unnamed MCP client" = "未命名的 MCP 用戶端";
 "Status" = "狀態";
 "Endpoint" = "端點";
@@ -217,10 +217,10 @@
 "New task" = "新任務";
 "Add a correction, or press Esc to stop" = "補充修正，或按 Esc 停止";
 "Follow up on the last task" = "接著上一個任務說";
-"Tell Cielito what to do" = "告訴 Cielito 要做什麼";
+"Tell Jarvis what to do" = "告訴 Jarvis 要做什麼";
 "Stop voice mode (Esc discards what you are saying)" = "停止語音模式（Esc 捨棄正在說的內容）";
 "Stop (Esc)" = "停止（Esc）";
-"Voice mode: keeps listening and runs what is meant for Cielito until you stop it" = "語音模式：持續聆聽，執行說給 Cielito 的內容，直到你停止";
+"Voice mode: keeps listening and runs what is meant for Jarvis until you stop it" = "語音模式：持續聆聽，執行說給 Jarvis 的內容，直到你停止";
 "Output" = "輸出";
 "Collapse the output" = "收合輸出";
 "Expand the output" = "展開輸出";
@@ -262,7 +262,7 @@
 "12 + 44 = 56" = "12 + 44 = 56";
 
 /* Voice */
-"Allow Microphone and Speech Recognition in Settings to talk to Cielito" = "請在「設定」中允許麥克風和語音辨識，才能和 Cielito 說話";
+"Allow Microphone and Speech Recognition in Settings to talk to Jarvis" = "請在「設定」中允許麥克風和語音辨識，才能和 Jarvis 說話";
 "Speech recognition is unavailable" = "語音辨識無法使用";
 "The microphone stopped sending audio" = "麥克風停止了聲音輸入";
 "Microphone could not start: %@" = "麥克風無法啟動：%@";
@@ -280,14 +280,14 @@
 /* Settings sidebar, task list and voice (2026-12-16 settings and voice rewrites) */
 "On-device speech: %@" = "本機語音辨識：%@";
 "Allow…" = "允許…";
-"macOS ties each approval to Cielito.app. Turning one off in System Settings takes effect at once." = "macOS 把每項授權綁定到 Cielito.app。在「系統設定」中關閉某項授權會立即生效。";
+"macOS ties each approval to Jarvis.app. Turning one off in System Settings takes effect at once." = "macOS 把每項授權綁定到 Jarvis.app。在「系統設定」中關閉某項授權會立即生效。";
 "Connected Agents" = "已連線的代理程式";
-"How Cielito appears on your Mac and how it behaves while it controls apps." = "Cielito 在 Mac 上如何顯示，以及操控 App 時的行為。";
+"How Jarvis appears on your Mac and how it behaves while it controls apps." = "Jarvis 在 Mac 上如何顯示，以及操控 App 時的行為。";
 "The keys that open the command bar, start voice input and stop a running task." = "打開命令列、開始語音輸入和停止執行中任務的按鍵。";
 "The speech engine, its language, your vocabulary and how what you say is cleaned up." = "語音引擎、辨識語言、你的詞庫，以及如何整理你說的話。";
 "The models that see the screen and plan each step, how the agent decides, and what it remembers." = "看螢幕和規劃每一步的模型、代理程式如何決策，以及它記住的內容。";
 "The local service that does the work: its status, endpoint, version and log." = "實際執行任務的本機服務：狀態、端點、版本和記錄。";
-"The macOS approvals Cielito needs to see and control apps for you." = "Cielito 替你查看和操控 App 所需的 macOS 授權。";
+"The macOS approvals Jarvis needs to see and control apps for you." = "Jarvis 替你查看和操控 App 所需的 macOS 授權。";
 "No results for “%@”" = "沒有與「%@」相關的結果";
 "Service starting…" = "服務正在啟動…";
 "Service running" = "服務執行中";
@@ -316,10 +316,10 @@
 /* Support */
 "Contact Support…" = "聯絡客服…";
 "Contact Support" = "聯絡客服";
-"Cielito Support" = "Cielito 客服";
+"Jarvis Support" = "Jarvis 客服";
 "Help" = "說明";
 "Questions or problems?" = "有問題或遇到狀況？";
-"Chat with the Cielito team. Signed in, support sees your account; otherwise you chat as a guest." = "與 Cielito 團隊線上溝通。登入後客服能看到你的帳號；未登入則以訪客身分溝通。";
+"Chat with the Jarvis team. Signed in, support sees your account; otherwise you chat as a guest." = "與 Jarvis 團隊線上溝通。登入後客服能看到你的帳號；未登入則以訪客身分溝通。";
 "Connecting to support…" = "正在連線客服…";
 "Support chat couldn't load" = "無法載入客服對話";
 "Check your internet connection, then try again." = "請檢查網路連線，然後再試一次。";
@@ -330,7 +330,7 @@
 "Sign in with the website" = "前往官網登入";
 "Waiting for the browser…" = "正在等待瀏覽器⋯";
 "See plans" = "查看方案";
-"Uses your MarsDataAI account. Cielito keeps only a device token, which signing out revokes." = "使用你的 MarsDataAI 帳號。Cielito 只保存一個裝置權杖，登出時會將其撤銷。";
+"Uses your MarsDataAI account. Jarvis keeps only a device token, which signing out revokes." = "使用你的 MarsDataAI 帳號。Jarvis 只保存一個裝置權杖，登出時會將其撤銷。";
 "Signed in as" = "目前帳號";
 "Plan" = "方案";
 "No plan" = "未訂閱";
@@ -355,17 +355,17 @@
 "Credits left" = "剩餘點數";
 "%@ of %@" = "%1$@ / %2$@";
 "%@, ends %@" = "%1$@，%2$@ 到期";
-"Allow Screen Recording and Accessibility first: without them Cielito cannot see or click, and no credits are used until then." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項權限，Cielito 看不到也點不了；授權前不會消耗點數。";
+"Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click, and no credits are used until then." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項權限，Jarvis 看不到也點不了；授權前不會消耗點數。";
 "Allow" = "去允許";
 "Open the permissions page" = "打開權限頁面";
-"Message from Cielito" = "來自 Cielito 的訊息";
+"Message from Jarvis" = "來自 Jarvis 的訊息";
 "Chat with support" = "聯絡客服";
 "OK" = "好";
 "Change plan" = "變更方案";
 "Refresh" = "重新整理";
 "Sign out" = "登出";
 "Use the hosted model for the agent" = "代理程式使用託管模型";
-"On: tasks run on Cielito's hosted model and count against your plan. Off: the planner set in Model is used." = "開啟：任務在 Cielito 託管模型上執行，計入方案用量。關閉：使用「模型」中設定的規劃模型。";
+"On: tasks run on Jarvis's hosted model and count against your plan. Off: the planner set in Model is used." = "開啟：任務在 Jarvis 託管模型上執行，計入方案用量。關閉：使用「模型」中設定的規劃模型。";
 "Troubleshooting" = "疑難排解";
 "Send logs to support…" = "傳送記錄檔給客服⋯";
 "User ID" = "使用者 ID";
@@ -399,7 +399,7 @@
 "WeChat Pay" = "微信支付";
 "Alipay" = "支付寶";
 "Send logs to support" = "傳送記錄檔給客服";
-"These files go to Cielito support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent." = "以下檔案會傳給 Cielito 客服，用來排查問題。金鑰和權杖會先被移除；截圖和螢幕內容不會傳送。";
+"These files go to Jarvis support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent." = "以下檔案會傳給 Jarvis 客服，用來排查問題。金鑰和權杖會先被移除；截圖和螢幕內容不會傳送。";
 "What happened? (optional)" = "發生了什麼事？（選填）";
 "Send" = "傳送";
 "Sending…" = "正在傳送⋯";
@@ -412,7 +412,7 @@
 "Manage skills on the website…" = "在網頁主控台管理技能⋯";
 /* What's New */
 "What's New" = "最新動態";
-"What we changed in Cielito, newest first." = "Cielito 最近更新了什麼，最新的在最上面。";
+"What we changed in Jarvis, newest first." = "Jarvis 最近更新了什麼，最新的在最上面。";
 "New" = "新功能";
 "Improved" = "改進";
 "Fixed" = "修正";
@@ -457,9 +457,9 @@
 "Verifying Update…" = "正在驗證更新…";
 "Installing Update…" = "正在安裝更新…";
 "Update Failed" = "更新失敗";
-"Cielito v%@ is ready to install." = "Cielito v%@ 已準備就緒，可以安裝。";
-"Cielito v%@ is available." = "Cielito v%@ 已發布。";
-"Verifying Cielito v%@…" = "正在驗證 Cielito v%@…";
+"Jarvis v%@ is ready to install." = "Jarvis v%@ 已準備就緒，可以安裝。";
+"Jarvis v%@ is available." = "Jarvis v%@ 已發布。";
+"Verifying Jarvis v%@…" = "正在驗證 Jarvis v%@…";
 "Restarting into v%@…" = "正在重新啟動以升級至 v%@…";
 "Later" = "稍後";
 "Update & Restart" = "更新並重新啟動";
@@ -470,9 +470,9 @@
 "The downloaded update failed checksum verification." = "下載的更新檔雜湊值驗證失敗。";
 "Could not extract the update archive." = "無法解壓縮更新檔。";
 "The update failed code signature verification." = "更新檔程式碼簽章驗證失敗。";
-"Move Cielito to Applications to install updates automatically." = "請將 Cielito 移至「應用程式」資料夾以支援自動更新。";
+"Move Jarvis to Applications to install updates automatically." = "請將 Jarvis 移至「應用程式」資料夾以支援自動更新。";
 "Could not install the update." = "無法安裝更新。";
-"Cielito is up to date" = "Cielito 已是最新版本";
+"Jarvis is up to date" = "Jarvis 已是最新版本";
 "Version %@ is the newest release." = "版本 %@ 是目前最新的發布版本。";
 "Could not check for updates" = "無法檢查更新";
 "Check your connection and try again." = "請檢查網路連線後再試。";
@@ -522,7 +522,7 @@
 "Local · removed" = "本機 · 已移除";
 "%@ · not downloaded" = "%@ · 未下載";
 "The service refused the request" = "服務拒絕了這個請求";
-"The Cielito service is not reachable" = "無法連線到 Cielito 服務";
+"The Jarvis service is not reachable" = "無法連線到 Jarvis 服務";
 "Choose a folder with a sherpa-onnx streaming model (tokens.txt and .onnx files)" = "選擇含有 sherpa-onnx 串流模型的資料夾（tokens.txt 和 .onnx 檔案）";
 "The running service has no local voice models yet. Restart it in Settings > Service." = "正在執行的服務還不支援本機語音模型。請在「設定 > 服務」中重新啟動服務。";
 "Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt." = "本機模型在這台電腦上辨識語音，下載後不需要帳號，也不用連網。任何 sherpa-onnx 模型都可以：串流的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附 tokens.txt 即可。";
@@ -578,7 +578,7 @@
 "Local voice model" = "本機語音模型";
 "Listening · Mars Voice · cloud" = "聆聽中 · Mars 語音 · 雲端";
 "Included with your plan" = "方案內含";
-"Cielito's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the Cielito account server; it uses your plan's credits." = "Cielito 的雲端模型：中英文**邊說邊出字**、**附標點**，並認得**你的詞彙表**。語音會傳送到 Cielito 帳號伺服器，消耗方案額度。";
+"Jarvis's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the Jarvis account server; it uses your plan's credits." = "Jarvis 的雲端模型：中英文**邊說邊出字**、**附標點**，並認得**你的詞彙表**。語音會傳送到 Jarvis 帳號伺服器，消耗方案額度。";
 
 /* Settings > Skills and Settings > Memory (SkillsSettings.swift, MemorySettings.swift, LockedFeature.swift) */
 "Memory" = "記憶";
@@ -602,7 +602,7 @@
 "Built-in" = "內建";
 "Markdown files in the playbooks folder on this Mac. Edit them in any editor; the next task reads the change." = "這台 Mac 劇本資料夾裡的 Markdown 檔案。用任何編輯器修改，下一個任務就會讀到變更。";
 "Skills from your account, kept in step on every Mac you sign in to. Edit them on the website." = "來自你帳號的技能，在你登入的每台 Mac 上保持一致。請在網站上編輯。";
-"Guides that ship with Cielito. They come in only when none of your own skills matches." = "Cielito 內建的指南，只在你自己的技能都不符合時才會用到。";
+"Guides that ship with Jarvis. They come in only when none of your own skills matches." = "Jarvis 內建的指南，只在你自己的技能都不符合時才會用到。";
 "Syncing…" = "正在同步…";
 "Sync now" = "立即同步";
 "Open playbooks folder" = "打開劇本資料夾";
@@ -629,7 +629,7 @@
 "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。";
 "Open Settings > Account" = "開啟「設定 › 帳號」";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。";
-"No agent is connected to the command bar. Connect one over MCP (for Claude Code: cielito claude), or switch to Auto or Built-in planner in the Agent menu." = "沒有代理程式連線到命令列。請透過 MCP 接入命令列決策器（Claude Code 執行 cielito claude），或在「代理程式」選單中切換為「自動」或「內建規劃器」。";
+"No agent is connected to the command bar. Connect one over MCP (for Claude Code: jarvis claude), or switch to Auto or Built-in planner in the Agent menu." = "沒有代理程式連線到命令列。請透過 MCP 接入命令列決策器（Claude Code 執行 jarvis claude），或在「代理程式」選單中切換為「自動」或「內建規劃器」。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "即時影像";
@@ -664,11 +664,11 @@
 "Approve the connection in your browser and this window will update automatically." = "在瀏覽器裡確認授權後，本視窗會自動更新並繼續。";
 "Not signed in yet" = "尚未登入";
 "Try your first voice task" = "用語音完成第一個任務";
-"Click the mic button below — or press %@ anywhere — speak one sentence, and watch Cielito do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 Cielito 替你完成。";
+"Click the mic button below — or press %@ anywhere — speak one sentence, and watch Jarvis do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 Jarvis 替你完成。";
 "Examples that work on any Mac — speak one or click Try:" = "推薦示範指令（開口說一句，或按右側「試跑」）：";
 "Open Calculator and compute 128 times 36" = "打開計算機，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 計算機";
-"Open Notes and type Hello Cielito" = "打開備忘錄，寫一句你好 Cielito";
+"Open Notes and type Hello Jarvis" = "打開備忘錄，寫一句你好 Jarvis";
 "macOS Notes" = "macOS 備忘錄";
 "Open System Settings and check the current system version" = "打開系統設定，查看目前系統版本";
 "macOS System Settings" = "macOS 系統設定";
@@ -704,13 +704,13 @@
 "Type a task above, or click Try next to any example. Nothing runs until you start." = "在上方輸入一個任務，或按左側範例旁的「試跑」。未點擊前不會執行任何操作。";
 
 /* Settings > Connected Agents: agent cards and the Connect sheet (AgentsSettings, AgentConnectSheet, AgentCatalog, AgentPrompts) */
-"Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Cielito, and see which ones have called it." = "將 DeepSeek Harness、WorkBuddy、豆包等代理程式連線到 Cielito，並查看哪些已呼叫過它。";
+"Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Jarvis, and see which ones have called it." = "將 DeepSeek Harness、WorkBuddy、豆包等代理程式連線到 Jarvis，並查看哪些已呼叫過它。";
 "Connect an agent" = "連線代理程式";
-"Pick your agent and click Connect: Cielito gives you a prompt to paste into it, and the agent sets up the connection itself." = "選擇你的代理程式，按「連線」：Cielito 會給你一段提示詞，貼給它，代理程式就會自己設定好連線。";
+"Pick your agent and click Connect: Jarvis gives you a prompt to paste into it, and the agent sets up the connection itself." = "選擇你的代理程式，按「連線」：Jarvis 會給你一段提示詞，貼給它，代理程式就會自己設定好連線。";
 "Desktop apps" = "桌面 App";
 "Command line" = "命令列";
 "Connected" = "已連線";
-"None of these agents has called Cielito yet." = "這些代理程式都還沒有呼叫過 Cielito。";
+"None of these agents has called Jarvis yet." = "這些代理程式都還沒有呼叫過 Jarvis。";
 "Desktop app" = "桌面 App";
 "Verified setup" = "已驗證";
 "Set up again" = "重新設定";
@@ -726,13 +726,13 @@
 "Open %@" = "打開 %@";
 "Full setup guide" = "完整設定指南";
 "Connected. Last call: %@ · %@" = "已連線。最近呼叫：%1$@ · %2$@";
-"Waiting for %@ to call Cielito… This turns green after its first observe or act." = "正在等待 %@ 呼叫 Cielito…它第一次呼叫 observe 或 act 後這裡會變綠。";
-"Ask %@ to look at an app, for example: \"Use Cielito to read what Calculator shows.\" Its calls then appear under Connected agents." = "請 %@ 看一個 App，例如：「用 Cielito 讀一下計算機顯示的內容。」之後它的呼叫會出現在「已連線的代理程式」裡。";
-"Connect Cielito to %@ for me. Cielito is a computer-use MCP server running on this Mac at %@ (Streamable HTTP, no credentials)." = "請幫我將 Cielito 連線到 %1$@。Cielito 是在這台 Mac 上執行的電腦操控 MCP 伺服器，位址 %2$@（Streamable HTTP，不需憑證）。";
+"Waiting for %@ to call Jarvis… This turns green after its first observe or act." = "正在等待 %@ 呼叫 Jarvis…它第一次呼叫 observe 或 act 後這裡會變綠。";
+"Ask %@ to look at an app, for example: \"Use Jarvis to read what Calculator shows.\" Its calls then appear under Connected agents." = "請 %@ 看一個 App，例如：「用 Jarvis 讀一下計算機顯示的內容。」之後它的呼叫會出現在「已連線的代理程式」裡。";
+"Connect Jarvis to %@ for me. Jarvis is a computer-use MCP server running on this Mac at %@ (Streamable HTTP, no credentials)." = "請幫我將 Jarvis 連線到 %1$@。Jarvis 是在這台 Mac 上執行的電腦操控 MCP 伺服器，位址 %2$@（Streamable HTTP，不需憑證）。";
 "Add it to %@. Create the file if it does not exist; if it does, back it up first, then merge this entry in and keep every other entry:" = "把它加到 %@。檔案不存在就新建；已存在就先備份，再把下面這項合併進去，保留其他所有項目：";
 "Run this command:" = "執行這個指令：";
 "Then tell me to restart %@: it loads MCP servers when it starts." = "然後提醒我重新啟動 %@：它在啟動時載入 MCP 伺服器。";
-"Once the cielito tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the cielito tools for this, no shell commands." = "cielito 工具可用後，打開「計算機」，對它呼叫 observe，告訴我它顯示的內容。這一步只用 cielito 工具，不要用 shell 指令。";
+"Once the jarvis tools are available, open Calculator, call observe on it and tell me what its display shows. Use only the jarvis tools for this, no shell commands." = "jarvis 工具可用後，打開「計算機」，對它呼叫 observe，告訴我它顯示的內容。這一步只用 jarvis 工具，不要用 shell 指令。";
 "Add this to %@, keeping any entries already there:" = "把下面內容加到 %@，保留已有的項目：";
 "Restart %@." = "重新啟動 %@。";
 "Paste it into %@ and send it: %@ edits its own settings." = "貼到 %1$@ 裡送出，%2$@ 會自己修改它的設定。";
@@ -741,31 +741,31 @@
 "Doubao (豆包工作)" = "豆包工作";
 "DeepSeek's agent harness (dsh), in the terminal or its web UI." = "DeepSeek 的代理程式框架（dsh），在終端機或它的網頁介面中使用。";
 "The WorkBuddy desktop agent for Mac." = "WorkBuddy 的 Mac 桌面代理程式。";
-"In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to cielito." = "在 WorkBuddy 中打開 Experts · Skills · Connectors → Connectors → Custom connectors，按 cielito 旁邊的 Trust。";
+"In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to jarvis." = "在 WorkBuddy 中打開 Experts · Skills · Connectors → Connectors → Custom connectors，按 jarvis 旁邊的 Trust。";
 "Doubao for Mac in work mode, through a custom connector." = "豆包 Mac 版的工作模式，透過自訂連接器連線。";
-"Add a custom connector for it: 服务器名称 cielito, 传输类型 HTTP, 服务器 URL %@, no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save." = "請為它新增一個自訂連接器：服务器名称 cielito，传输类型 HTTP，服务器 URL %@，不需要自訂 Headers。如果你不能自己新增，就一步步帶我操作：插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，填好這些欄位並儲存。";
+"Add a custom connector for it: 服务器名称 jarvis, 传输类型 HTTP, 服务器 URL %@, no custom headers. If you cannot add it yourself, walk me through it: 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in those fields and save." = "請為它新增一個自訂連接器：服务器名称 jarvis，传输类型 HTTP，服务器 URL %@，不需要自訂 Headers。如果你不能自己新增，就一步步帶我操作：插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，填好這些欄位並儲存。";
 "Paste it into a new 豆包工作 chat and send it." = "在豆包工作裡新開一個對話，貼上並送出。";
 "Open 插件 · 技能 (⇧⌘S) → 添加 → 新建自定义连接器, fill in the form and save:" = "打開 插件 · 技能（⇧⌘S）→ 添加 → 新建自定义连接器，依下面填寫並儲存：";
-"管理 → 连接器 then lists cielito with its switch on." = "之後 管理 → 连接器 裡會列出 cielito，開關為開啟。";
+"管理 → 连接器 then lists jarvis with its switch on." = "之後 管理 → 连接器 裡會列出 jarvis，開關為開啟。";
 "The Cindy desktop app, for its Claude Code, Codex and Pi engines." = "Cindy 桌面 App，供它的 Claude Code、Codex 和 Pi 引擎使用。";
-"Use request_mcp_setup to open the MCP form for me: name cielito, URL %@, transport Streamable HTTP. It needs no credentials." = "用 request_mcp_setup 幫我打開 MCP 表單：名稱 cielito，URL %@，傳輸方式 Streamable HTTP。不需要任何憑證。";
+"Use request_mcp_setup to open the MCP form for me: name jarvis, URL %@, transport Streamable HTTP. It needs no credentials." = "用 request_mcp_setup 幫我打開 MCP 表單：名稱 jarvis，URL %@，傳輸方式 Streamable HTTP。不需要任何憑證。";
 "Paste it into any Cindy chat: Cindy opens the form filled in; click Save." = "貼到任一 Cindy 對話裡：Cindy 會打開已填好的表單，按儲存即可。";
-"Settings → Tools → External tools → Add MCP server: name cielito, transport HTTP, this URL, no token or headers. Save." = "Settings → Tools → External tools → Add MCP server：名稱 cielito，傳輸方式 HTTP，填這個 URL，不填 token 和 headers，儲存。";
+"Settings → Tools → External tools → Add MCP server: name jarvis, transport HTTP, this URL, no token or headers. Save." = "Settings → Tools → External tools → Add MCP server：名稱 jarvis，傳輸方式 HTTP，填這個 URL，不填 token 和 headers，儲存。";
 "Anthropic's coding agent, in the terminal or an editor." = "Anthropic 的程式設計代理程式，在終端機或編輯器中使用。";
 "OpenAI's coding agent CLI." = "OpenAI 的程式設計代理程式命令列工具。";
 "The open-source coding agent for the terminal." = "開源的終端機程式設計代理程式。";
-"Run `opencode mcp list` and check that cielito is connected." = "執行 `opencode mcp list`，確認 cielito 已連線。";
+"Run `opencode mcp list` and check that jarvis is connected." = "執行 `opencode mcp list`，確認 jarvis 已連線。";
 "The omp coding agent." = "omp 程式設計代理程式。";
 "Nous Research's open-source agent." = "Nous Research 的開源代理程式。";
-"Run `hermes mcp test cielito` and check that it lists the tools." = "執行 `hermes mcp test cielito`，確認它列出了工具。";
+"Run `hermes mcp test jarvis` and check that it lists the tools." = "執行 `hermes mcp test jarvis`，確認它列出了工具。";
 "The open-source personal agent." = "開源的個人代理程式。";
-"Orca's plugin offers Cielito to every agent Orca launches." = "透過 Orca 外掛，Orca 啟動的每個代理程式都能用 Cielito。";
-"Then tell me to open Orca Settings → MCP servers → From plugins and choose the agents cielito is on for." = "然後提醒我打開 Orca 的 Settings → MCP servers → From plugins，選擇要啟用 cielito 的代理程式。";
+"Orca's plugin offers Jarvis to every agent Orca launches." = "透過 Orca 外掛，Orca 啟動的每個代理程式都能用 Jarvis。";
+"Then tell me to open Orca Settings → MCP servers → From plugins and choose the agents jarvis is on for." = "然後提醒我打開 Orca 的 Settings → MCP servers → From plugins，選擇要啟用 jarvis 的代理程式。";
 "Paste it into an agent running in Orca, or run the command yourself." = "貼給在 Orca 裡執行的代理程式，或自己執行這個指令。";
-"In Orca, open Settings → Plugins and install Cielito from the community catalog, or run:" = "在 Orca 中打開 Settings → Plugins，從社群目錄安裝 Cielito，或執行：";
+"In Orca, open Settings → Plugins and install Jarvis from the community catalog, or run:" = "在 Orca 中打開 Settings → Plugins，從社群目錄安裝 Jarvis，或執行：";
 "Settings → MCP servers → From plugins: choose the agents and workspaces it is on for." = "Settings → MCP servers → From plugins：選擇啟用它的代理程式和工作區。";
 "Runs in the cloud and reaches this Mac through \"Execution on this computer\"." = "在雲端執行，透過「Execution on this computer」存取這台 Mac。";
-"Read https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md and follow its \"For Grok Bot\" part to use Cielito on my local computer. Then: <your task>" = "閱讀 https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md，依其中「For Grok Bot」部分的說明，在我的本機電腦上使用 Cielito。然後：<你的任務>";
+"Read https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md and follow its \"For Grok Bot\" part to use Jarvis on my local computer. Then: <your task>" = "閱讀 https://github.com/Mars-CRM-Agent/OpenSkydive/blob/main/docs/clients/grok-bot.md，依其中「For Grok Bot」部分的說明，在我的本機電腦上使用 Jarvis。然後：<你的任務>";
 "Start a Grok Bot chat with it, with your task in place of <your task>. Approve each command card after reading it." = "用它開始一個 Grok Bot 對話，把 <你的任務> 換成你的任務。每張指令卡片看過後再核准。";
 "In Grok Bot, keep Settings → Computer → Execution on this computer at \"Ask every time\"." = "在 Grok Bot 中，將 Settings → Computer → Execution on this computer 保持為「Ask every time」。";
 
@@ -773,13 +773,13 @@
 "Choose a model" = "選擇模型";
 "The model sees the screen and finds what to click. Sign in for the hosted one, or run one on this Mac." = "模型負責看螢幕、找到要按的地方。登入即可用託管模型，也可以在這台 Mac 上執行一個。";
 "Easiest" = "最省事";
-"**Nothing to install**: sign in and tasks run on Cielito's hosted model. New accounts get free credits for 30 days." = "**不必安裝**：登入後任務就在 Cielito 的託管模型上執行。新帳號 30 天內送免費額度。";
+"**Nothing to install**: sign in and tasks run on Jarvis's hosted model. New accounts get free credits for 30 days." = "**不必安裝**：登入後任務就在 Jarvis 的託管模型上執行。新帳號 30 天內送免費額度。";
 "Qwen4 on this Mac (oMLX)" = "本機 Qwen4（oMLX）";
-"**Runs on this Mac**: private, free and no quota. The model Cielito is measured with." = "**在這台 Mac 上執行**：私密、免費、沒有額度限制。Cielito 就是用它測量的。";
+"**Runs on this Mac**: private, free and no quota. The model Jarvis is measured with." = "**在這台 Mac 上執行**：私密、免費、沒有額度限制。Jarvis 就是用它測量的。";
 "Most accurate clicks" = "點按最準";
 "20/20 clicks" = "20/20 次點中";
 "Qwen2.5-VL 7B on Ollama" = "Ollama 上的 Qwen2.5-VL 7B";
-"**Easiest local install**: one app and one download. Smaller, and not yet measured with Cielito." = "**本機安裝最簡單**：裝一個 App、下載一個模型。體積較小，尚未在 Cielito 上測量。";
+"**Easiest local install**: one app and one download. Smaller, and not yet measured with Jarvis." = "**本機安裝最簡單**：裝一個 App、下載一個模型。體積較小，尚未在 Jarvis 上測量。";
 "**Many models, one key**: Qwen2.5-VL 72B to start. Screenshots are sent to OpenRouter." = "**一把金鑰，多種模型**：預設 Qwen2.5-VL 72B。截圖會傳送到 OpenRouter。";
 "Untested" = "未測量";
 "Running" = "執行中";
@@ -788,20 +788,20 @@
 "Save and use" = "儲存並使用";
 "Create a key at openrouter.ai/keys. It is kept in the Keychain, never in config.json." = "在 openrouter.ai/keys 建立金鑰。它保存在鑰匙圈中，不會寫入 config.json。";
 "Set up %@" = "設定 %@";
-"Cielito talks to a model server on this Mac at %@." = "Cielito 會連線到這台 Mac 上 %@ 的模型伺服器。";
+"Jarvis talks to a model server on this Mac at %@." = "Jarvis 會連線到這台 Mac 上 %@ 的模型伺服器。";
 "Start the model server" = "啟動模型伺服器";
 "Check that it answers" = "檢查是否有回應";
 "Use it" = "使用";
 "Install Ollama from ollama.com and open it, then download the model in Terminal:" = "從 ollama.com 安裝並打開 Ollama，然後在「終端機」中下載模型：";
 "Serve a Qwen vision model with oMLX or another OpenAI-compatible server for Apple silicon, under the model name %@." = "用 oMLX 或其他適用於 Apple 晶片的 OpenAI 相容伺服器執行一個 Qwen 視覺模型，模型名稱為 %@。";
 "Or let an agent do it: copy this prompt into Claude Code, Codex, WorkBuddy or any agent that can run commands on this Mac." = "也可以交給代理程式：把這段提示詞拷貝給 Claude Code、Codex、WorkBuddy 或任何能在這台 Mac 上執行指令的代理程式。";
-"Set up a local vision model for Cielito on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull %@`. When it is done, check that GET %@/models lists %@ and tell me." = "請在這台 Mac 上為 Cielito 設定一個本機視覺模型。安裝 Ollama（從 ollama.com 或用 Homebrew），確認它在執行，然後執行 `ollama pull %1$@`。完成後檢查 GET %2$@/models 是否列出 %3$@，並告訴我結果。";
-"Set up a local vision model for Cielito on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at %@ under the model name %@. Make it start again after a restart. When it runs, check that GET %@/models lists %@ and tell me which model it serves." = "請在這台 Mac 上為 Cielito 設定一個本機視覺模型。安裝 oMLX（或其他適用於 Apple 晶片的 MLX 伺服器），以 OpenAI 相容 API 的形式在 %1$@ 提供一個 Qwen 視覺語言模型，模型名稱為 %2$@：記憶體足夠就用 Qwen4-35B-A3B，否則用較小的 Qwen 視覺模型。讓它在重新開機後自動啟動。執行後檢查 GET %3$@/models 是否列出 %4$@，並告訴我它提供的是哪個模型。";
+"Set up a local vision model for Jarvis on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull %@`. When it is done, check that GET %@/models lists %@ and tell me." = "請在這台 Mac 上為 Jarvis 設定一個本機視覺模型。安裝 Ollama（從 ollama.com 或用 Homebrew），確認它在執行，然後執行 `ollama pull %1$@`。完成後檢查 GET %2$@/models 是否列出 %3$@，並告訴我結果。";
+"Set up a local vision model for Jarvis on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at %@ under the model name %@. Make it start again after a restart. When it runs, check that GET %@/models lists %@ and tell me which model it serves." = "請在這台 Mac 上為 Jarvis 設定一個本機視覺模型。安裝 oMLX（或其他適用於 Apple 晶片的 MLX 伺服器），以 OpenAI 相容 API 的形式在 %1$@ 提供一個 Qwen 視覺語言模型，模型名稱為 %2$@：記憶體足夠就用 Qwen4-35B-A3B，否則用較小的 Qwen 視覺模型。讓它在重新開機後自動啟動。執行後檢查 GET %3$@/models 是否列出 %4$@，並告訴我它提供的是哪個模型。";
 "Check connection" = "檢查連線";
 "Nothing answers at %@ yet." = "%@ 目前沒有回應。";
 "Running and serving %@." = "正在執行，提供 %@。";
 "The server answers but does not list %@. It lists: %@. Set Model under Provider below to one of these after you use it." = "伺服器有回應，但沒有列出 %1$@。它列出的是：%2$@。使用後請在下方「供應商」裡把「模型」改成其中之一。";
-"Cielito adds this model, makes it the active one and restarts its service." = "Cielito 會加入這個模型，設為目前的模型並重新啟動服務。";
+"Jarvis adds this model, makes it the active one and restarts its service." = "Jarvis 會加入這個模型，設為目前的模型並重新啟動服務。";
 "Use this model" = "使用這個模型";
 "Models and coordinate conventions" = "模型與座標約定";
 
@@ -820,7 +820,7 @@
 "Send my voice straight to the agent (Gemini Live)" = "把我的聲音直接交給代理程式（Gemini Live）";
 "No speech recognizer and no intent check: Gemini Live hears you and starts, corrects or stops the task itself, about a second after you stop talking. A Live video planner hears you directly while it works. Uses the Gemini API key from Settings > Model > Live video; your audio goes to Google while voice input is on." = "不經過語音辨識，也不做意圖判斷：Gemini Live 直接聽你說話，在你說完約一秒後自行開始、修正或停止任務。規劃器為即時影像時，它在執行中直接聽你說。使用「設定 > 模型 > 即時影像」中的 Gemini API 金鑰；語音輸入開啟期間，你的音訊會傳送給 Google。";
 
-"Cielito is still starting up. Please try again in a moment." = "Cielito 仍在啟動，請稍後再試。";
+"Jarvis is still starting up. Please try again in a moment." = "Jarvis 仍在啟動，請稍後再試。";
 
 /* Credits strip under the command bar (CreditsStrip.swift) */
 "Plans" = "方案";
@@ -835,7 +835,7 @@
 
 /* Relays and custom APIs (RelayCards.swift, RelaySheet.swift, RelayClient.swift) */
 "Saved · paste to replace" = "已儲存 · 貼上即可取代";
-"Start the Cielito service to manage relays here." = "啟動 Cielito 服務後即可在此管理中轉站。";
+"Start the Jarvis service to manage relays here." = "啟動 Jarvis 服務後即可在此管理中轉站。";
 "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。";
 "Add a relay" = "新增中轉站";
 "Connect OpenAI" = "接入 OpenAI";
@@ -845,14 +845,14 @@
 "In use for planning" = "用於任務規劃";
 "No key" = "未設金鑰";
 "Key saved" = "金鑰已儲存";
-"Paste this into Claude Code, Codex or any agent connected to Cielito, with your relay's details in place of <BASE_URL>, <API_KEY> and <MODEL>. The agent adds the relay, tests it and switches to it." = "把這段話貼到 Claude Code、Codex 或任何已連線 Cielito 的 Agent，並把 <BASE_URL>、<API_KEY> 和 <MODEL> 換成你的中轉站資訊。Agent 會新增中轉站、測試連線並切換過去。";
+"Paste this into Claude Code, Codex or any agent connected to Jarvis, with your relay's details in place of <BASE_URL>, <API_KEY> and <MODEL>. The agent adds the relay, tests it and switches to it." = "把這段話貼到 Claude Code、Codex 或任何已連線 Jarvis 的 Agent，並把 <BASE_URL>、<API_KEY> 和 <MODEL> 換成你的中轉站資訊。Agent 會新增中轉站、測試連線並切換過去。";
 "Connected · %lld ms" = "已連線 · %lld 毫秒";
 "Test" = "測試";
 "Unreachable" = "無法連線";
-"The Cielito service did not answer." = "Cielito 服務沒有回應。";
+"The Jarvis service did not answer." = "Jarvis 服務沒有回應。";
 "This relay does not list %@. It lists: %@" = "此中轉站沒有列出 %1$@。它列出的是：%2$@";
-"Set up a relay (中转站) API for Cielito. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use Cielito's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches Cielito to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "請為 Cielito 設定一個中轉站 API。Base URL：<BASE_URL>。API 金鑰：<API_KEY>。模型：<MODEL>。使用 Cielito 的 MCP 工具（服務位址 http://127.0.0.1:%@/mcp）：呼叫 execute_action，action_id 為 providers.set，input 為 {name: 為這個中轉站取的簡短名稱, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中轉站都可以：它會自動辨識格式（也可以傳 format: openai 或 anthropic）。它會儲存中轉站、測試連線，測試通過後將 Cielito 切換過去。如果測試失敗，告訴我 test.error 和 test.hint。如果 test.model_listed 為 false，把 test.models 裡的模型名稱列給我，問我要用哪個。不要把金鑰複述給我。最後呼叫 execute_action，action_id 為 providers.list，告訴我現在哪個供應商負責視覺定位、哪個負責規劃。";
-"The key is kept on this Mac for Cielito only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "金鑰只儲存在這台 Mac 上供 Cielito 使用，不會寫入 config.json 或記錄檔。座標：多數雲端模型用 pixels；Qwen 模型用 norm1000。";
+"Set up a relay (中转站) API for Jarvis. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use Jarvis's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches Jarvis to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "請為 Jarvis 設定一個中轉站 API。Base URL：<BASE_URL>。API 金鑰：<API_KEY>。模型：<MODEL>。使用 Jarvis 的 MCP 工具（服務位址 http://127.0.0.1:%@/mcp）：呼叫 execute_action，action_id 為 providers.set，input 為 {name: 為這個中轉站取的簡短名稱, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中轉站都可以：它會自動辨識格式（也可以傳 format: openai 或 anthropic）。它會儲存中轉站、測試連線，測試通過後將 Jarvis 切換過去。如果測試失敗，告訴我 test.error 和 test.hint。如果 test.model_listed 為 false，把 test.models 裡的模型名稱列給我，問我要用哪個。不要把金鑰複述給我。最後呼叫 execute_action，action_id 為 providers.list，告訴我現在哪個供應商負責視覺定位、哪個負責規劃。";
+"The key is kept on this Mac for Jarvis only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "金鑰只儲存在這台 Mac 上供 Jarvis 使用，不會寫入 config.json 或記錄檔。座標：多數雲端模型用 pixels；Qwen 模型用 norm1000。";
 "Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server." = "任何 OpenAI 格式或 Anthropic 格式的 API：中轉站、閘道或你自己的伺服器。";
 "Edit %@" = "編輯 %@";
 "Pick" = "選擇";
@@ -888,7 +888,7 @@
 "Pick one. You can come back and switch at any time." = "選一個。之後隨時可以回來切換。";
 "The model and voice are ready for you: sign in and start. Nothing to install." = "模型和語音已為你準備好：登入就能用，無需安裝。";
 "Open Calculator and multiply 1024 by 1024" = "打開計算機，算 1024 乘 1024";
-"In Notes, write: Hello Cielito" = "在備忘錄裡寫下：你好 Cielito";
+"In Notes, write: Hello Jarvis" = "在備忘錄裡寫下：你好 Jarvis";
 "Rename the screenshots on my desktop by date" = "把桌面上的截圖按日期重新命名";
 "Next: sign in" = "下一步：登入";
 "Needs a local model or a relay that you deploy and connect yourself. No sign-in needed." = "需要你自行部署並連接本機模型或中轉站，無需登入。";
@@ -900,13 +900,13 @@
 "Current" = "目前";
 "Examples" = "用途範例";
 "Connect your own model" = "連接你自己的模型";
-"The Geek edition has no hosted model: you deploy a model and connect it yourself. Cielito does not set it up for you." = "極客版不含託管模型：模型由你自行部署並連接，Cielito 不會替你設定。";
+"The Geek edition has no hosted model: you deploy a model and connect it yourself. Jarvis does not set it up for you." = "極客版不含託管模型：模型由你自行部署並連接，Jarvis 不會替你設定。";
 "Run a model" = "執行一個模型";
 "A local model on this computer (Qwen4 on oMLX, Qwen2.5-VL on Ollama), or a relay (中转站) or any OpenAI- or Anthropic-format API with your key." = "本機的本機模型（oMLX 上的 Qwen4、Ollama 上的 Qwen2.5-VL），或用你自己金鑰的中轉站、任何 OpenAI / Anthropic 格式 API。";
 "Add it in Settings › Model" = "在「設定 › 模型」裡新增";
 "Click Set up on a local model card, or Add a relay with its base URL, key and model." = "在本機模型卡片上按「設定」，或按「新增中轉站」，填入 Base URL、金鑰和模型。";
 "Test it, then Use" = "測試通過後按「使用」";
-"Cielito switches to it at once. You can change it there any time." = "Cielito 會立即切換過去，之後隨時可以在那裡更換。";
+"Jarvis switches to it at once. You can change it there any time." = "Jarvis 會立即切換過去，之後隨時可以在那裡更換。";
 "Open Model settings" = "打開模型設定";
 "Read the guide" = "查看連接文件";
 "What you need" = "你需要準備";
@@ -925,8 +925,8 @@
 "Your API key" = "自己的金鑰";
 "The model" = "所選模型";
 "%@ is out of quota or balance." = "%@ 的額度或餘額用完了。";
-"This month's Cielito credits are used up." = "本月的 Cielito 點數已用完。";
-"The cloud model needs a Cielito plan." = "雲端模型需要 Cielito 方案。";
+"This month's Jarvis credits are used up." = "本月的 Jarvis 點數已用完。";
+"The cloud model needs a Jarvis plan." = "雲端模型需要 Jarvis 方案。";
 "The key for %@ is invalid or not allowed." = "%@ 的金鑰無效或沒有權限。";
 "The service does not know the model name %@." = "服務商不認得模型名稱 %@。";
 "%@ kept saying it is busy (rate limited)." = "%@ 一直提示忙碌（被限流）。";
@@ -948,7 +948,7 @@
 "Sign in again under Settings › Account." = "在「設定 › 帳號」重新登入。";
 "%@ returned an error without saying why, so the cloud model %@ finished this task." = "%1$@ 回傳了錯誤，但沒有說明原因，這次改用雲端模型 %2$@ 完成。";
 "No credits were charged for the cloud model's part." = "雲端接手的部分沒有扣點數。";
-"The call that failed used your own key or service, so no Cielito credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 Cielito 點數。";
+"The call that failed used your own key or service, so no Jarvis credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 Jarvis 點數。";
 "%lld call(s) failed along the way and were retried, and the task finished." = "途中有 %lld 次呼叫沒成功，已自動重試並完成任務。";
 "This task could not be finished." = "這次任務沒能完成。";
 "%@ credits were charged for the calls that failed." = "沒成功的呼叫計了 %@ 點數。";
@@ -963,7 +963,7 @@
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
-"You have used the free credits for trying Cielito without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。";
+"You have used the free credits for trying Jarvis without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。";
 "Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
 "Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
 "%lld free credits left" = "免費點數剩餘 %lld";
@@ -976,25 +976,25 @@
 
 /* Settings › Browsers and the command bar's offer (issue #65) */
 "Browsers" = "瀏覽器";
-"Cielito can click and type in your browsers. Turn one off to keep Cielito out of it." = "Cielito 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，Cielito 就不會再操作它。";
+"Jarvis can click and type in your browsers. Turn one off to keep Jarvis out of it." = "Jarvis 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，Jarvis 就不會再操作它。";
 "The service is not running, so the browsers on this Mac cannot be listed." = "服務未執行，無法列出這台 Mac 上的瀏覽器。";
 "No supported browser found on this Mac." = "這台 Mac 上沒有找到支援的瀏覽器。";
 "Looking for browsers…" = "正在尋找瀏覽器…";
-"On: Cielito can click and type in %@." = "已開啟：Cielito 可以在 %@ 中點按和輸入。";
-"Off: Cielito can open pages in %@ but never clicks or types in it." = "已關閉：Cielito 可以用 %@ 開啟網頁，但不會在其中點按或輸入。";
-"Browsers Cielito may control" = "允許 Cielito 控制的瀏覽器";
-"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Cielito to use. Password managers and terminals are never controlled." = "預設開啟。瀏覽器裡有你已登入的帳號，不希望 Cielito 使用的瀏覽器請關閉。密碼管理工具和終端機永遠不會被控制。";
-"Cielito will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "Cielito 將能在 %1$@ 的每個視窗和分頁中點按、輸入和捲動，包括你已登入的網站。任務可能會在那裡傳送訊息、送出表單或購買東西。密碼管理工具和終端機仍然不受控制。你可以隨時在「設定 › 瀏覽器」中關閉 %2$@，立即生效。";
-"Let Cielito control %@?" = "允許 Cielito 控制 %@？";
+"On: Jarvis can click and type in %@." = "已開啟：Jarvis 可以在 %@ 中點按和輸入。";
+"Off: Jarvis can open pages in %@ but never clicks or types in it." = "已關閉：Jarvis 可以用 %@ 開啟網頁，但不會在其中點按或輸入。";
+"Browsers Jarvis may control" = "允許 Jarvis 控制的瀏覽器";
+"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Jarvis to use. Password managers and terminals are never controlled." = "預設開啟。瀏覽器裡有你已登入的帳號，不希望 Jarvis 使用的瀏覽器請關閉。密碼管理工具和終端機永遠不會被控制。";
+"Jarvis will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "Jarvis 將能在 %1$@ 的每個視窗和分頁中點按、輸入和捲動，包括你已登入的網站。任務可能會在那裡傳送訊息、送出表單或購買東西。密碼管理工具和終端機仍然不受控制。你可以隨時在「設定 › 瀏覽器」中關閉 %2$@，立即生效。";
+"Let Jarvis control %@?" = "允許 Jarvis 控制 %@？";
 "Turn On %@" = "開啟 %@";
 "Turn On %@…" = "開啟 %@…";
-"Let Cielito click and type in %@. You can turn it off in Settings › Browsers." = "允許 Cielito 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";
+"Let Jarvis click and type in %@. You can turn it off in Settings › Browsers." = "允許 Jarvis 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
 "Delete data or account" = "刪除資料或刪除帳號";
 "Delete data or account…" = "刪除資料或刪除帳號⋯";
-"Delete your Cielito data, or your whole account." = "刪除你的 Cielito 資料，或刪除整個帳號。";
-"Delete my Cielito data" = "刪除我的 Cielito 資料";
+"Delete your Jarvis data, or your whole account." = "刪除你的 Jarvis 資料，或刪除整個帳號。";
+"Delete my Jarvis data" = "刪除我的 Jarvis 資料";
 "Delete my account" = "刪除我的帳號";
 "Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。";
 "Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
@@ -1005,17 +1005,17 @@
 "We sent a code to %@." = "驗證碼已傳送至 %@。";
 "Delete…" = "刪除⋯";
 "Working…" = "正在處理⋯";
-"Delete your Cielito data?" = "要刪除你的 Cielito 資料嗎？";
+"Delete your Jarvis data?" = "要刪除你的 Jarvis 資料嗎？";
 "Delete your account?" = "要刪除你的帳號嗎？";
 "Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。";
 "Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。";
 "Your account will be deleted on %@. Every device is signed out." = "你的帳號將於 %@ 刪除。所有裝置已登出。";
 "Changed your mind? Sign in again before then and your account stays." = "改變主意了嗎？在此之前重新登入，帳號就會保留。";
-"Your Cielito data was deleted. Every device is signed out." = "你的 Cielito 資料已刪除。所有裝置已登出。";
+"Your Jarvis data was deleted. Every device is signed out." = "你的 Jarvis 資料已刪除。所有裝置已登出。";
 "Your account, purchases, plan and credits stay. Sign in again any time." = "帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。";
 "Enter the code we sent you." = "請輸入我們傳送給你的驗證碼。";
 "The code is wrong or expired. Send a new one." = "驗證碼錯誤或已過期，請重新傳送。";
-"Could not reach Cielito. Check your network and try again." = "無法連線到 Cielito，請檢查網路後再試一次。";
+"Could not reach Jarvis. Check your network and try again." = "無法連線到 Jarvis，請檢查網路後再試一次。";
 "Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";
 /* Voice menu > Voice output (VoiceOutput.swift) */
@@ -1038,10 +1038,10 @@
 "Ready for quick tasks" = "適合快速任務";
 "Choose a model for the rest" = "其餘任務請選擇模型";
 "On this Mac" = "在這台 Mac 上";
-"Cielito" = "Cielito";
-"Talk to Cielito" = "與 Cielito 對話";
+"Jarvis" = "Jarvis";
+"Talk to Jarvis" = "與 Jarvis 對話";
 "Claude Code is not installed on this Mac yet." = "這台 Mac 尚未安裝 Claude Code。";
-"Allow Screen Recording and Accessibility first: without them Cielito cannot see or click." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項，Cielito 就無法看到畫面或按一下。";
+"Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項，Jarvis 就無法看到畫面或按一下。";
 "Qwen3.5 4B on LM Studio" = "LM Studio 上的 Qwen3.5 4B";
 "**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer." = "**私密且離線**：這是一個免費 App，在這台 Mac 上執行模型。任何內容都不會離開這台電腦。";
 "Easiest on this Mac" = "這台 Mac 上最容易設定";
@@ -1049,7 +1049,7 @@
 "Best results" = "效果最好";
 "Get Claude Code" = "取得 Claude Code";
 "Start Claude" = "啟動 Claude";
-"Set up a local vision model for Cielito on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "為 Cielito 在這台 Mac 上設定本機視覺模型。請先安裝 LM Studio（從 lmstudio.ai 下載），在其中下載 %@，並在 %@ 啟動它的本機伺服器。完成後，請檢查 GET %@/models 是否列出 %@，並告訴我。";
+"Set up a local vision model for Jarvis on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "為 Jarvis 在這台 Mac 上設定本機視覺模型。請先安裝 LM Studio（從 lmstudio.ai 下載），在其中下載 %@，並在 %@ 啟動它的本機伺服器。完成後，請檢查 GET %@/models 是否列出 %@，並告訴我。";
 "Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:" = "從 lmstudio.ai 安裝 LM Studio 並打開。然後在「終端機」中下載模型並啟動其伺服器：";
 "Connect your Claude" = "連接你的 Claude";
 "Claude reads the screen and plans each step. You sign in to Claude yourself, with the plan you already have." = "Claude 會查看畫面並規劃每一步。你用自己已有的方案自行登入 Claude。";
@@ -1106,8 +1106,8 @@
 
 /* Empty text used by the vocabulary editor */
 "" = "";
-"**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Cielito never sees that sign-in." = "**你自己的 Claude Code**：它在背景執行。你只需自己登入一次。Cielito 永遠不會看到該登入資訊。";
-"It runs out of sight, always ready. Cielito never sees or stores your Claude sign-in." = "它在背景執行，隨時待命。Cielito 永遠不會看到或儲存你的 Claude 登入資訊。";
+"**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Jarvis never sees that sign-in." = "**你自己的 Claude Code**：它在背景執行。你只需自己登入一次。Jarvis 永遠不會看到該登入資訊。";
+"It runs out of sight, always ready. Jarvis never sees or stores your Claude sign-in." = "它在背景執行，隨時待命。Jarvis 永遠不會看到或儲存你的 Claude 登入資訊。";
 "It runs out of sight. Click Continue to go on." = "它在背景執行。按一下「繼續」即可繼續。";
 "Sign in to Claude" = "登入 Claude";
 "Sign in in the Terminal window that opened. This page updates by itself." = "請在開啟的「終端機」視窗中登入。此頁面會自動更新。";
@@ -1155,3 +1155,16 @@
 "Natural voices" = "自然語音";
 "Every voice below sounds like a person, and is made on this Mac." = "下面的每個聲音都像真人，並在這台 Mac 上產生。";
 "One download makes every voice below sound like a person. 129 MB." = "下載一次，下面的每個聲音都會像真人。129 MB。";
+"Ask Jarvis anything" = "向 Jarvis 提問或交代任務";
+"I'm listening…" = "我在聽…";
+"Listen for “Hey Jarvis”" = "聆聽「Hey Jarvis」";
+"Read answers aloud" = "朗讀回答";
+"Stop reading answers aloud" = "停止朗讀回答";
+"Say it any time, then what you want. Only this Mac listens, for those two words, and nothing is kept or sent." = "隨時說出它，再說你想做什麼。只有這台 Mac 在聽這兩個詞，不儲存也不傳送任何內容。";
+"That did not work. Say it once more?" = "沒有成功。再說一次好嗎？";
+"Type to Jarvis" = "打字給 Jarvis";
+"your folders" = "你的檔案夾";
+"Apps and folders" = "App 與檔案夾";
+"Asking about %@" = "正在詢問 %@";
+"macOS asks once for each app Jarvis works in." = "Jarvis 用到的每個 App，macOS 會詢問一次。";
+"Ask now" = "現在詢問";

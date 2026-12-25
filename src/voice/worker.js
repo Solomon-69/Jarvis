@@ -19,7 +19,7 @@ const streams = new Map();
 function send(msg) { process.send?.(msg); }
 
 function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 }) {
-  const require = createRequire(join(runtime, "node_modules", "cielito-voice.cjs"));
+  const require = createRequire(join(runtime, "node_modules", "jarvis-voice.cjs"));
   sherpa = require("sherpa-onnx-node");
   mode = m;
   const common = { featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 }, modelConfig: { ...modelConfig, numThreads, provider: "cpu", debug: 0 },

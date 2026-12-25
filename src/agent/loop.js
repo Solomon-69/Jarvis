@@ -34,22 +34,22 @@ import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { retryStatus } from "./retry-status.js";
-import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js";
+import { showOpened } from "./front.js"; import { stageOf } from "./stage.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
-const KEEP = { reset: false }, OWNER = "cielito:agent", STOPPED = "(Stopped by the user before finishing.)";
+const KEEP = { reset: false }, OWNER = "jarvis:agent", STOPPED = "(Stopped by the user before finishing.)";
 // Tools the user must have asked for in words: [asked(messages), the refusal otherwise].
 const GUARDS = {
   activate_app: [wantsFront, "the user did not ask to bring an app to the front; operate it in the background"],
   open_settings: [wantsSettings, "the user did not ask for settings"],
   quit_app: [wantsQuit, "the user did not ask to close or quit an app"],
   resize_bar: [wantsResize, "the user did not ask to resize the command bar"],
-  change_settings: [wantsAppSettings, "the user did not ask to change Cielito's settings"],
+  change_settings: [wantsAppSettings, "the user did not ask to change Jarvis's settings"],
 };
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "Cielito", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, fixedTools = null, missingPermissions = null }) {
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "Jarvis", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, fixedTools = null, missingPermissions = null }) {
     // fallback: names why the picked planner failed (planner-failure.js).
     Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, shortcutOnly, missingPermissions, fixedTools }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
@@ -133,7 +133,7 @@ export class AgentRun {
     this.runStart = t.log.length;
     if (this.preflight) {
       const c = await this.preflight().catch((e) => ({ ok: false, code: "not_ready", message: e.message }));
-      if (c?.ok === false) { this.code = c.code ?? "not_ready"; return this.finish(false, c.message || "Cielito is not ready yet.", "error", c.message); }
+      if (c?.ok === false) { this.code = c.code ?? "not_ready"; return this.finish(false, c.message || "Jarvis is not ready yet.", "error", c.message); }
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
@@ -263,11 +263,14 @@ export class AgentRun {
     const t0 = Date.now();
     let out;
     try {
+      const stage = stageOf(this); // the user sees the app that is worked in (stage.js)
+      if (p.open && !p.web && stage.on) { p.front = true; stage.is(p.open); }
+      if (p.plan?.app && !p.error && !denied && name !== "draw" && name !== "quit_app") await stage.enter(p.plan.app);
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
-      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `Cielito open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
+      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Cielito ${name} ${p.open}` });
+        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Jarvis ${name} ${p.open}` });
         // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
         const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
         const appName = typeof opened === "string" ? opened : p.open;
@@ -275,14 +278,14 @@ export class AgentRun {
         const read = await this.rt.engine?.x?.ax?.(appName).catch((e) => ({ missing: notOpened(appName, e) })), state = typeof read === "string" ? read : null; // #21
         out = read?.missing ? { text: read.missing } : { ...(state && { app: appName, state }), text: p.file ? `ok: opened ${p.file} in ${as} (in the background)` : (p.front ? `ok: ${as} is now the front app` : `ok: ${as} is running in the background`) };
       }
-      else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "Cielito open_settings" }); out = { text: "ok: Cielito Settings is open in front of the user" }; }
+      else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "Jarvis open_settings" }); out = { text: "ok: Jarvis Settings is open in front of the user" }; }
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };
-      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
-      else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `Cielito observe ${p.observe.app}` });
-      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `Cielito ${name} ${p.plan.app}` });
+      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal)), stage.show(p.native.name, p.native.args, out);
+      else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `Jarvis observe ${p.observe.app}` });
+      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `Jarvis ${name} ${p.plan.app}` });
     } catch (e) {
       out = { text: `error: ${e.message}` };
     }

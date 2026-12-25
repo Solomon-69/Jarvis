@@ -29,6 +29,8 @@ final class AppSettings: ObservableObject {
     }
     /// An icon click starts voice input.
     var iconClickListens: Bool { iconClick.map { $0 == .voice } ?? listenOnOpen }
+    /// "Hey Jarvis" opens a conversation while the app rests (WakeWord); it listens on this Mac only.
+    @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
     /// Voice input language: a locale identifier such as "zh-CN", or "" (SpeechLanguage.automatic).
     @Published var speechLanguage: String { didSet { d.set(speechLanguage, forKey: "speechLanguage") } }
     /// Voice engine: "apple" (on-device Speech framework, the default) or a local model ("local:<id>").
@@ -84,6 +86,7 @@ final class AppSettings: ObservableObject {
         // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
         listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
+        wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         vocabulary = d.string(forKey: "voiceVocabulary") ?? ""

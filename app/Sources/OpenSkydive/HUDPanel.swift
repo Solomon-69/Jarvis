@@ -1,5 +1,5 @@
 // The command bar's window: a borderless, non-activating panel that can take keyboard input without bringing
-// Cielito to the front, and that the user drags by any empty part of the bar (HUDController owns it).
+// Jarvis to the front, and that the user drags by any empty part of the bar (HUDController owns it).
 import AppKit
 
 final class HUDPanel: NSPanel {

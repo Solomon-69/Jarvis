@@ -23,7 +23,7 @@ Short replies count when they answer the agent's last message (e.g. "按等号",
 A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is always meant
 for the agent, whatever the earlier conversation was about.
 A request about something the user points at on the screen ("I want this effect in our product", "把这个发给…",
-"这里改成蓝色") is meant for the agent: Cielito keeps a shot of where they point.
+"这里改成蓝色") is meant for the agent: Jarvis keeps a shot of where they point.
 
 It is not meant for the agent (instruction: false) when it is talk with another person, a phone call, thinking
 aloud, a song or video playing, filler words, or words that make no sense as a request.
@@ -38,7 +38,7 @@ export const REWRITE_PROMPT = `
 Also rewrite the utterance into the clean text the agent should receive, in "text". It came from on-device
 speech recognition, so it may contain misheard words: fix words that sound like a term in the user's
 vocabulary (use the vocabulary's exact spelling) and homophones that do not fit the request (检查日子 → 检查日志,
-"open sky dive" → Cielito when it is in the vocabulary), add punctuation, drop filler words, and when the user
+"open sky dive" → Jarvis when it is in the vocabulary), add punctuation, drop filler words, and when the user
 corrects themselves keep only the corrected version. Keep the user's language, meaning and wording otherwise:
 never add details, answer the request or translate it. When nothing needs fixing, return it unchanged.
 Only when the utterance, as heard, could really mean two different things to act on (a heard word that may be an
@@ -64,7 +64,7 @@ export function isFiller(text) {
   return words.every((w) => FILLER.test(w) || [...w].every((c) => FILLER.test(c)));
 }
 
-const LEAD = /^(?:(?:so|ok(?:ay)?|right|now|well|hey|hi|um+|uh+|er+|and|also|then|actually|cielito|please|just|like|alright|listen)[\s,.]+)*/i;
+const LEAD = /^(?:(?:so|ok(?:ay)?|right|now|well|hey|hi|um+|uh+|er+|and|also|then|actually|jarvis|please|just|like|alright|listen)[\s,.]+)*/i;
 const ASKS = new RegExp("^(?:(?:can|could|would|will) you\\b|i(?:'d| would)? (?:need|want|like) (?:you )?to\\b|(?:let's|go(?: ahead)?(?: and)?|help me|tell me|show me|give me|remind me|get me)\\b" +
   "|(?:open|close|quit|find|search|look (?:up|for|through|at)|make|create|write|draft|add|put|move|rename|sort|tidy|clean|copy|set|turn|switch|play|pause|stop|start|check|read|list|count|compare|summari[sz]e|" +
   "translate|book|schedule|cancel|delete|remove|save|send|reply|take|click|press|type|go to|scroll|download|fill|pull|grab|change|update|convert|merge|split|print)\\s+\\S+" +
@@ -78,6 +78,34 @@ export function plainRequest(text) {
   const s = String(text ?? "").replace(/’/g, "'").replace(LEAD, "");
   const n = s.split(/\s+/).length;
   return (n >= 3 && ASKS.test(s)) || (n >= 8 && ASKS_LATER.test(s));
+}
+
+// The same for the other languages this app listens in without being told (French, Spanish), accents left out.
+const PLEASE = /^(?:(?:alors|bon|ok|euh+|et|puis|ensuite|maintenant|s'il te plait|s'il vous plait|jarvis|por favor|ahora|bueno|pues|y|luego)[\s,.]+)*/;
+const ASKS_ELSEWHERE = new RegExp("^(?:(?:est-ce que )?tu peux\\b|peux[- ]tu\\b|pourrais[- ]tu\\b|je (?:veux|voudrais)\\b|puedes\\b|podrias\\b|quiero\\b|necesito\\b" +
+  "|(?:ouvre|ferme|quitte|cherche|trouve|mets?|cree|fais|ecris|ajoute|supprime|deplace|renomme|range|copie|envoie|lis|montre|dis|ouvrir|lance|arrete|baisse|monte|augmente|active|desactive|clique|tape|calcule|compte|compare|resume|traduis|prends)(?:-(?:moi|le|la|les))?\\s+\\S+" +
+  "|(?:abre|cierra|busca|encuentra|pon|crea|haz|escribe|anade|borra|mueve|copia|envia|lee|muestra|dime|sube|baja|activa|desactiva|calcula|cuenta|compara|resume|traduce)(?:me)?\\s+\\S+)");
+export function plainRequestElsewhere(text) {
+  const s = String(text ?? "").toLowerCase().replace(/’/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(PLEASE, "");
+  return s.split(/\s+/).length >= 2 && ASKS_ELSEWHERE.test(s);
+}
+
+// A question in the middle of a conversation is for the app; one about "he", "she" or "we" is people talking.
+const QUESTION = /^\W*(?:(?:and|so|ok(?:ay)?|et|y)[\s,]+)?(?:open|close|what(?:'s|’s)?|who(?:'s|’s)?|when|where(?:'s|’s)?|which|how|why|quel(?:le)?s?|qui|quand|combien|comment|pourquoi|qu'est-ce|que|qué|quién|cuándo|cuánto|cómo|dónde)\s+(?!.*\b(?:he|she|we|they|him|her|did you)\b)\S+/i;
+const SHORT_REPLY = /^\W*(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|do it|go on|go ahead|both|all of them|(?:the )?(?:first|second|third|last|other)(?: one)?|oui|non|d'accord|vas-y|si|vale)\b/i;
+const CORRECTS = /^\W*(?:no\b|not (?:that|the|this)\b|actually\b|wait\b|instead\b|i meant?\b|sorry\b|also\b|and (?:then|also)\b|undo\b|again\b|never ?mind\b|non\b|plutot\b|en fait\b)/i;
+
+/**
+ * A take after the first one of a conversation, with no model to judge it: the microphone also hears talk that is meant for somebody
+ * else, so only words that ask for something, answer the question just asked or correct the task in progress go through.
+ */
+export function plainlyMeant(text, { running, lastAnswer } = {}) {
+  if (plainRequest(text) || plainRequestElsewhere(text)) return true;
+  const n = String(text).trim().split(/\s+/).length;
+  if (/\?\s*$/.test(lastAnswer ?? "") && n <= 12) return true;
+  if (n >= 2 && n <= 16 && QUESTION.test(text)) return true;
+  if (running && CORRECTS.test(text) && n >= 2) return true;
+  return n <= 4 && SHORT_REPLY.test(text) && !!running;
 }
 
 /** Joins two takes: a space between Latin ones, a comma between Chinese ones that have no punctuation. */
@@ -153,6 +181,8 @@ export function acceptRewrite(heard, rewritten) {
 async function classify(brain, text, context, options) {
   if (typeof text !== "string" || !text.trim()) return { instruction: false, reason: "empty", by: "filler" };
   if (isFiller(text)) return { instruction: false, reason: "filler words", by: "filler" };
+  if (options.strict && plainRequestElsewhere(text)) return { instruction: true, reason: "plainly a request", by: "words" };
+  if (!brain && options.strict) return plainlyMeant(text, context) ? { instruction: true, reason: "plainly meant", by: "words" } : { instruction: false, reason: "no request in it", by: "words" };
   if (!brain) return { instruction: true, reason: "no model to check with", by: "fallback" };
   const lines = [];
   if (context.running) lines.push(`Task in progress: ${String(context.running).slice(0, 300)}`);

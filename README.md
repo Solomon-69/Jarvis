@@ -1,9 +1,9 @@
-# Cielito
+# Jarvis
 
 A free, sky-blue Mac app that does tasks for you: open the command bar, say or type what you want, and it clicks and
 types in your apps.
 
-Cielito is a personal copy of [OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive) by the OpenSkydive
+Jarvis is a personal copy of [OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive) by the OpenSkydive
 contributors, used under the [MIT licence](LICENSE). The app, the service and the native helper are their work. This copy
 changes the colour, the name, and the money: there is no account, no plan, nothing to buy, and no connection to the
 original maker's servers. It adds a small blob in the top-right corner, instant actions that need no model, fixed safety
@@ -15,7 +15,7 @@ It is not affiliated with OpenAI or with the original project. "Skydive" is a tr
 
 1. **Instant actions** need no model: opening apps, simple sums and many settings.
 2. **Claude**: press Start Claude in the app. It opens an ordinary Claude Code session that you sign in to yourself.
-   Cielito never reads or stores that sign-in.
+   Jarvis never reads or stores that sign-in.
 3. **A model on this Mac**: LM Studio, Ollama or Qwen4. It works offline.
 
 Speech becomes text on the Mac, and answers are spoken with the Mac's own voices.

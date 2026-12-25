@@ -21,8 +21,8 @@ test("firstUsableDir takes the first candidate that can be created and written",
 
 test("firstUsableDir skips a candidate that is a file", () => {
   const r = root();
-  writeFileSync(join(r, "cielito"), "x");
-  assert.equal(firstUsableDir([join(r, "cielito"), join(r, "fallback")]), join(r, "fallback"));
+  writeFileSync(join(r, "jarvis"), "x");
+  assert.equal(firstUsableDir([join(r, "jarvis"), join(r, "fallback")]), join(r, "fallback"));
 });
 
 test("firstUsableDir skips a candidate under a read-only folder", { skip: asRoot || process.platform === "win32" }, () => {
@@ -30,7 +30,7 @@ test("firstUsableDir skips a candidate under a read-only folder", { skip: asRoot
   mkdirSync(join(r, "local"));
   chmodSync(join(r, "local"), 0o555);
   try {
-    assert.equal(firstUsableDir([join(r, "local/state/cielito"), join(r, "support")]), join(r, "support"));
+    assert.equal(firstUsableDir([join(r, "local/state/jarvis"), join(r, "support")]), join(r, "support"));
   } finally { chmodSync(join(r, "local"), 0o755); }
 });
 

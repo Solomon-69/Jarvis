@@ -15,7 +15,7 @@ extension ServiceSupervisor {
         guard ProcessInfo.processInfo.environment["OPENSKYDIVE_PORT"] == nil,
               let free = Self.freePort(after: port) else { return false }
         UserDefaults.standard.set(free, forKey: "servicePort")
-        NSLog("Cielito: port \(port) is held by another program; moving the service to \(free)")
+        NSLog("Jarvis: port \(port) is held by another program; moving the service to \(free)")
         Self.reopenApp()
         return true
     }

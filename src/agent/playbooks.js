@@ -3,7 +3,7 @@
 // built-in planner) reads no files, so what only the user knows ("yesterday's film" is this 剪映
 // draft, each clip starts at these times) reaches it this way.
 // A playbook is a Markdown file in the playbooks folder beside config.json
-// (~/.config/cielito/playbooks/*.md on macOS; OPENSKYDIVE_PLAYBOOKS overrides the folder).
+// (~/.config/jarvis/playbooks/*.md on macOS; OPENSKYDIVE_PLAYBOOKS overrides the folder).
 // Its first lines name the words that bring it in:
 //   ---
 //   triggers: 昨天的视频, 昨天的片子
@@ -93,6 +93,6 @@ export function withPlaybooks(text, books, builtin = loadBuiltin()) {
   const own = matchPlaybooks(text, books);
   const hit = own.length ? own : matchPlaybooks(text, builtin);
   if (!hit.length) return text;
-  const head = (b) => (b.builtin ? `[Skill "${b.name}": Cielito's built-in guide for this kind of task]` : `[Playbook "${b.name}": the user's own notes for this task]`);
+  const head = (b) => (b.builtin ? `[Skill "${b.name}": Jarvis's built-in guide for this kind of task]` : `[Playbook "${b.name}": the user's own notes for this task]`);
   return `${text}\n\n${hit.map((b) => `${head(b)}\n${b.body}`).join("\n\n")}`;
 }

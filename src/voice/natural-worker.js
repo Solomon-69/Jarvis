@@ -7,7 +7,7 @@ const RATE = 24000, STEPS = 5;
 let sherpa = null, tts = null;
 
 function load({ runtime, dir }) {
-  sherpa = createRequire(join(runtime, "node_modules", "cielito-voice.cjs"))("sherpa-onnx-node");
+  sherpa = createRequire(join(runtime, "node_modules", "jarvis-voice.cjs"))("sherpa-onnx-node");
   const at = (f) => join(dir, f);
   tts = new sherpa.OfflineTts({ maxNumSentences: 1, model: { numThreads: 4, provider: "cpu", debug: false, supertonic: {
     durationPredictor: at("duration_predictor.int8.onnx"), textEncoder: at("text_encoder.int8.onnx"), vectorEstimator: at("vector_estimator.int8.onnx"),

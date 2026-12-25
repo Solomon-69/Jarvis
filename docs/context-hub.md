@@ -2,11 +2,11 @@
 
 Status: proposal, 2026-12-16. Nothing here is implemented yet.
 
-Cielito already sits between the user and many agents: the built-in command bar, and every MCP client
+Jarvis already sits between the user and many agents: the built-in command bar, and every MCP client
 connected to `http://127.0.0.1:18950/mcp` (Claude Code, OpenCode, Antigravity, WorkBuddy and the others in
-[clients/](clients/)). The context hub makes that position useful to the user: Cielito keeps the user's
+[clients/](clients/)). The context hub makes that position useful to the user: Jarvis keeps the user's
 context (who they are, what they asked for, how they like things done) and an index of the files on their
-computer, and gives both to whichever agent they use. Cielito does not become one more agent; it is the
+computer, and gives both to whichever agent they use. Jarvis does not become one more agent; it is the
 place every agent asks "what does this user mean, and where is that file?".
 
 The user does not manage files, write prompts about their habits, or repeat themselves when they switch agents.
@@ -125,19 +125,19 @@ Server work (MarsDataAI backend, a separate repository) extends the existing mem
 
 | Call | Body | Answer |
 |---|---|---|
-| `GET /api/cielito/memory?since=<cursor>` | none | `{notes, cursor}`; incremental pull |
-| `POST /api/cielito/memory` | `{notes: [{text, kind, source, client}]}` | `{ids}` |
-| `PATCH /api/cielito/memory/:id` | `{text?, kind?, pinned?}` | `{ok}` |
-| `GET /api/cielito/wiki?since=<cursor>` / `PUT /api/cielito/wiki/:page` | page Markdown | `{cursor}` / `{ok}` |
+| `GET /api/jarvis/memory?since=<cursor>` | none | `{notes, cursor}`; incremental pull |
+| `POST /api/jarvis/memory` | `{notes: [{text, kind, source, client}]}` | `{ids}` |
+| `PATCH /api/jarvis/memory/:id` | `{text?, kind?, pinned?}` | `{ok}` |
+| `GET /api/jarvis/wiki?since=<cursor>` / `PUT /api/jarvis/wiki/:page` | page Markdown | `{cursor}` / `{ok}` |
 
 Recall stays local even when signed in: the server is storage and sync, so recall needs no network round trip.
 
 ## Permissions
 
-Reading Documents, Desktop, Downloads and iCloud Drive raises macOS folder-access prompts for Cielito (or
+Reading Documents, Desktop, Downloads and iCloud Drive raises macOS folder-access prompts for Jarvis (or
 needs Full Disk Access for a broader scope). Spotlight queries return only paths the process may read. The
 onboarding gains an optional "Let agents find your files" step after Accessibility and Screen Recording; the
-hub works without it (memory only). `cielito doctor` reports the hub's grants and index status. On Windows,
+hub works without it (memory only). `jarvis doctor` reports the hub's grants and index status. On Windows,
 the Windows Search index is read through its OLE DB provider and needs no extra grant.
 
 ## Performance budget
@@ -161,5 +161,5 @@ the Windows Search index is read through its OLE DB provider and needs no extra 
 1. Should the session digest of an MCP client's work be on by default, or opt-in per client?
 2. Which local model does T2/T3 by default when signed out: the one already configured for the command bar, or
    none until the user picks one?
-3. Does the hub need its own MCP server name (`cielito-memory`) so clients can attach it without the
+3. Does the hub need its own MCP server name (`jarvis-memory`) so clients can attach it without the
    desktop-control tools?

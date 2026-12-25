@@ -1,21 +1,21 @@
 #!/bin/zsh
-# Build "Cielito.app": compile the Swift app, embed the JS service, the Mac helper and a Node runtime, sign.
+# Build "Jarvis.app": compile the Swift app, embed the JS service, the Mac helper and a Node runtime, sign.
 #
 #   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--worktree-service] [--install] [--open]
 #
-# Output: app/build/Cielito.app. The service is the committed HEAD of bin, src, skills and package.json plus the
+# Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills and package.json plus the
 # installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
 # identity flag the first "Developer ID Application" identity is used, else ad-hoc.
 # The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
 # same MIT source as app/Shaders and Sources/VoiceGlowKit; colours are passed in, not compiled in. .tools/node, when
 # present, is the self-contained Node.js that ships in the app (Homebrew's needs its own libraries).
-# --install quits a running copy, replaces /Applications/Cielito.app with the build and, with --open, launches it
+# --install quits a running copy, replaces /Applications/Jarvis.app with the build and, with --open, launches it
 # in the background.
 set -euo pipefail
 
 APP_DIR=${0:A:h}
 ROOT=${APP_DIR:h}
-NAME="Cielito"
+NAME="Jarvis"
 OUT="$APP_DIR/build/$NAME.app"
 EMBED_NODE=1
 EMBED_NATIVE=1
@@ -125,9 +125,9 @@ SIGN=(codesign --force "$STAMP" --options runtime "${KEYCHAIN[@]}" --sign "$IDEN
 if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
   "$ROOT/native/build.sh" --identity "$ASKED"
   mkdir -p "$OUT/Contents/Helpers"
-  ditto "$ROOT/native/build/CielitoHelper.app" "$OUT/Contents/Helpers/CielitoHelper.app"
+  ditto "$ROOT/native/build/JarvisHelper.app" "$OUT/Contents/Helpers/JarvisHelper.app"
 elif (( EMBED_NATIVE )); then
-  print -u2 "note: native/build.sh not found; CielitoHelper.app is not bundled"
+  print -u2 "note: native/build.sh not found; JarvisHelper.app is not bundled"
 fi
 if (( EMBED_NODE )); then
   "${SIGN[@]}" --entitlements "$APP_DIR/Support/node.entitlements" "$OUT/Contents/Resources/runtime/node"

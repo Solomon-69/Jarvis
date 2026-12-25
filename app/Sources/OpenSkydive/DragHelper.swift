@@ -85,7 +85,7 @@ struct DragHelperView: View {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(.white, Color.accentColor)
-                Text("Drop **Cielito** onto the list above, then switch it on")
+                Text("Drop **Jarvis** onto the list above, then switch it on")
                     .font(.system(size: 13))
                 Spacer()
                 Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }

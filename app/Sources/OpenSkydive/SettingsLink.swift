@@ -1,4 +1,4 @@
-// cielito://set: the agents' change_settings tool (src/agent/appsettings.js) changes the app's own
+// jarvis://set: the agents' change_settings tool (src/agent/appsettings.js) changes the app's own
 // settings in place, the same values the Settings window holds:
 //   language=system|en|zh-Hans|zh-Hant   interface language (system follows macOS)
 //   showInDock|listenOnOpen|voiceRewrite=true|false
@@ -228,5 +228,5 @@ enum SettingsLink {
         return map[name.lowercased()].map(UInt32.init)
     }
 
-    private static func reject(_ url: URL) { NSLog("Cielito: unusable link \(url)") }
+    private static func reject(_ url: URL) { NSLog("Jarvis: unusable link \(url)") }
 }

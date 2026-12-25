@@ -5,7 +5,7 @@ import AppKit
 
 @MainActor
 enum HUDPlacement {
-    private static let key = "hudTopLeft"
+    private static var key: String { AppSettings.shared.blob ? "centreBarTopLeft" : "hudTopLeft" }
 
     /// The stored top-left corner (AppKit global coordinates), if the user has moved the bar.
     static var saved: NSPoint? {
@@ -21,7 +21,10 @@ enum HUDPlacement {
 
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 
-    /// Moves the bar (HUDController.place): the Settings button and cielito://set go through it.
+    /// From the panel's top edge to the middle of the bar's field: the margin and half the bar.
+    static let fieldMiddle: CGFloat = 14 + 28
+
+    /// Moves the bar (HUDController.place): the Settings button and jarvis://set go through it.
     static var move: (BarMove) -> Void = { _ in }
 
     /// The frame for a bar of `size`: the stored corner when the bar there still overlaps a screen (clamped
@@ -30,13 +33,13 @@ enum HUDPlacement {
         if let p = saved, let screen = screen(overlapping: NSRect(x: p.x, y: p.y - size.height, width: size.width, height: size.height)) {
             return rect(BarMove.clamped(p, size: size, in: screen.visibleFrame), size)
         }
-        // With the blob on, the bar opens where the blob sits, their right and top edges in line.
-        if AppSettings.shared.blob {
-            let vf = Blob.screen.visibleFrame
-            return rect(NSPoint(x: vf.maxX - size.width, y: vf.maxY), size)
-        }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
+        // With the blob on, the bar is in the middle of the screen; its field is what sits there, not the panel's lower rows.
+        if AppSettings.shared.blob {
+            let vf = screen.visibleFrame, middle = Self.fieldMiddle * CGFloat(AppSettings.shared.hudScale)
+            return rect(NSPoint(x: vf.midX - size.width / 2, y: vf.midY + middle), size)
+        }
         return rect(BarMove.to("default").corner(from: .zero, size: size, in: screen.visibleFrame), size)
     }
 

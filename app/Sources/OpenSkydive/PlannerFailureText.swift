@@ -6,12 +6,19 @@ enum PlannerFailureText {
     /// The answer with the sentences before it. `ok`: the run ended with an answer.
     static func wrap(_ answer: String, ok: Bool, failure: [String: Any]?) -> String {
         guard !ok else { return answer }
-        let from = failure?["from"] as? String ?? String(ui: "The model")
-        let said = (failure?["reason"] as? String).map { [failedLine($0, from: from), nextStep($0)] }
-            ?? [String(ui: "This task could not be finished.")]
+        // Only a model that is down gets a line of its own; any other answer already says in plain words what is missing.
+        guard let reason = failure?["reason"] as? String else { return plain(answer) }
+        let said = [failedLine(reason, from: failure?["from"] as? String ?? String(ui: "The model")), nextStep(reason)]
         let raw = answer.hasPrefix("Error: ") ? String(answer.dropFirst(7)) : answer
         let head = said.reduce("") { $0.isEmpty || $0.hasSuffix("。") ? $0 + $1 : "\($0) \($1)" } // no space after "。"
         return raw.isEmpty ? head : "\(head)\n\(String(ui: "Details: \(raw)"))" // one line break: a blank line left a wide gap in the card
+    }
+
+    /// The service marks an unfinished task with "Not done:"; the user reads the reason alone, as a sentence.
+    static func plain(_ answer: String) -> String {
+        let body = answer.replacingOccurrences(of: "^\\s*(?:Error|Not done|未完成)\\s*[:：]\\s*", with: "", options: [.regularExpression, .caseInsensitive])
+        guard let first = body.first else { return String(ui: "That did not work. Say it once more?") }
+        return first.uppercased() + body.dropFirst()
     }
 
     /// What went wrong, in one sentence (failure.js reason codes).

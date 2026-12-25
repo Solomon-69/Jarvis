@@ -1,11 +1,11 @@
 # Antigravity (agy) as the command bar's decider
 
-`cielito antigravity` makes Antigravity's CLI (`agy`) the agent that decides the command bar's
-tasks, the role `cielito claude` gives Claude Code ([claude-code-channel.md](claude-code-channel.md)).
+`jarvis antigravity` makes Antigravity's CLI (`agy`) the agent that decides the command bar's
+tasks, the role `jarvis claude` gives Claude Code ([claude-code-channel.md](claude-code-channel.md)).
 Both deciders read the same context: the same system prompt, the same server instructions
 (`src/channel/instructions.js`, with the platform's words for the computer and the drawing canvas) and the
 same task text (`src/agent/carry.js`: new or continuing conversation, `<thread-memory>`, `[Pointer: ...]`).
-Both have the Cielito tools and nothing else.
+Both have the Jarvis tools and nothing else.
 
 ## How it differs from Claude Code
 
@@ -16,23 +16,23 @@ Antigravity has no Claude Code channels, so the launcher holds the channel itsel
    --output-format stream-json`): each task or correction becomes one NDJSON line on agy's stdin,
    `{"event": "user", "message": {"role": "user", "content": "<channel ...>...</channel>"}}`, and agy
    runs one turn per line in the same conversation.
-3. agy runs as a custom agent, `cielito-decider`, which the launcher writes to
-   `<state dir>/antigravity/.agents/agents/cielito-decider.md` (agy's working folder). Its system
+3. agy runs as a custom agent, `jarvis-decider`, which the launcher writes to
+   `<state dir>/antigravity/.agents/agents/jarvis-decider.md` (agy's working folder). Its system
    prompt is the system prompt and the server instructions that Claude Code gets as `--system-prompt` and
    as the MCP server's instructions. `excludeDefaultComponents: true` drops agy's default prompt sections
    and built-in tools (shell, files, browser), as `--tools ""` does for Claude Code; `inheritMcp: true`
    keeps the MCP servers. Without it, a first run on Windows spent its first minute looking for 剪映 with
    shell commands and started it with `Start-Process`.
-4. agy calls `observe`, `act`, `open_app` and `reply` through its MCP server `cielito-decider`: the
-   channel bridge in tools-only mode (`cielito channel --tools-only`, stdio), which forwards calls to
+4. agy calls `observe`, `act`, `open_app` and `reply` through its MCP server `jarvis-decider`: the
+   channel bridge in tools-only mode (`jarvis channel --tools-only`, stdio), which forwards calls to
    `POST /channel/call` and does not attach. agy keeps MCP servers in one global config
-   (`~/.gemini/config/mcp_config.json`), so every launcher on the machine shares one `cielito-decider`
+   (`~/.gemini/config/mcp_config.json`), so every launcher on the machine shares one `jarvis-decider`
    entry. It names no port: each launcher starts its agy session with `OPENSKYDIVE_PORT` set to its own
    service's port, and agy passes that environment on to the bridge it starts. At start the launcher keeps an
    entry that is shareable (enabled, no port of its own, its checkout's `bin/openskydive.js` still there),
    even when another checkout wrote it, and registers its own with `agy mcp add` only otherwise. So a second
-   `cielito antigravity` (another checkout or port) never takes over the first one's decider. The distinct
-   name never replaces a plain `cielito` entry.
+   `jarvis antigravity` (another checkout or port) never takes over the first one's decider. The distinct
+   name never replaces a plain `jarvis` entry.
 5. `reply(run_id, text, standby: true)` waits for the user's next words as it does in Claude Code; agy
    accepts a tool call that blocks the full 150 s.
 6. When agy exits, the launcher starts a new session and attaches with a new bridge id, so the service
@@ -41,8 +41,8 @@ Antigravity has no Claude Code channels, so the launcher holds the channel itsel
 ## Start
 
 ```sh
-cielito antigravity                                # agy's default model, --effort low
-cielito antigravity -- --model gemini-4-neon-high  # extra agy flags after -- (--agent replaces ours)
+jarvis antigravity                                # agy's default model, --effort low
+jarvis antigravity -- --model gemini-4-neon-high  # extra agy flags after -- (--agent replaces ours)
 ```
 
 | Setting | Config (`agent.*`) | Environment |

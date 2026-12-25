@@ -1,30 +1,30 @@
 #!/usr/bin/env node
-// cielito CLI
-//   cielito serve [--port 18950]   run the app service (MCP over HTTP for every agent)
-//   cielito mcp                   stdio MCP server (for agents without HTTP MCP support); a client
+// jarvis CLI
+//   jarvis serve [--port 18950]   run the app service (MCP over HTTP for every agent)
+//   jarvis mcp                   stdio MCP server (for agents without HTTP MCP support); a client
 //                                     of the service while it runs, so all agents share its queue
-//   cielito restart [--port 18950] restart the service (the Cielito app starts it again) and wait;
+//   jarvis restart [--port 18950] restart the service (the Jarvis app starts it again) and wait;
 //                                     waits first for a live test in the queue to finish
-//   cielito queue [--app <bundle id>]... [-- <command>]
+//   jarvis queue [--app <bundle id>]... [-- <command>]
 //                                     show the live-test queue, or run a command holding it; --app
 //                                     approves and starts that app for the run, revoked on exit
-//   cielito doctor                check the executor and the vision provider
-//   cielito claude [-- <args>]    start the Claude Code session that decides the command bar's
+//   jarvis doctor                check the executor and the vision provider
+//   jarvis claude [-- <args>]    start the Claude Code session that decides the command bar's
 //                                     tasks (a channel session; extra args go to claude)
-//   cielito claude --args         write its config and print only its claude flags
-//   cielito antigravity [-- <args>] the same decider on Antigravity (agy): one stream-json session
+//   jarvis claude --args         write its config and print only its claude flags
+//   jarvis antigravity [-- <args>] the same decider on Antigravity (agy): one stream-json session
 //                                     fed from the channel (src/channel/antigravity.js)
-//   cielito channel               the stdio channel bridge that session runs (src/channel/bridge.js)
-//   cielito jianying schedule|plan|rebuild <schedule.json | draft>
+//   jarvis channel               the stdio channel bridge that session runs (src/channel/bridge.js)
+//   jarvis jianying schedule|plan|rebuild <schedule.json | draft>
 //                                     rebuild a 剪映 timeline from a schedule with several cursors,
 //                                     then check every clip to the frame (docs/jianying.md)
-//   cielito trust allow|revoke <bundle id | App.app> | list
+//   jarvis trust allow|revoke <bundle id | App.app> | list
 //                                     manage the apps the executor may control (approved
 //                                     automatically when a task names one; high-risk apps never)
-//   cielito token create|list|grant|revoke-app|revoke ...
+//   jarvis token create|list|grant|revoke-app|revoke ...
 //                                     manage per-client MCP tokens and their app grants
 //                                     (docs/client-tokens.md)
-//   cielito traces [show <run id> | path] [--limit 20] [--json]
+//   jarvis traces [show <run id> | path] [--limit 20] [--json]
 //                                     local run traces: newest runs, one run's events, or the folder
 //                                     (docs/run-traces.md)
 import { loadConfig } from "../src/config.js";
@@ -33,7 +33,7 @@ const [cmd = "help", ...rest] = process.argv.slice(2);
 const flag = (name, dflt) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest[i + 1] : dflt; };
 
 if (cmd === "serve") {
-  // Before anything else loads: an error that stops the service is written to cielito.log (#157).
+  // Before anything else loads: an error that stops the service is written to jarvis.log (#157).
   const { installCrashLog } = await import("../src/crash-log.js");
   const { platform } = await import("../src/platform/index.js");
   const fatal = installCrashLog({ logDir: process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir() });
@@ -44,19 +44,19 @@ if (cmd === "serve") {
 } else if (cmd === "mcp") {
   const { runStdio } = await import("../src/stdio.js");
   const port = process.env.OPENSKYDIVE_PORT || 18950;
-  const s = await runStdio({ base: `http://127.0.0.1:${port}`, log: (m) => process.stderr.write(`cielito mcp: ${m}\n`) });
+  const s = await runStdio({ base: `http://127.0.0.1:${port}`, log: (m) => process.stderr.write(`jarvis mcp: ${m}\n`) });
   const stop = async () => { await s.stop(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   process.stdin.on("close", stop);
 } else if (cmd === "restart") {
   const { restart } = await import("../src/restart.js");
   const { enterLiveQueue } = await import("../src/live-queue.js");
-  await enterLiveQueue("cielito restart");
+  await enterLiveQueue("jarvis restart");
   process.exitCode = await restart(Number(flag("port", process.env.OPENSKYDIVE_PORT || 18950)));
 } else if (cmd === "channel") {
   const { runBridge } = await import("../src/channel/bridge.js");
   const port = process.env.OPENSKYDIVE_PORT || 18950;
-  await runBridge({ base: `http://127.0.0.1:${port}`, attach: !rest.includes("--tools-only"), log: (m) => process.stderr.write(`cielito channel: ${m}\n`) });
+  await runBridge({ base: `http://127.0.0.1:${port}`, attach: !rest.includes("--tools-only"), log: (m) => process.stderr.write(`jarvis channel: ${m}\n`) });
 } else if (cmd === "claude") {
   const { launchClaude, printArgs } = await import("../src/channel/launch.js");
   if (rest[0] === "--args") {
@@ -93,5 +93,5 @@ if (cmd === "serve") {
   const { tracesCommand } = await import("../src/telemetry/cli.js");
   process.exitCode = tracesCommand(loadConfig(), rest);
 } else {
-  console.log("usage: cielito serve [--port 18950] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | jianying schedule|plan|rebuild <source> | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
+  console.log("usage: jarvis serve [--port 18950] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | jianying schedule|plan|rebuild <source> | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
 }

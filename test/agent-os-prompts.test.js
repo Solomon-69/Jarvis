@@ -7,12 +7,12 @@ import { systemPromptFor, agentTools, osWords } from "../src/agent/tools.js";
 import { observerPrompt, reflectorPrompt } from "../src/agent/observer.js";
 
 // The app's name is left out, so app/rename.sh changes no hash.
-const sha = (s) => createHash("sha256").update(s.replace(/Cielito/gi, "APP")).digest("hex").slice(0, 16);
+const sha = (s) => createHash("sha256").update(s.replace(/Jarvis/gi, "APP")).digest("hex").slice(0, 16);
 const describe = (os, name) => agentTools(os).find((t) => t.function.name === name).function.description;
 const prompts = (os) => [systemPromptFor(os), observerPrompt(os), reflectorPrompt(os), describe(os, "press_key"), describe(os, "quit_app")];
 
 test("macOS: the prompts and tool descriptions keep their exact text", () => {
-  // Hashes of the text before the prompts became per system (Cielito 5420fb2); the system
+  // Hashes of the text before the prompts became per system (Jarvis 5420fb2); the system
   // prompt since its rule 7 asks for a look at each changed app before "done" (verify.js), and
   // since rule 2 enters a table in one type_text (tabs between values, Return after every row) and
   // rule 3 selects canvas objects instead of inserting new ones; the click tool takes option (a pop-up

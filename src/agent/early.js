@@ -15,6 +15,7 @@
 //   - undo closes only an app this opened whose window the user has not touched since (its accessibility text
 //     is unchanged), the way its close button does; it never kills a process.
 import { openApp } from "./tools.js";
+import { worksInFront } from "./stage.js";
 import { darwinApps } from "./early-apps.js";
 
 const POLITE = String.raw`(?:请你?|帮我|帮忙|麻烦你?|给我|你)*`;
@@ -142,10 +143,10 @@ export class EarlyActions {
     try {
       action.launched = !(await this.running(action.app));
       await this.rt.run(async () => {
-        await this.launch(action.app);
+        await this.launch(action.app, { front: worksInFront(this.rt) });
         // Windows starts a background app on its first read; the text read is what an untouched window shows (undo).
         action.seen = await x?.ax?.(action.app).catch(() => null);
-      }, { reset: false, app: action.app, label: `Cielito early open_app ${action.app}` });
+      }, { reset: false, app: action.app, label: `Jarvis early open_app ${action.app}` });
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);
     } catch (e) {
       action.failed = true;
@@ -171,7 +172,7 @@ export class EarlyActions {
     if (a.failed || !a.launched) { this.rt.log?.(`voice early: kept ${a.app} (${why}; it was already running)`); return; }
     if (await this.touched(a)) { this.rt.log?.(`voice early: kept ${a.app} (${why}; its window changed since it opened)`); return; }
     try {
-      await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `Cielito early undo ${a.app}` });
+      await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `Jarvis early undo ${a.app}` });
       this.rt.log?.(`voice early: quit ${a.app} again (${why})`);
     } catch (e) { this.rt.log?.(`voice early: undo ${a.app} failed: ${e.message}`); }
   }

@@ -70,7 +70,7 @@ extension HUDModel {
     /// Shows a recent reply again when `instruction` asks for one; false lets it run as a task.
     func recallReply(_ instruction: String) -> Bool {
         guard phase != .running, phase != .queued, let ask = ReplyRecall.ask(instruction) else { return false }
-        NSLog("Cielito: reply recall \(ask)")
+        NSLog("Jarvis: reply recall \(ask)")
         guard let reply = recall.pick(ask) else {
             showRecalled(ask == .earlier ? String(ui: "No earlier reply to show.") : String(ui: "No recent reply to show yet."), ok: true)
             return true

@@ -1,7 +1,8 @@
-// The three macOS approvals Cielito needs, their live status and how to ask for each.
+// The three macOS approvals Jarvis needs, their live status and how to ask for each.
 import AppKit
 import AVFoundation
 import ApplicationServices
+import Speech
 
 enum Permission: String, CaseIterable, Identifiable {
     case screen, accessibility, microphone
@@ -17,7 +18,7 @@ enum Permission: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .screen: return String(ui: "Lets Cielito look at the one window it is working in, even behind other windows.")
+        case .screen: return String(ui: "Lets Jarvis look at the one window it is working in, even behind other windows.")
         case .accessibility: return String(ui: "Lets it read buttons and fields and click or type in background apps. Move the mouse and the pointer is yours again.")
         case .microphone: return String(ui: "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it.")
         }
@@ -71,6 +72,8 @@ enum Permission: String, CaseIterable, Identifiable {
 }
 
 enum Permissions {
+    /// Voice input and the wake word may listen, without asking.
+    static var voiceGranted: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized && SFSpeechRecognizer.authorizationStatus() == .authorized }
     static var allGranted: Bool { Permission.allCases.allSatisfy(\.granted) }
     /// Screen Recording and Accessibility are needed for core work; Microphone is optional until voice is used.
     static var requiredGranted: Bool { Permission.screen.granted && Permission.accessibility.granted }

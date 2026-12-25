@@ -1,4 +1,4 @@
-// The voice Cielito speaks in. One catalog serves the agent's tool, GET/POST /agent/voice and the Settings > Voice
+// The voice Jarvis speaks in. One catalog serves the agent's tool, GET/POST /agent/voice and the Settings > Voice
 // picker: every voice has an id, names in English, Simplified and Traditional Chinese, a gender and a style. Each is one
 // of the voices macOS ships (`mac`: one for English and other Latin text, one for Chinese), spoken by mac-voice.js on
 // this computer. config.json `agent.voice` = {name, pace}: `name` is a catalog id, none for the default. A live video

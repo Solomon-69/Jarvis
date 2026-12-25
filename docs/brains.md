@@ -1,6 +1,6 @@
 # Brains on this Mac
 
-Cielito can download a language model and run it by itself (`src/brains/`): no other app is needed. The welcome page "Choose a brain",
+Jarvis can download a language model and run it by itself (`src/brains/`): no other app is needed. The welcome page "Choose a brain",
 Settings > Model and the Agent menu show the same list. Models come straight from Hugging Face, are checked against a pinned
 sha256 (the ones found by search: against the checksum Hugging Face states), and run in llama.cpp's own server on `127.0.0.1`.
 

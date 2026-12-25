@@ -76,7 +76,7 @@ extension SpeechInput {
     static let speaking = "…"
 
     /// Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.
-    static func join(_ parts: [String]) -> String {
+    nonisolated static func join(_ parts: [String]) -> String {
         parts.reduce("") { acc, next in
             guard let a = acc.last, let b = next.first else { return acc + next }
             let latin: (Character) -> Bool = { $0.isASCII && ($0.isLetter || $0.isNumber || ",.?!;:".contains($0)) }

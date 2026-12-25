@@ -71,7 +71,7 @@ export function browserList({ os = platform.name, enabled = enabledBrowsers, ins
   return BROWSERS.filter((b) => (os === "darwin" ? b.mac : b.exe) && installed(b)).map((b) => ({ id: b.id, name: b.name, on: on.has(b.id) }));
 }
 
-// The one-time notice (founder 2026-12-22): the first time Cielito sends input to a browser, the run's answer
+// The one-time notice (founder 2026-12-22): the first time Jarvis sends input to a browser, the run's answer
 // ends with one sentence saying that browser control can be turned off in Settings › Browsers. Browsers already
 // noticed are kept in the state dir, so each browser is mentioned once per machine.
 const NOTICE_FILE = () => join(platform.stateDir(), "browser-notice.json");
@@ -97,7 +97,7 @@ export function withBrowserNotice(text, said = []) {
   const names = [...pending.values()];
   pending.clear();
   const zh = /\p{Script=Han}/u.test(said.join("")) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(said.join(""));
-  const note = zh ? `（Cielito 刚刚在 ${names.join("、")} 里进行了操作。浏览器控制默认开启，可随时在“设置 › 浏览器”中逐个关闭。）`
-    : `(Cielito just worked in ${names.join(", ")}. Browser control is on by default; you can turn it off for each browser in Settings › Browsers.)`;
+  const note = zh ? `（Jarvis 刚刚在 ${names.join("、")} 里进行了操作。浏览器控制默认开启，可随时在“设置 › 浏览器”中逐个关闭。）`
+    : `(Jarvis just worked in ${names.join(", ")}. Browser control is on by default; you can turn it off for each browser in Settings › Browsers.)`;
   return text ? `${text}\n\n${note}` : note;
 }

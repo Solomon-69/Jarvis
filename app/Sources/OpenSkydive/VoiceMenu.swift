@@ -49,7 +49,7 @@ struct VoiceMenu: View {
         if settings.speechEngine == "apple" {
             separator
             header("Language")
-            GlassMenuRow(title: Text("Automatic (follow the input source)"), checked: settings.speechLanguage == SpeechLanguage.automatic) {
+            GlassMenuRow(title: Text("Automatic (finds your language)"), checked: settings.speechLanguage == SpeechLanguage.automatic) {
                 dismiss()
                 settings.speechLanguage = SpeechLanguage.automatic
             }

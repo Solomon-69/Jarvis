@@ -38,7 +38,7 @@ final class HotkeyCenter {
         let id = EventHotKeyID(signature: OSType(0x4F534B44), id: nextID) // 'OSKD'
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, let ref else {
-            NSLog("Cielito: hotkey \(combo.display) unavailable (\(status))")
+            NSLog("Jarvis: hotkey \(combo.display) unavailable (\(status))")
             return false
         }
         refs.append(ref)

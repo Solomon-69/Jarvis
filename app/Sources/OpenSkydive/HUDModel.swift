@@ -21,6 +21,8 @@ final class HUDModel: ObservableObject {
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
     var openPermissions: (() -> Void)?
+    /// The conversation closed (nobody went on, or "thanks"): the app rests again (HUDController).
+    var onConversationEnded: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
@@ -199,7 +201,7 @@ final class HUDModel: ObservableObject {
         transcript = [line]
         streaming = false
         outputOpen = false
-        NSLog("Cielito: \(line.prefix(12)) run")
+        NSLog("Jarvis: \(line.prefix(12)) run")
         followEvents()
         onRunStarted?()
     }
@@ -220,7 +222,7 @@ final class HUDModel: ObservableObject {
             guard phase == .running, runID == nil else { return }
             pending.removeAll()
             offersPermissions = true
-            activity = String(ui: "Allow Screen Recording and Accessibility first: without them Cielito cannot see or click.")
+            activity = String(ui: "Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click.")
             phase = .failed(activity)
             onRunEnded?(activeAgentID)
             activeAgentID = nil
@@ -349,6 +351,7 @@ final class HUDModel: ObservableObject {
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
         case .final(let run, let ok, let text, let code):
             guard mine(run) else { return }
+            if code == "nothing" { rest(run); return } // the words asked for nothing: nothing shows
             offersModel = code == "no_model" // fixed under Settings › Model
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
@@ -368,6 +371,16 @@ final class HUDModel: ObservableObject {
         guard let run else { return true }
         if let runID { return run == runID }
         return !ended.contains(run) && !foreign.contains(run) && run != lastRunID
+    }
+
+    /// Ends the run without a word on the screen.
+    private func rest(_ run: String?) {
+        guard phase == .running else { return }
+        markEnded(runID ?? run)
+        phase = .idle
+        activity = ""
+        onRunEnded?(activeAgentID)
+        activeAgentID = nil
     }
 
     private func finish(_ run: String?, ok: Bool, text: String) {

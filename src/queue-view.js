@@ -1,4 +1,4 @@
-// `cielito queue` (no command) prints, after the live-test queue, the work of real agents: who
+// `jarvis queue` (no command) prints, after the live-test queue, the work of real agents: who
 // holds the host-wide desk for a foreground action (desk.js) and what the service's lanes run and
 // hold back (lanes.js, through /health).
 import { deskStatus } from "./desk.js";

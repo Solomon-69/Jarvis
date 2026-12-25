@@ -1,6 +1,6 @@
-// Windows side of the service (docs/windows-executor.md): config in %APPDATA%\Cielito, state in
-// %LOCALAPPDATA%\Cielito, the helper `cielito-native.exe` on the named pipe
-// \\.\pipe\cielito-native-<user name>. Built on path.win32 with its host calls injectable, so
+// Windows side of the service (docs/windows-executor.md): config in %APPDATA%\Jarvis, state in
+// %LOCALAPPDATA%\Jarvis, the helper `jarvis-native.exe` on the named pipe
+// \\.\pipe\jarvis-native-<user name>. Built on path.win32 with its host calls injectable, so
 // the unit tests on a Mac exercise the same logic as a Windows run.
 import { execFile, execFileSync, spawn as nodeSpawn } from "node:child_process";
 import { homedir, userInfo } from "node:os";
@@ -8,32 +8,32 @@ import { win32 as path } from "node:path";
 import { awaitFile } from "./awaitfile.js";
 import { findStartApp } from "./win32-apps.js";
 
-export const HELPER = "cielito-native.exe";
+export const HELPER = "jarvis-native.exe";
 
 export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), pid = process.pid, spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
   const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
   const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
-  const stateDir = () => path.join(local, "Cielito");
+  const stateDir = () => path.join(local, "Jarvis");
   const starts = new Map(); // pid -> start time; a pid's start never changes while it lives
 
-  // A cielito:// link for the Windows app (app-win, ShellApp.HandleProtocol): its registered
+  // A jarvis:// link for the Windows app (app-win, ShellApp.HandleProtocol): its registered
   // handler is started with the link, so a running app gets it through its single-instance bridge
   // and an app that is not running starts and handles it, as `open -b` does on macOS.
   const openAppLink = (link) => new Promise((ok, fail) => {
     const exe = appHandler(runSync);
-    if (!exe) { fail(new Error("the Cielito app for Windows is not installed (no cielito:// handler): start Cielito.exe once")); return; }
+    if (!exe) { fail(new Error("the Jarvis app for Windows is not installed (no jarvis:// handler): start Jarvis.exe once")); return; }
     let child;
-    try { child = spawn(exe, [link], { detached: true, windowsHide: true, stdio: "ignore" }); } catch (e) { fail(new Error(`could not reach the Cielito app: ${e.message}`)); return; }
-    child.once("error", (e) => fail(new Error(`could not reach the Cielito app: ${e.message}`)));
+    try { child = spawn(exe, [link], { detached: true, windowsHide: true, stdio: "ignore" }); } catch (e) { fail(new Error(`could not reach the Jarvis app: ${e.message}`)); return; }
+    child.once("error", (e) => fail(new Error(`could not reach the Jarvis app: ${e.message}`)));
     child.once("spawn", () => { child.unref(); ok(); });
   });
 
   return {
     name: "win32",
-    configFile: (e = env) => e.OPENSKYDIVE_CONFIG || path.join(roaming, "Cielito", "config.json"),
+    configFile: (e = env) => e.OPENSKYDIVE_CONFIG || path.join(roaming, "Jarvis", "config.json"),
     stateDir,
     tokensPath: () => path.join(stateDir(), "tokens.json"),
-    defaultSocket: () => `\\\\.\\pipe\\cielito-native-${user}`,
+    defaultSocket: () => `\\\\.\\pipe\\jarvis-native-${user}`,
     approvalsPath: () => path.join(stateDir(), "approvals.json"),
     heldSeparator: ";",
     helperName: HELPER,
@@ -42,7 +42,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     // to the service, then the per-user install.
     helperCandidates(explicit, serviceRoot) {
       if (explicit) return [explicit];
-      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "Cielito", HELPER)];
+      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "Jarvis", HELPER)];
     },
 
     // Detached, hidden and unref'd so it never shows a console or blocks the event loop;
@@ -57,7 +57,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
         if (/^[1-9]\d*$/.test(appPid) && !owners.includes(appPid)) owners.push(appPid);
         const extra = {
           ...(owners.length ? { OPENSKYDIVE_OWNER_PID: owners.join(",") } : {}),
-          ...(socket && socket !== `\\\\.\\pipe\\cielito-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {}),
+          ...(socket && socket !== `\\\\.\\pipe\\jarvis-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {}),
         };
         let child;
         try {
@@ -92,7 +92,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
         (e && cmd !== "explorer.exe" ? fail(new Error(`open ${app}: ${e.message}`)) : ok())));
     },
 
-    openSettings: () => openAppLink("cielito://settings").catch((e) => { throw new Error(`could not open Cielito Settings: ${e.message}`); }),
+    openSettings: () => openAppLink("jarvis://settings").catch((e) => { throw new Error(`could not open Jarvis Settings: ${e.message}`); }),
     openAppLink,
 
     // Pid listening on a TCP port, from `netstat -ano -p TCP` (a listening row has a 0 port remote).
@@ -121,13 +121,13 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     axTrusted: async () => null,
     chatgpt: false,
     draw: true, // pen-win.js: SendInput in the foreground, the one place that takes it
-    // Cielito.exe hosts the service (ServiceSupervisor) and starts it again on cielito://restart.
+    // Jarvis.exe hosts the service (ServiceSupervisor) and starts it again on jarvis://restart.
     // A signal here would be a hard kill, with no executor reset and no one to start the service again.
-    restartHost: "Cielito.exe",
-    // cielito queue --app: nothing to do up front; the helper launches the app without
+    restartHost: "Jarvis.exe",
+    // jarvis queue --app: nothing to do up front; the helper launches the app without
     // activating it on the first observe or act that names it. false says so.
     startInBackground: () => false,
-    stopService: (_pid, port) => openAppLink(`cielito://restart?port=${port}`),
+    stopService: (_pid, port) => openAppLink(`jarvis://restart?port=${port}`),
     probeApp: "explorer.exe",
   };
 }
@@ -139,10 +139,10 @@ function expandWinPath(file, home) {
   return f;
 }
 
-// The app's path from its per-user protocol registration (ProtocolRegistrar.cs): `"C:\...\Cielito.exe" "%1"`.
+// The app's path from its per-user protocol registration (ProtocolRegistrar.cs): `"C:\...\Jarvis.exe" "%1"`.
 export function appHandler(runSync = execFileSync) {
   try {
-    const out = runSync("reg", ["query", "HKCU\\Software\\Classes\\cielito\\shell\\open\\command", "/ve"], { windowsHide: true, timeout: 10000 }).toString();
+    const out = runSync("reg", ["query", "HKCU\\Software\\Classes\\jarvis\\shell\\open\\command", "/ve"], { windowsHide: true, timeout: 10000 }).toString();
     return /REG_SZ\s+"([^"]+\.exe)"/i.exec(out)?.[1] ?? null;
   } catch { return null; }
 }

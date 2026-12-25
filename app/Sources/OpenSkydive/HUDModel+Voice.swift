@@ -18,6 +18,13 @@ final class VoiceSession {
     /// Takes are checked with the service before they are sent (voice mode, not push-to-talk).
     var checksIntent = false
     var takeStarted = Date()
+    /// The moment "Hey Jarvis" was said: the first take starts there.
+    var calledAt: Date?
+    /// Takes sent since the conversation opened: the first is always for the app, later ones must sound like it.
+    var turns = 0
+    /// The last word heard, step taken or answer given: a conversation left alone closes by itself.
+    var lastActive = Date()
+    var watch: Timer?
     /// Takes in a row that ended empty within a moment of starting: a recognizer that cannot run.
     var quickEmptyTakes = 0
     /// The last take being checked; the next one waits for it, so takes are sent in the order spoken.
@@ -44,15 +51,37 @@ extension HUDModel {
     }
 
     /// `continuous` false is push-to-talk (a voice-key hold): one take, sent without the intent check.
-    func startVoice(continuous: Bool) {
+    /// `calledAt`: "Hey Jarvis" was heard then, and the words after it are the first take.
+    func startVoice(continuous: Bool, calledAt: Date? = nil) {
         guard !isListening else { return }
+        voice.calledAt = calledAt
+        voice.turns = 0
         SpeechOutput.shared.stop()
         voice.continuous = continuous
         voice.checksIntent = continuous
         voice.quickEmptyTakes = 0
         isListening = true
         listeningLanguage = languageLine
+        if continuous { watchConversation() }
         listen()
+    }
+
+    /// Seconds a conversation stays open after the last word, step or answer.
+    static let patience: TimeInterval = 8
+
+    /// Closes a conversation nobody goes on with; the wake word opens the next one.
+    private func watchConversation() {
+        voice.lastActive = Date()
+        voice.watch?.invalidate()
+        voice.watch = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, self.isListening, self.voice.continuous else { t.invalidate(); return }
+                if self.phase == .running || SpeechOutput.shared.isSpeaking || !WakePhrase.strip(self.text).isEmpty { self.voice.lastActive = Date(); return }
+                guard Date().timeIntervalSince(self.voice.lastActive) > Self.patience else { return }
+                self.endVoice(send: false)
+                self.onConversationEnded?()
+            }
+        }
     }
 
     /// Ends voice mode. `send` delivers the take in progress (stop button, voice key); Esc discards it.
@@ -71,8 +100,8 @@ extension HUDModel {
         if case .local(let id, _) = engine {
             return String(ui: "Listening · \(LocalVoiceModels.shared.model(id)?.displayName ?? id) · on this computer")
         }
-        let locale = SpeechLanguage.locale(for: settings.speechLanguage)
-        return locale.map { String(ui: "Listening in \(SpeechLanguage.displayName($0)) · on this Mac") } ?? ""
+        let locales = SpeechLanguage.locales(for: settings.speechLanguage)
+        return locales.count == 1 ? String(ui: "Listening in \(SpeechLanguage.displayName(locales[0])) · on this Mac") : ""
     }
 
     private var engine: SpeechEngine { .preferred(settings) }
@@ -87,7 +116,7 @@ extension SpeechEngine {
            LocalVoiceModels.shared.list == nil || LocalVoiceModels.shared.model(id)?.installed == true {
             return .local(model: id, port: settings.servicePort)
         }
-        return .apple(SpeechLanguage.locale(for: settings.speechLanguage) ?? Locale(identifier: "en-US"))
+        return .apple(SpeechLanguage.locales(for: settings.speechLanguage))
     }
 }
 
@@ -99,17 +128,19 @@ extension HUDModel {
         voice.takeStarted = Date()
         voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary)
         voice.early.newTake()
-        let fixes = settings.vocabulary, early = true
+        let fixes = settings.vocabulary, since = voice.calledAt
+        voice.calledAt = nil
         voice.speech.start(
             engine: engine,
             vocabulary: voice.vocabulary,
             continuous: voice.continuous,
             pause: settings.voicePause,
+            since: since,
             onPartial: { [weak self] in
                 guard let self else { return }
-                text = Vocabulary.correct($0, extra: fixes)
+                text = WakePhrase.strip(Vocabulary.correct($0, extra: fixes))
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
-                if early { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
+                if voice.turns == 0 || !elsewhere { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
@@ -120,12 +151,31 @@ extension HUDModel {
     /// A finished utterance in continuous mode (the recognizer's segments joined until the speaker pauses,
     /// SpeechInput+Pause.swift): deliver while the mic stays live.
     private func utteranceHeard(_ raw: String) {
-        let heard = Vocabulary.correct(raw, extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = Vocabulary.correct(raw, extra: settings.vocabulary)
+        let heard = WakePhrase.strip(line).trimmingCharacters(in: .whitespacesAndNewlines), called = WakePhrase.calls(in: line)
+        if called { voice.turns = 0 }
+        voice.lastActive = Date()
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
+        if voice.checksIntent, saidStop(heard) { return }
         let (send, point) = pointMarks.finish(heard)
         if send { deliver(heard, point: point) } else { keepMarkCommand() }
+    }
+
+    /// Another app is taking the user's words down (dictation, a call): only "Hey Jarvis" is for this one.
+    private var elsewhere: Bool { !MicUsers.others().isEmpty }
+
+    /// "Stop" and "thanks, that's all" are for the app itself, at once and without a model.
+    private func saidStop(_ heard: String) -> Bool {
+        let stops = WakePhrase.stops(heard)
+        guard stops || WakePhrase.endsConversation(heard) else { return false }
+        voice.early.drop(client: client)
+        if stops, phase == .running { stopRun(); return true }
+        SpeechOutput.shared.stop()
+        endVoice(send: false)
+        onConversationEnded?()
+        return true
     }
 
     /// A bare "标注一下" or "关闭标注" is the bar's own (PointMarks): it is not sent, and its early action is dropped.
@@ -135,7 +185,7 @@ extension HUDModel {
     }
 
     private func takeEnded(_ final: String?, error: String?) {
-        let heard = Vocabulary.correct(final ?? "", extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
+        let heard = WakePhrase.strip(Vocabulary.correct(final ?? "", extra: settings.vocabulary)).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
         let (send, point) = pointMarks.finish(heard)
@@ -156,7 +206,7 @@ extension HUDModel {
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
     private func deliver(_ heard: String, point: [String: Any]? = nil) {
-        NSLog("Cielito: voice take heard: \(heard)")
+        NSLog("Jarvis: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
         // Engines without partial results (some local models) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
@@ -176,29 +226,31 @@ extension HUDModel {
             }
             return
         }
-        listeningLanguage = String(ui: "Checking: \(heard)")
+        // The words right after "Hey Jarvis" or the Talk button are for the app; what follows has to sound like it.
+        let first = voice.turns == 0
+        if !first, elsewhere { voice.early.drop(client: client); NSLog("Jarvis: voice take left to the app that records"); return }
+        voice.turns += 1
         let previous = voice.delivery
         voice.delivery = Task {
             await previous?.value
             await settled()
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first)
             }
             if let on = verdict?.feedback { setVoiceFeedback(on); return }
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")
             if verdict?.instruction == false {
-                listeningLanguage = String(ui: "Not for me: \(heard)")
-                NSLog("Cielito: voice take left out (\(verdict?.reason ?? ""))")
+                                NSLog("Jarvis: voice take left out (\(verdict?.reason ?? ""))")
                 return
             }
             let sent = verdict?.text ?? heard
-            listeningLanguage = String(ui: "Sent: \(sent)")
-            if sent != heard { NSLog("Cielito: voice take rewritten: \(heard) -> \(sent)") }
+            voice.lastActive = Date()
+            if sent != heard { NSLog("Jarvis: voice take rewritten: \(heard) -> \(sent)") }
             submit(sent, point: point)
         }
     }

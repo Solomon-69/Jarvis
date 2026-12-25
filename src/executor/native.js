@@ -1,4 +1,4 @@
-// Cielito's native executor: talks to the macOS (native/) or Windows (native-win/) helper over
+// Jarvis's native executor: talks to the macOS (native/) or Windows (native-win/) helper over
 // JSON lines (docs/native-executor.md, docs/windows-executor.md). Same methods as OpenSkydiveExecutor.
 // Both helpers serve overlapping requests per app (`concurrent`), keyed by process (`laneKey`).
 import { NativeClient, ConnectionLost } from "./native/client.js";

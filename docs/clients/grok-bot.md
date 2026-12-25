@@ -7,13 +7,13 @@ for the person setting it up, and one for Grok Bot to read and act on.
 ## For the person
 
 1. In Grok Bot: Settings → Computer → Execution on this computer stays at "Ask every time".
-2. Start a chat with: `Read /Volumes/MarsWork/Workspaces/Cielito/docs/clients/grok-bot.md on my local
+2. Start a chat with: `Read /Volumes/MarsWork/Workspaces/Jarvis/docs/clients/grok-bot.md on my local
    computer and follow its "For Grok Bot" part. Then: <task>`.
 3. Approve each command card ("Allow once") after reading the command.
 
 ## For Grok Bot
 
-Cielito is a computer-use service on the user's Mac. It drives native Mac apps in the background (the user's
+Jarvis is a computer-use service on the user's Mac. It drives native Mac apps in the background (the user's
 focus and pointer never move) through two MCP tools:
 
 - `observe {app, screenshot?}` returns the app's accessibility tree, with element indices, and optionally a
@@ -35,7 +35,7 @@ computer. Choose like this:
 |---|---|
 | A one-off or short task | **A. Direct call**: one `curl` per JSON-RPC call through execution on the local computer |
 | Many calls, or the same task again | **B. Build a helper**: write a small shell helper on the Mac once (below), then call it |
-| You need Cielito as a real connector (for example for every Bot, or without local execution) | **C. Connector**: stop and ask the user. It needs a public HTTPS URL with a bearer token, which exposes control of their computer. Never open a tunnel yourself. |
+| You need Jarvis as a real connector (for example for every Bot, or without local execution) | **C. Connector**: stop and ask the user. It needs a public HTTPS URL with a bearer token, which exposes control of their computer. Never open a tunnel yourself. |
 
 ### A. Direct call
 
@@ -53,7 +53,7 @@ Ask the user before writing a file. Then create `~/.local/bin/osd` with this con
 
 ```sh
 #!/bin/sh
-# osd <tool> '<json arguments>': call one Cielito tool on this Mac.
+# osd <tool> '<json arguments>': call one Jarvis tool on this Mac.
 exec curl -s -X POST http://127.0.0.1:18950/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' --max-time "${OSD_TIMEOUT:-120}" \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
@@ -73,7 +73,7 @@ Then each step is a short command, for example `osd observe '{"app":"com.apple.c
   result.
 - Report what the app shows, quoted from `observe`.
 - An error saying Computer Use needs approval for an app means the app is not trusted yet. Do not run the
-  approval command it names; ask the user to run `cielito trust allow <bundle id>`, then retry.
+  approval command it names; ask the user to run `jarvis trust allow <bundle id>`, then retry.
 
 ## Verified
 
@@ -85,7 +85,7 @@ the approval command.
 
 First run, 2026-12-15, task "in Calculator compute 7 × 8 and report the display". Route A: the bot called `tools/list`,
 `act` and `observe` and answered "The display shows 56, with 7 × 8 on the line above it". The service log
-(`~/.local/state/cielito/cielito.log`) records each request with its peer and user agent:
+(`~/.local/state/jarvis/jarvis.log`) records each request with its peer and user agent:
 
 ```text
 2026-12-15T13:10:01.905Z 91463 mcp tools/list from 127.0.0.1 ua=curl/8.7.1

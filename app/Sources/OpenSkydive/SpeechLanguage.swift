@@ -1,8 +1,6 @@
-// Which language the voice input listens in. The Speech framework recognises one locale per take,
-// so a recognizer built from the system region (for example en_SG) turns Chinese speech into English
-// words. "Automatic" follows the keyboard input source that is active when listening starts (Pinyin
-// means Chinese, ABC means English), then the system locale; a fixed language can be picked in Settings.
-import Carbon.HIToolbox
+// Which languages voice input listens in. "Automatic" listens in every language this Mac is set up in at once and keeps the
+// one that was spoken (MultiASR.swift); a fixed language can be picked in Settings. It once followed the keyboard layout,
+// so a French keyboard turned English speech into French words (Solomon 2026-12-25).
 import Foundation
 import Speech
 
@@ -10,11 +8,24 @@ enum SpeechLanguage {
     /// Stored value of the automatic choice.
     static let automatic = ""
 
-    /// Recognizer locale for a stored choice; nil only if the Speech framework supports no locale at all.
-    static func locale(for choice: String) -> Locale? {
-        if choice != automatic, let fixed = match(choice) { return fixed }
-        if let source = inputSourceLanguage(), let byInput = match(source) { return byInput }
-        return match(Locale.current.identifier) ?? match("en-US")
+    /// The most languages listened in at once when none is chosen.
+    static let most = 3
+
+    /// The languages voice input listens in: the chosen one, or every language this Mac is set up in, the one of its own
+    /// menus first; which of them was spoken is found from the speech (MultiASR). The keyboard layout says nothing about it.
+    static func locales(for choice: String) -> [Locale] {
+        if choice != automatic, let fixed = match(choice) { return [fixed] }
+        var out: [Locale] = []
+        for id in system() {
+            guard let l = match(id), !out.contains(where: { $0.language.languageCode == l.language.languageCode }) else { continue }
+            out.append(l)
+        }
+        return out.isEmpty ? [match("en-US")].compactMap { $0 } : Array(out.prefix(most))
+    }
+
+    /// The Mac's preferred languages (the app's own language setting does not change them).
+    private static func system() -> [String] {
+        (UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String]) ?? Locale.preferredLanguages
     }
 
     /// Supported recognizer locales, sorted by their display name in the app's language.
@@ -42,14 +53,6 @@ enum SpeechLanguage {
                                       "en": "en-US", "es": "es-ES", "fr": "fr-FR", "de": "de-DE", "pt": "pt-BR"]
         if let preferred = main[lang], let hit = same.first(where: { normalized($0.identifier) == preferred }) { return hit }
         return same.first
-    }
-
-    /// First language of the active keyboard input source, for example "zh-Hans" for Pinyin.
-    static func inputSourceLanguage() -> String? {
-        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
-              let raw = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages) else { return nil }
-        let langs = Unmanaged<CFArray>.fromOpaque(raw).takeUnretainedValue() as? [String]
-        return langs?.first
     }
 
     private static func normalized(_ id: String) -> String { id.replacingOccurrences(of: "_", with: "-") }

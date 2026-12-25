@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Five MCP clients, one named cursor each, build one Excel sheet at the same time: the recipe behind
 // the README's Excel five-cursor demo (docs/reproduce-demos.md). macOS with Microsoft Excel only.
-//   cielito queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs
+//   jarvis queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs
 // Every client calls `act` at once; the service runs plans of only write/chart/note/icon steps on
 // one Excel side by side, and each client's name labels its cursor on screen.
 import { execFileSync } from "node:child_process";
@@ -41,7 +41,7 @@ execFileSync("osascript", ["-e", `tell application "${APP}" to make new workbook
 
 const clients = await Promise.all(plans.map(async (p) => {
   const c = new Client({ name: p.cursor, version: "1" }, { capabilities: {} });
-  await c.connect(new StreamableHTTPClientTransport(new URL(URL_), { requestInit: { headers: { "X-Cielito-Client": p.cursor } } }));
+  await c.connect(new StreamableHTTPClientTransport(new URL(URL_), { requestInit: { headers: { "X-Jarvis-Client": p.cursor } } }));
   return c;
 }));
 const t0 = Date.now();

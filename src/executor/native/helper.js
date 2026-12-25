@@ -1,6 +1,6 @@
 // Where the native helper lives and how it starts, per platform (src/platform/): on macOS the
-// OSDNative executable inside CielitoHelper.app, spawned directly so it inherits Cielito.app
-// as its TCC responsible process; on Windows cielito-native.exe, spawned detached and hidden
+// OSDNative executable inside JarvisHelper.app, spawned directly so it inherits Jarvis.app
+// as its TCC responsible process; on Windows jarvis-native.exe, spawned detached and hidden
 // (docs/windows-executor.md). Discovery order is in the platform module.
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";

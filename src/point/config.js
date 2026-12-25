@@ -3,8 +3,8 @@
 //                "bot": "...", "chat": "home", "terminal": "...", "prefix": "...", "apps": {"Antigravity": {"keys": ["cmd+l"]}}}}
 //   env          OPENSKYDIVE_POINT_DIR overrides dir.
 // The default folder is the user's own, outside Desktop, Documents and Downloads, so writing there
-// raises no macOS privacy prompt: ~/Library/Application Support/Cielito/Points on macOS,
-// %LOCALAPPDATA%\Cielito\Points on Windows.
+// raises no macOS privacy prompt: ~/Library/Application Support/Jarvis/Points on macOS,
+// %LOCALAPPDATA%\Jarvis\Points on Windows.
 //
 // Forward targets: orca (an Orca bot's chat), terminal (an Orca terminal), model (the planner reads the
 // shots and answers), app (the visible way: the app comes to the front, its input box gets the marked
@@ -18,8 +18,8 @@ export const TARGETS = ["orca", "terminal", "model", "app"];
 export const MODES = ["background", "paste"];
 
 export function defaultPointDir(os = process.platform, env = process.env, home = homedir()) {
-  if (os === "win32") return join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "Cielito", "Points");
-  return join(home, "Library", "Application Support", "Cielito", "Points");
+  if (os === "win32") return join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "Jarvis", "Points");
+  return join(home, "Library", "Application Support", "Jarvis", "Points");
 }
 
 const text = (v, n = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);

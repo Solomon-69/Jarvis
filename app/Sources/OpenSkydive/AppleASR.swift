@@ -1,7 +1,7 @@
 // On-device streaming speech recognition with Apple's SpeechAnalyzer (macOS 26 and later); no audio
 // leaves the Mac. It runs DictationTranscriber, not SpeechTranscriber: measured on 2026-12-16 (zh-CN),
 // only the dictation model honours the vocabulary given as AnalysisContext contextual strings
-// ("Cielito", "Claude Code", "Antigravity" came out right with it and garbled without it), while
+// ("Jarvis", "Claude Code", "Antigravity" came out right with it and garbled without it), while
 // SpeechTranscriber returned the same text with or without. Volatile results stream as partials; each
 // finalized result is an utterance, the same contract as LocalASR. `cut()` finalizes at once at a pause,
 // so an utterance is delivered without waiting for the model's own ~2 s end of speech.
@@ -16,7 +16,11 @@ protocol StreamingRecognizer: AnyObject {
     /// Ends the audio; the last utterance and then onFinished follow.
     func finish()
     func cancel()
+    /// The words so far were taken: results still to come for them are too late.
+    func flushed()
 }
+
+extension StreamingRecognizer { func flushed() {} }
 
 @available(macOS 26, *)
 final class AppleASR: StreamingRecognizer, @unchecked Sendable {
@@ -27,6 +31,8 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
     private let onUtterance: (String) -> Void
     private let onFinished: () -> Void
     private let onError: (String) -> Void
+    /// Each result: how sure the recognizer is of a finalized one (0 to 1), where in the audio it ends, in seconds, and whether it is final (MultiASR).
+    private let onScored: ((String, Double, Double, Bool) -> Void)?
     private let lock = NSLock()
     /// The analyzer's input format; 16 kHz mono Int16 on the Macs measured, checked in run().
     private let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
@@ -36,13 +42,15 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
 
     /// Callbacks arrive on a background task. `locale` should come from `supportedLocale(for:)`.
     init(locale: Locale, vocabulary: [String], onPartial: @escaping (String) -> Void,
-         onUtterance: @escaping (String) -> Void, onFinished: @escaping () -> Void, onError: @escaping (String) -> Void) {
+         onUtterance: @escaping (String) -> Void, onFinished: @escaping () -> Void, onError: @escaping (String) -> Void,
+         onScored: ((String, Double, Double, Bool) -> Void)? = nil) {
+        self.onScored = onScored
         self.onPartial = onPartial
         self.onUtterance = onUtterance
         self.onFinished = onFinished
         self.onError = onError
         transcriber = DictationTranscriber(locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
-                                           reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
+                                           reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: onScored == nil ? [] : [.transcriptionConfidence])
         // lingering: the model stays loaded for a while after a take, so the next take starts at once.
         analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .lingering))
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
@@ -60,7 +68,7 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
         do {
             if await AssetInventory.status(forModules: [transcriber]) != .installed,
                let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                NSLog("Cielito: downloading the on-device speech model for \(transcriber.selectedLocales)")
+                NSLog("Jarvis: downloading the on-device speech model for \(transcriber.selectedLocales)")
                 try await request.downloadAndInstall()
             }
             let best = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: target)
@@ -85,10 +93,11 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
                 let text = Self.clean(String(result.text.characters))
                 if result.isFinal {
                     shown = ""
-                    if !text.isEmpty { onUtterance(text) }
+                    if !text.isEmpty { onUtterance(text); onScored?(text, Self.sureness(result.text), result.range.end.seconds, true) }
                 } else if text != shown {
                     shown = text
                     onPartial(text)
+                    onScored?(text, 0, result.range.end.seconds, false)
                 }
             }
             onFinished()
@@ -117,7 +126,22 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
     }
 
     func cut() {
-        Task { try? await analyzer.finalize(through: nil) }
+        Task { await settle() }
+    }
+
+    /// Finalizes what was heard so far and returns once that is done.
+    func settle() async { try? await analyzer.finalize(through: nil) }
+
+    /// The mean confidence of a result, longer runs counting more.
+    private static func sureness(_ text: AttributedString) -> Double {
+        var sum = 0.0, count = 0
+        for run in text.runs {
+            guard let sure = run.transcriptionConfidence else { continue }
+            let n = text[run.range].characters.count
+            sum += sure * Double(n)
+            count += n
+        }
+        return count > 0 ? sum / Double(count) : 0.5
     }
 
     func finish() {

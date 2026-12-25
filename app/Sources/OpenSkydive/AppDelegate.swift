@@ -1,5 +1,6 @@
 // Menu bar item and the wiring between the service supervisor, the HUD, onboarding and settings.
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -13,8 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var whatsNewWindow: NSWindow?
     private let hotkeys = HotkeyCenter()
     private let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-    /// cielito:// links received before launch finished (AppDelegate+Links).
+    /// jarvis:// links received before launch finished (AppDelegate+Links).
     var links = LinkInbox()
+
+    private var subs = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ note: Notification) {
         hud = HUDController(settings: settings, supervisor: supervisor)
@@ -30,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         supervisor.start()
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.
         if !scripted { LoginItem.apply() }
+        // Every question macOS has about other apps, in a row, instead of one in the middle of each task.
+        settings.$onboardingDone.filter { $0 }.first().sink { _ in Task { @MainActor in AppAccess.shared.askAll() } }.store(in: &subs)
         registerHotkeys()
         NotificationCenter.default.addObserver(forName: AppSettings.hotkeysChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.registerHotkeys() }
@@ -123,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
             DragHelper.shared.present(for: .accessibility)
-        default: NSLog("Cielito: unknown surface \(surface)")
+        default: NSLog("Jarvis: unknown surface \(surface)")
         }
         writeWindowList(surface: surface)
     }
@@ -145,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let w = onboarding {
                 w.contentView = NSHostingView(rootView: LocalizedRoot { view })
             } else {
-                let w = makeWindow(title: String(ui: "Welcome to Cielito"), view: view, size: Onb.size)
+                let w = makeWindow(title: String(ui: "Welcome to Jarvis"), view: view, size: Onb.size)
                 w.titleVisibility = .hidden
                 w.isMovableByWindowBackground = true
                 w.backgroundColor = NSColor(white: 0.04, alpha: 1)
@@ -169,15 +174,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The SwiftUI windows rebuild themselves (LocalizedRoot); AppKit titles and the main menu are set again here.
     private func languageChanged() {
         MainMenu.install(target: self)
-        onboarding?.title = String(ui: "Welcome to Cielito")
-        settingsWindow?.title = String(ui: "Cielito Settings")
+        onboarding?.title = String(ui: "Welcome to Jarvis")
+        settingsWindow?.title = String(ui: "Jarvis Settings")
         whatsNewWindow?.title = String(ui: "What's New")
     }
 
     @objc func showSettings(activate: Bool = true) {
         if settingsWindow == nil {
             let view = SettingsView(supervisor: supervisor, onboarding: { [weak self] in self?.showOnboarding(page: OnboardingView.Page.permissions) })
-            settingsWindow = makeWindow(title: String(ui: "Cielito Settings"), view: view, size: NSSize(width: 640, height: 600))
+            settingsWindow = makeWindow(title: String(ui: "Jarvis Settings"), view: view, size: NSSize(width: 640, height: 600))
         }
         present(settingsWindow!, activate: activate)
     }
@@ -258,9 +263,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item(String(ui: "Permissions…"), #selector(openOnboarding)))
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
-        menu.addItem(item(String(ui: "About Cielito"), #selector(showAbout)))
+        menu.addItem(item(String(ui: "About Jarvis"), #selector(showAbout)))
         menu.addItem(.separator())
-        menu.addItem(item(String(ui: "Quit Cielito"), #selector(quit), key: "q"))
+        menu.addItem(item(String(ui: "Quit Jarvis"), #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {

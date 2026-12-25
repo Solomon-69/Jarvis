@@ -159,7 +159,7 @@ const SPECS = [
     render(baseUrl) {
       return [
         `# draw — ${this.title}`,
-        "Cielito provides two polyline steps inside `act`: `{strokes: [[[x, y], ...], ...]}` and `{draw: [[[x, y], ...], ...]}`.",
+        "Jarvis provides two polyline steps inside `act`: `{strokes: [[[x, y], ...], ...]}` and `{draw: [[[x, y], ...], ...]}`.",
         "## Choosing between strokes and draw\n" +
           "- `strokes`: background pointer drags. Works on standard canvases without stealing focus, but does **not** ink PencilKit canvases (e.g. Apple Notes Markup).\n" +
           "- `draw`: real mouse polylines. Temporarily brings the target app to the front, draws, then restores the pointer and previous front app. Use only when the user explicitly asked to draw.",
@@ -210,7 +210,7 @@ export function getGuide(id, { baseUrl = "" } = {}) {
 
 export function renderGuidesIndex({ baseUrl = "" } = {}) {
   const rows = SPECS.map((s) => `- [\`${s.id}\`](${urlFor(guidePath(s.id), baseUrl)}) — ${s.summary}`);
-  return `# Cielito capability guides (v${VERSION})\n\nFetch any guide as markdown via \`GET /guides/<id>/agent.md\` (or \`GET /guides\` with \`Accept: application/json\` for structured metadata).\n\n${rows.join("\n")}\n`;
+  return `# Jarvis capability guides (v${VERSION})\n\nFetch any guide as markdown via \`GET /guides/<id>/agent.md\` (or \`GET /guides\` with \`Accept: application/json\` for structured metadata).\n\n${rows.join("\n")}\n`;
 }
 
 function send(req, res, status, contentType, body, extraHeaders = {}) {

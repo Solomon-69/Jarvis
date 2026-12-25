@@ -13,6 +13,9 @@ struct VoiceSettingsSection: View {
         // picks among the same ones). Each card holds its own settings (Apple's language).
         VoiceLocalSection(settings: settings, local: local)
         Section("Voice") {
+            Toggle("Listen for “Hey Jarvis”", isOn: $settings.wakeWord)
+            Text("Say it any time, then what you want. Only this Mac listens, for those two words, and nothing is kept or sent.")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
             Toggle("Voice feedback", isOn: $settings.speakReplies)
             Text("It says what it starts, how it goes and the result, in one of this Mac's own voices. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")

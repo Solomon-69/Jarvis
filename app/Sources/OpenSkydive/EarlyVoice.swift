@@ -9,7 +9,7 @@ extension AgentClient {
     /// The take's text so far, or `drop`. Returns the app the service opened for it, if any.
     @discardableResult
     func early(_ take: String, _ text: String?, drop: Bool = false, timeout: TimeInterval = 3) async -> String? {
-        var body: [String: Any] = ["take": take, "drop": drop]
+        var body: [String: Any] = ["take": take, "drop": drop, "speak": await MainActor.run { AppSettings.shared.speakReplies }]
         if let text { body["text"] = text }
         guard let (status, json) = try? await post("agent/early", body, timeout: timeout), (200..<300).contains(status) else { return nil }
         return json["app"] as? String

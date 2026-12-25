@@ -1,6 +1,6 @@
-// The blob: Cielito at rest, one small glass dot in the top-right corner of the Mac (Solomon 2026-12-25). Under the
-// pointer it opens to the left and shows the model in use; a click opens the whole command bar out of it; while a task
-// runs or voice mode listens it shows what is happening, with Stop. AppSettings.blob off brings back the original
+// The blob: Jarvis is one glass dot in the top-right corner of the Mac (Solomon 2026-12-25), there as long as the app is
+// open. At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
+// left, to the model in use and a few buttons; a click opens the bar in the middle of the screen. AppSettings.blob off brings back the original
 // layout: a bar at the top centre, RunBadge, and agent cursors.
 import AppKit
 import Combine
@@ -41,23 +41,21 @@ final class Blob {
     private let settings: AppSettings
     private let contentScale: PanelScale
     private let panel: BlobPanel
-    private let barVisible: () -> Bool
     private var subs = Set<AnyCancellable>()
     private var leave: DispatchWorkItem?
 
     /// The dot, and the panel it opens inside.
-    static let dot: CGFloat = 44
-    static let size = NSSize(width: 420, height: 72)
+    static let dot: CGFloat = 60
+    static let size = NSSize(width: 460, height: 96)
     /// Gap to the screen's right edge and to the menu bar: the command bar's own margin, so the bar opens in place.
     static let inset: CGFloat = 14
     /// How far down the blob reaches: a result card shows under it (OutputFloat).
     static let reach: CGFloat = inset + dot
 
-    init(model: HUDModel, settings: AppSettings, supervisor: ServiceSupervisor, openBar: @escaping () -> Void,
-         openSettings: @escaping () -> Void, barVisible: @escaping () -> Bool) {
+    init(model: HUDModel, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void, openBar: @escaping () -> Void,
+         openSettings: @escaping () -> Void) {
         self.model = model
         self.settings = settings
-        self.barVisible = barVisible
         contentScale = PanelScale(settings.hudScale)
         panel = BlobPanel(contentRect: NSRect(origin: .zero, size: Self.size),
                           styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
@@ -69,7 +67,7 @@ final class Blob {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let view = ScaledContent(scale: contentScale) {
-            BlobView(model: model, supervisor: supervisor, state: state, openBar: openBar, openSettings: openSettings)
+            BlobView(model: model, supervisor: supervisor, state: state, settings: settings, talk: talk, type: type, openBar: openBar, openSettings: openSettings)
         }
         let host = BlobHost(rootView: LocalizedRoot { view })
         host.onHover = { [weak self] in self?.hover($0) }
@@ -89,9 +87,9 @@ final class Blob {
         }
     }
 
-    /// The blob shows whenever the command bar is away; call it after either changes.
+    /// The blob shows as long as the app is open.
     func sync() {
-        guard settings.blob, settings.onboardingDone || model.isBusy, !barVisible() else {
+        guard settings.blob, settings.onboardingDone || model.isBusy else {
             hover(false, now: true)
             panel.orderOut(nil)
             return

@@ -134,7 +134,7 @@ final class Brains: ObservableObject {
                 if (response as? HTTPURLResponse)?.statusCode != 200 {
                     problem = (try? JSONDecoder().decode([String: String].self, from: data))?["error"].map(localizedLookup) ?? String(ui: "The service refused the request")
                 }
-            } catch { problem = String(ui: "The Cielito service is not reachable") }
+            } catch { problem = String(ui: "The Jarvis service is not reachable") }
             await load()
         }
     }

@@ -1,4 +1,4 @@
-// Cielito's macOS executor. It drives the computer-use runtime shipped inside the installed
+// Jarvis's macOS executor. It drives the computer-use runtime shipped inside the installed
 // ChatGPT desktop app, started directly over stdio MCP (connection.js, runtime.js). It captures
 // one app window and clicks or types in the background: the pointer and front app never move.
 // Every operation runs as a small script in the runtime's `js` kernel. Each request is one turn:

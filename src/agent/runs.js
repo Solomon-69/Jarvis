@@ -22,7 +22,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
-import { pointed, readsAsRequest, startInstant } from "./instant.js";
+import { besideRun, pointed, readsAsRequest, startInstant } from "./instant.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
@@ -295,6 +295,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
+    if (!run.instant && besideRun(this, text, context)) return run;
     run.steer(text, this.early.into(text, context));
     return run;
   }

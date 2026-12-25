@@ -1,4 +1,4 @@
-// Apps Cielito never sends background input to. On 2026-12-16 Mac WeChat 4.2 forced a
+// Apps Jarvis never sends background input to. On 2026-12-16 Mac WeChat 4.2 forced a
 // "For account security, log in again." logout 0.65 s after the native helper posted "你好" and a
 // background Return (CGEventPostToPid) into the File Transfer chat; getting back in needs a
 // confirmation on the phone. On 2026-12-17 the same kind of input posted at the HID event tap with
@@ -68,7 +68,7 @@ export function keyboardRefusal(app, steps = [], { front = false, window } = {})
   if (i < 0) return null;
   return {
     i,
-    error: `Cielito only reads ${label} here: it sends no clicks, scrolls or keys there, because ${label} has logged the ` +
+    error: `Jarvis only reads ${label} here: it sends no clicks, scrolls or keys there, because ${label} has logged the ` +
       `account out after background input and this service has no foreground route on this platform (nothing in this plan ran). ` +
       `Use observe to read it, and ask the user to click, scroll or type in ${label} themselves.`,
   };

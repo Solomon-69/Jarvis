@@ -35,6 +35,8 @@ final class SpeechOutput {
     init() {
         engine.attach(player)
         volume = Float(AppSettings.shared.voiceVolume)
+        player.volume = volume // observers do not run inside init
+        if QuietHarness.on { engine.mainMixerNode.outputVolume = 0 } // a scripted check makes no sound
     }
 
     var isSpeaking: Bool { pending > 0 }
@@ -154,7 +156,7 @@ final class SpeechOutput {
     func note(_ line: String) { log(line) }
 
     private func log(_ line: String) {
-        NSLog("Cielito: speech \(line)")
+        NSLog("Jarvis: speech \(line)")
         guard let logURL else { return }
         let entry = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
         if let h = try? FileHandle(forWritingTo: logURL) { h.seekToEndOfFile(); h.write(Data(entry.utf8)); try? h.close() }

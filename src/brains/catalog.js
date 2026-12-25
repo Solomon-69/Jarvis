@@ -1,4 +1,4 @@
-// The models Cielito suggests, each a file its maker or a known packer publishes on Hugging Face, with the size and sha256 published
+// The models Jarvis suggests, each a file its maker or a known packer publishes on Hugging Face, with the size and sha256 published
 // there. Any other GGUF model can be found by searching (hub.js). `needs` is the memory in GB the model wants beside macOS and the
 // user's apps; `smart` and `fast` (1 to 5) are what Settings shows, from bench/brains on an M3 (docs/brains.md).
 export const RUNTIME = {

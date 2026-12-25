@@ -89,13 +89,13 @@ the built-in planner's provider. The run's `final` text says what changed, in th
 - Credit cap (hosted models, signed in): one task spends at most 100 credits (`agent.taskCredits`; 0 turns
   it off). Between turns the run sums the server's receipts of its answered hosted calls and pauses before
   the next call once the sum reaches the cap, or when one more call like the last would pass it. A call that
-  still passed it is refunded by name (`POST /api/cielito/refund`), so the task never costs more than the
+  still passed it is refunded by name (`POST /api/jarvis/refund`), so the task never costs more than the
   cap. The pause makes no further model call: it ends with code `credit_cap`, state `error` and message
   `paused: credit cap …`, says in the user's language what was used and that "continue" goes on with a fresh
   cap, and is not refunded as an unfinished task. Source and the data behind 100: `src/agent/credit-cap.js`.
 - `instructions`: appended to the planner's system prompt.
 - Memory: the last 8 runs' instructions and answers, in
-  `~/.local/state/cielito/agent-memory.json`, are shown to the planner as context.
+  `~/.local/state/jarvis/agent-memory.json`, are shown to the planner as context.
 - A provider may take its key from `apiKey`, from `apiKeyEnv`, or from `apiKeyCommand` (an argv array,
   for example a Keychain lookup).
 - **Realtime brain (optional, off by default).** A provider with `"realtime": "gemini-live"` runs the
@@ -161,7 +161,7 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   the text is Live's output transcription), so the voice was already generated and billed. With a
   screenshot-mode planner (Flare, Ember, Blaze, a local model) `src/agent/tts.js` speaks a short line when the
   task starts and the result when it ends through the account's speech route
-  (`POST /api/cielito/v1/speech`, Gemini TTS, billed in credits like other hosted models, about 0.14 credits
+  (`POST /api/jarvis/v1/speech`, Gemini TTS, billed in credits like other hosted models, about 0.14 credits
   for a 3-second line, so about 0.3 credits per task); the user needs no key of their own. When the route
   fails or the account has no plan, the run stays silent and the card says why (`voice` event with `error`);
   there is no fallback to a system voice. Either way `src/agent/voiceout.js` passes the audio to the apps as
@@ -180,7 +180,7 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   (`VoiceOut.unvoiced`, `SpokenLines.unvoiced`), so live video never goes silent while the account can speak.
 - **Voices.** `src/agent/voiceconf.js` holds the catalog (Mars Live's ids and names: 极光 Aurora, 雪松 Cedar, …,
   each with a gender and a style) and `config.json` `agent.voice.name` the one picked; without a pick the default
-  (极光, female) speaks. The account server's `GET /api/cielito/v1/speech/voices` says which voices it offers:
+  (极光, female) speaks. The account server's `GET /api/jarvis/v1/speech/voices` says which voices it offers:
   the 8 Gemini voices (4 female, 4 male), or Doubao voices only where no Gemini voice is offered (mainland China).
   The speech route speaks the picked voice and falls back to a Doubao voice of the same gender only when Gemini
   fails; with live video, Gemini Live gets the same voice through `speechConfig`. Settings > Voice > Voices (macOS
@@ -194,7 +194,7 @@ the built-in planner's provider. The run's `final` text says what changed, in th
 
 Notes only the user has ("yesterday's film" is this draft, each clip starts at these times) reach every
 decider (Claude Code, Antigravity, the built-in planner) as playbooks: Markdown files in
-`~/.config/cielito/playbooks/` (beside `config.json`; `OPENSKYDIVE_PLAYBOOKS` overrides the folder).
+`~/.config/jarvis/playbooks/` (beside `config.json`; `OPENSKYDIVE_PLAYBOOKS` overrides the folder).
 A file starts with a header naming its trigger words:
 
 ```
@@ -208,7 +208,7 @@ An instruction that contains a trigger (letter case ignored) gets the playbook's
 user's words (`src/agent/playbooks.js`). Files are read for each instruction, so an edit applies to the
 next one without a restart. A playbook holds at most 8000 characters.
 
-Cielito also ships built-in skills that work the same way: `skills/<name>/SKILL.md` files whose header
+Jarvis also ships built-in skills that work the same way: `skills/<name>/SKILL.md` files whose header
 sets `playbook: true` and lists `triggers` (under `metadata` is fine). One comes in only when no playbook
 of the user's own matches the instruction, so the user's notes for a task always win. The 剪映 rebuild
 (`skills/jianying-rebuild`, [jianying.md](jianying.md)) is one.

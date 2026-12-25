@@ -2,7 +2,7 @@
 // app/WhatsNew/whats-new.json, copied by build.sh to Contents/Resources/WhatsNew with one screenshot per
 // update and language (`<slug>.<lang>.webp`, written by app/whats-new-shots.js). Each update says what changed
 // in a heading, a lead and a body, in English, Simplified Chinese and Traditional Chinese.
-// The window opens by itself once per release, after onboarding; the menus and cielito://whats-new open it any time.
+// The window opens by itself once per release, after onboarding; the menus and jarvis://whats-new open it any time.
 import AppKit
 
 struct WhatsNewFeed: Decodable {
@@ -88,7 +88,7 @@ struct WhatsNewFeed: Decodable {
             let feed = try JSONDecoder().decode(WhatsNewFeed.self, from: data)
             return feed.releases.isEmpty ? nil : feed
         } catch {
-            NSLog("Cielito: whats-new.json does not parse: \(error)")
+            NSLog("Jarvis: whats-new.json does not parse: \(error)")
             return nil
         }
     }()

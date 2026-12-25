@@ -60,7 +60,7 @@ struct OutputCard: View {
         switch model.phase {
         case .running: return "sparkle"
         case .queued: return "tray.and.arrow.down"
-        case .failed: return "exclamationmark.triangle"
+        case .failed: return model.offersModel || model.offersPermissions || model.offersBrowser != nil ? "exclamationmark.triangle" : "text.bubble"
         default: return "checkmark.circle"
         }
     }
@@ -80,7 +80,7 @@ struct OutputCard: View {
         // The container draws its glass in its own colour scheme: without this it follows a light system
         // appearance, so the card came out lighter than the bar and its text turned black.
         .environment(\.colorScheme, .dark)
-        .frame(maxWidth: Self.width, alignment: settings.blob ? .trailing : .leading) // under the blob, in its corner
+        .frame(maxWidth: Self.width, alignment: settings.blob ? .center : .leading)
         .onAppear { revealStart = Date(); if closable { split() } }
         .onChange(of: closable) { _, now in
             if now { revealStart = Date(); split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }
@@ -171,7 +171,7 @@ struct OutputCard: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .help(String(ui: "Let Cielito click and type in \(name). You can turn it off in Settings › Browsers."))
+        .help(String(ui: "Let Jarvis click and type in \(name). You can turn it off in Settings › Browsers."))
     }
 
     private var transcript: some View {

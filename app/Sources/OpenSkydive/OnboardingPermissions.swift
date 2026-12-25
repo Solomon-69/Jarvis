@@ -1,5 +1,5 @@
 // Onboarding page 3: the three macOS approvals with live status and a Grant action each, beside a demo
-// of the part people get stuck on: dragging Cielito from the helper panel into a System Settings
+// of the part people get stuck on: dragging Jarvis from the helper panel into a System Settings
 // list and switching it on. Continue unlocks once everything is granted; Set up later moves on anyway.
 import SwiftUI
 
@@ -14,7 +14,7 @@ struct PermissionsPage: View {
                 PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text("Give Cielito a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
+                Text("Give Jarvis a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
                     .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
                 Text("Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings.")
                     .font(.system(size: 14)).foregroundStyle(Onb.secondary)
@@ -102,7 +102,7 @@ struct AppTile: View {
     var body: some View {
         HStack(spacing: 8) {
             BrandBadge(size: 28)
-            Text(verbatim: "Cielito").font(.system(size: 13, weight: .semibold))
+            Text(verbatim: "Jarvis").font(.system(size: 13, weight: .semibold))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

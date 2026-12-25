@@ -1,4 +1,4 @@
-// The Cielito app service: one local daemon that every agent connects to over MCP
+// The Jarvis app service: one local daemon that every agent connects to over MCP
 // Streamable HTTP (http://127.0.0.1:<port>/mcp). Stateless per request; the Runtime (executor,
 // vision provider, request queue) is shared, so agents never fight over the same window.
 // The HUD drives the built-in agent through /agent, /agent/steer, /agent/stop and /events (SSE);
@@ -36,7 +36,7 @@ import { serviceHost, degradedReasons } from "./host.js";
 import { helperStatus } from "./executor/native/launch-status.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
-const SELF_CLIENT = /^cielito$/i;
+const SELF_CLIENT = /^jarvis$/i;
 
 function uaToken(req) {
   const ua = String(req.headers?.["user-agent"] ?? "").trim();
@@ -49,7 +49,7 @@ function uaToken(req) {
 export function resolveHttpClient(req, url, body, sessions, seen) {
   const msgs = Array.isArray(body) ? body : body ? [body] : [];
   const initName = msgs.find((m) => m?.method === "initialize")?.params?.clientInfo?.name;
-  const header = req.headers["x-cielito-client"] ?? url.searchParams.get("client");
+  const header = req.headers["x-jarvis-client"] ?? url.searchParams.get("client");
   if (typeof header === "string" && header.trim()) return { client: header.trim().slice(0, 60), sessionId: null };
   if (initName) {
     const raw = String(initName).trim().slice(0, 60);
@@ -113,7 +113,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
       const ax = await platform.axTrusted();
       const host = serviceHost.state();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ name: "cielito", version: VERSION, started, pid: process.pid, host, degraded: degradedReasons({ host, ax, helper: helperStatus() }), provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
+      res.end(JSON.stringify({ name: "jarvis", version: VERSION, started, pid: process.pid, host, degraded: degradedReasons({ host, ax, helper: helperStatus() }), provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
         models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,

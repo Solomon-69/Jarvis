@@ -22,7 +22,7 @@ test("resolveHomePath: expands ~, checks Desktop fallback, blocks outside home a
     assert.equal(resolveHomePath("osd-compare/photos", { home, searchDesktop: true }), join(home, "Desktop", "osd-compare", "photos"));
     assert.throws(() => resolveHomePath("/etc/passwd", { home }), /inside the home folder/);
     assert.throws(() => resolveHomePath("~/.ssh/id_rsa", { home }), /sensitive path/);
-    assert.throws(() => resolveHomePath("~/.config/cielito/config.json", { home }), /sensitive path/);
+    assert.throws(() => resolveHomePath("~/.config/jarvis/config.json", { home }), /sensitive path/);
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

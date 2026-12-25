@@ -2,7 +2,7 @@
 
 Vision and planner providers ([README](../README.md#models)).
 
-Configure providers in `~/.config/cielito/config.json`, or with `OPENSKYDIVE_BASE_URL`,
+Configure providers in `~/.config/jarvis/config.json`, or with `OPENSKYDIVE_BASE_URL`,
 `OPENSKYDIVE_MODEL`, `OPENSKYDIVE_CONVENTION`, `OPENSKYDIVE_STREAM` and `OPENSKYDIVE_API_KEY_ENV`:
 
 ```json

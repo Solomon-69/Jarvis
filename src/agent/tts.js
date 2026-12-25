@@ -1,7 +1,9 @@
 // Spoken feedback outside live video: when the app asked for voice (POST /agent `speak`), the lines narrate.js chooses
 // (an acknowledgement, a progress line, the answer cut for speech) are spoken in the picked catalog voice
-// (voiceconf.js) on this Mac: by the natural voices once they are downloaded (voice/natural.js, sentence by sentence, so the
-// first words come at once), else by macOS's own synthesizer (mac-voice.js). Nothing is sent anywhere. The audio
+// (voiceconf.js) on this Mac by the natural voices (voice/natural.js, sentence by sentence, so the first words come at once).
+// The first line fetches them when they are missing; until they are there the answer is on the screen only. macOS's own
+// synthesizer (mac-voice.js) speaks Chinese, which the natural voices do not know, and nothing else: it was taken for a
+// fault (Solomon 2026-12-25). Nothing is sent anywhere. The audio
 // reaches the app as the same `voice` events a live planner's own voice uses (voiceout.js), one generation per line,
 // so playing, barge-in, echo filter and mute are the same. When a line cannot be synthesized the run stays silent
 // and the app is told once ({type: "voice", run_id, error}).
@@ -15,6 +17,18 @@ const MAX_CHARS = 600;
 const CHUNK_BYTES = RATE; // half a second of PCM16 per event
 const isChinese = (text) => /[\u3400-\u9fff]/.test(text);
 const SAMPLE = { en: "Hello, this is how I sound.", zh: "你好，这就是我的声音。" };
+
+const WORDS = {
+  fr: new Set("le la les des un une est et dans pour sur avec vous votre pas sont ce cette du au aux c'est j'ai il fait".split(" ")),
+  es: new Set("el la los las un una es y en para con por del al está son esta este hay he tu su que hecho".split(" ")),
+  en: new Set("the a an is and in on for with you your not are this that to of it there i done open now".split(" ")),
+};
+/** The language a line is read in: the one whose small words it has most of, English when in doubt. */
+export function spokenLanguage(text) {
+  const words = text.toLowerCase().replaceAll("’", "'").match(/[\p{L}']+/gu) ?? [];
+  const n = Object.fromEntries(Object.entries(WORDS).map(([l, set]) => [l, words.filter((w) => set.has(w)).length]));
+  return n.fr > n.en && n.fr >= n.es ? "fr" : n.es > n.en ? "es" : "en";
+}
 
 export class SpokenLines {
   // runs: the RunManager (rt.cfg.agent.voice, voice: VoiceOut, runs); synth is injected by tests.
@@ -62,6 +76,7 @@ export class SpokenLines {
     if (fill && out?.isFlushed?.(run, gen)) return;
     if (!fill && out?.wouldRepeat?.(run, text)) return;
     const picked = this.runs.rt?.cfg?.agent?.voice;
+    if (this.missing(text)) return this.log(`tts: run ${run} silent until the natural voices are here`);
     const natural = this.natural?.speaks(text) ? this.natural : null, t0 = Date.now();
     let bytes = 0, first = 0;
     for (const part of natural ? pieces(text) : [text]) {
@@ -85,10 +100,27 @@ export class SpokenLines {
     this.log(`tts: run ${run} spoke ${Math.round((bytes / (RATE * 2)) * 10) / 10} s on this Mac, first sound after ${first} ms${natural ? ", natural voice" : ""}`);
   }
 
-  /** One line as samples: the natural voice, or the Mac's own when that fails. */
+  /** The user is speaking: the voice loads now, so its first word is not late. */
+  warm() { if (this.natural?.installed()) this.natural.start().catch(() => {}); }
+
+  /** The natural voices belong here and are not on this Mac yet: starts their download. */
+  missing(text) {
+    if (!this.natural || isChinese(text)) return false;
+    const { supported, installed } = this.natural.state();
+    if (!supported || installed) return false;
+    this.natural.install();
+    return true;
+  }
+
+  /** One line as samples: the natural voice, asked again with a fresh worker when it fails; the Mac's own where there is none. */
   async make(text, picked, natural) {
-    if (natural) try { return await natural.synthesize(text, { name: voiceOf(picked?.name)?.id, pace: picked?.pace, lang: "en" }); } catch (e) { this.log(`tts: natural voice: ${e.message}`); }
-    return this.synth(text, { voice: macVoice(picked, isChinese(text)), pace: picked?.pace ?? "normal" });
+    if (!natural) return this.synth(text, { voice: macVoice(picked, isChinese(text)), pace: picked?.pace ?? "normal" });
+    const how = { name: voiceOf(picked?.name)?.id, pace: picked?.pace, lang: spokenLanguage(text) };
+    try { return await natural.synthesize(text, how); } catch (e) {
+      this.log(`tts: natural voice: ${e.message}; once more`);
+      natural.stop();
+      return natural.synthesize(text, how);
+    }
   }
 
   /** The Settings picker's sample of a voice: {audio: base64 PCM16 24 kHz, rate} or {error}. */

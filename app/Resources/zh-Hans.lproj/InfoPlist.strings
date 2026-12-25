@@ -1,4 +1,8 @@
 /* Info.plist values shown by macOS (permission prompts, About panel). */
-"NSMicrophoneUsageDescription" = "Cielito 只在你说出任务时聆听。";
-"NSSpeechRecognitionUsageDescription" = "Cielito 把你说出的任务转成文字，macOS 支持时在这台 Mac 上完成。";
+"NSMicrophoneUsageDescription" = "Jarvis 聆听“Hey Jarvis”和你说出的任务。声音不离开这台 Mac。";
+"NSSpeechRecognitionUsageDescription" = "Jarvis 把你说出的任务转成文字，macOS 支持时在这台 Mac 上完成。";
 "NSHumanReadableCopyright" = "MIT 许可证。与 OpenAI 无关联。";
+"NSAppleEventsUsageDescription" = "Jarvis 在这个 App 里完成你要求的事：写备忘录、添加日程、打开网页。";
+"NSDesktopFolderUsageDescription" = "Jarvis 查找并保存你要的文件。";
+"NSDocumentsFolderUsageDescription" = "Jarvis 查找并保存你要的文件。";
+"NSDownloadsFolderUsageDescription" = "Jarvis 查找并保存你要的文件。";

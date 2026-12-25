@@ -71,13 +71,16 @@ final class OutputExpiry {
     }
 
     /// The setting, or longer for a reply the user asked to see again.
-    private var seconds: Int { max(settings.messageSeconds, model.recall.hold) }
+    private var seconds: Int { max(settings.blob ? min(settings.messageSeconds, Self.reading(model.activity)) : settings.messageSeconds, model.recall.hold) }
+
+    /// Long enough to read the answer twice, so a short "Notes is open." does not stay in the middle of the screen.
+    static func reading(_ text: String) -> Int { 3 + Int((Double(text.split(whereSeparator: \.isWhitespace).count) * 0.55).rounded(.up)) }
 
     private func expire() {
         timer?.invalidate()
         timer = nil
         let run = generation
-        NSLog("Cielito: result card fades after \(seconds) s")
+        NSLog("Jarvis: result card fades after \(seconds) s")
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Self.fade
             panel.animator().alphaValue = 0

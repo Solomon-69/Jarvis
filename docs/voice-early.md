@@ -1,6 +1,6 @@
 # Voice: acting before the sentence ends, and product words
 
-Two things make a voice command feel slow or wrong: Cielito waits for the whole sentence, checks it with a
+Two things make a voice command feel slow or wrong: Jarvis waits for the whole sentence, checks it with a
 model and plans before anything happens, and names it has never heard ("Mars") come back as common words
 ("mac"). This page covers how the apps and the service deal with both, and how to measure them.
 
@@ -31,7 +31,7 @@ over; before that the apps get it as partial text. Earlier, each piece was sent 
 ## Vocabulary
 
 Both apps add built-in terms after the user's own vocabulary (Settings > Voice): Mars, MarsDataAI, Mars Voice,
-Orca, Pinterest, Cielito and common app names. Doubao gets them as hotwords, Mars Voice as phrases, and the
+Orca, Pinterest, Jarvis and common app names. Doubao gets them as hotwords, Mars Voice as phrases, and the
 rewrite as the spelling to use. Users add their own words, and "heard => meant" fixes, in the same table.
 `test/vocabulary-builtin.test.js` keeps both apps' lists in step with `bench/asr/vocab.js`.
 

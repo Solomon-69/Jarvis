@@ -36,6 +36,7 @@ struct ServiceSettings: View {
 /// Live status of each macOS approval, with a way to ask for the missing ones.
 struct PermissionsSettings: View {
     var onboarding: () -> Void
+    @ObservedObject private var access = AppAccess.shared
     @StateObject private var status = PermissionStatus()
 
     var body: some View {
@@ -58,9 +59,16 @@ struct PermissionsSettings: View {
                     }
                 }
             } footer: {
-                Text("macOS ties each approval to Cielito.app. Turning one off in System Settings takes effect at once.")
+                Text("macOS ties each approval to Jarvis.app. Turning one off in System Settings takes effect at once.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section("Apps and folders") {
+                HStack {
+                    if let now = access.asking { ProgressView().controlSize(.small); Text("Asking about \(now)") } else { Text("macOS asks once for each app Jarvis works in.") }
+                    Spacer()
+                    Button("Ask now") { access.askAll(again: true) }.disabled(access.asking != nil)
+                }
             }
             Section { Button("Review permissions…", action: onboarding) }
         }

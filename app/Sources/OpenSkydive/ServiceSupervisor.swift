@@ -1,11 +1,11 @@
-// Finds or hosts the Cielito JS service (`node bin/openskydive.js serve`).
+// Finds or hosts the Jarvis JS service (`node bin/openskydive.js serve`).
 // A service that already answers /health (for example a LaunchAgent) is used as is. Only when none
 // answers after a patient probe does the app start its own child, so it never races a service that
 // is merely restarting for the port. The child runs under the app, so macOS attributes its screen
-// recording and accessibility use to Cielito.app. On a development host UserDefaults
+// recording and accessibility use to Jarvis.app. On a development host UserDefaults
 // "serviceHome" (a checkout) makes the child run that checkout's service instead of the bundled copy:
-//   defaults write com.solomon.macpilot serviceHome /path/to/Cielito
-// Restart the child by sending its node process SIGTERM (`cielito restart`); the app starts it again.
+//   defaults write com.solomon.macpilot serviceHome /path/to/Jarvis
+// Restart the child by sending its node process SIGTERM (`jarvis restart`); the app starts it again.
 import Foundation
 
 struct ServiceHealth: Decodable, Equatable {
@@ -80,7 +80,7 @@ final class ServiceSupervisor: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             guard (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let h = try? JSONDecoder().decode(ServiceHealth.self, from: data), h.name == "cielito" else { return (nil, false) }
+                  let h = try? JSONDecoder().decode(ServiceHealth.self, from: data), h.name == "jarvis" else { return (nil, false) }
             return (h, false)
         } catch {
             return (nil, (error as? URLError)?.code == .cannotConnectToHost)
@@ -135,6 +135,7 @@ final class ServiceSupervisor: ObservableObject {
         p.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
         env["OPENSKYDIVE_PORT"] = String(port)
+        if !QuietHarness.on { env["OPENSKYDIVE_FRONT"] = "1" } // tasks work where the user can see them (src/agent/stage.js)
         ModelKeys.add(to: &env, config: ConfigFile.defaultURL) // keys pasted in Settings > Model (Keychain)
         p.environment = env
         let log = Self.logFile()
@@ -170,7 +171,7 @@ final class ServiceSupervisor: ObservableObject {
         guard !stopping else { return }
         mode = .down(exitReason(status))
         if status == Self.portInUse, moveToFreePort() { return }
-        // A clean exit is a restart someone asked for (SIGTERM, `cielito restart`): start again
+        // A clean exit is a restart someone asked for (SIGTERM, `jarvis restart`): start again
         // at once. A crash backs off.
         if status == 0 {
             Task {
@@ -201,11 +202,11 @@ final class ServiceSupervisor: ObservableObject {
         stopping = false
     }
 
-    /// Stops any bundled CielitoHelper.app helper launched from this app bundle so a quit or
+    /// Stops any bundled JarvisHelper.app helper launched from this app bundle so a quit or
     /// macOS Quit & Reopen never leaves a pre-grant helper caching `screenRecording == false`.
     static func stopNestedHelper() {
         let helper = Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Helpers/CielitoHelper.app/Contents/MacOS/CielitoHelper").path
+            .appendingPathComponent("Contents/Helpers/JarvisHelper.app/Contents/MacOS/JarvisHelper").path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
         p.arguments = ["-TERM", "-f", "^\(helper)"]
@@ -259,7 +260,7 @@ final class ServiceSupervisor: ObservableObject {
     }
 
     static func logFile() -> FileHandle? {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Cielito")
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Jarvis")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("service.log")
         if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }

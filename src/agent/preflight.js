@@ -7,10 +7,10 @@ export function preflightFor(rt, hasFakePlanner, platform = process.platform) {
   return async () => {
     let h;
     try { h = await client.call("health", {}, { timeoutMs: 2500 }); }
-    catch (e) { return { ok: false, code: "not_ready", message: `Cielito helper is not ready (${e.message}). Open Setup to check your environment.` }; }
+    catch (e) { return { ok: false, code: "not_ready", message: `Jarvis helper is not ready (${e.message}). Open Setup to check your environment.` }; }
     if (platform === "win32") {
-      if (h?.interactive === false) return { ok: false, code: "permission", message: "Cielito is running in a non-interactive session. Launch it from your signed-in Windows desktop." };
-      if (h?.integrity && h.integrity !== "medium" && h.integrity !== "high") return { ok: false, code: "permission", message: `Cielito is running at ${h.integrity} integrity. Launch it from your signed-in Windows desktop.` };
+      if (h?.interactive === false) return { ok: false, code: "permission", message: "Jarvis is running in a non-interactive session. Launch it from your signed-in Windows desktop." };
+      if (h?.integrity && h.integrity !== "medium" && h.integrity !== "high") return { ok: false, code: "permission", message: `Jarvis is running at ${h.integrity} integrity. Launch it from your signed-in Windows desktop.` };
     }
     return { ok: true };
   };

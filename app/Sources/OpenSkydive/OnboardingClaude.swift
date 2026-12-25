@@ -64,7 +64,7 @@ struct ClaudePage: View {
                 BenefitRow(symbol: "bolt", title: String(ui: "Simple tasks happen at once"),
                            detail: String(ui: "Opening apps, quick sums and many settings need no thinking."))
                 BenefitRow(symbol: "sparkles", title: String(ui: "Claude does the rest"),
-                           detail: String(ui: "It runs out of sight, always ready. Cielito never sees or stores your Claude sign-in."))
+                           detail: String(ui: "It runs out of sight, always ready. Jarvis never sees or stores your Claude sign-in."))
                 BenefitRow(symbol: "mic", title: String(ui: "Voice stays on this Mac"),
                            detail: String(ui: "Your speech becomes text here, and the answers are spoken here too."))
             }

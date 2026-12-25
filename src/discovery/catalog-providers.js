@@ -10,7 +10,7 @@ export const PROVIDER_DOMAIN = {
   app: "providers",
   name: "Model providers",
   aliases: ["provider", "model", "relay", "proxy", "中转站", "中转", "供应商", "模型", "api key", "base url", "openai compatible", "anthropic", "claude", "messages api", "fallback", "failover", "备用", "cc switch", "ccswitch", "openrouter"],
-  description: "Cielito's own model providers: list them, add a relay (中转站) or any OpenAI- or Anthropic-format API with its base URL, key and model, test it, switch to it, give it fallbacks, remove it.",
+  description: "Jarvis's own model providers: list them, add a relay (中转站) or any OpenAI- or Anthropic-format API with its base URL, key and model, test it, switch to it, give it fallbacks, remove it.",
 };
 
 const op = (o) => ({ app: "providers", platform: "all", requiresApp: false, kind: "providers", ...o });
@@ -19,7 +19,7 @@ export const PROVIDER_ACTIONS = [
   op({
     id: "providers.list", concurrency: "read_only", op: "list",
     keywords: ["list", "providers", "models", "current", "active", "in use", "当前", "模型"],
-    description: "List Cielito's model providers, which one serves vision and which plans, and where each key comes from (never the key).",
+    description: "List Jarvis's model providers, which one serves vision and which plans, and where each key comes from (never the key).",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
     notes: "key is one of saved (set through providers.set), app (pasted in Settings), env, config, command or none. planner_note says when a signed-in hosted model plans instead.",
     example: { action_id: "providers.list", input: {} },
@@ -36,7 +36,7 @@ export const PROVIDER_ACTIONS = [
         format: FORMAT,
         auth: AUTH,
         fallbacks: { type: "array", maxItems: 5, items: { type: "string", maxLength: 48 }, description: "Saved providers to try, in order, when this one does not answer, refuses the key, rate limits or fails (e.g. [\"backup-relay\", \"local-qwen4\"]); [] clears them" },
-        api_key: { type: "string", maxLength: 400, description: "The relay's API key; stored for Cielito only (never in config.json or a log)" },
+        api_key: { type: "string", maxLength: 400, description: "The relay's API key; stored for Jarvis only (never in config.json or a log)" },
         model: { type: "string", maxLength: 200, description: "Model name as the relay knows it, e.g. gpt-4o, claude-sonnet-4-5 or qwen2.5-vl-72b-instruct" },
         convention: { type: "string", enum: ["norm1000", "norm1000yx", "norm1", "pixels"], description: "Coordinate convention of the model's click answers (default pixels; Qwen models: norm1000)" },
         stream: { type: "boolean", description: "Stream answers (default true; turn off for a relay that breaks on streaming)" },
@@ -63,7 +63,7 @@ export const PROVIDER_ACTIONS = [
   op({
     id: "providers.use", concurrency: "exclusive", op: "use", write: true,
     keywords: ["use", "switch", "activate", "切换", "启用", "provider"],
-    description: "Switch Cielito to a saved provider for vision, planning or both; applies to the next click and task, no restart.",
+    description: "Switch Jarvis to a saved provider for vision, planning or both; applies to the next click and task, no restart.",
     inputSchema: { type: "object", required: ["name"], additionalProperties: false, properties: { name: NAME, for: FOR } },
     example: { action_id: "providers.use", input: { name: "my-relay" } },
   }),

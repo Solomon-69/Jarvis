@@ -2,7 +2,7 @@
 
 The acceptance test in [native-executor.md](native-executor.md#comparison-acceptance-for-switching-the-default):
 the same background tasks through the `chatgpt` backend (`src/executor/openskydive.js`, ChatGPT.app's computer-use
-runtime) and the `native` backend (`src/executor/native.js`, CielitoHelper.app). The harness imports each
+runtime) and the `native` backend (`src/executor/native.js`, JarvisHelper.app). The harness imports each
 executor directly; it never goes through the service on port 18950.
 
 ## How to run
@@ -19,7 +19,7 @@ native,chatgpt,agent-desktop --reps 3 --results bench/compare/results/tools`, th
 Each backend writes `bench/compare/results/<backend>.json`. The run approves no app by itself; approvals the
 `chatgpt` runtime adds while it works are revoked at the end, apps the harness started are quit, and every task
 restores what it changed (test documents closed without saving, the test note deleted, the sticky note removed,
-the Finder windows closed). The Cursor task drives a throwaway profile under `$TMPDIR/cielito-compare` and is
+the Finder windows closed). The Cursor task drives a throwaway profile under `$TMPDIR/jarvis-compare` and is
 skipped when the person's own Cursor is running. Tasks marked with a guard (Notes, Finder) are skipped while that
 app is frontmost, so background keys never land in someone's typing.
 
@@ -87,8 +87,8 @@ Readback detail of the first failing (or first) run per task:
 | textedit-unicode | native | "你好，世界 🚀\n第二行 line two\n第三行 ✅ émoji 👩‍💻" |  |
 | notes-new-note | chatgpt | "" |  |
 | notes-new-note | native | "" |  |
-| finder-navigate | chatgpt | /var/folders/fs/8v3pxq555k514l2fsn81nry00000gn/T/cielito-compare/tree |  |
-| finder-navigate | native | /var/folders/fs/8v3pxq555k514l2fsn81nry00000gn/T/cielito-compare/tree |  |
+| finder-navigate | chatgpt | /var/folders/fs/8v3pxq555k514l2fsn81nry00000gn/T/jarvis-compare/tree |  |
+| finder-navigate | native | /var/folders/fs/8v3pxq555k514l2fsn81nry00000gn/T/jarvis-compare/tree |  |
 | settings-read-pane | chatgpt | wants "Version 27.2.1" and "Apple M5 Ultra" in 4505 chars |  |
 | settings-read-pane | native | wants "Version 27.2.1" and "Apple M5 Ultra" in 8098 chars |  |
 | preview-zoom | chatgpt | image 512,512 -> 768,768 |  |
@@ -138,4 +138,4 @@ unsaved, approvals back to the session-start list, apps the bench started quit, 
 
 Rerun: `node bench/compare/run.js --start-cursor` once (Cursor takes the front for about 8 s; restore it), then
 `node bench/compare/run.js --backend chatgpt,native --reps 3 --keep-cursor`, then
-`node bench/compare/report.js --out docs/native-executor-results.md`. Since ac9d0e6 `bench/*` runs wait in the host test queue (`cielito queue`), so they no longer collide with other on-device tests.
+`node bench/compare/report.js --out docs/native-executor-results.md`. Since ac9d0e6 `bench/*` runs wait in the host test queue (`jarvis queue`), so they no longer collide with other on-device tests.

@@ -60,11 +60,11 @@ struct AgentConnectSheet: View {
         } else if spec.detects {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Waiting for \(spec.name) to call Cielito… This turns green after its first observe or act.")
+                Text("Waiting for \(spec.name) to call Jarvis… This turns green after its first observe or act.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            Text("Ask \(spec.name) to look at an app, for example: \"Use Cielito to read what Calculator shows.\" Its calls then appear under Connected agents.")
+            Text("Ask \(spec.name) to look at an app, for example: \"Use Jarvis to read what Calculator shows.\" Its calls then appear under Connected agents.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

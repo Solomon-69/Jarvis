@@ -11,6 +11,8 @@ import { notDone, notDoneClaim } from "./verify.js";
 // A reply that opens with a failure: the model meant "not done" without the prefix.
 const FAILED = /^\s*\**\s*(?:抱歉[，,]?\s*)?(?:无法|未能|没能|没有能|不能|做不到|失败|Unable to|Could not|Couldn't|Cannot|Can't|I (?:could not|couldn't|was unable|am unable|cannot|can't))/i;
 
+const NOTHING = /^\W*nothing\W*$/i;
+
 const textOf = (result) => result?.content?.find((c) => c.type === "text")?.text ?? "";
 
 export class DelegateOutcome {
@@ -30,6 +32,7 @@ export class DelegateOutcome {
   // {ok, text, why} for the agent's reply `answer` (done: the reply's own flag, undefined from an older agent).
   verdict(answer, done, said = []) {
     const text = String(answer ?? "").trim();
+    if (NOTHING.test(text)) return { ok: true, text: "", why: null, code: "nothing" }; // the words held no request (instructions.js)
     const own = notDoneClaim(text, said);
     if (own) return { ok: false, text: own, why: "said not done" };
     if (done === false || done === "false") return { ok: false, text: notDone(text || "—", said), why: "said not done" };

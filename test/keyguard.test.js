@@ -63,11 +63,11 @@ function frontFake() {
 test("a WeChat plan sends its input through one foreground session and never in the background", async () => {
   const { x, calls } = frontFake();
   assert.equal(canFront(x), true);
-  const steps = [{ wait: { screen_changed: true } }, { click: [346, 2020] }, { type: "Cielito 测试" }, { key: "Return" }];
+  const steps = [{ wait: { screen_changed: true } }, { click: [346, 2020] }, { type: "Jarvis 测试" }, { key: "Return" }];
   x.hash = (() => { let n = 0; return async () => `h${n++}`; })();
   const res = await new Engine(x, null, { pollMs: 1 }).plan({ app: "WeChat", steps, state: "none" });
   assert.equal(res.ok, true, JSON.stringify(res.failed));
-  assert.deepEqual(calls, [["start", "WeChat"], ["front", "click", [346, 2020]], ["front", "type", "Cielito 测试"], ["front", "key", "Return"], ["end"]]);
+  assert.deepEqual(calls, [["start", "WeChat"], ["front", "click", [346, 2020]], ["front", "type", "Jarvis 测试"], ["front", "key", "Return"], ["end"]]);
   assert.match(res.foreground, /was in front/);
 });
 

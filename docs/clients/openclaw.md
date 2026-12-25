@@ -8,20 +8,20 @@ with OpenClaw 2026.8.1 (`ea80657`) driving Calculator.
 | Client | OpenClaw 2026.8.1 (`ea80657`), npm `openclaw`, [openclaw/openclaw](https://github.com/openclaw/openclaw) (formerly Clawdbot, Moltbot) |
 | MCP client | OpenClaw's bundled MCP runtime (reports `clientInfo` `openclaw-bundle-mcp/0.0.0`, `ua=undici`) |
 | Transport | Streamable HTTP (`transport: streamable-http`), stateful session closed with `DELETE` at the end of each turn |
-| Config file | `~/.openclaw/openclaw.json`, key `mcp.servers.cielito` (`openclaw config file` prints the path) |
+| Config file | `~/.openclaw/openclaw.json`, key `mcp.servers.jarvis` (`openclaw config file` prints the path) |
 | Tools seen | 2, as `openskydive__observe` and `openskydive__act` |
 | Runner checked | `openclaw agent --local` (embedded agent, no Gateway needed), three full runs |
 
 ## Setup
 
-1. Ensure the Cielito service is healthy: `curl -s http://127.0.0.1:18950/health`.
+1. Ensure the Jarvis service is healthy: `curl -s http://127.0.0.1:18950/health`.
 2. Install OpenClaw if needed: `npm install -g openclaw` (the package declares Node `>=24.16.0 <25 || >=26.1.0`).
    The test host used an existing install under `~/.openclaw/tools/node`, run as `~/.openclaw/bin/openclaw`.
 3. Add the server. `openclaw mcp add` probes it and merges it into `openclaw.json` without touching other keys:
 
    ```sh
-   openclaw mcp add cielito --url http://127.0.0.1:18950/mcp --transport streamable-http --timeout 180
-   openclaw mcp probe cielito    # expect: cielito: 2 tools
+   openclaw mcp add jarvis --url http://127.0.0.1:18950/mcp --transport streamable-http --timeout 180
+   openclaw mcp probe jarvis    # expect: jarvis: 2 tools
    ```
 
    The resulting entry:
@@ -29,7 +29,7 @@ with OpenClaw 2026.8.1 (`ea80657`) driving Calculator.
    ```json
    "mcp": {
      "servers": {
-       "cielito": {
+       "jarvis": {
          "url": "http://127.0.0.1:18950/mcp",
          "transport": "streamable-http",
          "requestTimeoutMs": 180000
@@ -54,16 +54,16 @@ gateway (AIsa) as a custom provider and chose it per run with `--model`, leaving
 openclaw config set models.providers.aisa '{"baseUrl":"https://api.aisa.one/v1","api":"openai-completions","apiKey":"${AISA_API_KEY}","models":[{"id":"gpt-5.6-sol","name":"GPT-5.6 Sol"},{"id":"deepseek-v4.1-flash","name":"DeepSeek V4.1 Flash"}]}' --strict-json
 ```
 
-Any provider OpenClaw supports works the same way: Cielito does not depend on the client's model.
+Any provider OpenClaw supports works the same way: Jarvis does not depend on the client's model.
 
 ## Verify
 
 ```sh
-cielito trust allow com.apple.calculator
+jarvis trust allow com.apple.calculator
 open -g -a Calculator
 openclaw agent --local --agent main --session-id "$(uuidgen | tr A-Z a-z)" --model aisa/gpt-5.6-sol --json \
-  -m "Use the cielito MCP tools (observe and act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
-cielito trust revoke com.apple.calculator
+  -m "Use the jarvis MCP tools (observe and act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
+jarvis trust revoke com.apple.calculator
 ```
 
 Verified results (each run in the host test queue, display read back independently through the Calculator
@@ -75,7 +75,7 @@ accessibility tree before the approval was revoked):
 | `aisa/deepseek-v4.1-flash` | 99 − 57 | `act` (index clicks, failed), `act` (keys) | 14 s | `42` | `99 − 57`, `42` |
 | `aisa/gpt-5.6-sol`, fresh session | 12 × 34 + 5 | `observe`, `act` (index clicks, failed), `act` (keys) | 28 s | `413` | `12 × 34 + 5`, `413` |
 
-Service log (`~/.local/state/cielito/cielito.log`), third run:
+Service log (`~/.local/state/jarvis/jarvis.log`), third run:
 
 ```text
 2026-12-15T17:34:58.417Z 2814 mcp initialize from 127.0.0.1 ua=undici client=openclaw-bundle-mcp/0.0.0
@@ -91,14 +91,14 @@ Service log (`~/.local/state/cielito/cielito.log`), third run:
 - **Element indices across calls.** In every run the first `act` clicked element indices from the preceding
   `observe` and failed with `native click: not-found: element index 9 not in last ax snapshot`. The native executor
   drops its element bindings at the end of each request, so an index from one `observe` call is gone by the next
-  `act` call. The model then retried with `key` and `type` steps, which worked. This is a Cielito service
+  `act` call. The model then retried with `key` and `type` steps, which worked. This is a Jarvis service
   issue, not an OpenClaw one, and affects every client on the native backend.
 - **Session reuse.** Without `--session-id`, `openclaw agent --local` continues the `agent:main:main` session, so a
   second task sees the first task's tree and may skip `observe`. Pass a fresh session id for independent tasks.
 - **Reply tags.** OpenClaw may prefix the final text with a channel tag such as `[[reply_to_current]]`.
 - **Missing key warning.** With `"${AISA_API_KEY}"` in the config, every `openclaw` command warns when that
   variable is unset; only turns that use the provider need it.
-- **Per-app trust.** Allow the app (`cielito trust allow <bundle id>`) before the task. OpenClaw's probe notes
+- **Per-app trust.** Allow the app (`jarvis trust allow <bundle id>`) before the task. OpenClaw's probe notes
   that the tools carry no safety annotations; the embedded runner called them without an approval prompt.
 - **Version.** Checked on 2026.8.1; npm had 2026.12.12 on the test date. The `mcp add` flags and the
   `mcp.servers` shape are from 2026.8.1.

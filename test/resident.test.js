@@ -69,7 +69,7 @@ test("a follow-up with a new amount replays the shift locally; others go to the 
   assert.ok(other instanceof DelegateRun);
   await tick();
   const text = sent.at(-1).text;
-  assert.match(text, /再往前 5 秒 -> handled by Cielito without you/);
+  assert.match(text, /再往前 5 秒 -> handled by Jarvis without you/);
   assert.match(text, /BGM再来3秒 -> handled/);
   // While that run is open, even a perfect follow-up is not taken locally.
   assert.ok(runs.start("往后2秒") instanceof DelegateRun);

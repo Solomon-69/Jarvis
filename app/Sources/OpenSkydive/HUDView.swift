@@ -17,8 +17,10 @@ struct HUDView: View {
     var body: some View {
         VStack(spacing: 8) {
             bar
-            status
-            TaskList(board: board)
+            if !model.settings.blob { // with the blob, the bar is only the bar: models, voice and Settings are under the blob
+                status
+                TaskList(board: board)
+            }
         }
         // Liquid Glass is drawn by the compositor, so the panel's own pixels under a glass capsule are
         // fully transparent, and macOS passes clicks on such pixels to the window below: without this
@@ -51,7 +53,7 @@ struct HUDView: View {
             // "Checking: …") on the right, vertically centred.
             HStack(spacing: 12) {
                 TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
-                          prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
+                          prompt: Text(model.settings.blob ? "I'm listening…" : "I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
                     .textFieldStyle(.plain)
                     // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
                     .onChange(of: model.text) { Self.caretToEnd() }
@@ -60,7 +62,7 @@ struct HUDView: View {
                     .font(.system(size: 17, weight: model.text.isEmpty ? .semibold : .medium))
                     .focused($focused)
                     .onSubmit { model.submit() }
-                if model.text.isEmpty {
+                if model.text.isEmpty, !model.settings.blob {
                     Text(model.listeningLanguage).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -89,6 +91,7 @@ struct HUDView: View {
     }
 
     private var caption: String? {
+        if model.settings.blob { return nil }
         switch model.mode {
         case .steer: return String(ui: "Steering the running task")
         case .continueLast: return String(ui: "Continuing the last task · ⌘N for a new one")
@@ -97,10 +100,11 @@ struct HUDView: View {
     }
 
     private var placeholder: String {
+        if model.settings.blob { return String(ui: "Ask Jarvis anything") }
         switch model.mode {
         case .steer: return String(ui: "Add a correction, or press Esc to stop")
         case .continueLast: return String(ui: "Follow up on the last task")
-        case .fresh: return String(ui: "Tell Cielito what to do")
+        case .fresh: return String(ui: "Tell Jarvis what to do")
         }
     }
 
@@ -121,7 +125,7 @@ struct HUDView: View {
                     .background(Circle().fill(Color.white.opacity(0.14)))
             }
             .buttonStyle(.plain)
-            .help("Voice mode: keeps listening and runs what is meant for Cielito until you stop it")
+            .help("Voice mode: keeps listening and runs what is meant for Jarvis until you stop it")
         }
     }
 

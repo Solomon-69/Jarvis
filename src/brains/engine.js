@@ -11,7 +11,7 @@ export const BRAIN_PORT = Number(process.env.OPENSKYDIVE_BRAIN_PORT) || 18970;
 const SLEEP_AFTER_S = 20 * 60;
 const LOAD_MS = 180_000;
 
-export const engineArgs = ({ file, port, ctx = 16384 }) => ["-m", file, "--host", "127.0.0.1", "--port", String(port), "--alias", "cielito", "-np", "1", "-ngl", "99", "-c", String(ctx),
+export const engineArgs = ({ file, port, ctx = 16384 }) => ["-m", file, "--host", "127.0.0.1", "--port", String(port), "--alias", "jarvis", "-np", "1", "-ngl", "99", "-c", String(ctx),
   "--jinja", "--no-webui", "--offline", "--reasoning", "off", "--sleep-idle-seconds", String(SLEEP_AFTER_S), "--cache-ram", "512"]; // old requests kept in memory: 8 GB unless told
 
 export class Engine {

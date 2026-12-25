@@ -97,11 +97,11 @@ test("a key removed from the file is not written back from memory", () => {
 });
 
 test("a drawing run thinks at high on a hosted model unless the user picked a level for it", () => {
-  const flare = { name: "cielito-cloud", baseUrl: "https://g/v1", model: "Mars-2.0 Flare", reasoningStyle: "openai", reasoningDefault: "low" };
+  const flare = { name: "jarvis-cloud", baseUrl: "https://g/v1", model: "Mars-2.0 Flare", reasoningStyle: "openai", reasoningDefault: "low" };
   const body = (settings) => plannerConfig(flare, settings).agentExtraBody?.reasoning_effort;
   assert.equal(body({}), "low");
   assert.equal(body(drawSettings(flare, {})), "high");
-  const picked = { reasoningBy: { "cielito-cloud": "medium" } };
+  const picked = { reasoningBy: { "jarvis-cloud": "medium" } };
   assert.equal(drawSettings(flare, picked), picked);
   assert.equal(body(drawSettings(flare, picked)), "medium");
   const none = {};

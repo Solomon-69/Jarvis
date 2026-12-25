@@ -31,7 +31,7 @@ meanwhile does not move the cursor off its cell.
 Excel for Mac is sandboxed: besides its own container it may read only `~/Movies`, `~/Music` and
 `~/Pictures` (its `com.apple.security.assets.*` entitlements), and its `make new picture` command fails
 ("Can't make class picture") from AppleScript. The icon step uses a file in those folders as it is and
-copies any other to `~/Pictures/Cielito/icons`, then fills a rounded-rectangle shape with it (`user
+copies any other to `~/Pictures/Jarvis/icons`, then fills a rounded-rectangle shape with it (`user
 picture`), outline hidden. A path Excel may not read fails with "Parameter error"; the app-hosted service
 may not write into Excel's container (EPERM). Measured: 3 icons at 28 pt in 1.4 s.
 

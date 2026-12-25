@@ -17,6 +17,7 @@ import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { agentSettings } from "./settings.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
+import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { resizeBar } from "./bar.js"; import { placeBar } from "./barplace.js";
 import { changeSettings } from "./appsettings.js";
@@ -83,7 +84,7 @@ export class DelegateRun {
     } catch { /* no settings: none chosen */ }
     if (picked === NO_BRAIN && decider !== "mcp") { this.code = "no_model"; return this.finish(false, NO_BRAIN_TEXT, "error"); }
     this.code = "no_agent";
-    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `cielito claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
+    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `jarvis claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
   }
 
   // Take the thread (the previous run on it has settled) and log the instruction. Returns whether
@@ -192,6 +193,7 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
+      if (name === "act" && args.app && !draws) await stageOf(this).enter(args.app); // the user sees the app that is worked in (stage.js)
       result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : isNativeTool(name) ? await this.direct(name, args, signal)
@@ -214,6 +216,7 @@ export class DelegateRun {
   // A whole job in one call, without the screen (native-tools/).
   async direct(name, args, signal) {
     const r = await runNativeTool(name, args, nativeContext(this, signal));
+    stageOf(this).show(name, args, r);
     return text(r.text, r.text.startsWith("error"));
   }
 
@@ -228,6 +231,7 @@ export class DelegateRun {
     }
     // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
     const v = this.outcome.verdict(answer, done, this.said);
+    if (v.code) this.code = v.code;
     this.finish(v.ok, withSkipped(v.text, this.rules), v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");
   }
@@ -236,12 +240,15 @@ export class DelegateRun {
   // (lanes.js, desk.js); a background launch waits only for its app.
   async open({ app, front = false, url, search }) {
     if (!app) return text("error: app is required", true);
+    const stage = stageOf(this);
+    front ||= stage.on;
     const web = webTarget(String(app), { url, search });
     if (web?.error) return text(`error: ${web.error}`, true);
     if (web) {
-      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
+      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x, ...stage.web(app) }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
       return text(said, said.startsWith("error"));
     }
+    stage.is(app);
     const x = this.rt.engine?.x;
     await this.queued(async () => {
       let raised = false;
@@ -253,7 +260,7 @@ export class DelegateRun {
 
   async settings() {
     await this.queued(() => openSettings(), { reset: false, exclusive: true, label: `${CLIENT} open_settings (foreground)` });
-    return text("ok: Cielito Settings is open in front of the user");
+    return text("ok: Jarvis Settings is open in front of the user");
   }
 
   queued(fn, opts) { return this.rt.run ? this.rt.run(fn, opts) : fn(); }
@@ -290,7 +297,7 @@ export class DelegateRun {
 
   remember(name, args, note) {
     if (!args.app) return;
-    if (name === "observe" && !note.startsWith("cielito")) this.latest.set(args.app, note);
+    if (name === "observe" && !note.startsWith("jarvis")) this.latest.set(args.app, note);
     if (name === "act") {
       try { const s = JSON.parse(note).state; if (s) this.latest.set(args.app, s); } catch { /* error text */ }
     }

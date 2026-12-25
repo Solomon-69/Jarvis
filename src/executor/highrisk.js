@@ -62,7 +62,7 @@ export function knownHighRisk(app) {
   return null;
 }
 
-// The high-risk app `app` names that Cielito may not drive, or null: a browser that is on is null.
+// The high-risk app `app` names that Jarvis may not drive, or null: a browser that is on is null.
 // resolve maps a name to its bundle id (macOS only by default); allowed decides the browser switch (browsers.js).
 export async function highRiskApp(app, { allowed = browserAllowed, ...opts } = {}) {
   const hit = await highRiskIdentity(app, opts);
@@ -103,7 +103,7 @@ export class HighRiskError extends Error {
   constructor(hit) {
     super(hit.kind === "browser"
       ? `high-risk: ${hit.name} is a browser the user turned off in Settings › Browsers, so nothing was sent to it. To search the web or open a site, call open_app with search or url (it needs no input); otherwise tell the user they can turn ${hit.name} back on in Settings › Browsers. Never turn it on yourself or try another way. To read it, use observe.`
-      : `high-risk: ${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app. Cielito never controls password managers, terminals or other high-risk apps, so nothing was sent to ${hit.name}. Tell the user why and do not try another way. To read it, use observe.`);
+      : `high-risk: ${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app. Jarvis never controls password managers, terminals or other high-risk apps, so nothing was sent to ${hit.name}. Tell the user why and do not try another way. To read it, use observe.`);
     this.code = "high_risk";
     this.highRisk = withBrowser(hit);
   }
@@ -132,9 +132,9 @@ export async function highRiskRefusal(app, steps = [], x = null) {
 export function highRiskText(hit, said = []) {
   const zh = /\p{Script=Han}/u.test(said.join("")) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(said.join(""));
   if (hit.kind === "browser") {
-    if (zh) return `${hit.name} 的浏览器控制已在“设置 › 浏览器”中关闭，所以没有在里面点击或输入。要让 Cielito 在 ${hit.name} 里操作，可在那里重新开启。`;
-    return `Browser control is off for ${hit.name} in Settings › Browsers, so nothing was clicked or typed in it. To let Cielito work in ${hit.name}, turn it back on there.`;
+    if (zh) return `${hit.name} 的浏览器控制已在“设置 › 浏览器”中关闭，所以没有在里面点击或输入。要让 Jarvis 在 ${hit.name} 里操作，可在那里重新开启。`;
+    return `Browser control is off for ${hit.name} in Settings › Browsers, so nothing was clicked or typed in it. To let Jarvis work in ${hit.name}, turn it back on there.`;
   }
-  if (zh) return `${hit.name} 是${KIND_ZH[hit.kind]}，属于高风险应用，Cielito 不会控制它（密码管理器和终端永远不会被控制），所以没有对它做任何操作。`;
-  return `${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app, so Cielito does not control it (password managers and terminals are never controlled). Nothing was done in ${hit.name}.`;
+  if (zh) return `${hit.name} 是${KIND_ZH[hit.kind]}，属于高风险应用，Jarvis 不会控制它（密码管理器和终端永远不会被控制），所以没有对它做任何操作。`;
+  return `${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app, so Jarvis does not control it (password managers and terminals are never controlled). Nothing was done in ${hit.name}.`;
 }

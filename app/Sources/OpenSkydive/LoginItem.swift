@@ -1,4 +1,4 @@
-// Opens Cielito.app at login. The app hosts the service, so the service then starts with
+// Opens Jarvis.app at login. The app hosts the service, so the service then starts with
 // the user's session under the app's own Accessibility and Screen Recording grants; a service
 // started by launchd runs as a bare node process that macOS denies both.
 // UserDefaults "openAtLogin" (default true) turns it off: `defaults write com.solomon.macpilot openAtLogin -bool false`.
@@ -14,7 +14,7 @@ enum LoginItem {
             if wanted, item.status != .enabled { try item.register() }
             if !wanted, item.status == .enabled { try item.unregister() }
         } catch {
-            NSLog("Cielito: login item not changed: \(error.localizedDescription)")
+            NSLog("Jarvis: login item not changed: \(error.localizedDescription)")
         }
     }
 }

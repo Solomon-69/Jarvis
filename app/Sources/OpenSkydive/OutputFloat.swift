@@ -77,7 +77,7 @@ final class OutputFloat {
                 // Glass pixels are drawn by the compositor and would pass clicks through: this fill keeps the
                 // card clickable. It covers the card only, so the space beside a short line or under a short transcript stays click-through.
                 .background(Color.black.opacity(0.01))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: settings.blob ? .topTrailing : .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: settings.blob ? .top : .topLeading)
         }
         panel.contentView = NSHostingView(rootView: LocalizedRoot { view })
         panel.setContentSize(size())
@@ -127,7 +127,7 @@ final class OutputFloat {
         }
     }
 
-    /// With the blob on, results always come out under it.
+    /// With the blob on, answers always come in the middle of the screen, where the bar opens.
     private var atBar: Bool { settings.resultsAtBar || settings.blob }
 
     private func appear() {
@@ -151,10 +151,10 @@ final class OutputFloat {
     /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
     private func barSlot(_ size: NSSize) -> NSRect {
         let bar = barFrame()
-        let under = barVisible() ? bar.minY : bar.maxY - scaled(settings.blob ? Blob.reach : RunBadge.reach)
-        // Under the blob the card's right edge is the blob's: both sit in the corner.
-        let x = settings.blob ? Blob.screen.visibleFrame.maxX - scaled(Blob.inset - Self.margin) - size.width : bar.midX - size.width / 2
-        return clamped(NSRect(x: x, y: under - size.height + scaled(Self.margin),
+        // With the blob on, the answer is in the middle of the screen: in the bar's own place, or right under it.
+        let under = settings.blob ? (barVisible() ? bar.maxY - scaled(2 * Self.margin + 56 - 8) : bar.maxY - scaled(Self.margin))
+            : barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
+        return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
     }
 

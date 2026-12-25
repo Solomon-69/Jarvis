@@ -1,4 +1,4 @@
-// Settings > Model, top: the brains Cielito can use, as cards like the voice models. Claude (the user's own Claude
+// Settings > Model, top: the brains Jarvis can use, as cards like the voice models. Claude (the user's own Claude
 // Code session, ClaudeSession), and local servers: LM Studio, Qwen4 on oMLX (measured) and Qwen2.5-VL on Ollama, whose
 // Set up opens ModelSetupSheet with the steps and a prompt an agent can follow. Use adds the provider to config.json
 // (docs/models.md presets), makes it active, saves and restarts the service.
@@ -16,12 +16,12 @@ struct ModelPreset: Identifiable {
     var brand: String? = nil
 
     static let qwen = ModelPreset(entry: .localDefault, title: String(ui: "Qwen4 on this Mac (oMLX)"),
-                                  detail: String(ui: "**Runs on this Mac**: private, free and no quota. The model Cielito is measured with."),
+                                  detail: String(ui: "**Runs on this Mac**: private, free and no quota. The model Jarvis is measured with."),
                                   badge: String(ui: "Most accurate clicks"), measured: String(ui: "20/20 clicks"))
     static let ollama = ModelPreset(entry: ProviderEntry(raw: ["name": "ollama", "baseUrl": "http://127.0.0.1:11434/v1", "model": "qwen2.5vl:7b",
                                                                 "convention": "pixels", "stream": true]),
                                     title: String(ui: "Qwen2.5-VL 7B on Ollama"),
-                                    detail: String(ui: "**Easiest local install**: one app and one download. Smaller, and not yet measured with Cielito."))
+                                    detail: String(ui: "**Easiest local install**: one app and one download. Smaller, and not yet measured with Jarvis."))
     static let lmstudio = ModelPreset(entry: ProviderEntry(raw: ["name": "lm-studio", "baseUrl": "http://127.0.0.1:1234/v1", "model": "qwen3.5-4b-mlx",
                                                                   "convention": "norm1000", "stream": true]),
                                       title: String(ui: "Qwen3.5 4B on LM Studio"),
@@ -86,7 +86,7 @@ struct ModelCardsSection: View {
 
     private var claudeCard: some View {
         SettingsCard(icon: BrandTile(brand: "claude-code", symbol: "sparkles"), name: Text(verbatim: "Claude"), highlight: Text("Best results"),
-                     detail: Text("**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Cielito never sees that sign-in."),
+                     detail: Text("**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Jarvis never sees that sign-in."),
                      chips: [claudeInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
                              claudeAttached ? cardChip("circle.fill", Text("Running"), tint: .green) : cardChip("circle", Text("Not running"), tint: .secondary),
                              editionChip(.convenient)].compactMap { $0 },

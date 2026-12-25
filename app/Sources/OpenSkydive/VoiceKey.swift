@@ -2,7 +2,7 @@
 // bar and starts voice input, a second tap ends the take and sends it; held down, it talks until
 // released. Keys are read from a listen-only HID event tap, which sees Fn/🌐 before macOS acts on
 // it; without the tap (no grant) an NSEvent global monitor stands in. Both use the Accessibility
-// grant Cielito already has. Decisions go to the unified log (`log stream --predicate
+// grant Jarvis already has. Decisions go to the unified log (`log stream --predicate
 // 'subsystem == "com.solomon.macpilot"'`).
 import AppKit
 import Carbon.HIToolbox

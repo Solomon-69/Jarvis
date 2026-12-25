@@ -46,7 +46,7 @@ export async function runNotesFind(args = {}, { run = exec } = {}) {
   const found = rankNotes(notes, args.query);
   if (!found.length) return { text: `ok: no note mentions “${args.query}” (${notes.length} notes looked at)` };
   const shown = found.slice(0, MAX_NOTES).map((n) => `## ${n.title} (changed ${new Date(n.changed).toLocaleDateString("en-CA")})\n${n.text.slice(0, MAX_CHARS)}${n.text.length > MAX_CHARS ? " …" : ""}`);
-  return { text: `ok: ${found.length} note${found.length === 1 ? "" : "s"}${found.length > MAX_NOTES ? `, the best ${MAX_NOTES} follow` : ""}\n${shown.join("\n\n")}` };
+  return { text: `ok: ${found.length} note${found.length === 1 ? "" : "s"}${found.length > MAX_NOTES ? `, the best ${MAX_NOTES} follow` : ""}\n${shown.join("\n\n")}`, ...(args.query && found[0].id && { id: found[0].id }) };
 }
 
 async function append(notes, args, run) {
