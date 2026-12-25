@@ -25,6 +25,7 @@ const temp = (name, text) => { const f = join(mkdtempSync(join(tmpdir(), "jarvis
 const plain = (s) => String(s ?? "").replace(/[\\/:*?"<>|\n\r]+/g, " ").trim().slice(0, 60);
 const csv = (rows) => rows.map((r) => r.map((v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
 
+const BOX_MS = 8000; // Calendar starts, reads the file and asks
 const HAND = {
   /** A note of its own. The fixed rule lets text only into a note that is still empty, so a "New Note" that did nothing harms no other note. */
   async new_note({ text }, run) {
@@ -61,7 +62,14 @@ const HAND = {
     if (args.action !== "add") return null;
     const e = icsEvent(args), x = run.rt.engine.x;
     await open(run, { app: "Calendar", file: temp(`${plain(args.title)}.ics`, e.ics) });
-    for (let i = 0; i < 20; i++) {
+    // Its box is a window of its own, which the tree of the front window does not show. "Added" only when the box has gone (it stood
+    // open once while the answer said that the event was in); Calendar may still be starting, so there is time for it to come.
+    for (const end = Date.now() + BOX_MS; Date.now() < end; await wait(150)) {
+      const box = (await x.popups?.("Calendar") ?? []).find((p) => p.buttons?.includes("OK") && p.buttons.length > 1 && !p.password);
+      if (box && !args.calendar) {
+        const how = (await x.popupPress("Calendar", box, "OK"))?.result;
+        return { text: how === "closed" ? `ok: added ${e.said}` : `error: Calendar still asks which calendar ${e.said} goes in (OK: ${how}). It is not added yet: answer that box, do not add the event again.` };
+      }
       const tree = await x.ax("Calendar").catch(() => ""), ok = lineOf(tree, /^\s*\d+ button (?:OK|Add|Ajouter|Añadir)\b/);
       if (ok) {
         const pick = lineOf(tree, /^\s*\d+ pop ?up button/), list = [];
@@ -69,9 +77,8 @@ const HAND = {
         await steps(run, "Calendar", [...list, { click: Number(ok.trim().split(" ")[0]) }]);
         return { text: `ok: added ${e.said}` };
       }
-      await wait(150);
     }
-    return { text: `ok: Calendar took ${e.said}` };
+    return { text: `unsure: Calendar opened ${e.said} and showed no box. Look at that day before saying it is added; do not add it again.` };
   },
 };
 

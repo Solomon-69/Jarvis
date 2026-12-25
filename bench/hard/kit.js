@@ -16,7 +16,9 @@ export const sh = (cmd, args, ms = 15000) => { try { return execFileSync(cmd, ar
 export const osa = (script, ms = 8000) => new Promise((ok) => execFile("osascript", ["-e", script], { timeout: ms }, (e, out) => ok(e ? "" : String(out).trim())));
 export const show = (...args) => sh("open", ["-g", ...args]);
 export const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-export const quit = async (app) => { if (sh("pgrep", ["-x", app])) await osa(`tell application "${app}" to quit saving no`); for (let i = 0; i < 40 && sh("pgrep", ["-x", app]); i++) await wait(150); };
+// Only these are told to quit by a script: each further app would make macOS ask whether Claude may control it. The others hold no documents.
+const SCRIPTED = new Set(["Safari", "TextEdit", "Numbers", "Pages", "Preview", "QuickTime Player"]);
+export const quit = async (app) => { if (sh("pgrep", ["-x", app])) { if (SCRIPTED.has(app)) await osa(`tell application "${app}" to quit saving no`); else sh("pkill", ["-TERM", "-x", app]); } for (let i = 0; i < 40 && sh("pgrep", ["-x", app]); i++) await wait(150); };
 /** Opens one of the job's pages in Safari and waits until it is the page in front. */
 export async function page(name, title) { for (let i = 0; i < 3; i++) { show("-a", "Safari", at(name)); for (let k = 0; k < 20; k++) { await wait(300); if ((await osa('tell application "Safari" to get name of front document')).startsWith(title)) return; } } }
 export const url = () => osa('tell application "Safari" to get URL of front document');

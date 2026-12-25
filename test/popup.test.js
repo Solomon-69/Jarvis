@@ -95,3 +95,9 @@ test("a button the agent never read still gets its place on screen, so the point
   const ev = await resolveStep(x, undefined, { app: "a", action: "click", label: "element 4" });
   assert.deepEqual([ev.point, ev.label], [[300, 200], "Allow"]);
 });
+
+test("a crash notice is ignored; a question about access never is", () => {
+  const box = (text, buttons) => decide({ id: "1", app: "com.apple.UserNotificationCenter", kind: "system", signer: "apple", title: "", text, buttons });
+  assert.deepEqual([box("Adobe Premiere quit unexpectedly.", ["Reopen", "Ignore", "Report…"]).how, box("Adobe Premiere quit unexpectedly.", ["Reopen", "Ignore", "Report…"]).button], ["auto", "Ignore"]);
+  assert.notEqual(box("“claude” wants access to control “Numbers”.", ["Don’t Allow", "Allow"]).how, "auto");
+});

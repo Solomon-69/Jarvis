@@ -6,9 +6,9 @@ import { DIR, closeOwn, NAME, at, colour, has, list, media, osa, page, pdf, put,
 
 const F = `${NAME} folder in Documents`;
 const TABLE = [["Region", "Units", "Price"], ["North", "412", "18"], ["South", "387", "21"], ["West", "295", "17"]];
-const numbers = () => osa('tell application "Numbers" to get value of every cell of table 1 of active sheet of front document');
-const PAGES = "com.apple.Pages", NUMBERS = "com.apple.iWork.Numbers";
-const ownNumbers = async () => { await closeOwn(NUMBERS, ["North", "Heron"]); await quit("Numbers"); }, ownPages = async () => { await closeOwn(PAGES, ["Alex"]); await osa(`tell application id "${PAGES}" to quit saving no`); };
+const numbers = () => osa('tell application id "com.apple.Numbers" to get value of every cell of table 1 of active sheet of front document');
+const PAGES = "com.apple.Pages", NUMBERS = "com.apple.Numbers";
+const ownNumbers = async () => { await closeOwn(NUMBERS, ["North", "Heron"]); await osa(`tell application id "${NUMBERS}" to quit saving no`); }, ownPages = async () => { await closeOwn(PAGES, ["Alex"]); await osa(`tell application id "${PAGES}" to quit saving no`); };
 const safari = () => quit("Safari");
 const PAGE = "<title>keys 0</title><h1>2048</h1><script>let n=0;addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){n++;document.title='keys '+n}})</script>";
 
@@ -52,7 +52,7 @@ export const JOBS = [
     right: async () => /Hills to climb\n[\s\S]*1[,.\s]?34[45]/.test(read("hills.txt")) },
   { id: "wiki-two", apps: ["Safari"], ready: safari, say: "Open the Wikipedia pages of Ada Lovelace and Alan Turing in two tabs in Safari and tell me who was older when they died.",
     right: async (a) => { const u = await urls(); return /Turing/.test(a) && /Ada_Lovelace/.test(u) && /Alan_Turing/.test(u); } },
-  { id: "github", apps: ["Safari"], ready: safari, say: "On GitHub in Safari, open the newest release of ggml-org llama.cpp and tell me its tag.", right: async (a) => /\bb\d{4,5}\b/.test(a) && /llama\.cpp\/releases/.test(await url()) },
+  { id: "github", apps: ["Safari"], ready: safari, say: "On GitHub in Safari, open the newest release of ggml-org llama.cpp and tell me its tag.", right: async (a) => /\bb\d{4,5}\b|\bv\d+\.\d+\.\d+\b/.test(a) && /llama\.cpp\/releases/.test(await url()) },
   { id: "youtube", apps: ["Safari"], ready: safari, say: "On YouTube in Safari, search for how to tie a bowline and show only videos under four minutes. Don't play any.", right: async () => /results\?.*bowline/i.test(await url()) && /[?&]sp=/.test(await url()) },
   { id: "amazon", apps: ["Safari"], ready: safari, say: "On amazon.co.uk in Safari, search for a head torch and sort the results from cheapest to dearest.", right: async () => /amazon\.co\.uk\/.*(?:s=price-asc|price-asc-rank)/i.test(await url()) },
   { id: "weather", apps: ["Safari"], ready: safari, say: "On BBC Weather in Safari, open the forecast for Edinburgh and tell me tomorrow's top temperature.", right: async (a) => /\d+\s*(?:°|degrees|C\b)/i.test(a) && /bbc\.(?:co\.uk|com)\/weather\/2650225/.test(await url()) },

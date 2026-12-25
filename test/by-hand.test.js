@@ -50,3 +50,16 @@ test("text goes only into a note that is still empty", () => {
   const at = (empty) => judgeType("x", { bundle_id: "com.apple.Notes", role: "AXTextArea", empty }, ["make a note"], "Notes")?.rule ?? null;
   assert.deepEqual([at(true), at(false)], [null, "note"]);
 });
+
+test("an event counts as added only when Calendar's box has closed", mac, async () => {
+  const box = { id: "1", app: "com.apple.iCal", title: "Add event", text: "Please select a destination calendar:", buttons: ["Cancel", "OK"] };
+  const said = async (result) => {
+    const run = fake(), pressed = [];
+    Object.assign(run.rt.engine.x, { popups: async () => [box], popupPress: async (_a, p, b) => { pressed.push([p.id, b]); return { result }; } });
+    const { text } = await byHand(run, "calendar", { action: "add", title: "Survey", start: "2027-03-14 15:00", end: "2027-03-14 15:45" });
+    assert.deepEqual(pressed, [["1", "OK"]]);
+    return text;
+  };
+  assert.match(await said("closed"), /^ok: added/);
+  assert.match(await said("open"), /^error: .*not added yet/);
+});
