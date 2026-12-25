@@ -7,15 +7,17 @@ struct PermissionsPage: View {
     @ObservedObject var status: PermissionStatus
     var next: () -> Void
     @State private var start = Date()
+    /// The demo gives way to the list, so each purpose fits on one or two lines.
+    private static let demoScale = 0.77
 
     var body: some View {
         OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once, and it can do what you ask without asking again.")) {
-            HStack(alignment: .center, spacing: 24) {
+            HStack(alignment: .center, spacing: 28) {
                 TimelineView(.animation) { ctx in
                     PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
                 }
-                .scaleEffect(0.93)
-                .frame(width: 410)
+                .scaleEffect(Self.demoScale)
+                .frame(width: PermissionDemo.size.width * Self.demoScale, height: PermissionDemo.size.height * Self.demoScale)
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(spacing: 0) {
                         ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
@@ -33,6 +35,8 @@ struct PermissionsPage: View {
                     }
                 }
             }
+            // Clear of the subtitle above and Continue below: the list is the tallest thing on the page.
+            .padding(.vertical, 16)
         } footer: {
             SecondaryLink(title: String(ui: "Set up later"), fill: false, action: next).fixedSize()
             Spacer()
@@ -79,7 +83,7 @@ struct PermissionRow: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 9)
+        .padding(.vertical, 7)
     }
 }
 
