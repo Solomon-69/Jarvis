@@ -63,23 +63,16 @@ enum Permission: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Whether a privacy list takes an app dropped on it. macOS 27.3 sends every one back (PermissionFlow issue 14, and the
-    /// founder's recording of 2026-12-25), so there Jarvis has macOS put it in the list and the person only switches it on.
-    static var listTakesDrops: Bool {
-        if #available(macOS 27.3, *) { return false }
-        return true
-    }
-
-    /// Opens the permission's System Settings list and docks the helper panel on it. Before 27.3 it does without
-    /// CGRequestScreenCaptureAccess / AXIsProcessTrustedWithOptions(prompt: true), whose alerts stay behind System Settings
-    /// after Quit & Reopen; from 27.3 they are how an app gets into the list.
+    /// Opens the permission's System Settings list, with the panel that says to press + there. Since macOS 27.3 that is the only
+    /// way in: the lists take no dropped app and Screen Recording no request either. The Accessibility request still puts Jarvis
+    /// under Recently Requested behind +; on older systems it only leaves an alert behind System Settings.
     @MainActor
     func request() {
         switch self {
         case .screen:
-            if !CGPreflightScreenCaptureAccess() { if !Self.listTakesDrops { _ = CGRequestScreenCaptureAccess() }; openSettings(); DragHelper.shared.present(for: self) }
+            if !CGPreflightScreenCaptureAccess() { openSettings(); DragHelper.shared.present(for: self) }
         case .accessibility:
-            if !AXIsProcessTrusted() { if !Self.listTakesDrops { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }; openSettings(); DragHelper.shared.present(for: self) }
+            if !AXIsProcessTrusted() { if #available(macOS 27.3, *) { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }; openSettings(); DragHelper.shared.present(for: self) }
         case .microphone:
             switch AVCaptureDevice.authorizationStatus(for: .audio) {
             case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { _ in }

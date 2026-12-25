@@ -8,7 +8,7 @@ struct PermissionsPage: View {
     var next: () -> Void
     @State private var start = Date()
     /// As large as the page allows: it is the instruction people follow.
-    private static let demoScale = 1.06
+    private static let demoScale = 1.1
 
     var body: some View {
         OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Allow these once, and it can do what you ask without asking again.")) {
@@ -18,26 +18,20 @@ struct PermissionsPage: View {
                 }
                 .scaleEffect(Self.demoScale)
                 .frame(width: PermissionDemo.size.width * Self.demoScale, height: PermissionDemo.size.height * Self.demoScale)
-                // Where the lists take drops, the strip under the drawn window is not only a picture: Jarvis can be dragged from it.
-                .overlay(alignment: .topLeading) {
-                    let strip = PermissionDemo.panel
-                    if Permission.listTakesDrops { AppDragSource().frame(width: strip.width * Self.demoScale, height: strip.height * Self.demoScale)
-                        .offset(x: strip.minX * Self.demoScale, y: strip.minY * Self.demoScale)
-                        .help("Drag into the list in System Settings") }
-                }
                 VStack(alignment: .leading, spacing: 12) {
                     VStack(spacing: 0) {
                         ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
                             if i > 0 { Divider().overlay(Color.white.opacity(0.08)) }
-                            PermissionRow(permission: p, granted: status.granted[p] == true)
+                            PermissionRow(permission: p, granted: status.granted[p] == true).frame(maxHeight: .infinity)
                         }
                     }
+                    .frame(height: PermissionDemo.size.height * Self.demoScale) // level with the drawing
                     .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                     .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
                 }
             }
-            // Clear of the subtitle above and Continue below: the list is the tallest thing on the page.
-            .padding(.vertical, 16)
+            // The drawing and the list are one height; the pair sits nearer the title than Continue.
+            .padding(.top, 16).padding(.bottom, 72)
         } footer: {
             SecondaryLink(title: String(ui: "Set up later"), fill: false, action: next).fixedSize()
             Spacer()
@@ -85,21 +79,5 @@ struct PermissionRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 7)
-    }
-}
-
-/// The app as a tile to drag, on the panel under System Settings; dropping it on a privacy list adds the app (AppDragSource).
-struct AppTile: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            BrandBadge(size: 38)
-            Text(verbatim: "Jarvis").font(.system(size: 15, weight: .semibold))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.28)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 1.5))
-        .overlay { if Permission.listTakesDrops { AppDragSource().help("Drag into the list in System Settings") } }
-        .fixedSize()
     }
 }

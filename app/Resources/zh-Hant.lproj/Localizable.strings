@@ -29,7 +29,6 @@
 /* Onboarding and permissions */
 "Give Jarvis a hand" = "幫 Jarvis 一把";
 "Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings." = "開啟三項 macOS 授權後，它就能在背景工作時查看、按一下和聆聽。你隨時可以在「系統設定」中收回授權。";
-"Drag into the list in System Settings" = "拖進「系統設定」中的列表";
 "Done" = "完成";
 "Granted" = "已授權";
 "Hand it the busywork" = "瑣事交給它";
@@ -1270,10 +1269,6 @@
 "Yes" = "是";
 "No" = "否";
 "Clicks, types and reads what is on the screen. In the list: System & App Protection Override." = "點按、輸入並讀取螢幕內容。清單名稱：System & App Protection Override。";
-"Drag this tile up into the list" = "把這個圖塊向上拖進列表";
-"Now switch Jarvis on" = "現在打開 Jarvis 的開關";
-"It is in the list above." = "它就在上方的列表裡。";
-"Drop it there, then switch it on." = "放進去，然後打開開關。";
-"Switch Jarvis on in the list" = "在列表中打開 Jarvis";
-"Not there? Press + and pick Jarvis." = "沒有？按一下 +，然後選擇 Jarvis。";
-"Open Full Disk Access, press + and pick Jarvis." = "打開「完整磁碟取用權限」，按一下 +，然後選擇 Jarvis。";
+"Press + in the list and pick Jarvis" = "在列表中按一下 +，然後選擇 Jarvis";
+"Open Full Disk Access first." = "請先打開「完整磁碟取用權限」。";
+"macOS may ask for Touch ID or your password." = "macOS 可能會要求 Touch ID 或密碼。";
