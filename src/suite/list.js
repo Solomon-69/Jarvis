@@ -22,15 +22,15 @@ export function parseList(md) {
 /** What a test makes in Calendar is called "Jarvis Test", so that deleting it again never meets an event of the person's own. */
 const fit = (say) => say.replace(/^Add Test (?=tomorrow|today)/, "Add Jarvis Test ").replace(/^Delete the Test events/, "Delete the Jarvis Test events");
 
-const ASK = /^(?:(?:hey |ok )?jarvis,?\s*)?(?:please\s+)?(?:(re-?)?(?:test|run)|(continue|carry on with|go on with))\b[^\n]*?["“]([^"”\n]+\.md)["”](?:\s+in\s+(?:my\s+)?(.+?))?[.:]?\s*$/i;
+const ASK = /^(?:(?:hey |ok )?jarvis,?\s*)?(?:please\s+)?(?:(re-?)?(?:test|run)|(continue|carry on with|go on with))\b[^\n]*?["“]([^"”\n]+\.md)["”](?:\s+in\s+(?:my\s+)?([^.\n:]+))?/i;
 /** "Jarvis, test everything in "Mac test list.md" in Documents/Jarvis Test." with the rules under it -> what to run, or null. */
 export function suiteAsked(words, home = homedir()) {
-  const [first, ...rest] = String(words).trim().split("\n"), m = ASK.exec(first.trim());
+  const all = String(words).trim(), m = ASK.exec(all), first = m?.[0] ?? "";
   if (!m || !/\b(?:everything|all|tests?|list|continue|carry on|go on|categor\w+)\b/i.test(first)) return null;
   const at = (m[4] ?? "Documents/Jarvis Test").replace(/^~\//, "").replace(/["“”]/g, "").trim();
   const dir = [join(home, at), join(home, "Documents", at)].find((d) => existsSync(join(d, m[3])));
   const only = /\bcategor(?:y|ies)\s+((?:\d+(?:\s*(?:,|and|to|-)\s*)?)+)/i.exec(first), tests = /\btests?\s+(\d+\.\d+(?:\s*(?:,|and)\s*\d+\.\d+)*)/i.exec(first);
-  return { dir: dir ?? null, file: m[3], rules: rest.join("\n").trim(), goOn: !!m[2], cats: only ? numbers(only[1]) : null, ids: tests ? tests[1].split(/\s*(?:,|and)\s*/) : null };
+  return { dir: dir ?? null, file: m[3], rules: all.slice(first.length).replace(/^[.:\s]+/, ""), goOn: !!m[2], cats: only ? numbers(only[1]) : null, ids: tests ? tests[1].split(/\s*(?:,|and)\s*/) : null };
 }
 function numbers(s) {
   const out = [];

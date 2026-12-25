@@ -24,6 +24,8 @@ test("only words that ask for a test list start one", () => {
   mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "Mac test list.md"), LIST);
   const ask = suiteAsked('Jarvis, test everything in "Mac test list.md" in Documents/Jarvis Test.\n\nRules\n- Only to me.', home);
   assert.equal(ask.dir, dir); assert.match(ask.rules, /Only to me/); assert.equal(ask.goOn, false);
+  const flat = suiteAsked('Jarvis, test everything in "Mac test list.md" in Documents/Jarvis Test. How to do the tests - Only to me. Paint - Follow every recipe in "Jarvis painting recipes.md".', home); // a box of one line loses the line ends
+  assert.equal(flat.dir, dir); assert.match(flat.rules, /^How to do the tests - Only to me.*painting recipes/);
   assert.deepEqual(suiteAsked('test categories 4 to 6 and 9 in "Mac test list.md"', home).cats, [4, 5, 6, 9]);
   assert.deepEqual(suiteAsked('run tests 4.1, 4.2 in "Mac test list.md"', home).ids, ["4.1", "4.2"]);
   assert.equal(suiteAsked('continue the tests in "Mac test list.md"', home).goOn, true);
