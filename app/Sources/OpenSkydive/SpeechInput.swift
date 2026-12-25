@@ -95,11 +95,14 @@ final class SpeechInput {
             onMain { $0.sound.hear(value) }()
         }
         Task {
-            // Only Apple needs Speech Recognition; local models only need the microphone.
-            var isApple = false
-            if case .apple = choice { isApple = true }
-            guard await Self.mayListen(speech: isApple) else {
-                end(error: String(ui: "Allow Microphone and Speech Recognition in Settings to talk to Jarvis"))
+            // Only the recognizer of older systems (LegacyASR) needs Speech Recognition; every other one only the microphone.
+            var dictation: [Locale] = [], isLegacy = false
+            if case .apple(let locales) = choice {
+                if #available(macOS 26, *) { for l in locales { if let d = await AppleASR.supportedLocale(for: l), !dictation.contains(d) { dictation.append(d) } } }
+                isLegacy = dictation.isEmpty
+            }
+            guard await Self.mayListen(speech: isLegacy) else {
+                end(error: String(ui: "Allow the microphone in Settings to talk to Jarvis"))
                 return
             }
             guard take == generation else { return } // stopped while macOS asked for access
@@ -110,9 +113,6 @@ final class SpeechInput {
                 joinsSegments = continuous
                 endpointed = true
             case .apple(let locales):
-                var dictation: [Locale] = []
-                if #available(macOS 26, *) { for l in locales { if let d = await AppleASR.supportedLocale(for: l), !dictation.contains(d) { dictation.append(d) } } }
-                guard take == generation else { return }
                 if #available(macOS 26, *), let first = dictation.first {
                     recognizer = dictation.count > 1
                         ? MultiASR(locales: dictation, vocabulary: vocabulary, onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)

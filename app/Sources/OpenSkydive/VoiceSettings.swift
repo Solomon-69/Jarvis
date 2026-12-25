@@ -6,6 +6,7 @@ import SwiftUI
 struct VoiceSettingsSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var local = LocalVoiceModels.shared
+    @ObservedObject private var wake = WakeWord.shared
 
     var body: some View {
         Group {
@@ -13,8 +14,9 @@ struct VoiceSettingsSection: View {
         // picks among the same ones). Each card holds its own settings (Apple's language).
         VoiceLocalSection(settings: settings, local: local)
         Section("Voice") {
-            SettingToggle("Listen for “Hey Jarvis”",
-                          "Say it any time, then what you want. Only this Mac listens, for those two words, and nothing is kept or sent.", isOn: $settings.wakeWord)
+            SettingToggle("Listen for “Jarvis” and “Hey Jarvis”",
+                          "Say either one any time, then what you want. Only this Mac listens, for its name alone, and nothing is kept or sent.", isOn: $settings.wakeWord)
+            if !wake.line.isEmpty { Text(verbatim: wake.line).font(.callout).foregroundStyle(.secondary) }
             SettingToggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
             SettingToggle("Voice feedback",
                           "It says what it starts, how it goes and the result, in one of this Mac's own voices. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.", isOn: $settings.speakReplies)

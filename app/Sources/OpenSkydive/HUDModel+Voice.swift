@@ -30,8 +30,8 @@ final class VoiceSession {
     var othersBefore: Set<String> = []
     /// Takes sent since the conversation opened: the first is always for the app, later ones must sound like it.
     var turns = 0
-    /// The last word heard, step taken or answer given: a conversation left alone closes by itself.
-    var lastActive = Date()
+    /// A conversation left alone closes by itself.
+    var clock = ConversationClock(Date())
     var watch: Timer?
     /// Takes in a row that ended empty within a moment of starting: a recognizer that cannot run.
     var quickEmptyTakes = 0
@@ -74,19 +74,14 @@ extension HUDModel {
         listen()
     }
 
-    /// Seconds a conversation stays open after the last word, step or answer: long enough to think, read and go on without calling
-    /// again. "Thanks" or Esc twice ends it at once, and later words must ask for something, so talk with other people does nothing.
-    static let patience: TimeInterval = 120
-
-    /// Closes a conversation nobody goes on with; the wake word opens the next one.
+    /// Closes a conversation nobody goes on with (ConversationClock); the name opens the next one. "Thanks" or Esc twice ends it at once.
     private func watchConversation() {
-        voice.lastActive = Date()
+        voice.clock = ConversationClock(Date())
         voice.watch?.invalidate()
         voice.watch = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self, self.isListening, self.voice.continuous else { t.invalidate(); return }
-                if self.phase == .running || SpeechOutput.shared.isSpeaking || !WakePhrase.strip(self.text).isEmpty { self.voice.lastActive = Date(); return }
-                guard Date().timeIntervalSince(self.voice.lastActive) > Self.patience else { return }
+                guard self.voice.clock.over(Date(), running: self.phase == .running, speaking: SpeechOutput.shared.isSpeaking, talking: !self.text.isEmpty) else { return }
                 self.endVoice(send: false)
                 self.onConversationEnded?()
             }
@@ -95,6 +90,7 @@ extension HUDModel {
 
     /// Ends voice mode. `send` delivers the take in progress (stop button, voice key); Esc discards it.
     func endVoice(send: Bool) {
+        if voice.continuous { ListeningLog.note("conversation over, waiting for the name") }
         voice.continuous = false
         guard isListening else { return }
         // A take that has heard nothing yet is dropped: finishing it only earns a "no audio" error.
@@ -147,7 +143,7 @@ extension HUDModel {
             since: since,
             onPartial: { [weak self] in
                 guard let self else { return }
-                text = WakePhrase.strip(Vocabulary.correct($0, extra: fixes))
+                text = WakePhrase.strip(WakePhrase.spelled(Vocabulary.correct($0, extra: fixes)), first: voice.turns == 0)
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if voice.turns == 0 || !elsewhere { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
@@ -164,10 +160,10 @@ extension HUDModel {
     /// A finished utterance in continuous mode (the recognizer's segments joined until the speaker pauses,
     /// SpeechInput+Pause.swift): deliver while the mic stays live.
     private func utteranceHeard(_ raw: String) {
-        let line = Vocabulary.correct(raw, extra: settings.vocabulary)
-        let heard = WakePhrase.strip(line).trimmingCharacters(in: .whitespacesAndNewlines), called = WakePhrase.calls(in: line)
-        if called { voice.othersBefore = Set(MicUsers.others()); voice.turns = 0; voice.lastSent = nil }
-        voice.lastActive = Date()
+        let line = WakePhrase.spelled(Vocabulary.correct(raw, extra: settings.vocabulary))
+        let called = WakePhrase.calls(in: line)
+        if called { voice.othersBefore = Set(MicUsers.others()); voice.turns = 0; voice.lastSent = nil; voice.clock.meant(Date()) }
+        let heard = WakePhrase.strip(line, first: voice.turns == 0).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
@@ -199,7 +195,7 @@ extension HUDModel {
     }
 
     private func takeEnded(_ final: String?, error: String?) {
-        let heard = WakePhrase.strip(Vocabulary.correct(final ?? "", extra: settings.vocabulary)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let heard = WakePhrase.strip(WakePhrase.spelled(Vocabulary.correct(final ?? "", extra: settings.vocabulary)), first: voice.turns == 0).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
         let (send, point) = pointMarks.finish(heard)
@@ -274,7 +270,7 @@ extension HUDModel {
                 return
             }
             let sent = verdict?.text ?? heard
-            voice.lastActive = Date()
+            voice.clock.meant(Date())
             if sent != heard { NSLog("Jarvis: voice take rewritten: \(heard) -> \(sent)") }
             submit(sent, point: point)
         }

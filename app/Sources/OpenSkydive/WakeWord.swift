@@ -1,77 +1,91 @@
-// "Hey Jarvis": while the app rests it listens for its name and nothing else, on this Mac, with the same on-device
-// dictation as voice input. The recognizer is fed only while somebody makes a sound, so a quiet room costs next to
-// nothing. The name counts only at the start of what is said after a pause, so talking about the app does not wake it.
+// "Jarvis" or "Hey Jarvis": while the app is open it listens for its name and nothing else, on this Mac. ListeningCheck looks every two
+// seconds whether sound really arrives and starts the listening again when it does not; waking the Mac, unlocking it and another microphone
+// start it again at once. The Mac asks for the microphone only: its own dictation needs no Speech Recognition permission (measured on
+// macOS 27.3), and waiting for that one, which nobody was asked for with another voice model chosen, kept the app deaf.
 import AVFoundation
-import Foundation
-
-/// The wake phrase in a line of recognized speech.
-enum WakePhrase {
-    static let name = "Jarvis"
-    private static let names = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|garvis|charvis"
-    private static let calls = "hey|hay|hi|hello|ok|okay|yo|ey|ay|eh|hé|et|oye|salut|dis|a|play"
-    private static let start = try! NSRegularExpression(pattern: "^\\W*(?:(?:um|uh|euh)\\W+)?(?:(?:\(calls))\\W+){1,2}(?:\(names))\\b\\W*", options: .caseInsensitive)
-    private static let bare = try! NSRegularExpression(pattern: "^\\W*(?:\(names))\\b\\W*", options: .caseInsensitive)
-
-    /// Somebody calls the app: the greeting and the name open the line.
-    static func calls(in text: String) -> Bool { start.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
-
-    /// The line without the call (or the bare name) in front of it.
-    static func strip(_ text: String) -> String {
-        for re in [start, bare] {
-            if let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let r = Range(m.range, in: text) { return String(text[r.upperBound...]) }
-        }
-        return text
-    }
-
-    /// What ends a conversation: "thanks", "that's all", "never mind".
-    static func endsConversation(_ text: String) -> Bool {
-        let ends = "thanks|thank you|thanks a lot|thank you very much|that's all|that's it|that is all|that will be all|never mind|nevermind|forget it|stop listening|go away|goodbye|bye|merci|merci beaucoup|c'est tout|c'est bon|laisse tomber|au revoir|gracias|muchas gracias|eso es todo|nada mas|adios"
-        let around = "ok|okay|great|perfect|cool|no|super|for now|\(name.lowercased())"
-        return plain(text).range(of: "^(?:(?:\(around)) )*(?:\(ends))(?: (?:\(ends)|\(around)))*$", options: .regularExpression) != nil
-    }
-
-    /// What stops the task in progress: "stop", "cancel that".
-    static func stops(_ text: String) -> Bool {
-        plain(text).range(of: "^(?:(?:ok|okay|no|wait|please) )?(?:stop|stop it|stop that|stop now|cancel|cancel it|cancel that|abort|arrete|arrete toi|annule|para|detente|cancela)(?: please| \(name.lowercased()))?$", options: .regularExpression) != nil
-    }
-
-    private static func plain(_ text: String) -> String {
-        strip(text).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "’", with: "'")
-            .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted).filter { !$0.isEmpty }.joined(separator: " ")
-    }
-}
+import AppKit
 
 @MainActor
-final class WakeWord {
+final class WakeWord: ObservableObject {
+    static let shared = WakeWord()
     /// Called with the moment the call began, so voice input can start from there.
     var onWake: ((Date) -> Void)?
+    /// The screen was locked: a conversation that is open ends too.
+    var onLock: (() -> Void)?
     /// Not listening for the name now (a conversation is open).
     var busy: () -> Bool = { false }
-    private var ear: Ear?
+    @Published private(set) var state = ListeningCheck.Verdict.off
+    private var wanted = false
+    private var ear: WakeEar?
     private var id: UUID?
-    private var retry: Timer?
-    private(set) var on = false
+    private var opened = Date.distantPast, restarted = Date.distantPast
+    private var failures = 0
+    private var timer: Timer?
+    /// The languages the Mac's dictation offers among those wanted; nil until macOS has answered.
+    private var locales: [Locale]?
+    private var watching = false
+    /// Without it macOS slows the timers of an app nobody looks at.
+    private var activity: NSObjectProtocol?
 
-    /// Listens as soon as the Mac allows the microphone and speech recognition; never asks for them itself.
-    func set(_ wanted: Bool) {
-        on = wanted
-        retry?.invalidate()
-        retry = nil
-        if !wanted { return close() }
-        open()
-        let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.open() } }
-        t.tolerance = 2
-        RunLoop.main.add(t, forMode: .common)
-        retry = t
+    func set(_ on: Bool) {
+        wanted = on
+        if on, locales == nil { Task { locales = await WakeEar.offered(); check() } }
+        timer?.invalidate()
+        timer = nil
+        if on {
+            watch()
+            activity = activity ?? ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Listening for its name")
+            let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+            t.tolerance = 0.5
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        } else if let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
+        check()
+    }
+
+    private func check() {
+        let now = Date(), scripted = Microphone.scripted != nil
+        var c = ListeningCheck()
+        c.wanted = wanted
+        if #unavailable(macOS 26) { c.supported = false }
+        c.isDeaf = ear?.isDeaf ?? false
+        c.locked = !scripted && Self.screenLocked
+        c.allowed = scripted || Permission.microphone.granted
+        c.hasMicrophone = Microphone.available
+        c.isOpen = ear != nil
+        c.opened = now.timeIntervalSince(opened)
+        c.restarted = now.timeIntervalSince(restarted)
+        c.failures = failures
+        if let ear { (c.quiet, c.zero) = ear.silence(now) }
+        let verdict = c.verdict
+        switch verdict {
+        case .off, .unsupported, .locked, .notAllowed, .noMicrophone: close(); failures = 0
+        case .waiting: break
+        case .open: open()
+        case .listening, .noWords:
+            if c.quiet < 1, c.zero < 1, c.opened > ListeningCheck.zeros { failures = 0 }
+            ear?.refresh()
+        case .restart(let why): restart(why, helped: false)
+        }
+        if verdict == .locked, state != .locked { onLock?() }
+        show(ear != nil && verdict == .open ? .listening : verdict)
     }
 
     private func open() {
-        guard on, ear == nil, Microphone.available, Self.allowed else { return }
-        guard #available(macOS 26, *) else { return }
-        let ear = Ear(heard: { [weak self] at in Task { @MainActor in self?.woke(at) } }, failed: { [weak self] why in
-            Task { @MainActor in NSLog("Jarvis: wake word stopped: \(why)"); self?.close() } // the timer opens it again
-        })
-        do { id = try Microphone.shared.add { ear.hear($0) }; self.ear = ear; NSLog("Jarvis: listening for the wake word") } catch { NSLog("Jarvis: wake word: \(error.localizedDescription)") }
+        guard let locales else { return }
+        let ear = WakeEar(locales, heard: { [weak self] at in Task { @MainActor in self?.woke(at) } })
+        do {
+            id = try Microphone.shared.add { ear.hear($0) }
+            self.ear = ear
+            opened = Date()
+        } catch {
+            if failures == 0 { ListeningLog.note("the microphone did not open: \(error.localizedDescription)") }
+            restarted = Date()
+            failures += 1
+        }
     }
 
     private func close() {
@@ -81,84 +95,71 @@ final class WakeWord {
         ear = nil
     }
 
+    /// A new microphone session and new recognizers. `helped`: asked for by the Mac (woke up, another microphone), so it is no failure.
+    private func restart(_ why: String, helped: Bool = true) {
+        guard ear != nil else { failures = helped ? 0 : failures; return check() }
+        ListeningLog.note("started again: \(why)")
+        restarted = Date()
+        failures = helped ? 0 : failures + 1
+        close()
+        Microphone.shared.restart()
+        open()
+    }
+
     private func woke(_ at: Date) {
-        guard on, !busy() else { return }
-        NSLog("Jarvis: called")
+        guard wanted, !busy() else { return }
+        ListeningLog.note("called")
         onWake?(at)
     }
 
-    private static var allowed: Bool { Microphone.scripted != nil || Permissions.voiceGranted }
+    private func show(_ now: ListeningCheck.Verdict) {
+        guard now != state else { return }
+        if case .restart = now { return }
+        state = now
+        ListeningLog.note("\(now)")
+    }
 
-    /// Works on the audio thread: decides when there is sound, and feeds the recognizer only then.
-    private final class Ear: @unchecked Sendable {
-        private static let hold: TimeInterval = 0.6, lead = 0.5
-        private let heard: (Date) -> Void
-        private let failed: (String) -> Void
-        private let lock = NSLock()
-        private var recognizers: [StreamingRecognizer] = []
-        private var born = Date()
-        private var floor: CGFloat = 0.01
-        private var loud = Date.distantPast
-        private var onset: Date?
-        private var before: [(Date, AVAudioPCMBuffer)] = []
-        private var called = false
-
-        init(heard: @escaping (Date) -> Void, failed: @escaping (String) -> Void) {
-            self.heard = heard
-            self.failed = failed
+    /// The state in a few words, for the settings page.
+    var line: String {
+        switch state {
+        case .off: return ""
+        case .locked: return String(ui: "Paused while the screen is locked.")
+        case .notAllowed: return String(ui: "It cannot hear you: allow the microphone under Permissions.")
+        case .noMicrophone: return String(ui: "It cannot hear you: no microphone is connected.")
+        case .unsupported: return String(ui: "Listening for its name needs macOS 26 or later.")
+        case .noWords: return String(ui: "It cannot understand you yet: the Mac still has to download its speech model.")
+        case .open, .waiting, .restart: return String(ui: "Starting to listen…")
+        case .listening: return String(ui: "Listening now.")
         }
+    }
 
-        func hear(_ buffer: AVAudioPCMBuffer) {
-            let level = SpeechInput.rms(buffer), now = Date()
-            lock.lock()
-            defer { lock.unlock() }
-            floor = level < floor ? level : floor + (level - floor) * 0.002
-            if level > max(0.03, floor * 2.5) { loud = now }
-            if now.timeIntervalSince(loud) < Self.hold {
-                if onset == nil {
-                    onset = now
-                    called = false
-                    renew()
-                    for (_, b) in before { for r in recognizers { r.append(b) } }
-                    before.removeAll()
-                }
-                for r in recognizers { r.append(buffer) }
-            } else {
-                if onset != nil { onset = nil; for r in recognizers { r.cut() } }
-                before.append((now, buffer))
-                while let first = before.first, now.timeIntervalSince(first.0) > Self.lead { before.removeFirst() }
-            }
+    /// What stops a microphone without a word: sleep, another user, another input device.
+    private func watch() {
+        guard !watching, Microphone.scripted == nil else { return }
+        watching = true
+        let again: (String) -> (Notification) -> Void = { why in { [weak self] _ in MainActor.assumeIsolated { self?.restart(why) } } }
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: again("the Mac woke up"))
+        ws.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main, using: again("this user is back"))
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
         }
+        Microphone.onDefaultChange { [weak self] in self?.restart("another microphone") }
+    }
 
-        /// English, and the Mac's other main language: with a French accent the English model hears "déjà vu", the French one "Et Jarvis".
-        private static let locales: [Locale] = {
-            let english = Locale(identifier: "en-US"), mine = SpeechLanguage.locales(for: SpeechLanguage.automatic)
-            return [english] + mine.filter { $0.language.languageCode != english.language.languageCode }.prefix(1)
-        }()
+    /// Asked each time and never remembered, so a missed notice cannot leave it deaf. Nobody can give orders to a locked Mac.
+    private static var screenLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false }
+}
 
-        /// The recognizers, fresh ones every ten minutes: a session that never ends grows.
-        private func renew() {
-            if !recognizers.isEmpty, Date().timeIntervalSince(born) < 600 { return }
-            guard #available(macOS 26, *) else { return }
-            for r in recognizers { r.cancel() }
-            born = Date()
-            let check: (String) -> Void = { [weak self] in self?.check($0) }
-            recognizers = Self.locales.map {
-                AppleASR(locale: $0, vocabulary: ["Hey \(WakePhrase.name)", WakePhrase.name], onPartial: check, onUtterance: check,
-                         onFinished: {}, onError: { [weak self] in self?.failed($0) })
-            }
-        }
+/// What the listening did, with the time (listening.log in the state folder): never what was said.
+enum ListeningLog {
+    private static let file = StateDir.url.appendingPathComponent("listening.log")
+    private static let most = 64_000
 
-        private func check(_ text: String) {
-            guard WakePhrase.calls(in: text) else { return }
-            let at: Date? = lock.withLock {
-                guard !called else { return nil }
-                called = true
-                return (onset ?? loud).addingTimeInterval(-Self.lead)
-            }
-            if let at { heard(at) }
-        }
-
-        func close() { lock.withLock { for r in recognizers { r.cancel() }; recognizers = [] } }
+    static func note(_ line: String) {
+        NSLog("Jarvis: listening: \(line)")
+        let old = (try? Data(contentsOf: file)) ?? Data()
+        let kept = old.count > most ? old.suffix(most / 2) : old
+        try? (kept + Data("\(ISO8601DateFormatter().string(from: Date())) \(line)\n".utf8)).write(to: file, options: .atomic)
     }
 }

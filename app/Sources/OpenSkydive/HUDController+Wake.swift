@@ -8,6 +8,7 @@ extension HUDController {
     func watchWakeWord() {
         wake.busy = { [weak model] in model?.isListening ?? false }
         wake.onWake = { [weak self] in self?.called(at: $0) }
+        wake.onLock = { [weak model] in if model?.isListening == true { model?.endVoice(send: false) } }
         model.onConversationEnded = { [weak self] in
             guard let self, self.isVisible, !self.model.isBusy, !self.panel.isKeyWindow else { return }
             self.hide()

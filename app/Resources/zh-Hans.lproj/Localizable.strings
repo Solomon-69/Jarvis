@@ -256,7 +256,7 @@
 "12 + 44 = 56" = "12 + 44 = 56";
 
 /* Voice */
-"Allow Microphone and Speech Recognition in Settings to talk to Jarvis" = "请在“设置”中允许麦克风和语音识别，才能和 Jarvis 说话";
+"Allow the microphone in Settings to talk to Jarvis" = "在“设置”中允许麦克风，才能和 Jarvis 说话";
 "Speech recognition is unavailable" = "语音识别不可用";
 "The microphone stopped sending audio" = "麦克风停止了声音输入";
 "Microphone could not start: %@" = "麦克风无法启动：%@";
@@ -699,7 +699,6 @@
 
 /* Settings > Connected Agents: agent cards and the Connect sheet (AgentsSettings, AgentConnectSheet, AgentCatalog, AgentPrompts) */
 "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to Jarvis, and see which ones have called it." = "把 DeepSeek Harness、WorkBuddy、豆包等智能体接入 Jarvis，并查看哪些已调用过它。";
-"Connect an agent" = "接入智能体";
 "Pick your agent and click Connect: Jarvis gives you a prompt to paste into it, and the agent sets up the connection itself." = "选择你的智能体，点“连接”：Jarvis 会给你一段提示词，粘贴给它，智能体就会自己配置好连接。";
 "Desktop apps" = "桌面应用";
 "Command line" = "命令行";
@@ -1150,10 +1149,15 @@
 "One download makes every voice below sound like a person. 129 MB." = "下载一次，下面的每个声音都会像真人。129 MB。";
 "Ask Jarvis anything" = "向 Jarvis 提问或下达任务";
 "I'm listening…" = "我在听…";
-"Listen for “Hey Jarvis”" = "聆听“Hey Jarvis”";
+"Listen for “Jarvis” and “Hey Jarvis”" = "聆听“Jarvis”和“Hey Jarvis”";
+"Paused while the screen is locked." = "屏幕锁定时暂停聆听。";
+"It cannot hear you: allow the microphone under Permissions." = "听不到你：请在“权限”中允许麦克风。";
+"It cannot hear you: no microphone is connected." = "听不到你：没有连接麦克风。";
+"Starting to listen…" = "正在开始聆听…";
+"Listening now." = "正在聆听。";
 "Read answers aloud" = "朗读回答";
 "Stop reading answers aloud" = "停止朗读回答";
-"Say it any time, then what you want. Only this Mac listens, for those two words, and nothing is kept or sent." = "随时说出它，再说你想做什么。只有这台 Mac 在听这两个词，不保存也不发送任何内容。";
+"Say either one any time, then what you want. Only this Mac listens, for its name alone, and nothing is kept or sent." = "随时说出其中一个，再说你想做什么。只有这台 Mac 在听，而且只听它的名字，不保存也不发送任何内容。";
 "That did not work. Say it once more?" = "没有成功。再说一遍好吗？";
 "Type to Jarvis" = "打字给 Jarvis";
 "your folders" = "你的文件夹";
@@ -1339,3 +1343,22 @@
 "Press OK on each line, then Turn On" = "逐行点按“好”，然后点按“打开”";
 "Press OK on each line, then Allow" = "逐行点按“好”，然后点按“允许”";
 "This warning is normal. Scroll down for the rest." = "此警告是正常的。向下滚动查看其余内容。";
+"Connect another agent" = "连接其他助手";
+"Connected. New Claude Code sessions can use Jarvis; restart the ones that are open." = "已连接。新的 Claude Code 会话可以使用 Jarvis；已打开的请重新启动。";
+"Claude Code no longer uses Jarvis." = "Claude Code 不再使用 Jarvis。";
+"It works: Claude looked at Finder through Jarvis." = "可以用了：Claude 通过 Jarvis 查看了访达。";
+"Claude did not answer. Try again." = "Claude 没有回应，请重试。";
+"Claude Code on this Mac" = "这台 Mac 上的 Claude Code";
+"Install Claude Code" = "安装 Claude Code";
+"Its maker's own installer opens in Terminal, and you sign in there." = "官方安装程序会在“终端”中打开，你在那里登录。";
+"Found" = "已找到";
+"Connect it to Jarvis" = "把它连接到 Jarvis";
+"Disconnect" = "断开连接";
+"Adds Jarvis to Claude Code for all your projects. You can take it out again here." = "把 Jarvis 添加到 Claude Code，对你的所有项目生效。可以随时在这里移除。";
+"Try it" = "试一试";
+"Let Claude look at Finder" = "让 Claude 看看访达";
+"Jarvis turns orange while Claude is in control, and blue again when it is done." = "Claude 控制时 Jarvis 会变成橙色，完成后恢复蓝色。";
+"One moment…" = "请稍候…";
+"Let your own Claude Code work this Mac through Jarvis. Claude Code asks you before it uses Jarvis; clicking in a browser needs the switch under Browsers as well." = "让你自己的 Claude Code 通过 Jarvis 操作这台 Mac。Claude Code 使用 Jarvis 前会先问你；要在浏览器中点按，还需打开“浏览器”里的开关。";
+"Listening for its name needs macOS 26 or later." = "聆听名字需要 macOS 26 或更高版本。";
+"It cannot understand you yet: the Mac still has to download its speech model." = "还听不懂你说的话：这台 Mac 还需要下载语音模型。";

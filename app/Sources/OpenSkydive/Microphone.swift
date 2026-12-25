@@ -2,6 +2,7 @@
 // after "Hey Jarvis" are never lost between them. It runs while somebody listens and keeps the last seconds, which a
 // new listener can ask for. Nothing is stored or sent. OPENSKYDIVE_MIC_FILE plays a recording instead, for checks.
 import AVFoundation
+import CoreAudio
 
 final class Microphone: @unchecked Sendable {
     static let shared = Microphone()
@@ -13,7 +14,8 @@ final class Microphone: @unchecked Sendable {
 
     struct Unavailable: LocalizedError { var errorDescription: String? }
 
-    private let engine = AVAudioEngine()
+    /// A new one at each start: an engine keeps the device it was made with, and may never come back after sleep.
+    private var engine = AVAudioEngine()
     private let lock = NSLock()
     private var sinks: [UUID: Sink] = [:]
     private var ring: [(at: Date, buffer: AVAudioPCMBuffer)] = []
@@ -46,14 +48,26 @@ final class Microphone: @unchecked Sendable {
             return
         }
         guard AVCaptureDevice.default(for: .audio) != nil else { throw Unavailable(errorDescription: String(ui: "No microphone is available on this Mac")) }
+        engine = AVAudioEngine()
         try tap()
         running = true
         // Headphones came or went: the engine has stopped and its format may be another one.
-        observer = observer ?? NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            guard let self, self.running else { return }
-            self.engine.inputNode.removeTap(onBus: 0)
-            do { try self.tap() } catch { NSLog("Jarvis: microphone did not come back: \(error)"); self.running = false }
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            self?.restart()
         }
+    }
+
+    /// Starts the sound again for the same listeners (main thread). When that fails they hear nothing, and WakeWord tries again.
+    func restart() {
+        guard Self.scripted == nil, !lock.withLock({ sinks.isEmpty }) else { return }
+        halt()
+        do { try start() } catch { ListeningLog.note("the microphone did not come back: \(error.localizedDescription)") }
+    }
+
+    /// Calls back on the main thread when the Mac's chosen microphone becomes another one.
+    static func onDefaultChange(_ changed: @escaping @MainActor () -> Void) {
+        var a = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &a, .main) { _, _ in MainActor.assumeIsolated { changed() } }
     }
 
     private func tap() throws {
@@ -62,7 +76,8 @@ final class Microphone: @unchecked Sendable {
         guard format.sampleRate > 0, format.channelCount > 0, hardware.sampleRate > 0, hardware.channelCount > 0 else {
             throw Unavailable(errorDescription: String(ui: "No microphone is available on this Mac"))
         }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] tapped, _ in
+        // nil: the format the input has now. A given one that no longer fits ends the app.
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] tapped, _ in
             self?.hear(InputChannels.loudest(tapped)) // a mic on input 2+ of an interface (#206)
         }
         engine.prepare()
@@ -74,10 +89,17 @@ final class Microphone: @unchecked Sendable {
 
     private func stop() {
         guard running, Self.scripted == nil else { return }
+        halt()
+        lock.withLock { ring.removeAll() }
+    }
+
+    private func halt() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        guard running else { return }
         running = false
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
-        lock.withLock { ring.removeAll() }
     }
 
     private func hear(_ buffer: AVAudioPCMBuffer) {

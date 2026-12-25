@@ -74,7 +74,8 @@ final class AppleASR: StreamingRecognizer, @unchecked Sendable {
             if await AssetInventory.status(forModules: [transcriber]) != .installed,
                let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                 NSLog("Jarvis: downloading the on-device speech model for \(transcriber.selectedLocales)")
-                try await request.downloadAndInstall()
+                // Without internet a model macOS already has still works.
+                do { try await request.downloadAndInstall() } catch { NSLog("Jarvis: speech model: \(error.localizedDescription)") }
             }
             let best = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: target)
             guard best == target else { throw ASRError("unexpected audio format \(best?.description ?? "none")") }

@@ -1,0 +1,52 @@
+// How the app is called: "Jarvis" or "Hey Jarvis", and the words that end a conversation or stop a task.
+import Foundation
+
+/// The wake phrase in a line of recognized speech.
+enum WakePhrase {
+    static let name = "Jarvis"
+    private static let names = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|charvis"
+    /// What a greeting is heard as when the name follows: with an accent "hey" becomes "a", "et" or "play".
+    private static let calls = "hey|hay|hi|hello|ok|okay|yo|ey|ay|eh|hé|et|oye|salut|dis|a|play|nee|nay"
+    private static let um = "(?:(?:um|uh|euh)\\W+)?"
+    /// The name, greeted or alone, opens the line.
+    private static let opening = regex("^\\W*\(um)(?:(?:\(calls))\\W+){0,2}(?:\(names))\\b\\W*")
+    /// The same further on: after the end of a sentence, or with a clear greeting. In a room that is never quiet a line does not start with the call.
+    private static let later = regex("(?:[.!?…]\\s+\(um)(?:(?:\(calls))\\W+){0,2}|\\b(?:hey|hi|hello|ok|okay|hé|salut)\\W+)(?:\(names))\\b\\W*")
+
+    private static func regex(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p, options: .caseInsensitive) }
+    private static func end(of re: NSRegularExpression, in text: String) -> String.Index? {
+        re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)).flatMap { Range($0.range, in: text) }?.upperBound
+    }
+
+    /// How the voice models that write whole sentences spell the name at the start of one ("Java's open Safari", heard on 26 Dec 2026).
+    private static let misspelt = regex("^\\W*\(um)(?:(?:\(calls))\\W+){0,2}(?:java.?s|jarvas|jarvi.?s|java is)\\b")
+
+    /// The line with the name in its own spelling, for what a voice take heard. The ear that waits for the name does not use this: it would wake too easily.
+    static func spelled(_ text: String) -> String { end(of: misspelt, in: text).map { name + text[$0...] } ?? text }
+
+    /// Somebody calls the app.
+    static func calls(in text: String) -> Bool { end(of: opening, in: text) != nil || end(of: later, in: text) != nil }
+
+    /// The line without the call in front of it. `first`: the line that opened the conversation, whose words before the call were for somebody else.
+    static func strip(_ text: String, first: Bool = false) -> String {
+        guard let from = end(of: opening, in: text) ?? (first ? end(of: later, in: text) : nil) else { return text }
+        return String(text[from...])
+    }
+
+    /// What ends a conversation: "thanks", "that's all", "never mind".
+    static func endsConversation(_ text: String) -> Bool {
+        let ends = "thanks|thank you|thanks a lot|thank you very much|that's all|that's it|that is all|that will be all|never mind|nevermind|forget it|stop listening|go away|goodbye|bye|merci|merci beaucoup|c'est tout|c'est bon|laisse tomber|au revoir|gracias|muchas gracias|eso es todo|nada mas|adios"
+        let around = "ok|okay|great|perfect|cool|no|super|for now|\(name.lowercased())"
+        return plain(text).range(of: "^(?:(?:\(around)) )*(?:\(ends))(?: (?:\(ends)|\(around)))*$", options: .regularExpression) != nil
+    }
+
+    /// What stops the task in progress: "stop", "cancel that".
+    static func stops(_ text: String) -> Bool {
+        plain(text).range(of: "^(?:(?:ok|okay|no|wait|please) )?(?:stop|stop it|stop that|stop now|cancel|cancel it|cancel that|abort|arrete|arrete toi|annule|para|detente|cancela)(?: please| \(name.lowercased()))?$", options: .regularExpression) != nil
+    }
+
+    private static func plain(_ text: String) -> String {
+        strip(text).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "’", with: "'")
+            .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}

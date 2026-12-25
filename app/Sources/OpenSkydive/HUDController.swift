@@ -12,7 +12,7 @@ final class HUDController {
     let pointer = RealPointer()
     let work = WorkState()
     /// "Hey Jarvis" while the app rests (HUDController+Wake).
-    let wake = WakeWord()
+    let wake = WakeWord.shared
     var wakeSubs = Set<AnyCancellable>()
     var escapes: Any?
     /// The app itself in the top-right corner (AppSettings.blob).

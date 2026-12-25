@@ -16,7 +16,7 @@ walk you through the permissions.
 
 ## Use
 
-Say "Hey Jarvis", click the orb in the top-right corner, or tap Left Control to talk. Press `Ctrl+Space` to type.
+Say "Jarvis" or "Hey Jarvis", click the orb in the top-right corner, or tap Left Control to talk. Press `Ctrl+Space` to type.
 `Ctrl+Option+Esc` stops a task. More: [docs/product/jarvis-guide.md](docs/product/jarvis-guide.md).
 
 ## Permissions

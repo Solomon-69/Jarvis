@@ -89,8 +89,6 @@ enum Permission: String, CaseIterable, Identifiable {
 }
 
 enum Permissions {
-    /// Voice input and the wake word may listen, without asking.
-    static var voiceGranted: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized && SFSpeechRecognizer.authorizationStatus() == .authorized }
     static var allGranted: Bool { Permission.allCases.allSatisfy(\.granted) }
     /// Screen Recording and Accessibility are needed for core work; Microphone is optional until voice is used.
     static var requiredGranted: Bool { Permission.screen.granted && Permission.accessibility.granted }
