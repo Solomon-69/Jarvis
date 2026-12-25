@@ -109,8 +109,12 @@ async function openApp(app, { front = false, file = null, url = null, exists } =
   const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
     (e, _out, stderr) => (e ? fail(new Error((stderr || e.message).toString().trim())) : ok())));
   const failed = (e) => { throw new Error(`open ${app}: ${e.message}`); };
+  // Both editions of Numbers, Pages and Keynote may be installed under one name ("Numbers Creator Studio" 16 beside Numbers 14);
+  // the newer has the short bundle id, and the scripts of native-tools/sh.js go to it, so the file must open there too.
+  if (/^(?:Numbers|Pages|Keynote)$/i.test(app)) return once(["-b", `com.apple.${app[0].toUpperCase()}${app.slice(1).toLowerCase()}`]).then(() => app, () => once(["-a", app]).then(() => app, failed));
   if (!/^[\w-]+(\.[\w-]+)+$/.test(app) || app.endsWith(".app")) return once(["-a", app]).then(() => app, failed);
   const name = app.split(".").pop();
+  if (/^com\.apple\.iWork\./.test(app)) return once(["-b", `com.apple.${name}`]).then(() => name, () => once(["-b", app]).then(() => app, () => once(["-a", name]).then(() => name, failed)));
   return once(["-b", app]).then(() => app, (e) => once(["-a", name]).then(() => name, () => failed(e)));
 }
 

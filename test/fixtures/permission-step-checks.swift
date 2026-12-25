@@ -19,11 +19,15 @@ import Foundation
         want(at(.accessibility, 540, 682), .review, "the warnings, loading")
         want(at(.accessibility, 540, 712), .review, "the warnings")
         for (w, h) in [(263, 325), (260, 321), (253, 312)] { want(at(.accessibility, CGFloat(w), CGFloat(h), over: [review]), .confirm, "Touch ID \(w)") }
-        want(at(.accessibility, 420, 500), .pick, "the list of apps")
+        for list in [PermissionStep.List.screen, .accessibility, .files] { want(at(list, 880, 448), .pick, "the window for choosing an app") }
+        want(PermissionStep.now(.files, windows: [main], title: "Privacy & Security"), .open, "the link stops one page early")
+        want(PermissionStep.now(.files, windows: [main], title: "Full Disk Access"), .add, "the right page")
+        want(PermissionStep.now(.files, windows: [main]), .add, "no title")
+        want(PermissionStep.now(.screen, windows: [main], title: "Privacy & Security"), .add, "only that link does it")
         want(at(.screen, 260, 321), .confirm, "Touch ID for the screen")
         want(at(.screen, 540, 440), .pick, "a file window is never the scope question for the screen")
         for list in [PermissionStep.List.screen, .accessibility, .files] {
-            if PermissionStep.all(list).first != .add || PermissionStep.all(list).contains(.done) { print("FAIL order"); exit(1) }
+            if PermissionStep.all(list).first != (list == .files ? .open : .add) || PermissionStep.all(list).contains(.done) { print("FAIL order"); exit(1) }
         }
         print("all checks passed")
     }

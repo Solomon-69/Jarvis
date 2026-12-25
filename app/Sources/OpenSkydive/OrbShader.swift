@@ -3,7 +3,8 @@
 import Metal
 import QuartzCore
 
-struct OrbLook { var phase: Float = 3, tile: Float = 0, pixel: Float = 0, pad: Float = 0 }
+/// `stir`, 0 to 1: how much the edge ripples and the colours churn on top of their slow flow. The size stays.
+struct OrbLook { var phase: Float = 3, tile: Float = 0, pixel: Float = 0, stir: Float = 0 }
 
 final class OrbShader {
     static let shared = OrbShader()
@@ -65,7 +66,7 @@ final class OrbShader {
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Look { float phase, tile, pixel, pad; };
+    struct Look { float phase, tile, pixel, stir; };
     struct At { float4 position [[position]]; float2 p; };
     vertex At corner(uint i [[vertex_id]]) { float2 v = float2(i == 1 ? 3.0 : -1.0, i == 2 ? 3.0 : -1.0); return { float4(v, 0, 1), v }; }
     static float3 m289(float3 x) { return x - floor(x / 289.0) * 289.0; }
@@ -97,10 +98,12 @@ final class OrbShader {
     fragment float4 orb(At in [[stage_in]], constant Look &k [[buffer(0)]]) {
       float2 p = in.p; float r = length(p), a = atan2(p.y, p.x), ph = k.phase;
       if (k.tile > 0.5) return float4(clamp(flow(p, 0.62, ph), 0.0, 1.0), 1);
-      float R = 0.93 * (1.0 + 0.05 * (0.8 * sn(float3(cos(a) * 0.7, sin(a) * 0.7, ph * 0.42)) + 0.22 * sn(float3(cos(a) * 1.15, sin(a) * 1.15, ph * 0.6 + 9.0))));
+      float edge = 0.05 * (0.8 * sn(float3(cos(a) * 0.7, sin(a) * 0.7, ph * 0.42)) + 0.22 * sn(float3(cos(a) * 1.15, sin(a) * 1.15, ph * 0.6 + 9.0)));
+      edge = mix(edge, edge * 0.5 + 0.034 * sn(float3(cos(a) * 1.25, sin(a) * 1.25, ph * 0.75 + 20.0)), k.stir);
+      float R = min(0.93 * (1.0 + edge), 0.99);
       float2 u = p / 1.2; float ru = r / 1.2, Ru = R / 1.2;
       float A = smoothstep(k.pixel, -k.pixel, r - R), e = smoothstep(Ru - 0.3, Ru, ru);
-      float3 c = flow(u, 0.8, ph); c = mix(c, c * float3(0.5, 0.7, 0.95), e * 0.4);
+      float3 c = flow(u + k.stir * 0.16 * float2(sin(ph * 0.55), cos(ph * 0.43)), 0.8, ph); c = mix(c, c * float3(0.5, 0.7, 0.95), e * 0.4);
       c += float3(0.45, 0.6, 0.7) * smoothstep(Ru - 0.075, Ru - 0.01, ru) * (0.18 + 0.3 * smoothstep(-0.3, 0.8, u.y));
       c += float3(0.5, 0.6, 0.6) * smoothstep(0.46, 0.0, length((u - float2(-0.2, 0.44)) * float2(0.8, 1.3))) * 0.3;
       return float4(clamp(c, 0.0, 1.0) * A, A);

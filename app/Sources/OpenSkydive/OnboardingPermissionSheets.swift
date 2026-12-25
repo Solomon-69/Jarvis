@@ -1,7 +1,7 @@
-// The two dialogs the permissions demo shows after +: macOS asking who you are, and its window for choosing an app.
+// The dialogs of the permissions demo, after macOS 27.3.1: choosing an app, Touch ID, what Accessibility asks (OnboardingPermissionAsks).
 import SwiftUI
 
-private struct SheetCard: ViewModifier {
+struct SheetCard: ViewModifier {
     let size: CGSize
     func body(content: Content) -> some View {
         content
@@ -13,7 +13,7 @@ private struct SheetCard: ViewModifier {
     }
 }
 
-private struct SheetButton: View {
+struct SheetButton: View {
     let title: LocalizedStringKey
     var main = false
     var pressed = false
@@ -87,24 +87,26 @@ struct PermissionPickSheet: View {
     }
 
     private var places: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            bar(44)
-            HStack(spacing: 4) {
-                Image(systemName: "square.grid.3x3.fill").font(.system(size: 8)).foregroundStyle(Onb.accent)
-                Text("Applications").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(.black.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .padding(.horizontal, 5).frame(maxWidth: .infinity, alignment: .leading).frame(height: 19)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.1)))
-            bar(38); bar(52)
+        VStack(alignment: .leading, spacing: 2) {
+            place("clock", "Recents")
+            place("menubar.dock.rectangle", "Desktop")
+            place("square.grid.3x3.fill", "Applications", on: true)
+            place("doc", "Documents")
+            place("arrow.down.circle", "Downloads")
             Spacer(minLength: 0)
         }
         .padding(6)
-        .frame(width: 92)
+        .frame(width: 98)
         .background(Color(hex: 0xe9ecf2))
     }
 
-    private func bar(_ width: CGFloat) -> some View {
-        Capsule().fill(Color.black.opacity(0.12)).frame(width: width, height: 6).padding(.leading, 6).frame(height: 17)
+    private func place(_ symbol: String, _ name: LocalizedStringKey, on: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 8)).foregroundStyle(Onb.accent).frame(width: 12)
+            Text(name).font(.system(size: 9.5, weight: on ? .semibold : .regular)).foregroundStyle(.black.opacity(on ? 0.85 : 0.55)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(on ? 0.1 : 0)))
     }
 
     private var apps: some View {

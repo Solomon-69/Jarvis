@@ -1,5 +1,6 @@
 // The mark in the corner, alive: its colours always flow, slowly at rest and quicker while it listens or works; its size never changes.
-// The arrow floats at rest, sways while it listens, and while a task runs glides to a place, presses, and glides on.
+// The arrow floats at rest, sways while it listens, and while a task runs glides to a place, presses, and glides on,
+// with a ripple running round the edge.
 import AppKit
 import SwiftUI
 
@@ -20,7 +21,7 @@ final class OrbView: NSView {
     private var watch: Timer?, looked: CFTimeInterval = 0
     private static var away: Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
     private var mood = OrbMood.rest, still = false
-    private var phase: Double = 3, speed = 0.55
+    private var phase: Double = 3, speed = 0.55, stir = 0.0
     private var x = 0.0, y = 0.0, turn = 0.0, size = 1.0, vx = 0.0, vy = 0.0, clock = 0.0, step = 0.0, place = 0, press = 0.0
     /// Where the arrow goes while it works, in the drawing's units (the orb is 584 across).
     private static let places: [(Double, Double)] = [(-34, -20), (30, -30), (36, 22), (-22, 32), (4, -6)]
@@ -133,6 +134,7 @@ final class OrbView: NSView {
 
     func advance(_ dt: Double) {
         speed += ((mood == .rest ? 0.55 : mood == .listening ? 1.7 : 3.4) - speed) * (1 - exp(-dt * 5))
+        stir += ((mood == .rest ? 0 : mood == .listening ? 0.45 : 1) - stir) * (1 - exp(-dt * 3))
         phase += dt * speed
         clock += dt
         var tx = 9 * sin(clock * 0.7), ty = 7 * sin(clock * 0.53 + 1), tr = 0.03 * sin(clock * 0.6), ts = 1.0
@@ -159,7 +161,7 @@ final class OrbView: NSView {
 
     private func draw() {
         guard bounds.width > 0, glass.drawableSize.width > 0 else { return }
-        OrbShader.shared?.draw(OrbLook(phase: Float(phase)), on: glass)
+        OrbShader.shared?.draw(OrbLook(phase: Float(phase), stir: Float(stir)), on: glass)
         let k = Double(unit), mid = CGPoint(x: bounds.midX + x * k, y: bounds.midY + y * k)
         CATransaction.begin()
         CATransaction.setDisableActions(true)

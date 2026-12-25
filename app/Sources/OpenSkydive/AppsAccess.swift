@@ -6,7 +6,7 @@ import CoreServices
 
 enum AppsAccess {
     static let ids = ["com.apple.finder", "com.apple.systemevents", "com.apple.Notes", "com.apple.reminders", "com.apple.iCal", "com.apple.mail", "com.apple.MobileSMS", "com.apple.AddressBook",
-                      "com.apple.Safari", "com.google.Chrome", "com.apple.Music", "com.apple.Photos", "com.apple.TextEdit", "com.apple.Preview", "com.apple.iWork.Pages", "com.apple.iWork.Numbers",
+                      "com.apple.Safari", "com.google.Chrome", "com.apple.Music", "com.apple.Photos", "com.apple.TextEdit", "com.apple.Preview", "com.apple.Pages", "com.apple.Numbers", "com.apple.Keynote", "com.apple.iWork.Pages", "com.apple.iWork.Numbers",
                       "com.apple.iWork.Keynote", "com.apple.QuickTimePlayerX", "com.apple.systempreferences", "com.spotify.client", "com.microsoft.Word", "com.microsoft.Excel", "com.microsoft.Powerpoint"]
     private static let askedKey = "appsAccessAsked", refusedKey = "appsAccessRefused"
     private static let lookLimit: TimeInterval = 3, answerLimit: TimeInterval = 120

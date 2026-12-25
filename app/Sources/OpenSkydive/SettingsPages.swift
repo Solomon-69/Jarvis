@@ -43,9 +43,11 @@ struct PermissionsSettings: View {
     var onboarding: () -> Void
     @ObservedObject private var access = AppAccess.shared
     @StateObject private var status = PermissionStatus()
+    @StateObject private var tour = PermissionTour()
 
     var body: some View {
         SettingsPage(pane: .permissions) {
+            Section { PermissionTourView(tour: tour, status: status).frame(maxWidth: .infinity).padding(.vertical, 6) }
             Section {
                 ForEach(Permission.allCases) { p in
                     let granted = status.granted[p] == true
@@ -59,9 +61,12 @@ struct PermissionsSettings: View {
                         if granted {
                             Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         } else {
-                            Button("Allow…") { p.request() }
+                            Button("Allow…") { tour.show(p); p.request() }
                         }
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { tour.show(p) }
+                    .help("Show how")
                 }
             } footer: {
                 Text("macOS ties each approval to Jarvis.app. Turning one off in System Settings takes effect at once.")

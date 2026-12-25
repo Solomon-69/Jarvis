@@ -56,14 +56,14 @@ final class DragHelper {
             if doneTicks > Int(2.5 / Self.tick) || windows.isEmpty { close() }
             return
         }
-        guard let front = windows.first(where: { $0.width > 300 }) else {
+        guard let front = windows.first(where: { $0.frame.width > 300 })?.frame else {
             missedTicks += 1
             if missedTicks > Int(10 / Self.tick) { close() }
             panel?.orderOut(nil)
             return
         }
         missedTicks = 0
-        state.step = .now(permission.list, windows: windows.map(\.size))
+        state.step = .now(permission.list, windows: windows.map(\.frame.size), title: windows.last?.title)
         place(at: front)
     }
 
@@ -84,14 +84,14 @@ final class DragHelper {
     }
 
     /// System Settings' windows on screen, front first (top-left origin): the settings window and any dialog over it.
-    static func settingsWindows() -> [CGRect] {
+    static func settingsWindows() -> [(frame: CGRect, title: String?)] {
         let settingsPID = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first?.processIdentifier
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return list.compactMap { w in
-            guard let pid = settingsPID, (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
+            guard let pid = settingsPID, (w[kCGWindowOwnerPID as String] as? pid_t) == pid, [0, 8].contains(w[kCGWindowLayer as String] as? Int ?? -1), // 8: a dialog
                   let b = w[kCGWindowBounds as String] as? [String: CGFloat], let width = b["Width"], let height = b["Height"],
                   width > 200, height > 120 else { return nil }
-            return CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: width, height: height)
+            return (CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: width, height: height), w[kCGWindowName as String] as? String)
         }
     }
 
@@ -129,11 +129,12 @@ struct DragHelperView: View {
 
     private var words: (LocalizedStringKey, LocalizedStringKey) {
         switch state.step {
+        case .open: return ("Open Full Disk Access", "In the list on this page.")
         case .add:
             let hint: LocalizedStringKey = permission == .screen ? "The upper list, not the lower one."
-                : permission == .files ? "Open Full Disk Access first." : "At the bottom left of the list."
+                : "At the bottom left of the list."
             return ("Press + under the list", hint)
-        case .pick: return ("Pick Jarvis", permission == .accessibility ? "Look under Recently Requested." : "In Applications. Then press Open.")
+        case .pick: return ("Pick Jarvis", "In Applications. Then press Open.")
         case .scope:
             return permission == .files ? ("Choose what Jarvis may open", "Full Disk Access lets it find any file.")
                 : ("Press Override System Protections", "Choose Apps allows only some.")

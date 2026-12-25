@@ -128,7 +128,9 @@ enum AppResolver {
             let path = app.bundleURL?.path ?? ""
             return name == query || disp == query || path == query || name.lowercased() == lower || disp.lowercased() == lower
         }
-        guard let app = pick(matches.isEmpty ? partialMatches(query) : matches) else { return nil }
+        // Both editions of Numbers running: the newer, where the scripts go (com.apple.Numbers, not com.apple.iWork.Numbers).
+        let newer = matches.filter { $0.bundleIdentifier?.hasPrefix("com.apple.iWork.") != true }
+        guard let app = pick(matches.isEmpty ? partialMatches(query) : newer.isEmpty ? matches : newer) else { return nil }
         let disp = displayName(for: app, fallback: app.localizedName ?? "")
         return ResolvedApp(pid: app.processIdentifier, name: disp.isEmpty ? query : disp, bundleID: app.bundleIdentifier ?? query, runningApp: app)
     }
