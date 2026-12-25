@@ -109,7 +109,7 @@ const desktop = async ({ to }, { rt }) => { await systemKey(to === "previous" ? 
 async function bright({ to = "up" }, { rt }) {
   const { was, now } = await helper(rt)("brightness", { step: to === "down" ? -0.125 : 0.125 });
   if (Math.abs(now - was) < 0.01) return ok(to === "down" ? "The screen is as dark as it goes." : "The screen is as bright as it goes already.");
-  return ok(to === "down" ? "The screen is darker." : "The screen is brighter.");
+  return ok(`The screen is ${to === "down" ? "darker" : "brighter"}: ${Math.round(now * 100)} percent, from ${Math.round(was * 100)}.`);
 }
 // The play key starts what is stopped and stops what plays, so first: is there sound now?
 const sounding = async (run) => /coreaudiod[^\n]*audio[^\n]*(?:preventuseridlesleep|audio-out)/i.test(await run("/usr/bin/pmset", ["-g", "assertions"]).catch(() => ""));

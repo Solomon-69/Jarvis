@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseList, parseRecipes, suiteAsked } from "../src/suite/list.js";
+import { parseList, parseRecipes, readRecipe, suiteAsked } from "../src/suite/list.js";
 import { Results, median, summary } from "../src/suite/report.js";
 import { SuiteRun } from "../src/suite/runner.js";
 import { putBackLater, putInPlace, sceneOf } from "../src/suite/stage.js";
@@ -114,4 +114,10 @@ test("\"it\" in the next test means what the last one made", async () => {
   const run = new SuiteRun(runs, { dir: tmpdir(), rules: "Only mine." }, "x");
   await run.one({ ...T, say: "Make a note called Jarvis Test" }); await run.one({ ...T, say: "Add milk to it" });
   assert.equal(seen[0], "Only mine."); assert.match(seen[1], /just before this one was "Make a note called Jarvis Test".*Only mine\./s);
+});
+
+test("the code of a recipe goes on the clipboard, not through the agent", () => {
+  const [p] = parseRecipes("# R\n\n## How to run a code painting\n1. Open the editor.\n\n## 1. Sunset\n```js\nfunction draw() {}\n```\nWarm.\n"), r = readRecipe(p);
+  assert.equal(r.code, "function draw() {}\n"); assert.match(r.how, /Open the editor/); assert.doesNotMatch(r.text, /function draw/); assert.match(r.text, /Warm/);
+  assert.equal(readRecipe({ text: "## 3. Mandala\nTwelve strokes.", how: "x" }).how, "");
 });

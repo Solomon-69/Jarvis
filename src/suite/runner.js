@@ -4,9 +4,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { helper } from "../agent/native-tools/mac.js";
+import { helper, toClipboard } from "../agent/native-tools/mac.js";
 import { setSubject } from "../agent/subject.js";
-import { readList, recipesIn, suiteAsked } from "./list.js";
+import { readList, readRecipe, recipesIn, suiteAsked } from "./list.js";
 import { Results, median, summary } from "./report.js";
 import { makeFiles } from "./setup.js";
 import { putBackLater, putInPlace, setScene } from "./stage.js";
@@ -18,7 +18,7 @@ const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export const CHECK = (t, answer, did = []) => `Check only: change nothing, press nothing that changes something. A moment ago Jarvis was asked "${t.say}" and answered "${String(answer).slice(0, 300)}". The test passes when: ${t.passes}. ` +
   `Look at the real thing yourself (the window, the file, the setting; own with topic mac, for example do: windows, or mac_files answers much without the screen). ${did.length ? `Its tools read back on the way: ${did.join(" | ").slice(0, 900)}. That is proof for a step that is over (first on, then off), not for how things are now. ` : ""}What Jarvis said is no proof, except when the test is about the answer itself: then see whether it is true. ` +
-  "Reply with done: true and a text that begins with PASS (you saw it), FAIL (it is not so) or UNSURE (it cannot be seen), then the reason in at most 15 words. Never PASS on a guess.";
+  "Reply with done: true and a text that begins with PASS (you saw it), FAIL (it is not so) or UNSURE (it cannot be seen; a window whose controls you can read is open, picture or not), then the reason in at most 15 words. Never PASS on a guess.";
 
 export class SuiteRun {
   constructor(runs, ask, instruction) {
@@ -64,6 +64,8 @@ export class SuiteRun {
   async one(t, { round = 0 } = {}) {
     setSubject({ folder: this.ask.dir });
     if (/^stop$/i.test(t.say)) return this.stopTest(t);
+    const picture = /\bpaint\b.*\brecipe\b/i.test(t.say) && this.recipes?.find((p) => p.title.toLowerCase().split(/\W+/).some((w) => w.length > 4 && t.say.toLowerCase().includes(w)));
+    if (picture) { const r = await this.paintOne(picture); return { ...t, pass: r.ok, ms: r.ms, method: r.method, note: r.ok ? "the picture is in the folder" : r.text.slice(0, 200), round }; }
     try { await setScene(t, this.ask.dir); } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
     const putBack = await putBackLater(t, (words) => this.say(words, { limit: 15_000 }));
     let tried = "", r, c;
@@ -119,13 +121,20 @@ export class SuiteRun {
   }
 
   async paint() {
+    if (!/\brecipes?\b/i.test(this.ask.rules)) return; // painted only when the words under the first line ask for it
     for (const p of this.recipes) {
       if (this.halted || this.full()) return;
       this.emit({ type: "status", state: "acting", message: `Painting ${p.title}` });
-      const name = `Jarvis Test ${p.title}.png`, file = join(this.ask.dir, name);
-      const r = await this.say(`Paint the picture of this recipe, then save the finished picture as ${file}. Positions are percentages of the canvas. For a recipe of code, put the code on the clipboard and paste it, as the recipe's file says.\n\n${p.text}`, { agent: true, limit: PAINT_MS, thread: "new" });
-      this.paintings.push({ title: p.title, ok: existsSync(file), note: r.text.slice(0, 160) });
+      await this.paintOne(p);
     }
+  }
+
+  async paintOne(p) {
+    const name = `Jarvis Test ${p.title}.png`, file = join(this.ask.dir, name), r = readRecipe(p);
+    if (r.code) await toClipboard(r.code);
+    const out = await this.say(`Paint the picture of this recipe, then save the finished picture as ${file}. Positions are percentages of the canvas.${r.code ? " Its code is on the clipboard already: paste it, never type it." : ""}\n\n${r.how}\n\n${r.text}`, { agent: true, limit: PAINT_MS, thread: "new" });
+    this.paintings.push({ title: p.title, ok: existsSync(file), note: out.text.slice(0, 160) });
+    return { ...out, ok: existsSync(file) };
   }
 
   /** What the run put in the folder goes to the bin; the results, the pictures and what was there before stay. */

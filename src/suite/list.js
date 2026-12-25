@@ -1,7 +1,7 @@
 // A test list in Markdown -> tests. Each category is a heading "## 6. Finder and files" with a table: | ID | Test | Say this | Passes when | Lane |.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const cells = (line) => line.split("|").slice(1, -1).map((c) => c.trim());
 const ROW = /^\|\s*(\d+)\.(\d+)\s*\|/;
@@ -39,8 +39,15 @@ function numbers(s) {
 }
 export const readList = (ask) => parseList(readFileSync(join(ask.dir, ask.file), "utf8")).filter((t) => (!ask.cats || ask.cats.includes(Number(t.id.split(".")[0]))) && (!ask.ids || ask.ids.includes(t.id)));
 
+/** A recipe of code -> {code, text without it, how}: the code goes on the clipboard, so nobody types it out again. */
+export function readRecipe(p) {
+  const code = /```\w*\n([\s\S]*?)```/.exec(p.text)?.[1] ?? "";
+  return { code, how: code ? p.how : "", text: p.text.replace(/```\w*\n[\s\S]*?```/, "(the code: it is on the clipboard already)") };
+}
+
 /** The recipes in a painting file: headings "## 1. Sunset over a lake" with what is under them. */
 export function parseRecipes(md) {
-  return md.split(/^(?=## )/m).map((part) => ({ m: /^## (\d+)\. (.+)$/m.exec(part), part })).filter((x) => x.m).map(({ m, part }) => ({ n: Number(m[1]), title: m[2].trim(), text: part.trim() }));
+  const how = /^## How to run[^\n]*\n([\s\S]*?)(?=^## )/m.exec(md)?.[1].trim() ?? "";
+  return md.split(/^(?=## )/m).map((part) => ({ m: /^## (\d+)\. (.+)$/m.exec(part), part })).filter((x) => x.m).map(({ m, part }) => ({ n: Number(m[1]), title: m[2].trim(), text: part.trim(), how }));
 }
-export const recipesIn = (ask) => { const m = /["“]([^"”\n]*recipes?[^"”\n]*\.md)["”]/i.exec(ask.rules), f = m && join(dirname(join(ask.dir, "x")), m[1]); return f && existsSync(f) ? parseRecipes(readFileSync(f, "utf8")) : []; };
+export const recipesIn = (ask) => { const m = /["“]([^"”\n]*recipes?[^"”\n]*\.md)["”]/i.exec(ask.rules), name = m?.[1] ?? readdirSync(ask.dir).find((n) => /recipes?\.md$/i.test(n)), f = name && join(ask.dir, name); return f && existsSync(f) ? parseRecipes(readFileSync(f, "utf8")) : []; };
