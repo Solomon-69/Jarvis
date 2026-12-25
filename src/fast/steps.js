@@ -3,6 +3,7 @@
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
+import { replaceAsked } from "../rules/index.js";
 import { readLine } from "./slim.js";
 
 export const FAST_STEPS = ["menu", "save", "choose", "into"];
@@ -56,6 +57,7 @@ async function goTo(engine, app, path, signal) {
 }
 
 const MORE = /^(?:show more options|afficher plus d.options|mostrar más opciones)$/i;
+const REPLACE = /^(?:replace|remplacer|reemplazar)$/i;
 const NAME = /^saveAsNameTextField$/i, OK = /^OKButton$/i, CANCEL = /^CancelButton$/i;
 
 async function save(engine, app, { name, folder } = {}, signal) {
@@ -63,7 +65,8 @@ async function save(engine, app, { name, folder } = {}, signal) {
   if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
   const dir = folder ? full(folder) : null;
   if (dir && !existsSync(dir)) throw new Error(`there is no folder ${folder}: make it with files first`);
-  if (dir && existsSync(join(dir, name))) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
+  const over = replaceAsked(); // "replace the old one": the person's own words are the yes
+  if (dir && existsSync(join(dir, name)) && !over) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
   const open = (els) => byId(els, NAME);
   let panel = await waitFor(x, app, open, 0, signal);
   if (!panel) { await x.key(app, "cmd+s"); panel = await waitFor(x, app, open, PANEL_MS, signal); }
@@ -74,7 +77,10 @@ async function save(engine, app, { name, folder } = {}, signal) {
   await fill(engine, app, field.hit.n, name, signal);
   const button = await waitFor(x, app, (els) => byId(els, OK) ?? els.find((e) => e.role === "button" && /^(?:save|enregistrer|guardar|sichern)$/i.test(e.name)), 1500, signal);
   await x.click(app, button.hit.n);
-  const gone = await waitFor(x, app, (els) => !open(els), PANEL_MS, signal);
+  const asks = (els) => els.find((e) => e.role === "button" && REPLACE.test(e.name));
+  let gone = await waitFor(x, app, (els) => !open(els) || (over && asks(els)), PANEL_MS, signal);
+  const yes = gone && asks(parts(await x.ax(app)));
+  if (over && yes) { await x.click(app, yes.n); gone = await waitFor(x, app, (els) => !open(els) && !asks(els), PANEL_MS, signal); }
   if (!gone) throw new Error("the save panel is still open: it may be asking something; observe it");
   if (!dir) return `saved as ${name} in the folder the panel showed`;
   // The app may add its own ending; what counts is the file on the disk.

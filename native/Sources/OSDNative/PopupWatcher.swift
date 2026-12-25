@@ -36,10 +36,10 @@ final class PopupWatcher: @unchecked Sendable {
     // MARK: Reading
 
     func list(app work: pid_t?, banners: Bool = false) -> [[String: Any]] {
-        let shown = Self.windowsByOwner()
+        let shown = Self.windowsByOwner(), work = work ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
         var out: [[String: Any]] = []
         for app in NSWorkspace.shared.runningApplications {
-            guard let id = app.bundleIdentifier, let layers = shown[app.processIdentifier] else { continue }
+            guard let layers = shown[app.processIdentifier], let id = Self.name(app) else { continue }
             if Self.passwords.contains(id) { out.append(["app": id, "password": true, "kind": "password", "signer": signer(app)]); continue }
             guard let kind = kind(app, id, layers, work), banners || kind != "banner" else { continue }
             for p in popups(app, id, kind) { out.append(describe(p, app)) }
@@ -166,6 +166,9 @@ final class PopupWatcher: @unchecked Sendable {
         }
     }
 
+    /// A script or a tool has no bundle id; its box is a box all the same.
+    private static func name(_ app: NSRunningApplication) -> String? { app.bundleIdentifier ?? app.executableURL.map { "process.\($0.lastPathComponent)" } }
+
     static func sort(_ bundle: String) -> String { bundle == banners ? "banner" : hosts.contains(bundle) ? "system" : "app" }
 
     // MARK: Pressing
@@ -173,7 +176,7 @@ final class PopupWatcher: @unchecked Sendable {
     /// Presses `button` (its whole name) in the popup that was read as `id`. The box is read anew first: another process, other words or
     /// another set of buttons give another id, and nothing is pressed. Never in a password window, whoever asks.
     func press(id: String, button: String) -> [String: Any] {
-        guard let pid = pid_t(id.split(separator: "-").first ?? ""), let app = NSRunningApplication(processIdentifier: pid), let bundle = app.bundleIdentifier else { return ["result": "gone"] }
+        guard let pid = pid_t(id.split(separator: "-").first ?? ""), let app = NSRunningApplication(processIdentifier: pid), let bundle = Self.name(app) else { return ["result": "gone"] }
         guard !Self.passwords.contains(bundle), !Self.furniture.contains(bundle) else { return ["result": "refused"] }
         lock.withLock { _ = dirty.insert(pid) }
         guard let p = popups(app, bundle, Self.sort(bundle)).first(where: { $0.id == id }) else { return ["result": "changed"] }

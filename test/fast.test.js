@@ -1,3 +1,4 @@
+import { rulesOf, withRules } from "../src/rules/index.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -182,6 +183,7 @@ test("the save routine checks the folder and never saves over a file", async () 
   writeFileSync(join(dir, "a.txt"), "x");
   const at = (save) => fastAct(run, { app: "TextEdit", steps: [{ save }] }, view).then((r) => r.content[0].text);
   assert.match(await at({ name: "a.txt", folder: dir }), /already in .* nothing was saved over it/);
+  assert.doesNotMatch(String(await withRules(rulesOf(["save it as a.txt and replace the old one"]), () => at({ name: "a.txt", folder: dir }))), /already in/);
   assert.match(await at({ name: "a.txt", folder: join(dir, "none") }), /there is no folder/);
 });
 

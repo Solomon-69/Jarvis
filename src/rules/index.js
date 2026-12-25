@@ -70,6 +70,7 @@ const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Input Method
 /** Before a tool writes a file whose words come from an AI. */
 export const checkWrite = (file) => { if (STARTS.test(String(file))) refuse({ rule: "blocked", how: "never", what: `writing ${file}` }); };
 /** A tool that writes over a different file: only when the person's own words ask for it. */
+export const replaceAsked = () => asked(said(), SAID_REPLACE);
 export const checkReplace = (file) => { if (!asked(said(), SAID_REPLACE)) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 
 /** Checks the words a model used to point at something (locate_click), which may be all there is to go by. */
