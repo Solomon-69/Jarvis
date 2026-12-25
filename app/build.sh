@@ -3,7 +3,7 @@
 #
 #   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--worktree-service] [--install] [--open]
 #
-# Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills and package.json plus the
+# Output: app/build/Jarvis.app. The service is the committed HEAD of bin, src, skills, docs/product and package.json plus the
 # installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
 # identity flag the first "Developer ID Application" identity is used, else ad-hoc.
 # The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
@@ -89,18 +89,21 @@ cp "$BRAND"/*.png "$OUT/Contents/Resources/"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE.md" "$OUT/Contents/Resources/"
 
 # 4. Service and runtime.
-#    The service is the committed HEAD (bin, src, skills, package.json), so uncommitted work in a shared
+#    The service is the committed HEAD (bin, src, skills, docs/product, package.json), so uncommitted work in a shared
 #    checkout never ships; --worktree-service takes the working tree instead.
 SERVICE_SRC="$ROOT"
 if (( ! WORKTREE_SERVICE )); then
   SERVICE_SRC="$APP_DIR/build/service-head"
   rm -rf "$SERVICE_SRC"; mkdir -p "$SERVICE_SRC"
-  git -C "$ROOT" archive HEAD bin src skills package.json | tar -x -C "$SERVICE_SRC"
+  git -C "$ROOT" archive HEAD bin src skills docs/product package.json | tar -x -C "$SERVICE_SRC"
 fi
 #    Of the libraries only what runs goes along: no type files, source maps, readmes or second copies in another module format.
 rsync -a --delete --exclude test --exclude bench --exclude '*.d.ts' --exclude '*.d.cts' --exclude '*.d.mts' --exclude '*.map' --exclude 'README*' --exclude 'CHANGELOG*' \
   --exclude '/node_modules/zod/src' --exclude '/node_modules/zod/**/*.cjs' --exclude '/node_modules/@modelcontextprotocol/sdk/dist/cjs' --exclude '/node_modules/.package-lock.json' "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
+# Jarvis's answers about itself (src/agent/product-docs.js reads service/docs/product).
+mkdir -p "$OUT/Contents/Resources/service/docs"
+cp -R "$SERVICE_SRC/docs/product" "$OUT/Contents/Resources/service/docs/"
 if (( EMBED_NODE )); then
   NODE_BIN=${NODE:-$([[ -x "$ROOT/.tools/node" ]] && print "$ROOT/.tools/node" || command -v node)}
   mkdir -p "$OUT/Contents/Resources/runtime"
