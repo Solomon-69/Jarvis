@@ -7,6 +7,8 @@ struct ElementPoint {
     let x: Double
     let y: Double
     let label: String
+
+    init(at p: CGPoint, label: String) { x = Double(p.x); y = Double(p.y); self.label = label }
 }
 
 enum AXActions {
@@ -197,7 +199,7 @@ enum AXActions {
             throw NativeError.notFound("element \(index) has no position/size")
         }
         let label = labelOf(el)
-        return ElementPoint(x: Double(rect.midX), y: Double(rect.midY), label: label)
+        return ElementPoint(at: spot(el, rect), label: label)
     }
 
     /// Global screen point centre matching `want = { id?, text? }`.
@@ -249,7 +251,13 @@ enum AXActions {
             return nil
         }
         guard let rect = AXHelpers.frame(el) else { return nil }
-        return (score, ElementPoint(x: Double(rect.midX), y: Double(rect.midY), label: labelOf(el)))
+        return (score, ElementPoint(at: spot(el, rect), label: labelOf(el)))
+    }
+
+    /// Where a person would point: the middle, but the box itself of a tick box or radio button whose words make its area a whole line wide.
+    private static func spot(_ el: AXUIElement, _ rect: CGRect) -> CGPoint {
+        let isBox = rect.width > rect.height * 3 && ["AXCheckBox", "AXRadioButton"].contains(AXHelpers.str(el, kAXRoleAttribute))
+        return CGPoint(x: isBox ? rect.minX + rect.height / 2 : rect.midX, y: rect.midY)
     }
 
     private static func labelOf(_ el: AXUIElement) -> String {

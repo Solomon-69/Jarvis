@@ -136,11 +136,11 @@ struct AgentClient {
             let agentID = (o["agent_id"] as? String) ?? agent ?? run
             return .step(runID: run, agentID: agentID, agent: agent, app: o["app"] as? String,
                          action: (o["action"] ?? o["tool"]) as? String,
-                         label: (o["label"] ?? o["description"]) as? String, point: point(o))
+                         label: (o["label"] ?? o["description"]) as? String, point: PointerPath.target(of: o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark":
-            guard let p = point(o) else { return nil }
+            guard let p = PointerPath.target(of: o) else { return nil }
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
@@ -170,16 +170,6 @@ struct AgentClient {
         return .final(runID: run, ok: ok, text: said, code: code)
     }
 
-    private static func point(_ o: [String: Any]) -> CGPoint? {
-        if let p = o["point"] as? [Double], p.count == 2 { return CGPoint(x: p[0], y: p[1]) }
-        if let x = o["x"] as? Double, let y = o["y"] as? Double { return CGPoint(x: x, y: y) }
-        if let t = o["target"] as? [String: Any] { return point(t) }
-        // No target point (an element click): the centre of the window it acts in.
-        if let f = o["window_frame"] as? [String: Double], let x = f["x"], let y = f["y"], let w = f["width"], let h = f["height"] {
-            return CGPoint(x: x + w / 2, y: y + h / 2)
-        }
-        return nil
-    }
 }
 
 extension AgentEvent {
