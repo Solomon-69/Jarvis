@@ -36,8 +36,8 @@ test("deictic words: Chinese and English pointing words count, fillers and gramm
 });
 
 test("config: default folder per OS, env and config.json override, forward settings", () => {
-  assert.equal(defaultPointDir("darwin", {}, "/Users/u"), join("/Users/u", "Library", "Application Support", "OpenSkydive", "Points"));
-  assert.match(defaultPointDir("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U"), /OpenSkydive[\\/]Points$/);
+  assert.equal(defaultPointDir("darwin", {}, "/Users/u"), join("/Users/u", "Library", "Application Support", "Open Skydive", "Points"));
+  assert.match(defaultPointDir("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U"), /Open Skydive[\\/]Points$/);
   const c = pointConfig({ OPENSKYDIVE_POINT_DIR: "/tmp/p" }, { point: { forward: { target: "model", bot: "QA bot" }, caption: false } }, "darwin");
   assert.equal(c.dir, "/tmp/p");
   assert.equal(c.caption, false);
@@ -102,21 +102,21 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
     seen.args = args; seen.env = opts.env; cb(null, "sent msg_1", "");
   };
   seen = {};
-  assert.equal(matchBot("OpenSkydive", listing), "OpenSkydive项目");
+  assert.equal(matchBot("Open Skydive", listing), "OpenSkydive项目");
   assert.equal(matchBot("relip", listing), "Relip");
   assert.equal(matchBot("项目", listing), "项目"); // two bots match: left as said
   assert.equal(matchBot("QA", ""), "QA");
-  const r = await sendToOrca(b, { bot: "OpenSkydive", message: "演示，无需处理", cli: "/x/orca", run });
+  const r = await sendToOrca(b, { bot: "Open Skydive", message: "演示，无需处理", cli: "/x/orca", run });
   assert.equal(seen.chatsFor, "OpenSkydive项目");
   assert.deepEqual(seen.args.slice(0, 4), ["agent", "send", "orca_session_id:11111111-2222-3333-4444-555555555555", "--text"]);
-  assert.match(seen.args[4], /^OpenSkydive: 演示，无需处理\n\n演示，无需处理\n/);
+  assert.match(seen.args[4], /^Open Skydive: 演示，无需处理\n\n演示，无需处理\n/);
   assert.match(seen.args[4], /01-marked\.png/);
   assert.equal(r.to, "bot:OpenSkydive项目");
   assert.equal(homeChat("", "chat:abc"), "abc");
   assert.equal(homeChat("", "new"), null);
   assert.equal(r.reply, "sent msg_1");
   await assert.rejects(sendToOrca(b, { cli: "/x/orca", run }), /no bot/);
-  assert.match(subjectOf(b), /^OpenSkydive: 我要把这个效果/);
+  assert.match(subjectOf(b), /^Open Skydive: 我要把这个效果/);
   assert.match(bodyOf(b, ""), /Folder: /);
   assert.match(bodyOf(b, "做这个", "【测试】"), /^【测试】\n\n做这个\n\n# Point shots/);
   assert.equal(orcaCli({ orcaCli: "/c/orca" }), "/c/orca");
@@ -144,7 +144,7 @@ test("model: the newest marked image and the words go to the vision model", asyn
 test("request context: a take that points and asks to send gets a shot before the run; others do not", async () => {
   const calls = [];
   const points = make({ calls });
-  const ctx = { pointer: { x: 640, y: 400 }, app_name: "Google Chrome", window_title: "OpenSkydive" };
+  const ctx = { pointer: { x: 640, y: 400 }, app_name: "Google Chrome", window_title: "Open Skydive" };
   const out = await withPointShots(points, "把这个效果发给设计 bot", ctx);
   assert.equal(out.point.marks.length, 1);
   assert.deepEqual([calls[0].x, calls[0].y], [640, 400]);

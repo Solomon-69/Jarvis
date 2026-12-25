@@ -15,14 +15,14 @@ extension ServiceSupervisor {
         guard ProcessInfo.processInfo.environment["OPENSKYDIVE_PORT"] == nil,
               let free = Self.freePort(after: port) else { return false }
         UserDefaults.standard.set(free, forKey: "servicePort")
-        NSLog("OpenSkydive: port \(port) is held by another program; moving the service to \(free)")
+        NSLog("Open Skydive: port \(port) is held by another program; moving the service to \(free)")
         Self.reopenApp()
         return true
     }
 
     /// The first port after `port` (up to 100 further) that nobody listens on at 127.0.0.1.
     nonisolated static func freePort(after port: Int, span: Int = 100) -> Int? {
-        let start = port < 18790 || port > 65_000 ? 18790 : port
+        let start = port < 18950 || port > 65_000 ? 18950 : port
         return (start + 1...start + span).first(where: isFree)
     }
 

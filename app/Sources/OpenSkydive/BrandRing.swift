@@ -1,14 +1,13 @@
-// The split-ring mark drawn in Core Graphics, a port of design/src/ring.js: a thick ring cut into two
-// half rings, coloured white, peach, orange and red around the circle. The centre is a white rounded pointer
-// at rest, or a white disc with a dark check for the open state. The contours are design/src/ring-data.js
-// sampled more coarsely (inner edge every 2°, pointer every 6°).
+// The Open Skydive mark, drawn in Core Graphics: an open parachute canopy in sky-blue glass, four gores with a
+// scalloped hem, and the white mouse pointer hanging under it as the jumper. While the command bar is open a white
+// disc with a dark check takes the pointer's place. Drawn for this project; colours are in BrandPalette.
 import AppKit
 
 extension BrandMark {
-    /// Ring radius in mark units (reference pixels); the mark is drawn in SVG coordinates (y down).
+    /// Mark radius in mark units; the mark is drawn in SVG coordinates (y down).
     static let R: CGFloat = 400
-    /// Mark scale that puts the reference tile on the 824/1024 icon tile, before the 0.86 icon factor.
-    static let ringScale: CGFloat = 824 / 1070 / 0.86
+    /// Mark scale that fits the mark on the 824/1024 icon tile, before the 0.86 icon factor.
+    static let markScale: CGFloat = 0.92
     static let space = CGColorSpace(name: CGColorSpace.sRGB)!
 
     static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
@@ -20,122 +19,111 @@ extension BrandMark {
         CGGradient(colorsSpace: space, colors: stops.map { rgb($0.1, $0.2) } as CFArray, locations: stops.map { $0.0 })!
     }
 
-    /// Inner edge radius every 2° over 0…178°; the second half ring repeats it at +180°.
-    static let inner: [CGFloat] = [
-        284, 285, 286, 288, 289, 291, 293, 294, 296, 297, 299, 300, 301, 302, 303, 303, 304, 305, 306, 307, 289, 269, 264,
-        263, 264, 265, 266, 267, 268, 270, 271, 273, 274, 276, 277, 279, 280, 282, 283, 285, 286, 288, 290, 291, 293, 295,
-        297, 299, 300, 302, 304, 306, 307, 307, 307, 307, 307, 307, 307, 307, 307, 307, 307, 306, 297, 279, 265, 259, 257,
-        257, 257, 258, 259, 259, 261, 261, 263, 264, 265, 267, 268, 270, 271, 272, 274, 275, 277, 279, 280, 282]
+    // MARK: Geometry
 
-    /// Pointer contour radius every 6° around its centre `pointerAt`, which sits on the 45° diagonal so the
-    /// pointer's axis meets the ring centre (ring.js `splitRingPointer`).
-    static let pointerAt = CGPoint(x: -13.3, y: -13.3)
-    static let pointerR: [CGFloat] = [
-        139, 133, 124, 112, 97, 87, 82, 80, 80, 83, 89, 100, 115, 127, 135, 139, 141, 140, 137, 130, 121, 112, 105, 99,
-        96, 93, 92, 92, 93, 95, 97, 102, 108, 116, 125, 133, 137, 140, 139, 137, 132, 124, 115, 108, 102, 98, 95, 94,
-        93, 93, 94, 97, 101, 107, 114, 124, 132, 138, 141, 142]
+    /// The hem's height, the crown and the points where the gores meet the hem.
+    private static let hemY: CGFloat = 0
+    private static let crownAt = CGPoint(x: 0, y: -352)
+    private static let hemX: [CGFloat] = [-372, -186, 0, 186, 372]
+    /// Where the lines meet, at the pointer's top.
+    private static let harness = CGPoint(x: 0, y: 176)
 
-    /// Open-state centre: a white disc and a round-capped check (end, apex, end) in near-black.
-    static let disc = CGRect(x: 2.5 - 142.5, y: -1.5 - 142.5, width: 285, height: 285)
-    static let checkPoints = [CGPoint(x: -67.3, y: -23.8), CGPoint(x: 3.6, y: 39.6), CGPoint(x: 74.5, y: -23.8)]
-    static let checkWidth: CGFloat = 36.6
-    static let checkColour: UInt32 = 0x131312
-
-    /// Ring colour every 10° over 0…170° (middle of the band); repeats at +180°.
-    static let ringColours: [UInt32] = [
-        0xfd6c26, 0xfe9b53, 0xfdc799, 0xfce8d4, 0xfcfcfc, 0xfdfdfd, 0xfcfcfc, 0xfdfdfd, 0xfdfcfc,
-        0xfcf7f4, 0xfbe2cd, 0xfdc189, 0xfe9539, 0xfd6214, 0xfd4215, 0xfd3717, 0xfd3a17, 0xfd4a19]
-
-    /// The two cuts lie on the 45° diagonal, the pointer's axis (founder 2026-12-16), `cutWidth` wide. The
-    /// measured ring has its cuts at about 36.85°, so its contour and colours turn by `turn` (ring.js TURN).
-    static let cutDeg: CGFloat = 45
-    static let turn: CGFloat = 8.15
-    static let cutWidth: CGFloat = 21.7
-
-    static func polar(_ r: CGFloat, _ deg: CGFloat) -> CGPoint {
-        CGPoint(x: r * cos(deg * .pi / 180), y: r * sin(deg * .pi / 180))
+    /// The seam from the crown to hem point `i`, as the control points of a curve that follows the dome.
+    private static func seam(_ i: Int) -> (CGPoint, CGPoint, CGPoint) {
+        let x = hemX[i]
+        return (CGPoint(x: x * 0.56, y: crownAt.y), CGPoint(x: x, y: -205), CGPoint(x: x, y: hemY))
     }
 
-    /// Smooth closed curve through `pts` (Catmull-Rom as cubic Béziers), as in ring.js `spline`.
-    static func spline(_ pts: [CGPoint]) -> CGMutablePath {
-        let p = CGMutablePath(), n = pts.count
-        p.move(to: pts[0])
-        for i in 0..<n {
-            let p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n]
-            p.addCurve(to: p2, control1: CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6),
-                       control2: CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6))
-        }
+    /// One gore: down its left seam, along its scalloped hem, up its right seam.
+    static func gore(_ i: Int) -> CGPath {
+        let p = CGMutablePath(), l = seam(i), r = seam(i + 1)
+        p.move(to: crownAt)
+        p.addCurve(to: l.2, control1: l.0, control2: l.1)
+        p.addQuadCurve(to: r.2, control: CGPoint(x: (l.2.x + r.2.x) / 2, y: hemY - 92))
+        p.addCurve(to: crownAt, control1: r.1, control2: r.0)
         p.closeSubpath()
         return p
     }
 
-    /// Outer circle plus inner contour, for an even-odd fill or clip.
-    static let ringPath: CGPath = {
-        let p = spline((0..<180).map { i in polar(inner[i % 90], CGFloat(i * 2) + turn) })
-        p.addEllipse(in: CGRect(x: -R, y: -R, width: 2 * R, height: 2 * R))
-        return p
+    /// The pointer: a classic arrow with rounded corners, its tip at the harness.
+    static let pointer: CGPath = {
+        let p = CGMutablePath()
+        p.addLines(between: [(-62, 128), (-62, 330), (-14, 288), (20, 366), (62, 348), (28, 272), (92, 268)].map { CGPoint(x: $0.0, y: $0.1) })
+        p.closeSubpath()
+        let round = p.copy(strokingWithWidth: 34, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        return p.union(round)
     }()
 
-    /// The check as a stroked path; `width` thickens it for the menu-bar template.
-    static func check(width: CGFloat = checkWidth) -> CGPath {
+    static let disc = CGRect(x: -118, y: 128, width: 236, height: 236)
+
+    static func check(width: CGFloat = 32) -> CGPath {
         let p = CGMutablePath()
-        p.addLines(between: checkPoints)
+        p.addLines(between: [CGPoint(x: -54, y: 246), CGPoint(x: -12, y: 290), CGPoint(x: 56, y: 208)])
         return p.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10)
     }
 
-    static let pointer: CGPath = spline(pointerR.enumerated().map { i, r in
-        let q = polar(r, CGFloat(i * 6))
-        return CGPoint(x: pointerAt.x + q.x, y: pointerAt.y + q.y)
-    })
+    // MARK: Drawing
 
-    /// The white pointer, or for `check` the white disc with the dark check on it.
-    static func drawCentre(_ ctx: CGContext, check isCheck: Bool) {
-        ctx.setFillColor(.white)
+    /// The pointer in `color`, or for `check` a disc in that colour with the check cut out in `on`.
+    static func drawCentre(_ ctx: CGContext, check isCheck: Bool, color: UInt32 = 0xffffff, on: UInt32 = BrandPalette.ink) {
+        ctx.setFillColor(rgb(color))
         guard isCheck else { ctx.addPath(pointer); ctx.fillPath(); return }
         ctx.fillEllipse(in: disc)
         ctx.addPath(check())
-        ctx.setFillColor(rgb(checkColour))
+        ctx.setFillColor(rgb(on))
         ctx.fillPath()
     }
 
-    /// A large square with the cuts in it (one band through the centre along the diagonal), for an even-odd
-    /// clip that keeps everything but the cuts.
-    static func cutsMask(width: CGFloat) -> CGPath {
-        let p = CGMutablePath()
-        p.addRect(CGRect(x: -600, y: -600, width: 1200, height: 1200))
-        let b = polar(R + 60, cutDeg), n = polar(width / 2, cutDeg + 90)
-        p.addLines(between: [CGPoint(x: -b.x + n.x, y: -b.y + n.y), CGPoint(x: b.x + n.x, y: b.y + n.y),
-                             CGPoint(x: b.x - n.x, y: b.y - n.y), CGPoint(x: -b.x - n.x, y: -b.y - n.y)])
-        p.closeSubpath()
-        return p
+    /// The canopy alone in one colour, for the menu-bar template; `gap` parts the gores.
+    static func fillCanopy(_ ctx: CGContext, gap: CGFloat) {
+        for i in 0..<4 { ctx.addPath(gore(i)); ctx.fillPath() }
+        ctx.setBlendMode(.clear)
+        ctx.setLineWidth(gap)
+        for i in 1...3 { strokeSeam(ctx, i) }
+        ctx.setBlendMode(.normal)
     }
 
-    /// Clips to the ring with its two cuts; `cutWidth` widens the cuts for small sizes.
-    static func clipRing(_ ctx: CGContext, cutWidth width: CGFloat = cutWidth) {
-        ctx.addPath(ringPath)
-        ctx.clip(using: .evenOdd)
-        ctx.addPath(cutsMask(width: width))
-        ctx.clip(using: .evenOdd)
+    private static func strokeSeam(_ ctx: CGContext, _ i: Int) {
+        let s = seam(i)
+        ctx.move(to: crownAt)
+        ctx.addCurve(to: s.2, control1: s.0, control2: s.1)
+        ctx.strokePath()
     }
 
-    /// The split-ring mark centred on (0,0), ring radius `R`, in the current (y-down) coordinates; `check`
-    /// draws the open state.
-    static func drawRing(_ ctx: CGContext, check isCheck: Bool = false) {
-        ctx.saveGState()
-        clipRing(ctx)
-        // Conic colour as 1° wedges, the colour list twice round, clockwise on screen from +x turned by `turn`.
-        for deg in 0..<360 {
-            let t = CGFloat(deg % 180) / 10, i = Int(t), f = t - CGFloat(i)
-            let a = ringColours[i % 18], b = ringColours[(i + 1) % 18]
-            func mix(_ s: UInt32) -> CGFloat { (CGFloat(a >> s & 0xff) * (1 - f) + CGFloat(b >> s & 0xff) * f) / 255 }
-            let w = CGMutablePath()
-            let a0 = CGFloat(deg) + turn
-            w.addLines(between: [.zero, polar(R + 20, a0 - 0.6), polar(R + 20, a0 + 1.6)])
-            ctx.addPath(w)
-            ctx.setFillColor(CGColor(srgbRed: mix(16), green: mix(8), blue: mix(0), alpha: 1))
-            ctx.fillPath()
+    /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the crown is
+    /// sky blue instead of white and the pointer is ink. `lines`: the thin lines, left out at small sizes.
+    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false, lines: Bool = true) {
+        if lines {
+            ctx.setStrokeColor(rgb(light ? BrandPalette.hem : BrandPalette.canopyLight, light ? 0.75 : 0.6))
+            ctx.setLineWidth(9)
+            ctx.setLineCap(.round)
+            let foot = isCheck ? CGPoint(x: 0, y: disc.minY + 6) : harness
+            for x in hemX { ctx.move(to: CGPoint(x: x * 0.985, y: hemY + 2)); ctx.addLine(to: CGPoint(x: x * 0.06, y: foot.y)); ctx.strokePath() }
         }
-        ctx.restoreGState()
-        drawCentre(ctx, check: isCheck)
+        for i in 0..<4 {
+            let outer = i == 0 || i == 3
+            ctx.saveGState()
+            ctx.addPath(gore(i))
+            ctx.clip()
+            let stops: [(CGFloat, UInt32, CGFloat)] = light
+                ? [(0, BrandPalette.canopyLight, 1), (0.4, BrandPalette.canopy, 1), (1, outer ? BrandPalette.hemDeep : BrandPalette.hem, 1)]
+                : [(0, BrandPalette.crown, 1), (outer ? 0.3 : 0.42, outer ? BrandPalette.canopyLight : 0xe9f8ff, 1),
+                   (outer ? 0.62 : 0.74, BrandPalette.canopy, 1), (1, outer ? BrandPalette.hemDeep : BrandPalette.hem, 1)]
+            // From a light spot left of the crown, so each gore shades like a lit dome.
+            ctx.drawRadialGradient(gradient(stops), startCenter: CGPoint(x: -70, y: -330), startRadius: 0,
+                                   endCenter: CGPoint(x: 0, y: -330), endRadius: outer ? 500 : 372, options: [.drawsAfterEndLocation])
+            // A bright rim just inside the hem and the crown, the glass edge.
+            ctx.addPath(gore(i))
+            ctx.setStrokeColor(rgb(0xffffff, light ? 0.35 : 0.28))
+            ctx.setLineWidth(14)
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+        // The seams part the gores, showing the tile through them.
+        ctx.setBlendMode(.clear)
+        ctx.setLineWidth(15)
+        for i in 1...3 { strokeSeam(ctx, i) }
+        ctx.setBlendMode(.normal)
+        drawCentre(ctx, check: isCheck, color: light ? BrandPalette.ink : 0xffffff, on: light ? 0xffffff : BrandPalette.ink)
     }
 }

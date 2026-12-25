@@ -88,7 +88,7 @@ export class ResidentRun {
     const args = { app: this.edit.app, steps: [step], state: "none" };
     this.status("acting", "act");
     this.emit({ type: "tool", name: "act", args, state: "started" });
-    const result = await this.rt.call("act", args, CLIENT, { signal: this.ctl.signal, onStep: (s) => this.emit({ type: "step", ...s, agent: "OpenSkydive", agent_id: CLIENT }) });
+    const result = await this.rt.call("act", args, CLIENT, { signal: this.ctl.signal, onStep: (s) => this.emit({ type: "step", ...s, agent: "Open Skydive", agent_id: CLIENT }) });
     const text = result.content?.find((c) => c.type === "text")?.text ?? "";
     let r = result.structuredContent ?? {};
     if (!result.structuredContent) { try { r = JSON.parse(text); } catch { /* error text */ } }
@@ -97,7 +97,7 @@ export class ResidentRun {
     this.emit({ type: "tool", name: "act", state: ok ? "done" : "failed", ms: Date.now() - t0, note: note.slice(0, 300) });
     logCall(t, this.id, "act", args, result);
     const answer = ok ? `${this.by > 0 ? "+" : ""}${+this.by.toFixed(2)} s: ${note}` : `Could not move it: ${note}`;
-    (t.localNotes ??= []).push(`${this.instruction} -> handled by OpenSkydive without you (resident follow-up): ${answer}`);
+    (t.localNotes ??= []).push(`${this.instruction} -> handled by Open Skydive without you (resident follow-up): ${answer}`);
     return this.finish(ok, answer, Date.now() - t0);
   }
 

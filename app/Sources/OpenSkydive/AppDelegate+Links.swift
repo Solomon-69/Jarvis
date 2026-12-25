@@ -1,19 +1,19 @@
-// openskydive:// links. Every link goes through LinkInbox, so one that launches the app waits
+// open-skydive:// links. Every link goes through LinkInbox, so one that launches the app waits
 // for applicationDidFinishLaunching (AppDelegate) before it touches the command bar.
 import AppKit
 
 extension AppDelegate {
-    /// openskydive://settings (the agents' open_settings tool, a link or `open` in a shell) and
-    /// openskydive://permissions come to the front: the user asked for them. openskydive://bar opens the
+    /// open-skydive://settings (the agents' open_settings tool, a link or `open` in a shell) and
+    /// open-skydive://permissions come to the front: the user asked for them. open-skydive://bar opens the
     /// command bar like a scripted open, without taking typing from the front app; a click on it does.
-    /// openskydive://scale (the agents' resize_bar tool) changes the bar's size in place (HUDScale), and
-    /// openskydive://set (their change_settings tool) the language and other settings (SettingsLink).
+    /// open-skydive://scale (the agents' resize_bar tool) changes the bar's size in place (HUDScale), and
+    /// open-skydive://set (their change_settings tool) the language and other settings (SettingsLink).
     func application(_ application: NSApplication, open urls: [URL]) {
         handleLinks(links.receive(urls))
     }
 
     func handleLinks(_ urls: [URL]) {
-        for url in urls where url.scheme == "openskydive" {
+        for url in urls where url.scheme == "open-skydive" {
             switch url.host ?? url.path {
             case "settings": showSettings()
             case "permissions": showOnboarding(page: OnboardingView.Page.permissions)
@@ -23,9 +23,9 @@ extension AppDelegate {
             case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
             case "scale":
                 let s = AppSettings.shared
-                if let target = HUDScale.target(of: url, from: s.hudScale) { s.hudScale = target } else { NSLog("OpenSkydive: unusable link \(url)") }
+                if let target = HUDScale.target(of: url, from: s.hudScale) { s.hudScale = target } else { NSLog("Open Skydive: unusable link \(url)") }
             case "set": SettingsLink.apply(url, to: settings, model: hud.model)
-            default: NSLog("OpenSkydive: unknown link \(url)")
+            default: NSLog("Open Skydive: unknown link \(url)")
             }
         }
     }

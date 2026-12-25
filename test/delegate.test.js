@@ -123,10 +123,10 @@ test("decider: auto without an agent and local use the built-in planner; mcp wit
   assert.match(run.result.text, /No agent is connected/);
 });
 
-test("openskydive claude loads only the channel bridge and pre-allows its tools", () => {
+test("open-skydive claude loads only the channel bridge and pre-allows its tools", () => {
   const a = claudeArgs("/x/mcp.json", ["--model", "opus"]);
-  assert.deepEqual(a.slice(0, 5), ["--mcp-config", "/x/mcp.json", "--strict-mcp-config", "--dangerously-load-development-channels", "server:openskydive"]);
-  assert.match(a[6], /mcp__openskydive__act/);
+  assert.deepEqual(a.slice(0, 5), ["--mcp-config", "/x/mcp.json", "--strict-mcp-config", "--dangerously-load-development-channels", "server:open-skydive"]);
+  assert.match(a[6], /mcp__open-skydive__act/);
   assert.deepEqual(a.slice(-2), ["--model", "opus"]);
 });
 
@@ -182,13 +182,13 @@ test("a delegated run fails soon when its agent disconnects for good", async () 
   assert.ok(Date.now() - t0 < 6000);
 });
 
-test("openskydive claude is lean by default: no settings, skills, built-in tools or default prompt", () => {
+test("open-skydive claude is lean by default: no settings, skills, built-in tools or default prompt", () => {
   const a = claudeArgs("/x/mcp.json", []);
   const at = (f) => a[a.indexOf(f) + 1];
   assert.equal(at("--setting-sources"), "");
   assert.equal(at("--tools"), "");
   assert.ok(a.includes("--disable-slash-commands"));
-  assert.match(at("--system-prompt"), /OpenSkydive command-bar decider/);
+  assert.match(at("--system-prompt"), /Open Skydive command-bar decider/);
   assert.equal(JSON.parse(at("--settings")).skipDangerousModePermissionPrompt, undefined, "Claude Code's own warnings stay");
   assert.equal(a.filter((x) => x === "--system-prompt").length, 1);
   const own = claudeArgs("/x/mcp.json", ["--system-prompt", "mine"]);
@@ -200,7 +200,7 @@ test("openskydive claude is lean by default: no settings, skills, built-in tools
   assert.equal(configuredFull({ OPENSKYDIVE_CLAUDE_FULL: "0" }), false);
 });
 
-test("openskydive claude passes the configured effort unless extra names one", () => {
+test("open-skydive claude passes the configured effort unless extra names one", () => {
   const e = (extra, effort) => { const a = claudeArgs("/x/mcp.json", extra, { model: "opus", effort }); return a.filter((x, i) => a[i - 1] === "--effort"); };
   assert.deepEqual(e([], "low"), ["low"]);
   assert.deepEqual(e(["--effort", "high"], "low"), ["high"]);
@@ -210,20 +210,20 @@ test("openskydive claude passes the configured effort unless extra names one", (
   assert.equal(configuredClaudeEffort({ OPENSKYDIVE_CLAUDE_EFFORT: "medium" }), "medium");
 });
 
-test("openskydive claude --args quotes each flag for a shell", async () => {
+test("open-skydive claude --args quotes each flag for a shell", async () => {
   const { shellQuote } = await import("../src/channel/launch.js");
-  assert.equal(shellQuote("server:openskydive"), "server:openskydive");
+  assert.equal(shellQuote("server:open-skydive"), "server:open-skydive");
   assert.equal(shellQuote("/a b/mcp.json"), "'/a b/mcp.json'");
   assert.equal(shellQuote("it's"), "'it'\\''s'");
 });
 
-test("openskydive claude forwards configured model to args and bridge mcp.json without duplicating --model", () => {
+test("open-skydive claude forwards configured model to args and bridge mcp.json without duplicating --model", () => {
   assert.deepEqual(claudeArgs("/x/mcp.json", [], { model: "sonnet" }).slice(-2), ["--model", "sonnet"]);
   assert.deepEqual(claudeArgs("/x/mcp.json", ["--model", "haiku"], { model: "sonnet" }).filter((x) => x === "--model").length, 1);
   assert.equal(extractModel(["--model=sonnet"]), "sonnet");
   const dir = mkdtempSync(join(tmpdir(), "osd-claude-"));
   const cfg = JSON.parse(readFileSync(writeConfig(dir, { model: "sonnet" }), "utf8"));
-  assert.equal(cfg.mcpServers.openskydive.env.OPENSKYDIVE_CLAUDE_MODEL, "sonnet");
+  assert.equal(cfg.mcpServers["open-skydive"].env.OPENSKYDIVE_CLAUDE_MODEL, "sonnet");
 });
 
 test("multiple attached bridges report their models and setDecider switches between bridges and local planner", () => {

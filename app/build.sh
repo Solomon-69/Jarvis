@@ -1,31 +1,26 @@
 #!/bin/zsh
-# Build OpenSkydive.app: compile the Swift app, embed the JS service and a Node runtime, sign.
+# Build "Open Skydive.app": compile the Swift app, embed the JS service, the Mac helper and a Node runtime, sign.
 #
-#   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--notarize] [--worktree-service] [--install] [--open]
+#   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--worktree-service] [--install] [--open]
 #
-# Output: app/build/OpenSkydive.app. The service is the committed HEAD of bin, src and package.json
-# plus the installed node_modules (--worktree-service: the working tree). Node comes from $NODE or
-# `command -v node`. With no identity flag the first "Developer ID Application" identity is used,
-# else ad-hoc. On a host with cpu-build-gate the compile runs through it.
-# --notarize also writes app/build/OpenSkydive-<version>.zip, notarized and stapled. It reads
-# NOTARY_PROFILE (a notarytool keychain profile) or NOTARY_KEY_PATH, NOTARY_KEY_ID and
-# NOTARY_ISSUER_ID (an App Store Connect API key).
-# The native executor helper (native/build.sh, OpenSkydiveNative.app) is built with the same identity
-# and nested at Contents/Helpers/OpenSkydiveNative.app, where the service looks for it first;
-# --no-native leaves it out (the native backend then uses OPENSKYDIVE_NATIVE_APP or another installed copy).
-# --install quits a running copy, replaces /Applications/OpenSkydive.app with the build, restarts the
-# native helper when one ran from that copy (so the new build serves at once) and, with --open, launches
-# that copy (in the background).
+# Output: app/build/Open Skydive.app. The service is the committed HEAD of bin, src, skills and package.json plus the
+# installed node_modules (--worktree-service: the working tree). Node comes from $NODE or `command -v node`. With no
+# identity flag the first "Developer ID Application" identity is used, else ad-hoc.
+# The two Metal shaders need full Xcode. Without it compiled copies are taken from $METALLIBS (.tools/), which hold the
+# same MIT source as app/Shaders and Sources/VoiceGlowKit; colours are passed in, not compiled in. .tools/node, when
+# present, is the self-contained Node.js that ships in the app (Homebrew's needs its own libraries).
+# --install quits a running copy, replaces /Applications/Open Skydive.app with the build and, with --open, launches it
+# in the background.
 set -euo pipefail
 
 APP_DIR=${0:A:h}
 ROOT=${APP_DIR:h}
-OUT="$APP_DIR/build/OpenSkydive.app"
+NAME="Open Skydive"
+OUT="$APP_DIR/build/$NAME.app"
 EMBED_NODE=1
 EMBED_NATIVE=1
 IDENTITY=""
 OPEN=0
-NOTARIZE=0
 WORKTREE_SERVICE=0
 INSTALL=0
 while (( $# )); do
@@ -35,7 +30,6 @@ while (( $# )); do
     --identity) IDENTITY="$2"; shift ;;
     --adhoc) IDENTITY="-" ;;
     --open) OPEN=1 ;;
-    --notarize) NOTARIZE=1 ;;
     --worktree-service) WORKTREE_SERVICE=1 ;;
     --install) INSTALL=1 ;;
     *) print -u2 "unknown option $1"; exit 2 ;;
@@ -57,59 +51,34 @@ VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | hea
 BUILD_NO=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/service"
-cp "$BIN" "$OUT/Contents/MacOS/OpenSkydive"
+cp "$BIN" "$OUT/Contents/MacOS/$NAME"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NO/" "$APP_DIR/Support/Info.plist" > "$OUT/Contents/Info.plist"
-# The voice glow's layer shader (vendored VoiceGlowKit). swift build does not compile .metal files,
-# so compile it here; without it the glow draws only its band.
-xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 \
-  -o "$OUT/Contents/Resources/VoiceGlowKit.metallib" "$APP_DIR/Sources/VoiceGlowKit/VoiceGlowShaders.metal"
-# The onboarding backdrop's ASCII glow (OnboardingBackdrop.swift); without it the stage draws a plain glow.
-xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 \
-  -o "$OUT/Contents/Resources/OnboardingASCII.metallib" "$APP_DIR/Shaders/OnboardingASCII.metal"
+# The voice glow's layer shader (vendored VoiceGlowKit) and the onboarding backdrop's glow; without them the app draws
+# plainer ones. swift build does not compile .metal files.
+METALLIBS=${METALLIBS:-$ROOT/.tools}
+shader() { # <name> <source>
+  if xcrun --find metal >/dev/null 2>&1 && xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 -o "$OUT/Contents/Resources/$1.metallib" "$2" 2>/dev/null; then return 0; fi
+  if [[ -f "$METALLIBS/$1.metallib" ]]; then cp "$METALLIBS/$1.metallib" "$OUT/Contents/Resources/"; else print -u2 "note: no Metal compiler and no $1.metallib"; fi
+}
+shader VoiceGlowKit "$APP_DIR/Sources/VoiceGlowKit/VoiceGlowShaders.metal"
+shader OnboardingASCII "$APP_DIR/Shaders/OnboardingASCII.metal"
 
 # 3. Interface strings (en, zh-Hans, zh-Hant): app/Resources/<lang>.lproj. l10n.js warns about strings the
 #    code uses that a table lacks; it does not stop the build.
 cp -R "$APP_DIR"/Resources/*.lproj "$OUT/Contents/Resources/"
 # Model makers' marks for the voice model cards (NOTICE.md: trademarks of their owners).
 cp -R "$APP_DIR/Resources/Brands" "$OUT/Contents/Resources/"
-cp -R "$APP_DIR/Resources/Payment" "$OUT/Contents/Resources/"
 node "$APP_DIR/l10n.js" "$LOC_KEYS" || print -u2 "note: the l10n check found a broken table (see above)"
 #    What's New: the update feed and its screenshots (app/WhatsNew, shots from app/whats-new-shots.js).
 [[ -f "$APP_DIR/WhatsNew/whats-new.json" ]] && rsync -a --delete "$APP_DIR/WhatsNew/" "$OUT/Contents/Resources/WhatsNew/"
 
-#    Brand assets from design/ (tab-less companion glyph, menu bar template, app icon); without
-#    them the app draws a placeholder itself.
-DESIGN="$ROOT/design"
-for f in glyph/companion-256.png menubar/MenuBarTemplate.png menubar/MenuBarTemplate@2x.png; do
-  [[ -f "$DESIGN/$f" ]] && cp "$DESIGN/$f" "$OUT/Contents/Resources/"
-done
-if [[ -d "$DESIGN/icon/OpenSkydive.icon" ]] && xcrun --find actool >/dev/null 2>&1; then
-  # Icon Composer document (founder 2026-12-16): macOS draws the tile, its Liquid Glass edge and the light
-  # and dark looks. actool writes Assets.car (CFBundleIconName) and a flat .icns for CFBundleIconFile.
-  ICON_TMP="$APP_DIR/build/icon"
-  rm -rf "$ICON_TMP"; mkdir -p "$ICON_TMP"
-  xcrun actool "$DESIGN/icon/OpenSkydive.icon" --compile "$ICON_TMP" --platform macosx \
-    --minimum-deployment-target 14.0 --app-icon OpenSkydive \
-    --output-partial-info-plist "$ICON_TMP/partial.plist" >/dev/null
-  cp "$ICON_TMP/Assets.car" "$OUT/Contents/Resources/"
-  cp "$ICON_TMP/OpenSkydive.icns" "$OUT/Contents/Resources/AppIcon.icns"
-  /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string OpenSkydive" "$OUT/Contents/Info.plist"
-  # The open-state tile per appearance, which DockTile sets while the bar is open.
-  for t in light dark; do
-    cp "$DESIGN/icon/OpenSkydive-open-$t.png" "$OUT/Contents/Resources/AppIconOpen-$t.png"
-    # The tile alone per appearance, for the app's own surfaces (Settings sidebar, What's New).
-    [[ -f "$DESIGN/icon/OpenSkydive-tile-$t.png" ]] && cp "$DESIGN/icon/OpenSkydive-tile-$t.png" "$OUT/Contents/Resources/AppTile-$t.png"
-  done
-elif [[ -f "$DESIGN/icon/OpenSkydive.icns" ]]; then
-  cp "$DESIGN/icon/OpenSkydive.icns" "$OUT/Contents/Resources/AppIcon.icns"
-  # The open-state tile (check in place of the pointer) the app switches its Dock tile to while the bar is open.
-  [[ -f "$DESIGN/icon/OpenSkydive-open.icns" ]] && cp "$DESIGN/icon/OpenSkydive-open.icns" "$OUT/Contents/Resources/AppIconOpen.icns"
-else
-  ICONSET="$APP_DIR/build/AppIcon.iconset"
-  rm -rf "$ICONSET"
-  "$OUT/Contents/MacOS/OpenSkydive" --render-iconset "$ICONSET"
-  iconutil -c icns "$ICONSET" -o "$OUT/Contents/Resources/AppIcon.icns"
-fi
+#    Icon, tiles, menu bar and companion images, drawn by the app itself (BrandMark.swift).
+BRAND="$APP_DIR/build/brand"
+rm -rf "$BRAND"
+"$OUT/Contents/MacOS/$NAME" --render-brand "$BRAND"
+iconutil -c icns "$BRAND/AppIcon.iconset" -o "$OUT/Contents/Resources/AppIcon.icns"
+cp "$BRAND"/*.png "$OUT/Contents/Resources/"
+cp "$ROOT/LICENSE" "$ROOT/NOTICE.md" "$OUT/Contents/Resources/"
 
 # 4. Service and runtime.
 #    The service is the committed HEAD (bin, src, skills, package.json), so uncommitted work in a shared
@@ -123,7 +92,7 @@ fi
 rsync -a --delete --exclude test --exclude bench "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
 if (( EMBED_NODE )); then
-  NODE_BIN=${NODE:-$(command -v node)}
+  NODE_BIN=${NODE:-$([[ -x "$ROOT/.tools/node" ]] && print "$ROOT/.tools/node" || command -v node)}
   mkdir -p "$OUT/Contents/Resources/runtime"
   cp "${NODE_BIN:A}" "$OUT/Contents/Resources/runtime/node"
 fi
@@ -142,9 +111,9 @@ SIGN=(codesign --force "$STAMP" --options runtime --sign "$IDENTITY")
 if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
   "$ROOT/native/build.sh" --identity "$IDENTITY"
   mkdir -p "$OUT/Contents/Helpers"
-  ditto "$ROOT/native/build/OpenSkydiveNative.app" "$OUT/Contents/Helpers/OpenSkydiveNative.app"
+  ditto "$ROOT/native/build/OpenSkydiveHelper.app" "$OUT/Contents/Helpers/OpenSkydiveHelper.app"
 elif (( EMBED_NATIVE )); then
-  print -u2 "note: native/build.sh not found; OpenSkydiveNative.app is not bundled"
+  print -u2 "note: native/build.sh not found; OpenSkydiveHelper.app is not bundled"
 fi
 if (( EMBED_NODE )); then
   "${SIGN[@]}" --entitlements "$APP_DIR/Support/node.entitlements" "$OUT/Contents/Resources/runtime/node"
@@ -153,33 +122,12 @@ fi
 codesign --verify --deep --strict "$OUT"
 print "built $OUT ($VERSION build $BUILD_NO, signed by ${IDENTITY})"
 
-# 6. Notarize and staple, then zip for distribution.
-if (( NOTARIZE )); then
-  ZIP="$APP_DIR/build/OpenSkydive-$VERSION.zip"
-  rm -f "$ZIP"
-  ditto -c -k --keepParent "$OUT" "$ZIP"
-  if [[ -n "${NOTARY_PROFILE:-}" ]]; then AUTH=(--keychain-profile "$NOTARY_PROFILE")
-  else AUTH=(--key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"); fi
-  xcrun notarytool submit "$ZIP" "${AUTH[@]}" --wait | tee "$APP_DIR/build/notarize.log"
-  grep -q "status: Accepted" "$APP_DIR/build/notarize.log" || { print -u2 "notarization was not accepted"; exit 1; }
-  xcrun stapler staple "$OUT"
-  rm -f "$ZIP"
-  ditto -c -k --keepParent "$OUT" "$ZIP"
-  print "notarized $ZIP"
-fi
-
-# 7. Install into /Applications so Finder, Launchpad and the Dock find it.
+# 6. Install into /Applications so Finder, Launchpad and the Dock find it.
 if (( INSTALL )); then
-  DEST=/Applications/OpenSkydive.app
-  osascript -e 'quit app id "fun.brezza.openskydive.app"' 2>/dev/null || true
-  pkill -x OpenSkydive 2>/dev/null || true
-  # Stop any helper running from this copy before replacing the bundle so the old build never keeps
-  # serving. Do not relaunch it via `open`: the app-hosted service spawns Contents/MacOS/OSDNative
-  # directly on demand so it inherits OpenSkydive.app as its TCC responsible process.
-  HELPER="$DEST/Contents/Helpers/OpenSkydiveNative.app"
-  if pkill -TERM -f "^$HELPER/Contents/MacOS/OSDNative" 2>/dev/null; then
-    for _ in {1..50}; do pgrep -f "^$HELPER/Contents/MacOS/OSDNative" >/dev/null || break; sleep 0.1; done
-  fi
+  DEST="/Applications/$NAME.app"
+  osascript -e 'if application id "com.solomon.openskydive" is running then quit app id "com.solomon.openskydive"' 2>/dev/null || true
+  for _ in {1..40}; do pgrep -f "^$DEST/Contents/MacOS/" >/dev/null || break; sleep 0.1; done
+  pkill -f "^$DEST/Contents/" 2>/dev/null || true
   rm -rf "$DEST"
   ditto "$OUT" "$DEST"
   codesign --verify --deep --strict "$DEST"

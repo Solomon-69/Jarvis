@@ -6,7 +6,7 @@ import Security
 import SwiftUI
 
 enum ModelKeys {
-    static let service = "OpenSkydive model API key"
+    static let service = "Open Skydive model API key"
 
     /// src/config.js storedKeyVar: upper case, every character but A-Z and 0-9 as "_".
     static func envVar(_ provider: String) -> String {
@@ -26,7 +26,7 @@ enum ModelKeys {
         return String(data: data, encoding: .utf8).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// A key OpenSkydive will use: pasted here (Keychain) or saved through the service (SavedKeyFile).
+    /// A key Open Skydive will use: pasted here (Keychain) or saved through the service (SavedKeyFile).
     static func has(_ provider: String) -> Bool { read(provider) != nil || SavedKeyFile.has(provider) }
 
     static func save(_ key: String, for provider: String) {

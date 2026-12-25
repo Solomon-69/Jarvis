@@ -1,12 +1,12 @@
-// The onboarding look: one accent from the brand ring (BrandMark.ringColours) for the stage
+// The onboarding look: one accent (BrandPalette.accent) for the stage
 // (OnboardingBackdrop), pager dashes, the primary capsule button, the feature rows beside each demo and the demo clock.
 import SwiftUI
 
 enum Onb {
     static let size = CGSize(width: 1000, height: 660)
-    /// The one accent (the brand ring's ember; the Figma OB flow's buttons): main actions, step numbers, progress.
+    /// The one accent (sky blue): main actions, step numbers, progress.
     /// Everything else is white or grey, and green (OnbStatus.green) only says something is set up.
-    static let accent = Color(hex: 0xfd6c26)
+    static let accent = Color(hex: BrandPalette.accent)
     static let ember = accent
     static let secondary = Color.white.opacity(0.62)
     static let rowInactive = Color.white.opacity(0.72)

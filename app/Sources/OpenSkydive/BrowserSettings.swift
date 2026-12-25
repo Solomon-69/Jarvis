@@ -24,16 +24,16 @@ struct BrowserSettings: View {
                     Toggle(isOn: Binding(get: { b.on }, set: { flip(b, to: $0) })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: b.name)
-                            Text(b.on ? String(ui: "On: OpenSkydive can click and type in \(b.name).")
-                                 : String(ui: "Off: OpenSkydive can open pages in \(b.name) but never clicks or types in it."))
+                            Text(b.on ? String(ui: "On: Open Skydive can click and type in \(b.name).")
+                                 : String(ui: "Off: Open Skydive can open pages in \(b.name) but never clicks or types in it."))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
             } header: {
-                Text("Browsers OpenSkydive may control")
+                Text("Browsers Open Skydive may control")
             } footer: {
-                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.")
+                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want Open Skydive to use. Password managers and terminals are never controlled.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

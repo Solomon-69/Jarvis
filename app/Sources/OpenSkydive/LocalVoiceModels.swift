@@ -108,7 +108,7 @@ final class LocalVoiceModels: ObservableObject {
             schedulePoll()
             return (try? JSONDecoder().decode(Added.self, from: data))?.id ?? ""
         } catch {
-            problem = String(ui: "The OpenSkydive service is not reachable")
+            problem = String(ui: "The Open Skydive service is not reachable")
             retryLater()
             return nil
         }

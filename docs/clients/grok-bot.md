@@ -7,13 +7,13 @@ for the person setting it up, and one for Grok Bot to read and act on.
 ## For the person
 
 1. In Grok Bot: Settings → Computer → Execution on this computer stays at "Ask every time".
-2. Start a chat with: `Read /Volumes/MarsWork/Workspaces/OpenSkydive/docs/clients/grok-bot.md on my local
+2. Start a chat with: `Read /Volumes/MarsWork/Workspaces/Open Skydive/docs/clients/grok-bot.md on my local
    computer and follow its "For Grok Bot" part. Then: <task>`.
 3. Approve each command card ("Allow once") after reading the command.
 
 ## For Grok Bot
 
-OpenSkydive is a computer-use service on the user's Mac. It drives native Mac apps in the background (the user's
+Open Skydive is a computer-use service on the user's Mac. It drives native Mac apps in the background (the user's
 focus and pointer never move) through two MCP tools:
 
 - `observe {app, screenshot?}` returns the app's accessibility tree, with element indices, and optionally a
@@ -23,24 +23,24 @@ focus and pointer never move) through two MCP tools:
   `{locate_click: description}` or `{wait: condition}`. `until` is one of `{ax_contains}`, `{ax_absent}`,
   `{screen_changed: true}` or `{vision: question}`.
 
-`app` is a bundle id, an app name or a `.app` path. The service listens on `http://127.0.0.1:18790/mcp` on the
+`app` is a bundle id, an app name or a `.app` path. The service listens on `http://127.0.0.1:18950/mcp` on the
 Mac only. It speaks MCP Streamable HTTP, statelessly: no session id, no initialize needed before `tools/call`.
 
 ### Which route to take
 
-You cannot add `127.0.0.1:18790` as a connector, because connectors run from Grok's servers or on your cloud
+You cannot add `127.0.0.1:18950` as a connector, because connectors run from Grok's servers or on your cloud
 computer. Choose like this:
 
 | Situation | Route |
 |---|---|
 | A one-off or short task | **A. Direct call**: one `curl` per JSON-RPC call through execution on the local computer |
 | Many calls, or the same task again | **B. Build a helper**: write a small shell helper on the Mac once (below), then call it |
-| You need OpenSkydive as a real connector (for example for every Bot, or without local execution) | **C. Connector**: stop and ask the user. It needs a public HTTPS URL with a bearer token, which exposes control of their computer. Never open a tunnel yourself. |
+| You need Open Skydive as a real connector (for example for every Bot, or without local execution) | **C. Connector**: stop and ask the user. It needs a public HTTPS URL with a bearer token, which exposes control of their computer. Never open a tunnel yourself. |
 
 ### A. Direct call
 
 ```sh
-curl -s -X POST http://127.0.0.1:18790/mcp -H 'Content-Type: application/json' \
+curl -s -X POST http://127.0.0.1:18950/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' --max-time 60 \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"act","arguments":{"app":"com.apple.calculator","steps":[{"key":"Escape"},{"type":"7*8="}],"until":{"ax_contains":"56"},"timeout_ms":8000}}}'
 ```
@@ -53,8 +53,8 @@ Ask the user before writing a file. Then create `~/.local/bin/osd` with this con
 
 ```sh
 #!/bin/sh
-# osd <tool> '<json arguments>': call one OpenSkydive tool on this Mac.
-exec curl -s -X POST http://127.0.0.1:18790/mcp -H 'Content-Type: application/json' \
+# osd <tool> '<json arguments>': call one Open Skydive tool on this Mac.
+exec curl -s -X POST http://127.0.0.1:18950/mcp -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' --max-time "${OSD_TIMEOUT:-120}" \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
 ```
@@ -73,7 +73,7 @@ Then each step is a short command, for example `osd observe '{"app":"com.apple.c
   result.
 - Report what the app shows, quoted from `observe`.
 - An error saying Computer Use needs approval for an app means the app is not trusted yet. Do not run the
-  approval command it names; ask the user to run `openskydive trust allow <bundle id>`, then retry.
+  approval command it names; ask the user to run `open-skydive trust allow <bundle id>`, then retry.
 
 ## Verified
 
@@ -85,7 +85,7 @@ the approval command.
 
 First run, 2026-12-15, task "in Calculator compute 7 × 8 and report the display". Route A: the bot called `tools/list`,
 `act` and `observe` and answered "The display shows 56, with 7 × 8 on the line above it". The service log
-(`~/.local/state/openskydive/openskydive.log`) records each request with its peer and user agent:
+(`~/.local/state/open-skydive/open-skydive.log`) records each request with its peer and user agent:
 
 ```text
 2026-12-15T13:10:01.905Z 91463 mcp tools/list from 127.0.0.1 ua=curl/8.7.1
@@ -95,7 +95,7 @@ First run, 2026-12-15, task "in Calculator compute 7 × 8 and report the display
 
 ## Known limits
 
-- No native connector without a public URL. Route C would put an HTTPS endpoint in front of `127.0.0.1:18790`
+- No native connector without a public URL. Route C would put an HTTPS endpoint in front of `127.0.0.1:18950`
   with `OPENSKYDIVE_TOKEN` set, and the connector would send `Authorization: Bearer …`. That needs the
   founder's approval and is not set up. Tailscale is Enterprise-only.
 - Every command needs an approval click under "Ask every time". "Always allow" removes the clicks but lets

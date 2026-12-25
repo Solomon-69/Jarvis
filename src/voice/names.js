@@ -2,7 +2,7 @@
 // ("打开 temu 后台" heard as "term", then "terminal"). They join the user's own vocabulary as recognizer
 // phrases (Mars Voice, local models with hotwords) and as the intent rewrite's vocabulary, so a misheard
 // name is spelled the way the user meant it before anything runs. The user's words come first: the
-// recognizers keep at most 100 distinct words. "OpenSkydive" and "Mars" are left out: nobody opens them by
+// recognizers keep at most 100 distinct words. "Open Skydive" and "Mars" are left out: nobody opens them by
 // voice. Mars Voice still hears "Open Calculator" as "Openskydive" with no phrase hint at all (main sends an
 // empty list; ROG 2026-12-24, 8 of 8 takes on main and this branch), so that bias is not from this list.
 export const BUILTIN_NAMES = [

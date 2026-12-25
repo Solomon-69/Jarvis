@@ -1,21 +1,21 @@
 # Reproduce the README demos
 
-A step-by-step guide for an AI agent that is setting up OpenSkydive for a user and wants to show the
+A step-by-step guide for an AI agent that is setting up Open Skydive for a user and wants to show the
 three demos at the top of the README: the pelican drawn in Notes, five cursors filling one Excel sheet,
 and five cursors editing on a 剪映 (CapCut) timeline. Every step says what to run, what should
 happen and how to check it. All three demos run on macOS.
 
 ## 1. Install and connect (once)
 
-1. Install the app: download [OpenSkydive.dmg](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg),
+1. Install the app: download [Open Skydive.dmg](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/Open Skydive.dmg),
    drag it to Applications and open it. Grant **Accessibility** and **Screen Recording** when the app
-   asks. The app runs the service on `http://127.0.0.1:18790/mcp` and draws the named cursors.
+   asks. The app runs the service on `http://127.0.0.1:18950/mcp` and draws the named cursors.
 2. For the command-line steps below, also clone the repository:
-   `git clone https://github.com/Mars-CRM-Agent/OpenSkydive.git && cd OpenSkydive && npm install && npm link`.
-3. Check the service: `openskydive doctor`, or `curl -s http://127.0.0.1:18790/health` (look for
+   `git clone https://github.com/Mars-CRM-Agent/OpenSkydive.git && cd Open Skydive && npm install && npm link`.
+3. Check the service: `open-skydive doctor`, or `curl -s http://127.0.0.1:18950/health` (look for
    `"ax_trusted": true`).
 4. Register the MCP server in the agent, for example
-   `claude mcp add --transport http openskydive http://127.0.0.1:18790/mcp`. Other agents: README,
+   `claude mcp add --transport http open-skydive http://127.0.0.1:18950/mcp`. Other agents: README,
    [Connect an agent](../README.md#connect-an-agent).
 5. Keep the Mac unlocked and awake while a demo runs. A locked screen fails every screen step with
    `screen-locked: the Mac's screen is locked`.
@@ -27,12 +27,12 @@ get several of them at once:
 
 | Route | Who sends the plans | Cursor label |
 |---|---|---|
-| **A. Command bar** (Ctrl+Space) | A planner that can plan several things at once: a hosted model (Settings › Model, or the plan of a signed-in account) or Claude Code as the decider (`openskydive claude`, [guide](clients/claude-code-channel.md)). It sends one `act_together` call with one plan per cursor. | the plan's `cursor` field |
-| **B. Several MCP clients** | Your own script or several agents, each with its own MCP connection, call `act` at the same time. The MCP server itself offers only `observe` and `act`. | the client's name (`clientInfo.name` on initialize, or the `X-OpenSkydive-Client` header) |
+| **A. Command bar** (Ctrl+Space) | A planner that can plan several things at once: a hosted model (Settings › Model, or the plan of a signed-in account) or Claude Code as the decider (`open-skydive claude`, [guide](clients/claude-code-channel.md)). It sends one `act_together` call with one plan per cursor. | the plan's `cursor` field |
+| **B. Several MCP clients** | Your own script or several agents, each with its own MCP connection, call `act` at the same time. The MCP server itself offers only `observe` and `act`. | the client's name (`clientInfo.name` on initialize, or the `X-Open Skydive-Client` header) |
 
 Plans that only write, chart, note or place clips share one app and run side by side. A plan that
 types, presses keys or clicks by element index gets the app to itself, so its cursor waits its turn.
-`openskydive queue` shows who runs and who waits.
+`open-skydive queue` shows who runs and who waits.
 
 ## 3. Pelican riding a bicycle (Notes, one cursor)
 
@@ -42,7 +42,7 @@ has one cursor.
 
 1. **Planner.** A local model cannot draw: the local planner answers that drawing needs Claude
    deciding the command bar or a hosted model. Choose a hosted model in Settings › Model, or start
-   `openskydive claude`.
+   `open-skydive claude`.
 2. **Ask.** In the command bar, type or say:
    `Open Notes and draw a pelican riding a bicycle` (Chinese: `打开备忘录，画一个鹈鹕骑自行车`).
 3. **What happens.** The agent opens Notes in the background, makes a new note, picks the drawing
@@ -88,7 +88,7 @@ ok     Products {"ok": true, ...}
 
 Check: A1 reads `December sales by product (demo data)`, C9 holds `=SUM(C3:C8)` = 4,250, and the sheet
 has one chart and one text box. Developers working in this repository wrap live runs in the queue:
-`openskydive queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs`.
+`open-skydive queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs`.
 
 **Route A, the command bar.** With a hosted model or the Claude decider, ask for several cursors in
 words, for example:
@@ -100,7 +100,7 @@ The planner answers with one `act_together`, one plan per cursor, each with its 
 2026-12-16 with four cursors: 39 s from Enter to the reply, 7.6 s of it planning.
 
 To add logos as in the recorded demo, give the `icon` step PNG files from `~/Pictures`, `~/Movies` or
-`~/Music` (Excel's sandbox reads only those; other files are copied to `~/Pictures/OpenSkydive/icons`).
+`~/Music` (Excel's sandbox reads only those; other files are copied to `~/Pictures/Open Skydive/icons`).
 
 ## 5. Five cursors edit on a 剪映 timeline
 
@@ -120,11 +120,11 @@ each clip against 剪映's own frame counter, so no step uses screenshot coordin
 
    Instead of a file, the source can be another draft's name: its cut is copied (only a draft 剪映
    has not opened since it was saved; an opened one is encrypted).
-3. Look at the plan without touching 剪映: `openskydive jianying plan schedule.json --cursors 4`.
+3. Look at the plan without touching 剪映: `open-skydive jianying plan schedule.json --cursors 4`.
    It prints three calls: **start** (the longest clip at 0 s, snapping off, calibrate, its cuts while
    it is alone), **build** (one `act_together`, each cursor places its share of the clips) and
    **verify** (one line per clip, snapping restored).
-4. Run it: `openskydive jianying rebuild schedule.json --cursors 4`. Each cursor is its own MCP
+4. Run it: `open-skydive jianying rebuild schedule.json --cursors 4`. Each cursor is its own MCP
    client named after its first clip. The command prints a frame report and exits 1 when a clip is
    off its frame. Four cursors rebuilt a seven-clip cut in about 34 s (2026-12-16).
 5. From the command bar instead, with the Claude decider: `Use five mouse cursors to edit yesterday's
@@ -140,7 +140,7 @@ the cursors never move the playhead under each other.
 |---|---|
 | `screen-locked` | Unlock the Mac; keep it awake while the demo runs. |
 | Notes shows no drawing (Markup) pen in a new note, so nothing is drawn | On a small screen (a MacBook Air) a new note's window is too narrow and the Markup button goes into the toolbar overflow. In builds after 0.1.4 the agent opens that overflow pop-up in the background (a click on a pop-up button lists its items, a click with `option` chooses one) and a draw that changes nothing fails with that hint instead of reporting success. With an older build, make the Notes window larger (or full width) before the run, then ask again. |
-| The command bar answers that drawing needs Claude or a hosted model | The planner is local; pick a hosted model or start `openskydive claude`. |
+| The command bar answers that drawing needs Claude or a hosted model | The planner is local; pick a hosted model or start `open-skydive claude`. |
 | `402 credits_exhausted` | The hosted plan's monthly credits are spent; choose another provider. |
 | Only one cursor moves at a time | The plans type, press keys or click by element index, which take the app alone; use `write`/`chart`/`note` in Excel and `jianying` steps in 剪映. |
 | Excel content lands but the window does not change | Excel's window is completely covered; leave part of it visible. |

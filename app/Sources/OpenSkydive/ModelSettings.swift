@@ -55,7 +55,7 @@ struct ModelSettings: View {
                     Text("Opus").tag("opus")
                     Text("Haiku (fastest)").tag("haiku")
                 }
-                Text("Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `openskydive claude` (use `/model sonnet` inside a running session).")
+                Text("Decider and planner provider take effect on the next task after Save. Claude Code model applies when launching `open-skydive claude` (use `/model sonnet` inside a running session).")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Model speed", selection: $config.speed) {
                     Text("Fast").tag("fast")
@@ -124,7 +124,7 @@ struct ModelSettings: View {
     /// Asks the agent loop to forget, then removes its memory file if one exists.
     private func resetMemory() {
         let alert = NSAlert()
-        alert.messageText = String(ui: "Reset what OpenSkydive remembers?")
+        alert.messageText = String(ui: "Reset what Open Skydive remembers?")
         alert.informativeText = String(ui: "Learned preferences and past task notes are deleted. Settings stay.")
         alert.addButton(withTitle: String(ui: "Reset"))
         alert.addButton(withTitle: String(ui: "Cancel"))

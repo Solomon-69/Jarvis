@@ -102,8 +102,8 @@ enum VoiceGlowStyle {
 
     static func bandColors(_ dark: Bool) -> BandColors {
         dark
-            ? BandColors(core: .init(255, 255, 255), above: .init(255, 70, 80), mid: .init(90, 255, 150), below: .init(80, 140, 255))
-            : BandColors(core: .init(197, 139, 255), above: .init(255, 122, 182), mid: .init(126, 196, 255), below: .init(45, 255, 171))
+            ? BandColors(core: .init(255, 255, 255), above: .init(49, 149, 255), mid: .init(90, 255, 150), below: .init(80, 140, 255))
+            : BandColors(core: .init(197, 139, 255), above: .init(115, 177, 255), mid: .init(126, 196, 255), below: .init(45, 255, 171))
     }
 
     // MARK: Palettes (web `voicePalettes`)
@@ -117,8 +117,8 @@ enum VoiceGlowStyle {
 
     private static let palettes: [VoiceGlowColorVariant: (dark: [RGB], light: [RGB])] = [
         .colorful: (
-            [(255, 70, 120), (60, 190, 255), (175, 70, 255), (60, 220, 130), (255, 150, 40), (90, 100, 255), (40, 200, 190)],
-            [(255, 201, 21), (126, 196, 255), (180, 40, 230), (235, 100, 160), (255, 176, 122), (154, 160, 255), (127, 217, 238)]
+            [(65, 151, 254), (60, 190, 255), (4, 133, 254), (70, 215, 240), (57, 194, 255), (90, 120, 255), (40, 200, 230)],
+            [(124, 225, 255), (126, 196, 255), (0, 122, 236), (74, 156, 255), (126, 207, 255), (154, 170, 255), (127, 217, 238)]
         ),
         .mono: (
             [(215, 215, 215), (180, 180, 180), (190, 190, 190), (160, 160, 160), (170, 170, 170), (150, 150, 150), (155, 155, 155)],

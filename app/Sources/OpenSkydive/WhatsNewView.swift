@@ -38,7 +38,7 @@ struct WhatsNewView: View {
         VStack(spacing: 8) {
             AppIconTile(size: 52)
             Text("What's New").font(.system(size: 24, weight: .bold))
-            Text("What we changed in OpenSkydive, newest first.")
+            Text("What we changed in Open Skydive, newest first.")
                 .font(.system(size: 13)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -76,13 +76,13 @@ struct WhatsNewCard: View {
     }
 }
 
-/// The update's kind as a small solid capsule with white text: orange for New, blue for Improved, grey for Fixed.
+/// The update's kind as a small solid capsule with white text: sky blue for New, blue for Improved, grey for Fixed.
 struct WhatsNewTag: View {
     let tag: WhatsNewFeed.Tag
 
     private var tint: Color {
         switch tag {
-        case .new: return .orange
+        case .new: return Onb.accent
         case .improved: return .blue
         case .fixed: return .gray
         }

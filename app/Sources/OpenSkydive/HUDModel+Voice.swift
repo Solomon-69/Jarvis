@@ -156,7 +156,7 @@ extension HUDModel {
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
     private func deliver(_ heard: String, point: [String: Any]? = nil) {
-        NSLog("OpenSkydive: voice take heard: \(heard)")
+        NSLog("Open Skydive: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
         // Engines without partial results (some local models) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
@@ -193,12 +193,12 @@ extension HUDModel {
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")
             if verdict?.instruction == false {
                 listeningLanguage = String(ui: "Not for me: \(heard)")
-                NSLog("OpenSkydive: voice take left out (\(verdict?.reason ?? ""))")
+                NSLog("Open Skydive: voice take left out (\(verdict?.reason ?? ""))")
                 return
             }
             let sent = verdict?.text ?? heard
             listeningLanguage = String(ui: "Sent: \(sent)")
-            if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
+            if sent != heard { NSLog("Open Skydive: voice take rewritten: \(heard) -> \(sent)") }
             submit(sent, point: point)
         }
     }

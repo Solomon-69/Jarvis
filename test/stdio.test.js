@@ -1,4 +1,4 @@
-// `openskydive mcp` joins the service's queue: while the service answers, its calls run there (one
+// `open-skydive mcp` joins the service's queue: while the service answers, its calls run there (one
 // Runtime, one set of lanes for every agent); a refused connection runs the call in this process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ function fakeService(calls) {
   const seen = {};
   const rt = { server: (client, owner) => {
     const { Server } = rtDeps;
-    const s = new Server({ name: "openskydive", version: "t" }, { capabilities: { tools: {} } });
+    const s = new Server({ name: "open-skydive", version: "t" }, { capabilities: { tools: {} } });
     s.setRequestHandler(rtDeps.CallToolRequestSchema, async (req) => {
       calls.push({ where: "service", name: req.params.name, client: s.getClientVersion()?.name ?? client, owner });
       return { content: [{ type: "text", text: "ran in the service" }], structuredContent: { ok: true, text: "ran in the service" } };

@@ -118,7 +118,7 @@ test("absent socket: the helper is launched once, then the call goes through", a
   const path = socketPath();
   let h;
   const launched = [];
-  const x = make(path, { nativeApp: "/X/OpenSkydiveNative.app" }, {
+  const x = make(path, { nativeApp: "/X/OpenSkydiveHelper.app" }, {
     findHelper: (explicit) => explicit,
     launchHelper: async (app) => { launched.push(app); setTimeout(async () => { h = await fakeHelper(path); }, 100); },
   });
@@ -126,7 +126,7 @@ test("absent socket: the helper is launched once, then the call goes through", a
     const [a, b] = await Promise.all([x.ax("A"), x.hash("A")]);
     assert.match(a, /Calculator/);
     assert.equal(b, "abc123");
-    assert.deepEqual(launched, ["/X/OpenSkydiveNative.app"]);
+    assert.deepEqual(launched, ["/X/OpenSkydiveHelper.app"]);
   } finally {
     await x.close();
     await h?.close();
@@ -134,8 +134,8 @@ test("absent socket: the helper is launched once, then the call goes through", a
 });
 
 test("absent socket and no helper app: the error names where it looked", async () => {
-  const x = make(socketPath(), { nativeApp: "/nowhere/OpenSkydiveNative.app" });
-  await assert.rejects(x.ax("A"), /(OpenSkydiveNative\.app|openskydive-native\.exe) not found \(looked in \/nowhere\/OpenSkydiveNative\.app\)/);
+  const x = make(socketPath(), { nativeApp: "/nowhere/OpenSkydiveHelper.app" });
+  await assert.rejects(x.ax("A"), /(OpenSkydiveHelper\.app|open-skydive-native\.exe) not found \(looked in \/nowhere\/OpenSkydiveHelper\.app\)/);
 });
 
 test("a helper that never opens its socket fails after launchWaitMs", async () => {

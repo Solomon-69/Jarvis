@@ -1,10 +1,10 @@
 // One log line per MCP HTTP request: JSON-RPC methods, peer address, user agent and, on initialize,
 // the client's self-reported name. The HTTP service is stateless, so a tools/call carries no client
 // name of its own; this line is what proves which client (and which host) sent each request.
-const SELF_CLIENT = /^openskydive$/i;
+const SELF_CLIENT = /^open-skydive$/i;
 
 function explicitClient(req) {
-  const header = req.headers?.["x-openskydive-client"];
+  const header = req.headers?.["x-open-skydive-client"];
   if (typeof header === "string" && header.trim()) return header.trim().slice(0, 60);
   if (typeof req.url === "string" && req.url.includes("?")) {
     try {

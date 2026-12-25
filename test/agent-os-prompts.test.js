@@ -11,7 +11,7 @@ const describe = (os, name) => agentTools(os).find((t) => t.function.name === na
 const prompts = (os) => [systemPromptFor(os), observerPrompt(os), reflectorPrompt(os), describe(os, "press_key"), describe(os, "quit_app")];
 
 test("macOS: the prompts and tool descriptions keep their exact text", () => {
-  // Hashes of the text before the prompts became per system (OpenSkydive 5420fb2); the system
+  // Hashes of the text before the prompts became per system (Open Skydive 5420fb2); the system
   // prompt since its rule 7 asks for a look at each changed app before "done" (verify.js), and
   // since rule 2 enters a table in one type_text (tabs between values, Return after every row) and
   // rule 3 selects canvas objects instead of inserting new ones; the click tool takes option (a pop-up

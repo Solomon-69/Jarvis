@@ -4,3 +4,4 @@ node_modules/
 .base-ast/
 build/
 .build/
+.tools/

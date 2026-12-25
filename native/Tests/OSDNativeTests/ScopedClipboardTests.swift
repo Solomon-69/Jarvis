@@ -4,7 +4,7 @@ import XCTest
 
 final class ScopedClipboardTests: XCTestCase {
     private func makeIsolatedPasteboard() -> NSPasteboard {
-        NSPasteboard(name: .init("fun.brezza.openskydive.test.\(UUID().uuidString)"))
+        NSPasteboard(name: .init("com.solomon.openskydive.test.\(UUID().uuidString)"))
     }
 
     func testMarksTransientAndRestoresUnchangedClipboard() {

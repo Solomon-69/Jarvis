@@ -24,7 +24,7 @@ export async function secureTarget(x, app, { open = openPage } = {}) {
 
 export class PasswordFieldError extends Error {
   constructor(app) {
-    super(`password field: the keyboard focus in ${app} is on a password field, and OpenSkydive never types a password itself, so nothing was typed. ` +
+    super(`password field: the keyboard focus in ${app} is on a password field, and Open Skydive never types a password itself, so nothing was typed. ` +
       "If the user saved this password in the Keychain (Windows: Credential Manager) under the site's address, call fill_password with that site " +
       "(and the account when the user has several). Otherwise tell the user to save it there first: on macOS, Keychain Access › File › New Password Item, " +
       "with the site's address as the name; on Windows, Credential Manager › Windows Credentials › Add a generic credential, with the site's address as the " +

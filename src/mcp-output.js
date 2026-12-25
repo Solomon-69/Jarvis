@@ -118,7 +118,7 @@ export function formatErrorResult({ name, app, error }) {
     error: message,
   };
   return {
-    content: [{ type: "text", text: `openskydive ${name} failed: ${message}` }],
+    content: [{ type: "text", text: `open-skydive ${name} failed: ${message}` }],
     structuredContent,
     isError: true,
   };

@@ -63,7 +63,7 @@ struct ClaudePage: View {
             BenefitRow(symbol: "bolt", title: String(ui: "Simple tasks need no model"),
                        detail: String(ui: "Opening apps, quick sums and many settings happen at once, with or without Claude."))
             BenefitRow(symbol: "sparkles", title: String(ui: "Your own Claude for the rest"),
-                       detail: String(ui: "It runs in a Terminal window. OpenSkydive never sees or stores your Claude sign-in."))
+                       detail: String(ui: "It runs in a Terminal window. Open Skydive never sees or stores your Claude sign-in."))
             BenefitRow(symbol: "mic", title: String(ui: "Voice stays on this Mac"),
                        detail: String(ui: "Your speech becomes text here, and answers use the Mac's own voices."))
         }

@@ -91,7 +91,7 @@ export function resultForError(err, { refused = false, aborted = false } = {}) {
 
 function hintForError(msg) {
   if (/needs-focus/i.test(msg)) return "target requires foreground focus or an accessible control";
-  if (/permission/i.test(msg)) return "grant the required OS permission in OpenSkydive onboarding/settings";
+  if (/permission/i.test(msg)) return "grant the required OS permission in Open Skydive onboarding/settings";
   if (/screen-locked/i.test(msg)) return "unlock the desktop session before acting";
   if (/nothing changed/i.test(msg)) return "check that the intended tool or control is active via observe";
   if (/not met in \d+ ms/i.test(msg)) return "observe the app to inspect current state before retrying";

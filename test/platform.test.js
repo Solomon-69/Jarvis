@@ -13,12 +13,12 @@ const win = (deps = {}) => win32Platform({ env: ENV, home: "C:\\Users\\u", user:
 
 test("Windows: config in APPDATA, state in LOCALAPPDATA, the helper on a per-user pipe", () => {
   const w = win();
-  assert.equal(w.configFile(), "C:\\Users\\u\\AppData\\Roaming\\OpenSkydive\\config.json");
+  assert.equal(w.configFile(), "C:\\Users\\u\\AppData\\Roaming\\Open Skydive\\config.json");
   assert.equal(w.configFile({ OPENSKYDIVE_CONFIG: "D:\\c.json" }), "D:\\c.json");
-  assert.equal(w.stateDir(), "C:\\Users\\u\\AppData\\Local\\OpenSkydive");
-  assert.equal(w.defaultSocket(), "\\\\.\\pipe\\openskydive-native-u");
-  assert.equal(w.approvalsPath(), "C:\\Users\\u\\AppData\\Local\\OpenSkydive\\approvals.json");
-  assert.equal(win32Platform({ env: {}, home: "C:\\Users\\v", user: "v" }).stateDir(), "C:\\Users\\v\\AppData\\Local\\OpenSkydive");
+  assert.equal(w.stateDir(), "C:\\Users\\u\\AppData\\Local\\Open Skydive");
+  assert.equal(w.defaultSocket(), "\\\\.\\pipe\\open-skydive-native-u");
+  assert.equal(w.approvalsPath(), "C:\\Users\\u\\AppData\\Local\\Open Skydive\\approvals.json");
+  assert.equal(win32Platform({ env: {}, home: "C:\\Users\\v", user: "v" }).stateDir(), "C:\\Users\\v\\AppData\\Local\\Open Skydive");
   assert.equal(w.heldSeparator, ";");
   assert.equal(darwin.heldSeparator, ":");
 });
@@ -27,8 +27,8 @@ test("Windows: helper discovery is the explicit path, else the repo build, else 
   const w = win();
   assert.deepEqual(w.helperCandidates("D:\\h.exe", "C:\\src\\osd"), ["D:\\h.exe"]);
   assert.deepEqual(w.helperCandidates(undefined, "C:\\src\\osd"), [
-    "C:\\src\\osd\\native-win\\target\\release\\openskydive-native.exe",
-    "C:\\Users\\u\\AppData\\Local\\Programs\\OpenSkydive\\openskydive-native.exe",
+    "C:\\src\\osd\\native-win\\target\\release\\open-skydive-native.exe",
+    "C:\\Users\\u\\AppData\\Local\\Programs\\Open Skydive\\open-skydive-native.exe",
   ]);
 });
 
@@ -42,7 +42,7 @@ test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe
     return c;
   };
   const w = win({ spawn, pid: 4321 });
-  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\openskydive-native-u" });
+  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\open-skydive-native-u" });
   await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\test" });
   const [[exe, args, opts, un], [, , opts2]] = spawned;
   assert.deepEqual([exe, args, un], ["C:\\h.exe", [], "unref"]);
@@ -60,33 +60,33 @@ test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe
 test("Windows: the port's listener comes from netstat; restart asks the app that hosts the service", async () => {
   const out = [
     "  Proto  Local Address          Foreign Address        State           PID",
-    "  TCP    127.0.0.1:18790        127.0.0.1:50000        ESTABLISHED     11",
-    "  TCP    127.0.0.1:18790        0.0.0.0:0              LISTENING       4242",
+    "  TCP    127.0.0.1:18950        127.0.0.1:50000        ESTABLISHED     11",
+    "  TCP    127.0.0.1:18950        0.0.0.0:0              LISTENING       4242",
   ].join("\r\n");
-  assert.equal(parseNetstat(out, 18790), 4242);
+  assert.equal(parseNetstat(out, 18950), 4242);
   assert.equal(parseNetstat(out, 1879), null);
-  const REG = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\openskydive\\shell\\open\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\OpenSkydive\\OpenSkydive.exe" "%1"\r\n';
+  const REG = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\open-skydive\\shell\\open\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\Open Skydive\\Open Skydive.exe" "%1"\r\n';
   let registered = true;
   const runSync = (cmd) => Buffer.from(cmd === "reg" ? (registered ? REG : "") : out);
   const spawned = [];
   const spawn = (exe, args, opts) => { spawned.push([exe, args, opts.detached]); const c = new EventEmitter(); c.unref = () => {}; queueMicrotask(() => c.emit("spawn")); return c; };
   const w = win({ runSync, spawn });
-  assert.equal(w.listener(18790), 4242);
-  assert.equal(appHandler(runSync), "C:\\Apps\\OpenSkydive\\OpenSkydive.exe");
-  assert.equal(w.restartHost, "OpenSkydive.exe");
+  assert.equal(w.listener(18950), 4242);
+  assert.equal(appHandler(runSync), "C:\\Apps\\Open Skydive\\Open Skydive.exe");
+  assert.equal(w.restartHost, "Open Skydive.exe");
   const err = console.error;
   const said = [];
   console.error = (m) => said.push(m);
   // No service ever answers on the port in this test: restart asks, waits, and says so.
-  try { assert.equal(await restart(18790, { os: w, waitMs: 300 }), 1); } finally { console.error = err; }
-  assert.deepEqual(spawned[0], ["C:\\Apps\\OpenSkydive\\OpenSkydive.exe", ["openskydive://restart?port=18790"], true]);
-  assert.match(said[0], /asked pid 4242 to stop.*is OpenSkydive\.exe running and hosting the service/);
+  try { assert.equal(await restart(18950, { os: w, waitMs: 300 }), 1); } finally { console.error = err; }
+  assert.deepEqual(spawned[0], ["C:\\Apps\\Open Skydive\\Open Skydive.exe", ["open-skydive://restart?port=18950"], true]);
+  assert.match(said[0], /asked pid 4242 to stop.*is Open Skydive\.exe running and hosting the service/);
   // Settings and the other app links go the same way; without the app installed they fail plainly.
   await w.openSettings();
-  await w.openAppLink("openskydive://set?language=en");
-  assert.deepEqual(spawned.slice(1).map((s) => s[1][0]), ["openskydive://settings", "openskydive://set?language=en"]);
+  await w.openAppLink("open-skydive://set?language=en");
+  assert.deepEqual(spawned.slice(1).map((s) => s[1][0]), ["open-skydive://settings", "open-skydive://set?language=en"]);
   registered = false;
-  await assert.rejects(w.openSettings(), /could not open OpenSkydive Settings: the OpenSkydive app for Windows is not installed/);
+  await assert.rejects(w.openSettings(), /could not open Open Skydive Settings: the Open Skydive app for Windows is not installed/);
 });
 
 test("Windows: process start times are read once per pid", () => {

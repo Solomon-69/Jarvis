@@ -38,7 +38,7 @@ test("built-in skills marked playbook: true come in only when no playbook of the
   writeFileSync(join(dir, "plain", "SKILL.md"), "---\nname: plain\nmetadata:\n  triggers: 剪映\n---\nNot a playbook.\n");
   const builtin = loadBuiltin(dir);
   assert.deepEqual(builtin.map((b) => [b.name, b.triggers]), [["editor", ["剪映", "timeline"]]]);
-  assert.match(withPlaybooks("用剪映排一下", [], builtin), /\[Skill "editor": OpenSkydive's built-in guide for this kind of task\]\n# Editor/);
+  assert.match(withPlaybooks("用剪映排一下", [], builtin), /\[Skill "editor": Open Skydive's built-in guide for this kind of task\]\n# Editor/);
   const own = [parsePlaybook("film", FILM)];
   const both = withPlaybooks("用剪映剪一遍昨天的片子", own, builtin);
   assert.match(both, /\[Playbook "film"/);

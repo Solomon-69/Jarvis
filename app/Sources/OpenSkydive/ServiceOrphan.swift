@@ -5,7 +5,7 @@
 // replaces such a service, once it is idle (no command-bar run, no request running or waiting):
 //   - a service that reports it (/health host.gone, src/host.js), or
 //   - an older service without that field, only when it is older than this app and ps shows an
-//     OpenSkydive app's bundled node reparented to launchd (ppid 1); at most once per app run.
+//     Open Skydive app's bundled node reparented to launchd (ppid 1); at most once per app run.
 // A service started any other way (a terminal, a test, a LaunchAgent with its own node) is never touched.
 import Darwin
 import Foundation
@@ -37,13 +37,13 @@ extension ServiceSupervisor {
     /// its own service now.
     func replaceOrphan(_ h: ServiceHealth) async -> Bool {
         guard !ownsService, h.idle, let pid = orphanPid(h) else { return false }
-        NSLog("OpenSkydive: service pid \(pid) (version \(h.version ?? "?")) lost its host app; replacing it")
+        NSLog("Open Skydive: service pid \(pid) (version \(h.version ?? "?")) lost its host app; replacing it")
         guard kill(pid_t(pid), SIGTERM) == 0 else { return false }
         for _ in 0..<25 {
             try? await Task.sleep(nanoseconds: 200_000_000)
             if kill(pid_t(pid), 0) != 0 { return true } // gone; the new service binds with SO_REUSEADDR
         }
-        NSLog("OpenSkydive: service pid \(pid) did not stop within 5 s; keeping it")
+        NSLog("Open Skydive: service pid \(pid) did not stop within 5 s; keeping it")
         return false
     }
 

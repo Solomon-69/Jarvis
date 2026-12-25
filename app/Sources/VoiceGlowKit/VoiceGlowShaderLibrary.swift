@@ -1,7 +1,7 @@
-// OpenSkydive addition (not in upstream VoiceGlowKit): where the layer shader comes from.
+// Open Skydive addition (not in upstream VoiceGlowKit): where the layer shader comes from.
 //
 // Upstream loads `ShaderLibrary.bundle(.module)`, which only works when Xcode compiles the
-// .metal file into the package's resource bundle. OpenSkydive.app is built with plain
+// .metal file into the package's resource bundle. Open Skydive.app is built with plain
 // `swift build`, so app/build.sh compiles VoiceGlowShaders.metal with `xcrun metal` into
 // Contents/Resources/VoiceGlowKit.metallib, and this loads it from the main bundle.
 // OPENSKYDIVE_VOICEGLOW_METALLIB points at a metallib elsewhere (a `swift run` outside the app).

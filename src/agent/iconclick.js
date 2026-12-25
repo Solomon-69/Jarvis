@@ -1,24 +1,24 @@
-// change_settings icon_click: what a click on OpenSkydive's own icon opens, set by talking only (no Settings row).
+// change_settings icon_click: what a click on Open Skydive's own icon opens, set by talking only (no Settings row).
 // On macOS the icon is the Dock tile and the mark shown while a task runs (HUDController, RunBadge); on Windows,
 // the tray icon (HudWindow.Flight). The apps store it as iconClick ("voice", "type", or unset: follow
-// listen_on_open, as the click did before the choice existed) and apply it from openskydive://set?iconClick=.
+// listen_on_open, as the click did before the choice existed) and apply it from open-skydive://set?iconClick=.
 // The service reads the app's stored value back for icon_click current.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { platform } from "../platform/index.js";
-const APP_BUNDLE = "fun.brezza.openskydive.app"; // the domain the macOS app's AppSettings writes (platform/darwin.js)
+const APP_BUNDLE = "com.solomon.openskydive"; // the domain the macOS app's AppSettings writes (platform/darwin.js)
 
 export const ICON_CLICKS = ["voice", "type", "default", "current"];
 const where = (win) => (win ? "the tray icon" : "the Dock icon or the mark shown while a task runs");
 
-export const iconClickHelp = (win) => `icon_click (what a click on OpenSkydive's own icon, ${where(win)}, opens: ` +
+export const iconClickHelp = (win) => `icon_click (what a click on Open Skydive's own icon, ${where(win)}, opens: ` +
   "voice starts listening at once, type opens the bar ready for typing, default goes back to what it did before (follow listen_on_open), " +
   "current tells which it is now; for \"点图标就开始听我说\", \"点图标时直接打字\", \"点图标恢复默认\", \"点图标现在是什么\"; " +
   "never for clicking another app's icon or a desktop icon, which is a task), ";
 
 export const iconClickProperty = (win) => ({ type: "string", enum: ICON_CLICKS,
-  description: `what a click on OpenSkydive's own icon (${where(win)}) opens: voice (listening), type (ready for typing), default (follow listen_on_open again), or current (change nothing, tell which it is)` });
+  description: `what a click on Open Skydive's own icon (${where(win)}) opens: voice (listening), type (ready for typing), default (follow listen_on_open again), or current (change nothing, tell which it is)` });
 
 // The app's stored values: {iconClick: "voice"|"type"|"", listenOnOpen: bool}.
 function readMac(run = execFileSync) {

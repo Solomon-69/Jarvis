@@ -1,4 +1,4 @@
-// Issue #157: why the service stopped reaches openskydive.log.
+// Issue #157: why the service stopped reaches open-skydive.log.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ test("fatalSummary keeps the first line of the message", () => {
   assert.equal(fatalSummary(new Error("a".repeat(500))).length, 200);
 });
 
-test("an uncaught error is written to openskydive.log and stderr, then the process exits 1", () => {
+test("an uncaught error is written to open-skydive.log and stderr, then the process exits 1", () => {
   const dir = mkdtempSync(join(tmpdir(), "osd-crash-"));
   const proc = new EventEmitter();
   const err = sink();
@@ -28,7 +28,7 @@ test("an uncaught error is written to openskydive.log and stderr, then the proce
   proc.emit("unhandledRejection", new Error("socket hang up"));
   proc.emit("uncaughtException", new Error("second"), "uncaughtException"); // written once
   assert.deepEqual(exits, [1]);
-  const log = readFileSync(join(dir, "openskydive.log"), "utf8");
+  const log = readFileSync(join(dir, "open-skydive.log"), "utf8");
   assert.match(log, /app: stopped by unhandledRejection: Error: socket hang up/);
   assert.doesNotMatch(log, /second/);
   assert.equal(err.text, `${FATAL_PREFIX} Error: socket hang up\n`);
@@ -52,17 +52,17 @@ setTimeout(() => console.log("still running"), 200);`);
   const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(r.status, 1);
   assert.doesNotMatch(r.stdout, /still running/);
-  assert.match(r.stderr, /openskydive: fatal: Error: late failure/);
-  assert.match(readFileSync(join(dir, "openskydive.log"), "utf8"), /stopped by unhandledRejection: Error: late failure/);
+  assert.match(r.stderr, /open-skydive: fatal: Error: late failure/);
+  assert.match(readFileSync(join(dir, "open-skydive.log"), "utf8"), /stopped by unhandledRejection: Error: late failure/);
 });
 
 async function signedInCfg() {
   const fake = await fakeAccountServer({ plan: "pro" }).start();
   fakes.push(fake);
   const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
-  writeFileSync(join(dir, "openskydive.log"), "line one\nauthorization: Bearer abcdefghijklmnopqrstuvwxyz\n");
+  writeFileSync(join(dir, "open-skydive.log"), "line one\nauthorization: Bearer abcdefghijklmnopqrstuvwxyz\n");
   const cfg = { account: { api: fake.base, file: join(dir, "account.json") }, providers: [], logDir: dir, executor: {} };
-  const account = new Account({ cfg, port: 18790, deps: { playbookDir: join(dir, "playbooks") } });
+  const account = new Account({ cfg, port: 18950, deps: { playbookDir: join(dir, "playbooks") } });
   const { url } = account.login();
   const back = new URL((await fetch(url, { redirect: "manual" })).headers.get("location"));
   await account.callback(back.searchParams);

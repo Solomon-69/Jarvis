@@ -1,5 +1,5 @@
 // The command-bar channel for Claude Code: a stdio MCP server that Claude Code starts as a
-// development channel (`openskydive claude` launches such a session). It is a thin bridge to the
+// development channel (`open-skydive claude` launches such a session). It is a thin bridge to the
 // app service, never a second executor:
 //   service -> Claude   GET /channel/attach (SSE): each task or correction from the command bar
 //                       becomes a `notifications/claude/channel` message with a run_id attribute
@@ -17,9 +17,9 @@ import { INSTRUCTIONS } from "./instructions.js";
 
 export { INSTRUCTIONS };
 
-export async function runBridge({ base = "http://127.0.0.1:18790", token = process.env.OPENSKYDIVE_TOKEN, attach = true, log = () => {} } = {}) {
+export async function runBridge({ base = "http://127.0.0.1:18950", token = process.env.OPENSKYDIVE_TOKEN, attach = true, log = () => {} } = {}) {
   const headers = { ...(token && { authorization: `Bearer ${token}` }) };
-  const server = new Server({ name: "openskydive", version: VERSION }, {
+  const server = new Server({ name: "open-skydive", version: VERSION }, {
     capabilities: { tools: {}, experimental: { "claude/channel": {} } },
     instructions: INSTRUCTIONS,
   });
@@ -39,7 +39,7 @@ export async function runBridge({ base = "http://127.0.0.1:18790", token = proce
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return await r.json();
     } catch (e) {
-      return { content: [{ type: "text", text: `openskydive service unreachable at ${base}: ${e.message}` }], isError: true };
+      return { content: [{ type: "text", text: `open-skydive service unreachable at ${base}: ${e.message}` }], isError: true };
     }
   });
 

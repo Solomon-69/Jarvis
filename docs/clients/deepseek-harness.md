@@ -1,6 +1,6 @@
 # DeepSeek Harness (dsh) over MCP
 
-Status: verified end to end on 2026-12-15 over Streamable HTTP (`http://127.0.0.1:18790/mcp`), with DeepSeek V4
+Status: verified end to end on 2026-12-15 over Streamable HTTP (`http://127.0.0.1:18950/mcp`), with DeepSeek V4
 models driving Calculator.
 
 | Item | Value |
@@ -9,15 +9,15 @@ models driving Calculator.
 | MCP client | `@deepseek-ai/dsh-mcp-client` (reports `clientInfo` `dsh-mcp-client/0.0.1`) |
 | Transport | Streamable HTTP (`transport: streamable-http`) |
 | Config file | `~/.dsh/cordis.patch.yml` (every profile) or `~/.dsh/profiles/<profile>/cordis.patch.yml` (one profile) |
-| Tools seen | 2, as `mcp__openskydive__observe` and `mcp__openskydive__act` |
+| Tools seen | 2, as `mcp__open-skydive__observe` and `mcp__open-skydive__act` |
 | Profiles checked | `headless` (two full runs) and `web` (connects and lists tools at startup) |
 
 DeepSeek Harness also ships its own computer-use MCP server (`dsh --profile cua-mcp`). That is a separate product
-for other clients. This guide covers the opposite direction: dsh is the client and OpenSkydive is the server.
+for other clients. This guide covers the opposite direction: dsh is the client and Open Skydive is the server.
 
 ## Setup
 
-1. Ensure the OpenSkydive service is healthy: `curl -s http://127.0.0.1:18790/health`.
+1. Ensure the Open Skydive service is healthy: `curl -s http://127.0.0.1:18950/health`.
 2. Install dsh: `npm install -g @deepseek-ai/dsh` (or run it with `npx @deepseek-ai/dsh`). The package declares
    Node `^24.22.3 || >=26.13.1`.
 3. Add one MCP client entry to `~/.dsh/cordis.patch.yml`. This file is a YAML array of patches. If it already
@@ -25,12 +25,12 @@ for other clients. This guide covers the opposite direction: dsh is the client a
 
    ```yaml
    - insert:
-       - id: mcp-openskydive
+       - id: mcp-open-skydive
          name: '@deepseek-ai/dsh-mcp-client'
          config:
-           serverName: openskydive
+           serverName: open-skydive
            transport: streamable-http
-           url: http://127.0.0.1:18790/mcp
+           url: http://127.0.0.1:18950/mcp
            toolCallTimeoutMs: 120000
    ```
 
@@ -72,10 +72,10 @@ gateway in `~/.dsh/profiles/headless/cordis.patch.yml`:
 ## Verify
 
 ```sh
-openskydive trust allow com.apple.calculator
+open-skydive trust allow com.apple.calculator
 open -g -a Calculator
-dsh --profile headless --json "Use the openskydive MCP tools (mcp__openskydive__observe and mcp__openskydive__act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
-openskydive trust revoke com.apple.calculator
+dsh --profile headless --json "Use the open-skydive MCP tools (mcp__open-skydive__observe and mcp__open-skydive__act) on the app Calculator: clear it, compute 12 * 34 + 5, wait until the display shows the result, then tell me the number on the display. Do not use shell commands."
+open-skydive trust revoke com.apple.calculator
 ```
 
 Verified results:
@@ -88,7 +88,7 @@ Verified results:
 In the first run, the first click waited 13 s in the service's request queue while another client was using
 Calculator. The run's other steps took about 130 ms each.
 
-Service log (`~/.local/state/openskydive/openskydive.log`), first run:
+Service log (`~/.local/state/open-skydive/open-skydive.log`), first run:
 
 ```text
 2026-12-15T13:37:48.479Z 99132 mcp initialize from 127.0.0.1 ua=node client=dsh-mcp-client/0.0.1
@@ -107,5 +107,5 @@ Service log (`~/.local/state/openskydive/openskydive.log`), first run:
   through bash, and the dsh sandbox refused it. Allow the app yourself before the task.
 - **Stateless logging.** The `tools/call` lines log the client as `unknown`. The `initialize` line
   (`client=dsh-mcp-client/…`) and `ua=node` identify dsh.
-- **Prompting.** Name the `openskydive` tools and say "do not use shell commands". dsh is a coding agent with bash,
+- **Prompting.** Name the `open-skydive` tools and say "do not use shell commands". dsh is a coding agent with bash,
   and otherwise it may reach for AppleScript.

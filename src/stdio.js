@@ -1,4 +1,4 @@
-// `openskydive mcp`: the stdio MCP server for agents without HTTP MCP. It is a client of the app
+// `open-skydive mcp`: the stdio MCP server for agents without HTTP MCP. It is a client of the app
 // service whenever the service answers, so every agent shares the service's one Runtime and its
 // lanes (lanes.js): a stdio agent and an HTTP agent never type into one app or draw at the same time.
 // Only a call the service refused to connect (nothing ran there) runs in this process, on a
@@ -17,8 +17,8 @@ const CALL_TIMEOUT_MS = 15 * 60_000; // a plan may wait for its lane, then run f
 export const refused = (e) => [e, e?.cause, e?.cause?.cause].some((x) => x?.code === "ECONNREFUSED" || /ECONNREFUSED/.test(x?.message ?? ""));
 
 // The stdio server. deps (tests): {local()} builds the stand-alone Runtime; {transport} replaces stdio.
-export async function runStdio({ base = "http://127.0.0.1:18790", token = process.env.OPENSKYDIVE_TOKEN, log = () => {}, local, transport } = {}) {
-  const server = new Server({ name: "openskydive", version: VERSION }, { capabilities: { tools: {} } });
+export async function runStdio({ base = "http://127.0.0.1:18950", token = process.env.OPENSKYDIVE_TOKEN, log = () => {}, local, transport } = {}) {
+  const server = new Server({ name: "open-skydive", version: VERSION }, { capabilities: { tools: {} } });
   let remote = null; // Client of the service, while it answers
   let rt = null; // the stand-alone Runtime, built on first need
   let mode = null;
@@ -60,9 +60,9 @@ export async function runStdio({ base = "http://127.0.0.1:18790", token = proces
       remote = null;
       was?.close().catch(() => {});
       if (refused(e)) return runLocal(name, args, extra.signal);
-      if (e.connecting) return { content: [{ type: "text", text: `openskydive ${name} failed: the service at ${base} did not accept the connection (${e.message}); nothing ran` }], isError: true };
+      if (e.connecting) return { content: [{ type: "text", text: `open-skydive ${name} failed: the service at ${base} did not accept the connection (${e.message}); nothing ran` }], isError: true };
       // The service may have acted before the connection broke: say so instead of running it again here.
-      return { content: [{ type: "text", text: `openskydive ${name} failed: ${e.message} (the service at ${base} may have run part of it; observe before retrying)` }], isError: true };
+      return { content: [{ type: "text", text: `open-skydive ${name} failed: ${e.message} (the service at ${base} may have run part of it; observe before retrying)` }], isError: true };
     }
   });
 

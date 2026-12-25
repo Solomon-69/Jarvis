@@ -9,7 +9,7 @@ export const FORWARD_POINTS_HELP = "Send the point shots of this request (the '[
 
 export const FORWARD_POINTS_PROPERTIES = {
   target: { type: "string", enum: ["orca", "terminal", "model", "app"], description: "orca (default), terminal, model or app" },
-  to: { type: "string", description: "The Orca bot's name, the Orca terminal's title, or the app's name; omit for the one set in OpenSkydive's config" },
+  to: { type: "string", description: "The Orca bot's name, the Orca terminal's title, or the app's name; omit for the one set in Open Skydive's config" },
   message: { type: "string", description: "What the user wants done with the shots, in their words" },
   batch: { type: "string", description: "Batch from the '[Point shots: ...]' line; omit for the newest" },
 };

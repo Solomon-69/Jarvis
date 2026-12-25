@@ -288,7 +288,7 @@ test("encrypted reasoning replays only for same (baseUrl, model, task); stripped
     { role: "tool", tool_call_id: "call_g1", content: "ok" },
   ];
   for (const target of [
-    { name: "openskydive-cloud", baseUrl: "https://marsdata.ai/api/openskydive/v1", model: "Mars-2.0 Flare" },
+    { name: "open-skydive-cloud", baseUrl: "https://marsdata.ai/api/open-skydive/v1", model: "Mars-2.0 Flare" },
     { name: "deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
     { name: "local-qwen4", baseUrl: "http://127.0.0.1:8130/v1", model: "qwen4" },
   ]) {

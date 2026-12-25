@@ -1,7 +1,7 @@
-// Opens OpenSkydive.app at login. The app hosts the service, so the service then starts with
+// Opens Open Skydive.app at login. The app hosts the service, so the service then starts with
 // the user's session under the app's own Accessibility and Screen Recording grants; a service
 // started by launchd runs as a bare node process that macOS denies both.
-// UserDefaults "openAtLogin" (default true) turns it off: `defaults write fun.brezza.openskydive.app openAtLogin -bool false`.
+// UserDefaults "openAtLogin" (default true) turns it off: `defaults write com.solomon.openskydive openAtLogin -bool false`.
 import Foundation
 import ServiceManagement
 
@@ -14,7 +14,7 @@ enum LoginItem {
             if wanted, item.status != .enabled { try item.register() }
             if !wanted, item.status == .enabled { try item.unregister() }
         } catch {
-            NSLog("OpenSkydive: login item not changed: \(error.localizedDescription)")
+            NSLog("Open Skydive: login item not changed: \(error.localizedDescription)")
         }
     }
 }

@@ -58,7 +58,7 @@ struct PermissionsSettings: View {
                     }
                 }
             } footer: {
-                Text("macOS ties each approval to OpenSkydive.app. Turning one off in System Settings takes effect at once.")
+                Text("macOS ties each approval to Open Skydive.app. Turning one off in System Settings takes effect at once.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

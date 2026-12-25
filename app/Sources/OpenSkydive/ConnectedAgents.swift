@@ -1,5 +1,5 @@
 // Which agents have used the service, read from its log
-// (OPENSKYDIVE_LOG_DIR/openskydive.log, default ~/.local/state/openskydive/openskydive.log; StateDir.swift).
+// (OPENSKYDIVE_LOG_DIR/open-skydive.log, default ~/.local/state/open-skydive/open-skydive.log; StateDir.swift).
 // A request line reads "<ISO time> <pid> <client> <tool> <app> ok=<bool> <ms>ms".
 import Foundation
 
@@ -14,7 +14,7 @@ struct AgentUsage: Identifiable {
 }
 
 enum ConnectedAgents {
-    static var logURL: URL { StateDir.url.appendingPathComponent("openskydive.log") }
+    static var logURL: URL { StateDir.url.appendingPathComponent("open-skydive.log") }
 
     /// Reads the last 2 MB of the log; most recent client first.
     static func load() -> [AgentUsage] {
@@ -29,7 +29,7 @@ enum ConnectedAgents {
     static func parse(_ text: String) -> [AgentUsage] {
         var byClient: [String: AgentUsage] = [:]
         var builtInRuns: [String: Bool] = [:] // run id -> finished ok
-        var builtIn = AgentUsage(client: String(ui: "OpenSkydive command bar (built-in agent)"))
+        var builtIn = AgentUsage(client: String(ui: "Open Skydive command bar (built-in agent)"))
         for line in text.split(separator: "\n") {
             let s = String(line)
             let f = line.split(separator: " ", maxSplits: 6).map(String.init)
@@ -75,7 +75,7 @@ enum ConnectedAgents {
     private static func extractMcpClient(_ line: String, allowUnnamed: Bool) -> String? {
         if let token = extractFieldToken(line, marker: " client=") {
             let name = token.split(separator: "/", maxSplits: 1).first.map(String.init) ?? token
-            if !name.isEmpty, name.lowercased() != "openskydive" { return name }
+            if !name.isEmpty, name.lowercased() != "open-skydive" { return name }
         }
         if let ua = extractFieldToken(line, marker: " ua="), ua != "-" {
             let low = ua.lowercased()

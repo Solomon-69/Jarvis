@@ -2,7 +2,7 @@
 // in its cell as a rounded tile, with the plan's cursor on the cell as it lands.
 // Excel for Mac is sandboxed: besides its own container it may read ~/Movies, ~/Music and ~/Pictures
 // (its entitlements), and `make new picture` is not scriptable ("Can't make class picture"). A
-// picture under those folders is used as it is; any other is copied to ~/Pictures/OpenSkydive/icons
+// picture under those folders is used as it is; any other is copied to ~/Pictures/Open Skydive/icons
 // (the app-hosted service may not write into Excel's container: EPERM). Each is shown as a
 // rounded-rectangle shape filled with it (`user picture`).
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
@@ -15,7 +15,7 @@ import { parseCell, script, geoSet, geoExpr, parseGeometry, cursorFor, pause } f
 const KINDS = [".png", ".jpg", ".jpeg", ".gif"];
 const MAX_FILES = 100;
 const MAX_BYTES = 5 * 1024 * 1024;
-export const STAGE_DIR = join(homedir(), "Pictures/OpenSkydive/icons");
+export const STAGE_DIR = join(homedir(), "Pictures/Open Skydive/icons");
 // Folders Excel's sandbox may read (com.apple.security.assets.* entitlements).
 export const READABLE = ["Movies", "Music", "Pictures"].map((d) => join(homedir(), d));
 const inside = (file, dir) => { const r = relative(dir, file); return !!r && !r.startsWith("..") && !isAbsolute(r); };

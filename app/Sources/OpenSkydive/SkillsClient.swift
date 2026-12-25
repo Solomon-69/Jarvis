@@ -34,7 +34,7 @@ struct SkillsClient {
         let root = base.absoluteString.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
         guard let url = URL(string: "\(root)/\(path)") else { throw URLError(.badURL) }
         guard let (data, resp) = try? await URLSession.shared.data(from: url) else {
-            throw Failure(errorDescription: String(ui: "OpenSkydive is still starting up. Please try again in a moment."))
+            throw Failure(errorDescription: String(ui: "Open Skydive is still starting up. Please try again in a moment."))
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

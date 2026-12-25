@@ -1,6 +1,6 @@
-// openskydive jianying schedule <source> [--only a,b]   print the schedule a source gives
-// openskydive jianying plan <source> [--cursors 4] [--app 剪映]   print the rebuild's calls
-// openskydive jianying rebuild <source> [--cursors 4] [--app 剪映] [--port 18790] [--report file.md]
+// open-skydive jianying schedule <source> [--only a,b]   print the schedule a source gives
+// open-skydive jianying plan <source> [--cursors 4] [--app 剪映]   print the rebuild's calls
+// open-skydive jianying rebuild <source> [--cursors 4] [--app 剪映] [--port 18950] [--report file.md]
 //                                       [--dry-run]   run the rebuild through the service, then print
 //                                       (or write) the frame report; exit 1 when a clip is off its frame
 // <source>: a schedule JSON file, a draft_content.json, a draft folder or a draft's name. The draft
@@ -77,14 +77,14 @@ export async function jianyingCommand(args, { env = process.env, call: given, ou
   const app = f.app ?? DEFAULT_APP;
   const cursors = Number(f.cursors ?? 4);
   if (!["schedule", "plan", "rebuild"].includes(sub) || !src) {
-    err("usage: openskydive jianying schedule|plan|rebuild <schedule.json | draft folder | draft name> [--only a,b] [--cursors 4] [--app 剪映] [--port 18790] [--report file.md] [--dry-run]");
+    err("usage: open-skydive jianying schedule|plan|rebuild <schedule.json | draft folder | draft name> [--only a,b] [--cursors 4] [--app 剪映] [--port 18950] [--report file.md] [--dry-run]");
     return 2;
   }
   let schedule;
   try { schedule = loadSchedule(src, { env, only: f.only ? f.only.split(",").map((s) => s.trim()) : undefined }); } catch (e) { err(e.message); return 1; }
   if (sub === "schedule") { out(JSON.stringify(schedule, null, 1)); return 0; }
   if (sub === "plan" || f.dryRun) { out(callsText(schedule, { app, cursors })); return 0; }
-  const call = given ?? mcpCaller(`http://127.0.0.1:${f.port ?? env.OPENSKYDIVE_PORT ?? 18790}`);
+  const call = given ?? mcpCaller(`http://127.0.0.1:${f.port ?? env.OPENSKYDIVE_PORT ?? 18950}`);
   const t0 = Date.now();
   try {
     const { phases, rows } = await runRebuild(rebuildCalls(schedule, { app, cursors }), call, err);

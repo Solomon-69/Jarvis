@@ -1,5 +1,5 @@
 // Host-wide FIFO queue for live tests: everything that drives real apps, the real mouse, the
-// approvals list or the service on 18790 (test/e2e-*.js, bench/*, `openskydive restart`). Several
+// approvals list or the service on 18950 (test/e2e-*.js, bench/*, `open-skydive restart`). Several
 // agent tabs work in this checkout at once; without the queue their runs type into the same
 // Calculator, move the same pointer and restart the service under each other. Unit tests
 // (`npm test`) use fakes, temp dirs and port 0, so they never queue.
@@ -185,11 +185,11 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
     const ahead = h && h.ticket !== name ? h : q[0];
     if (shown !== (ahead.ticket ?? ahead.name)) {
       shown = ahead.ticket ?? ahead.name;
-      log(`openskydive queue: waiting behind "${short(ahead.label)}" (pid ${ahead.pid}, since ${ahead.at}); position ${i + 1} of ${q.length}`);
+      log(`open-skydive queue: waiting behind "${short(ahead.label)}" (pid ${ahead.pid}, since ${ahead.at}); position ${i + 1} of ${q.length}`);
     }
     await sleep(pollMs);
   }
-  if (shown) log(`openskydive queue: running "${short(label)}" after ${Math.round((Date.now() - t0) / 1000)} s`);
+  if (shown) log(`open-skydive queue: running "${short(label)}" after ${Math.round((Date.now() - t0) / 1000)} s`);
   process.env[HELD_ENV] = name;
   process.env[SHARED_HELD_ENV] = [shared, heldEntry(dir, name)].filter(Boolean).join(SEP);
   return release;
@@ -197,10 +197,10 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 
-// `openskydive queue`: with no command, print the queue; with one, run it holding the queue (for a
-// sequence the scripts do not queue themselves, such as `openskydive queue -- sh -c "a && b"`).
+// `open-skydive queue`: with no command, print the queue; with one, run it holding the queue (for a
+// sequence the scripts do not queue themselves, such as `open-skydive queue -- sh -c "a && b"`).
 // `--app <app>` (repeatable; a bundle id or .app on macOS, an image name, .exe path or AUMID on
-// Windows, keyed as `openskydive trust` keys it) approves that app for the run and starts it in the
+// Windows, keyed as `open-skydive trust` keys it) approves that app for the run and starts it in the
 // background once the queue is held (macOS `open -g`; on Windows the helper starts it, without
 // activating it, on the run's first observe or act), and revokes the approvals this run added when
 // the command exits, so a live run outside test/e2e-*.js needs no hand `trust allow` or revoke trap.
@@ -210,12 +210,12 @@ export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, o
   const apps = [];
   let rest = args;
   while (rest[0] === "--app" && rest[1]) {
-    try { apps.push(os.appId(rest[1])); } catch (e) { console.error(`openskydive queue: ${e.message}`); return 2; }
+    try { apps.push(os.appId(rest[1])); } catch (e) { console.error(`open-skydive queue: ${e.message}`); return 2; }
     rest = rest.slice(2);
   }
   const cmd = rest[0] === "--" ? rest.slice(1) : rest;
   if (!cmd.length) {
-    if (apps.length) { console.error("openskydive queue: --app needs a command after --"); return 2; }
+    if (apps.length) { console.error("open-skydive queue: --app needs a command after --"); return 2; }
     const h = holderOf(dir);
     const q = listQueue(dir).filter((t) => t.name !== h?.ticket);
     if (!h && !q.length) console.log("live queue: empty");
@@ -232,7 +232,7 @@ export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, o
   const forward = (sig) => child.kill(sig);
   for (const sig of SIGNALS) process.on(sig, forward);
   const code = await new Promise((ok) => {
-    child.on("error", (e) => { console.error(`openskydive queue: ${e.message}`); ok(127); });
+    child.on("error", (e) => { console.error(`open-skydive queue: ${e.message}`); ok(127); });
     child.on("exit", (c, sig) => ok(c ?? 128 + (constants.signals[sig] ?? 0)));
   });
   unapprove?.();
@@ -248,10 +248,10 @@ async function approveApps(apps, path, launch) {
   const cleanup = () => { for (const id of added.splice(0)) try { revoke(id, path); } catch { /* best effort */ } };
   for (const id of apps) {
     if (before.has(id)) continue;
-    if (!approve(id, path)) { console.error(`openskydive queue: ${id} is high-risk and is never approved`); cleanup.refused = true; return cleanup; }
+    if (!approve(id, path)) { console.error(`open-skydive queue: ${id} is high-risk and is never approved`); cleanup.refused = true; return cleanup; }
     added.push(id);
   }
   const started = apps.map((id) => launch(id)).every((r) => r !== false);
-  console.log(`openskydive queue: apps ${apps.join(", ")} approved and ${started ? "started" : "left for the helper to start in the background"}${added.length ? `; ${added.join(", ")} revoked on exit` : ""}`);
+  console.log(`open-skydive queue: apps ${apps.join(", ")} approved and ${started ? "started" : "left for the helper to start in the background"}${added.length ? `; ${added.join(", ")} revoked on exit` : ""}`);
   return cleanup;
 }

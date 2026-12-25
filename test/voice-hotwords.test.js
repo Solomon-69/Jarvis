@@ -10,7 +10,7 @@ import { hotwordList } from "../src/voice/models.js";
 import { MODELS } from "../src/voice/catalog.js";
 
 test("hotwordList keeps distinct words with ASCII commas, at most 100", () => {
-  assert.equal(hotwordList(" Mars, Orca，OpenSkydive;Mars\n相册 "), "Mars,Orca,OpenSkydive,相册");
+  assert.equal(hotwordList(" Mars, Orca，Open Skydive;Mars\n相册 "), "Mars,Orca,Open Skydive,相册");
   assert.equal(hotwordList(""), "");
   assert.equal(hotwordList(Array.from({ length: 150 }, (_, i) => `w${i}`).join(",")).split(",").length, 100);
 });

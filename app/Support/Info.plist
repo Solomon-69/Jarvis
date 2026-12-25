@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>OpenSkydive</string>
+  <key>CFBundleName</key><string>Open Skydive</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>zh-Hant</string></array>
-  <key>CFBundleDisplayName</key><string>OpenSkydive</string>
-  <key>CFBundleIdentifier</key><string>fun.brezza.openskydive.app</string>
-  <key>CFBundleExecutable</key><string>OpenSkydive</string>
+  <key>CFBundleDisplayName</key><string>Open Skydive</string>
+  <key>CFBundleIdentifier</key><string>com.solomon.openskydive</string>
+  <key>CFBundleExecutable</key><string>Open Skydive</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>CFBundleVersion</key><string>__BUILD__</string>
@@ -17,14 +17,14 @@
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
-      <key>CFBundleURLName</key><string>fun.brezza.openskydive.app</string>
-      <key>CFBundleURLSchemes</key><array><string>openskydive</string></array>
+      <key>CFBundleURLName</key><string>com.solomon.openskydive</string>
+      <key>CFBundleURLSchemes</key><array><string>open-skydive</string></array>
     </dict>
   </array>
   <key>NSHumanReadableCopyright</key><string>MIT License. Not affiliated with OpenAI.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>OpenSkydive listens only while you speak a task to it.</string>
+  <string>Open Skydive listens only while you speak a task to it.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>OpenSkydive turns your spoken task into text, on this Mac when macOS supports it.</string>
+  <string>Open Skydive turns your spoken task into text, on this Mac when macOS supports it.</string>
 </dict>
 </plist>

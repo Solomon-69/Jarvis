@@ -1,4 +1,4 @@
-// Apps the user just had OpenSkydive quit. The helper launches an app that is not running for any
+// Apps the user just had Open Skydive quit. The helper launches an app that is not running for any
 // read or action, so a model that observes a browser it has just quit, to check, or a plan's state
 // read after the quit, would start it again with its tabs restored: the user sees it "never closes".
 // For a while after a quit, a call on that app first asks whether it runs; when it does not, the

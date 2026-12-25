@@ -43,8 +43,8 @@ private struct ASCIIGlow: View, Animatable {
 
     /// The glyphs, sparse to dense; the first is blank.
     static let characters = Array(" 01")
-    /// The brand ring's flame, ember and peach, out to a cream core, as OKLab.
-    static let ramp = [0xfd3717, 0xfd6c26, 0xfdc799, 0xfff3e6].map(oklab)
+    /// The brand's deep, sky and pale blue, out to a near-white core, as OKLab.
+    static let ramp = BrandPalette.ramp.map { oklab(Int($0)) }
     /// The intro's decode reveal, in seconds.
     static let introSeconds: Float = 2.4
 
@@ -79,7 +79,7 @@ private struct ASCIIGlow: View, Animatable {
         let env = ProcessInfo.processInfo.environment["OPENSKYDIVE_ONBOARDING_METALLIB"]
         if let env, FileManager.default.fileExists(atPath: env) { return ShaderLibrary(url: URL(fileURLWithPath: env)) }
         guard let url = Bundle.main.url(forResource: "OnboardingASCII", withExtension: "metallib") else {
-            NSLog("OpenSkydive: OnboardingASCII.metallib not found; onboarding draws a plain glow")
+            NSLog("Open Skydive: OnboardingASCII.metallib not found; onboarding draws a plain glow")
             return nil
         }
         return ShaderLibrary(url: url)

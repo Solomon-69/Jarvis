@@ -25,7 +25,7 @@ function exec(cmd, args) {
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-// The service bundles OpenSkydive may find running: the one the runtime launches and the copy the
+// The service bundles Open Skydive may find running: the one the runtime launches and the copy the
 // ChatGPT app installs under CODEX_HOME.
 export function serviceBundles(skyApp, codexHome = join(homedir(), ".codex")) {
   return [skyApp, join(codexHome, "computer-use/Codex Computer Use.app")];

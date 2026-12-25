@@ -202,7 +202,7 @@ test("authenticateRequest: master token requires auth, allows admin routes, and 
   const tokensFile = tmpFile();
   const created = createToken({ name: "bot", apps: ["com.apple.calculator"], path: tokensFile, os: darwin });
   const store = new TokenStore(tokensFile);
-  const url = new URL("http://127.0.0.1:18790/mcp");
+  const url = new URL("http://127.0.0.1:18950/mcp");
 
   assert.equal(authenticateRequest({ headers: {} }, url, { masterToken: "secret", store }).code, "unauthorized");
   assert.equal(authenticateRequest({ headers: { authorization: "Bearer secret" } }, url, { masterToken: "secret", store }).kind, "master");

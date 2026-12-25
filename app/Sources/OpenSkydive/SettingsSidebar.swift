@@ -48,7 +48,7 @@ struct SettingsSidebar: View {
         HStack(spacing: 10) {
             AppIconTile(size: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "OpenSkydive").font(.system(size: 13, weight: .semibold))
+                Text(verbatim: "Open Skydive").font(.system(size: 13, weight: .semibold))
                 Text(serviceLine).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
         }

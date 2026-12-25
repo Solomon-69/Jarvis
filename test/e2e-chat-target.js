@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { approve, listApproved, revoke } from "../src/executor/approvals.js";
 import { enterLiveQueue } from "../src/live-queue.js";
 
-const url = process.argv[2] || "http://127.0.0.1:18790/mcp";
+const url = process.argv[2] || "http://127.0.0.1:18950/mcp";
 const ELECTRON = process.env.OSD_ELECTRON;
 if (!ELECTRON || !existsSync(ELECTRON)) throw new Error("set OSD_ELECTRON to an Electron.app");
 const app = "com.github.Electron";
@@ -32,7 +32,7 @@ process.prependListener("exit", cleanup);
 for (let i = 0; i < 100 && !existsSync(STATE); i++) await sleep(100);
 await sleep(1500);
 
-const client = new Client({ name: "openskydive-e2e-chat", version: "0" }, { capabilities: {} });
+const client = new Client({ name: "open-skydive-e2e-chat", version: "0" }, { capabilities: {} });
 await client.connect(new StreamableHTTPClientTransport(new URL(url)));
 const call = async (name, args) => {
   const r = await client.callTool({ name, arguments: { app, ...args } }, undefined, { timeout: 120000 });

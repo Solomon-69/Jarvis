@@ -29,10 +29,10 @@ struct ModelSetupSheet: View {
 
     private var prompt: String {
         isOllama
-            ? String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull \(model)`. When it is done, check that GET \(base)/models lists \(model) and tell me.")
+            ? String(ui: "Set up a local vision model for Open Skydive on this Mac. Install Ollama (from ollama.com or with Homebrew) and make sure it is running, then run `ollama pull \(model)`. When it is done, check that GET \(base)/models lists \(model) and tell me.")
             : isLMStudio
-            ? String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install LM Studio (from lmstudio.ai), download \(model) in it, and start its local server at \(base). When it is done, check that GET \(base)/models lists \(model) and tell me.")
-            : String(ui: "Set up a local vision model for OpenSkydive on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at \(base) under the model name \(model). Make it start again after a restart. When it runs, check that GET \(base)/models lists \(model) and tell me which model it serves.")
+            ? String(ui: "Set up a local vision model for Open Skydive on this Mac. Install LM Studio (from lmstudio.ai), download \(model) in it, and start its local server at \(base). When it is done, check that GET \(base)/models lists \(model) and tell me.")
+            : String(ui: "Set up a local vision model for Open Skydive on this Mac. Install oMLX (or another MLX server for Apple silicon) and serve a Qwen vision-language model, Qwen4-35B-A3B if this Mac has the memory for it, otherwise a smaller Qwen vision model, as an OpenAI-compatible API at \(base) under the model name \(model). Make it start again after a restart. When it runs, check that GET \(base)/models lists \(model) and tell me which model it serves.")
     }
 
     var body: some View {
@@ -41,7 +41,7 @@ struct ModelSetupSheet: View {
                 BrandTile(symbol: "desktopcomputer")
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Set up \(preset.title)").font(.title2.weight(.semibold))
-                    Text("OpenSkydive talks to a model server on this Mac at \(base).").foregroundStyle(.secondary)
+                    Text("Open Skydive talks to a model server on this Mac at \(base).").foregroundStyle(.secondary)
                 }
             }
             ScrollView {
@@ -70,7 +70,7 @@ struct ModelSetupSheet: View {
                         result
                     }
                     SetupStep(n: 3, title: "Use it") {
-                        Text("OpenSkydive adds this model, makes it the active one and restarts its service.").foregroundStyle(.secondary)
+                        Text("Open Skydive adds this model, makes it the active one and restarts its service.").foregroundStyle(.secondary)
                         Button("Use this model") { use(); dismiss() }
                             .buttonStyle(.borderedProminent)
                             .disabled(found??.isEmpty != false)

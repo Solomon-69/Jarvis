@@ -1,16 +1,16 @@
-// `openskydive antigravity`: Antigravity (the `agy` CLI) as the command bar's decider. Antigravity
+// `open-skydive antigravity`: Antigravity (the `agy` CLI) as the command bar's decider. Antigravity
 // has no Claude Code channels, so this launcher holds the channel stream itself and keeps one agy
 // session open in stream-json mode (one NDJSON user message per turn on stdin):
 //   service -> launcher  GET /channel/attach (SSE), the same tasks and corrections Claude Code gets
 //   launcher -> agy      each one as a new turn: the same <channel ...> text (standby.js channelTag)
-//   agy's agent          a custom agent (<session dir>/.agents/agents/openskydive-decider.md): the same
+//   agy's agent          a custom agent (<session dir>/.agents/agents/open-skydive-decider.md): the same
 //                        system prompt and server instructions a Claude Code decider reads
 //                        (instructions.js), and no built-in tools (excludeDefaultComponents), as
 //                        Claude Code's lean session has none (--tools "")
-//   agy -> service       observe, act, open_app and reply through the `openskydive` MCP server, the
-//                        channel bridge in tools-only mode (`openskydive channel --tools-only`)
+//   agy -> service       observe, act, open_app and reply through the `open-skydive` MCP server, the
+//                        channel bridge in tools-only mode (`open-skydive channel --tools-only`)
 // Several launchers on one machine (each with its own service port) share agy's one global
-// `openskydive-decider` entry: it names no port, and each launcher hands its port to its own agy
+// `open-skydive-decider` entry: it names no port, and each launcher hands its port to its own agy
 // session's environment, which agy passes on to the bridge it starts.
 // When agy exits, the next session attaches with a new bridge id, so the service sends the thread's
 // memory again (channel.js sendTask). Extra args after -- go to agy (for example --model).
@@ -27,8 +27,8 @@ import { instructions, systemPrompt } from "./instructions.js";
 import { extractFlag } from "./launch.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
-export const SERVER = "openskydive-decider";
-export const AGENT = "openskydive-decider"; // never the name of a plain openskydive registration it would replace
+export const SERVER = "open-skydive-decider";
+export const AGENT = "open-skydive-decider"; // never the name of a plain open-skydive registration it would replace
 
 const setting = (env, key, name, dflt = "") => {
   if (env[key]) return env[key].trim();
@@ -57,20 +57,20 @@ export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, tex
 
 // The custom agent agy runs as: Markdown with YAML frontmatter, the H1 section is its system prompt.
 // excludeDefaultComponents drops agy's default prompt sections and built-in tools (shell, files,
-// browser); inheritMcp keeps the MCP servers, so the decider has the openskydive tools only.
+// browser); inheritMcp keeps the MCP servers, so the decider has the open-skydive tools only.
 export function agentFile(name = platform.name) {
   return `---
 name: ${AGENT}
-description: Decides OpenSkydive command-bar tasks with the ${SERVER} MCP server's tools only.
+description: Decides Open Skydive command-bar tasks with the ${SERVER} MCP server's tools only.
 mainAgent: true
 excludeDefaultComponents: true
 inheritMcp: true
 ---
-# OpenSkydive command-bar decider
+# Open Skydive command-bar decider
 
 ${systemPrompt(name)}
 
-The ${SERVER} MCP server's instructions (the openskydive server's instructions):
+The ${SERVER} MCP server's instructions (the open-skydive server's instructions):
 
 ${instructions(name)}
 `;
@@ -91,7 +91,7 @@ function readAgyConfig(env) {
   try { return JSON.parse(readFileSync(agyMcpConfig(env), "utf8").replace(/^\uFEFF/, "")); } catch { return null; } // PowerShell may write a BOM
 }
 
-// An `openskydive-decider` entry every launcher can share: enabled, the tools-only bridge of a
+// An `open-skydive-decider` entry every launcher can share: enabled, the tools-only bridge of a
 // checkout that still exists, and no port of its own (an older launcher baked one in).
 export function sharedEntry(entry, exists = existsSync) {
   const args = Array.isArray(entry?.args) ? entry.args : [];
@@ -100,7 +100,7 @@ export function sharedEntry(entry, exists = existsSync) {
   return !!script && exists(script);
 }
 
-// Registers the tools-only bridge as agy's `openskydive-decider` MCP server, unless a shareable one
+// Registers the tools-only bridge as agy's `open-skydive-decider` MCP server, unless a shareable one
 // is there already (another launcher's, possibly running now: `agy mcp add` would replace it).
 // Returns "kept" or "added".
 export function registerMcp(agy, { run = execFileSync, env = process.env, read = readAgyConfig, exists = existsSync } = {}) {
@@ -168,10 +168,10 @@ function describe(line, log) {
   }
 }
 
-export async function launchAntigravity(extra = [], { env = process.env, log = (m) => console.error(`openskydive antigravity: ${m}`) } = {}) {
+export async function launchAntigravity(extra = [], { env = process.env, log = (m) => console.error(`open-skydive antigravity: ${m}`) } = {}) {
   const agy = agyBin(env);
   writeAgent();
-  const port = env.OPENSKYDIVE_PORT || 18790;
+  const port = env.OPENSKYDIVE_PORT || 18950;
   log(`agy MCP server ${SERVER}: ${registerMcp(agy, { env })}; this launcher's bridge serves port ${port}`);
   const args = agyArgs(extra, { model: setting(env, "OPENSKYDIVE_AGY_MODEL", "antigravityModel"), effort: setting(env, "OPENSKYDIVE_AGY_EFFORT", "antigravityEffort", "low") });
   const base = `http://127.0.0.1:${port}`;

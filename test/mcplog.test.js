@@ -25,23 +25,23 @@ test("a request without a body logs its HTTP method", () => {
   assert.equal(mcpLine(req("x"), undefined), "mcp POST from 127.0.0.1 ua=x");
 });
 
-test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is openskydive", () => {
+test("resolveHttpClient prefers non-generic User-Agent when clientInfo.name is open-skydive", () => {
   const sessions = new Map();
   const seen = {};
-  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "openskydive", version: "1.0.0" } } };
-  const r1 = resolveHttpClient(req("WorkBuddy/5.11.4"), new URL("http://127.0.0.1:18790/mcp"), initBody, sessions, seen);
+  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "open-skydive", version: "1.0.0" } } };
+  const r1 = resolveHttpClient(req("WorkBuddy/5.11.4"), new URL("http://127.0.0.1:18950/mcp"), initBody, sessions, seen);
   assert.equal(r1.client, "WorkBuddy/5.11.4");
   assert.ok(r1.sessionId);
   noteClient(seen, initBody, r1.client);
   assert.equal(seen.lastClient?.name, "WorkBuddy/5.11.4");
 
   const listBody = { jsonrpc: "2.0", id: 2, method: "tools/list" };
-  const r2 = resolveHttpClient(req("node", { headers: { "mcp-session-id": r1.sessionId } }), new URL("http://127.0.0.1:18790/mcp"), listBody, sessions, seen);
+  const r2 = resolveHttpClient(req("node", { headers: { "mcp-session-id": r1.sessionId } }), new URL("http://127.0.0.1:18950/mcp"), listBody, sessions, seen);
   assert.equal(r2.client, "WorkBuddy/5.11.4");
 });
 
-test("mcpLine logs explicit ?client= query when clientInfo is absent or openskydive", () => {
-  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "openskydive", version: "1.0.0" } } };
+test("mcpLine logs explicit ?client= query when clientInfo is absent or open-skydive", () => {
+  const initBody = { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "open-skydive", version: "1.0.0" } } };
   assert.equal(
     mcpLine(req("node", { url: "/mcp?client=workbuddy" }), initBody),
     "mcp initialize from 127.0.0.1 ua=node client=workbuddy",

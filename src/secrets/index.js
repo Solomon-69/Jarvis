@@ -6,7 +6,7 @@ export { readSaved, hostOf } from "./store.js";
 
 export class NotPasswordFieldError extends Error {
   constructor(app) {
-    super(`not a password field: the keyboard focus in ${app} is not on a password field (or OpenSkydive cannot tell), so the saved ` +
+    super(`not a password field: the keyboard focus in ${app} is not on a password field (or Open Skydive cannot tell), so the saved ` +
       "password was not typed anywhere. Click the password field first, then call fill_password again.");
     this.code = "not_password_field";
   }

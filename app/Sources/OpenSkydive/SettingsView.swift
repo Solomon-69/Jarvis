@@ -74,8 +74,8 @@ struct GeneralSettings: View {
     var body: some View {
         SettingsPage(pane: .general) {
             Section("App") {
-                Toggle("Show OpenSkydive in the Dock", isOn: $settings.showInDock)
-                Text("Off: OpenSkydive runs from the menu bar only and leaves the app switcher.")
+                Toggle("Show Open Skydive in the Dock", isOn: $settings.showInDock)
+                Text("Off: Open Skydive runs from the menu bar only and leaves the app switcher.")
                     .font(.caption).foregroundStyle(.secondary)
                 LanguagePicker()
             }

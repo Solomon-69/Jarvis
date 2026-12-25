@@ -30,6 +30,6 @@ export function mcpBrowserRefusal(client, app, allowed = mcpBrowserAllowed) {
   if (!b || allowed()) return null;
   return {
     code: "mcp_browser_off", app: String(app),
-    message: `The user has not allowed connected agents to control browsers, so nothing was done in ${b.name}. Ask the user to turn on "Let connected agents control browsers" once in OpenSkydive Settings › Browsers; it is remembered until they turn it off. You can still open a page with open_app url or search, which needs no input.`,
+    message: `The user has not allowed connected agents to control browsers, so nothing was done in ${b.name}. Ask the user to turn on "Let connected agents control browsers" once in Open Skydive Settings › Browsers; it is remembered until they turn it off. You can still open a page with open_app url or search, which needs no input.`,
   };
 }

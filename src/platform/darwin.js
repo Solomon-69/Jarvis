@@ -13,38 +13,38 @@ import { helperExit } from "./darwin-helper.js";
 const { join } = posix;
 const home = () => homedir().replaceAll("\\", "/");
 
-export const HELPER = "OpenSkydiveNative.app";
+export const HELPER = "OpenSkydiveHelper.app";
 
-// ~/.local/state/openskydive, or Application Support when that cannot be written (statedir.js).
-const stateDir = cachedDir(() => [join(home(), ".local/state/openskydive"), join(home(), "Library/Application Support/OpenSkydive/state")]);
+// ~/.local/state/open-skydive, or Application Support when that cannot be written (statedir.js).
+const stateDir = cachedDir(() => [join(home(), ".local/state/open-skydive"), join(home(), "Library/Application Support/Open Skydive/state")]);
 
 // Helper candidates, first existing wins:
 //   1. executor.nativeApp in the config / OPENSKYDIVE_NATIVE_APP
-//   2. the OpenSkydive.app this service is bundled in: Contents/Helpers/OpenSkydiveNative.app
-//   3. /Applications/OpenSkydive.app/Contents/Helpers/OpenSkydiveNative.app
-//   4. /Applications/OpenSkydiveNative.app (native/build.sh --install)
-//   5. the repository build: native/build/OpenSkydiveNative.app
+//   2. the Open Skydive.app this service is bundled in: Contents/Helpers/OpenSkydiveHelper.app
+//   3. /Applications/Open Skydive.app/Contents/Helpers/OpenSkydiveHelper.app
+//   4. /Applications/OpenSkydiveHelper.app (native/build.sh --install)
+//   5. the repository build: native/build/OpenSkydiveHelper.app
 function helperCandidates(explicit, serviceRoot) {
   if (explicit) return [explicit];
   const list = [];
   const m = /^(.*\.app)\/Contents\/Resources\/service$/.exec(serviceRoot);
   if (m) list.push(join(m[1], "Contents/Helpers", HELPER));
-  list.push(join("/Applications/OpenSkydive.app/Contents/Helpers", HELPER));
+  list.push(join("/Applications/Open Skydive.app/Contents/Helpers", HELPER));
   list.push(join("/Applications", HELPER));
   list.push(join(serviceRoot, "native/build", HELPER));
   return list;
 }
 
-// Executable inside an OpenSkydiveNative.app bundle, or the path itself when it already points to a binary.
+// Executable inside an OpenSkydiveHelper.app bundle, or the path itself when it already points to a binary.
 export function helperExecutable(path) {
   const p = String(path).replace(/\/+$/, "");
-  return p.endsWith(".app") ? join(p, "Contents/MacOS/OSDNative") : p;
+  return p.endsWith(".app") ? join(p, "Contents/MacOS/OpenSkydiveHelper") : p;
 }
 
 // Spawn the helper's executable directly instead of through LaunchServices (`open`): as a child
-// of the app-hosted service it inherits OpenSkydive.app as its TCC responsible process, so one
+// of the app-hosted service it inherits Open Skydive.app as its TCC responsible process, so one
 // Accessibility and one Screen Recording grant cover both the app and the helper. Detached and
-// unref'd so it survives a service restart (`openskydive restart`); quit and update stop it via
+// unref'd so it survives a service restart (`open-skydive restart`); quit and update stop it via
 // ServiceSupervisor.stopNestedHelper / UpdateInstaller. A non-default socket gets its own lock beside
 // it, so a test helper never loses the one-instance lock to the user's helper (#224). Resolves with
 // {pid, exited}: exited settles when the helper process ends, so the client need not wait out a
@@ -52,7 +52,7 @@ export function helperExecutable(path) {
 function launchHelper(path, { socket } = {}, spawnFn = nodeSpawn) {
   const exe = helperExecutable(path);
   return new Promise((ok, fail) => {
-    const defaultSock = join(home(), ".local/state/openskydive/native.sock");
+    const defaultSock = join(home(), ".local/state/open-skydive/native.sock");
     const custom = socket && socket !== defaultSock;
     const lock = custom ? join(posix.dirname(socket), "native.lock") : join(stateDir(), "native.lock");
     const extra = custom ? { OPENSKYDIVE_NATIVE_SOCK: socket, OPENSKYDIVE_NATIVE_LOCK: lock } : {};
@@ -111,22 +111,22 @@ async function openApp(app, { front = false, file = null, url = null, exists } =
   return once(["-b", app]).then(() => app, (e) => once(["-a", name]).then(() => name, () => failed(e)));
 }
 
-// OpenSkydive's own Settings window: the app handles openskydive://settings (app/, AppDelegate).
+// Open Skydive's own Settings window: the app handles open-skydive://settings (app/, AppDelegate).
 // `open -b` sends the URL to that bundle even when another copy registered the scheme first.
-export const APP_BUNDLE = "fun.brezza.openskydive.app";
+export const APP_BUNDLE = "com.solomon.openskydive";
 function openSettings(run = execFile) {
-  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, "openskydive://settings"], { timeout: 15000 },
-    (e) => (e ? fail(new Error(`could not open OpenSkydive Settings: ${e.message}`)) : ok())));
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, "open-skydive://settings"], { timeout: 15000 },
+    (e) => (e ? fail(new Error(`could not open Open Skydive Settings: ${e.message}`)) : ok())));
 }
 
-// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js).
-// When the service runs inside an OpenSkydive.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
+// Another open-skydive:// link for the app, such as open-skydive://scale?change=smaller (resize_bar, bar.js).
+// When the service runs inside an Open Skydive.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
 // exact bundle with `-a` so LaunchServices does not route the URL to a different installed copy.
 function openAppLink(link, run = execFile) {
   const appPath = process.env.OPENSKYDIVE_APP_PATH || /^(.*\.app)\/Contents\/Resources\/service\//.exec(process.argv[1] || "")?.[1];
   const target = appPath ? ["-a", appPath] : ["-b", APP_BUNDLE];
   return new Promise((ok, fail) => run("/usr/bin/open", [...target, link], { timeout: 15000 },
-    (e) => (e ? fail(new Error(`could not reach the OpenSkydive app: ${e.message}`)) : ok())));
+    (e) => (e ? fail(new Error(`could not reach the Open Skydive app: ${e.message}`)) : ok())));
 }
 
 // Pid listening on a TCP port, or null.
@@ -153,7 +153,7 @@ function appId(arg) {
 
 export const darwin = {
   name: "darwin",
-  configFile: (env = process.env) => env.OPENSKYDIVE_CONFIG || join(home(), ".config/openskydive/config.json"),
+  configFile: (env = process.env) => env.OPENSKYDIVE_CONFIG || join(home(), ".config/open-skydive/config.json"),
   stateDir,
   tokensPath: () => join(stateDir(), "tokens.json"),
   defaultSocket: () => join(stateDir(), "native.sock"),
@@ -177,10 +177,10 @@ export const darwin = {
   axTrusted,
   chatgpt: true,
   draw: true,
-  restartHost: "OpenSkydive.app",
+  restartHost: "Open Skydive.app",
   // The app starts the service again when its node process exits cleanly.
   stopService: (pid) => process.kill(pid, "SIGTERM"),
-  // openskydive queue --app: launched hidden, never activated.
+  // open-skydive queue --app: launched hidden, never activated.
   startInBackground: (id) => { execFileSync("/usr/bin/open", ["-g", "-b", id]); },
   probeApp: "com.apple.finder",
 };

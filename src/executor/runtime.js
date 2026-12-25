@@ -1,5 +1,5 @@
 // Locate the computer-use runtime inside the installed ChatGPT desktop app and describe how to
-// start it. OpenSkydive runs the app's own `@oai/cua-repl` MCP server with the app's own Node,
+// start it. Open Skydive runs the app's own `@oai/cua-repl` MCP server with the app's own Node,
 // in place: nothing is copied, patched or redistributed. The one addition is our trusted Sky
 // service (trusted/sky-service.mjs), which ends turns natively (see that file).
 import { existsSync, mkdirSync, statSync } from "node:fs";
@@ -69,9 +69,9 @@ export function buildStamp(l) {
 // its environment to the Computer Use service and to every app that service launches.
 export function environment(l, sessionId, env = process.env) {
   const home = env.HOME || homedir();
-  // The runtime's state directory (it calls it CODEX_HOME). OpenSkydive keeps its own, so it never reads or
+  // The runtime's state directory (it calls it CODEX_HOME). Open Skydive keeps its own, so it never reads or
   // writes a Codex installation's config, login or sessions under ~/.codex.
-  const runtimeHome = env.OPENSKYDIVE_RUNTIME_HOME || join(home, ".local/state/openskydive/runtime");
+  const runtimeHome = env.OPENSKYDIVE_RUNTIME_HOME || join(home, ".local/state/open-skydive/runtime");
   const keep = Object.fromEntries(["USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "__CF_USER_TEXT_ENCODING"]
     .filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
   return {

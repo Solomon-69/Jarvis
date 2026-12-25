@@ -120,7 +120,7 @@ test("the command bar run ends with why, in the user's language, when its app is
   const res = await run.start();
   llm.close();
   assert.equal(res.ok, false);
-  assert.equal(res.text, "Safari 的浏览器控制已在“设置 › 浏览器”中关闭，所以没有在里面点击或输入。要让 OpenSkydive 在 Safari 里操作，可在那里重新开启。");
+  assert.equal(res.text, "Safari 的浏览器控制已在“设置 › 浏览器”中关闭，所以没有在里面点击或输入。要让 Open Skydive 在 Safari 里操作，可在那里重新开启。");
   assert.equal(llm.requests.length, 1, "the planner is not asked again");
   assert.deepEqual(x.log, []);
   const final = events.filter((e) => e.type === "final").at(-1);
@@ -130,7 +130,7 @@ test("the command bar run ends with why, in the user's language, when its app is
 
 test("the stop text follows the user's words", () => {
   const hit = { kind: "terminal", name: "Terminal" };
-  assert.match(highRiskText(hit, ["open Terminal and run ls"]), /^Terminal is a terminal, a high-risk app, so OpenSkydive does not control it/);
+  assert.match(highRiskText(hit, ["open Terminal and run ls"]), /^Terminal is a terminal, a high-risk app, so Open Skydive does not control it/);
   assert.match(highRiskText(hit, ["打开终端"]), /^Terminal 是终端，属于高风险应用/);
   assert.match(highRiskText(hit, ["ターミナルを開いて"]), /^Terminal is a terminal/);
   assert.equal(highRiskStop([{ text: "ok" }, { failed: { error: "x" } }], ["hi"]), null);

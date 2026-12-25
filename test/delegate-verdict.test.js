@@ -8,13 +8,13 @@ import { RunManager } from "../src/agent/runs.js";
 
 const said = (t) => ({ content: [{ type: "text", text: t }] });
 const REFUSED = said(JSON.stringify({ ok: false, failed: { error: "high-risk: Microsoft Edge is a browser, a high-risk app." } }));
-const ZH = ["用 Edge 搜索 OpenSkydive GitHub"];
+const ZH = ["用 Edge 搜索 Open Skydive GitHub"];
 
 test("an act refused on a browser, then a reply that claims nothing: not done, with why (Windows Edge, v0.1.36 smoke)", () => {
   const o = new DelegateOutcome();
   o.note("open_app", { app: "msedge.exe" }, said("ok: msedge.exe is running in the background"));
-  o.note("act", { app: "msedge.exe", steps: [{ type_text: "OpenSkydive GitHub" }] }, REFUSED);
-  const v = o.verdict("Edge 是浏览器，OpenSkydive 不会控制它。", undefined, ZH);
+  o.note("act", { app: "msedge.exe", steps: [{ type_text: "Open Skydive GitHub" }] }, REFUSED);
+  const v = o.verdict("Edge 是浏览器，Open Skydive 不会控制它。", undefined, ZH);
   assert.equal(v.ok, false);
   assert.match(v.text, /^未完成：Microsoft Edge 的浏览器控制已在“设置 › 浏览器”中关闭/);
 });
@@ -22,8 +22,8 @@ test("an act refused on a browser, then a reply that claims nothing: not done, w
 test("a browser refusal is forgiven once open_app opened the search page (PR #69 route)", () => {
   const o = new DelegateOutcome();
   o.note("act", { app: "msedge.exe", steps: [{ key: "ctrl+l" }] }, REFUSED);
-  o.note("open_app", { app: "msedge.exe", search: "OpenSkydive GitHub" }, said("ok: Microsoft Edge shows Bing: OpenSkydive GitHub"));
-  assert.deepEqual(o.verdict("已在 Edge 中搜索 OpenSkydive GitHub。", true, ZH), { ok: true, text: "已在 Edge 中搜索 OpenSkydive GitHub。", why: null });
+  o.note("open_app", { app: "msedge.exe", search: "Open Skydive GitHub" }, said("ok: Microsoft Edge shows Bing: Open Skydive GitHub"));
+  assert.deepEqual(o.verdict("已在 Edge 中搜索 Open Skydive GitHub。", true, ZH), { ok: true, text: "已在 Edge 中搜索 Open Skydive GitHub。", why: null });
 });
 
 test("a terminal refusal is never forgiven by a web page", () => {
@@ -55,7 +55,7 @@ test("a delegated run that was refused shows not done", async () => {
   const ev = []; runs.subscribe((e) => ev.push(e));
   const run = runs.start(ZH[0]);
   await new Promise((ok) => setTimeout(ok, 5));
-  await runs.channel.call("act", { app: "msedge.exe", steps: [{ type_text: "OpenSkydive GitHub" }] });
+  await runs.channel.call("act", { app: "msedge.exe", steps: [{ type_text: "Open Skydive GitHub" }] });
   await runs.channel.call("reply", { run_id: run.id, text: "无法在 Edge 中执行搜索。" });
   const final = ev.find((e) => e.type === "final");
   assert.equal(final.ok, false);

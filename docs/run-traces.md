@@ -1,13 +1,13 @@
 # Run traces
 
-Every run of OpenSkydive leaves a local JSON trace on the machine, in the spirit of Claude Code's session
+Every run of Open Skydive leaves a local JSON trace on the machine, in the spirit of Claude Code's session
 transcripts: the user or another agent can open it at any time to replay what happened, step by step.
 Traces never leave the machine: there is no upload.
 
 ## Where
 
 ```
-<state dir>/traces/                 macOS: ~/.local/state/openskydive/traces
+<state dir>/traces/                 macOS: ~/.local/state/open-skydive/traces
   index.jsonl                       one line per finished run, newest last
   2026-12-17/
     142603-<run id>.jsonl           one run: every event, one JSON object per line
@@ -15,8 +15,8 @@ Traces never leave the machine: there is no upload.
     lifecycle.jsonl                 install, update, launch and permission checks that day
 ```
 
-`openskydive traces` lists the newest runs from the index; `openskydive traces show <run id or prefix>` prints
-one run; `openskydive traces path` prints the folder. `OPENSKYDIVE_TRACES_DIR` moves the folder, and
+`open-skydive traces` lists the newest runs from the index; `open-skydive traces show <run id or prefix>` prints
+one run; `open-skydive traces path` prints the folder. `OPENSKYDIVE_TRACES_DIR` moves the folder, and
 `"traces": false` in `config.json` turns traces off. Day folders older than 30 days are deleted at service
 start, and the oldest days go first while the folder is over 200 MB.
 

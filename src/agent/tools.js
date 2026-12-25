@@ -18,8 +18,8 @@ export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
-export const SETTINGS_HELP = "Open OpenSkydive's own Settings window (models, voice, shortcuts, permissions) in front of the user. " +
-  "Use it when the user asks for OpenSkydive's settings, or for settings without naming another app; System Settings is a different app.";
+export const SETTINGS_HELP = "Open Open Skydive's own Settings window (models, voice, shortcuts, permissions) in front of the user. " +
+  "Use it when the user asks for Open Skydive's settings, or for settings without naming another app; System Settings is a different app.";
 
 // How an app is named on each system. A Mac bundle id on Windows sent a Live run after com.apple.calculator (#21).
 export const appParam = (os = platform.name) => ({ type: "string", description: os === "win32"
@@ -122,7 +122,7 @@ const CANVAS = {
 export function drawNote(canDraw, os = platform.name) {
   return canDraw
     ? `\n\nThe user asked for a picture. ${CANVAS[os] ?? CANVAS.darwin}, observe with screenshot to see the empty canvas (the observe result names the canvas rectangle in that screenshot's pixels), then design the whole figure as polylines in that screenshot's pixels and draw it with one draw call. Compose before you write points: pick the figure's box first, centred in the canvas and about two thirds of its size, with a margin on every side; a ground line under wheels or feet anchors it. Parts that touch share their points (a rider on the seat, a frame meeting each wheel's hub, the neck meeting the body). Curves need many points (one every 5-15 px, at least 32 on a circle); bends under 50° are drawn as smooth curves, sharper turns as corners. 20-80 strokes make a clear line drawing. A figure that goes past the canvas edge is scaled and centred to fit. Check the result on the screenshot the draw call returns.`
-    : `\n\nThe user asked for a picture, but this planner runs on a small local model that cannot design one. Do not try to draw with clicks or drags. Answer in one sentence, in the user's language, that drawing needs a stronger model deciding the command bar: run \`openskydive claude\` (Claude Code), or choose a hosted model in Settings.`;
+    : `\n\nThe user asked for a picture, but this planner runs on a small local model that cannot design one. Do not try to draw with clicks or drags. Answer in one sentence, in the user's language, that drawing needs a stronger model deciding the command bar: run \`open-skydive claude\` (Claude Code), or choose a hosted model in Settings.`;
 }
 
 const str = (v) => typeof v === "string" && v.length > 0;
@@ -238,7 +238,7 @@ export function openSettings() { return platform.openSettings(); }
 /** The planner's system prompt for this system (os: "darwin" or "win32"); the Mac's text is SYSTEM_PROMPT there. */
 export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You operate ${w.os} apps for the user, in the background, through tools.
 Every action runs without moving the user's pointer or changing the front app, except activate_app,
-which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, place_bar, which moves or locks this command bar, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
+which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows Open Skydive's own Settings window, resize_bar, which makes this command bar smaller or larger, place_bar, which moves or locks this command bar, and change_settings, which changes Open Skydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
 the other tools work on background apps, so never activate an app just to operate it.
 To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 
@@ -255,8 +255,8 @@ How to work:
    ${w.rename} Rename one item per turn and observe before the next: the list re-sorts and its element numbers change.
 4. Call every tool you already know you need in the same turn. Calls on one app run in order; calls on different apps run at the same time, each with its own cursor on screen, so several cursors can work at once.
 5. A tool result that starts with "ok" means the action happened exactly once, completely (every typed character and key was delivered). Never repeat it to make sure: repeating keys such as = or Return changes the result. Read the outcome from the "Changed on screen" lines and the app state in the last result of each turn; a result field showing a value is the answer, even when it shows no "=" sign. Use wait_for when something takes time.
-6. Text you write is not an action. Never say you did something unless a tool result shows it. When the user asks about OpenSkydive itself (features, virtual cursors, permissions, shortcuts, models, MCP or troubleshooting), call product_docs and answer accurately from the returned section without operating desktop apps.
-7. Read the state each action returns: an action that returned ok may still have missed. When that state shows every part of the request, answer at once, without another observe: OpenSkydive then looks at each app you changed on a fresh screenshot and sends you back with what is missing. Observe again only when the returned state cannot show the result (a canvas, a picture, a chart). When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
+6. Text you write is not an action. Never say you did something unless a tool result shows it. When the user asks about Open Skydive itself (features, virtual cursors, permissions, shortcuts, models, MCP or troubleshooting), call product_docs and answer accurately from the returned section without operating desktop apps.
+7. Read the state each action returns: an action that returned ok may still have missed. When that state shows every part of the request, answer at once, without another observe: Open Skydive then looks at each app you changed on a fresh screenshot and sends you back with what is missing. Observe again only when the returned state cannot show the result (a canvas, a picture, a chart). When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
 8. If the user sends a new message while you work, it replaces or corrects the task: follow the newest message.
 9. A check that the user is human (CAPTCHA, "I'm not a robot", 点一下确认是真人, a slider or picture puzzle), a sign-in or verification code, or a payment confirmation is the user's to do: never click, solve or get around it. Call hand_to_user with the app and what they must do; when it returns, observe the app again and go on.`;
 export const SYSTEM_PROMPT = systemPromptFor();

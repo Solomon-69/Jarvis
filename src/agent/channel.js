@@ -1,5 +1,5 @@
 // The channel hub: MCP agents that take the command bar's words (src/channel/bridge.js, one per
-// Claude Code session started with `openskydive claude`) attach here, and the newest one decides.
+// Claude Code session started with `open-skydive claude`) attach here, and the newest one decides.
 //   GET  /channel/attach?client=<name/version>&bridge=<id>  SSE; each `data:` line is
 //        {type: task|steer, run_id, thread_id?, text} for the agent. The newest attached bridge
 //        receives; others stay idle. `bridge` is fixed for the life of one bridge process, so a
@@ -193,7 +193,7 @@ export class Channel {
 
   attach(req, res, url) {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
-    res.write(": openskydive channel\n\n");
+    res.write(": open-skydive channel\n\n");
     const id = ++this.ids;
     const model = (url.searchParams.get("model") || "").trim().slice(0, 60);
     const b = { id, client: (url.searchParams.get("client") || "MCP agent").slice(0, 60), bridge: (url.searchParams.get("bridge") || `attach-${id}`).slice(0, 80),

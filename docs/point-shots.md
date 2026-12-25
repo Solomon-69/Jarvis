@@ -1,7 +1,7 @@
 # Point shots
 
 Ask the command bar to mark ("标注一下", "我来标注", "圈一下这里", "截图标注", "mark this"; 繁體 too), then say "this",
-"here", "这个" or "这里", and OpenSkydive keeps a picture of what you point at: the display under the pointer with a
+"here", "这个" or "这里", and Open Skydive keeps a picture of what you point at: the display under the pointer with a
 numbered red ring where the pointer was, your words as a caption, and a close-up crop. A click while marking does
 the same at the click. The click still reaches the app under it; nothing moves, nothing comes to the front, nothing
 is typed.
@@ -44,8 +44,8 @@ either: "把这个发给 X" then has no fresh shot to send.
 
 | OS | Default folder |
 |---|---|
-| macOS | `~/Library/Application Support/OpenSkydive/Points` |
-| Windows | `%LOCALAPPDATA%\OpenSkydive\Points` |
+| macOS | `~/Library/Application Support/Open Skydive/Points` |
+| Windows | `%LOCALAPPDATA%\Open Skydive\Points` |
 
 Settings > Voice > Point shots shows the folder and opens it. `point.dir` in config.json or
 `OPENSKYDIVE_POINT_DIR` moves it. Each batch folder holds:

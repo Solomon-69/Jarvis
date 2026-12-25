@@ -51,12 +51,12 @@ test("a clean exit while the lock holder opens the socket still connects", async
   }
 });
 
-test("a launch failure while the host app is gone says to reopen OpenSkydive", async () => {
+test("a launch failure while the host app is gone says to reopen Open Skydive", async () => {
   const x = make(socketPath(), { launchWaitMs: 200 }, {
     launchHelper: async () => {},
-    host: () => ({ pid: 99, app: "/Applications/OpenSkydive.app", gone: true }),
+    host: () => ({ pid: 99, app: "/Applications/Open Skydive.app", gone: true }),
   });
-  await assert.rejects(x.ax("A"), /did not open .* within 200 ms after launch.*OpenSkydive app that started this service \(pid 99\) has quit/);
+  await assert.rejects(x.ax("A"), /did not open .* within 200 ms after launch.*Open Skydive app that started this service \(pid 99\) has quit/);
 });
 
 test("darwin launchHelper: a non-default socket gets its own lock, and the handle reports the exit", async () => {

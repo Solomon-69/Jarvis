@@ -1,4 +1,4 @@
-// Entry point. OpenSkydive shows a Dock tile and a menu bar item (Settings can hide the Dock tile).
+// Entry point. Open Skydive shows a Dock tile and a menu bar item (Settings can hide the Dock tile).
 // Scripted launches (open -g, the launch options below) never activate it.
 //
 // Launch options (for scripted checks and screenshots; none of them activates the app):
@@ -8,19 +8,19 @@
 //   --settings-search "<text>"                                   open settings with that sidebar search typed
 //   --run "<instruction>"                                        send an instruction from the command bar
 //   --then "<s>:<instruction>|…"                                 later, send more from the bar ("<s>:" only opens it)
-//   --render-iconset <dir>                                       write a placeholder AppIcon.iconset
+//   --render-brand <dir>                                         write the icon, tiles, menu bar and companion images
 //   --quiet                                                      keep every window off the screen, out of the Dock, without hotkeys
 //   --window-list <file>                                         write "<surface> <windowNumber>" lines
 import AppKit
 
 let arguments = CommandLine.arguments
 
-if let i = arguments.firstIndex(of: "--render-iconset"), i + 1 < arguments.count {
+if let i = arguments.firstIndex(of: "--render-brand"), i + 1 < arguments.count {
     do {
-        try BrandMark.writeIconset(to: URL(fileURLWithPath: arguments[i + 1]))
+        try BrandMark.writeBrand(to: URL(fileURLWithPath: arguments[i + 1]))
         exit(0)
     } catch {
-        FileHandle.standardError.write("iconset: \(error)\n".data(using: .utf8)!)
+        FileHandle.standardError.write("brand: \(error)\n".data(using: .utf8)!)
         exit(1)
     }
 }

@@ -67,7 +67,7 @@ extension HUDModel {
             outputOpen = state == "output"
         case "permission":
             // A run refused for missing approvals (permgate.js): the card offers Allow.
-            activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click.")
+            activity = String(ui: "Allow Screen Recording and Accessibility first: without them Open Skydive cannot see or click.")
             phase = .failed(activity)
             offersPermissions = true
         case "nomodel":

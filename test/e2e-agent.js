@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // End-to-end check and benchmark of the built-in agent through the app service, on Calculator.
-//   node test/e2e-agent.js [--base http://127.0.0.1:18790] [--provider name] [--rounds 1] [--json out.json]
+//   node test/e2e-agent.js [--base http://127.0.0.1:18950] [--provider name] [--rounds 1] [--json out.json]
 // Success is judged by an independent read of Calculator's display (MCP observe), never by the
 // model's answer. Also checks steer and stop, and that the front app never changes. The agent
 // memory is reset before every run, so runs are independent. Waits its turn in the live-test queue,
@@ -12,7 +12,7 @@ import { writeFileSync } from "node:fs";
 import { liveSetup } from "./live-setup.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
-const base = arg("base", "http://127.0.0.1:18790");
+const base = arg("base", "http://127.0.0.1:18950");
 const provider = arg("provider");
 const rounds = Number(arg("rounds", 1));
 const app = "com.apple.calculator";
@@ -30,7 +30,7 @@ const TASKS = [
 const frontId = () => /bundleID="([^"]+)"/.exec(execFileSync("lsappinfo", ["info", "-only", "bundleid", execFileSync("lsappinfo", ["front"]).toString().trim()]).toString())?.[1] ?? "?";
 let raised = 0;
 const sampler = setInterval(() => { try { if (frontId() === app) raised++; } catch {} }, 200);
-const mcp = new Client({ name: "openskydive-e2e-agent", version: "0" }, { capabilities: {} });
+const mcp = new Client({ name: "open-skydive-e2e-agent", version: "0" }, { capabilities: {} });
 await mcp.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
 const display = async () => {
   const r = await mcp.callTool({ name: "observe", arguments: { app } });

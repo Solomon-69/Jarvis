@@ -1,6 +1,6 @@
 # WorkBuddy over MCP
 
-Status: verified end to end on 2026-12-15 over native Streamable HTTP (`http://127.0.0.1:18790/mcp`).
+Status: verified end to end on 2026-12-15 over native Streamable HTTP (`http://127.0.0.1:18950/mcp`).
 
 | Item | Value |
 |---|---|
@@ -22,49 +22,49 @@ the server never appears under Custom connectors.
 The end-to-end run above used the international edition. For the mainland China edition (5.13.2, checked
 2026-12-25) the path comes from [Tencent's MCP guide](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide)
 and the app's own `dataFolderName` (`.workbuddy`). The app's bundled CLI, pointed at that folder, connected
-to OpenSkydive with the entry below. A signed-in chat in that edition has not been run. On Windows the same
+to Open Skydive with the entry below. A signed-in chat in that edition has not been run. On Windows the same
 folder names are expected under `%USERPROFILE%`; not verified.
 
 ## Setup
 
-1. Ensure OpenSkydive.app is running and its service is healthy (`curl -s http://127.0.0.1:18790/health`).
-2. Add `openskydive` to your edition's MCP file (table above) (back up the file first if it already exists):
+1. Ensure Open Skydive.app is running and its service is healthy (`curl -s http://127.0.0.1:18950/health`).
+2. Add `open-skydive` to your edition's MCP file (table above) (back up the file first if it already exists):
 
    ```json
    {
      "mcpServers": {
-       "openskydive": {
+       "open-skydive": {
          "type": "http",
-         "url": "http://127.0.0.1:18790/mcp"
+         "url": "http://127.0.0.1:18950/mcp"
        }
      }
    }
    ```
 
 3. Restart WorkBuddy AI if it was already running so the user MCP provider picks up the file.
-4. In WorkBuddy AI, open **Experts · Skills · Connectors → Connectors → Custom connectors**, locate `openskydive`, and click **Trust**. WorkBuddy immediately probes the server (`state=ready`) and indexes `observe` and `act` in `~/.workbuddy-ai/mcp-tool-list.json`.
+4. In WorkBuddy AI, open **Experts · Skills · Connectors → Connectors → Custom connectors**, locate `open-skydive`, and click **Trust**. WorkBuddy immediately probes the server (`state=ready`) and indexes `observe` and `act` in `~/.workbuddy-ai/mcp-tool-list.json`.
 
 ## Verify
 
 Allow Calculator and open it in the background:
 
 ```sh
-openskydive trust allow com.apple.calculator
+open-skydive trust allow com.apple.calculator
 open -g -a Calculator
 ```
 
 In a WorkBuddy AI chat, ask:
 
 ```text
-Use the openskydive MCP tools (observe and act) to operate the macOS Calculator app (do not use bash, python, or AppleScript): compute 12 * 34 + 5 in Calculator and report the final display.
+Use the open-skydive MCP tools (observe and act) to operate the macOS Calculator app (do not use bash, python, or AppleScript): compute 12 * 34 + 5 in Calculator and report the final display.
 ```
 
-Verified result: WorkBuddy discovered `mcp__openskydive__observe` and `mcp__openskydive__act` via `ToolSearch`, called `observe` and `act` on Calculator, and reported `413` (`12×34+5`). An independent AX read of Calculator confirmed `12 × 34 + 5` and `413`.
+Verified result: WorkBuddy discovered `mcp__open-skydive__observe` and `mcp__open-skydive__act` via `ToolSearch`, called `observe` and `act` on Calculator, and reported `413` (`12×34+5`). An independent AX read of Calculator confirmed `12 × 34 + 5` and `413`.
 
-Service log (`~/.local/state/openskydive/openskydive.log`):
+Service log (`~/.local/state/open-skydive/open-skydive.log`):
 
 ```text
-2026-12-15T13:18:25.780Z 9518 mcp initialize from 127.0.0.1 ua=WorkBuddy/5.11.4 client=openskydive/1.0.0
+2026-12-15T13:18:25.780Z 9518 mcp initialize from 127.0.0.1 ua=WorkBuddy/5.11.4 client=open-skydive/1.0.0
 2026-12-15T13:18:25.985Z 9518 mcp tools/list from 127.0.0.1 ua=WorkBuddy/5.11.4
 2026-12-15T13:18:32.933Z 9518 mcp tools/call:observe from 127.0.0.1 ua=WorkBuddy/5.11.4
 2026-12-15T13:18:35.738Z 9518 unknown observe Calculator ok=true 2803ms
@@ -75,6 +75,6 @@ Service log (`~/.local/state/openskydive/openskydive.log`):
 
 - **Config path**: WorkBuddy AI 5.11.4 on macOS reads `~/.workbuddy-ai/mcp.json` (not `~/.workbuddy/mcp.json`).
 - **Trust gate**: Servers added directly to `~/.workbuddy-ai/mcp.json` are loaded by the user provider (`items=1`) but remain inactive until **Trust** is clicked in **Connectors → Custom connectors**.
-- **Deferred tool loading**: WorkBuddy exposes custom MCP tools lazily through `ToolSearch` and `DeferExecuteTool`, so naming `openskydive` (or `observe`/`act`) in the prompt helps avoid falling back to Bash/AppleScript.
-- **Per-app trust**: Target macOS apps still require `openskydive trust allow <bundle-id>` before `observe`/`act` can control them.
-- **Stateless logging**: Because OpenSkydive's HTTP transport is stateless, `tools/call` execution lines log `unknown` as the client while the preceding `mcp … ua=WorkBuddy/5.11.4` line identifies the caller.
+- **Deferred tool loading**: WorkBuddy exposes custom MCP tools lazily through `ToolSearch` and `DeferExecuteTool`, so naming `open-skydive` (or `observe`/`act`) in the prompt helps avoid falling back to Bash/AppleScript.
+- **Per-app trust**: Target macOS apps still require `open-skydive trust allow <bundle-id>` before `observe`/`act` can control them.
+- **Stateless logging**: Because Open Skydive's HTTP transport is stateless, `tools/call` execution lines log `unknown` as the client while the preceding `mcp … ua=WorkBuddy/5.11.4` line identifies the caller.

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Five MCP clients, one named cursor each, build one Excel sheet at the same time: the recipe behind
 // the README's Excel five-cursor demo (docs/reproduce-demos.md). macOS with Microsoft Excel only.
-//   openskydive queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs
+//   open-skydive queue --app com.microsoft.Excel -- node examples/excel-five-cursors.mjs
 // Every client calls `act` at once; the service runs plans of only write/chart/note/icon steps on
 // one Excel side by side, and each client's name labels its cursor on screen.
 import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const URL_ = process.env.OPENSKYDIVE_URL ?? "http://127.0.0.1:18790/mcp";
+const URL_ = process.env.OPENSKYDIVE_URL ?? "http://127.0.0.1:18950/mcp";
 const APP = "Microsoft Excel";
 // Made-up figures for the demo.
 const rows = [
@@ -41,7 +41,7 @@ execFileSync("osascript", ["-e", `tell application "${APP}" to make new workbook
 
 const clients = await Promise.all(plans.map(async (p) => {
   const c = new Client({ name: p.cursor, version: "1" }, { capabilities: {} });
-  await c.connect(new StreamableHTTPClientTransport(new URL(URL_), { requestInit: { headers: { "X-OpenSkydive-Client": p.cursor } } }));
+  await c.connect(new StreamableHTTPClientTransport(new URL(URL_), { requestInit: { headers: { "X-Open Skydive-Client": p.cursor } } }));
   return c;
 }));
 const t0 = Date.now();

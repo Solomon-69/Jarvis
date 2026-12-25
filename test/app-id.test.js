@@ -5,7 +5,7 @@ import { bringUp, restore, stillUp } from "../src/executor/pen.js";
 
 test("isBundleId recognizes reverse-DNS bundle ids and excludes .app names", () => {
   assert.equal(isBundleId("com.apple.Notes"), true);
-  assert.equal(isBundleId("fun.brezza.openskydive.app"), false); // ends with .app
+  assert.equal(isBundleId("com.example.tool.app"), false); // ends with .app
   assert.equal(isBundleId("Notes"), false);
   assert.equal(isBundleId("Notes.app"), false);
   assert.equal(isBundleId("备忘录"), false);
@@ -78,5 +78,5 @@ test("bringUp lifts once more when the first activation is refused, and says wha
   assert.deepEqual(await bringUp("com.tencent.xinWeChat", 0, deps([false, true], log)), frame);
   assert.deepEqual(log, ["lift", "wait", "lift", "wait"]);
   await assert.rejects(bringUp("com.tencent.xinWeChat", 0, deps([false, false], [])),
-    /did not come to the front; close OpenSkydive's Settings/);
+    /did not come to the front; close Open Skydive's Settings/);
 });

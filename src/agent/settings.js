@@ -4,7 +4,7 @@
 //                       model turns (a run that stalls ends sooner; see budget.js)
 //   agent.instructions  custom instructions appended to the system prompt
 //   agent.memoryProvider  provider for the observer and reflector (default: the planner's)
-// and the agent memory (~/.local/state/openskydive/agent-memory.json): the last runs and the
+// and the agent memory (~/.local/state/open-skydive/agent-memory.json): the last runs and the
 // current thread, shown to the planner as context. POST /agent/memory/reset clears it.
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
 import { cleanVoice } from "./voiceconf.js";

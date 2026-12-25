@@ -1,4 +1,4 @@
-// Saved passwords for fill_password (field.js). The user saves a password once in the system's own store; OpenSkydive
+// Saved passwords for fill_password (field.js). The user saves a password once in the system's own store; Open Skydive
 // reads that one item only when a run fills it, and the system asks the user each time (or once with "Always Allow"):
 //   macOS    the login Keychain: an internet password for the site's host (Keychain Access, Safari), else a generic
 //            password whose service is the host. `security` raises the Keychain's own access prompt for the item.
@@ -31,8 +31,8 @@ async function macRead(host, account, exec) {
 // The PowerShell reads CredRead(target) after a Yes in a dialog; the password goes to stdout only.
 const WIN_READ = `
 $t = [Console]::In.ReadLine(); Add-Type -AssemblyName System.Windows.Forms
-$m = "OpenSkydive 要填入你在凭据管理器里为 $t 保存的密码。允许吗？\`nOpenSkydive wants to fill the password you saved for $t in Credential Manager. Allow?"
-if ([System.Windows.Forms.MessageBox]::Show($m, "OpenSkydive", "YesNo", "Question") -ne "Yes") { exit 3 }
+$m = "Open Skydive 要填入你在凭据管理器里为 $t 保存的密码。允许吗？\`nOpen Skydive wants to fill the password you saved for $t in Credential Manager. Allow?"
+if ([System.Windows.Forms.MessageBox]::Show($m, "Open Skydive", "YesNo", "Question") -ne "Yes") { exit 3 }
 Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string t, int type, int f, out System.IntPtr c); [DllImport("advapi32.dll")] public static extern void CredFree(System.IntPtr c); [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct CRED { public int Flags; public int Type; public string TargetName; public string Comment; public long LastWritten; public int BlobSize; public System.IntPtr Blob; public int Persist; public int AttrCount; public System.IntPtr Attrs; public string Alias; public string User; }'
 foreach ($n in @($t, "www.$t", "https://$t")) { $p = [IntPtr]::Zero
   if ([W.C]::CredRead($n, 1, 0, [ref]$p)) { $c = [Runtime.InteropServices.Marshal]::PtrToStructure($p, [type][W.C+CRED])

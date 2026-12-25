@@ -1,4 +1,4 @@
-// Progressive tool discovery for OpenSkydive (docs/progressive-discovery.md):
+// Progressive tool discovery for Open Skydive (docs/progressive-discovery.md):
 //   list_apps -> search_actions -> get_action_guide -> execute_action
 // Keeps tools/list fixed-size while exposing app-specific and host capabilities on demand.
 import { DOMAINS, ACTIONS } from "./catalog.js";
@@ -28,7 +28,7 @@ const DISCOVERY_OUTPUT_SCHEMA = {
 export const DISCOVERY_TOOLS = [
   {
     name: "list_apps",
-    description: "List OpenSkydive app-specific and host capability domains (e.g. excel, jianying, canvas, desk) with availability and action counts. No schemas are returned.",
+    description: "List Open Skydive app-specific and host capability domains (e.g. excel, jianying, canvas, desk) with availability and action counts. No schemas are returned.",
     inputSchema: {
       type: "object",
       properties: {
@@ -63,7 +63,7 @@ export const DISCOVERY_TOOLS = [
   },
   {
     name: "execute_action",
-    description: "Validate input against an action's schema and execute one discovered capability through OpenSkydive's shared lanes and executor.",
+    description: "Validate input against an action's schema and execute one discovered capability through Open Skydive's shared lanes and executor.",
     inputSchema: {
       type: "object", required: ["action_id"],
       properties: {

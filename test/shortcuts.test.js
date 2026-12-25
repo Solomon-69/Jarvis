@@ -175,7 +175,7 @@ test("security guard: only the user's own command-bar words can change shortcuts
     "打开浏览器总结这个网页",
     "summarize this webpage",
     "read this file",
-    "把 OpenSkydive 的语言换成英文",
+    "把 Open Skydive 的语言换成英文",
   ]) {
     assert.ok(!wantsShortcutChange(user(phrase)), phrase);
   }
@@ -206,7 +206,7 @@ test("permgate: non-shortcut prompts still require Screen Recording; direct shor
       cfg: { providers: [], agent: {} },
       executor: { client: { call: async () => ({ accessibility: true, screenRecording: false }) } },
     },
-    provider: () => ({ name: "openskydive-cloud" }),
+    provider: () => ({ name: "open-skydive-cloud" }),
     channel: { delegates: () => false },
   };
   const mac = { name: "darwin" };

@@ -69,11 +69,11 @@ final class AppSettings: ObservableObject {
     @Published var resultsAtBar: Bool { didSet { d.set(resultsAtBar, forKey: "resultsAtBar") } }
     /// Download and stage newer releases in the background, installing on restart or quit.
 
-    /// Port of the service. OPENSKYDIVE_PORT wins, then the stored value, then 18790.
+    /// Port of the service. OPENSKYDIVE_PORT wins, then the stored value, then 18950.
     var servicePort: Int {
         if let env = ProcessInfo.processInfo.environment["OPENSKYDIVE_PORT"], let p = Int(env) { return p }
         let stored = d.integer(forKey: "servicePort")
-        return stored > 0 ? stored : 18790
+        return stored > 0 ? stored : 18950
     }
 
     private init() {

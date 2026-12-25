@@ -175,7 +175,7 @@ extension PanelFlight {
     static func dockTileCentre() -> NSPoint? {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first,
               let screen = NSScreen.screens.first else { return nil }
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "OpenSkydive"
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Open Skydive"
         for list in children(AXUIElementCreateApplication(dock.processIdentifier)) where string(list, kAXRoleAttribute) == "AXList" {
             for item in children(list) where string(item, kAXTitleAttribute) == name {
                 guard let p = point(item), let s = size(item) else { continue }

@@ -1,6 +1,6 @@
 # Progressive Tool Discovery
 
-OpenSkydive's MCP surface started with two general-purpose UI tools, `observe` and `act` (`src/tools.js`). As app-specific and host capabilities grew—Excel scripting (`write`, `chart`, `note`, `icon`, `fill`), Jianying Pro timeline automation (`open`, `place`, `cut`, `add`, `snapping`, `calibrate`, `align`, `verify`, `plan`), canvas detection/drawing (`src/canvas.js`), and foreground desk inspection (`src/desk.js`)—two failure modes emerged:
+Open Skydive's MCP surface started with two general-purpose UI tools, `observe` and `act` (`src/tools.js`). As app-specific and host capabilities grew—Excel scripting (`write`, `chart`, `note`, `icon`, `fill`), Jianying Pro timeline automation (`open`, `place`, `cut`, `add`, `snapping`, `calibrate`, `align`, `verify`, `plan`), canvas detection/drawing (`src/canvas.js`), and foreground desk inspection (`src/desk.js`)—two failure modes emerged:
 
 1. **Prompt bloat in `tools/list`**: documenting every app-specific step inside `act`'s description grows the initial tool payload on every turn, even when the agent is only clicking Calculator or Safari.
 2. **Per-capability tool explosion**: registering one MCP tool per capability (`excel_write`, `excel_chart`, `jianying_place`, ...) would quickly push `tools/list` to dozens of schemas.
@@ -31,7 +31,7 @@ This document specifies a progressive discovery layer modelled on the multi-step
 
 ### Why there is no `list_connections` tool
 
-SaaS connector gateways need a connection-selection step because one provider can have multiple OAuth accounts (`default`, `work`). OpenSkydive drives local desktop apps and host state on the current machine—there are no provider OAuth accounts or connection aliases. Target selection is an optional `app` parameter on `execute_action` (with domain defaults such as `com.microsoft.Excel` and `com.lemon.lvpro` when a capability targets one app), while live windows and drafts are inspected via `observe` or domain-specific read actions.
+SaaS connector gateways need a connection-selection step because one provider can have multiple OAuth accounts (`default`, `work`). Open Skydive drives local desktop apps and host state on the current machine—there are no provider OAuth accounts or connection aliases. Target selection is an optional `app` parameter on `execute_action` (with domain defaults such as `com.microsoft.Excel` and `com.lemon.lvpro` when a capability targets one app), while live windows and drafts are inspected via `observe` or domain-specific read actions.
 
 ## Tool Contracts
 
@@ -117,4 +117,4 @@ To stay well under the 300-line file limit:
 ## Future Extensions
 
 - Additional app adapters (e.g. WeChat messaging, browser/CDP helpers, Windows-native Excel COM) register in `src/discovery/catalog.js` without changing `tools/list`.
-- A lightweight `GET /mcp/tools` inspection endpoint or CLI subcommand (`openskydive actions`) can reuse the same catalog module.
+- A lightweight `GET /mcp/tools` inspection endpoint or CLI subcommand (`open-skydive actions`) can reuse the same catalog module.

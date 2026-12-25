@@ -145,7 +145,7 @@ export class EarlyActions {
         await this.launch(action.app);
         // Windows starts a background app on its first read; the text read is what an untouched window shows (undo).
         action.seen = await x?.ax?.(action.app).catch(() => null);
-      }, { reset: false, app: action.app, label: `OpenSkydive early open_app ${action.app}` });
+      }, { reset: false, app: action.app, label: `Open Skydive early open_app ${action.app}` });
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);
     } catch (e) {
       action.failed = true;
@@ -171,7 +171,7 @@ export class EarlyActions {
     if (a.failed || !a.launched) { this.rt.log?.(`voice early: kept ${a.app} (${why}; it was already running)`); return; }
     if (await this.touched(a)) { this.rt.log?.(`voice early: kept ${a.app} (${why}; its window changed since it opened)`); return; }
     try {
-      await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `OpenSkydive early undo ${a.app}` });
+      await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `Open Skydive early undo ${a.app}` });
       this.rt.log?.(`voice early: quit ${a.app} again (${why})`);
     } catch (e) { this.rt.log?.(`voice early: undo ${a.app} failed: ${e.message}`); }
   }

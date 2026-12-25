@@ -18,9 +18,9 @@ function pngHeader(width, height) {
   return b;
 }
 
-test("screenLine names the windows on screen front first, without OpenSkydive's own or repeats", () => {
+test("screenLine names the windows on screen front first, without Open Skydive's own or repeats", () => {
   const line = screenLine([
-    { app: "OpenSkydive", title: "Command bar" },
+    { app: "Open Skydive", title: "Command bar" },
     { app: "Google Chrome", title: '2048 · keys 0 · score 0 "seeded"' },
     { app: "Google Chrome", title: '2048 · keys 0 · score 0 "seeded"' },
     { app: "Finder", title: "" },

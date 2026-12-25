@@ -216,7 +216,7 @@ export function parseChord(raw, os = platform.name, kind = "launcher") {
 }
 
 // --- Request-response bridge & undo stack ---
-let servicePort = Number(process.env.OPENSKYDIVE_PORT) || 18790;
+let servicePort = Number(process.env.OPENSKYDIVE_PORT) || 18950;
 const pending = new Map();
 let lastUndo = null; // { os, previous: { launcher, stop, voiceKey } }
 
@@ -243,7 +243,7 @@ const EXTERNAL_TARGET = /系统设置|系統設定|system\s+settings|文件|檔�
 export const wantsShortcutChange = (messages) => messages.some((m) =>
   m.role === "user" && typeof m.content === "string" && (SHORTCUT_WORDS.test(m.content) || (hasShortcutUndo() && BARE_UNDO.test(m.content))));
 
-/** Strict gate for skipping macOS Screen Recording check: only a direct OpenSkydive shortcut request with no external app/file/OS target. */
+/** Strict gate for skipping macOS Screen Recording check: only a direct Open Skydive shortcut request with no external app/file/OS target. */
 export function isDirectShortcutOnly(instruction) {
   const s = String(instruction ?? "").trim();
   if (!s || EXTERNAL_TARGET.test(s)) return false;
@@ -294,7 +294,7 @@ export async function applyShortcuts(args, { os = platform.name, open = platform
   if (v.error) return `error: ${v.error}`;
   const reqId = randomUUID();
   const params = new URLSearchParams({ ...v.query, reqId, port: String(port) });
-  const link = `openskydive://set?${params}`;
+  const link = `open-skydive://set?${params}`;
   const replyPromise = new Promise((resolve) => {
     const timer = setTimeout(() => { pending.delete(reqId); resolve({ timeout: true }); }, timeoutMs);
     timer.unref?.();
@@ -308,7 +308,7 @@ export async function applyShortcuts(args, { os = platform.name, open = platform
     return `error: ${e.message}`;
   }
   const reply = await replyPromise;
-  if (reply?.timeout) return "error: OpenSkydive app did not confirm the shortcut change; make sure OpenSkydive is running.";
+  if (reply?.timeout) return "error: Open Skydive app did not confirm the shortcut change; make sure Open Skydive is running.";
   if (!reply?.ok) {
     const sug = reply?.suggestion ? ` Suggestion: ${reply.suggestion}.` : "";
     return `error: ${reply?.reason || "shortcut change was refused"}.${sug}`;
