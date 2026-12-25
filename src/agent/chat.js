@@ -13,6 +13,10 @@ import { quotaGone } from "./failure.js";
 // A provider that failed is skipped for this long while it has fallbacks, so each turn does not wait on it again.
 const COOL_MS = 60000;
 
+/** The models of this Mac (src/brains/) are loaded without their picture reader, and refuse a whole request with a picture in it. */
+export const wordsOnly = (m) => (Array.isArray(m.content) && m.content.some((c) => c.type === "image_url")
+  ? { ...m, content: m.content.map((c) => (c.type === "image_url" ? { type: "text", text: "(A picture, which this model cannot see: read the window as text.)" } : c)) } : m);
+
 export class ChatBrain {
   constructor(cfg) {
     this.name = cfg.name;
@@ -43,6 +47,7 @@ export class ChatBrain {
 
   // The request body for candidate c: this brain's own settings for itself, c's model and extras for a fallback.
   bodyFor(c, base) {
+    if (c.brain && base.messages) base = { ...base, messages: base.messages.map(wordsOnly) };
     if (c === this.cfg) return { model: this.model, ...base, max_tokens: this.maxTokens, ...this.extraBody };
     return { model: c.model, ...base, max_tokens: this.maxTokens, ...(c.agentExtraBody ?? c.extraBody ?? {}) };
   }

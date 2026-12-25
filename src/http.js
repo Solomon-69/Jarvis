@@ -24,7 +24,7 @@ import { startTraces } from "./telemetry/wire.js";
 import { skillsRoute } from "./agent/skills-http.js";
 import { VoiceModels } from "./voice/models.js";
 import { Brains } from "./brains/brains.js";
-import { brainsRoute, pickedBrain } from "./brains/routes.js";
+import { brainsRoute, pickedBrain, standIn } from "./brains/routes.js";
 import { NaturalVoice } from "./voice/natural.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
@@ -103,6 +103,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
   runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
   runs.ready.then(() => runs.warm({ up: !!pickedBrain(rt) }));
+  runs.standIn = standIn(rt, runs, brains);
   const own = { channel: runs.channel, settings: () => agentSettings(rt), port: () => http.address()?.port ?? port, log: (m) => rt.log(m) };
   runs.agents = new HiddenAgents([new HiddenClaude(own), new HiddenCodex(own), new HiddenGemini(own)]);
   runs.claude = runs.agents.get("claude");

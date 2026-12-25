@@ -200,7 +200,8 @@ export class RunManager {
       system: systemPrompt(settings, fixed ? [] : past, instruction, fixed ? LOCAL_PROMPT : undefined) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
-    run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
+    // The model of this Mac may still be loading (at the start, or when a used-up plan has just gone over to it).
+    run.closed = run.start(Promise.all([prev?.closed, this.ready])).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
     this.active = run;

@@ -100,12 +100,16 @@ export class Channel {
 
   /** The plan of the deciding agent is used up: its task ends with words that say so and what happens now. */
   spent(until) {
+    const free = !!this.runs.standIn?.has();
+    if (free) this.runs.ready = this.runs.standIn.start();
     const run = this.runs.active;
     if (!(run instanceof DelegateRun) || run.result) return;
     const at = new Date(until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    const free = this.runs.plannerUsable?.() !== false;
     run.finish(false, `Your plan is used up until ${at}. ${free ? "Until then I work with the free model on this Mac: say it again." : "Add the free model in Settings, under Model, to go on without it."}`, "error");
   }
+
+  /** The plan has room again. */
+  back() { this.runs.standIn?.end(); }
 
   label() {
     const b = this.attached();
@@ -157,6 +161,7 @@ export class Channel {
     const d = settings.decider ?? "auto";
     if (provider || d === "local") return false;
     if (d === "mcp") return true;
+    if (this.runs?.standIn?.on) return false; // the free model stands in, also while it still loads (runs.js waits for it)
     return !!this.attached() || Date.now() - this.lastDetach < REATTACH_MS || this.runs?.plannerUsable?.(settings) === false;
   }
 

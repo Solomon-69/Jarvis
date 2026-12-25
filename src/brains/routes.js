@@ -41,6 +41,32 @@ export function pickedBrain(rt) {
   return a.provider === PROVIDER && !a.claudeHidden && !a.hiddenAgent ? rt.cfg.providers?.find((p) => p.name === PROVIDER)?.brain ?? null : null;
 }
 
+/**
+ * The free model of this Mac stands in while the person's plan is used up (channel/hidden.js spent). Nothing is written to the settings:
+ * their own choice comes back with the plan. has(): is one downloaded? start() loads it, end() gives its memory back.
+ */
+export function standIn(rt, runs, brains) {
+  const own = () => rt.cfg.providers?.find((p) => p.name === PROVIDER)?.brain, ready = () => brains.list().models.filter((m) => m.installed).map((m) => m.id);
+  const pick = () => { const ids = ready(); return ids.includes(own()) ? own() : ids[0] ?? null; };
+  let on = false;
+  return {
+    has: () => !!pick(),
+    get on() { return on; },
+    async start() {
+      const id = pick();
+      if (!id || on) return;
+      on = true;
+      try {
+        await brains.use(id);
+        rt.cfg.providers = [...(rt.cfg.providers ?? []).filter((p) => p.name !== PROVIDER), providerFor(brains, id)];
+        rt.cfg.agent = { ...(rt.cfg.agent ?? {}), provider: PROVIDER };
+        await runs.warm({ up: true });
+      } catch (e) { on = false; rt.log?.(`the free model did not start: ${e.message}`); }
+    },
+    end() { if (!on) return; on = false; brains.engine.stop(); },
+  };
+}
+
 export async function brainsRoute(req, res, url, brains, { rt, runs }) {
   if (req.headers.origin) return json(res, 403, { error: "browser requests are not accepted" });
   try {
