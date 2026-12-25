@@ -43,8 +43,13 @@ const BANNERS = " To press a button of one notification, send press with its but
 export async function runPopup(args = {}, { rt, agent } = {}) {
   const x = rt?.engine?.x, app = args.app ? String(args.app) : undefined;
   if (typeof x?.popups !== "function") return { text: "error: this executor cannot read pop-ups" };
-  const read = () => x.popups(app, { banners: true }), theirs = (list) => list.some((p) => p.kind === "banner" && about(p, app));
-  let open = await read(), opened = false;
+  // Not being able to look is never "there is none": once more, then said as it is.
+  const look = () => x.popups(app, { banners: true, strict: true }), read = () => look().catch(look), theirs = (list) => list.some((p) => p.kind === "banner" && about(p, app));
+  let open;
+  try { open = await read(); } catch (e) { return { text: `error: the pop-ups could not be read just now (${e.message}). One may be open: try again` }; }
+  let opened = false;
+  // One that is about to come (an app opened for the first time): looked for until it is there.
+  for (const end = Date.now() + Math.min(Number(args.wait_ms) || 0, 8000); args.wait_ms && Date.now() < end && !open.some((p) => !p.password && pick(p.buttons, args.button)); open = await read()) await new Promise((k) => setTimeout(k, 60));
   // A banner goes after some seconds, and stays in Notification Centre: looked for there when the person speaks of a notification.
   if (typeof x.notificationCenter === "function" && aboutNotifications() && !theirs(open) && (opened = await x.notificationCenter(true))) open = await read();
   try { return await answer(args, open, app, { x, rt, agent }); } finally { if (opened) await x.notificationCenter(false); }

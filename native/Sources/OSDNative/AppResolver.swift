@@ -117,6 +117,7 @@ enum AppResolver {
     }
 
     static func findRunning(_ query: String) -> ResolvedApp? {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil } // no name fits no app; looking for one took 9 s
         let byID = NSRunningApplication.runningApplications(withBundleIdentifier: query)
         if let app = pick(byID) {
             return ResolvedApp(pid: app.processIdentifier, name: displayName(for: app, fallback: query), bundleID: app.bundleIdentifier ?? query, runningApp: app)

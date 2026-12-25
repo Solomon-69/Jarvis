@@ -10,6 +10,7 @@ import { plainWords } from "./plain-words.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
+import { appsPlan } from "./instant-apps.js";
 import { dayPlan } from "./instant-day.js";
 import { setSubject, subject } from "./subject.js";
 import { evaluate, spokenSum } from "./math.js";
@@ -153,10 +154,12 @@ export function instantPlan(instruction, options = {}) {
   return plain && plain !== instruction ? planOf(plain, options) : null;
 }
 
-function planOf(instruction, { find = installed, os = platform.name } = {}) {
+function planOf(instruction, { owner, find = installed, os = platform.name } = {}) {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
   const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
   if (!t) return null;
+  const apps = appsPlan(t, find, owner);
+  if (apps) return { rounds: apps.calls.map((c) => [c]), check: last("Done."), app: apps.app };
   const clock = clockAnswer(t);
   if (clock) return { rounds: [], check: done(clock) };
   const other = instantWords(followUp(t, "", subject("app")), find);
@@ -250,7 +253,7 @@ export class InstantBrain {
  */
 export function besideRun(runs, text, context) {
   if (off(runs) || pointed(context)) return false;
-  const plan = instantPlan(text);
+  const plan = instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
   if (!plan) return false;
   const { rt } = runs;
   if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
@@ -267,14 +270,14 @@ const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === fal
 export const pointed = (context) => !!(context?.point?.marks?.length || context?.point?.batch || context?.point?.taken);
 
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
-export const readsAsRequest = (runs, text) => !off(runs) && !!instantPlan(text);
+export const readsAsRequest = (runs, text) => !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
 
 export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = instantPlan(instruction);
+  const plan = instantPlan(instruction, { owner: rt.cfg?.agent?.github });
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();

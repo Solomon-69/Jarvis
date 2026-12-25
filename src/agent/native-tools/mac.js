@@ -89,7 +89,24 @@ async function replace({ find, with: by = "" }, { rt }) {
   return ok(`Replaced in ${count} place${count === 1 ? "" : "s"}.`);
 }
 
-async function menuIcon({ app }, { rt }) {
+const IS_OFF = /\b(?:off|inactive|disabled|paused|stopped)\b/i;
+/** Turns a menu bar app on or off by its icon, which says which it is. An icon that says neither: the app being there is "on". */
+async function menuSwitch(app, want, rt) {
+  const icon = (press) => helper(rt)("menuicon", { app, press }).then((r) => r.icon ?? "", () => null), off = want === "off";
+  const until = async (test, ms) => { for (const end = Date.now() + ms; ; ) { const s = await icon(false); if (s !== null && test(s)) return s; if (Date.now() > end) return null; await new Promise((k) => setTimeout(k, 80)); } };
+  const says = await until(() => true, 4000);
+  if (says === null) throw new Error(`${app} has no icon in the menu bar`);
+  if (/\b(?:dark|light) mode\b/i.test(says)) throw new Error(`the icon of ${app} changes how the whole Mac looks`);
+  const tells = IS_OFF.test(says) || /\b(?:on|active|awake|enabled|running)\b/i.test(says.replaceAll(app, ""));
+  if (!tells) { if (off) throw new Error(`the icon of ${app} does not say whether it is on`); return ok(`${app} is running in the menu bar.`); }
+  if (IS_OFF.test(says) === off) return ok(`${app} is ${want} in the menu bar.`);
+  await icon(true);
+  if ((await until((s) => IS_OFF.test(s) === off, 1500)) === null) throw new Error(`${app} did not turn ${want}`);
+  return ok(`${app} is ${want} in the menu bar.`);
+}
+
+async function menuIcon({ app, want }, { rt }) {
+  if (want === "on" || want === "off") return menuSwitch(app, want, rt);
   const { icon } = await helper(rt)("menuicon", { app });
   return ok(`the menu bar icon of ${app}${icon ? ` (${icon})` : ""} is pressed; look at ${app} (observe) for what it opened.`);
 }
@@ -223,7 +240,7 @@ const DO = { hide, force_quit: forceQuit, running, battery, storage, address, ab
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
-arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app}: press an app's icon in the menu bar, the only way into many small apps; next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app, want?: on|off}: press an app's icon in the menu bar, the only way into many small apps (want: only if it is not so already); next_window {app?}; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 

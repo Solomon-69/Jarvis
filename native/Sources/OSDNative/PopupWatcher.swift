@@ -31,21 +31,41 @@ final class PopupWatcher: @unchecked Sendable {
     /// Set by macOS when a watched app opens a window; `list` answers an unchanged app without reading it again.
     private var dirty: Set<pid_t> = []
     private var known: [pid_t: (popups: [Popup], at: Date)] = [:]
+    private var silent: [pid_t: Date] = [:]
+    private var reading: Set<pid_t> = []
     private var signers: [pid_t: (launched: Date?, name: String)] = [:]
 
     // MARK: Reading
 
     func list(app work: pid_t?, banners: Bool = false) -> [[String: Any]] {
         let shown = Self.windowsByOwner(), work = work ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
-        var out: [[String: Any]] = []
-        for app in NSWorkspace.shared.runningApplications {
-            guard let layers = shown[app.processIdentifier], let id = Self.name(app) else { continue }
-            if Self.passwords.contains(id) { out.append(["app": id, "password": true, "kind": "password", "signer": signer(app)]); continue }
+        // Every app is asked at the same time, and the boxes of macOS decide how long to wait: an app that does not answer (it waits for the
+        // very box that asks about it) once held up the list for 11 s, and the box on the screen was reported as none (2026-12-25).
+        let found = Found(), system = DispatchGroup(), others = DispatchGroup()
+        for (i, app) in NSWorkspace.shared.runningApplications.enumerated() {
+            let pid = app.processIdentifier
+            guard let layers = shown[pid], let id = Self.name(app) else { continue }
+            if Self.passwords.contains(id) { found.put(i, [["app": id, "password": true, "kind": "password", "signer": signer(app)]]); continue }
             guard let kind = kind(app, id, layers, work), banners || kind != "banner" else { continue }
-            lock.withLock { seen[app.processIdentifier] = kind }
-            for p in popups(app, id, kind) { out.append(describe(p, app)) }
+            let free = lock.withLock { seen[pid] = kind; return reading.insert(pid).inserted }
+            guard free else { continue } // still waiting for its last answer
+            DispatchQueue.global(qos: .userInitiated).async(group: kind == "system" ? system : others) { [self] in
+                found.put(i, popups(app, id, kind).map { describe($0, app) })
+                lock.withLock { _ = reading.remove(pid) }
+            }
         }
-        return out
+        _ = system.wait(timeout: .now() + 1.2)
+        _ = others.wait(timeout: .now() + (found.any ? 0.15 : 0.6))
+        return found.all
+    }
+
+    /// What the apps answered, in their order.
+    private final class Found: @unchecked Sendable {
+        private let lock = NSLock()
+        private var got: [Int: [[String: Any]]] = [:]
+        func put(_ i: Int, _ p: [[String: Any]]) { lock.withLock { got[i] = p } }
+        var all: [[String: Any]] { lock.withLock { got.sorted { $0.key < $1.key }.flatMap(\.value) } }
+        var any: Bool { !all.isEmpty }
     }
 
     private func kind(_ app: NSRunningApplication, _ id: String, _ layers: Set<Int>, _ work: pid_t?) -> String? {
@@ -66,8 +86,20 @@ final class PopupWatcher: @unchecked Sendable {
          "default": p.buttons.first(where: \.isDefault)?.title ?? "", "cancel": p.buttons.first(where: \.isCancel)?.title ?? ""]
     }
 
+    /// Does the app answer at all? One that does not is left alone for a while.
+    private func answers(_ pid: pid_t) -> Bool {
+        if let at = lock.withLock({ silent[pid] }), Date().timeIntervalSince(at) < 5 { return false }
+        let ax = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(ax, 0.25)
+        var role: CFTypeRef?
+        let mute = AXUIElementCopyAttributeValue(ax, kAXRoleAttribute as CFString, &role) == .cannotComplete
+        lock.withLock { silent[pid] = mute ? Date() : nil }
+        return !mute
+    }
+
     private func popups(_ app: NSRunningApplication, _ id: String, _ kind: String) -> [Popup] {
         let pid = app.processIdentifier
+        guard answers(pid) else { return [] }
         watch(pid)
         let fresh: [Popup]? = lock.withLock {
             guard !dirty.contains(pid), let k = known[pid], k.popups.isEmpty, Date().timeIntervalSince(k.at) < 1 else { return nil }

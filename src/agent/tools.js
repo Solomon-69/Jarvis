@@ -95,7 +95,9 @@ export const wantsDraw = (messages) => messages.some((m) => m.role === "user" &&
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
-export const wantsQuit = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && QUIT.test(m.content));
+// Deleting or reinstalling an app closes it first.
+const APP_GOES = /\b(?:delete|remove|uninstall|reinstall)\b.*\b(?:apps?|applications?|install|git ?hub)\b/i;
+export const wantsQuit = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && (QUIT.test(m.content) || APP_GOES.test(m.content)));
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));

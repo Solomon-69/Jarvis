@@ -2,6 +2,7 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
@@ -173,6 +174,7 @@ export class RunManager {
       if (tests) return tests;
       this.suite?.stop("Something else was asked.");
     }
+    if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     context = this.early.into(instruction, context);
     const early = this.clauses.left(instruction); // the parts done while they were still speaking
