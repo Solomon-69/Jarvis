@@ -7,6 +7,7 @@
 // so runs and MCP clients share its per-app lanes (lanes.js): the tool calls of one turn on
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
+import { project } from "./projection.js";
 import { popupNote } from "./native-tools/popup.js";
 import { rulesOf, withRules, withSkipped } from "../rules/index.js";
 import { resizeBar, wantsResize } from "./bar.js";
@@ -48,9 +49,9 @@ const GUARDS = {
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "Open Skydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, missingPermissions = null }) {
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "Open Skydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, fixedTools = null, missingPermissions = null }) {
     // fallback: names why the picked planner failed (planner-failure.js).
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, shortcutOnly, missingPermissions }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, shortcutOnly, missingPermissions, fixedTools }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -120,7 +121,8 @@ export class AgentRun {
     const t = this.thread;
     if (this.stateful) return [{ role: "system", content: this.system + t.memoryBlock() }, ...t.log.slice(this.runStart)];
     t.prune(this.system, this.limits);
-    return t.project(this.system);
+    // A local model reads this run only: what came before is in the prompt's short list of recent tasks (local.js).
+    return this.fixedTools ? project({ system: this.system, log: t.log, from: this.runStart, pruned: t.pruned }) : t.project(this.system);
   }
 
   async loop() {
@@ -227,6 +229,7 @@ export class AgentRun {
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
+    if (this.fixedTools) return this.shots.tools(this.fixedTools); // a local model: the same list every time (local.js)
     const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch, screenDraw: !!this.context?.screenDraw });
     return this.shots.tools(this.only ? all.filter((t) => this.only.has(t.function.name)) : all);
   }

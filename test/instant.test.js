@@ -14,7 +14,7 @@ const calls = (t) => plan(t)?.rounds.flat().map((c) => [c.name, c.args]);
 test("spoken sums become plain expressions", () => {
   for (const [said, expr, value] of [["add 12 and 44", "12+44", 56], ["128 times 36", "128*36", 4608], ["add twelve and forty four", "12+44", 56],
     ["subtract 5 from 20", "20-5", 15], ["divide 144 by 12", "144/12", 12], ["15% of 80", "15/100*80", 12], ["1,024 multiplied by 1,024", "1024*1024", 1048576],
-    ["two hundred and five plus one", "205+1", 206], ["0.1 plus 0.2", "0.1+0.2", 0.3]]) {
+    ["15 times 12 and then take away 30", "15*12=-30", 150], ["5 plus 3 then times 2", "5+3=*2", 16], ["two hundred and five plus one", "205+1", 206], ["0.1 plus 0.2", "0.1+0.2", 0.3]]) {
     assert.equal(spokenSum(said), expr, said);
     assert.equal(evaluate(expr), value, expr);
   }
@@ -24,6 +24,7 @@ test("spoken sums become plain expressions", () => {
 
 test("plain requests become tool calls", () => {
   assert.deepEqual(calls("Open Calculator and add 12 and 44").at(-1), ["type_text", { app: "Calculator", text: "12+44=" }]);
+  assert.deepEqual(calls("In Calculator, work out 15 times 12 and then take away 30, and tell me the answer shown").at(-1), ["type_text", { app: "Calculator", text: "15*12=-30=" }]);
   assert.deepEqual(calls("turn on dark mode, please"), [["system_appearance", { mode: "dark" }]]);
   assert.deepEqual(calls("turn off dark mode"), [["system_appearance", { mode: "light" }]]);
   assert.deepEqual(calls("set the volume to 30%"), [["mac_settings", { volume: "30" }]]);

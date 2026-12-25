@@ -88,6 +88,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   let runs = null;
   const traces = startTraces(rt, { version: VERSION, lookup: (id) => runs?.runs.get(id) });
   runs = new RunManager(rt);
+  runs.warm();
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });

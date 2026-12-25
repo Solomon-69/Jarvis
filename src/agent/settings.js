@@ -157,8 +157,8 @@ export class AgentMemory {
 // is being made again, and that run's answer ("I have created …") would read as already done.
 const sameWords = (a, b) => String(a).trim().toLowerCase().replace(/\s+/g, " ") === String(b).trim().toLowerCase().replace(/\s+/g, " ");
 
-export function systemPrompt(settings, past = [], current = "") {
-  let s = SYSTEM_PROMPT;
+export function systemPrompt(settings, past = [], current = "", base = SYSTEM_PROMPT) {
+  let s = base;
   const runs = (Array.isArray(past) ? past : past.load()).filter((r) => !current || !sameWords(r.instruction, current));
   if (runs.length) {
     s += `\n\nRecent tasks, newest last (context only: an answer is what was said then, not the screen now; do not redo them unless asked. What blocked them, such as a locked screen or a missing window, may have changed since: look again with a tool before you answer from them):\n` +

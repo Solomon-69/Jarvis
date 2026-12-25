@@ -19,7 +19,9 @@ const said = (p) => (p.password ? "macOS asks for the user's password or Touch I
 export const popupNote = (popups) => {
   if (!popups?.length) return "";
   const open = popups.find((p) => !p.password);
-  return `\nA macOS pop-up is open in front: ${popups.map(said).join("; ")}.${open ? ` (system_popup answers it, or act on app "${open.app}".)` : ""}`;
+  // A password window does not stop work in other apps, and a planner can do nothing about it: not worth a line each time.
+  if (!open) return "";
+  return `\nA macOS pop-up is open in front: ${popups.map(said).join("; ")}. (system_popup answers it, or act on app "${open.app}".)`;
 };
 
 const pick = (buttons, want) => {

@@ -23,6 +23,7 @@ import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { startInstant } from "./instant.js";
+import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
@@ -180,8 +181,8 @@ export class RunManager {
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns,
-      shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
+      shortcutOnly, missingPermissions, ...(!this.brains.planner && localOptions(p)),
+      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, isLocal(p) && !this.brains.planner ? LOCAL_PROMPT : undefined) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
@@ -189,6 +190,15 @@ export class RunManager {
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
     this.active = run;
     return run;
+  }
+
+  /** At service start: a local model the user picked loads and reads the fixed part of its requests ahead (local.js). */
+  async warm() {
+    const settings = agentSettings(this.rt);
+    try {
+      const p = this.provider(undefined, settings);
+      if (!p.realtime && isLocal(p) && !this.channel.delegates(settings) && (await this.reach.refresh(p))) await warm(p, settings, (m) => this.rt.log?.(m));
+    } catch { /* no brain picked */ }
   }
 
   recordRun(run, p) {
@@ -222,7 +232,7 @@ export class RunManager {
     try {
       t.save(t);
       t.compact();
-      scheduleObservation(t, this.memoryBrain(settings, p), limits, log);
+      if (!run.fixedTools) scheduleObservation(t, this.memoryBrain(settings, p), limits, log);
     } catch (e) { log(`agent: observation not started: ${e.message}`); }
     run.release();
   }

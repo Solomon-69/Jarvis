@@ -29,13 +29,18 @@ export function spokenSum(text) {
     }
   }
   let s = ` ${nums(text)} `.toLowerCase();
+  // "15 times 12 and then take away 30": each "then" works on the result so far, as the = key does.
+  s = s.replace(/,?\s*(?:\band\s+)?\bthen\b\s*(?=(?:add|plus|take away|subtract|minus|times|multiply|divide|over)\b)/g, "=");
+  s = s.replace(/\badd\b/g, "+").replace(/\b(?:take away|subtract|take off)\b/g, "-").replace(/\b(?:multiply|times)(?: (?:it|that))? by\b/g, "*").replace(/\bdivide(?: (?:it|that))? by\b/g, "/");
   s = s.replace(new RegExp(`${N}\\s*(?:%|per ?cent)\\s+of\\s+${N}`), "$1/100*$2");
   s = s.replace(/\bplus\b/g, "+").replace(/\bminus\b|−/g, "-").replace(/\btimes\b|\bmultiplied by\b|×|(?<=\d\s*)x(?=\s*\d)/g, "*").replace(/\bdivided by\b|\bover\b|÷/g, "/").replace(/\s+/g, "");
-  return /^-?\d+(?:\.\d+)?(?:[-+*/]-?\d+(?:\.\d+)?)+$/.test(s) ? s : null;
+  return /^-?\d+(?:\.\d+)?(?:[-+*/]-?\d+(?:\.\d+)?)+(?:=(?:[-+*/]-?\d+(?:\.\d+)?)+)*$/.test(s) ? s : null;
 }
 
 /** The value of an expression spokenSum made, or null (a division by zero). */
 export function evaluate(expr) {
+  const steps = expr.split("=");
+  if (steps.length > 1) return steps.slice(1).reduce((v, part) => (v === null ? null : evaluate(`${v}${part}`)), evaluate(steps[0]));
   const t = expr.match(/\d+(?:\.\d+)?|[-+*/]/g) ?? [];
   let i = 0;
   const num = () => { let sign = 1; while (t[i] === "-") { sign = -sign; i++; } return sign * Number(t[i++]); };

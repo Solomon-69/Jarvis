@@ -34,7 +34,8 @@ const calculator = (expr) => ({
     return v !== null && seen.includes(String(v).replace("-", "")) ? { ok: true, text: `${pretty(expr)} = ${v}, in Calculator.` } : { ok: false };
   },
 });
-const pretty = (e) => e.replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/(\d)-/g, "$1 − ");
+const TELL = /,?\s*(?:and\s+)?(?:(?:tell|show|give|read)(?:\s+me)?|say|what is|what's)\s+(?:the\s+)?(?:answer|result|total)(?:\s+(?:shown|there|out loud|it shows))?$/i;
+const pretty = (e) => e.split("=").reduce((a, part) => `(${a})${part}`).replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/([\d)])-/g, "$1 − ");
 const done = (text) => () => ({ ok: true, text });
 const last = (fallback) => (texts) => ({ ok: true, text: sentence((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, "")) || fallback });
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, ".") : "");
@@ -109,7 +110,7 @@ const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} a
 /** The plan for a whole instruction, one or several instant actions joined by "and" / "then", or null. */
 export function instantPlan(instruction, { find = installed, os = platform.name } = {}) {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
-  const t = tidy(instruction);
+  const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
   if (!t) return null;
   const whole = single(t, find);
   if (whole) return whole;

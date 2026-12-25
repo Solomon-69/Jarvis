@@ -22,9 +22,9 @@ struct ModelPreset: Identifiable {
                                                                 "convention": "pixels", "stream": true]),
                                     title: String(ui: "Qwen2.5-VL 7B on Ollama"),
                                     detail: String(ui: "**Easiest local install**: one app and one download. Smaller, and not yet measured with Open Skydive."))
-    static let lmstudio = ModelPreset(entry: ProviderEntry(raw: ["name": "lm-studio", "baseUrl": "http://127.0.0.1:1234/v1", "model": "qwen3.5-9b-mlx",
+    static let lmstudio = ModelPreset(entry: ProviderEntry(raw: ["name": "lm-studio", "baseUrl": "http://127.0.0.1:1234/v1", "model": "qwen3.5-4b-mlx",
                                                                   "convention": "norm1000", "stream": true]),
-                                      title: String(ui: "Qwen3.5 9B on LM Studio"),
+                                      title: String(ui: "Qwen3.5 4B on LM Studio"),
                                       detail: String(ui: "**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer."),
                                       badge: String(ui: "Easiest on this Mac"))
     static let all = [lmstudio, qwen, ollama]
