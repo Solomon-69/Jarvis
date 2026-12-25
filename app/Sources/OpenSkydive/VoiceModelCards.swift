@@ -1,31 +1,133 @@
-// Pieces of Settings > Voice > Voice models (VoiceLocalSection): the chip filters, wrapped over as many
-// lines as they need, the selected one outlined in the accent colour; the white rounded tile on each card
-// with the model maker's official mark (app/Resources/Brands, see NOTICE.md) or Apple's; and the "Add
-// model" form.
+// Pieces of Settings > Voice > Voice models (VoiceLocalSection): the filter capsules with one highlight that slides between them; the
+// card, its rating bars that say what they mean, and its buttons; the white rounded tile with the model maker's official mark
+// (app/Resources/Brands, see NOTICE.md) or Apple's; and the "Add model" form.
 import AppKit
 import SwiftUI
 
-/// A row of filter chips, symbol first; the selected chip has an accent outline.
+/// A row of filter capsules, symbol first; one blue highlight slides to the chosen one.
 struct FlowChips: View {
     @Binding var selection: VoiceLocalSection.Filter
+    @Namespace private var space
 
     var body: some View {
-        WrapLayout(spacing: 8) {
+        WrapLayout(spacing: 5) {
             ForEach(VoiceLocalSection.Filter.allCases, id: \.self) { f in
                 let on = f == selection
-                Button { selection = f } label: {
-                    Label(f.title, systemImage: f.symbol)
+                Button { withAnimation(.spring(duration: 0.32, bounce: 0.15)) { selection = f } } label: {
+                    HStack(spacing: 5) { Image(systemName: f.symbol).font(.system(size: 11, weight: .semibold)); Text(f.title) }
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(on ? Color.accentColor : .primary)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(on ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08)))
-                        .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: on ? 1.5 : 1))
+                        .foregroundStyle(on ? Color.white : .primary)
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .background { if on { Capsule().fill(Color(hex: BrandPalette.accent)).matchedGeometryEffect(id: "on", in: space) } }
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// One model: the maker's mark, its name and a line on it, its ratings, its facts, and the one thing to do with it next.
+struct VoiceCard<Ratings: View, Action: View, Extra: View>: View {
+    let icon: BrandTile
+    let name: String
+    let tag: String?
+    let detail: Text
+    let facts: String
+    let selected: Bool
+    var error: String? = nil
+    @ViewBuilder let ratings: Ratings
+    @ViewBuilder let action: Action
+    @ViewBuilder let extra: Extra
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack(alignment: .center, spacing: 12) {
+                    icon
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(verbatim: name).font(.system(size: 14, weight: .semibold))
+                            if let tag { BrainTag(text: tag, accent: selected) }
+                        }
+                        detail.font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 10)
+                    action
+                }
+                HStack(spacing: 24) { ratings }.padding(.leading, 58)
+                Text(verbatim: facts).font(.system(size: 11)).foregroundStyle(.secondary).padding(.leading, 58)
+                if let error { Text(verbatim: error).font(.caption).foregroundStyle(.red).lineLimit(3) }
+                extra
+            }
+            .padding(.vertical, 4)
+        }
+        .listRowBackground(selected ? Color(hex: BrandPalette.accent).opacity(0.13) : nil)
+    }
+}
+
+/// A rating that reads by itself: what is rated, the measured figure in words, and a bar filled that far.
+struct RatingBar: View {
+    let title: LocalizedStringKey
+    let value: Double
+    let reading: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text(title).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Text(verbatim: reading).fontWeight(.semibold).foregroundStyle(.primary)
+            }
+            .font(.system(size: 11)).lineLimit(1)
+            Capsule().fill(Color.primary.opacity(0.1)).frame(height: 5)
+                .overlay(alignment: .leading) {
+                    GeometryReader { g in
+                        Capsule().fill(LinearGradient(colors: [Color(hex: BrandPalette.sky), Color(hex: BrandPalette.azure)], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: g.size.width * min(1, max(0, value)))
+                    }
+                }
+        }
+        .frame(maxWidth: 200)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Use, or the tick of the model in use.
+struct VoiceCardButton: View {
+    let selected: Bool
+    let use: () -> Void
+
+    var body: some View {
+        if selected {
+            Label("In use", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(OnbStatus.green).fixedSize()
+        } else { PillButton(title: String(ui: "Use"), action: use) }
+    }
+}
+
+/// The Download button while it works: it fills up, says how far it is, and stops when clicked.
+struct DownloadPill: View {
+    let progress: Double
+    let stop: () -> Void
+
+    var body: some View {
+        Button(action: stop) {
+            HStack(spacing: 6) {
+                Text(verbatim: "\(Int(progress * 100))%").font(.system(size: 13, weight: .semibold).monospacedDigit())
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).opacity(0.7)
+            }
+            .foregroundStyle(.primary)
+            .frame(width: 104, height: 30)
+            .background(alignment: .leading) {
+                Color(hex: BrandPalette.accent).opacity(0.55).frame(width: 104 * min(1, max(0.04, progress))).animation(.linear(duration: 0.9), value: progress)
+            }
+            .background(Color.primary.opacity(0.1))
+            .clipShape(Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(Text("Stop the download")).accessibilityLabel(Text("Stop the download"))
     }
 }
 

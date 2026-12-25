@@ -1,10 +1,10 @@
 // Onboarding page 1: what Jarvis does, beside a 12-second product demo in three parts. A task is
-// typed into the command bar; the agent's pointer adds items to a list in a window behind another
-// one; meanwhile your own pointer keeps working in the front window. The feature rows follow the demo.
+// said to the command bar; the pointer turns blue, goes to the list in front and adds the items one by one; the bar says
+// when it is done. The feature rows follow the demo.
 import SwiftUI
 
 enum WelcomeScene: Int, CaseIterable, Identifiable {
-    case ask, background, yours
+    case ask, works, stop
     static let length = 4.0
     static let period = 12.0
     var id: Int { rawValue }
@@ -15,16 +15,16 @@ enum WelcomeScene: Int, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .ask: return "waveform"
-        case .background: return "macwindow.on.rectangle"
-        case .yours: return "cursorarrow.rays"
+        case .works: return "cursorarrow.motionlines"
+        case .stop: return "hand.raised"
         }
     }
 
     var title: String {
         switch self {
-        case .ask: return String(ui: "Ask in your own words, by voice or by typing")
-        case .background: return String(ui: "Works in apps behind your windows")
-        case .yours: return String(ui: "Your pointer and keyboard stay yours")
+        case .ask: return String(ui: "Say “Hey Jarvis” and what you want, or type it")
+        case .works: return String(ui: "It takes the pointer and does it in front of you")
+        case .stop: return String(ui: "Say “stop” or move the mouse to take over")
         }
     }
 }
@@ -36,33 +36,25 @@ struct WelcomePage: View {
     var body: some View {
         TimelineView(.animation) { ctx in
             let t = loopTime(ctx.date, since: start, period: WelcomeScene.period)
-            VStack(spacing: 0) {
-                OnbHeader(title: String(ui: "Hand it the busywork"),
-                          subtitle: String(ui: "Say or type a task. Jarvis does it in the apps you already use, while you keep working."))
-                Spacer(minLength: 20)
-                HStack(alignment: .center, spacing: 44) {
-                    VStack(alignment: .leading, spacing: 6) {
+            OnbPage(title: String(ui: "Hand it the busywork"), subtitle: String(ui: "Say what you want done. Jarvis does it on your Mac while you watch.")) {
+                HStack(alignment: .center, spacing: 30) {
+                    VStack(alignment: .leading, spacing: 4) {
                         ForEach(WelcomeScene.allCases) { scene in
                             FeatureRow(title: scene.title, active: WelcomeScene.at(t) == scene) {
-                                Image(systemName: scene.symbol).font(.system(size: 26, weight: .medium))
+                                Image(systemName: scene.symbol).font(.system(size: 23, weight: .medium))
                             } action: {
                                 start = Date().addingTimeInterval(-scene.start)
                             }
                         }
                     }
-                    .frame(width: 380)
+                    .frame(width: 350)
                     WelcomeDemo(t: t)
                 }
-                Spacer(minLength: 20)
-                HStack {
-                    TrialPill(title: String(ui: "No account · voice stays on this Mac"), symbol: "lock.fill")
-                    Spacer()
-                    OnbPrimaryButton(title: String(ui: "Get started"), action: next)
-                }
+            } footer: {
+                TrialPill(title: String(ui: "No account · voice stays on this Mac"), symbol: "lock.fill")
+                Spacer()
+                OnbPrimaryButton(title: String(ui: "Get started"), action: next)
             }
-            .padding(.top, 60)
-            .padding(.horizontal, 48)
-            .padding(.bottom, 36)
         }
     }
 }
@@ -71,10 +63,10 @@ struct WelcomePage: View {
 struct WelcomeDemo: View {
     let t: Double
     static let size = CGSize(width: 480, height: 340)
-    static let list = CGRect(x: 24, y: 74, width: 240, height: 240)
-    static let notes = CGRect(x: 214, y: 112, width: 244, height: 196)
-    static let newItem = CGPoint(x: 62, y: 292)
-    static func row(_ i: Int) -> CGPoint { CGPoint(x: 120, y: 125 + 30 * CGFloat(i)) }
+    static let list = CGRect(x: 40, y: 72, width: 270, height: 240)
+    static let notes = CGRect(x: 236, y: 98, width: 224, height: 190)
+    static let newItem = CGPoint(x: 78, y: 290)
+    static func row(_ i: Int) -> CGPoint { CGPoint(x: 150, y: 123 + 30 * CGFloat(i)) }
     /// When each added item appears (the agent clicked New item just before).
     static let adds: [Double] = [4.3, 5.8, 8.5]
     static let clicks = adds.map { ($0 - 0.1, newItem) }
@@ -88,16 +80,15 @@ struct WelcomeDemo: View {
 
     var body: some View {
         DemoStage(size: Self.size) {
-            DemoWindow(title: String(ui: "Groceries"), frame: Self.list) { listContent }
             DemoWindow(title: String(ui: "Notes"), frame: Self.notes) {
-                SkeletonLines(widths: [150, 196, 118, 172], grow: ramp(t, 8.6, 10.6) * reset)
-                    .padding(.leading, 18).padding(.top, 14)
+                SkeletonLines(widths: [150, 176, 118]).padding(.leading, 90).padding(.top, 14)
             }
+            .opacity(0.75)
+            DemoWindow(title: String(ui: "Groceries"), frame: Self.list) { listContent }
             commandBar
             ClickRipple(t: t, clicks: Self.clicks)
-            DemoPointer(kind: .you, at: yourPointer)
             DemoPointer(kind: .agent, at: agentPointer)
-                .opacity(ramp(t, 3.2, 3.6) * (1 - ramp(t, 10.8, 11.3)))
+                .opacity(ramp(t, 0.1, 0.4) * (1 - ramp(t, 11.3, 11.8)))
         }
     }
 
@@ -159,13 +150,7 @@ struct WelcomeDemo: View {
 
     private var agentPointer: CGPoint {
         let n = Self.newItem
-        return track(t, [(3.2, CGPoint(x: 250, y: 44)), (4.1, n), (4.4, n), (5.0, Self.row(2)), (5.6, n), (5.9, n),
+        return track(t, [(3.2, CGPoint(x: 380, y: 236)), (4.1, n), (4.4, n), (5.0, Self.row(2)), (5.6, n), (5.9, n),
                          (6.5, Self.row(3)), (8.2, n), (8.6, n), (9.3, Self.row(4)), (11, Self.row(4))])
-    }
-
-    private var yourPointer: CGPoint {
-        let drift = CGPoint(x: 380 + 4 * sin(t * 1.3), y: 250 + 3 * cos(t * 1.1))
-        return track(t, [(0, drift), (8.0, drift), (8.8, CGPoint(x: 300, y: 172)), (9.6, CGPoint(x: 420, y: 160)),
-                         (10.4, CGPoint(x: 345, y: 214)), (11.6, drift)])
     }
 }

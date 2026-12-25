@@ -34,25 +34,25 @@ struct OnboardingView: View {
                 case Page.setup where settings.edition == .geek:
                     GeekPage(next: next)
                 case Page.setup:
-                    ClaudePage(next: next, useLocalModel: { choose(.geek) })
+                    AssistantPage(assistant: settings.assistant, next: next, useLocalModel: { choose(nil) })
                 case Page.permissions: PermissionsPage(status: status, next: next)
                 case Page.voice:
-                    VoicePage(settings: settings, connect: { choose(.convenient) }, permissions: { go(Page.permissions) }, next: next)
+                    VoicePage(settings: settings, connect: { choose(settings.assistant) }, permissions: { go(Page.permissions) }, next: next)
                 default: ShortcutsPage(settings: settings, finish: onFinish, connectAgent: { openSettings(.agents) })
                 }
             }
-            .id("\(page)-\(settings.edition?.rawValue ?? "")")
+            .id("\(page)-\(settings.edition?.rawValue ?? "")-\(settings.assistant.rawValue)")
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 48)),
                                     removal: .opacity.combined(with: .offset(x: -48))))
-            PagerDashes(count: Self.pageCount, page: $page).padding(.top, 18)
+            PagerDashes(count: Self.pageCount, page: $page).padding(.top, 14)
             if page > 0 {
                 HStack {
                     OnbBackButton { go(page - 1) }
                     Spacer()
                 }
-                .padding(.leading, 86)
+                .padding(.leading, 78)
                 .frame(width: Onb.size.width, alignment: .leading)
-                .padding(.top, 12)
+                .padding(.top, 8)
             }
         }
         .frame(width: Onb.size.width, height: Onb.size.height)
@@ -64,10 +64,11 @@ struct OnboardingView: View {
         }
     }
 
-    /// Saves the edition and shows its setup page: Claude for Convenient, a local model for Geek.
-    private func choose(_ edition: Edition) {
+    /// Saves the pick and shows its setup page: the user's own AI, or a model of this Mac (nil).
+    private func choose(_ assistant: Assistant?) {
         withAnimation(.easeInOut(duration: 0.45)) {
-            settings.edition = edition
+            settings.edition = assistant == nil ? .geek : .convenient
+            if let assistant { settings.assistant = assistant }
             page = Page.setup
         }
     }

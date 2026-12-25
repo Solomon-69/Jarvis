@@ -9,6 +9,8 @@ extension HUDModel {
         let base = s.split(separator: "/", maxSplits: 1).first.map(String.init)?.lowercased() ?? s.lowercased()
         switch base {
         case "claude-code", "claude-code-channel", "claude": return "Claude Code"
+        case "chatgpt": return "ChatGPT"
+        case "gemini": return "Gemini"
         case "codex", "codex-cli", "openai-codex": return "Codex"
         case "grok", "grok-cli": return "Grok"
         case "grok-bot": return "Grok Bot"

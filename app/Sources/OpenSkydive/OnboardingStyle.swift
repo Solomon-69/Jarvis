@@ -3,7 +3,7 @@
 import SwiftUI
 
 enum Onb {
-    static let size = CGSize(width: 1000, height: 660)
+    static let size = CGSize(width: 940, height: 580)
     /// The one accent (sky blue): main actions, step numbers, progress.
     /// Everything else is white or grey, and green (OnbStatus.green) only says something is set up.
     static let accent = Color(hex: BrandPalette.accent)
@@ -12,7 +12,7 @@ enum Onb {
     static let rowInactive = Color.white.opacity(0.72)
     /// The page headline: plain white, so the accent stays the only colour.
     static let headline = Color.white
-    static let title = Font.system(size: 44, weight: .bold)
+    static let title = Font.system(size: 32, weight: .bold)
 
     /// Translucent white fill over the dark #0B0B0D stage, with an opaque fallback for Reduce Transparency
     /// and a slight boost for Increase Contrast so text stays above 4.5:1.
@@ -84,20 +84,20 @@ struct OnbPrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Text(title)
                 Image(systemName: "arrow.right")
             }
-            .font(.system(size: 19, weight: .semibold))
+            .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.white.opacity(enabled ? 1 : 0.55))
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 26)
             .frame(maxWidth: wide ? .infinity : nil)
-            .frame(height: 54)
+            .frame(height: 44)
             .background(Capsule().fill(enabled
                 ? AnyShapeStyle(Onb.accent)
                 : AnyShapeStyle(Color.white.opacity(0.1))))
             .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : 0.12), lineWidth: 1))
-            .shadow(color: Onb.accent.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
+            .shadow(color: Onb.accent.opacity(enabled ? 0.3 : 0), radius: 12, y: 4)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -119,12 +119,12 @@ struct FeatureRow<Lead: View>: View {
         let highContrast = contrast == .increased
         HStack(spacing: 18) {
             lead.frame(minWidth: 44, alignment: .center)
-            Text(title).font(.system(size: 18, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(size: 16, weight: .medium)).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(active ? Color.white : (highContrast ? Color.white.opacity(0.85) : Onb.rowInactive))
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
+        .padding(.vertical, 15)
         .background(RoundedRectangle(cornerRadius: 18)
             .fill(active ? Onb.surfaceFill(0.14, reduceTransparency: reduceTransparency, highContrast: highContrast) : .clear)
             .animation(.easeInOut(duration: 0.3), value: active))
@@ -133,21 +133,29 @@ struct FeatureRow<Lead: View>: View {
     }
 }
 
-/// The top of a demo page, under the pager dashes: the mark, the headline and its subtitle. It sits
-/// above the stage's glow so it always reads; the page's action goes bottom right.
-struct OnbHeader: View {
+/// Every page after the same plan: the mark, a headline and its line under the pager dashes, the content right below them, and the
+/// ways on in one row at the bottom, clear of the stage's glow.
+struct OnbPage<Content: View, Footer: View>: View {
     let title: String
     let subtitle: String
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            BrandBadge(size: 64)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(Onb.title).tracking(-1.4).foregroundStyle(Onb.headline)
-                Text(subtitle).font(.system(size: 15)).foregroundStyle(Onb.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 16) {
+                BrandBadge(size: 54)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(Onb.title).tracking(-0.8).foregroundStyle(Onb.headline).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(subtitle).font(.system(size: 14)).foregroundStyle(Onb.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 18) { footer }.frame(height: 44)
         }
+        .padding(.top, 54)
+        .padding(.horizontal, 40)
+        .padding(.bottom, 24)
     }
 }

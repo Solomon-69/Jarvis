@@ -1,5 +1,5 @@
-// Settings > Model, top: the brains Jarvis can use, as cards like the voice models. Claude (the user's own Claude
-// Code session, ClaudeSession), and local servers: LM Studio, Qwen4 on oMLX (measured) and Qwen2.5-VL on Ollama, whose
+// Settings > Model, top: the brains Jarvis can use, as cards like the voice models. Claude, ChatGPT and
+// Gemini (AssistantsSection), models of this Mac (BrainsSection), and local servers: LM Studio, Qwen4 on oMLX (measured) and Qwen2.5-VL on Ollama, whose
 // Set up opens ModelSetupSheet with the steps and a prompt an agent can follow. Use adds the provider to config.json
 // (docs/models.md presets), makes it active, saves and restarts the service.
 // The Provider section below stays the place to edit any provider by hand.
@@ -37,27 +37,16 @@ struct ModelCardsSection: View {
     var apply: () -> Void
     @State private var setup: ModelPreset?
     @State private var up: [String: Bool] = [:]
-    @State private var claudeError: String?
     @State private var otherApps = false
-    private var claudeAttached: Bool { ClaudeSession.attached(supervisor.health?.decider) }
-    /// Claude decides while its session is attached, unless the built-in planner was picked.
-    private var claudeInUse: Bool { claudeAttached && supervisor.health?.decider?.delegating == true }
+    private var attached: Bool { Assistant.anyAttached(supervisor.health?.decider) }
+    /// Claude, ChatGPT or Gemini decides while its session is attached, unless the built-in planner was picked.
+    private var assistantInUse: Bool { attached && supervisor.health?.decider?.delegating == true }
     private func inUse(_ p: ModelPreset) -> Bool {
-        !claudeInUse && config.active == p.id && supervisor.health?.models?.agent?.provider == p.id
+        !assistantInUse && config.active == p.id && supervisor.health?.models?.agent?.provider == p.id
     }
 
     var body: some View {
-        Section {
-            EmptyView()
-        } header: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Choose a model").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("The model sees the screen and finds what to click. Use your own Claude, or a brain that lives on this Mac.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .textCase(nil)
-        }
-        claudeCard
+        AssistantsSection(supervisor: supervisor)
         BrainsSection()
         Section {
             Button { withAnimation(.easeInOut(duration: 0.2)) { otherApps.toggle() } } label: {
@@ -81,25 +70,6 @@ struct ModelCardsSection: View {
             localCard(.lmstudio)
             localCard(.qwen)
             localCard(.ollama)
-        }
-    }
-
-    private var claudeCard: some View {
-        SettingsCard(icon: BrandTile(brand: "claude-code", symbol: "sparkles"), name: Text(verbatim: "Claude"), highlight: Text("Best results"),
-                     detail: Text("**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Jarvis never sees that sign-in."),
-                     chips: [claudeInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
-                             claudeAttached ? cardChip("circle.fill", Text("Running"), tint: .green) : cardChip("circle", Text("Not running"), tint: .secondary),
-                             editionChip(.convenient)].compactMap { $0 },
-                     selected: claudeInUse) {
-            if claudeAttached {
-                if !claudeInUse { Button("Use") { Task { await supervisor.setDecider(["decider": "auto"]) } } }
-            } else if ClaudeSession.binary == nil {
-                Button("Get Claude Code") { NSWorkspace.shared.open(ClaudeSession.website) }
-            } else {
-                Button { Task { claudeError = await ClaudeSession.start() } } label: { Label("Start Claude", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
-            }
-        } extra: {
-            if let claudeError { Text(claudeError).font(.caption).foregroundStyle(.red) }
         }
     }
 
@@ -127,12 +97,12 @@ struct ModelCardsSection: View {
 
     /// Adds the preset when config.json lacks a provider of that name, makes it the active one, saves and restarts.
     /// A planner provider picked in the Agent section would win over the active one (planner-pick.js), so it follows the
-    /// pick; an attached Claude would decide instead, so the built-in planner takes over.
+    /// pick; an attached assistant would decide instead, so the built-in planner takes over.
     private func use(_ p: ModelPreset) {
         if !config.providers.contains(where: { $0.name == p.id }) { config.providers.append(p.entry) }
         config.active = p.id
         config.agentProvider = p.id
-        if claudeAttached { config.decider = "local" }
+        if attached { config.decider = "local" }
         apply()
     }
 

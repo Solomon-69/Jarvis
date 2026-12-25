@@ -47,11 +47,8 @@ struct ShortcutsPage: View {
     var body: some View {
         TimelineView(.animation) { ctx in
             let t = loopTime(ctx.date, since: start, period: ShortcutScene.period)
-            VStack(spacing: 0) {
-                OnbHeader(title: String(ui: "Call it from anywhere"),
-                          subtitle: String(ui: "Change these keys any time in Settings › Shortcuts."))
-                Spacer(minLength: 20)
-                HStack(alignment: .center, spacing: 44) {
+            OnbPage(title: String(ui: "Call it from anywhere"), subtitle: String(ui: "Say “Hey Jarvis”, or use a key. Change the keys any time in Settings › Shortcuts.")) {
+                HStack(alignment: .center, spacing: 30) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(ShortcutScene.allCases) { scene in
                             FeatureRow(title: scene.title, active: ShortcutScene.at(t) == scene) {
@@ -61,20 +58,14 @@ struct ShortcutsPage: View {
                             }
                         }
                     }
-                    .frame(width: 380)
+                    .frame(width: 350)
                     ShortcutDemo(t: t, keys: ShortcutScene.at(t).keys(settings))
                 }
-                Spacer(minLength: 20)
-                HStack {
-                    SecondaryLink(title: String(ui: "Advanced: Connect your own MCP agent (Claude Code, Codex, Antigravity) ›"),
-                                  fill: false, action: connectAgent).fixedSize()
-                    Spacer()
-                    OnbPrimaryButton(title: String(ui: "Start using Jarvis"), action: finish)
-                }
+            } footer: {
+                SecondaryLink(title: String(ui: "Let another AI app use Jarvis ›"), fill: false, action: connectAgent).fixedSize()
+                Spacer()
+                OnbPrimaryButton(title: String(ui: "Start using Jarvis"), action: finish)
             }
-            .padding(.top, 60)
-            .padding(.horizontal, 48)
-            .padding(.bottom, 36)
         }
     }
 }

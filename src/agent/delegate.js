@@ -309,5 +309,6 @@ export class DelegateRun {
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     const raw = this.hub.label();
     this.emit({ ...ev, agent: cursor ? `${agentName(raw)} · ${cursor}` : agentName(raw), agent_id: `channel:${raw}${cursor ? `#${cursor}` : ""}` });
+    if (!cursor) await stageOf(this).travel(ev);
   }
 }

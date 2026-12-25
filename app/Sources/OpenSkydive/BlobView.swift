@@ -1,5 +1,6 @@
-// The blob's look: our mark in a glass dot. Only under the pointer it opens to the left; the mark stays put on the right
-// while the glass grows out of it, so the eye has one fixed point. Listening and working show as a pulse of the dot alone.
+// The blob's look: our mark with nothing round it. Only under the pointer it opens to the left; the mark stays put on the right
+// while the glass grows out of it, so the eye has one fixed point. Listening and working show as a pulse of the mark and its colours
+// travelling round the ring.
 import AppKit
 import SwiftUI
 
@@ -38,10 +39,10 @@ struct BlobView: View {
                 mark(face, busy)
             }
             .frame(width: Self.width(model: model, supervisor: supervisor, hovering: state.hovering), height: Blob.dot, alignment: .trailing)
-            // The compositor draws the glass; this fill keeps the blob clickable.
+            // Closed there is only the mark; open, it sits at the end of a bar of glass. The fill keeps the blob clickable.
             .background(Capsule().fill(Color.black.opacity(0.01)))
             .clipShape(Capsule())
-            .darkGlass(in: Capsule())
+            .background { if face == .open { Capsule().fill(.clear).darkGlass(in: Capsule()).transition(.opacity) } }
             .contentShape(Capsule())
             // Working or listening, the whole dot swells and settles; closed only, so the buttons under the pointer hold still.
             .modifier(Pulse(active: busy && face == .rest, level: model.isListening ? model.levels.last ?? 0 : 0, still: reduceMotion))
@@ -49,7 +50,6 @@ struct BlobView: View {
         .padding(.top, Blob.inset)
         .padding(.trailing, Blob.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-        .opacity(busy || face == .open ? 1 : 0.45)
         .animation(.easeInOut(duration: 0.35), value: busy)
         .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.36, dampingFraction: 0.76), value: face)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: model.activity)
@@ -118,18 +118,13 @@ struct BlobView: View {
 
     private func mark(_ face: Face, _ busy: Bool) -> some View {
         Button(action: openBar) {
-            Image(nsImage: Self.glyph).resizable().frame(width: 47, height: 47)
-                .rotationEffect(.degrees(reduceMotion || face == .rest ? 0 : -14))
-                .scaleEffect(reduceMotion || face == .rest ? 1 : 1.05)
-                .modifier(Breathing(active: busy && !reduceMotion))
+            LiveMark(active: busy, still: reduceMotion).frame(width: face == .rest ? 56 : 46, height: face == .rest ? 56 : 46)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help("Open the command bar")
     }
-
-    private static let glyph = BrandMark.companionImage(diameter: 128)
 
     /// The model in use, in the words of the command bar's Agent capsule, and whether it can take a task.
     @MainActor static func modelName(_ s: ServiceSupervisor) -> (title: String, detail: String, ready: Bool) {
@@ -170,12 +165,28 @@ private struct Pulse: ViewModifier {
     }
 }
 
-/// The mark turns a little from side to side while a task runs.
-private struct Breathing: ViewModifier {
-    var active: Bool
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active)) { ctx in
-            content.rotationEffect(.degrees(active ? 6 * sin(ctx.date.timeIntervalSinceReferenceDate * 1.8) : 0))
+/// The mark, always at full strength. While a task runs or it listens, the ring's colours travel round it; the pointer holds still.
+private struct LiveMark: View {
+    var active: Bool, still: Bool
+    private static let ring = BrandMark.companionImage(diameter: 168, part: .ring)
+    private static let pointer = BrandMark.companionImage(diameter: 168, part: .pointer)
+    /// From the lit side to the deep side and back, so the turn has no seam.
+    private static let colours = AngularGradient(colors: [BrandPalette.white, BrandPalette.pale, BrandPalette.sky, BrandPalette.azure, BrandPalette.deep,
+                                                          BrandPalette.azure, BrandPalette.sky, BrandPalette.pale, BrandPalette.white]
+        .map { Color(cgColor: BrandMark.rgb($0)) }, center: .center)
+    /// Seconds for one turn.
+    private static let turn = 1.6
+
+    var body: some View {
+        ZStack {
+            Image(nsImage: Self.ring).resizable().interpolation(.high)
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !active || still)) { ctx in
+                let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.turn) / Self.turn
+                Self.colours.scaleEffect(1.5).rotationEffect(.degrees(still ? -80 : t * 360 - 80))
+            }
+            .mask { Image(nsImage: Self.ring).resizable().interpolation(.high) }
+            .opacity(active ? 1 : 0)
+            Image(nsImage: Self.pointer).resizable().interpolation(.high)
         }
     }
 }

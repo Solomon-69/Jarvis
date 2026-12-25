@@ -57,7 +57,7 @@ export class VoiceModels {
       models: this.entries().map((e) => {
         const job = this.jobs.get(e.id);
         return { id: e.id, name: e.name, detail: e.detail ?? "", languages: e.languages ?? [], size: e.size ?? 0,
-          builtin: !!e.builtin, recommended: !!e.recommended, badge: e.badge ?? null, accuracy: e.accuracy ?? 0, speed: e.speed ?? 0, punctuation: !!e.punctuation, brand: e.brand ?? null, url: e.url ?? null, path: e.path ?? null, installed: !job && !!detectModel(this.modelDir(e), e.engine), streaming: e.engine ? e.engine === "online" : detectModel(this.modelDir(e))?.mode !== "offline",
+          builtin: !!e.builtin, recommended: !!e.recommended, badge: e.badge ?? null, accuracy: e.accuracy ?? 0, speed: e.speed ?? 0, words: e.words ?? null, delay: e.delay ?? null, punctuation: !!e.punctuation, brand: e.brand ?? null, url: e.url ?? null, path: e.path ?? null, installed: !job && !!detectModel(this.modelDir(e), e.engine), streaming: e.engine ? e.engine === "online" : detectModel(this.modelDir(e))?.mode !== "offline",
           state: job?.state ?? "idle", progress: job?.progress ?? 0, error: job?.error ?? e.error ?? null };
       }),
     };

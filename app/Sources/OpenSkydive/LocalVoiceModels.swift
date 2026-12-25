@@ -15,9 +15,9 @@ struct LocalVoiceModel: Decodable, Identifiable, Equatable {
     var badge: String?
     /// False for a whole-utterance model (Whisper, SenseVoice): its text appears after each pause.
     var streaming: Bool?
-    /// 1-5 dots in the model card; 0 or missing for a model the user added.
-    var accuracy: Int?
-    var speed: Int?
+    /// Measured (src/voice/catalog.js): of 100 words, how many were right, and the seconds a sentence of five takes; missing for a model the user added.
+    var words: Int?
+    var delay: Double?
     var punctuation: Bool?
     /// The maker's mark in the app's Brands resources (k2-fsa), nil for a model the user added.
     var brand: String?

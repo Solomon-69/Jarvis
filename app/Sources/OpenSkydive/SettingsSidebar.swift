@@ -103,15 +103,14 @@ struct SettingsPageHeader: View {
     let pane: SettingsPane
 
     var body: some View {
-        VStack(spacing: 8) {
-            SettingsIcon(pane: pane, size: 60)
-            Text(pane.title).font(.system(size: 22, weight: .bold))
-            Text(pane.summary)
-                .font(.system(size: 13)).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 14) {
+            SettingsIcon(pane: pane, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pane.title).font(.system(size: 19, weight: .bold))
+                Text(pane.summary).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
     }
 }

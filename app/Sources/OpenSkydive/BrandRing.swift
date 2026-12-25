@@ -1,6 +1,5 @@
-// The mark, drawn in Core Graphics: a sky-blue bloom with eight soft petals, opened into a ring by two diagonal
-// cuts, and a rounded pointer in the middle. While the command bar is open a white disc with a
-// dark check takes the pointer's place. Drawn for this project; colours are in BrandPalette.
+// The mark's shapes: a ring with eight soft petals and a rounded pointer. BrandPaint.swift paints them. Drawn for this
+// project; colours are in BrandPalette.
 import AppKit
 
 extension BrandMark {
@@ -25,13 +24,12 @@ extension BrandMark {
     /// How far the notch between two petals goes in, as a part of R.
     private static let notch: CGFloat = 0.085
     static let innerR: CGFloat = 256
-    static let cutWidth: CGFloat = 26
 
     static func polar(_ r: CGFloat, _ deg: CGFloat) -> CGPoint {
         CGPoint(x: r * cos(deg * .pi / 180), y: r * sin(deg * .pi / 180))
     }
 
-    /// The petal edge; a notch sits on each end of both cuts (45° and 225°).
+    /// The petal edge.
     static let bloom = petalEdge(notch: notch)
 
     static func petalEdge(notch: CGFloat) -> CGPath {
@@ -46,29 +44,19 @@ extension BrandMark {
         return p
     }
 
-    static let hole = CGRect(x: -innerR, y: -innerR, width: 2 * innerR, height: 2 * innerR)
-
-    /// Both cuts as one band through the centre, on the pointer's diagonal.
-    static func cuts(width: CGFloat) -> CGPath {
-        let p = CGMutablePath(), b = polar(R + 60, 45), n = polar(width / 2, 135)
-        p.addLines(between: [CGPoint(x: -b.x + n.x, y: -b.y + n.y), CGPoint(x: b.x + n.x, y: b.y + n.y),
-                             CGPoint(x: b.x - n.x, y: b.y - n.y), CGPoint(x: -b.x - n.x, y: -b.y - n.y)])
-        p.closeSubpath()
-        return p
+    /// The ring, in one piece. `notch`: shallower for the menu bar, where deep ones read as a gear.
+    static func ring(notch: CGFloat = notch, inner: CGFloat = innerR) -> CGPath {
+        petalEdge(notch: notch).subtracting(CGPath(ellipseIn: CGRect(x: -inner, y: -inner, width: 2 * inner, height: 2 * inner), transform: nil))
     }
 
-    /// The two half rings, their corners at the cuts rounded. `notch`: shallower for the menu bar, where deep ones read as a gear.
-    static func ring(cut: CGFloat = cutWidth, notch: CGFloat = notch) -> CGPath {
-        let halves = petalEdge(notch: notch).subtracting(CGPath(ellipseIn: hole, transform: nil)).subtracting(cuts(width: cut)), corner: CGFloat = 44
-        let core = halves.subtracting(halves.copy(strokingWithWidth: corner, lineCap: .round, lineJoin: .round, miterLimit: 10))
-        return core.union(core.copy(strokingWithWidth: corner, lineCap: .round, lineJoin: .round, miterLimit: 10))
-    }
-
-    /// The pointer: a soft arrowhead, its tip up and to the left on the cuts' diagonal.
+    /// The pointer: a soft arrowhead, its tip up and to the left. The indent at its back is a curve, not a corner.
     static let pointer: CGPath = {
         var grow = CGAffineTransform(scaleX: 1.16, y: 1.16)
         let p = CGMutablePath()
-        p.addLines(between: [(-78, -78), (88, -22), (14, 14), (-22, 88)].map { CGPoint(x: $0.0, y: $0.1) })
+        p.move(to: CGPoint(x: -78, y: -78))
+        p.addLine(to: CGPoint(x: 88, y: -22))
+        p.addArc(tangent1End: CGPoint(x: 4, y: 4), tangent2End: CGPoint(x: -22, y: 88), radius: 70)
+        p.addLine(to: CGPoint(x: -22, y: 88))
         p.closeSubpath()
         return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10)).copy(using: &grow)!
     }()
@@ -79,38 +67,5 @@ extension BrandMark {
         let p = CGMutablePath()
         p.addLines(between: [CGPoint(x: -64, y: 2), CGPoint(x: -16, y: 50), CGPoint(x: 66, y: -46)])
         return p.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10)
-    }
-
-    // MARK: Drawing
-
-    /// The pointer in `color`, or for `check` a disc in that colour with the check cut out in `on`.
-    static func drawCentre(_ ctx: CGContext, check isCheck: Bool, color: UInt32 = 0xffffff, on: UInt32 = BrandPalette.ink) {
-        ctx.setFillColor(rgb(color))
-        guard isCheck else { ctx.addPath(pointer); ctx.fillPath(); return }
-        ctx.fillEllipse(in: disc)
-        ctx.addPath(check())
-        ctx.setFillColor(rgb(on))
-        ctx.fillPath()
-    }
-
-    /// The whole mark centred on (0,0) in the current (y-down) coordinates. `light`: on a white tile, so the pointer is
-    /// ink. No rim, gloss or light of its own: the tile's light is the only one.
-    static func drawMark(_ ctx: CGContext, check isCheck: Bool = false, light: Bool = false) {
-        let shape = ring()
-        ctx.saveGState()
-        ctx.addPath(shape)
-        ctx.clip()
-        // Pale above, deep below, like one lit piece of glass…
-        ctx.drawLinearGradient(gradient([(0, light ? 0xb4e6ff : BrandPalette.white, 1), (0.22, BrandPalette.pale, 1), (0.48, BrandPalette.sky, 1),
-                                         (0.74, BrandPalette.azure, 1), (1, BrandPalette.deep, 1)]),
-                               start: CGPoint(x: 110, y: -R), end: CGPoint(x: -40, y: R), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        // …with a clear blue band at each cut, so the halves read as two pieces that meet.
-        for (deg, colour, strength) in [(CGFloat(45), BrandPalette.deep, CGFloat(0.6)), (225, BrandPalette.sky, 0.8)] {
-            let c = polar(330, deg)
-            ctx.drawRadialGradient(gradient([(0, colour, strength), (1, colour, 0)]), startCenter: c, startRadius: 0,
-                                   endCenter: c, endRadius: 240, options: [])
-        }
-        ctx.restoreGState()
-        drawCentre(ctx, check: isCheck, color: light ? BrandPalette.ink : 0xffffff, on: light ? 0xffffff : BrandPalette.ink)
     }
 }

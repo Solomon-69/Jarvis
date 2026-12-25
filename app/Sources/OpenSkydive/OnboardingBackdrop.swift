@@ -11,7 +11,7 @@ struct OnboardingBackdrop: View {
     /// The sign-in and approvals pages keep it under the left column, off the buttons on the right.
     private static let centres: [Double] = [0.15, -0.7, -0.7, 0.3, 0.45]
     /// The glow fills the lower part of the window only, under the content rows.
-    private static let glowHeight = 0.6
+    private static let glowHeight = 0.42
 
     var body: some View {
         GeometryReader { g in
@@ -20,6 +20,7 @@ struct OnboardingBackdrop: View {
                 if let library = ASCIIGlow.library {
                     ASCIIGlow(library: library, centreX: Self.centres[min(max(0, page), Self.centres.count - 1)])
                         .frame(height: g.size.height * Self.glowHeight)
+                        .opacity(0.55)
                 } else {
                     FallbackGlow()
                 }

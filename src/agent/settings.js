@@ -14,6 +14,7 @@ import { SYSTEM_PROMPT } from "./tools.js";
 import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS } from "./reasoning.js";
 
 export const DECIDERS = ["auto", "mcp", "local"];
+export const HIDDEN_AGENTS = ["codex", "gemini"]; // besides Claude (channel/hidden.js)
 export const SPEEDS = {
   fast: { reasoning: "off", maxTurns: 40 },
   balanced: { reasoning: "low", maxTurns: 60 },
@@ -88,7 +89,13 @@ export function saveAgentSettings(rt, patch = {}) {
     else if (!CLAUDE_EFFORTS.includes(e) && e !== "default") throw new Error(`claude effort must be one of ${CLAUDE_EFFORTS.join(", ")} or default`);
     else next.claudeEffort = e;
   }
-  if (patch.claudeHidden !== undefined) { if (patch.claudeHidden) next.claudeHidden = true; else delete next.claudeHidden; }
+  // The agent kept out of sight (channel/hidden.js): one at a time, "" for none.
+  if (patch.claudeHidden !== undefined) { if (patch.claudeHidden) { next.claudeHidden = true; delete next.hiddenAgent; } else delete next.claudeHidden; }
+  if (patch.hiddenAgent !== undefined) {
+    const id = String(patch.hiddenAgent ?? "").trim();
+    if (id && !HIDDEN_AGENTS.includes(id)) throw new Error(`agent must be one of claude, ${HIDDEN_AGENTS.join(", ")}`);
+    if (id) { next.hiddenAgent = id; delete next.claudeHidden; } else delete next.hiddenAgent;
+  }
   if (patch.reasoning !== undefined) {
     const { provider, level } = patch.reasoning ?? {};
     const p = rt.cfg.providers?.find((x) => x.name === provider);

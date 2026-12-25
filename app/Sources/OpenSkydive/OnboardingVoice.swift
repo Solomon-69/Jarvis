@@ -21,31 +21,24 @@ struct VoicePage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            OnbHeader(title: String(ui: "Try your first voice task"),
-                      subtitle: String(ui: "Click the mic button below — or press \(voiceKey) anywhere — speak one sentence, and watch Jarvis do it."))
-            Spacer(minLength: 16)
-            HStack(alignment: .center, spacing: 36) {
+        OnbPage(title: String(ui: "Try your first voice task"),
+                subtitle: String(ui: "Click the microphone, or press \(voiceKey) anywhere, say one sentence and watch Jarvis do it.")) {
+            HStack(alignment: .center, spacing: 24) {
                 examples.frame(width: 410)
-                OnbCard(padding: 24) { card }
+                OnbCard(padding: 22) { card }
             }
-            Spacer(minLength: 16)
-            HStack {
-                SecondaryLink(title: String(ui: "Skip demo"), fill: false, action: next).fixedSize()
-                Spacer()
-                OnbPrimaryButton(title: String(ui: "Next"), action: next)
-            }
+        } footer: {
+            SecondaryLink(title: String(ui: "Skip demo"), fill: false, action: next).fixedSize()
+            Spacer()
+            OnbPrimaryButton(title: String(ui: "Next"), action: next)
         }
-        .padding(.top, 60)
-        .padding(.horizontal, 48)
-        .padding(.bottom, 32)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
     }
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Examples that work on any Mac — speak one or click Try:")
+            Text("Say one of these, or click Try")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             ForEach(prompts, id: \.0) { prompt, sub in
                 HStack(spacing: 10) {

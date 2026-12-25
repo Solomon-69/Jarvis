@@ -1,5 +1,5 @@
 // Pieces the onboarding demos are drawn from: a transparent stage, a light app window,
-// the two pointers (the system arrow and the agent's companion cursor), a click ripple, a switch, placeholder
+// the two pointers (the system arrow and Jarvis's blue one), a click ripple, a switch, placeholder
 // text lines and a small command bar.
 import SwiftUI
 
@@ -42,31 +42,19 @@ struct DemoWindow<Content: View>: View {
     }
 }
 
-/// A pointer whose tip sits on `at`, drawn exactly as on screen: yours is the system arrow (NSCursor.arrow);
-/// the agent's is the companion's own glyph (AgentCursorGlyph) in its tag colour, with its name tag.
+/// A pointer whose tip sits on `at`, drawn exactly as on screen: yours is the system arrow (NSCursor.arrow); Jarvis's is the blue one
+/// (BluePointer).
 struct DemoPointer: View {
     enum Kind { case agent, you }
     let kind: Kind
     let at: CGPoint
+    private static let blue = BrandMark.pointerImage(size: BluePointer.size, tip: BluePointer.tip)
 
     var body: some View {
-        switch kind {
-        case .you:
-            let arrow = NSCursor.arrow, size = arrow.image.size
-            Image(nsImage: arrow.image)
-                .frame(width: size.width, height: size.height)
-                .position(x: at.x + size.width / 2 - arrow.hotSpot.x, y: at.y + size.height / 2 - arrow.hotSpot.y)
-        case .agent:
-            AgentCursorGlyph(agent: "Jarvis", accent: CursorCompanion.accentColor(for: "Jarvis"))
-                .environment(\.colorScheme, Self.systemScheme)
-                .frame(width: 210, height: 64, alignment: .topLeading)
-                .position(x: at.x + 105 - 9, y: at.y + 32 - 9)
-        }
-    }
-
-    /// The companion follows the system appearance, not the window's.
-    static var systemScheme: ColorScheme {
-        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+        let arrow = NSCursor.arrow, image = kind == .you ? arrow.image : Self.blue, tip = kind == .you ? arrow.hotSpot : BluePointer.tip
+        Image(nsImage: image)
+            .frame(width: image.size.width, height: image.size.height)
+            .position(x: at.x + image.size.width / 2 - tip.x, y: at.y + image.size.height / 2 - tip.y)
     }
 }
 

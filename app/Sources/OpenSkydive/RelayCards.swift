@@ -25,16 +25,18 @@ struct RelayCardsSection: View {
             if list == nil {
                 Text("Start the Jarvis service to manage relays here.").foregroundStyle(.secondary).font(.callout)
             } else if relays.isEmpty {
-                Text("No relay yet. Add one with its base URL, API key and model, or let an agent set it up.").foregroundStyle(.secondary).font(.callout)
+                EmptyView()
             }
             HStack {
-                Button { editing = RelayEdit(others: names) } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
-                Button { editing = RelayEdit.openai(others: names) } label: {
-                    HStack(spacing: 5) {
-                        BrandGlyph(name: "openai")
-                        Text("Connect OpenAI")
+                ForEach(RelayEdit.Known.allCases, id: \.self) { k in
+                    Button { editing = .known(k, others: names) } label: {
+                        HStack(spacing: 5) {
+                            if let brand = k.brand { BrandGlyph(name: brand) }
+                            Text(verbatim: k.title)
+                        }
                     }
                 }
+                Button { editing = RelayEdit(others: names) } label: { Label("Other…", systemImage: "plus") }
                 Button { agentOpen.toggle() } label: { Label("Let an agent set it up", systemImage: "sparkles") }
                 Spacer()
                 if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(.red) }
@@ -43,17 +45,16 @@ struct RelayCardsSection: View {
             .sheet(item: $editing, onDismiss: refresh) { RelaySheet(edit: $0, base: supervisor.baseURL) }
             .task {
                 if SettingsPane.initialSheet == "relay" { editing = RelayEdit(others: names) }
-                else if SettingsPane.initialSheet == "openai" { editing = RelayEdit.openai(others: names) }
+                else if SettingsPane.initialSheet == "openai" { editing = .known(.openai, others: names) }
                 await poll()
             }
             if agentOpen { agentPrompt }
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text("Relays and custom APIs").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                    editionChip(.geek)
+                    Text("Any other AI, with a key").font(.title3.weight(.semibold)).foregroundStyle(.primary)
                 }
-                Text("Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself.")
+                Text("Paste a key from the AI's own website: OpenAI, Gemini, OpenRouter (hundreds of models) or any other that speaks their language. A key is usually paid per use.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)

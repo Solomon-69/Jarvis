@@ -8,22 +8,17 @@ struct GeekPage: View {
     @State private var query = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            OnbColumnHeader(title: String(ui: "Choose a brain"),
-                            subtitle: String(ui: "It downloads once, then thinks on this Mac: nothing you say or show leaves it. You can change it at any time."))
+        OnbPage(title: String(ui: "Choose a brain"), subtitle: String(ui: "It downloads once, then thinks on this Mac: nothing you say or show leaves it. You can change it at any time.")) {
             HStack(alignment: .top, spacing: 20) {
-                VStack(spacing: 14) {
-                    suggestion
-                    OnbPrimaryButton(title: brains.recommended?.downloading == true ? String(ui: "Continue while it downloads") : String(ui: "Continue"), wide: true, action: next)
-                }
-                .frame(width: 360)
+                suggestion.frame(width: 340)
                 library
             }
+            .padding(.vertical, 20)
+            .frame(maxHeight: .infinity, alignment: .top)
+        } footer: {
+            Spacer()
+            OnbPrimaryButton(title: brains.recommended?.downloading == true ? String(ui: "Continue while it downloads") : String(ui: "Continue"), action: next)
         }
-        .padding(.top, 60)
-        .padding(.horizontal, 48)
-        .padding(.bottom, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { brains.refresh() }
     }
 
@@ -59,7 +54,7 @@ struct GeekPage: View {
                         Divider().opacity(0.25).padding(.leading, 16)
                     }
                 }
-                .frame(maxHeight: 384)
+                .frame(maxHeight: 290)
                 .fixedSize(horizontal: false, vertical: brains.found == nil && query.isEmpty && brains.shown.count < 6)
             }
         }

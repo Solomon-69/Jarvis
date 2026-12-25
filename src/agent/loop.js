@@ -322,5 +322,6 @@ export class AgentRun {
   async onStep(step, slot = 0) {
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     this.emit({ ...ev, agent: slot ? `${this.agent} ${slot + 1}` : this.agent, agent_id: `planner:${this.agent}${slot ? `#${slot + 1}` : ""}` });
+    if (!slot) await stageOf(this).travel(ev);
   }
 }

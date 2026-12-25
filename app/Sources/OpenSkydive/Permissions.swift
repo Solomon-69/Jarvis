@@ -18,8 +18,8 @@ enum Permission: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .screen: return String(ui: "Lets Jarvis look at the one window it is working in, even behind other windows.")
-        case .accessibility: return String(ui: "Lets it read buttons and fields and click or type in background apps. Move the mouse and the pointer is yours again.")
+        case .screen: return String(ui: "Lets Jarvis see the window it is working in.")
+        case .accessibility: return String(ui: "Lets it read buttons and fields, click and type. Move the mouse and the pointer is yours again.")
         case .microphone: return String(ui: "Only while you speak a task. Speech is turned into text on this Mac when macOS supports it.")
         }
     }

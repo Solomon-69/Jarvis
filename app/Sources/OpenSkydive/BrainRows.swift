@@ -55,22 +55,13 @@ struct BrainAction: View {
             } else if brain.running == "ready" {
                 Label("In use", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(OnbStatus.green)
             } else if brain.installed {
-                pill(String(ui: "Use"), accent: true) { brains.use(brain) }
+                PillButton(title: String(ui: "Use"), wide: wide) { brains.use(brain) }
             } else {
-                pill(String(ui: "Download"), accent: brain.recommended) { brains.download(brain) }
+                PillButton(title: String(ui: "Download"), symbol: "arrow.down", accent: brain.recommended, wide: wide) { brains.download(brain) }
             }
         }
         .frame(height: 30)
         .fixedSize(horizontal: !wide, vertical: true)
-    }
-
-    private func pill(_ title: String, accent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(accent ? Color.white : Color.primary)
-                .frame(maxWidth: wide ? .infinity : nil).padding(.horizontal, 14).frame(height: 30)
-                .background(Capsule().fill(accent ? Color(hex: BrandPalette.accent) : Color.primary.opacity(0.1))).contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
 

@@ -1,8 +1,7 @@
-// Settings > Voice > Voice models: every voice input model as a card, filtered All / Online / Local.
-// A card shows the model's name with what it is best for, one line on it, and chips: accuracy and speed
-// (dots), size, languages, and where it runs. On the right a Download button (progress and Cancel while
-// it runs), Use, or the model's own settings, which open inside the card: Apple's language. The model in use is highlighted with a checkmark. Local models are sherpa-onnx
-// streaming models the service downloads and runs (src/voice); the first download also fetches the runtime.
+// Settings > Voice > Voice models: every model that can hear the user, one card each, filtered by what matters to them. A card says in
+// words how good and how quick the model was when it was measured (src/voice/catalog.js), its languages and its size, and has the
+// one button to press next: Download (then its progress), Use, or "In use". Apple's language choice opens inside its card. Local
+// models are sherpa-onnx models the service downloads and runs (src/voice); the first download also fetches the runtime.
 import AppKit
 import SwiftUI
 
@@ -14,13 +13,14 @@ struct VoiceLocalSection: View {
 
     /// The chip filters above the cards; a card shows when it has the chip's trait.
     enum Filter: CaseIterable, Hashable {
-        case all, fast, accurate, punctuation
+        case all, fast, accurate, punctuation, languages
         var symbol: String {
             switch self {
             case .all: return "square.grid.2x2"
             case .fast: return "bolt"
             case .accurate: return "scope"
             case .punctuation: return "quote.opening"
+            case .languages: return "globe"
             }
         }
         var title: LocalizedStringKey {
@@ -29,24 +29,34 @@ struct VoiceLocalSection: View {
             case .fast: return "Fast"
             case .accurate: return "Accurate"
             case .punctuation: return "Punctuation"
+            case .languages: return "Languages"
             }
         }
     }
 
-    /// What a card is, for the filters: its accuracy, speed and punctuation.
-    struct Traits { var accuracy = 0; var speed = 0; var punctuation = false }
+    /// How quick is quick: the words come while the user talks, or this many seconds after a sentence of five.
+    private static let quick = 0.2
+    private static let apple = LocalVoiceModel(id: "apple", name: "Apple dictation", detail: "", languages: ["mul"], size: 0, builtin: true, streaming: true,
+                                               punctuation: true, installed: true, state: "", progress: 0)
 
-    func shows(_ t: Traits) -> Bool {
+    func shows(_ m: LocalVoiceModel) -> Bool {
         switch filter {
         case .all: return true
-        case .fast: return t.speed >= 5
-        case .accurate: return t.accuracy >= 4
-        case .punctuation: return t.punctuation
+        case .fast: return m.streaming != false || (m.delay ?? 9) <= Self.quick
+        case .accurate: return (m.words ?? 0) >= 90
+        case .punctuation: return m.punctuation == true
+        case .languages: return m.languages.count > 3 || m.languages.contains("mul")
         }
     }
 
-    private func traits(_ m: LocalVoiceModel) -> Traits { Traits(accuracy: m.accuracy ?? 0, speed: m.speed ?? 0, punctuation: m.punctuation == true) }
-    private let appleTraits = Traits(accuracy: 4, speed: 5, punctuation: true)
+    /// The best of what was asked for first.
+    private func ordered(_ list: [LocalVoiceModel]) -> [LocalVoiceModel] {
+        switch filter {
+        case .fast: return list.sorted { ($0.streaming != false ? 0 : $0.delay ?? 9) < ($1.streaming != false ? 0 : $1.delay ?? 9) }
+        case .accurate: return list.sorted { ($0.words ?? 0) > ($1.words ?? 0) }
+        default: return list
+        }
+    }
 
     private var models: [LocalVoiceModel] { local.list?.models ?? [] }
 
@@ -57,16 +67,15 @@ struct VoiceLocalSection: View {
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Voice models").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("Pick the model that hears you. Every one runs on this Mac: private, and it works offline once downloaded.")
+                Text("Pick the model that hears you. Every one runs on this Mac: private, free, and offline once downloaded.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
         }
         // Settings may open before anything else asked for the list, or while the service restarts.
         .onAppear { local.refresh() }
-        ForEach(models.filter { $0.recommended == true && shows(traits($0)) }) { localCard($0) }
-        if shows(appleTraits) { appleCard }
-        ForEach(models.filter { $0.recommended != true && shows(traits($0)) }) { localCard($0) }
+        if shows(Self.apple) { appleCard }
+        ForEach(ordered(models.filter(shows))) { localCard($0) }
         if filter == .all {
             Section {
                 if adding { VoiceModelAddForm(local: local) { adding = false } } else {
@@ -76,7 +85,11 @@ struct VoiceLocalSection: View {
                     }
                 }
             } footer: {
-                footer.font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Accuracy: how many words were right in real phone calls by different people. A clear microphone does better. Speed: the wait after a sentence of five seconds. Both measured on this kind of Mac.")
+                    footer
+                }
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -85,108 +98,59 @@ struct VoiceLocalSection: View {
     // MARK: Cards
 
     private var appleCard: some View {
-        card(icon: BrandTile(symbol: "apple.logo"), name: Text("Apple dictation"), highlight: Text("Built into macOS"), engine: "apple",
-             detail: Text("**Streams as you talk** and knows **your vocabulary**; one language per take."),
-             chips: [chip("scope", Text("Accuracy"), dots: 4), chip("bolt", Text("Speed"), dots: 5), chip("clock", Text("Real-time")), chip("internaldrive", Text("Local"))]) {
-            EmptyView()
-        } body: {
-            Picker("Language", selection: $settings.speechLanguage) {
-                Text("Automatic (finds your language)").tag(SpeechLanguage.automatic)
-                Divider()
-                ForEach(SpeechLanguage.choices, id: \.id) { Text($0.name).tag($0.id) }
+        VoiceCard(icon: BrandTile(symbol: "apple.logo"), name: "Apple dictation", tag: String(ui: "Built in"), detail: Text("Words appear as you talk, and it learns your names and terms."),
+                  facts: String(ui: "Finds your language by itself · nothing to download · adds punctuation"), selected: settings.speechEngine == "apple") {
+            RatingBar(title: "Speed", value: 1, reading: String(ui: "Live, as you talk"))
+        } action: {
+            VoiceCardButton(selected: settings.speechEngine == "apple") { settings.speechEngine = "apple" }
+        } extra: {
+            if settings.speechEngine == "apple" {
+                Picker("Language", selection: $settings.speechLanguage) {
+                    Text("Automatic (finds your language)").tag(SpeechLanguage.automatic)
+                    Divider()
+                    ForEach(SpeechLanguage.choices, id: \.id) { Text($0.name).tag($0.id) }
+                }
+                .frame(maxWidth: 360)
             }
-            .frame(maxWidth: 360)
         }
     }
 
     private func localCard(_ m: LocalVoiceModel) -> some View {
-        let engine = LocalVoiceModels.prefix + m.id
-        var chips = [AnyView]()
-        if let a = m.accuracy, a > 0 { chips.append(chip("scope", Text("Accuracy"), dots: a)) }
-        if let s = m.speed, s > 0 { chips.append(chip("bolt", Text("Speed"), dots: s)) }
-        if m.size > 0 { chips.append(chip("shippingbox", Text(verbatim: Self.megabytes(m.size)))) }
-        if !m.languages.isEmpty {
-            chips.append(chip("globe", Text(verbatim: m.languages.map { AppLanguage.locale.localizedString(forLanguageCode: $0) ?? $0 }.joined(separator: ", "))))
-        }
-        if m.punctuation == true { chips.append(chip("quote.opening", Text("Punctuation"))) }
-        chips.append(m.streaming == false ? chip("text.badge.checkmark", Text("After each pause")) : chip("clock", Text("Real-time")))
-        chips.append(chip("internaldrive", m.builtin ? Text("Local") : Text("Added by you")))
-        return card(icon: BrandTile(brand: m.brand, symbol: m.builtin ? "waveform" : "folder"),
-                    name: Text(verbatim: m.displayName),
-                    highlight: m.badge.map { Text(verbatim: localizedLookup($0)) }, engine: m.installed ? engine : nil,
-                    detail: Text((try? AttributedString(markdown: m.displayDetail)) ?? AttributedString(m.displayDetail)), chips: chips, error: m.error) {
-            if m.downloading {
-                ProgressView(value: m.progress).frame(width: 90)
-                Button("Cancel") { local.cancel(m.id) }
-            } else if !m.installed {
-                Button { local.install(m.id) } label: { Label("Download", systemImage: "arrow.down.circle") }
-                    .buttonStyle(.borderedProminent)
-            }
-            if m.installed || !m.builtin {
-                Menu {
-                    Button(m.builtin ? "Delete" : "Remove", role: .destructive) {
-                        if settings.speechEngine == engine { settings.speechEngine = "apple" }
-                        local.remove(m.id)
-                    }
-                } label: { Image(systemName: "ellipsis") }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            }
-        } body: { EmptyView() }
-    }
-
-    /// One model card. `engine` nil: the model cannot be used yet (not downloaded or not set up).
-    func card<Trailing: View, Body: View>(icon: BrandTile, name: Text, highlight: Text?, engine: String?, detail: Text,
-                                                  chips: [AnyView], error: String? = nil, @ViewBuilder trailing: () -> Trailing,
-                                                  @ViewBuilder body: () -> Body) -> some View {
-        let inUse = engine != nil && settings.speechEngine == engine
-        return Section {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 12) {
-                    icon
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            name.font(.system(size: 14, weight: .semibold))
-                            if let highlight {
-                                highlight.font(.caption.weight(.semibold)).foregroundStyle(.white)
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.accentColor))
-                            }
+        let engine = LocalVoiceModels.prefix + m.id, selected = settings.speechEngine == engine
+        return VoiceCard(icon: BrandTile(brand: m.brand, symbol: m.builtin ? "waveform" : "folder"), name: m.displayName, tag: m.badge.map { localizedLookup($0) },
+                         detail: Text((try? AttributedString(markdown: m.displayDetail)) ?? AttributedString(m.displayDetail)), facts: facts(m), selected: selected, error: m.error) {
+            if let w = m.words { RatingBar(title: "Accuracy", value: Double(w) / 100, reading: String(ui: "\(w) of 100 words right")) }
+            if m.streaming != false { RatingBar(title: "Speed", value: 1, reading: String(ui: "Live, as you talk")) }
+            else if let d = m.delay { RatingBar(title: "Speed", value: max(0.12, 1 - d / 2), reading: String(ui: "\(String(format: "%.1f", max(0.1, d))) s after you stop")) }
+        } action: {
+            HStack(spacing: 8) {
+                if m.downloading { DownloadPill(progress: m.progress) { local.cancel(m.id) } }
+                else if m.installed { VoiceCardButton(selected: selected) { settings.speechEngine = engine } }
+                else { PillButton(title: String(ui: "Download"), symbol: "arrow.down", accent: m.recommended == true) { local.install(m.id) } }
+                if m.installed || !m.builtin {
+                    Menu {
+                        Button(m.builtin ? "Delete" : "Remove", role: .destructive) {
+                            if selected { settings.speechEngine = "apple" }
+                            local.remove(m.id)
                         }
-                        detail.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 8)
-                    if inUse { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).font(.system(size: 17)) }
+                    } label: { Image(systemName: "ellipsis") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 }
-                HStack(alignment: .bottom, spacing: 6) {
-                    WrapLayout(spacing: 6) {
-                        if inUse { chip("checkmark.circle.fill", Text("In use")) }
-                        ForEach(chips.indices, id: \.self) { chips[$0] }
-                    }
-                    Spacer(minLength: 8)
-                    trailing()
-                    if let engine, !inUse { Button("Use") { settings.speechEngine = engine } }
-                }
-                if let error { Text(verbatim: error).font(.caption).foregroundStyle(.red).lineLimit(3) }
-                body()
             }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
-            .onTapGesture { if let engine { settings.speechEngine = engine } }
-        }
-        .listRowBackground(inUse ? Color.accentColor.opacity(0.10) : nil)
+        } extra: { EmptyView() }
     }
 
-    func chip(_ symbol: String, _ label: Text, dots: Int? = nil) -> AnyView {
-        AnyView(HStack(spacing: 4) {
-            Image(systemName: symbol).imageScale(.small)
-            label
-            if let dots {
-                HStack(spacing: 2) { ForEach(0..<5, id: \.self) { Circle().frame(width: 5, height: 5).opacity($0 < dots ? 0.9 : 0.25) } }
-            }
-        }
-        .font(.caption)
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(Capsule().fill(Color.secondary.opacity(0.12))))
+    /// "English, French, Spanish and 22 more · 488 MB · adds punctuation"
+    private func facts(_ m: LocalVoiceModel) -> String {
+        var out = [String]()
+        let names = m.languages.map { AppLanguage.locale.localizedString(forLanguageCode: $0) ?? $0 }
+        if m.languages.contains("mul") { out.append(String(ui: "About 100 languages")) }
+        else if names.count > 4 { out.append(String(ui: "\(names.prefix(3).joined(separator: ", ")) and \(names.count - 3) more languages")) }
+        else if !names.isEmpty { out.append(names.joined(separator: ", ")) }
+        if m.size > 0 { out.append(Self.megabytes(m.size)) }
+        if m.punctuation == true { out.append(String(ui: "adds punctuation")) }
+        if !m.builtin { out.append(String(ui: "Added by you")) }
+        return out.joined(separator: " · ")
     }
 
     // MARK: Helpers

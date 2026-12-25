@@ -1,97 +1,77 @@
-// Onboarding page 2: choose how to start. Convenient uses the user's own Claude Code (OnboardingClaude); Geek runs
-// a model on this Mac (OnboardingGeek). The pick is saved (AppSettings.edition) and can be changed
-// with Back (top left) on the next page.
+// Onboarding page 2: who does the thinking. Claude, ChatGPT and Gemini each use the plan the user already has (OnboardingAssistant);
+// "On this Mac" downloads a model (OnboardingGeek). The pick is saved (AppSettings.edition and assistant); Back returns here.
 import SwiftUI
 
 enum Edition: String {
     case convenient, geek
-
-    var title: String { self == .geek ? String(ui: "On this Mac") : String(ui: "Claude") }
+    var title: String { self == .geek ? String(ui: "On this Mac") : String(ui: "Your AI") }
 }
 
 struct EditionPage: View {
-    var choose: (Edition) -> Void
+    /// nil: a model on this Mac.
+    var choose: (Assistant?) -> Void
     @ObservedObject var settings: AppSettings
 
+    private func chosen(_ a: Assistant?) -> Bool {
+        a == nil ? settings.edition == .geek : settings.edition == .convenient && settings.assistant == a
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            OnbHeader(title: String(ui: "How do you want to start?"),
-                      subtitle: String(ui: "Pick one. You can come back and switch at any time."))
-            HStack(alignment: .top, spacing: 24) {
-                EditionCard(edition: .convenient, chosen: settings.edition,
-                            summary: String(ui: "Your own Claude decides each step. Best for longer tasks. You sign in to Claude yourself."),
-                            examples: [String(ui: "Open Calculator and multiply 1024 by 1024"),
-                                       String(ui: "In Notes, write: Hello Jarvis"),
-                                       String(ui: "Rename the screenshots on my desktop by date")],
-                            next: String(ui: "Next: start Claude"), action: { choose(.convenient) })
-                EditionCard(edition: .geek, chosen: settings.edition,
-                            summary: String(ui: "A brain that lives on this Mac. Private, works offline, no sign-in. Best for everyday tasks."),
-                            examples: [String(ui: "Turn on dark mode"),
-                                       String(ui: "Open Safari and search for the weather"),
-                                       String(ui: "Add milk to my shopping note")],
-                            next: String(ui: "Next: choose a brain"), action: { choose(.geek) })
+        OnbPage(title: String(ui: "Who does the thinking?"), subtitle: String(ui: "Pick the AI you already use, or one that lives on this Mac. You can switch at any time.")) {
+            Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                GridRow {
+                    BrainCard(assistant: .claude, tag: String(ui: "Best results"), chosen: chosen(.claude)) { choose(.claude) }
+                    BrainCard(assistant: .codex, chosen: chosen(.codex)) { choose(.codex) }
+                }
+                GridRow {
+                    BrainCard(assistant: .gemini, chosen: chosen(.gemini)) { choose(.gemini) }
+                    BrainCard(assistant: nil, tag: String(ui: "Free, works offline"), chosen: chosen(nil)) { choose(nil) }
+                }
             }
-            .padding(.top, 28)
-            Spacer(minLength: 0)
+            .padding(.vertical, 22)
+        } footer: {
+            Image(systemName: "key").font(.system(size: 13)).foregroundStyle(Onb.secondary)
+            Text("Another AI? Add it with a key later, in Settings › Model.").font(.system(size: 13)).foregroundStyle(Onb.secondary)
+            Spacer()
         }
-        .padding(.top, 60)
-        .padding(.horizontal, 48)
-        .padding(.bottom, 28)
     }
 }
 
-/// One edition: its name, a line on what it needs, three things to ask it for and where the pick leads.
-struct EditionCard: View {
-    let edition: Edition
-    let chosen: Edition?
-    let summary: String
-    let examples: [String]
-    let next: String
+/// One choice: the maker's mark, its name, what it takes, and an arrow. The whole card is the button.
+struct BrainCard: View {
+    let assistant: Assistant?
+    var tag: String? = nil
+    let chosen: Bool
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(edition.title).font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
-                    if chosen == edition { EditionTag(title: String(ui: "Current")) }
-                    Spacer()
-                    Image(systemName: "arrow.right").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 44, height: 44).background(Circle().fill(Onb.accent))
+            HStack(spacing: 16) {
+                if let assistant { AssistantTile(assistant: assistant) } else { BrandTile(symbol: "laptopcomputer") }
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: assistant?.title ?? String(ui: "On this Mac")).font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
+                        if let tag { EditionTag(title: tag) }
+                    }
+                    Text(assistant?.line ?? String(ui: "A model you download once. Private, and no sign-in.")).font(.system(size: 13)).foregroundStyle(Onb.secondary)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(summary).font(.system(size: 14)).foregroundStyle(Onb.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Examples").font(.system(size: 12, weight: .semibold)).foregroundStyle(Onb.secondary).padding(.top, 2)
-                ForEach(examples, id: \.self) { ExampleStrip(text: $0) }
-                Text(next).font(.system(size: 13, weight: .semibold)).foregroundStyle(Onb.accent)
+                Spacer(minLength: 0)
+                Image(systemName: chosen ? "checkmark" : "arrow.right").font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(chosen || hover ? Color.white : Onb.secondary)
+                    .frame(width: 34, height: 34).background(Circle().fill(chosen || hover ? Onb.accent : Color.white.opacity(0.1)))
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(hover ? 0.1 : 0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(chosen == edition ? Onb.accent.opacity(0.8) : Color.white.opacity(0.1), lineWidth: chosen == edition ? 1.5 : 1))
+            .padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: hover ? 0.16 : 0.12).opacity(0.94)))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(chosen ? Onb.accent.opacity(0.8) : Color.white.opacity(0.1), lineWidth: chosen ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .accessibilityIdentifier("edition-\(edition.rawValue)")
-    }
-}
-
-/// A quoted example of what to ask, as in the Figma "用途示例" strip.
-struct ExampleStrip: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: "“").font(.system(size: 15, weight: .bold)).foregroundStyle(Onb.accent)
-            Text(text).font(.system(size: 13)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 9).fill(Color.white.opacity(0.06)))
+        .animation(.easeOut(duration: 0.15), value: hover)
+        .accessibilityIdentifier("brain-\(assistant?.rawValue ?? "mac")")
     }
 }
 

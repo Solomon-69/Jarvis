@@ -1,6 +1,6 @@
-// OpenAI preset contract (PR #232): the "Connect OpenAI" preset must NOT pre-fill
-// a default Base URL (users supply their own API URL), must not fall back to api.openai.com when
-// empty, and must save and test user-supplied Base URLs verbatim.
+// Presets of Settings > Model > Any other AI (RelayEdit.Known): the makers' own addresses are filled in, in a field the user sees and
+// can change, so only a key is left to paste. The service itself never falls back to an address: an empty one is refused, and
+// the one given is saved and tested verbatim.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -10,10 +10,11 @@ import { join } from "node:path";
 import { providerOp } from "../src/provider-ops.js";
 import { resetOpenAICompatCache } from "../src/relay/openai-compat.js";
 
-test("the Connect OpenAI preset leaves Base URL empty and never hardcodes api.openai.com", () => {
+test("each preset fills in its maker's own https address, and the sheet shows it", () => {
   const swift = readFileSync("app/Sources/OpenSkydive/RelaySheet.swift", "utf8");
-  assert.ok(!swift.includes("api.openai.com"), "RelaySheet.swift must not hardcode api.openai.com");
-  assert.match(swift, /e\.baseUrl\s*=\s*""/, "RelayEdit.openai must leave baseUrl empty");
+  const urls = [...swift.matchAll(/case \.(\w+): return "(https?:[^"]+)"/g)].map((m) => [m[1], new URL(m[2]).host]);
+  assert.deepEqual(urls, [["openai", "api.openai.com"], ["gemini", "generativelanguage.googleapis.com"], ["openrouter", "openrouter.ai"]]);
+  assert.match(swift, /TextField\([^\n]*\$edit\.baseUrl/);
 });
 
 test("providers.set refuses empty base_url (no broken config, no fallback) and saves user-supplied relay URL verbatim", async () => {

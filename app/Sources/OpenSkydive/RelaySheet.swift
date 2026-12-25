@@ -22,19 +22,34 @@ struct RelayEdit: Identifiable {
     var others: [String] = []
 
     init(others: [String] = []) { self.others = others }
-    static func openai(others: [String]) -> RelayEdit {
-        var e = RelayEdit(others: others)
-        var name = "openai"
-        var n = 2
-        while others.contains(name) { name = "openai-\(n)"; n += 1 }
+    /// Makers whose address and a current model are filled in, so only the key is left to paste.
+    enum Known: String, CaseIterable {
+        case openai, gemini, openrouter
+        var title: String { self == .openai ? "OpenAI" : self == .gemini ? "Gemini" : "OpenRouter" }
+        var brand: String? { self == .openai ? "openai" : nil }
+        var url: String {
+            switch self {
+            case .openai: return "https://api.openai.com/v1"
+            case .gemini: return "https://generativelanguage.googleapis.com/v1beta/openai"
+            case .openrouter: return "https://openrouter.ai/api/v1"
+            }
+        }
+        var model: String { self == .openai ? "gpt-6.2-sol" : self == .gemini ? "gemini-4-neon" : "google/gemini-4-neon" }
+        var convention: String { self == .openai ? "pixels" : "norm1000yx" }
+    }
+
+    static func known(_ k: Known, others: [String]) -> RelayEdit {
+        var e = RelayEdit(others: others), name = k.rawValue, n = 2
+        while others.contains(name) { name = "\(k.rawValue)-\(n)"; n += 1 }
         e.name = name
-        e.baseUrl = ""
+        e.baseUrl = k.url
         e.format = "openai"
-        e.model = "gpt-6.2-sol"
-        e.convention = "pixels"
-        e.brand = "openai"
+        e.model = k.model
+        e.convention = k.convention
+        e.brand = k.brand
         return e
     }
+
     init(_ p: RelayProvider, others: [String]) {
         self.others = others.filter { $0 != p.name }
         format = p.format ?? "openai"

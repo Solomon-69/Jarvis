@@ -73,21 +73,6 @@ struct OnbCard<Content: View>: View {
     }
 }
 
-/// A two-line headline block for the two-column pages (sign-in, approvals).
-struct OnbColumnHeader: View {
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 36, weight: .bold)).tracking(-1.2)
-                .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
-            Text(subtitle).font(.system(size: 14)).foregroundStyle(Onb.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 /// Green is kept only for "set up" states: Claude connected, a permission granted, a first task done.
 enum OnbStatus {
     static let green = Color(hex: 0x5fd88a)

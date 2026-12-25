@@ -61,7 +61,7 @@ final class HUDModel: ObservableObject {
     let supervisor: ServiceSupervisor
     let settings: AppSettings
     /// `(agentID, agentName, screenPoint, stepDescription)` for every acting agent.
-    var onStep: ((String, String, CGPoint?, String) -> Void)?
+    var onStep: ((String, String, CGPoint?, String, Bool) -> Void)?
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
     var onRunStarted: (() -> Void)?
@@ -325,7 +325,7 @@ final class HUDModel: ObservableObject {
                 activity = line
                 note(line)
             }
-            onStep?(key, name, point, line)
+            onStep?(key, name, point, line, action?.contains("click") == true)
             return
         }
         if phase != .running, let run = event.runID, run != runID, run != lastRunID, !ended.contains(run) {

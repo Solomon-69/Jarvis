@@ -26,7 +26,7 @@ export function savePick(rt, brains, id) {
   if (file && existsSync(file)) cfg = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   const entry = providerFor(brains, id);
   const providers = [...(cfg.providers?.length ? cfg.providers : rt.cfg.providers ?? []).filter((p) => p.name !== PROVIDER), entry];
-  const next = { ...cfg, providers, agent: { ...(cfg.agent ?? {}), provider: PROVIDER, decider: "local", claudeHidden: false } };
+  const next = { ...cfg, providers, agent: { ...(cfg.agent ?? {}), provider: PROVIDER, decider: "local", claudeHidden: false, hiddenAgent: undefined } };
   rt.cfg.providers = providers;
   rt.cfg.agent = next.agent;
   if (!file) return;
@@ -38,7 +38,7 @@ export function savePick(rt, brains, id) {
 /** The model the config names, when it is one of these and the planner. */
 export function pickedBrain(rt) {
   const a = rt.cfg.agent ?? {};
-  return a.provider === PROVIDER && !a.claudeHidden ? rt.cfg.providers?.find((p) => p.name === PROVIDER)?.brain ?? null : null;
+  return a.provider === PROVIDER && !a.claudeHidden && !a.hiddenAgent ? rt.cfg.providers?.find((p) => p.name === PROVIDER)?.brain ?? null : null;
 }
 
 export async function brainsRoute(req, res, url, brains, { rt, runs }) {
@@ -60,7 +60,7 @@ export async function brainsRoute(req, res, url, brains, { rt, runs }) {
       case "/brains/use":
         await brains.use(b.id);
         savePick(rt, brains, b.id);
-        runs.claude?.sync();
+        runs.agents?.sync();
         await runs.warm({ up: true });
         break;
       default: return json(res, 404, { error: "not found" });

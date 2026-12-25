@@ -108,10 +108,10 @@ final class HUDController {
         watchPlace()
         watchWakeWord()
         pointer.busy = { [weak model] in model?.phase == .running }
-        model.onStep = { [weak self] id, agent, point, label in
+        model.onStep = { [weak self] id, agent, point, label, click in
             guard let self else { return }
             if settings.blob {
-                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed) }
+                if let point { self.pointer.glide(to: point, speed: settings.mouseSpeed, click: click) }
             } else {
                 self.companion.follow(id: id, agent: agent, point: point, label: label)
             }

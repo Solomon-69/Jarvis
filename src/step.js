@@ -21,6 +21,8 @@ const AGENT_NAMES = new Map([
   ["dsh-mcp-client", "DeepSeek"],
   ["deepseek-harness", "DeepSeek"],
   ["antigravity", "Antigravity"],
+  ["chatgpt", "ChatGPT"],
+  ["gemini", "Gemini"],
   ["agy", "Antigravity"],
   ["cursor", "Cursor"],
 ]);

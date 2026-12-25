@@ -9,49 +9,35 @@ struct PermissionsPage: View {
     @State private var start = Date()
 
     var body: some View {
-        HStack(alignment: .center, spacing: 48) {
-            TimelineView(.animation) { ctx in
-                PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Give Jarvis a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
-                    .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
-                Text("Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings.")
-                    .font(.system(size: 14)).foregroundStyle(Onb.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
-                VStack(spacing: 0) {
-                    ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
-                        if i > 0 { Divider().overlay(Color.white.opacity(0.08)) }
-                        PermissionRow(permission: p, granted: status.granted[p] == true)
+        OnbPage(title: String(ui: "Give Jarvis a hand"), subtitle: String(ui: "Three approvals let it see, click and listen. You can take them back any time in System Settings.")) {
+            HStack(alignment: .center, spacing: 24) {
+                TimelineView(.animation) { ctx in
+                    PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
+                }
+                .scaleEffect(0.93)
+                .frame(width: 410)
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
+                            if i > 0 { Divider().overlay(Color.white.opacity(0.08)) }
+                            PermissionRow(permission: p, granted: status.granted[p] == true)
+                        }
+                    }
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
+                    HStack(spacing: 10) {
+                        Text("Not in the list?").font(.system(size: 12, weight: .semibold))
+                        Text("Drag this tile into it.").font(.system(size: 12)).foregroundStyle(Onb.secondary)
+                        Spacer()
+                        AppTile().fixedSize()
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
-                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
-                .padding(.top, 22)
-                HStack(spacing: 12) {
-                    Text("Not in the list?").font(.system(size: 12, weight: .semibold))
-                    Text("Drag this tile into it.").font(.system(size: 12)).foregroundStyle(Onb.secondary)
-                    Spacer()
-                    AppTile().fixedSize()
-                }
-                .padding(.top, 14)
-                Spacer(minLength: 16)
-                OnbPrimaryButton(title: String(ui: "Continue"), wide: true, action: next)
-                    .disabled(!status.requiredGranted)
-                Button(action: next) {
-                    Text("Set up later").font(.system(size: 15, weight: .medium)).foregroundStyle(Onb.secondary)
-                        .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 6)
             }
-            .frame(width: 450)
+        } footer: {
+            SecondaryLink(title: String(ui: "Set up later"), fill: false, action: next).fixedSize()
+            Spacer()
+            OnbPrimaryButton(title: String(ui: "Continue"), action: next).disabled(!status.requiredGranted)
         }
-        .padding(.top, 64)
-        .padding(.horizontal, 48)
-        .padding(.bottom, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

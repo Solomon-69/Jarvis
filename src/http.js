@@ -10,7 +10,10 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
 import { agentSettings } from "./agent/settings.js";
+import { HiddenAgents } from "./channel/hidden.js";
 import { HiddenClaude } from "./channel/claude-hidden.js";
+import { HiddenCodex } from "./channel/codex-hidden.js";
+import { HiddenGemini } from "./channel/gemini-hidden.js";
 import { agentRoute } from "./agent/http.js";
 import { pointRoute } from "./point/http.js";
 import { platform } from "./platform/index.js";
@@ -96,7 +99,9 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
   runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
   runs.ready.then(() => runs.warm({ up: !!pickedBrain(rt) }));
-  runs.claude = new HiddenClaude({ channel: runs.channel, settings: () => agentSettings(rt), port: () => http.address()?.port ?? port, log: (m) => rt.log(m) });
+  const own = { channel: runs.channel, settings: () => agentSettings(rt), port: () => http.address()?.port ?? port, log: (m) => rt.log(m) };
+  runs.agents = new HiddenAgents([new HiddenClaude(own), new HiddenCodex(own), new HiddenGemini(own)]);
+  runs.claude = runs.agents.get("claude");
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
@@ -181,9 +186,9 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   http.listen(port, host, () => {
     setShortcutPort(http.address()?.port ?? port);
     rt.log(`app: listening on http://${host}:${port}/mcp`);
-    runs.claude.sync();
+    runs.agents.sync();
   });
-  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.claude.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

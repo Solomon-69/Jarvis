@@ -1,5 +1,6 @@
-// The Mac's own pointer, moved to where the agent acts. It is sky blue while the app moves it (BluePointer). The input still goes
-// straight to the app (native/), so a click lands even while the pointer is on its way. The person comes first: while
+// The Mac's own pointer, moved to where the agent acts, in plain view: it glides there on a slight curve, and a click is shown where
+// it lands. It is sky blue while the app moves it (BluePointer). The service waits for it (stage.js travel), so what the user sees
+// is what happens. The person comes first: while
 // their hand is on the mouse, or the moment they move it, the pointer is theirs and is not touched.
 import AppKit
 
@@ -7,7 +8,8 @@ import AppKit
 final class RealPointer: NSObject {
     /// Seconds since the last movement of the mouse or trackpad before the pointer may move by itself.
     static let quiet: TimeInterval = 0.7
-    static let duration: TimeInterval = 0.14
+    /// How long the pointer takes over `d` points; stage.js waits as long.
+    static func travel(_ d: CGFloat) -> TimeInterval { 0.16 + min(0.26, Double(d) * 0.00032) }
     /// How long the pointer stays blue after a step when no task of the bar is running (an outside agent's step).
     static let linger: TimeInterval = 3.5
     /// Whether a task of the bar is running: the pointer stays blue between its steps.
@@ -16,10 +18,11 @@ final class RealPointer: NSObject {
     private var watch: Timer?
     private var stepped: CFTimeInterval = 0
     private var link: CADisplayLink?
-    private var from = CGPoint.zero, to = CGPoint.zero, start: CFTimeInterval = 0, length = RealPointer.duration
+    private var from = CGPoint.zero, to = CGPoint.zero, start: CFTimeInterval = 0, length: TimeInterval = 0.2, bend = CGPoint.zero, clicks = false
 
     /// `point` in top-left global screen points, as the service reports it.
-    func glide(to point: CGPoint, speed: Double = 1) {
+    /// `click`: the step presses there, which the pointer shows as it arrives.
+    func glide(to point: CGPoint, speed: Double = 1, click: Bool = false) {
         guard !QuietHarness.on, Self.idle() > Self.quiet, NSEvent.pressedMouseButtons == 0, let here = CGEvent(source: nil)?.location else { return }
         stop()
         stepped = CACurrentMediaTime()
@@ -28,9 +31,12 @@ final class RealPointer: NSObject {
         from = here
         to = point
         start = CACurrentMediaTime()
-        length = Self.duration / max(0.25, speed)
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || hypot(to.x - from.x, to.y - from.y) < 3 { return warp(to) }
-        guard let screen = NSScreen.main else { return warp(to) }
+        let d = hypot(to.x - from.x, to.y - from.y), arc = min(46, d * 0.09)
+        length = Self.travel(d) / max(1, speed)
+        bend = d > 0 ? CGPoint(x: (to.y - from.y) / d * arc, y: -(to.x - from.x) / d * arc) : .zero // a hand never moves dead straight
+        clicks = click
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || d < 3 { return arrive() }
+        guard let screen = NSScreen.main else { return arrive() }
         let link = screen.displayLink(target: self, selector: #selector(frame(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -40,9 +46,15 @@ final class RealPointer: NSObject {
         let elapsed = CACurrentMediaTime() - start
         // The person moved the mouse meanwhile: leave it where they have it.
         if Self.idle() < elapsed { return stop() }
-        let t = min(1, elapsed / length), e = 1 - pow(1 - t, 3)
-        warp(CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e))
-        if t >= 1 { stop() }
+        let t = min(1, elapsed / length), u = pow(t, 0.8), e = u * u * u * (10 + u * (6 * u - 15)) // a hand's speed: leaves gently, arrives softly
+        let b = 4 * e * (1 - e)
+        if t >= 1 { stop(); return arrive() }
+        warp(CGPoint(x: from.x + (to.x - from.x) * e + bend.x * b, y: from.y + (to.y - from.y) * e + bend.y * b))
+    }
+
+    private func arrive() {
+        warp(to)
+        if clicks { blue.press() }
     }
 
     private func warp(_ p: CGPoint) {

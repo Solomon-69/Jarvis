@@ -133,7 +133,14 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/claude") { // {on}: the hidden Claude Code session as the decider, or not
       saveAgentSettings(runs.rt, { claudeHidden: body.on === true, ...(body.on === true && { decider: "auto" }) });
-      return json(res, 200, { claude: await runs.claude?.sync() ?? "off" });
+      await runs.agents?.sync();
+      return json(res, 200, { claude: runs.claude?.state ?? "off" });
+    }
+    if (url.pathname === "/agent/connect") { // {agent: "claude" | "codex" | "gemini" | ""}: the agent kept out of sight as the decider
+      const id = String(body.agent ?? "");
+      saveAgentSettings(runs.rt, { ...(id === "claude" ? { claudeHidden: true } : { claudeHidden: false, hiddenAgent: id }), ...(id && { decider: "auto" }) });
+      await runs.agents?.sync();
+      return json(res, 200, { state: runs.agents?.get(id)?.state ?? "off", agents: runs.agents?.states() ?? {} });
     }
     if (url.pathname === "/agent/decider") {
       return json(res, 200, runs.setDecider(body));

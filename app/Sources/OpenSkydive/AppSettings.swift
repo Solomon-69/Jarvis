@@ -56,8 +56,8 @@ final class AppSettings: ObservableObject {
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
     /// Last onboarding page reached before quitting (e.g. macOS "Quit & Reopen" after a permission grant).
     @Published var onboardingPage: Int { didSet { d.set(onboardingPage, forKey: "onboardingPage") } }
-    /// The edition picked in onboarding (Edition), nil until one is picked: Convenient signs in for the hosted model,
-    /// Geek brings its own.
+    /// What decides, as picked in onboarding (Edition), nil until then: an AI the user has (assistant), or a model of this Mac.
+    @Published var assistant: Assistant { didSet { d.set(assistant.rawValue, forKey: "assistant") } }
     @Published var edition: Edition? { didSet { d.set(edition?.rawValue, forKey: "edition") } }
     /// Show the app in the Dock and the app switcher (default), or run from the menu bar only.
     @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock"); applyDockPolicy() } }
@@ -101,6 +101,7 @@ final class AppSettings: ObservableObject {
         voiceVolume = min(1, max(0, d.object(forKey: "voiceVolume") as? Double ?? 1.0))
         onboardingDone = d.bool(forKey: "onboardingDone")
         onboardingPage = min(max(0, d.integer(forKey: "onboardingPage")), OnboardingView.pageCount - 1)
+        assistant = d.string(forKey: "assistant").flatMap(Assistant.init(rawValue:)) ?? .claude
         edition = d.string(forKey: "edition").flatMap(Edition.init(rawValue:))
         showInDock = d.object(forKey: "showInDock") as? Bool ?? true
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
