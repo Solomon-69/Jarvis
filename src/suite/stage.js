@@ -25,6 +25,8 @@ const page = (file, html) => async (dir) => { writeFileSync(join(dir, file), htm
 const picture = (file) => async (dir) => setSubject({ file: join(dir, file), folder: dir });
 const SCENES = [
   { say: /\bnext safari window\b/i, make: async (dir, say) => { await say("Open a new Safari window"); } },
+  { say: /^do (?:that|it) again\b/i, make: async (_dir, say) => { const ask = "What is 17 times 23?", r = await say(ask); return { before: { say: ask, text: String(r?.text ?? "") } }; } },
+  { say: /\bmy desktop\b/i, make: show("test.txt", "TextEdit") }, // windows have to be there to move away
   { cat: /web/i, say: /\bbanner\b|\bcookies?\b/i, make: page("Jarvis Test banner.html", BANNER) },
   { cat: /web/i, say: /\bbookmark\b/i, make: page("Jarvis Test page.html", PAGE("<h1>Herons</h1><p>A page to test with.</p>")) },
   { cat: /web/i, say: /\bskip \d+ seconds\b/i, make: page("Jarvis Test film.html", FILM) },
@@ -48,8 +50,9 @@ export const sceneOf = (t) => SCENES.find((s) => (!s.cat || s.cat.test(t.cat)) &
 export async function setScene(t, dir, say = async () => {}) {
   const s = sceneOf(t);
   if (!s) return;
-  await s.make(dir, say);
+  const made = await s.make(dir, say);
   await new Promise((ok) => setTimeout(ok, 700)); // until the window is up
+  return made;
 }
 
 // A test that leaves something changed is followed by the words that change it back.
@@ -59,18 +62,19 @@ const SOUND = /\bvolume\b|\bmute\b|\bsound\b|\blouder\b|\bquieter\b/i;
 const CLOSES = new Set(["Finder", "Preview", "QuickTime Player", "TextEdit", "Safari"]), OURS = /\bJarvis Test\b|^test\.txt\b/i;
 const idOf = (w) => `${w.app}|${w.title}|${w.id ?? ""}`;
 const windows = async (op) => { try { return (await op("windows", { app: "Finder" }))?.windows ?? []; } catch { return []; } };
+const hides = (run) => run("/usr/bin/defaults", ["read", "com.apple.dock", "autohide"]).then((v) => /^\s*(?:1|true)/i.test(v), () => false);
 let left = [];
 /** Closes the windows of test files that earlier tests opened, and nothing else. In Safari only the tab goes. */
-export async function closeLeft({ script = applescript } = {}) {
+export async function closeLeft({ script = applescript, op = async () => null } = {}) {
   for (const { app, title } of left.splice(0)) {
-    const name = JSON.stringify(title), what = app === "Safari" ? `repeat with w in windows\nclose (every tab of w whose name is ${name})\nend repeat` : `close (every window whose name is ${name})${app === "TextEdit" ? " saving no" : ""}`;
-    await script(`tell application ${JSON.stringify(app)}\n${what}\nend tell`, { timeout: 4000 }).catch(() => {});
+    if (app !== "Safari") { try { await op("closewindows", { app, title }); } catch { /* it stays */ } continue; }
+    await script(`tell application "Safari"\nrepeat with w in windows\nclose (every tab of w whose name is ${JSON.stringify(title)})\nend repeat\nend tell`, { timeout: 4000 }).catch(() => {});
   }
 }
 /** What a test may leave changed, noted before it runs: the returned function puts it back. `say` runs a phrase. */
 export async function putBackLater(t, say, { script = applescript, op = async () => null, run = (c, a) => exec(c, a, { timeout: 3000 }) } = {}) {
   const light = /\bbrightness\b/i.test(t.say) ? (await op("brightness", { step: 0 }).catch(() => null))?.now ?? null : null;
-  const dock = /\bdock\b/i.test(t.say) ? await run("/usr/bin/defaults", ["read", "com.apple.dock", "autohide"]).catch(() => "0") : null;
+  const dock = /\bdock\b/i.test(t.say) ? await hides(run) : null;
   const before = new Set((await windows(op)).map(idOf));
   const words = BACK.find(([re]) => re.test(t.say))?.[1];
   const was = SOUND.test(t.say) ? /(\d+)\|(true|false)/.exec(await script('set v to get volume settings\nreturn (output volume of v as text) & "|" & (output muted of v as text)', { timeout: 4000 }).catch(() => "")) : null;
@@ -78,9 +82,9 @@ export async function putBackLater(t, say, { script = applescript, op = async ()
     if (was) await script(`set volume output volume ${was[1]} output muted ${was[2]}`, { timeout: 4000 }).catch(() => {});
     if (light !== null) { const now = (await op("brightness", { step: 0 })).now; await op("brightness", { step: light - now }); }
     if (words) await say(words);
-    if (dock !== null) await script(`tell application "System Events" to set autohide of dock preferences to ${/^\s*(?:1|true)/i.test(dock)}`, { timeout: 4000 }).catch(() => {});
+    if (dock !== null && dock !== (await hides(run))) await op("systemkey", { code: 2, mods: ["cmd", "alt"] }).catch(() => {}); // the Dock's own shortcut
     // The next test may need what this one left in front, so only what an earlier test left goes now.
-    await closeLeft({ script });
+    await closeLeft({ script, op });
     left = (await windows(op)).filter((w) => !before.has(idOf(w)) && CLOSES.has(w.app) && OURS.test(w.title));
   };
 }

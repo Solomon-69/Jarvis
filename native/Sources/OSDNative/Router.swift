@@ -111,6 +111,7 @@ final class Router {
             return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "") }
         case "spaces": return try await Spaces.run(req["do"] as? String ?? "")
         case "control": return try await ControlCentre.flip(req["part"] as? String ?? "", want: req["want"] as? Bool)
+        case "closewindows": return Spaces.closeWindows(req["app"] as? String ?? "", title: req["title"] as? String ?? "")
         case "dockmenu": return try await Spaces.dockMenu(req["name"] as? String ?? "")
         case "owners": return Spaces.owners()
         case "nextwindow": return try Desk.nextWindow(pid: try await requireApp(req).pid)

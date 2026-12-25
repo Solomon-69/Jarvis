@@ -66,7 +66,7 @@ export class SuiteRun {
     if (/^stop$/i.test(t.say)) return this.stopTest(t);
     const picture = /\bpaint\b.*\brecipe\b/i.test(t.say) && this.recipes?.find((p) => p.title.toLowerCase().split(/\W+/).some((w) => w.length > 4 && t.say.toLowerCase().includes(w)));
     if (picture) { const r = await this.paintOne(picture); return { ...t, pass: r.ok, ms: r.ms, method: r.method, note: r.ok ? "the picture is in the folder" : r.text.slice(0, 200), round }; }
-    try { await setScene(t, this.ask.dir, (w) => this.say(w, { limit: 20_000, rules: false })); } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
+    try { const made = await setScene(t, this.ask.dir, (w) => this.say(w, { limit: 20_000, rules: false })); if (made?.before) this.before = made.before; } catch (e) { return { ...t, pass: null, ms: 0, method: "", note: `not run: ${e.message}`, round }; }
     const putBack = await putBackLater(t, (words) => this.say(words, { limit: 15_000 }), { op: (name, args) => helper(this.runs.rt)(name, args) });
     let tried = "", r, c;
     for (let i = 0; i < (round ? 1 : 3) && !this.halted; i++) {
@@ -166,7 +166,7 @@ export class SuiteRun {
       putInPlace(this.ask.dir, keep);
       if (i % 10 === 9) this.report();
     }
-    await closeLeft();
+    await closeLeft({ op: (name, args) => helper(this.runs.rt)(name, args) });
     if (!this.ask.ids) { await this.rounds_(this.results.rows.filter((r) => !r.round)); await this.paint(); }
     this.report();
     if (!this.halted && !this.ask.ids && /\bclean ?up\b/i.test(this.ask.rules)) await this.tidy(before);

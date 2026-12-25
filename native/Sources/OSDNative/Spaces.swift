@@ -86,7 +86,10 @@ enum Spaces {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { throw NativeError.notFound("no Dock") }
         let icons = AXHelpers.children(AXUIElementCreateApplication(dock.processIdentifier)).flatMap(AXHelpers.children)
         guard let icon = icons.first(where: { AXHelpers.str($0, kAXTitleAttribute).localizedCaseInsensitiveCompare(name) == .orderedSame }) else { throw NativeError.notFound("\(name) is not in the Dock") }
-        func items() -> [String] { AXHelpers.children(icon).flatMap(AXHelpers.children).map { AXHelpers.str($0, kAXTitleAttribute) }.filter { !$0.isEmpty } }
+        func items() -> [String] {
+            let menus = AXHelpers.children(icon) + [shownByDockHelper()].compactMap { $0 }
+            return menus.flatMap(AXHelpers.children).map { AXHelpers.str($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
+        }
         _ = AXUIElementPerformAction(icon, kAXShowMenuAction as CFString)
         if !(await until(700) { !items().isEmpty }) { // another menu was open and took it: that one is closed first
             try Desk.systemKey(code: 53, mods: [])
@@ -95,6 +98,37 @@ enum Spaces {
         }
         guard await until(1200, { !items().isEmpty }) else { throw NativeError.failed("the menu did not open") }
         return ["items": items()]
+    }
+
+    /// macOS 27 shows the menu of a Dock icon from a program of its own, which only tells of it at the place where it is.
+    private static func shownByDockHelper() -> AXUIElement? {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        guard let w = list.first(where: { $0[kCGWindowOwnerName as String] as? String == "DockHelper" && ($0[kCGWindowLayer as String] as? Int ?? 0) > 90 }),
+              let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return nil }
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(b.midX), Float(b.midY), &hit) == .success, var e = hit else { return nil }
+        while AXHelpers.str(e, kAXRoleAttribute) != kAXMenuRole {
+            var up: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(e, kAXParentAttribute as CFString, &up) == .success, let up else { return nil }
+            e = up as! AXUIElement
+        }
+        return e
+    }
+
+    /// Presses the close button of an app's windows with this title. Asks nothing of the person: Accessibility is enough.
+    static func closeWindows(_ app: String, title: String) -> [String: Any] {
+        let pids = NSWorkspace.shared.runningApplications.filter { $0.localizedName == app }.map(\.processIdentifier)
+        var closed = 0
+        for pid in pids {
+            var all: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &all) == .success, let windows = all as? [AXUIElement] else { continue }
+            for w in windows where AXHelpers.str(w, kAXTitleAttribute) == title {
+                var button: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(w, kAXCloseButtonAttribute as CFString, &button) == .success, let button else { continue }
+                if AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success { closed += 1 }
+            }
+        }
+        return ["closed": closed]
     }
 
     /// Whose windows are on the screen now, as "name#number": what is new after an action is what it opened.

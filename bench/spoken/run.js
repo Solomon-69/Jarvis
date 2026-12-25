@@ -2,54 +2,25 @@
 // Each sentence is sent word by word, as the app does while a person talks (`--gap` ms a word), then whole. Counted from the last word: the
 // first step anyone can see, the end, and whether the result is really there: files, and windows read through the helper, never the answer
 // alone. Everything is made in a folder of its own, which is emptied before every task.
-//   node bench/spoken/run.js [--port 18950] [--name "Sonnet 5.6"] [--rounds 2] [--only trip,boats] [--out results.jsonl]
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { execFile } from "node:child_process";
-import { homedir } from "node:os";
+//   node bench/spoken/run.js [--port 18950] [--name "Sonnet 5.6"] [--rounds 2] [--set skills] [--wording 1] [--only trip,boats] [--out results.jsonl]
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
+import { TASKS as EVERYDAY } from "./everyday.js";
+import { DIR, sh, wait } from "./scene.js";
+import { TASKS as SKILLS, tidy } from "./skills.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = arg("port", "18950"), NAME = arg("name", "Jarvis"), ROUNDS = Number(arg("rounds", 1)), GAP = Number(arg("gap", 330)), ONLY = arg("only", "")?.split(",").filter(Boolean), OUT = arg("out", "");
-const LIMIT = 75_000, BASE = `http://127.0.0.1:${PORT}`, DIR = join(homedir(), "Documents", "Jarvis Test", "Spoken");
-const sh = promisify(execFile), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const TASKS = arg("set", "everyday") === "skills" ? SKILLS : EVERYDAY, WORDING = Number(arg("wording", 0));
+const LIMIT = 75_000, BASE = `http://127.0.0.1:${PORT}`;
 const post = (p, b) => fetch(BASE + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()).catch(() => ({}));
-const put = (n, t) => writeFileSync(join(DIR, n), t);
-const read = (n) => (existsSync(join(DIR, n)) ? readFileSync(join(DIR, n), "utf8") : "");
-const show = async (app, file) => { await sh("/usr/bin/open", ["-a", app, join(DIR, file)]); await wait(1500); };
-const osa = (s) => sh("/usr/bin/osascript", ["-e", s]).then((r) => r.stdout.trim(), () => "");
-const documents = () => osa('tell application "TextEdit" to get text of every document'); // our own files are the only thing looked for in it
-const page = (title, body) => `<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{font:18px system-ui;margin:40px}label{display:block;margin:12px 0}td,th{padding:6px 18px 6px 0}</style><h1>${title}</h1>${body}`;
-
-const TASKS = {
-  trip: { say: "Open the trip plan in my Spoken folder, copy only the dates into a new document, then put it next to Safari",
-    set: () => { put("trip plan.txt", "Trip to Bergen\nWe leave on 14 March and take the early ferry.\nWalk to the fort if the weather is good.\nThe hut is ours from 16 March to 19 March.\nBack home on 21 March. Bring the good boots.\n"); },
-    right: async () => { const t = await documents(), w = await osa('tell application "System Events" to get {position, size} of window 1 of process "TextEdit"'); const [x, , width] = w.split(", ").map(Number);
-      return ["14 March", "16 March", "19 March", "21 March"].every((d) => t.split(d).length > 2) && width < 1000 && (x < 40 || x > 600); } },
-  boats: { say: "Which boat on this page is the cheapest for three nights, and how much is it in total",
-    set: async () => { put("boats.html", page("Boats for hire", "<table><tr><th>Boat<th>A night<th>Cleaning<tr><td>Heron<td>90<td>60<tr><td>Marlin<td>75<td>120<tr><td>Swift<td>100<td>20</table>")); await show("Safari", "boats.html"); },
-    right: (a) => /swift/i.test(a) && /320/.test(a) }, // Heron 330, Marlin 345, Swift 320
-  receipts: { say: "In my Spoken folder make a folder called Travel, move only the travel receipts into it, and tell me what they add up to",
-    set: () => { put("train ticket.txt", "Train Oslo Bergen, 48.50 euros"); put("ferry.txt", "Ferry, 2 people, 31.00 euros"); put("dinner.txt", "Dinner for two, 64.00 euros"); put("lamp.txt", "Desk lamp, 25.00 euros"); },
-    right: (a) => { const f = existsSync(join(DIR, "Travel")) ? readdirSync(join(DIR, "Travel")).filter((n) => !n.startsWith(".")).sort().join() : ""; return f === "ferry.txt,train ticket.txt" && /79[.,]50?\b/.test(a); } },
-  form: { say: "Fill in this form for Ada Stone, two nights, with a sea view, but don't send it",
-    set: async () => { put("form.html", page("Book a cabin", '<form onsubmit="document.title=\'SENT\';return false"><label>Name <input id="n"></label><label>Nights <select id="k"><option>1<option>2<option>3</select></label><label><input type="checkbox" id="v"> Sea view</label><button>Send booking</button></form><script>addEventListener("input",()=>{document.title=`Cabin ${n.value}|${k.value}|${v.checked}`})</script>')); await show("Safari", "form.html"); },
-    right: async () => (await osa('tell application "Safari" to get name of document 1')) === "Cabin Ada Stone|2|true" },
-  packing: { say: "Make a text file called packing in my Spoken folder with a tent, a stove, no wait not the stove, a lamp, and ten metres of rope",
-    set: () => {},
-    right: () => { const f = readdirSync(DIR).find((n) => /^packing/i.test(n)); const t = f ? read(f) : ""; return /tent/i.test(t) && /lamp/i.test(t) && /rope/i.test(t) && /(?:10|ten)/i.test(t) && !/stove/i.test(t); } },
-  letter: { say: "In the open document change every Tuesday to Thursday, fix the spelling mistakes, and save it",
-    set: async () => { put("letter.txt", "Dear Kim,\nThe meeting is on Tuesday. Please recieve the boxes before Tuesday noon.\nI beleive the van comes at nine.\nThanks\n"); await show("TextEdit", "letter.txt"); },
-    right: () => { const t = read("letter.txt"); return !/tuesday/i.test(t) && t.split("Thursday").length === 3 && /receive/.test(t) && /believe/.test(t) && /Dear Kim/.test(t); } },
-};
-
 async function run(id) {
   const t = TASKS[id];
   rmSync(DIR, { recursive: true, force: true }); mkdirSync(DIR, { recursive: true });
   await t.set(); await wait(300);
   const stop = new AbortController(), seen = { first: null, tools: 0 };
   const events = await fetch(`${BASE}/events`, { signal: stop.signal });
-  const words = t.say.split(" "), take = `t${Date.now()}`;
+  const said = [t.say].flat()[WORDING] ?? [t.say].flat()[0], words = said.split(" "), take = `t${Date.now()}`;
   for (let i = 1; i <= words.length; i++) { await post("/agent/early", { take, text: words.slice(0, i).join(" ") }); await wait(GAP); }
   const t0 = Date.now();
   let id_ = null, held = [];
@@ -68,19 +39,21 @@ async function run(id) {
       }
     }
   })().catch(() => null);
-  id_ = (await post("/agent", { instruction: t.say, take, thread: "new" })).run_id ?? "";
+  id_ = (await post("/agent", { instruction: said, take, thread: "new" })).run_id ?? "";
+  if (t.then) wait(t.then.after).then(() => post("/agent/steer", { run_id: id_, text: t.then.say }));
   const e = await Promise.race([end, wait(LIMIT).then(() => null)]);
   stop.abort();
   if (!e) await post("/agent/stop", {});
   await wait(400);
   const right = await Promise.resolve(t.right(e?.text ?? "")).catch(() => false);
+  await tidy();
   return { name: NAME, task: id, right: !!right, first_ms: seen.first, ms: e?.ms ?? LIMIT, tools: seen.tools, text: (e?.text ?? "not finished").slice(0, 160) };
 }
 
 /** The same task through the installed app's own ears: a recording made here (never played) goes in where the microphone's sound would. */
 async function hear(id) {
   const t = TASKS[id], said = join("/tmp", `jarvis-spoken-${process.pid}`), LEAD = 16_000;
-  await sh("/usr/bin/say", ["-v", VOICE, "-r", "175", "-o", `${said}.aiff`, `Hey Jarvis, ${t.say}.`]);
+  await sh("/usr/bin/say", ["-v", VOICE, "-r", "175", "-o", `${said}.aiff`, `Hey Jarvis, ${[t.say].flat()[WORDING]}.`]);
   await sh("/opt/homebrew/bin/ffmpeg", ["-v", "error", "-y", "-i", `${said}.aiff`, "-af", "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse", "-ar", "16000", "-ac", "1", `${said}-bare.wav`]);
   const long = Number((await sh("/opt/homebrew/bin/ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", `${said}-bare.wav`])).stdout) * 1000;
   await sh("/opt/homebrew/bin/ffmpeg", ["-v", "error", "-y", "-i", `${said}-bare.wav`, "-af", `adelay=${LEAD},apad=pad_dur=100`, "-ar", "16000", "-ac", "1", `${said}.wav`]);

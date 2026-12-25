@@ -113,14 +113,15 @@ test("the volume and a full screen are put back after their test", async () => {
 });
 
 test("the Dock and the windows of test files are put back, and nothing of the person's", async () => {
-  const ran = [], script = async (s) => { ran.push(s); return ""; }, run = async () => "0";
-  let shown = [{ app: "TextEdit", title: "Letter" }]; const op = async () => ({ windows: shown }), o = { script, op, run };
+  const ran = [], script = async (s) => { ran.push(s); return ""; }, keys = [], closed = [];
+  let hidden = "0"; const run = async () => hidden;
+  let shown = [{ app: "TextEdit", title: "Letter" }]; const op = async (n, a) => { if (n === "systemkey") keys.push(a.code); if (n === "closewindows") closed.push(a.title); return { windows: shown }; }, o = { script, op, run };
   const first = await putBackLater({ say: "Hide the Dock" }, null, o);
   shown = [...shown, { app: "TextEdit", title: "test.txt" }, { app: "Mail", title: "Jarvis Test" }, { app: "Notes", title: "Mine" }];
-  await first();
-  assert.match(ran.join(), /autohide of dock preferences to false/); assert.doesNotMatch(ran.join(), /close/, "the next test may need it");
+  hidden = "1"; await first();
+  assert.deepEqual(keys, [2]); assert.deepEqual(closed, [], "the next test may need it");
   await (await putBackLater({ say: "Undo that" }, null, o))();
-  assert.deepEqual(ran.filter((s) => /close/.test(s)).map((s) => /name is "([^"]+)"/.exec(s)[1]), ["test.txt"]);
+  assert.deepEqual(closed, ["test.txt"]);
 });
 
 test("\"it\" in the next test means what the last one made", async () => {

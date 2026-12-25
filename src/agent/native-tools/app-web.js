@@ -50,8 +50,6 @@ if URL of tab i of w starts with "https://github.com/${owner}/${name}/releases" 
 end repeat
 end repeat
 end tell`, { timeout: 4000 }).catch(() => {});
-/** The old copy, back from the bin: a reinstall that stops halfway must not cost the person their app. */
-const bringBack = (app) => applescript(`tell application "Finder" to move item ${JSON.stringify(app)} of trash to (path to applications folder)`, { timeout: 5000 });
 
 export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {}) {
   const { rt, agent, signal } = ctx, engine = rt?.engine, x = engine?.x;
@@ -129,7 +127,13 @@ export async function runAppWeb({ name, owner, replace = false } = {}, ctx = {})
   } catch (e) {
     rt.log?.(`app from the web ${name} stopped: ${took.join(", ")}: ${e.message}`);
     closePage(owner, name);
-    const back = binned && !existsSync(there) ? await bringBack(app).then(() => existsSync(there), () => false) : null;
+    // The old copy comes back from the bin: a reinstall that stops halfway must not cost the person their app.
+    let back = null;
+    if (binned && !existsSync(there)) {
+      await engine.plan({ app: "Finder", steps: [{ key: "cmd+z" }], state: "none" }).catch(() => {});
+      for (let i = 0; i < 50 && !existsSync(there); i++) await nap(EVERY_MS);
+      back = existsSync(there);
+    }
     const old = back === null ? "" : back ? ` The old copy of ${name} is back in Applications.` : ` ${name} is not installed now; its old copy is in the bin.`;
     return { text: `error: ${e.message}.${old} Done so far: ${took.join(", ") || "nothing"}` };
   }
