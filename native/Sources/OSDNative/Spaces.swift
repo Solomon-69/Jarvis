@@ -17,6 +17,11 @@ enum Spaces {
         let row = list.map { ($0["Spaces"] as? [[String: Any]] ?? []).compactMap { ($0["id64"] as? NSNumber)?.uint64Value } }
         return row.first { $0.contains(active()) } ?? row.first ?? []
     }
+    /// Is the desktop shown now one that an app in full screen has to itself (type 4)?
+    static var fullScreenNow: Bool {
+        let list = call("CGSCopyManagedDisplaySpaces", Displays.self)?(me)?.takeRetainedValue() as? [[String: Any]] ?? [], now = active()
+        return list.contains { ($0["Spaces"] as? [[String: Any]] ?? []).contains { ($0["id64"] as? NSNumber)?.uint64Value == now && ($0["type"] as? NSNumber)?.intValue == 4 } }
+    }
     private static func send(_ what: String) { _ = call("CoreDockSendNotification", Send.self)?("com.apple.\(what).awake" as CFString, 0) }
 
     private static func overview() -> AXUIElement? {

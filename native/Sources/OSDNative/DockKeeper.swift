@@ -16,13 +16,8 @@ enum DockKeeper {
         return (CFPreferencesCopyAppValue("autohide" as CFString, dock) as? Bool) ?? false
     }
 
-    /// Does the app in front fill the whole screen, on a desktop of its own?
-    private static var fullScreen: Bool {
-        let all = AXUIElementCreateSystemWide()
-        guard let app = AXHelpers.attr(all, kAXFocusedApplicationAttribute), CFGetTypeID(app) == AXUIElementGetTypeID() else { return true } // nobody knows: later
-        guard let win = AXHelpers.attr(app as! AXUIElement, kAXFocusedWindowAttribute), CFGetTypeID(win) == AXUIElementGetTypeID() else { return false }
-        return AXHelpers.bool(win as! AXUIElement, "AXFullScreen") == true
-    }
+    /// Does an app fill the whole screen, on a desktop of its own?
+    private static var fullScreen: Bool { Spaces.fullScreenNow }
 
     /// By the Dock's own shortcut (Option-Command-D), once: nothing is restarted. True when it is so now. While an app fills the whole screen
     /// macOS takes no notice of it; then it is asked again later.
@@ -36,6 +31,7 @@ enum DockKeeper {
 
     static func run(_ args: [String]) -> Never {
         if let i = args.firstIndex(of: "--dock-keeper"), i + 1 < args.count, let pid = pid_t(args[i + 1]) { keep(for: pid) }
+        if args.contains("--dock-check") { print("trusted \(AXIsProcessTrusted()) hides \(String(describing: hides)) full \(fullScreen)"); exit(0) }
         back()
         exit(0)
     }
