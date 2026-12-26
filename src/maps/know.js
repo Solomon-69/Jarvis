@@ -33,7 +33,13 @@ const PREMIERE = {
     ["undo mistake wrong back", "cmd+z undoes one step; check the timeline after every change"],
   ],
 };
-const ALL = [PREMIERE], MOST = 7;
+const MUSIC = {
+  of: /^com\.apple\.Music$/,
+  always: "An offer such as \"Get 3 months\" with \"Accept Now\" means there is no Apple Music plan: close it with its X, never accept it. Without a plan only Library, playlists of the person's own files and the free live radio play here. "
+    + "For any other song, artist or kind of music go on at once in the browser: open https://www.youtube.com/results?search_query=WORDS and start the first long video. Say in the answer that it plays there. Music needs a few seconds after it opens.",
+  lines: [],
+};
+const ALL = [PREMIERE, MUSIC], MOST = 7;
 /** The lines about what the request speaks of: a line counts by its words that were said, the ones few lines have most. */
 export function bestKnow(want, lines) {
   const sets = lines.map((l) => new Set(tokens(l[0]))), held = (w) => sets.filter((s) => s.has(w)).length;

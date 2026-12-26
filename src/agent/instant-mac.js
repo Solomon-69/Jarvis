@@ -48,7 +48,7 @@ const ROWS = [
   [/^(?:go to |switch to |show )?(?:the )?(next|previous|last) (?:desktop|space)$/, (m) => mac("desktop", { to: /^next/i.test(m[1]) ? "next" : "previous" })],
   [/^(?:make|create|add|open) (?:me )?(?:a |another )?(?:new )?(?:desktop|space)$/, () => mac("desktop", { to: "new" })],
   [/^(?:remove|close|delete) (?:the |that |this |the last )?(?:new )?(?:desktop|space)$/, () => mac("desktop", { to: "remove" })],
-  [/^(?:close|leave|exit) mission control$/, () => mac("views", { view: "close" })],
+  [/^(?:close|leave|exit) (?:mission control|(?:that|this|the) (?:over)?view)$/, () => mac("views", { view: "close" })],
   [/^(?:show|open) (?:me )?(?:the )?(.+?)(?:'s|’s)? dock menu$/, (m, find) => { const app = find(m[1]); return app ? mac("dock_menu", { app }) : null; }],
   [/^(?:go to |show )?(?:the )?next (.+?) window$/, (m, find) => { const app = find(m[1]); return app ? mac("next_window", { app }) : null; }],
   [/^(?:the )?next window$/, () => mac("next_window")],

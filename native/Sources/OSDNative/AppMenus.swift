@@ -68,10 +68,20 @@ enum AppMenus {
         return (parts + [key]).joined(separator: "+")
     }
 
+    /// The Apple menu without the commands that act at once: "Restart" beside "Restart…" restarts the Mac with no question.
+    private static func asking(_ items: [AXUIElement]) -> [AXUIElement] {
+        let titles = Set(items.map { AXHelpers.str($0, kAXTitleAttribute) })
+        return items.filter { !titles.contains(AXHelpers.str($0, kAXTitleAttribute) + "…") }
+    }
+
     /// Presses the command `path` names. A title is matched as MenuPick does, so nothing is pressed on a guess.
     static func press(pid: pid_t, path: [String]) throws -> [String: Any] {
-        var level = Array(AXHelpers.children(try bar(pid)).dropFirst())
+        let whole = AXHelpers.children(try bar(pid))
+        var level = Array(whole.dropFirst()), path = path
         var shown: [String] = []
+        if path.count > 1, let first = whole.first, ["apple", "\u{F8FF}", "\u{1F34E}"].contains(path[0].lowercased()) {
+            level = asking(items(of: first)); path.removeFirst(); shown = ["Apple"]
+        }
         for (i, want) in path.enumerated() {
             let titles = level.map { AXHelpers.str($0, kAXTitleAttribute) }
             guard let at = MenuPick.index(of: want, in: titles) else {
