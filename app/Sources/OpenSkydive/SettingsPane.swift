@@ -93,10 +93,10 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             }
         }
         switch self {
-        case .general, .shortcuts: return (Self.hex(0x9DB4C9), Self.hex(0x6F8AA3))
-        case .voice, .model, .skills: return (Self.hex(0x6BD0FF), Self.hex(0x1FA2FF))
-        case .permissions, .browsers: return (Self.hex(0x45A6FF), Self.hex(0x0A78F5))
-        case .agents, .service: return (Self.hex(0x4386F4), Self.hex(0x1A55DA))
+        case .general, .shortcuts: return (Self.hex(0x7C8CB8), Self.hex(0x4E5E8E))
+        case .voice, .model, .skills: return (Self.hex(0x5B82E8), Self.hex(0x3560D8))
+        case .permissions, .browsers: return (Self.hex(0x3C68DC), Self.hex(0x2149B8))
+        case .agents, .service: return (Self.hex(0x2F55C4), Self.hex(0x17348C))
         }
     }
 
