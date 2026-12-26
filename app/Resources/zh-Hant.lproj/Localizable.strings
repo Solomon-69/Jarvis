@@ -18,8 +18,6 @@
 "Minimize" = "縮到最小";
 "Close" = "關閉";
 "Open Command Bar" = "打開命令列";
-"Open Command Bar  (%@)" = "打開命令列  (%@)";
-"Stop  (%@)" = "停止  (%@)";
 "Permissions…" = "權限…";
 "Settings…" = "設定…";
 "Settings" = "設定";
@@ -28,20 +26,14 @@
 
 /* Onboarding and permissions */
 "Give Jarvis a hand" = "幫 Jarvis 一把";
-"Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings." = "開啟三項 macOS 授權後，它就能在背景工作時查看、按一下和聆聽。你隨時可以在「系統設定」中收回授權。";
 "Done" = "完成";
 "Granted" = "已授權";
 "Hand it the busywork" = "瑣事交給它";
-"Say or type a task. Jarvis does it in the apps you already use, while you keep working." = "說出或輸入一項任務。Jarvis 會在你常用的 App 裡把它做完，你照常做自己的事。";
-"Ask in your own words, by voice or by typing" = "用你自己的話說，開口或打字都行";
-"Works in apps behind your windows" = "被遮住的視窗裡照樣工作";
-"Your pointer and keyboard stay yours" = "指標和鍵盤始終歸你";
 "Next" = "下一步";
 "Continue" = "繼續";
 "Set up later" = "稍後設定";
 "Grant access" = "去授權";
 "Call it from anywhere" = "隨時隨地喚起它";
-"Change these keys any time in Settings › Shortcuts." = "隨時可在「設定 › 快速鍵」中更改這些按鍵。";
 "Start using Jarvis" = "開始使用 Jarvis";
 "Open or close the command bar from any app" = "在任何 App 中打開或關閉命令列";
 "Tap to talk and tap again to send, or hold it while you speak" = "輕點開始說話，再點一下傳送；也可以按住說話";
@@ -65,9 +57,6 @@
 "Screen Recording" = "螢幕錄製";
 "Accessibility" = "輔助使用";
 "Microphone" = "麥克風";
-"Lets Jarvis look at the one window it is working in, even behind other windows." = "讓 Jarvis 查看它正在操作的那個視窗，即使視窗被其他視窗擋住。";
-"Lets it read buttons and fields and click or type in background apps. Move the mouse and the pointer is yours again." = "讓它讀取按鈕和輸入欄位，並在背景 App 中點按或輸入。你一動滑鼠，指標就歸你控制。";
-"Only while you speak a task. Speech is turned into text on this Mac when macOS supports it." = "只在你說出任務時使用。macOS 支援時，語音在這台 Mac 上轉成文字。";
 
 /* Settings: tabs and General */
 "General" = "一般";
@@ -78,9 +67,7 @@
 "Off: Jarvis runs from the menu bar only and leaves the app switcher." = "關閉後：Jarvis 只在選單列執行，也不出現在 App 切換器中。";
 "Interface language" = "介面語言";
 "Same as macOS" = "跟隨 macOS";
-"While it works" = "工作期間";
 "Mouse speed" = "滑鼠速度";
-"Reserved: today every click happens in the background and the pointer never moves." = "保留選項：目前所有點按都在背景進行，指標不會移動。";
 "Permissions" = "權限";
 "Review permissions…" = "檢查權限…";
 
@@ -120,15 +107,7 @@
 "Voice" = "語音";
 "Start listening when the command bar opens" = "打開命令列時開始聆聽";
 "Engine" = "引擎";
-"Apple (on this Mac, streaming)" = "Apple（在這台 Mac 上，串流）";
-"Doubao (Volcengine, cloud)" = "豆包（火山引擎，雲端）";
-"App ID" = "App ID";
-"App ID (optional, legacy console)" = "App ID（選填，僅舊版主控台）";
-"Access Token" = "Access Token";
-"API Key or Access Token" = "API Key 或 Access Token";
 "Save" = "儲存";
-"From the Volcengine speech console: an app with Doubao streaming ASR 2.0 enabled. Speech is sent to Volcengine." = "在火山引擎語音主控台建立一個已開通豆包串流語音辨識 2.0 的應用程式。語音會傳送到火山引擎。";
-"From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine." = "在火山引擎語音主控台取得：新版主控台直接填 API Key（App ID 留空），舊版主控台填 App ID 和 Access Token。語音會傳送到火山引擎。";
 "Language" = "語言";
 "Automatic (finds your language)" = "自動（辨識你說的語言）";
 
@@ -152,10 +131,7 @@
 "Same as vision provider" = "與視覺供應商相同";
 "%@ (%@)" = "%1$@（%2$@）";
 "Claude Code model" = "Claude Code 模型";
-"Default (Claude Code setting)" = "預設（沿用 Claude Code 設定）";
-"Sonnet (faster)" = "Sonnet（較快）";
 "Opus" = "Opus";
-"Haiku (fastest)" = "Haiku（最快）";
 "Your choice is used from the next task on." = "決策方和規劃器供應商在儲存後的下一個任務生效。Claude Code 模型在啟動 `jarvis claude` 時生效（執行中的工作階段裡用 `/model sonnet` 切換）。";
 "Model speed" = "模型速度";
 "Fast" = "快速";
@@ -197,13 +173,7 @@
 "Another process (for example a LaunchAgent) runs this service; restart it there to apply changes." = "此服務由其他程序（例如 LaunchAgent）執行；請在那裡重新啟動以套用變更。";
 "Service: %@" = "服務：%@";
 "starting…" = "正在啟動…";
-"running (managed outside the app) · %@" = "執行中（由 App 以外管理）· %@";
-"running (hosted by the app) · %@" = "執行中（由 App 託管）· %@";
-"not running · %@" = "未執行 · %@";
-"Node.js or the service files were not found" = "找不到 Node.js 或服務檔案";
-"started, but /health does not answer" = "已啟動，但 /health 沒有回應";
 "could not start: %@" = "無法啟動：%@";
-"exited with status %@" = "已結束，狀態碼 %@";
 
 /* Command bar */
 "I'm all ears…" = "我在聽…";
@@ -222,7 +192,6 @@
 "Expand the output" = "展開輸出";
 "Close the output" = "關閉輸出";
 "Decider mode" = "決策模式";
-"Only the connected assistants" = "已接入的 MCP 代理程式";
 "Only the model on this Mac model" = "內建規劃器模型";
 "Click to switch the command bar's decision model. Current: %@ (%@)." = "按一下以切換命令列的決策模型。目前：%1$@（%2$@）。";
 "The command bar's agent plans with %@ (%@)." = "命令列代理程式用 %1$@（%2$@）規劃。";
@@ -236,13 +205,11 @@
 " Last used by: %@." = "最近的 MCP 用戶端：%@。";
 " Token quota: %@ of %@ left in the provider's current window." = "Token 額度：供應商目前週期內剩餘 %1$@ / %2$@。";
 " Runs on this Mac, with no limit." = "本機執行：沒有 Token 額度限制。";
-"the agent loop is not in this service yet" = "目前的服務還沒有代理程式迴圈";
 
 /* Run activity */
 "Planning…" = "規劃中…";
 "Steering: %@" = "修正：%@";
 "Continuing: %@" = "繼續：%@";
-"Queued: %@ (%@)" = "已排入佇列：%1$@（%2$@）";
 "Stopped" = "已停止";
 "Failed" = "失敗";
 "%@ in %@" = "在 %2$@ 中%1$@";
@@ -261,24 +228,18 @@
 "The microphone stopped sending audio" = "麥克風停止了聲音輸入";
 "Microphone could not start: %@" = "麥克風無法啟動：%@";
 "No microphone is available on this Mac" = "此 Mac 上沒有可用的麥克風";
-"Doubao voice needs an App ID and Access Token in Settings" = "豆包語音需要在「設定」中填寫 App ID 和 Access Token";
-"Doubao error %@: %@" = "豆包錯誤 %1$@：%2$@";
 "Voice input keeps stopping" = "語音輸入不斷中斷";
-"Listening · Doubao (Volcengine)" = "聆聽中 · 豆包（火山引擎）";
 "Listening in %@ · on this Mac" = "正在以%@聆聽 · 在這台 Mac 上";
 "Checking: %@" = "判斷中：%@";
 "Rewriting: %@" = "改寫中：%@";
-"Not for me: %@" = "不是對我說的：%@";
 "Sent: %@" = "已傳送：%@";
 
 /* Settings sidebar, task list and voice (2026-12-16 settings and voice rewrites) */
-"On-device speech: %@" = "本機語音辨識：%@";
 "Allow…" = "允許…";
 "macOS ties each approval to Jarvis.app. Turning one off in System Settings takes effect at once." = "macOS 把每項授權綁定到 Jarvis.app。在「系統設定」中關閉某項授權會立即生效。";
 "Connected Agents" = "已連線的代理程式";
 "How Jarvis appears on your Mac and how it behaves while it controls apps." = "Jarvis 在 Mac 上如何顯示，以及操控 App 時的行為。";
 "The keys that open the command bar, start voice input and stop a running task." = "打開命令列、開始語音輸入和停止執行中任務的按鍵。";
-"The speech engine, its language, your vocabulary and how what you say is cleaned up." = "語音引擎、辨識語言、你的詞庫，以及如何整理你說的話。";
 "The models that see the screen and plan each step, how the agent decides, and what it remembers." = "看螢幕和規劃每一步的模型、代理程式如何決策，以及它記住的內容。";
 "The part of Jarvis that does the work, and how it is doing." = "實際執行任務的本機服務：狀態、端點、版本和記錄。";
 "The macOS approvals Jarvis needs to see and control apps for you." = "Jarvis 替你查看和操控 App 所需的 macOS 授權。";
@@ -290,16 +251,9 @@
 "+%lld more running" = "另有 %lld 個正在執行";
 "%@: %@ · 1 step" = "%1$@：%2$@ · 1 步";
 "%@: %@ · %lld steps" = "%1$@：%2$@ · %3$lld 步";
-"Speech is recognised on this Mac as you talk, in one language per take. Automatic uses the keyboard input source that is active when listening starts: Pinyin listens in Chinese, ABC in English." = "邊說邊在這台 Mac 上辨識，每段語音只按一種語言辨識。「自動」會依開始聆聽時的鍵盤輸入方式：拼音時聽中文，ABC 時聽英文。";
-"Names and terms to recognise, separated by commas or lines; running apps are added automatically. Write \"heard => meant\" to always replace a word the recogniser gets wrong." = "需要辨識的名稱和術語，以逗號或換行分隔；正在執行的 App 會自動加入。寫成「聽到的 => 想說的」，就會一律替換辨識錯的詞。";
 "The agent's model fixes misheard words against the vocabulary, adds punctuation and drops filler words, in the same call that checks a take is meant for the agent." = "代理程式的模型會對照詞庫修正聽錯的詞、加上標點、去掉贅詞，與判斷這段話是否說給代理程式的是同一次呼叫。";
-"Access Token saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing." = "Access Token 已存入鑰匙圈。語音使用豆包串流語音辨識 2.0，具二次校正和語意順滑。";
-"Key saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing." = "金鑰已存入鑰匙圈。語音使用豆包串流語音辨識 2.0，具二次校正和語意順滑。";
 "Vocabulary" = "詞庫";
-"Speak replies aloud" = "語音播報回覆";
 "Voice feedback" = "語音回饋";
-"Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "Mars 用 Gemini 聲音說出開始做什麼、進度和結果，從不使用系統合成聲：開啟即時影像（設定 > 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子，每個任務約 0.3 點數。沒有線上聲音時保持靜默，並在命令列說明原因。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。";
-"Voice feedback needs a signed-in plan" = "語音回饋需要登入並有方案";
 "Voice feedback is unavailable right now" = "語音回饋暫時無法使用";
 "Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
 "Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
@@ -308,102 +262,33 @@
 "Rewrite what I say before sending" = "傳送前改寫我說的話";
 
 /* Support */
-"Contact Support…" = "聯絡客服…";
 "Contact Support" = "聯絡客服";
-"Jarvis Support" = "Jarvis 客服";
 "Help" = "說明";
-"Questions or problems?" = "有問題或遇到狀況？";
-"Chat with the Jarvis team. Signed in, support sees your account; otherwise you chat as a guest." = "與 Jarvis 團隊線上溝通。登入後客服能看到你的帳號；未登入則以訪客身分溝通。";
-"Connecting to support…" = "正在連線客服…";
-"Support chat couldn't load" = "無法載入客服對話";
 "Check your internet connection, then try again." = "請檢查網路連線，然後再試一次。";
 "Try Again" = "再試一次";
 
 /* Account (AccountSettings.swift, AccountSheets.swift, AccountClient.swift) */
 "Account" = "帳號";
-"Sign in with the website" = "前往官網登入";
-"Waiting for the browser…" = "正在等待瀏覽器⋯";
 "See plans" = "查看方案";
-"Uses your MarsDataAI account. Jarvis keeps only a device token, which signing out revokes." = "使用你的 MarsDataAI 帳號。Jarvis 只保存一個裝置權杖，登出時會將其撤銷。";
-"Signed in as" = "目前帳號";
 "Plan" = "方案";
-"No plan" = "未訂閱";
-"Free trial" = "免費試用";
-"Free trial, ends %@" = "免費試用，%@ 到期";
-"Waiting for your %@ payment. The plan switches on by itself once it is paid." = "正在等待 %@ 付款，付款成功後方案會自動開通。";
-"Payment received: %@ is active." = "已收到付款：%@ 已開通。";
 "plan" = "方案";
-"Usage this month" = "本月用量";
-"Choose a plan" = "選擇方案";
-"Try it free first" = "先免費試用";
-"New accounts get 2,000 free credits for the hosted models, for 30 days. No payment needed: sign in and start." = "新帳號贈送 2,000 點數，30 天內可用於託管模型。無需付款，登入即可開始。";
 "Start free trial" = "開始免費試用";
-"Free trial: %@ credits left" = "免費試用：剩餘 %@ 點數";
-"Your trial ends %@. Buying a plan now adds its credits to what you have left; the plan then runs 30 days from today." = "試用 %@ 到期。現在購買方案，會把方案點數加到剩餘點數上，效期從今天起算 30 天。";
-"Keep using the free trial" = "繼續免費試用";
 "%@ credits" = "%@ 點數";
-"Adds only %@ credits to the %@ you have." = "只會在你現有的 %2$@ 點數上增加 %1$@ 點數。";
-"Adds %@ credits to the %@ you have." = "在你現有的 %2$@ 點數上增加 %1$@ 點數。";
-"New accounts get 2,000 free credits for the hosted models, for 30 days. No payment needed." = "新帳號贈送 2,000 點數，30 天內可用於託管模型，無需付款。";
-"Sign in and start free trial" = "登入並開始免費試用";
-"Credits left" = "剩餘點數";
 "%@ of %@" = "%1$@ / %2$@";
 "%@, ends %@" = "%1$@，%2$@ 到期";
-"Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click, and no credits are used until then." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項權限，Jarvis 看不到也點不了；授權前不會消耗點數。";
 "Allow" = "去允許";
 "Open the permissions page" = "打開權限頁面";
-"Message from Jarvis" = "來自 Jarvis 的訊息";
-"Chat with support" = "聯絡客服";
 "OK" = "好";
-"Change plan" = "變更方案";
 "Refresh" = "重新整理";
-"Sign out" = "登出";
-"Use the hosted model for the agent" = "代理程式使用託管模型";
-"On: tasks run on Jarvis's hosted model and count against your plan. Off: the planner set in Model is used." = "開啟：任務在 Jarvis 託管模型上執行，計入方案用量。關閉：使用「模型」中設定的規劃模型。";
 "Troubleshooting" = "疑難排解";
-"Send logs to support…" = "傳送記錄檔給客服⋯";
-"User ID" = "使用者 ID";
 "Copied" = "已拷貝";
-"Share usage log" = "分享使用記錄";
-"Give support your User ID to have a problem looked at. The usage log records which kind of action ran on which app and whether it worked; it never sends what you type or say, what is on screen, or any file." = "把使用者 ID 提供給客服，即可排查問題。使用記錄只記下在哪個 App 上執行了哪類操作、是否成功；不會傳送你輸入或說的話、螢幕內容或任何檔案。";
-"Current plan" = "目前方案";
 "Buy" = "購買";
 "Card" = "信用卡 / 簽帳卡";
-"Card and more, on Stripe" = "信用卡等方式，在 Stripe 頁面完成";
-"Pay securely with Alipay" = "使用支付寶安全付款";
-"Pay securely with WeChat Pay" = "使用微信安全付款";
-"Try hosted models on small tasks" = "先在小任務上試試託管模型";
-"Everyday use across apps" = "跨 App 的日常使用";
-"Heavy, all-day automation" = "全天候重度自動化";
-"Hosted vision model, no key needed" = "託管視覺模型，無需自備金鑰";
-"Log upload and long-term memory" = "記錄檔上傳和長期記憶";
-"/ 30 days" = "/30 天";
-"Payment method" = "付款方式";
-"30-day plan, no auto-renewal" = "30 天方案、不自動續訂";
 "Pay %@" = "支付 %@";
-"Opening the payment page…" = "正在開啟付款頁⋯";
-"Open the payment page again" = "重新開啟付款頁";
-"Choose another plan" = "選擇其他方案";
-"Choose a plan again" = "重新選擇方案";
-"This order passed its payment deadline. Choose a plan again." = "本次訂單已超過付款時限，請重新選擇方案。";
-"The payment page did not open. Please try again." = "付款頁沒有開啟，請再試一次。";
-"The plans did not load. Close this page and open it again." = "方案沒有載入，請關閉後重新開啟。";
-"Switching plans starts a new 30 days today; the 1 day left on %@ is not kept." = "換成其他方案會從今天起重新計 30 天，%@ 剩餘的 1 天不保留。";
-"Switching plans starts a new 30 days today; the %lld days left on %@ are not kept." = "換成其他方案會從今天起重新計 30 天，%2$@ 剩餘的 %1$lld 天不保留。";
-"WeChat Pay" = "微信支付";
-"Alipay" = "支付寶";
-"Send logs to support" = "傳送記錄檔給客服";
-"These files go to Jarvis support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent." = "以下檔案會傳給 Jarvis 客服，用來排查問題。金鑰和權杖會先被移除；截圖和螢幕內容不會傳送。";
-"What happened? (optional)" = "發生了什麼事？（選填）";
 "Send" = "傳送";
-"Sending…" = "正在傳送⋯";
-"Sent. Quote ticket %@ when you contact support." = "已傳送。聯絡客服時請提供工單編號 %@。";
-"Keep a long-term memory in my account" = "在我的帳號中保留長期記憶";
 "Delete" = "刪除";
-"Long-term memory" = "長期記憶";
 "The service did not answer." = "服務沒有回應。";
 "Skills" = "技能";
-"Manage skills on the website…" = "在網頁主控台管理技能⋯";
 /* What's New */
 "What's New" = "最新動態";
 "What we changed in Jarvis, newest first." = "Jarvis 最近更新了什麼，最新的在最上面。";
@@ -436,40 +321,11 @@
 /* Update check (UpdateCheck.swift, UpdateBanner.swift, SettingsView.swift) */
 "Check for Updates…" = "檢查更新…";
 "Checking…" = "正在檢查…";
-"Update Available (v%@)…" = "有新版本（v%@）…";
-"Update & Restart (v%@)" = "更新並重新啟動（v%@）";
-"Downloading v%@ (%lld%%)…" = "正在下載 v%@（%lld%%）…";
-"Verifying v%@…" = "正在驗證 v%@…";
-"Installing v%@…" = "正在安裝 v%@…";
 "Updates" = "更新";
-"Automatically download updates" = "自動下載更新";
-"Downloads verified updates in the background and installs them when you restart or quit." = "在背景下載並驗證新版本，重新啟動或結束應用程式時自動安裝。";
 "Version %@" = "版本 %@";
-"Update Ready" = "更新已就緒";
-"Update Available" = "有可用更新";
-"Downloading Update…" = "正在下載更新…";
-"Verifying Update…" = "正在驗證更新…";
-"Installing Update…" = "正在安裝更新…";
-"Update Failed" = "更新失敗";
-"Jarvis v%@ is ready to install." = "Jarvis v%@ 已準備就緒，可以安裝。";
 "Jarvis v%@ is available." = "Jarvis v%@ 已發布。";
-"Verifying Jarvis v%@…" = "正在驗證 Jarvis v%@…";
-"Restarting into v%@…" = "正在重新啟動以升級至 v%@…";
 "Later" = "稍後";
-"Update & Restart" = "更新並重新啟動";
-"Download Update" = "下載更新";
-"Installing…" = "正在安裝…";
 "Retry" = "重試";
-"Could not download the update." = "無法下載更新。";
-"The downloaded update failed checksum verification." = "下載的更新檔雜湊值驗證失敗。";
-"Could not extract the update archive." = "無法解壓縮更新檔。";
-"The update failed code signature verification." = "更新檔程式碼簽章驗證失敗。";
-"Move Jarvis to Applications to install updates automatically." = "請將 Jarvis 移至「應用程式」資料夾以支援自動更新。";
-"Could not install the update." = "無法安裝更新。";
-"Jarvis is up to date" = "Jarvis 已是最新版本";
-"Version %@ is the newest release." = "版本 %@ 是目前最新的發布版本。";
-"Could not check for updates" = "無法檢查更新";
-"Check your connection and try again." = "請檢查網路連線後再試。";
 "Open the command bar" = "打開命令列";
 "Stop" = "停止";
 "Listening" = "正在聽";
@@ -479,11 +335,7 @@
 /* Voice capsule in the command bar (VoiceMenu) */
 "Voice input model" = "語音輸入模型";
 "Apple · on this Mac" = "Apple · 本機";
-"Doubao streaming ASR 2.0 · Volcengine" = "豆包串流語音辨識 2.0 · 火山引擎";
-"Set up…" = "設定…";
 "Voice settings…" = "語音設定…";
-"Doubao 2.0" = "豆包 2.0";
-"Doubao · not set up" = "豆包 · 尚未設定";
 "Other assistants" = "MCP 工具";
 "Click to pick the voice input model. Set each one up in Settings > Voice." = "按一下選擇語音輸入模型。在「設定 > 語音」中設定每個模型。";
 "Speech recognition vocabulary" = "語音辨識詞庫";
@@ -497,7 +349,6 @@
 "Add an entry" = "加入一條";
 "Remove the selected entries" = "刪除選取的項目";
 "“With” is a name or term the recogniser should expect. Fill in “Replace” too, and every time it hears that, it writes “With” instead. Running apps are added automatically." = "「取代為」是需要辨識的名稱或術語。同時填寫「取代」後，每次辨識出「取代」裡的字，都會改寫成「取代為」。執行中的 App 會自動加入。";
-"%@ (on this computer)" = "%@（本機）";
 "Add and download" = "加入並下載";
 "Add folder…" = "加入資料夾…";
 "Add model…" = "加入模型…";
@@ -507,10 +358,8 @@
 "In use" = "使用中";
 "Local models" = "本機模型";
 "Local models recognise speech on this computer, with no account and no network once downloaded. The first download also adds a helper (%@)." = "本機模型在這台電腦上辨識語音，下載後不需要帳號，也不用連網。任何 sherpa-onnx 模型都可以：串流的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附 tokens.txt 即可。第一次下載會一併下載執行環境（%@）。";
-"Local voice models need an Apple silicon or Intel Mac, or a 64-bit Windows PC." = "本機語音模型需要 Apple 晶片或 Intel 晶片的 Mac，或 64 位元 Windows 電腦。";
 "Local" = "本機";
 "SHA-256 (optional)" = "SHA-256（選填）";
-"Speech is recognised on this computer by the local model as you talk; nothing is sent anywhere. Download, add or delete models under Local models." = "邊說邊由本機模型在這台電腦上辨識，不會傳送到任何地方。在「本機模型」中下載、加入或刪除模型。";
 "Use" = "使用";
 "Listening · %@ · on this computer" = "聆聽中 · %@ · 本機";
 "Local · removed" = "本機 · 已移除";
@@ -528,18 +377,12 @@
 "Local %lld" = "本機 %lld";
 "Remote %lld" = "遠端 %lld";
 "Recommended" = "推薦";
-"Built into macOS" = "macOS 內建";
 "Remote" = "遠端";
-"More models" = "更多模型";
 "Installed" = "已安裝";
 "Ready" = "已就緒";
 "Set up" = "設定";
 "Apple dictation" = "Apple 聽寫";
-"Streams as you talk with your vocabulary; one language per take." = "邊說邊出字，支援你的詞庫；每段語音只用一種語言。";
-"On this Mac · no download" = "本機 · 不需下載";
 "Doubao streaming ASR 2.0" = "豆包串流語音辨識 2.0";
-"Volcengine's cloud model: strong on Chinese, names and mixed speech. Audio is sent to Volcengine." = "火山引擎的雲端模型：中文、人名和中英混說辨識能力強。語音會傳送到火山引擎。";
-"Needs an App ID and Access Token" = "需要 App ID 和 Access Token";
 "%@ download" = "下載 %@";
 "Added by you" = "你加入的";
 "Voice models to download and use, your vocabulary and how what you say is cleaned up." = "可下載和使用的語音模型、你的詞庫，以及如何整理你說的話。";
@@ -548,59 +391,25 @@
 "Key" = "API 金鑰";
 "Accurate" = "準確";
 "Punctuation" = "標點";
-"Online models run in the provider's cloud: strong accuracy, but they need the network and send your audio there." = "線上模型在服務商的雲端執行：準確度高，但需要連網，語音會傳送給服務商。";
-"Local models run on this computer: private, and they work offline once downloaded." = "本機模型在這台電腦上執行：保護隱私，下載後離線也能用。";
-"Pick the model that hears you. Local models stay on this computer; online models send audio to their provider." = "選擇聽你說話的模型。本機模型只在這台電腦上執行；線上模型會把語音傳送給服務商。";
 "Accuracy" = "準確度";
 "Speed" = "速度";
 "Best for Chinese and English" = "中英混說首選";
 "Smallest" = "最小";
-"**Streams as you talk** and knows **your vocabulary**; one language per take." = "**邊說邊出字**，認得**你的詞庫**；每段語音只用一種語言。";
-"Real-time" = "即時";
 "Best for Chinese" = "中文首選";
-"Volcengine's cloud model: **strong on Chinese, names and mixed speech**. Audio is sent to Volcengine." = "火山引擎的雲端模型：**中文、人名和中英混說辨識能力強**。語音會傳送到火山引擎。";
-"Chinese, English" = "中文、英語";
-"After each pause" = "停頓後出字";
 
 /* Mars Voice (MarsVoice.swift, VoiceMarsCard.swift) */
 "Mars Voice" = "Mars 語音";
-"Mars Voice · cloud" = "Mars 語音 · 雲端";
-"Mars Voice · sign in" = "Mars 語音 · 需登入";
-"Plan credits" = "方案額度";
 "Sign in" = "登入";
-"Sign in…" = "登入…";
 "Local voice model" = "本機語音模型";
-"Listening · Mars Voice · cloud" = "聆聽中 · Mars 語音 · 雲端";
-"Included with your plan" = "方案內含";
-"Jarvis's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the Jarvis account server; it uses your plan's credits." = "Jarvis 的雲端模型：中英文**邊說邊出字**、**附標點**，並認得**你的詞彙表**。語音會傳送到 Jarvis 帳號伺服器，消耗方案額度。";
 
 /* Settings > Skills and Settings > Memory (SkillsSettings.swift, MemorySettings.swift, LockedFeature.swift) */
 "Memory" = "記憶";
-"Optional: hosted models, plans, sending logs to support, and the skills and memory that follow you across Macs." = "選用：託管模型、方案、將日誌傳送給支援團隊，以及跨 Mac 同步的技能和記憶。";
-"Step-by-step guides the agent follows when your words name a task: your own, your account's and the built-in ones." = "當你的話提到某類任務時，代理程式會照著做的逐步指南：包括你自己的、帳號裡的和內建的。";
-"What the agent remembers about you across sessions and Macs, kept in your account." = "代理程式跨工作階段、跨 Mac 記住的關於你的脈絡，儲存在你的帳號裡。";
-"Sign in to use hosted models, send logs to support, and unlock skills and long-term memory that sync across Macs. Signing in is optional: everything else on this Mac keeps working without it." = "登入後可使用託管模型、將日誌傳送給支援團隊，並解鎖跨 Mac 同步的技能和長期記憶。登入是選用的：不登入，這台 Mac 上的其他功能照常可用。";
-"%lld synced from your account" = "已從帳號同步 %lld 個";
 "On" = "開啟";
-"Skills and memory" = "技能與記憶";
-"Sign in to unlock" = "登入後解鎖";
-"Sign in to unlock syncing skills and memory" = "登入後解鎖同步技能和記憶";
-"Signed in, the agent follows your skills and remembers your context on every Mac you use, so tasks take fewer steps and go wrong less often." = "登入後，代理程式在你使用的每台 Mac 上都會依照你的技能執行、記住你的脈絡，任務步驟更少，出錯更少。";
-"What signing in unlocks" = "登入後解鎖";
-"Write a skill once on the website; every Mac you sign in to follows it when your words name the task." = "在網站上寫一次技能，你登入的每台 Mac 在你提到這類任務時都會照著做。";
-"Your requests and finished tasks are remembered, so the agent starts each task already knowing your context." = "記住你的要求和已完成的任務，代理程式每次開始任務時就已了解你的脈絡。";
-"See what the agent uses" = "看清代理程式用了什麼";
-"Browse every skill and memory note here, open any of them in full and delete what you no longer want." = "在這裡瀏覽每個技能和每則記憶，開啟查看全文，刪除不再需要的內容。";
 "My playbooks" = "我的劇本";
-"From my account" = "來自我的帳號";
 "Built-in" = "內建";
 "Markdown files in the playbooks folder on this Mac. Edit them in any editor; the next task reads the change." = "這台 Mac 劇本資料夾裡的 Markdown 檔案。用任何編輯器修改，下一個任務就會讀到變更。";
-"Skills from your account, kept in step on every Mac you sign in to. Edit them on the website." = "來自你帳號的技能，在你登入的每台 Mac 上保持一致。請在網站上編輯。";
 "Guides that ship with Jarvis. They come in only when none of your own skills matches." = "Jarvis 內建的指南，只在你自己的技能都不符合時才會用到。";
-"Syncing…" = "正在同步…";
-"Sync now" = "立即同步";
 "Open playbooks folder" = "打開劇本資料夾";
-"A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over account skills of the same name, and both win over the built-in ones." = "只有當你的話包含技能的某個觸發詞時，這個技能才會進入任務，所以代理程式只讀這次任務需要的指南。你自己的劇本優先於帳號裡同名的技能，兩者都優先於內建技能。";
 "Triggers" = "觸發詞";
 "Length" = "長度";
 "%lld characters" = "%lld 個字元";
@@ -608,65 +417,24 @@
 "Show full skill…" = "查看完整技能…";
 "Replaced" = "已被取代";
 "Triggers: %@" = "觸發詞：%@";
-"When on, what you ask for and the tasks the agent finishes are kept in your account and given to the agent at the start of each task, on any Mac you sign in to. Your current words always win over what it remembers." = "開啟後，你的要求和代理程式完成的任務會儲存在你的帳號裡，並在你登入的任何 Mac 上、每個任務開始時交給代理程式。你當下說的話永遠優先於它記住的內容。";
-"Search memory" = "搜尋記憶";
 "Loading…" = "正在載入…";
-"Nothing remembered yet. Notes appear here after your next tasks." = "還沒有記憶。完成下一個任務後，記憶會出現在這裡。";
 "Show %lld more of %lld" = "再顯示 %1$lld 則（共 %2$lld 則未顯示）";
-"Remembered (%lld)" = "已記住（%lld）";
-"Reload the memory" = "重新載入記憶";
-"The agent is given the newest 40 notes. Delete a line and no Mac uses it again." = "代理程式會拿到最新的 40 則記憶。刪除一則後，任何 Mac 都不會再用到它。";
-"Something you asked for" = "你提出的要求";
-"A task the agent finished" = "代理程式完成的任務";
-"Saved in the Keychain · paste to replace" = "已儲存在鑰匙圈中 · 貼上可取代";
 "Paste a key" = "貼上 Key";
-"Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。";
-"Open Settings > Account" = "開啟「設定 › 帳號」";
-"Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。";
-"No agent is connected to the command bar. Connect one over MCP (for Claude Code: jarvis claude), or switch to Auto or Only the model on this Mac in the Agent menu." = "沒有代理程式連線到命令列。請透過 MCP 接入命令列決策器（Claude Code 執行 jarvis claude），或在「代理程式」選單中切換為「自動」或「內建規劃器」。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "即時影像";
-"Turn on live video" = "開啟即時影像";
 "Gemini Key" = "Gemini API 金鑰";
 "Live model" = "即時模型";
-"Paste a Gemini Key to use live video." = "請貼上 Gemini API 金鑰後再使用即時影像。";
-"The built-in agent plans with Gemini Live and sees the window it works on as video, at most 1 frame per second. Google bills every frame to your key, signed in or not. Use Save and restart service to apply." = "內建代理程式改用 Gemini Live 規劃，並以影像方式看到它正在操作的視窗，每秒最多 1 格。無論是否登入，Google 都按格向你的金鑰計費。按「儲存並重新啟動服務」後生效。";
-"Doubao Seed-Realtime (Volcengine)" = "豆包即時影音（火山引擎）";
-"Doubao speech Key" = "豆包語音 API 金鑰";
-"Paste a Doubao speech Key to use live video." = "請貼上豆包語音 API 金鑰後再使用即時影像。";
-"The built-in agent plans with Doubao Seed-Realtime and sees the window it works on as video, at most 2 frames per second. Volcengine bills vision and voice minutes to your key, signed in or not; its project needs Real-time audio and video calls turned on in the Doubao speech console. Use Save and restart service to apply." = "內建代理程式改用豆包即時影音規劃，並以影像方式看到它正在操作的視窗，每秒最多 2 格。無論是否登入，火山引擎都按視覺與語音處理時長向你的金鑰計費；金鑰所屬專案需先在豆包語音主控台開通「即時影音通話」。按「儲存並重新啟動服務」後生效。";
 
 /* Onboarding: five-page out-of-the-box flow (same copy as app-win Strings/zh-Hant Onb_*) */
-"30-day free trial · 2,000 credits · Mars Voice & Mars-2.0 Flare" = "30 天免費試用 · 2,000 點數 · Mars Voice + Mars-2.0 Flare";
 "Get started" = "開始體驗";
-"Sign in to start free" = "登入即享免費體驗";
-"Sign in with MarsDataAI to unlock hosted models and voice control right away — no Key or external agent needed." = "登入 MarsDataAI 帳號即可直接使用託管模型與語音控制，無需設定 API 金鑰或連接外部代理程式。";
-"Free for new accounts" = "新帳號自動生效";
-"30-day free trial · 2,000 credits" = "30 天免費試用 · 2,000 點數";
-"Hosted model ready (Mars-2.0 Flare)" = "開箱即用託管模型（Mars-2.0 Flare）";
-"Works out of the box across Mac apps without setting up Claude Code, Codex or Keys." = "無需連接 Claude Code、Codex 或手動輸入金鑰，安裝好就能操作 Mac 應用程式。";
-"Mars Voice included" = "內建 Mars Voice 雲端語音";
-"Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)." = "中英雙語即時辨識，僅在收音時按秒計費（0.08 點數/秒），說完即停。";
-"Checking account status…" = "正在檢查登入狀態⋯";
-"Signed in" = "已登入";
-"Free trial: %lld of %lld credits left" = "免費試用：剩餘 %1$lld / %2$lld 點數";
-"%@ plan: %lld of %lld credits left" = "%1$@ 方案：剩餘 %2$lld / %3$lld 點數";
-"Your trial has ended and no paid plan is active. Choose a plan to use hosted models and Mars Voice." = "你的免費試用已結束且目前沒有有效方案。選擇方案後即可繼續使用託管模型與 Mars Voice。";
-"Hosted model and Mars Voice are ready. Click Continue to verify your microphone." = "託管模型與 Mars Voice 已就緒，按「繼續」檢查麥克風與執行環境。";
-"Finish signing in in your browser" = "請在瀏覽器中完成登入";
-"Approve the connection in your browser and this window will update automatically." = "在瀏覽器裡確認授權後，本視窗會自動更新並繼續。";
-"Not signed in yet" = "尚未登入";
 "Try your first voice task" = "用語音完成第一個任務";
-"Click the mic button below — or press %@ anywhere — speak one sentence, and watch Jarvis do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 Jarvis 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推薦示範指令（開口說一句，或按右側「試跑」）：";
 "Open Calculator and compute 128 times 36" = "打開計算機，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 計算機";
 "Open Notes and type Hello Jarvis" = "打開備忘錄，寫一句你好 Jarvis";
 "macOS Notes" = "macOS 備忘錄";
 "Open System Settings and check the current system version" = "打開系統設定，查看目前系統版本";
 "macOS System Settings" = "macOS 系統設定";
-"Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 僅在收音時按秒計費（0.08 點數/秒）。說完會自動送出，12 秒無聲也會自動停止，不會空跑。";
 "Try" = "試跑";
 "Click to speak" = "點擊開始說話";
 "Stop & send" = "停止並送出";
@@ -676,7 +444,6 @@
 "Listening…" = "正在聆聽⋯";
 "Speak clearly, then pause or click Stop & send…" = "請說話，說完停頓一下或按「停止並送出」⋯";
 "Pause or click Stop & send to run this task…" = "停頓一下或按「停止並送出」即可執行⋯";
-"Stopped listening to save credits" = "已自動停止收音以節省點數";
 "No speech was detected for 12 seconds. Click the mic button when you are ready to speak." = "12 秒未偵測到語音，已自動關閉收音。準備好後再按麥克風按鈕即可。";
 "Microphone unavailable" = "麥克風暫不可用";
 "Didn't catch that" = "沒有聽清剛才的內容";
@@ -685,16 +452,13 @@
 "Working in your Mac apps…" = "正在操作 Mac 應用程式⋯";
 "First task completed!" = "第一個任務已完成！";
 "Task could not run" = "任務未能執行";
-"Could not reach local service" = "無法連線本機服務";
 "Run example by text" = "改用文字試跑範例";
 "Open Microphone settings" = "開啟麥克風設定";
-"Go to Sign in" = "前往登入";
 "Allow access" = "前往授權";
 "No microphone detected. Connect one for voice, or type a task here." = "未偵測到麥克風裝置。連接麥克風後可語音控制，也可在這裡打字輸入任務。";
 "Type a task…" = "輸入一個任務⋯";
 "Run" = "執行";
 "Skip demo" = "略過示範";
-"Advanced: Connect your own MCP agent (Claude Code, Codex, Antigravity) ›" = "進階：連接你自己的 MCP 代理程式（Claude Code、Codex、Antigravity）›";
 "Type a task above, or click Try next to any example. Nothing runs until you start." = "在上方輸入一個任務，或按左側範例旁的「試跑」。未點擊前不會執行任何操作。";
 
 /* Settings > Connected Agents: agent cards and the Connect sheet (AgentsSettings, AgentConnectSheet, AgentCatalog, AgentPrompts) */
@@ -717,7 +481,6 @@
 "Set it up by hand" = "手動設定";
 "Copy prompt" = "拷貝提示詞";
 "Open %@" = "打開 %@";
-"Full setup guide" = "完整設定指南";
 "Connected. Last call: %@ · %@" = "已連線。最近呼叫：%1$@ · %2$@";
 "Waiting for %@ to call Jarvis… This turns green after its first observe or act." = "正在等待 %@ 呼叫 Jarvis…它第一次呼叫 observe 或 act 後這裡會變綠。";
 "Ask %@ to look at an app, for example: \"Use Jarvis to read what Calculator shows.\" Its calls then appear under Connected agents." = "請 %@ 看一個 App，例如：「用 Jarvis 讀一下計算機顯示的內容。」之後它的呼叫會出現在「已連線的代理程式」裡。";
@@ -752,33 +515,20 @@
 "Nous Research's open-source agent." = "Nous Research 的開源代理程式。";
 "Run `hermes mcp test jarvis` and check that it lists the tools." = "執行 `hermes mcp test jarvis`，確認它列出了工具。";
 "The open-source personal agent." = "開源的個人代理程式。";
-"Orca's plugin offers Jarvis to every agent Orca launches." = "透過 Orca 外掛，Orca 啟動的每個代理程式都能用 Jarvis。";
-"Then tell me to open Orca Settings → MCP servers → From plugins and choose the agents jarvis is on for." = "然後提醒我打開 Orca 的 Settings → MCP servers → From plugins，選擇要啟用 jarvis 的代理程式。";
-"Paste it into an agent running in Orca, or run the command yourself." = "貼給在 Orca 裡執行的代理程式，或自己執行這個指令。";
-"In Orca, open Settings → Plugins and install Jarvis from the community catalog, or run:" = "在 Orca 中打開 Settings → Plugins，從社群目錄安裝 Jarvis，或執行：";
-"Settings → MCP servers → From plugins: choose the agents and workspaces it is on for." = "Settings → MCP servers → From plugins：選擇啟用它的代理程式和工作區。";
-"Runs in the cloud and reaches this Mac through \"Execution on this computer\"." = "在雲端執行，透過「Execution on this computer」存取這台 Mac。";
-"Start a Grok Bot chat with it, with your task in place of <your task>. Approve each command card after reading it." = "用它開始一個 Grok Bot 對話，把 <你的任務> 換成你的任務。每張指令卡片看過後再核准。";
-"In Grok Bot, keep Settings → Computer → Execution on this computer at \"Ask every time\"." = "在 Grok Bot 中，將 Settings → Computer → Execution on this computer 保持為「Ask every time」。";
 
 /* Settings > Model: model cards and the local setup sheet (ModelCards, ModelSetupSheet) */
 "Choose a model" = "選擇模型";
-"The model sees the screen and finds what to click. Sign in for the hosted one, or run one on this Mac." = "模型負責看螢幕、找到要按的地方。登入即可用託管模型，也可以在這台 Mac 上執行一個。";
 "Easiest" = "最省事";
-"**Nothing to install**: sign in and tasks run on Jarvis's hosted model. New accounts get free credits for 30 days." = "**不必安裝**：登入後任務就在 Jarvis 的託管模型上執行。新帳號 30 天內送免費額度。";
 "Qwen4 on this Mac (oMLX)" = "本機 Qwen4（oMLX）";
 "**Runs on this Mac**: private, free and no quota. The model Jarvis is measured with." = "**在這台 Mac 上執行**：私密、免費、沒有額度限制。Jarvis 就是用它測量的。";
 "Most accurate clicks" = "點按最準";
 "20/20 clicks" = "20/20 次點中";
 "Qwen2.5-VL 7B on Ollama" = "Ollama 上的 Qwen2.5-VL 7B";
 "**Easiest local install**: one app and one download. Smaller, and not yet measured with Jarvis." = "**本機安裝最簡單**：裝一個 App、下載一個模型。體積較小，尚未在 Jarvis 上測量。";
-"**Many models, one key**: Qwen2.5-VL 72B to start. Screenshots are sent to OpenRouter." = "**一把金鑰，多種模型**：預設 Qwen2.5-VL 72B。截圖會傳送到 OpenRouter。";
 "Untested" = "未測量";
 "Running" = "執行中";
 "Not running" = "未執行";
-"OpenRouter Key" = "OpenRouter API 金鑰";
 "Save and use" = "儲存並使用";
-"Create a key at openrouter.ai/keys. It is kept in the Keychain, never in config.json." = "在 openrouter.ai/keys 建立金鑰。它保存在鑰匙圈中，不會寫入 config.json。";
 "Set up %@" = "設定 %@";
 "Jarvis talks to a model server on this Mac at %@." = "Jarvis 會連線到這台 Mac 上 %@ 的模型伺服器。";
 "Start the model server" = "啟動模型伺服器";
@@ -795,42 +545,24 @@
 "The server answers but does not list %@. It lists: %@. Set Model under Provider below to one of these after you use it." = "伺服器有回應，但沒有列出 %1$@。它列出的是：%2$@。使用後請在下方「供應商」裡把「模型」改成其中之一。";
 "Jarvis adds this model, makes it the active one and restarts its service." = "Jarvis 會加入這個模型，設為目前的模型並重新啟動服務。";
 "Use this model" = "使用這個模型";
-"Models and coordinate conventions" = "模型與座標約定";
 
 /* Settings > Model > Live video: Mars-Live, hosted (LiveVideo.swift) */
 "Cloud" = "雲端";
-"Sign in with a plan that includes Mars-Live to use it." = "登入並擁有包含 Mars-Live 的方案後才能使用。";
-"The built-in agent plans with Mars-Live 1.0 and sees the window it works on as video, at most 1 frame per second. It uses your plan's credits; no Key is needed. Use Save and restart service to apply." = "內建代理程式改用 Mars-Live 1.0 規劃，並以影像方式看到它正在操作的視窗，每秒最多 1 格。使用方案點數，無需 API 金鑰。按「儲存並重新啟動服務」後生效。";
 
 /* Realtime audio: the microphone straight to the agent (LiveAudio.swift, HUDModel+LiveAudio.swift) */
-"Realtime audio · Gemini Live" = "即時原聲 · Gemini Live";
 "Direct" = "直連";
 "Realtime audio" = "即時原聲";
-"Listening · Realtime audio · Gemini Live" = "聆聽中 · 即時原聲 · Gemini Live";
-"Heard: %@" = "聽到：%@";
 "Realtime audio: %@" = "即時原聲：%@";
-"Send my voice straight to the agent (Gemini Live)" = "把我的聲音直接交給代理程式（Gemini Live）";
-"No speech recognizer and no intent check: Gemini Live hears you and starts, corrects or stops the task itself, about a second after you stop talking. A Live video planner hears you directly while it works. Uses the Gemini Key from Settings > Model > Live video; your audio goes to Google while voice input is on." = "不經過語音辨識，也不做意圖判斷：Gemini Live 直接聽你說話，在你說完約一秒後自行開始、修正或停止任務。規劃器為即時影像時，它在執行中直接聽你說。使用「設定 > 模型 > 即時影像」中的 Gemini API 金鑰；語音輸入開啟期間，你的音訊會傳送給 Google。";
 
 "Jarvis is still starting up. Please try again in a moment." = "Jarvis 仍在啟動，請稍後再試。";
 
 /* Credits strip under the command bar (CreditsStrip.swift) */
 "Plans" = "方案";
-"Top up" = "儲值";
-"See every plan and what each adds" = "查看所有方案及各自增加的點數";
-"Hide until fewer credits are left" = "先隱藏，點數更少時再提醒";
-"Buy more credits in the browser" = "在瀏覽器中購買更多點數";
-"Buy %@ (%@): adds %@ credits to what you have left" = "購買 %1$@（%2$@）：在剩餘點數上再增加 %3$@ 點";
-"Credits used up · hosted models paused" = "點數已用完 · 託管模型已暫停";
-"%lld%% of free trial credits left" = "免費試用點數剩餘 %lld%%";
-"%lld%% of credits left" = "點數剩餘 %lld%%";
 
 /* Relays and custom APIs (RelayCards.swift, RelaySheet.swift, RelayClient.swift) */
 "Saved · paste to replace" = "已儲存 · 貼上即可取代";
 "Start the Jarvis service to manage relays here." = "啟動 Jarvis 服務後即可在此管理中轉站。";
-"No relay yet. Add one with its base URL, Key and model, or let an agent set it up." = "還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。";
 "Add a relay" = "新增中轉站";
-"Connect OpenAI" = "接入 OpenAI";
 "Let an agent set it up" = "讓 Agent 設定";
 "Relays and custom APIs" = "中轉站與自訂 API";
 "In use for clicks" = "用於點按定位";
@@ -875,96 +607,21 @@
 "Paste into the app I name" = "貼到我說的 App 裡";
 "In the background, shots go to an Orca bot or terminal, or to the model, without touching your screen. Pasting brings the app you name to the front and pastes the shots and your words into its input box for you to send; it uses the clipboard and gives it back after." = "在背景傳送時，截圖直接傳給 Orca 裡的 bot 或終端機，或者傳給模型，不動你的螢幕。貼上時，你說的 App 會切到前景，截圖和你的話會貼進它的輸入框，由你來傳送；這會用到剪貼簿，用完會還原。";
 "Geek edition" = "極客版";
-"Convenient edition" = "便捷版";
-"How do you want to start?" = "你想怎麼開始？";
-"Pick one. You can come back and switch at any time." = "選一個。之後隨時可以回來切換。";
-"The model and voice are ready for you: sign in and start. Nothing to install." = "模型和語音已為你準備好：登入就能用，無需安裝。";
-"Open Calculator and multiply 1024 by 1024" = "打開計算機，算 1024 乘 1024";
-"In Notes, write: Hello Jarvis" = "在備忘錄裡寫下：你好 Jarvis";
-"Rename the screenshots on my desktop by date" = "把桌面上的截圖按日期重新命名";
-"Next: sign in" = "下一步：登入";
-"Needs a local model or a relay that you deploy and connect yourself. No sign-in needed." = "需要你自行部署並連接本機模型或中轉站，無需登入。";
-"Run Qwen on this Mac with oMLX or Ollama" = "用 oMLX 或 Ollama 在本機執行 Qwen";
-"Use your own relay (中转站) or Key" = "用你自己的中轉站或 API 金鑰";
-"Let Claude Code or Codex drive any app over MCP" = "讓 Claude Code 或 Codex 透過 MCP 操作任何 App";
-"Next: connect your model" = "下一步：連接你的模型";
 "Back" = "返回";
 "Current" = "目前";
 "Examples" = "用途範例";
-"Connect your own model" = "連接你自己的模型";
-"The Geek edition has no hosted model: you deploy a model and connect it yourself. Jarvis does not set it up for you." = "極客版不含託管模型：模型由你自行部署並連接，Jarvis 不會替你設定。";
-"Run a model" = "執行一個模型";
-"A local model on this computer (Qwen4 on oMLX, Qwen2.5-VL on Ollama), or a relay (中转站) or any OpenAI- or Anthropic-format API with your key." = "本機的本機模型（oMLX 上的 Qwen4、Ollama 上的 Qwen2.5-VL），或用你自己金鑰的中轉站、任何 OpenAI / Anthropic 格式 API。";
-"Add it in Settings › Model" = "在「設定 › 模型」裡新增";
-"Click Set up on a local model card, or Add a relay with its base URL, key and model." = "在本機模型卡片上按「設定」，或按「新增中轉站」，填入 Base URL、金鑰和模型。";
-"Test it, then Use" = "測試通過後按「使用」";
-"Jarvis switches to it at once. You can change it there any time." = "Jarvis 會立即切換過去，之後隨時可以在那裡更換。";
-"Open Model settings" = "打開模型設定";
-"Read the guide" = "查看連接文件";
-"What you need" = "你需要準備";
-"A model that can see the screen" = "一個看得懂螢幕的模型";
-"It reads screenshots to find what to click. Qwen4 and Qwen2.5-VL have ready-made cards." = "它讀取截圖來找到要點的地方。Qwen4 和 Qwen2.5-VL 有現成的卡片。";
-"Your own server or key" = "你自己的伺服器或金鑰";
-"A local model runs free on this computer; a relay or API bills you directly." = "本機模型在本機免費執行；中轉站或 API 由對方直接向你收費。";
-"Your own deployment" = "自行部署與維護";
-"You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition." = "模型由你安裝、執行和更新。想要開箱即用？返回選擇便捷版。";
-"Use my own model instead (Geek edition)" = "改用自己的模型（極客版）";
-"Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself." = "使用中轉站或任何 OpenAI / Anthropic 格式的 API：填寫 Base URL、你的金鑰和模型。可在這裡切換，也可以讓任何已連接的代理程式代勞。這是極客版功能：需要你自行部署和連接。";
 "Send after a pause of" = "說話停頓多久後送出";
 "In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner." = "語音模式下，你停止說話這麼久之後才送出。如果想一想的停頓會把半句指令送出去，就調長一些；想更快送出就調短。";
 
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
 "Your own account" = "自己的金鑰";
 "The model" = "所選模型";
-"%@ is out of quota or balance." = "%@ 的額度或餘額用完了。";
-"This month's Jarvis credits are used up." = "本月的 Jarvis 點數已用完。";
-"The cloud model needs a Jarvis plan." = "雲端模型需要 Jarvis 方案。";
-"The key for %@ is invalid or not allowed." = "%@ 的金鑰無效或沒有權限。";
-"The service does not know the model name %@." = "服務商不認得模型名稱 %@。";
-"%@ kept saying it is busy (rate limited)." = "%@ 一直提示忙碌（被限流）。";
-"%@ did not answer in time (timed out)." = "%@ 回應逾時。";
 "%@ is not running on this Mac." = "%@ 的本機模型服務沒有啟動。";
-"%@ could not be reached (no network connection)." = "連不上 %@（網路不通）。";
-"%@ returned an error without saying why." = "%@ 回傳了錯誤，但沒有說明原因。";
-"Top up with that provider, or pick another model under Settings › Model." = "到該服務商儲值，或在「設定 › 模型」換一個模型。";
-"Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。";
-"Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。";
-"Paste a valid key under Settings › Model." = "在「設定 › 模型」填入有效的金鑰。";
-"Check the model name under Settings › Model." = "在「設定 › 模型」檢查模型名稱。";
 "Wait a minute and try again, or pick another model under Settings › Model." = "等一分鐘再試，或在「設定 › 模型」換一個模型。";
-"Check that the service is up and try again, or pick another model under Settings › Model." = "確認該服務正常後再試，或在「設定 › 模型」換一個模型。";
-"Start the local model server (such as Ollama or LM Studio), then try again." = "先啟動本機模型服務（如 Ollama 或 LM Studio），再試一次。";
-"Check the network and the address under Settings › Model, then try again." = "檢查網路和「設定 › 模型」裡的位址，然後再試。";
 "Try again in a moment, or pick another model under Settings › Model." = "稍後再試，或在「設定 › 模型」換一個模型。";
 "Try again in a moment." = "請稍後再試。";
-"Sign in again under Settings › Account." = "在「設定 › 帳號」重新登入。";
-"%@ returned an error without saying why, so the cloud model %@ finished this task." = "%1$@ 回傳了錯誤，但沒有說明原因，這次改用雲端模型 %2$@ 完成。";
-"No credits were charged for the cloud model's part." = "雲端接手的部分沒有扣點數。";
-"The call that failed used your own key or service, so no Jarvis credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 Jarvis 點數。";
-"%lld call(s) failed along the way and were retried, and the task finished." = "途中有 %lld 次呼叫沒成功，已自動重試並完成任務。";
 "This task could not be finished." = "這次任務沒能完成。";
-"%@ credits were charged for the calls that failed." = "沒成功的呼叫計了 %@ 點數。";
-"No credits were charged for the %lld call(s) that failed." = "沒成功的 %lld 次呼叫未扣點數。";
-"The steps that worked used %@ credits." = "已完成的步驟用了 %@ 點數。";
-"The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
-"No credits were charged for this task." = "本次未扣點數。";
-"This task could not be finished, and %@ credits were refunded." = "這次任務沒能完成，已退還 %@ 點數。";
-"%@ credits were refunded." = "已退還 %@ 點數。";
-"Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
-"The refund could not be made right now." = "暫時無法退還點數。";
 "Details: %@" = "詳情：%@";
-
-/* Free credits without signing in (CreditsStrip, AgentClient) */
-"You have used the free credits for trying Jarvis without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。";
-"Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
-"Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
-"%lld free credits left" = "免費點數剩餘 %lld";
-"Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
-"Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
-"Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
-
-/* Settings: model cards, Use turned the hosted model off (#45) */
-"The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back." = "代理程式已停用託管模型，任務將使用你選擇的模型。如需切回，請在上方選擇託管模型。";
 
 /* Settings › Browsers and the command bar's offer (issue #65) */
 "Browsers" = "瀏覽器";
@@ -983,31 +640,9 @@
 "Let Jarvis click and type in %@. You can turn it off in Settings › Browsers." = "允許 Jarvis 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
-"Delete data or account" = "刪除資料或刪除帳號";
-"Delete data or account…" = "刪除資料或刪除帳號⋯";
-"Delete your Jarvis data, or your whole account." = "刪除你的 Jarvis 資料，或刪除整個帳號。";
-"Delete my Jarvis data" = "刪除我的 Jarvis 資料";
 "Delete my account" = "刪除我的帳號";
-"Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。";
-"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
-"I understand this cannot be undone." = "我了解此動作無法復原。";
-"Send code" = "傳送驗證碼";
-"Send a new code" = "重新傳送驗證碼";
 "Code" = "驗證碼";
-"We sent a code to %@." = "驗證碼已傳送至 %@。";
-"Delete…" = "刪除⋯";
 "Working…" = "正在處理⋯";
-"Delete your Jarvis data?" = "要刪除你的 Jarvis 資料嗎？";
-"Delete your account?" = "要刪除你的帳號嗎？";
-"Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。";
-"Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。";
-"Your account will be deleted on %@. Every device is signed out." = "你的帳號將於 %@ 刪除。所有裝置已登出。";
-"Changed your mind? Sign in again before then and your account stays." = "改變主意了嗎？在此之前重新登入，帳號就會保留。";
-"Your Jarvis data was deleted. Every device is signed out." = "你的 Jarvis 資料已刪除。所有裝置已登出。";
-"Your account, purchases, plan and credits stay. Sign in again any time." = "帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。";
-"Enter the code we sent you." = "請輸入我們傳送給你的驗證碼。";
-"The code is wrong or expired. Send a new one." = "驗證碼錯誤或已過期，請重新傳送。";
-"Could not reach Jarvis. Check your network and try again." = "無法連線到 Jarvis，請檢查網路後再試一次。";
 "Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
 "Other assistants you connect (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";
 /* Voice menu > Voice output (VoiceOutput.swift) */
@@ -1016,8 +651,6 @@
 "Voices" = "聲音";
 "Preview" = "試聽";
 "Doubao" = "豆包";
-"Sign in to hear the voices" = "登入後才能試聽聲音";
-"Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。";
 "Female" = "女聲";
 "Male" = "男聲";
 
@@ -1032,55 +665,21 @@
 "On this Mac" = "在這台 Mac 上";
 "Jarvis" = "Jarvis";
 "Talk to Jarvis" = "與 Jarvis 對話";
-"Claude Code is not installed on this Mac yet." = "這台 Mac 尚未安裝 Claude Code。";
 "Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click." = "請先允許「螢幕錄製」和「輔助使用」：沒有這兩項，Jarvis 就無法看到畫面或按一下。";
 "Qwen3.5 4B on LM Studio" = "LM Studio 上的 Qwen3.5 4B";
-"**Private and offline**: a free app that runs the model on this Mac. Nothing leaves this computer." = "**私密且離線**：這是一個免費 App，在這台 Mac 上執行模型。任何內容都不會離開這台電腦。";
 "Easiest on this Mac" = "這台 Mac 上最容易設定";
-"The model sees the screen and finds what to click. Use your own Claude, or run a free model on this Mac." = "模型能看到畫面，並找出要按的位置。可使用你自己的 Claude，或在這台 Mac 上執行免費模型。";
 "Best results" = "效果最好";
-"Get Claude Code" = "取得 Claude Code";
 "Start Claude" = "啟動 Claude";
 "Set up a local vision model for Jarvis on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "為 Jarvis 在這台 Mac 上設定本機視覺模型。請先安裝 LM Studio（從 lmstudio.ai 下載），在其中下載 %@，並在 %@ 啟動它的本機伺服器。完成後，請檢查 GET %@/models 是否列出 %@，並告訴我。";
 "Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:" = "從 lmstudio.ai 安裝 LM Studio 並打開。然後在「終端機」中下載模型並啟動其伺服器：";
-"Connect your Claude" = "連接你的 Claude";
-"Claude reads the screen and plans each step. You sign in to Claude yourself, with the plan you already have." = "Claude 會查看畫面並規劃每一步。你用自己已有的方案自行登入 Claude。";
-"Waiting for Claude…" = "正在等待 Claude…";
-"Nothing to buy here" = "這裡不需要購買";
-"Simple tasks need no model" = "簡單任務不需要模型";
-"Opening apps, quick sums and many settings happen at once, with or without Claude." = "開啟 App、快速計算和許多設定可以同時完成，無論是否使用 Claude。";
-"Your own Claude for the rest" = "其餘任務使用你自己的 Claude";
 "Voice stays on this Mac" = "語音留在這台 Mac 上";
-"Your speech becomes text here, and answers use the Mac's own voices." = "你的語音會在這裡轉成文字，回覆則使用 Mac 內建的語音。";
-"Claude is not started yet" = "Claude 尚未啟動";
-"Claude is connected" = "Claude 已連線";
-"Install it from Claude's website, then come back here. Or use a free model on this Mac." = "請到 Claude 官網安裝，然後回到這裡。或改用這台 Mac 上的免費模型。";
 "Use a model on this Mac instead" = "改用這台 Mac 上的模型";
 "Do this later" = "稍後再做";
 "Claude" = "Claude";
-"Your own Claude decides each step. Best for longer tasks. You sign in to Claude yourself." = "由你自己的 Claude 決定每一步。最適合較長的任務。你需要自行登入 Claude。";
-"Next: start Claude" = "下一步：啟動 Claude";
-"A free model runs on this Mac. Private, works offline, no sign-in. Best for short tasks." = "免費模型在這台 Mac 上執行。私密、可離線使用、無需登入。最適合簡短任務。";
 "Turn on dark mode" = "開啟深色模式";
-"Open Safari and search for the weather" = "打開 Safari 並搜尋天氣";
-"Add milk to my shopping note" = "把牛奶加到我的購物備忘錄";
-"Next: choose the model" = "下一步：選擇模型";
-"Run a model on this Mac" = "在這台 Mac 上執行模型";
-"The model runs on this computer. It is free, private and works without internet." = "模型在這台電腦上執行。免費、私密，沒有網路也能使用。";
-"Get LM Studio" = "取得 LM Studio";
-"A free app that runs models on this Mac. Ollama works too." = "一個在這台 Mac 上執行模型的免費 App。Ollama 也可以。";
-"Download the model" = "下載模型";
-"Open Model settings and press Set up on a card: it shows each step." = "打開「模型」設定，在卡片上按「設定」：它會顯示每一步。";
-"Press Use" = "按「使用」";
-"It reads screenshots to find what to click. The cards in Settings pick one for you." = "它會讀取截圖來找出要按的位置。「設定」中的卡片會替你選一個。";
-"About 6 GB of space" = "約需 6 GB 空間";
-"The model is downloaded once and stays on this Mac." = "模型只需下載一次，之後會保留在這台 Mac 上。";
-"Nothing leaves this Mac" = "內容不會離開這台 Mac";
-"Your words and screenshots stay here. For longer tasks, go back and pick Claude." = "你的文字和截圖只保留在這裡。如需較長的任務，請返回並選擇 Claude。";
 "Your speech becomes text on this Mac. Listening stops automatically when you finish or after 12 s of silence." = "你的語音會在這台 Mac 上轉成文字。說完或靜音 12 秒後，會自動停止聆聽。";
 "Connect a brain" = "連接大腦";
 "Stopped listening" = "已停止聆聽";
-"Free · no account · voice stays on this Mac" = "免費 · 不需帳號 · 語音留在這台 Mac 上";
 "Open Settings > Model" = "打開「設定 › 模型」";
 "Choose" = "選擇";
 "Pick another model under Settings › Model." = "請在「設定 › 模型」中選擇另一個模型。";
@@ -1092,21 +691,14 @@
 "Small blob in the top-right corner" = "右上角的小圓點";
 "Reading…" = "讀取中…";
 "A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over the built-in ones of the same name." = "只有當你的話語包含某項技能的觸發詞時，該技能才會進入任務，因此代理只讀取該任務需要的指南。你自己的操作手冊優先於同名的內建手冊。";
-"Pick the model that hears you. Every one runs on this Mac: private, and it works offline once downloaded." = "挑選能聽懂你的模型。以下都在這台 Mac 上執行：私密，下載後可離線使用。";
 "It speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Every voice is part of macOS and free." = "它會用這個聲音說話。你也可以直接說「切換到女聲」、「切換到男聲」，或說出某個聲音的名字，例如「切換到 Cedar」。所有聲音都是 macOS 內建的，免費。";
 "It says what it starts, how it goes and the result, in one of this Mac's own voices. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "它會用這台 Mac 內建的聲音，說出它開始做什麼、進行得如何，以及結果。說話時可打斷它；說「停止說話」，或使用命令列中的喇叭按鈕將其關閉。";
 
 /* Empty text used by the vocabulary editor */
 "" = "";
-"**Your own Claude Code**: it runs out of sight. You sign in once, yourself. Jarvis never sees that sign-in." = "**你自己的 Claude Code**：它在背景執行。你只需自己登入一次。Jarvis 永遠不會看到該登入資訊。";
-"It runs out of sight, always ready. Jarvis never sees or stores your Claude sign-in." = "它在背景執行，隨時待命。Jarvis 永遠不會看到或儲存你的 Claude 登入資訊。";
 "It runs out of sight. Click Continue to go on." = "它在背景執行。按一下「繼續」即可繼續。";
-"Sign in to Claude" = "登入 Claude";
 "Sign in in the Terminal window that opened. This page updates by itself." = "請在開啟的「終端機」視窗中登入。此頁面會自動更新。";
-"Press Start Claude. The first time, a Terminal window opens so you can sign in to Claude." = "按下「啟動 Claude」。首次使用時會開啟一個「終端機」視窗，供你登入 Claude。";
 "The service is not running yet. Try again in a moment." = "服務尚未執行。請稍後再試。";
-"Claude did not start. Try again." = "Claude 未能啟動。請再試一次。";
-"Claude is ready. You can close this window." = "Claude 已就緒。你可以關閉此視窗。";
 
 /* Brains on this Mac */
 "Brains on this Mac" = "這台 Mac 上的大腦";
@@ -1119,15 +711,10 @@
 "Too big for this Mac" = "對這台 Mac 來說太大";
 "No file for this Mac" = "沒有適合這台 Mac 的檔案";
 "**Private and offline**: an app that runs the model on this Mac. Nothing leaves this computer." = "**私密且離線**：在這台 Mac 上執行模型的 App。任何內容都不會離開這台電腦。";
-"The model sees the screen and finds what to click. Use your own Claude, or a brain that lives on this Mac." = "模型會看螢幕並找到要點按的位置。使用你自己的 Claude，或住在這台 Mac 上的大腦。";
 "Models from another app: LM Studio, Ollama, oMLX" = "其他 App 的模型：LM Studio、Ollama、oMLX";
 "Simple tasks happen at once" = "簡單任務立即完成";
 "Opening apps, quick sums and many settings need no thinking." = "打開 App、快速計算和許多設定都不需要思考。";
-"Claude does the rest" = "其餘交給 Claude";
 "Your speech becomes text here, and the answers are spoken here too." = "你的語音在這裡變成文字，回答也在這裡朗讀。";
-"Install it from Claude's website, then come back here. Or use a model on this Mac." = "從 Claude 網站安裝，然後回到這裡。或使用這台 Mac 上的模型。";
-"A brain that lives on this Mac. Private, works offline, no sign-in. Best for everyday tasks." = "住在這台 Mac 上的大腦。私密、可離線使用、無需登入。最適合日常任務。";
-"Next: choose a brain" = "下一步：選擇大腦";
 "Choose a brain" = "選擇大腦";
 "It downloads once, then thinks on this Mac: nothing you say or show leaves it. You can change it at any time." = "只需下載一次，之後就在這台 Mac 上思考：你說的和顯示的內容都不會離開它。你可以隨時更換。";
 "Continue while it downloads" = "邊下載邊繼續";
@@ -1187,8 +774,6 @@
 "It runs out of sight, always ready. Its own window never has to be open." = "它在背景執行，隨時待命，不需要打開它自己的視窗。";
 "It takes the pointer and does it in front of you" = "它接過游標，當著你的面完成";
 "Let another AI app use Jarvis ›" = "讓其他 AI App 使用 Jarvis ›";
-"Lets Jarvis see the window it is working in." = "讓 Jarvis 看到它正在操作的視窗。";
-"Lets it read buttons and fields, click and type. Move the mouse and the pointer is yours again." = "讓它讀取按鈕和輸入欄位、點按和輸入。動一下滑鼠，游標就還給你。";
 "Live, as you talk" = "邊說邊出字";
 "Other…" = "其他…";
 "Paste a key from the AI's own website: OpenAI, Gemini, OpenRouter (hundreds of models) or any other that speaks their language. A key is usually paid per use." = "貼上該 AI 官網的金鑰：OpenAI、Gemini、OpenRouter（數百個模型）或任何相容的服務。金鑰通常按用量付費。";
@@ -1205,7 +790,6 @@
 "Sign in with Google. When it greets you, type /quit and press Return." = "用 Google 登入。看到歡迎語後，輸入 /quit 並按 Return。";
 "The first time, a Terminal window opens so you can sign in." = "第一次會開啟一個終端機視窗，讓你登入。";
 "This is the brain that decides what to do. Use the AI you already have, or one that lives on this Mac." = "這是決定怎麼做的大腦。用你已有的 AI，或裝在這台 Mac 上的模型。";
-"Allow these once and it can do anything you ask, without stopping to ask you again. You can take them back any time in System Settings." = "只需允許一次，它就能完成你的任何要求，不再反覆詢問。你可以隨時在系統設定中收回。";
 "Waiting for you to sign in…" = "等待你登入…";
 "Who does the thinking?" = "由誰來思考？";
 "Words appear as you talk, and it learns your names and terms." = "邊說邊出字，並會記住你的人名和術語。";
@@ -1240,8 +824,6 @@
 "Connected assistants" = "已連接的助手";
 "All your files" = "你的所有檔案";
 "Inside your apps" = "在你的 App 中";
-"Finds and opens anything on this Mac. In System Settings it is called Full Disk Access." = "尋找並開啟這台 Mac 上的任何內容。在系統設定中稱為「完整磁碟取用權限」。";
-"Notes, Calendar, Mail and the rest. macOS asks once for each app; press Allow each time." = "備忘錄、行事曆、郵件等。macOS 會對每個 App 詢問一次，每次都按「允許」。";
 "Allow these once, and it can do what you ask without asking again." = "只需允許一次，它就能完成你的要求，不再詢問。";
 "Sees the window it is working in." = "查看它正在操作的視窗。";
 "Clicks, types and reads what is on the screen." = "點按、輸入並讀取螢幕內容。";
@@ -1269,7 +851,6 @@
 "Its address, its name and its key. Most people never need this." = "它的位址、名稱和金鑰。多數人用不到。";
 "Not running · %@" = "未執行 · %@";
 "Haiku" = "Haiku";
-"Yes" = "是";
 "No" = "否";
 "Clicks, types and reads what is on the screen. In the list: System & App Protection Override." = "點按、輸入並讀取螢幕內容。清單名稱：System & App Protection Override。";
 "Screen & System Audio Recording" = "螢幕與系統錄音";
