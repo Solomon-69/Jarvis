@@ -117,6 +117,10 @@ test("a stroke over a list row, a button or another app is refused before anythi
   let calls = 0;
   const menuFirst = async (pts) => (++calls === 1 ? pts.map(() => ({ win: 7, roles: ["AXMenuBar", "AXApplication"] })) : pts.map(() => canvas));
   assert.equal(await checkTargets(lines, 7, menuFirst, fast), 3, "a transient menu-bar answer right after activation is retried");
+  const page = { ...canvas, roles: ["AXWebArea", "AXScrollArea", "AXGroup", "AXGroup", "AXTabGroup"] }, tabs = { ...canvas, roles: ["AXGroup", "AXTabGroup"] }, button = { ...canvas, roles: ["AXButton", "AXWebArea", "AXTabGroup"] };
+  assert.equal(await checkTargets(lines, 7, async (pts) => pts.map(() => page), fast), 3, "a page among several tabs of Safari");
+  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map(() => tabs), fast), /AXTabGroup/);
+  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map(() => button), fast), /AXButton/);
 });
 
 test("a failed draw step reports its error first and does not echo every point", async () => {

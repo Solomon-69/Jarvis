@@ -50,7 +50,8 @@ function verdict(pts, res, pid) {
   res.forEach((r, i) => {
     const p = pts[i].map((v) => Math.round(v));
     if (r.win !== pid) throw new Error(`point ${p} is not on the app's window`);
-    const bad = r.roles.find((x) => NOT_CANVAS.test(x));
+    // Round a web page Safari has its tabs (AXTabGroup): only what lies inside the page counts there.
+    const page = r.roles.indexOf("AXWebArea"), bad = (page < 0 ? r.roles : r.roles.slice(0, page)).find((x) => NOT_CANVAS.test(x));
     if (bad) throw new Error(`point ${p} is on ${bad} (${r.roles.slice(0, 4).join(" < ")}), not on the canvas`);
     // A text area holding text is a document, not a drawing canvas: a drag there selects or moves text.
     if (r.text > 0) throw new Error(`point ${p} is on a text area with ${r.text} character(s) of text, not on a drawing canvas`);
