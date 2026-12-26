@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ note: Notification) {
-        PointerSkin.takeOff()
+        BluePointer.end()
         supervisor.stopOwnedService()
     }
 

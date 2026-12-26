@@ -35,12 +35,13 @@ enum PointerSkin {
             takeOff()
             BluePointer.arrow()
         }
+        BluePointer.clearLeft()
         note()
     }
 
     /// The app is gone and another process puts the pointer right (PointerGuard).
     static func rescue() {
-        guard FileManager.default.fileExists(atPath: mark.path), let was = load(), !was.isEmpty else { return }
+        guard FileManager.default.fileExists(atPath: mark.path), let was = load(), !was.isEmpty else { return BluePointer.clearLeft() }
         own = was; worn = true
         takeOff()
         BluePointer.arrow()

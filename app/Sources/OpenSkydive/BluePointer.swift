@@ -32,19 +32,21 @@ final class BluePointer {
     private static let blue = Look(BrandPalette.blueMark), orange = Look(BrandPalette.orangeMark)
     private static var look: Look { BrandTheme.shared.isClaude ? orange : blue }
     private var shown = false
+    /// The app is quitting: a frame still to come must not turn the pointer blue again.
+    private static var ended = false
     /// macOS's count of pointer changes when ours was last seen there.
     private var seen: Int32 = -1
 
     /// Blue from now on, whatever is under the pointer.
     func show() {
-        guard Self.allowed, !shown else { return }
+        guard Self.allowed, !Self.ended, !shown else { return }
         shown = true
         recolour()
     }
 
     /// The colour of the moment (BrandTheme) on a pointer that is ours now.
     func recolour() {
-        guard shown else { return }
+        guard shown, !Self.ended else { return }
         PointerSkin.wear(Self.look.images, size: Self.size, hot: Self.tip)
         Self.look.cursor.set()
         seen = PointerSkin.changes
@@ -53,7 +55,7 @@ final class BluePointer {
     /// Blue again when an app has put a pointer of its own drawing there. Reading the count takes 2 millionths of a second, so this
     /// may run at every frame; the picture itself is looked at only when the count has moved.
     func keep() {
-        guard shown, PointerSkin.changes != seen else { return }
+        guard shown, !Self.ended, PointerSkin.changes != seen else { return }
         if NSCursor.currentSystem?.image.size != Self.size { Self.look.cursor.set() }
         seen = PointerSkin.changes
     }
@@ -65,6 +67,16 @@ final class BluePointer {
         PointerSkin.takeOff()
         NSCursor.arrow.set()
     }
+
+    /// The app quits: the person's own pointer, for good.
+    static func end() {
+        ended = true
+        PointerSkin.takeOff()
+        arrow()
+    }
+
+    /// Our picture is on the screen although nobody works: what an app that ended left there. It stays until the mouse moves.
+    static func clearLeft() { if NSCursor.currentSystem?.image.size == size { arrow() } }
 
     /// After a crash: the picture the dead app set last stays on the screen until another one is set.
     static func arrow() { if allowed { NSCursor.arrow.set() } }
