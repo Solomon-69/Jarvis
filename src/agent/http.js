@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { askAhead } from "./aside.js";
 import { windDown } from "./wind-down.js";
 import { hearNames } from "./native-tools/press-here.js";
 import { liveOn } from "./live/index.js";
@@ -127,6 +128,7 @@ export async function agentRoute(req, res, url, runs) {
       if (typeof body.text === "string" && liveOn(runs)) {
         runs.wake(); runs.lookahead.heard(body.take, body.text); hearNames(runs.rt, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());
         if (body.text.split(" ").length > 4) readAhead(runs.rt);
+        if (body.quiet && !body.final) askAhead(runs, body.text);
         runs.live.heard(String(body.take ?? ""), body.text, { first: body.first !== false, final: !!body.final, quiet: !!body.quiet });
         return json(res, 200, { app: null });
       }

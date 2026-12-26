@@ -1,5 +1,6 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { already } from "./already.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
@@ -184,7 +185,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "File > Export To > PDF…"}');
     if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
     await on("click", null, null, path.at(-1));
-    return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`;
+    try { return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`; } catch (e) { const so = signal?.aborted ? null : already(path, e.message); if (so) return so; throw e; }
   }
   if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
   if ("read" in step) return read(x, app, step.read, signal);

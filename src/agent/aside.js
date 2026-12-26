@@ -1,7 +1,7 @@
 // What the user says while a task runs: a question is answered beside the task, which goes on without a pause; a change goes to the task.
 // Plain cases are told apart by their words; the rest the talker decides (channel/claude-talker.js), which answers or says that it is work.
 import { slimRows, slimText } from "../fast/slim.js";
-import { asks } from "./live/split.js";
+import { asks, plainText } from "./live/split.js";
 import { corrects } from "./intent.js";
 
 const LEAD = /^\W*(?:(?:hey |ok(?:ay)?,? )?jarvis|oh|and|so|by the way|btw|quick question|one question|also|um+|uh+|well|wait|sorry|just curious|tell me|do you know|can you tell me|could you tell me|i wonder)\b[\s,:]*/i;
@@ -39,10 +39,24 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
   ].filter(Boolean).join("\n");
 }
 
+const put = (runs, run, words) => runs.talker.ask(words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
+
+/** A question that sounds finished is thought about at once, while the app still waits whether more comes (about a second): the same words
+ *  then find their answer on the way. One guess at a time; other words are asked anew. */
+export function askAhead(runs, words) {
+  const run = runs.active, key = plainText(words);
+  if (!run || run.result || run.instant || !runs.talker || sort(words) !== "question" || key.split(" ").length < 3) return;
+  if (runs.ahead?.open || (runs.ahead?.key === key && runs.ahead.run === run)) return;
+  const a = runs.ahead = { key, run, open: true };
+  a.answer = put(runs, run, words).catch(() => null).finally(() => { a.open = false; });
+}
+
 /** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */
 export async function answerTo(runs, run, words) {
   if (sort(words) === "change" || !runs.talker) return null;
-  const answer = await runs.talker.ask(words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
+  const a = runs.ahead;
+  runs.ahead = null;
+  const answer = (a?.run === run && a.key === plainText(words) ? await a.answer : null) ?? await put(runs, run, words);
   if (!answer || /^WORK\b/.test(answer)) return null;
   return /^NOTHING\b/.test(answer) ? "" : answer;
 }

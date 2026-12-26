@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerTo, onlySays, record, sort } from "../src/agent/aside.js";
+import { askAhead, answerTo, onlySays, record, sort } from "../src/agent/aside.js";
 import { Talker, TALK_PROMPT } from "../src/channel/claude-talker.js";
 import { instantPlan } from "../src/agent/instant.js";
 
@@ -68,4 +68,13 @@ test("a session that was replaced answers no more for the next one", async () =>
   const f = fake(), t = talker(f); const first = t.ask("why?", "r"); await tick(); result(f.kids[0], "Because."); await first;
   t.stop(); const next = t.ask("and how?", "r"); await tick(); const all = f.kids; all[0].emit("exit", 0); await tick(); result(all[1], "Like this.");
   assert.equal(await next, "Like this."); t.stop();
+});
+
+test("a question that sounds finished is asked ahead, once; the same words get that answer, others are asked anew", async () => {
+  const asked = [], run = { said: ["x"], did: [], stats: { started: Date.now() } }, runs = { active: run, talker: { ask: async (w) => { asked.push(w); return `answer ${asked.length}`; } } };
+  askAhead(runs, "what is the capital of Peru?"); askAhead(runs, "what is the capital of Peru?"); await tick();
+  assert.deepEqual(asked, ["what is the capital of Peru?"]);
+  assert.equal(await answerTo(runs, run, "What is the capital of Peru"), "answer 1"); assert.equal(asked.length, 1);
+  askAhead(runs, "how high is it?"); await tick(); assert.equal(await answerTo(runs, run, "how high is it in feet?"), "answer 3");
+  askAhead(runs, "make it blue please now"); await tick(); assert.equal(asked.length, 3);
 });

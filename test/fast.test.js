@@ -288,3 +288,9 @@ test("follow: the same thing pressed wherever it is next, until it is gone or wa
   assert.equal(await fastStep({ x }, "Safari", { follow: [10, 10], times: 2 }, opts), "pressed it 2 times"); assert.equal(did.length, 2);
   await assert.rejects(() => fastStep({ x }, "Safari", { follow: "Target" }, { ...opts, target: async () => 7 }), /needs a point/);
 });
+
+test("a command whose counterpart is in the menu was carried out before: no failure, and nothing to put back", async () => {
+  const x = { menu: async () => { throw new Error('native menu: not-found: no single menu item "Show Path Bar" in View; it holds: as Icons | Clean Up | Hide Path Bar | Show Status Bar'); } }, opts = { target: async (t) => t, on: async () => {} };
+  assert.match(await fastStep({ x }, "Finder", { menu: "View > Show Path Bar" }, opts), /^nothing to do: the menu offers "Hide Path Bar".*leave it as it is/);
+  await assert.rejects(() => fastStep({ x }, "Finder", { menu: "View > Show Tab Bar" }, opts), /no single menu item/);
+});
