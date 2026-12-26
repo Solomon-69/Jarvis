@@ -10,6 +10,7 @@ import { appMap, installed, mapDir } from "./apps.js";
 import { routesFor } from "./routes.js";
 import { bundleOf } from "./bundles.js";
 import { bestKnow, knowOf } from "./know.js";
+import { knowOfSite } from "./know-sites.js";
 import { frenchMenus, frenchWords } from "./french.js";
 import { best, tokens, wanted } from "./words.js";
 
@@ -67,9 +68,12 @@ export function appText(m, all) {
   return rows.length ? `${m.name}: ${rows.join("\n  ")}` : "";
 }
 
-export function siteText(host, m, want) {
+export function siteText(host, m, want, { open = false } = {}) {
   const links = best(want, m.l ?? [], (l) => l[0], 6), rest = (m.l ?? []).filter((l) => !links.includes(l)).slice(0, Math.max(0, 6 - links.length));
-  const rows = [m.s && `search by link: ${m.s.replace("{{{s}}}", "WORDS")}`, m.sort && `sort by adding &${m.sort.p}= one of ${m.sort.o.map(([t, v]) => `${v} (${t})`).join(", ")}`,
+  const know = knowOfSite(host), how = know ? bestKnow(want, know.lines).map((l) => l[1]) : [];
+  const rows = [know && `where things are: ${know.always}`, how.length && `how: ${how.join(".\n  how: ")}`,
+    // The site is open: its own search box, as a person uses it.
+    m.s && (open ? !m.b && "search: click the search field of the page and type, in this tab" : `search by link: ${m.s.replace("{{{s}}}", "WORDS")}`), m.sort && `sort by adding &${m.sort.p}= one of ${m.sort.o.map(([t, v]) => `${v} (${t})`).join(", ")}`,
     m.t?.length && `ready links: ${m.t.map(([t, u]) => `${t} ${u}`).join("; ")}`, m.b && `search box: "${m.b}"${m.o ? ` (opened by "${m.o}")` : ""}`,
     [...links, ...rest].length && `menu: ${[...links, ...rest].map(([t, p]) => `${t} ${p}`).join("; ")}`, m.f?.length && `on results: ${m.f.join("; ")}`, m.no && `cookie question: press "${m.no}"`].filter(Boolean);
   return rows.length ? `${host}: ${rows.join("\n  ")}` : "";
@@ -80,7 +84,7 @@ export function mapsFor(words, { app, host } = {}) {
   if (existsSync(join(mapDir(), "off"))) return { text: "", names: [], ids: [], hosts: [] }; // to time tasks without them (bench/hard)
   const want = wanted(words), hosts = sitesIn(words), named = appsIn(words), used = [], parts = [];
   if (host && !hosts.length && siteMap(host)) hosts.push(host);
-  for (const h of hosts) { const t = siteText(h, siteMap(h), want); if (t) { parts.push(t); used.push(h); } }
+  for (const h of hosts) { const t = siteText(h, siteMap(h), want, { open: h === host }); if (t) { parts.push(t); used.push(h); } }
   const ids = [...new Set([...named.map((a) => bundleOf(a.path)), ...(named.length || hosts.length ? [] : [app])].map((id) => newestOf(id)?.id ?? id))].filter((id) => id && !(knownHighRisk(id) && knownHighRisk(id).kind !== "browser"));
   for (const id of ids.slice(0, MOST)) { const m = appMap(id) ?? (APP_LINKS[id] && { name: named.find((a) => bundleOf(a.path) === id)?.name ?? id.split(".").at(-1) }), t = m && appText({ ...m, id }, frenchMenus(m.menus) !== frenchWords(words) ? wanted(words, { translate: true }) : want); if (t) { parts.push(t); used.push(m.name); } }
   const known = routesFor(tokens(words), { apps: ids, hosts });

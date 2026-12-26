@@ -53,7 +53,7 @@ export const ACT = {
 {type: "text", into: "Search", replace: true} into and replace are optional
 {key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row of keys, 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} several keys in a row (pad: digits on the number pad, then Enter)
-{wait: {ax_contains: "text"}} or {ax_absent: "text"}; {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
+{wait: {ax_contains: "text"}} or {ax_absent: "text"}; {follow: [x, y], times: 30} presses what is at that point of the picture, then the same-looking thing wherever it is next: targets that jump, many boxes alike; {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
 {draw: [[[x, y], …], …]} lines with the real pen, only when a drawing was asked for; {shift: {target, by, px_per_unit}} moves a clip or slider by an amount
 A step with app: "Other" goes on in that app. say: your final words, shown to the user by themselves if every step worked.`,
   inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),

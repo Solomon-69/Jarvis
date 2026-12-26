@@ -216,6 +216,9 @@ export class NativeExecutor extends NativeInput {
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
+  /** Remembers how the place at a point looks; likeNext says where that look is now (Follow.swift), or null. */
+  async like(app, target) { await this.op("like", { app, target, ...this.measured(app, target) }, 4000); }
+  async likeNext(app, target, waitMs = 1500) { return (await this.op("like_next", { app, target, wait_ms: waitMs, ...this.measured(app, target) }, waitMs + 4000)).at ?? null; }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
   /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */
   async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }

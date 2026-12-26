@@ -164,3 +164,12 @@ test("Numbers: sort, add a row with a sum and set a cell go in one script", asyn
   assert.match((await runNumbers({ action: "edit_table" }, { run })).text, /needs sort_by/);
   assert.match((await runNumbers({ action: "edit_table", cells: { "x; quit": 1 } }, { run })).text, /not a cell/);
 });
+
+test("a cell in a column or row the table does not have yet makes the table grow first", async () => {
+  let script = "";
+  const run = async (_bin, args) => { script = args.join("\n"); return "a\tb"; };
+  await runNumbers({ action: "edit_table", cells: { D1: "Feet", D12: "8" } }, { run });
+  assert.match(script, /if \(column count of t\) < 4 then set column count of t to 4/);
+  assert.match(script, /if \(row count of t\) < 12 then set row count of t to 12/);
+  assert.ok(script.indexOf("column count of t") < script.indexOf('cell "D1"') && script.indexOf("row count of t") < script.indexOf('cell "D1"'));
+});

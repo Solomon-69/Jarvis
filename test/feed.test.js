@@ -1,7 +1,7 @@
 // Steps are carried out while Claude is still writing them (src/fast/feed.js, plan.js, engine.js, channel/claude-hidden.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Feed, StepReader, undone } from "../src/fast/feed.js";
+import { Feed, StepReader } from "../src/fast/feed.js";
 import { fastAct } from "../src/fast/plan.js";
 import { View } from "../src/fast/view.js";
 import { Engine } from "../src/engine.js";
@@ -73,7 +73,6 @@ test("an answer that was cut off and comes again does nothing twice", async () =
   g.app("Notes"); g.add({ press: "One" }); g.add({ press: "Two" }); g.add({ press: "Three" }); await tick(5); g.close({ app: "Notes", steps: g.steps });
   assert.match((await o).content[0].text, /first 2 step\(s\) had been carried out already/);
   assert.deepEqual(t.did.map(([, s]) => s.click), ["One", "Two", "Three"]);
-  assert.deepEqual(undone([{ a: 1 }, { b: 2 }], [{ a: 1 }]), [{ b: 2 }]); assert.deepEqual(undone([{ a: 1 }], [{ c: 1 }]), [{ a: 1 }]);
 });
 
 test("the same send button is not pressed twice in one row, and one delete by place is all", async () => {

@@ -229,7 +229,7 @@ export class Engine {
       }
       if (!patient && seen !== null && Date.now() - since >= STILL_MS) throw new Error(`condition ${q(cond)} not met, and the screen has stood still for ${STILL_MS / 1000} s: look at what it shows`);
       if (Date.now() >= end && !(counts && !patient)) throw new Error(`condition ${q(cond)} not met in ${timeoutMs} ms (${polls} polls)${last ? `; vision said: ${last}` : ""}`);
-      await sleep(this.pollMs, signal);
+      await sleep("vision" in cond ? this.pollMs : Math.min(this.pollMs, 60), signal); // a look at the words of a window takes some 50 ms
     }
   }
 
@@ -274,7 +274,7 @@ export class Engine {
           note = await this.act(app, step, "locate_click" in step ? pre.shift() : undefined, { ...hooks, maxWidth: max_width, target, captureId: args.capture_id ?? null });
         }
         const ar = resultForStep(step, note, step.wait ? null : this.x.takeLastAction?.(app));
-        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); if (step.wait) waitMs += Date.now() - s0;
+        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); hooks.onDone?.(i); if (step.wait) waitMs += Date.now() - s0;
       } catch (e) {
         const abortedStep = !!hooks.signal?.aborted;
         failed = { i, error: e.message, step: brief(step), aborted: abortedStep };

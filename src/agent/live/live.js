@@ -6,7 +6,7 @@ import { planPart, WEIGHTY } from "./plan.js";
 import { HALF_SAID } from "../native-tools/press-here.js";
 import { aboutSound } from "../sound-rules.js";
 import { heardNames, plainSpeech } from "../plain-speech.js";
-import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
+import { goesOn, tells, asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 // The same once the voice has fallen quiet: the words are whole. What was done too soon is put right (commit).
@@ -197,7 +197,7 @@ export class Live {
   // From here on somebody has to think: the agent gets the words now, and what is said next as it comes.
   think(t, i) {
     const p = t.list[i];
-    if (t.agentRun || !asks(p.text) || p.text.split(" ").length < 3) return false;
+    if (t.agentRun || !(asks(p.text) || tells(p.text)) || p.text.split(" ").length < 3) return false;
     if (t.reading === p.text && !p.waited) { p.waited = true; this.later(t, i, READ_MS); return false; } // about to be known: often nobody has to think
     let open;
     const speaking = { open: true, over: new Promise((ok) => (open = ok)) };
@@ -214,8 +214,11 @@ export class Live {
     const p = t.list[i], k = i - t.from, had = t.toldWords[k];
     if (had && same(had, p.text)) return;
     if (k > t.toldWords.length || (!had && p.text.split(" ").length < 2)) return;
-    t.toldWords[k] = p.text;
-    t.agentRun.steer?.(had ? `The user goes on. Not “${had}” but: ${p.text}` : `The user goes on: ${p.text}`, undefined, { soft: true });
+    // Until the end only what is new: a name heard another way each time is put right once.
+    const more = had && !t.final ? goesOn(had, p.text) : null;
+    if (more === "") return;
+    t.toldWords[k] = more ? `${had} ${more}` : p.text;
+    t.agentRun.steer?.(more ? `The user goes on: … ${more}` : had ? `The user goes on. Not “${had}” but: ${p.text}` : `The user goes on: ${p.text}`, undefined, { soft: true });
   }
 
   /** "No wait": what was done beyond the first `n` parts is taken back, the last one first. */

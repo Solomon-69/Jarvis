@@ -4,6 +4,7 @@ import { hands } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { openWeb, related, typeAddress, webTarget } from "../weblink.js";
 import { tabFor, went } from "../same-tab.js";
+import { searchInside } from "./own-search.js";
 import { tidyOf } from "../tidy.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), LIST_MS = 9000, MOVED_MS = 5000, THERE_MS = 7000;
@@ -18,6 +19,7 @@ export async function runWebGo(args = {}, { rt } = {}) {
   const tab = await tabFor(x, app, url, { asked: args.tab });
   went.set(args, tab);
   // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.
+  if (tab === "same" && !hands.apart && await searchInside(x, app, url)) return { app, text: `ok: ${host(url)} is searching` };
   if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading` };
   if (!(await x.page?.(app).catch(() => null))?.title) return { app, text: await openWeb(app, target, { x }) };
   await typeAddress(x, app, url, { newTab: tab !== "same" });

@@ -162,3 +162,33 @@ test("an act is read along while Claude writes it, only the first call of an ans
   assert.match(c.sent.at(-1).message.content, /lost on the way.*Already carried out from the lost answer: \[1\]/);
   h.stop();
 });
+
+test("words said during a task that join its turn leave no answer owed: the session is not asked again, nor killed", async () => {
+  const f = fake(); let write;
+  const channel = { join: (o) => { write = o.write; return () => {}; } };
+  const h = new HiddenClaude({ channel, settings: () => ({ claudeHidden: true }), port: () => 1, env: { CLAUDE_BIN: "/x/claude" }, run: f.run, dir: mkdtempSync(join(tmpdir(), "hc-")), retryMs: 5 });
+  h.silentMs = 20; await h.sync();
+  const [c] = f.sessions, read = (m) => h.event(c, { type: "user", isReplay: true, uuid: m.uuid, message: { role: "user", content: m.message.content } });
+  write({ type: "task", text: "one", run_id: "r" }); read(c.sent.at(-1));
+  write({ type: "steer", text: "and two", run_id: "r" }); read(c.sent.at(-1));
+  h.event(c, { type: "result", result: "" });
+  assert.equal(h.open, 0);
+  const n = c.sent.length; await new Promise((ok) => setTimeout(ok, 60)); assert.equal(c.sent.length, n); // not asked again
+  write({ type: "task", text: "three", run_id: "s" }); write({ type: "steer", text: "four", run_id: "s" }); read(c.sent.at(-2));
+  h.event(c, { type: "result", result: "" });
+  assert.equal(h.open, 1); // "four" came too late for that turn: it gets one of its own
+  h.stop();
+});
+
+test("while the last row of a lost answer comes to its end, Claude has nothing to answer: it is not asked again", async () => {
+  const f = fake(), { h, joined, channel } = make(f); h.silentMs = 30;
+  await h.sync();
+  const c = f.sessions[0], says = (e) => c.stdout.write(`${JSON.stringify(e)}\n`), again = () => c.sent.filter((m) => m.type === "control_request").length;
+  let let_go; h.channel.cutOff = () => new Promise((k) => (let_go = k));
+  joined[0].write({ type: "task", run_id: "r1", text: "open Notes" }); await tick(45);
+  assert.equal(again(), 1);
+  says({ type: "result", is_error: true, subtype: "error_during_execution" }); await tick(90);
+  assert.equal(again(), 1); assert.ok(h.alive(c));
+  let_go("Already carried out: x"); await tick(5);
+  assert.match(c.sent.at(-1).message.content, /was lost on the way.*Already carried out: x/s); h.stop();
+});

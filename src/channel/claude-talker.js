@@ -30,7 +30,7 @@ export class Talker {
     const model = this.model();
     const child = this.run(bin, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config",
       ...slimArgs(["--system-prompt"]), "--system-prompt", TALK_PROMPT, ...(model ? ["--model", model] : []), "--effort", "low"], { cwd: this.dir, env: this.env(), stdio: ["pipe", "pipe", "ignore"] });
-    const gone = () => { if (this.child === child) this.child = null; this.answered?.(null); };
+    const gone = () => { if (this.child !== child) return; this.child = null; this.answered?.(null); }; // one that was replaced has no say any more
     child.once("error", gone); child.once("exit", gone);
     child.stdin?.on("error", () => {});
     let buf = "";
@@ -38,7 +38,7 @@ export class Talker {
       buf += d;
       for (let i; (i = buf.indexOf("\n")) >= 0; buf = buf.slice(i + 1)) {
         let e; try { e = JSON.parse(buf.slice(0, i)); } catch { continue; }
-        if (e.type === "result") this.answered?.(e.is_error ? null : String(e.result ?? "").trim());
+        if (e.type === "result" && this.child === child) this.answered?.(e.is_error ? null : String(e.result ?? "").trim());
       }
     });
     this.asked = 0;

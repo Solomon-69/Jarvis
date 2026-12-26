@@ -149,3 +149,13 @@ test("a name still being said is not pressed: the press waits for the quiet, and
   assert.deepEqual(done.map(([, n]) => n), ["styles"]);
   assert.ok(done[0][0] <= 1100, `pressed at ${done[0][0]}`);
 });
+test("a statement that names things is thought about before the request comes; only new words are sent, other spellings once at the end", async () => {
+  const told = [], run = { result: null, steer: (t) => told.push(t), stop() {} }; let begun = null;
+  const agent = (words) => { begun ??= words; return run; };
+  await speak([[600, "This is a form for a flat share."], [2200, "This is a form for a flat share. My answers are in Pyeongshan"], [3600, "This is a form for a flat share. My answers are in Pyeongsheng today"], [5200, "This is a form for a flat share. My answers are in Pyeongshang today, fill it in for me"]], { agent });
+  assert.match(begun, /^This is a form for a flat share\. My answers/);
+  assert.ok(told.length && told.length <= 3, JSON.stringify(told));
+  assert.ok(told.slice(0, -1).every((t) => /^The user goes on: … /.test(t) && !/questionnaire|form/.test(t)), JSON.stringify(told));
+  assert.match(told.at(-1), /fill it in/);
+  begun = null; await speak([[600, "I am tired."], [1500, "I am tired. What now"]], { agent }); assert.equal(begun, null);
+});

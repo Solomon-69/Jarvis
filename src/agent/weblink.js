@@ -9,6 +9,7 @@
 // The result says ok only once a window of that browser shows the page: a new title with the query
 // (a search), or with the site's name or the site in the address bar (a url).
 import { tabFor } from "./same-tab.js";
+import { searchInside } from "./live/own-search.js";
 import { hands } from "../hands.js";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
@@ -175,6 +176,7 @@ async function stood(page, app, was, target) {
 }
 export async function typeAddress(x, app, url, { newTab = true } = {}) {
   const show = !hands.apart; // while the user works somewhere else, the browser stays behind
+  if (!newTab && show && await searchInside(x, app, url)) return; // a second search on a site: in its own bar, as a person does it
   if (await x.go?.(app, url, { newTab, show })) return;
   if (typeof x.go === "function") { // the page was in the middle of something, and its address field gone for a moment
     for (const ms of [200, 500, 900]) {

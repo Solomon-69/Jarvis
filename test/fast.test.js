@@ -277,3 +277,14 @@ test("read: the rows with the words, as soon as they are there", async () => {
   assert.match(note, /^read: /); assert.match(note, /6,190 m/); assert.ok(!/Weather/.test(note)); assert.equal(looks, 3);
   await assert.rejects(() => fastStep({ x }, "Safari", { read: " " }, { on: async () => {} }), /needs words/);
 });
+
+test("follow: the same thing pressed wherever it is next, until it is gone or was pressed often enough", async () => {
+  const way = [[10, 10], [50, 60], [90, 20]], did = []; let i = 0;
+  const x = { like: async () => {}, click: async (_a, p) => did.push(p), likeNext: async () => way[++i] ?? null };
+  const opts = { target: async (t) => t, on: async () => {} };
+  assert.match(await fastStep({ x }, "Safari", { follow: [10, 10], times: 30 }, opts), /pressed it 3 times, then nothing/);
+  assert.deepEqual(did, way);
+  i = 0; did.length = 0;
+  assert.equal(await fastStep({ x }, "Safari", { follow: [10, 10], times: 2 }, opts), "pressed it 2 times"); assert.equal(did.length, 2);
+  await assert.rejects(() => fastStep({ x }, "Safari", { follow: "Target" }, { ...opts, target: async () => 7 }), /needs a point/);
+});

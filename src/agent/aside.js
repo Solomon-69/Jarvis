@@ -26,7 +26,7 @@ const brief = (s) => { const v = JSON.stringify(s); return v.length > 110 ? `${v
 const cut = (s, n) => { const t = String(s ?? ""); return t.length > n ? `${t.slice(0, n)}…` : t; };
 
 /** The task as the talker is told of it: what was asked, what was done, what is on the screen. */
-export function record(run, { now = Date.now(), before = [] } = {}) {
+export function record(run, { now = Date.now(), before = [], steps: most = STEPS } = {}) {
   const steps = (run.did ?? []).flatMap((d) => d.steps.map((s) => `${d.app}: ${brief(s)}`)), last = [...(run.latest ?? [])].at(-1);
   let screen = "";
   try { screen = last ? cut(slimText(slimRows(last[1])), SCREEN) : ""; } catch { screen = cut(last?.[1], SCREEN); }
@@ -34,7 +34,7 @@ export function record(run, { now = Date.now(), before = [] } = {}) {
     `It is ${new Date(now).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.`,
     ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, 300)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
     `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
-    steps.length ? `Steps carried out so far (${steps.length}${steps.length > STEPS ? `, the last ${STEPS}` : ""}):\n${steps.slice(-STEPS).join("\n")}` : "No step was carried out yet.",
+    steps.length ? `Steps carried out so far (${steps.length}${steps.length > most ? `, the last ${most}` : ""}):\n${steps.slice(-most).join("\n")}` : "No step was carried out yet.",
     screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
   ].filter(Boolean).join("\n");
 }
@@ -53,6 +53,6 @@ export const onlySays = (plan) => !!plan && plan.rounds.flat().every((c) => c.na
 /** Shows and speaks an answer beside the task at work (an `aside`: the task keeps its place, HUDModel+Events.swift); its next request is told of it. */
 export function tellAside(runs, run, words, answer) {
   runs.publish({ type: "aside", run_id: run.id, text: answer, question: words, t: Date.now() });
-  run.thread?.localNotes?.push?.(`the user asked “${words}” during the task; Jarvis answered: ${answer}`);
+  if (run.thread) (run.thread.localNotes ??= []).push(`the user asked “${words}” during the task; Jarvis answered: ${answer}`);
   runs.rt?.log?.(`aside: ${words.length} chars answered beside the task`);
 }

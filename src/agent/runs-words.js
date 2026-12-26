@@ -71,6 +71,7 @@ export class RunWords extends RunBrains {
   // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
   // Resolves with the run that carries the words; null when "stop" came first.
   async said(id, text, context) {
+    const turn = this.turns = (this.turns ?? 0) + 1;
     const live = typeof text === "string" ? goOn(this, text, { context }) : null; // parts of it were done while they spoke
     if (live?.run) return live.run;
     if (live) ({ instruction: text, context } = live);
@@ -84,6 +85,8 @@ export class RunWords extends RunBrains {
       const run = startInstant(this, text, { context, settings: agentSettings(this.rt), plan: { rounds: [], check: () => ({ ok: true, text: answer }) } }); // the task ended meanwhile
       if (run) return run;
     }
+    if (typeof text === "string" && this.told > turn) text = `${text} (Said before the words above it, and heard later: where they differ, the others count.)`;
+    this.told = Math.max(turn, this.told ?? 0);
     const busy = going(this.active) ? this.active : null;
     if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
     this.talkedAt = Date.now();

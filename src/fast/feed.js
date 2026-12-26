@@ -41,8 +41,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The steps of one call, all there or still coming. */
 export class Feed {
-  constructor({ done = [] } = {}) { Object.assign(this, { steps: [], args: null, closed: false, isLost: false, name: null, done, ran: 0, waiting: [] }); }
-  static of(args) { const f = new Feed(); f.steps = args.steps; f.name = args.app ?? null; f.close(args); return f; }
+  constructor({ done = [] } = {}) { Object.assign(this, { steps: [], args: null, closed: false, isLost: false, halted: null, name: null, done, ran: 0, waiting: [] }); }
+  static of(args, done) { const f = new Feed({ done }); f.steps = args.steps ?? []; f.name = args.app ?? null; f.close(args); return f; }
 
   wake() { for (const w of this.waiting.splice(0)) w(); }
   add(step) { if (!this.closed) { this.steps.push(step); this.wake(); } }
@@ -50,6 +50,9 @@ export class Feed {
   close(args) { if (!this.closed) { this.args = args; this.closed = true; this.wake(); } }
   /** The answer was cut off: what is running ends, and nothing more comes. */
   lost() { if (!this.closed) { this.isLost = true; this.close({}); } }
+
+  /** The user stopped it or said something else: no further step begins, not even one that is written already. */
+  halt(why) { if (this.halted) return; this.halted = why; this.close({}); this.wake(); }
 
   /** The whole call has arrived: true when it is the one that was read along. */
   matches(args) {
@@ -83,9 +86,4 @@ export async function* inOrder(all, feed, signal) {
   }
   const until = signal?.aborted ? null : feed?.tail().until;
   if (until) { all.push({ wait: until }); yield [all.length - 1, all.at(-1)]; }
-}
-
-/** The steps of a call without those an answer that got lost had carried out, when the call begins with the same ones. */
-export function undone(steps, done) {
-  return done.every((d, i) => same(d, steps?.[i])) ? steps.slice(done.length) : steps;
 }

@@ -8,6 +8,7 @@ import { frontApp } from "../executor/pen.js";
 import { appOfAddress } from "../maps/app-links.js";
 import * as W from "../rules/words.js";
 import { GUESSED, guessed } from "../agent/addresses.js";
+import { keyboardRefusal } from "../keyguard.js";
 import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
@@ -96,22 +97,23 @@ const NOT_ARRIVED = (n) => `all ${n} steps were sent, but it is not certain that
 
 /** What is to be done next, piece by piece: { open } or { app, step }, each with the number `raw` of the step it comes from. */
 class Row {
-  constructor(feed, app) { Object.assign(this, { feed, at: app, pieces: [], read: 0, error: null, before: 0 }); }
+  constructor(feed, app) { Object.assign(this, { feed, at: app, pieces: [], read: 0, error: null, before: 0, taken: new Map() }); }
 
   /** The next piece, waited for while it is being written; null when there is none (or it is no step: `error`). */
   async peek(signal) {
-    while (!this.pieces.length && !this.error) {
+    while (!this.pieces.length && !this.error && !this.feed.halted) {
       if (!this.now() && !this.error && (await this.feed.step(this.read, signal)) === undefined) return null;
     }
-    return this.pieces[0] ?? null;
+    return this.now();
   }
 
   /** The next piece if it is there already. */
   now() {
+    if (this.feed.halted) return null;
     while (!this.pieces.length && !this.error && this.read < this.feed.steps.length) {
       const raw = this.read++;
-      if (this.feed.before(raw)) { this.before++; continue; } // done by an answer that got lost on the way
       const r = segments(this.at, [this.feed.steps[raw]]);
+      if (this.feed.before(raw)) { this.before++; this.at = r.app ?? this.at; continue; } // done by an answer that got lost on the way
       if (r.error) this.error = r.error;
       else { this.at = r.app; this.pieces = r.list.flatMap((x) => (x.open ? [{ ...x, raw }] : x.steps.map((step) => ({ app: x.app, step, raw })))); }
     }
@@ -130,12 +132,15 @@ class Group {
   against(step) {
     const again = twice(this.run, this.app, [step]);
     if (again) return `not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`;
-    if (deletesByPlaceTwice([...this.steps, step])) return ONE_DELETE;
-    const made = guessed({ steps: [step] });
-    return made.length ? GUESSED(made) : null;
+    if (deletesByPlaceTwice([...(this.row.taken.get(this.app) ?? []), step])) return ONE_DELETE;
+    const no = keyboardRefusal(this.app, [step], { front: true }), made = guessed({ steps: [step] });
+    return no ? `not run: ${no.error}` : made.length ? GUESSED(made) : null;
   }
 
-  take() { const p = this.row.take(); this.steps.push(p.step); this.raws.push(p.raw); }
+  take() { const p = this.row.take(); this.steps.push(p.step); this.raws.push(p.raw); this.row.taken.set(this.app, [...(this.row.taken.get(this.app) ?? []), p.step]); }
+
+  /** How many steps of the call are over when the first `n` pieces of this group are. */
+  upTo(n) { const raw = this.raws[n - 1]; return raw + ((n < this.raws.length ? this.raws[n] : this.row.pieces[0]?.raw) === raw ? 0 : 1); }
 
   /** Everything for this app that is there already. */
   fill() {
@@ -163,14 +168,14 @@ class Group {
 }
 
 /** `live`: the call is still being written, and its steps come one by one (feed.js); `args` is empty then. */
-export async function fastAct(run, args = {}, view, live = null) {
+export async function fastAct(run, args = {}, view, live = null, done = []) {
   if (!live) {
     const steps = Array.isArray(args.steps) ? args.steps : [], plan = segments(args.app ?? "?", steps);
     if (plan.error) return out(`error: ${plan.error}`, true);
     if (!steps.length) return out("error: no steps", true);
     if (plan.list.some((s) => s.steps && deletesByPlaceTwice(s.steps))) return out(ONE_DELETE, true);
   } else await live.begins();
-  const feed = live ?? Feed.of(args), first = feed.steps[0];
+  const feed = run.plan = live ?? Feed.of(args, done), first = feed.steps[0];
   const row = new Row(feed, feed.name ?? (first?.open || first?.app || feed.steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle));
   const said = [], more = [];
   let n = 0, changed = null, ok = true, unsure = false, last = null, ended = null;
@@ -178,6 +183,8 @@ export async function fastAct(run, args = {}, view, live = null) {
     if (next.open) {
       row.take();
       ended = null;
+      const made = guessed(next.open);
+      if (made.length) { ok = false; said.push(GUESSED(made)); break; }
       const r = await run.execute("open_app", { ...next.open, front: args.front });
       n++;
       const text = r.content[0].text;
@@ -195,13 +202,18 @@ export async function fastAct(run, args = {}, view, live = null) {
     const steps = (ended = g.steps), growing = !feed.closed, whole = g.last(), end = feed.args ?? {};
     const byScreen = growing ? "key" in steps[0] || "wait" in steps[0] : whole && !end.until && endsInKeys(steps);
     if (byScreen) { const b = await run.execute("observe", { app }); if (!b.isError) view.look(app, dataOf(b)?.text ?? b.content[0].text); }
+    if (feed.halted) break;
+    let over = 0; // steps that are over, whatever became of the plan after them
     const r = await run.execute("act", { app, steps: [...steps], state: "settled", ...(whole && end.until && { until: end.until }), ...(end.picture && whole && { screenshot: true, max_width: 1280 }) },
-      growing ? { feed: g.feed(), skipState: () => { const p = row.now(); return !!p && !p.open && p.app === app && !g.veto; } } : {});
-    const d = dataOf(r);
-    if (!d || !Array.isArray(d.events)) { ok = false; said.push(r.content[0].text); break; }
-    remember(run, app, steps, d.failed ? d.failed.i : steps.length);
-    feed.ran = d.failed ? g.raws[d.failed.i] ?? feed.ran : g.raws.at(-1) + (row.pieces[0]?.raw === g.raws.at(-1) ? 0 : 1);
-    if (!d.failed && d.effect !== "suspected_noop") run.did?.push({ app, steps });
+      { onDone: (i) => { over = Math.min(i + 1, steps.length); }, ...(growing && { feed: g.feed(), skipState: () => { const p = row.now(); return !!p && !p.open && p.app === app && !g.veto; } }) });
+    const d = dataOf(r), whatItSaid = Array.isArray(d?.events);
+    if (whatItSaid) over = Math.min(d.failed ? d.failed.i : steps.length, steps.length);
+    if (over) {
+      remember(run, app, steps, over);
+      feed.ran = g.upTo(over);
+      if (d?.failed || d?.effect !== "suspected_noop") run.did?.push({ app, steps: steps.slice(0, over) });
+    }
+    if (!whatItSaid) { ok = false; said.push(r.content[0].text, ...(over ? [`before that these steps were carried out, do not do them again: ${JSON.stringify(steps.slice(0, over))}`] : [])); n += over; break; }
     said.push(...notes(d.events.filter((e) => !d.failed || e.i !== d.failed.i), n), ...extras(r));
     const was = changed;
     changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(app, d.state), app } : was;
@@ -218,16 +230,18 @@ export async function fastAct(run, args = {}, view, live = null) {
     if (g.last()) { const until = feed.args?.until; more.push(...(feed.args?.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || ((byScreen || d.effect !== "confirmed") && last?.effect !== "confirmed" && changed?.same === true && !until); }
     n += steps.length;
   }
+  if (run.plan === feed) run.plan = null;
   const end = feed.args ?? {};
+  if (ok && feed.halted) { ok = false; said.push(`${feed.halted}: nothing after step ${n} was begun`); }
   if (ok && row.error) { ok = false; said.push(`step ${n + 1} failed: ${row.error}`); }
   if (row.before) said.unshift(`the first ${row.before} step(s) had been carried out already, before your answer was cut off; they did not run again`);
   const lost = unsure && changed?.same === true && !end.until && ended && endsInKeys(ended);
-  const head = ok ? (lost ? NOT_ARRIVED(n) : unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";
+  const head = ok && !n && row.before ? "all of these steps had been carried out already; look at the screen before going on" : ok ? (lost ? NOT_ARRIVED(n) : unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";
   const screen = changed ? `${changed.whole ? `screen of ${changed.app} now:\n` : ""}${changed.text}` : "";
   const nothing = last?.effect === "suspected_noop";
   if (n || !ok) run.proof?.steps({ ok, unsure, app: changed?.app ?? row.at, hard: !ok || nothing, line: doubtLine(said, head), seen: run.latest?.get(changed?.app) ?? "" });
   if (live && end.say && run.rules?.speaking?.open) await run.rules.speaking.over; // the words for the user come after their sentence
-  if (ok && !unsure && end.say && !run.inbox.length) {
+  if (ok && n && !unsure && end.say && !run.inbox.length) {
     const r = run.reply(String(end.say), end.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
   }

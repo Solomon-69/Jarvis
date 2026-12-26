@@ -178,7 +178,7 @@ test("a delegated run fails soon when its agent disconnects for good", async () 
   const t0 = Date.now();
   close();
   await held(run.closed);
-  assert.match(run.result.text, /disconnected/);
+  assert.match(run.result.text, /connection to the AI was lost/);
   assert.ok(Date.now() - t0 < 6000);
 });
 
@@ -255,4 +255,16 @@ test("plain words at the end of a turn are the reply; none at all sends the agen
   assert.equal(await runs.channel.plainEnd("Calculator is open."), null);
   assert.equal(run.result.text, "Calculator is open.");
   assert.equal(await runs.channel.plainEnd("more"), null);
+});
+
+test("a task goes on in a new session when the one that worked on it is lost, and is not given twice to one that comes back", async () => {
+  const runs = new RunManager(fakeRuntime()), got = [];
+  const leave = runs.channel.join({ client: "claude-code", bridge: "one", write: (m) => got.push(["one", m.text]) });
+  const run = runs.start("make a heart"); await tick(); await tick();
+  assert.equal(got.length, 1);
+  leave(); const again = runs.channel.join({ client: "claude-code", bridge: "one", write: (m) => got.push(["one again", m.text]) }); await tick(); await tick();
+  assert.equal(got.length, 1);
+  again(); runs.channel.join({ client: "claude-code", bridge: "two", write: (m) => got.push(["two", m.text]) }); await tick(); await tick();
+  assert.equal(got.length, 2); assert.equal(got[1][0], "two"); assert.match(got[1][1], /make a heart[\s\S]*You take over/);
+  run.stop(); await held(run.closed);
 });

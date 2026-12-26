@@ -44,6 +44,11 @@ enum FrameCapture {
         }
     }
 
+    /// The window's picture at one pixel per point, not encoded: for looking, not for sending.
+    static func plain(pid: pid_t, window: WindowInfo) async throws -> CGImage {
+        try await WindowCache.shared.with(pid: pid, window: window) { scWin in try await captureImage(scWin: scWin, config: config(currentFrame(scWin, window), scale: 1)) }
+    }
+
     /// Cheap FNV-1a 32-bit hex hash of a 1x single-window screenshot.
     static func hash(pid: pid_t, window: WindowInfo) async throws -> String {
         guard ScreenAccess.granted else {

@@ -1,0 +1,32 @@
+// The site's own search bar (src/agent/live/own-search.js).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { searchedFor, searchHere, searchIn, searchInside } from "../src/agent/live/own-search.js";
+
+const PAGE = "0 standard window YouTube\n\t1 text field Description: smart search field, Value: youtube.com\n\t2 HTML content YouTube\n\t\t3 button Guide\n\t\t4 combo box Description: Search\n\t\t5 button Search\n";
+const LATER = "0 standard window Site\n\t1 text field Description: smart search field, Value: site.org\n\t2 HTML content Site\n\t\t3 button Open search\n";
+test("the page's own bar, never the browser's; a button that brings it up; nothing where there is none", () => {
+  assert.equal(searchIn(PAGE).field.n, 4);
+  assert.deepEqual([searchIn(LATER).field, searchIn(LATER).button.n], [null, 3]);
+  assert.deepEqual(searchIn("0 standard window A\n\t1 text field Description: smart search field\n\t2 HTML content A\n\t\t3 text field Description: E-mail\n"), { field: null, button: null });
+});
+test("types into it and presses Return, in the same tab; false without one", async () => {
+  const did = [], x = (trees) => ({ ax: async () => trees.length > 1 ? trees.shift() : trees[0], click: async (_a, n) => did.push(["click", n]), key: async (_a, k) => did.push(["key", k]), type: async (_a, t) => did.push(["type", t]) });
+  assert.equal(await searchHere(x([PAGE]), "S", "piano"), true);
+  assert.deepEqual(did, [["click", 4], ["key", "cmd+a"], ["type", "piano"], ["key", "Return"]]);
+  did.length = 0; assert.equal(await searchHere(x([LATER, LATER, PAGE]), "S", "piano"), true); assert.deepEqual(did[0], ["click", 3]);
+  assert.equal(await searchHere(x(["0 standard window A\n"]), "S", "piano"), false);
+});
+
+test("the words an address searches for, and only inside the site that is open", async () => {
+  assert.equal(searchedFor("https://www.youtube.com/results?search_query=piano+lesson"), "piano lesson");
+  assert.equal(searchedFor("https://www.youtube.com/watch?v=abc"), null);
+  const did = [], x = (at) => ({ page: async () => ({ url: at }), ax: async () => PAGE, click: async (_a, n) => did.push(n), key: async () => {}, type: async (_a, t) => did.push(t) });
+  assert.equal(await searchInside(x("https://www.youtube.com/watch?v=1"), "S", "https://www.youtube.com/results?search_query=piano"), true);
+  assert.deepEqual(did, [4, "piano"]);
+  assert.equal(await searchInside(x("https://www.google.com/"), "S", "https://www.youtube.com/results?search_query=piano"), false);
+});
+test("an address that sends or shares words is no search", () => {
+  assert.equal(searchedFor("https://x.com/intent/tweet?text=hello+all"), null); assert.equal(searchedFor("https://web.whatsapp.com/send?text=hi"), null); assert.equal(searchedFor("https://x.com/share?q=hi"), null);
+  assert.equal(searchedFor("https://www.youtube.com/results?search_query=piano+music"), "piano music");
+});

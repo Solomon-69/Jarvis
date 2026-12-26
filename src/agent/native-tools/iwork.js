@@ -69,6 +69,8 @@ const TABLE_TEXT = `set t to table 1 of active sheet of document 1
       set AppleScript's text item delimiters to linefeed
       return out as text`;
 
+const column = (letters) => [...letters.toUpperCase()].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0); // "D" is 4
+
 /** Sorts by a heading, adds rows (values or formulas) at the bottom and sets cells, in one script, and gives the table as it is then. */
 async function editTable({ sort_by, descending, add_rows, cells }, run) {
   const steps = [];
@@ -91,6 +93,10 @@ async function editTable({ sort_by, descending, add_rows, cells }, run) {
     steps.push(`set value of cell ${asq(cell.toUpperCase())} of t to ${asq(v)}`);
   }
   if (!steps.length) return { text: "error: edit_table needs sort_by, add_rows or cells" };
+  // A new column or a cell below the last row: the table grows first ("Can't get column 4", 26 Dec 2026).
+  const at = Object.keys(cells ?? {}).map((c) => /^([A-Z]+)(\d+)$/i.exec(c)), wide = Math.max(0, ...at.map((m) => column(m[1])), ...(Array.isArray(add_rows) ? add_rows : []).map((r) => r.length)), long = Math.max(0, ...at.map((m) => Number(m[2])));
+  if (wide) steps.unshift(`if (column count of t) < ${wide} then set column count of t to ${wide}`);
+  if (long) steps.splice(steps.length - at.length, 0, `if (row count of t) < ${long} then set row count of t to ${long}`);
   const out = await osascript(`tell application id ${asq(NUMBERS)}
       if (count of documents) is 0 then return "error: no open Numbers document"
       set t to table 1 of active sheet of document 1

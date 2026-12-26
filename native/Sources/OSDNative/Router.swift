@@ -192,6 +192,8 @@ final class Router {
         case "fullscreen": return Front.fullScreen(try await requireApp(req).pid, on: req["on"] as? Bool ?? true)
         case "notification_center": return ["ok": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
+        case "like", "like_next":
+            return try await likeOp(req, next: req["op"] as? String == "like_next")
         case "click":
             return try await clickOp(req)
         case "drag":

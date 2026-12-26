@@ -17,6 +17,8 @@ const trim = (t) => String(t).replace(/^[\s,.;:!?…]+|[\s,;:.…]+$/g, "").trim
 
 /** Begins with a word that asks for something. */
 export const asks = (t) => { const w = words(t).map(bare).find((x) => !POLITE.has(x) && !JOINS.has(x)); return VERBS.has(w); };
+/** A whole sentence that asks for nothing, and the next one has begun: "This is a form for a flat. My answers are …". What it names can be looked at. */
+export const tells = (t) => !asks(t) && /^(?:[^\s.!?]+\s+){5,}[^\s.!?]+[.!?]\s+\S+\s+\S/.test(String(t));
 export const hangs = (t) => HANGING.has(bare(words(t).at(-1)));
 export const dictates = (t) => DICTATION.test(t);
 
@@ -81,3 +83,11 @@ export function parts(text) {
 /** The same request, whatever the recogniser made of commas and capitals. */
 export const same = (a, b) => words(a).map(bare).join(" ") === words(b).map(bare).join(" ");
 export const plainText = (t) => words(t).map(bare).filter(Boolean).join(" ");
+
+const apart = (a, b) => { let row = [...b, ""].map((_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length]; };
+const alike = (a, b) => a === b || (Math.min(a.length, b.length) > 3 && !/\d/.test(a + b) && apart(a, b) <= Math.max(a.length, b.length) * 0.4);
+/** What `now` adds to `had` when it begins with the same words, or other spellings of them ("Pyeongshan", "Pyeongsheng"); null when it says something else. */
+export function goesOn(had, now) {
+  const a = words(had).map(bare), all = words(now), b = all.map(bare);
+  return b.length < a.length || a.some((w, i) => !alike(w, b[i])) ? null : all.slice(a.length).join(" ");
+}

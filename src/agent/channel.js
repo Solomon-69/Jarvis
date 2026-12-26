@@ -17,8 +17,7 @@
 import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDrawAction } from "../discovery/index.js";
-import { lookupProductDocs } from "./product-docs.js";
-import { DelegateRun } from "./delegate.js"; import { readAlong } from "./read-along.js";
+import { lookupProductDocs } from "./product-docs.js"; import { DelegateRun } from "./delegate.js"; import { readAlong } from "./read-along.js"; import { resume } from "./resume.js";
 import { CLIENT } from "./delegate-common.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js"; import { withContext } from "./thread.js";
 import { forwardPoints } from "../point/agent-tool.js";
@@ -90,12 +89,13 @@ export class Channel {
     });
   }
 
-  // The last bridge dropped: a delegated run in progress fails unless one reattaches within WAIT_MS
-  // (a dropped stream comes back in about 0.5 s; a closed session never does).
+  // The last bridge dropped: a run goes on when one is back within WAIT_MS (a dropped stream takes about 0.5 s), in a new session if need be.
   async orphaned() {
     const run = this.runs.active;
     if (!(run instanceof DelegateRun) || run.result) return;
-    if (!(await this.waitAttach())) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
+    const back = await this.waitAttach();
+    if (run.result || (back && this.attached()?.bridge === run.bridge)) return; // the same session, which still has it
+    if (!back || !(await resume(this, run, "a new session"))) run.finish(false, "The connection to the AI was lost before the task was finished.", "error");
   }
 
   /** The plan of the deciding agent is used up: its task ends with words that say so and what happens now. */
@@ -136,8 +136,8 @@ export class Channel {
   async sendTask(run, fresh) {
     const b = this.attached();
     if (!b) return false;
-    const t = run.thread;
-    const instruction = withContext(run.instruction, run.context);
+    const t = run.thread; run.bridge = b.bridge;
+    const instruction = withContext(run.instruction, run.context) + (run.again ?? "");
     if (!t) return this.send({ type: "task", run_id: run.id, text: instruction });
     const d = this.delivered.get(b.bridge);
     const known = !!d && d.thread === t.id && d.observations === t.observations;
@@ -197,8 +197,8 @@ export class Channel {
 
   // An agent that takes tasks: over the stream above, or inside this process (claude-hidden.js). Returns how it leaves.
   // view: what this session has been told of the screen (src/fast/view.js); such a session has the short tools.
-  join({ id = ++this.ids, client, bridge, model, write, view }) {
-    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view };
+  join({ id = ++this.ids, client, bridge, model, write, view, alive }) {
+    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view, alive };
     this.bridges.push(b);
     this.rt.log?.(`channel attach ${b.id} ${b.client}`);
     for (const w of [...this.waiters]) w(b);

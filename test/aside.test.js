@@ -63,3 +63,9 @@ test("an answer that does not come is not waited for, and a session that dies an
   const a = t.ask("one?", ""); await tick(); late[0](); assert.equal(await a, null); assert.ok(f.kids[0].killed);
   const b = t.ask("two?", ""); await tick(); f.kids[1].emit("exit", 1); assert.equal(await b, null);
 });
+
+test("a session that was replaced answers no more for the next one", async () => {
+  const f = fake(), t = talker(f); const first = t.ask("why?", "r"); await tick(); result(f.kids[0], "Because."); await first;
+  t.stop(); const next = t.ask("and how?", "r"); await tick(); const all = f.kids; all[0].emit("exit", 0); await tick(); result(all[1], "Like this.");
+  assert.equal(await next, "Like this."); t.stop();
+});

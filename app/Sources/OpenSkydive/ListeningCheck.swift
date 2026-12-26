@@ -41,8 +41,8 @@ struct ListeningCheck {
 struct ConversationClock {
     /// Seconds after the last request, answer or finished task.
     static let patience: TimeInterval = 120
-    /// While a task runs the user may wait and add to it, but a job of half an hour does not listen to the room for half an hour.
-    static let duringTask: TimeInterval = 300
+    /// While a task runs the user may add to it or change it at any time, also after ten quiet minutes (it was 5 minutes: after that Jarvis seemed to have stopped).
+    static let duringTask: TimeInterval = 3600
     /// A sentence begun in time may be finished.
     static let grace: TimeInterval = 15
     private(set) var last: Date

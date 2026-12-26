@@ -6,7 +6,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read"];
+export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -157,6 +157,25 @@ async function read(x, app, words, signal) {
   }
 }
 
+const MOST_FOLLOWED = 200, GONE_MS = 1500;
+/** Presses a thing, and again wherever the same thing is after that: a target that jumps away, or one box like the other. Nothing is asked in between. */
+async function follow(x, app, step, { signal, target, on }) {
+  if (typeof x.like !== "function") throw new Error("follow is not available here: click each one");
+  let at = await target(step.follow);
+  if (!Array.isArray(at)) throw new Error("follow needs a point of the last picture, for example {follow: [410, 300], times: 30}");
+  const times = Math.min(Math.max(1, Number(step.times) || 30), MOST_FOLLOWED);
+  await x.like(app, at);
+  for (let n = 1; ; n++) {
+    if (signal?.aborted) throw new Error(`interrupted after ${n - 1} of ${times} presses`);
+    await on("click", at);
+    await x.click(app, at);
+    if (n >= times) return `pressed it ${n} times`;
+    const next = await x.likeNext(app, at, GONE_MS);
+    if (!next) return `pressed it ${n} times, then nothing that looks like it was there any more`;
+    at = next;
+  }
+}
+
 /** Runs one of the steps above; returns its note. */
 export async function fastStep(engine, app, step, { signal, target, on }) {
   const { x } = engine;
@@ -169,6 +188,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   }
   if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
   if ("read" in step) return read(x, app, step.read, signal);
+  if ("follow" in step) return follow(x, app, step, { signal, target, on });
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);
   const at = await target(step.into, { field: true });

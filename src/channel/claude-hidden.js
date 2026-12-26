@@ -6,6 +6,7 @@
 // person signs in themselves with Claude Code's own `claude auth login`. This file asks only whether they are signed in
 // (the exit code of `claude auth status`); it never reads, copies or stores the sign-in, and Claude Code talks to
 // Anthropic by itself.
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -26,18 +27,19 @@ export function claudeBin(env = process.env, exists = existsSync) {
 }
 
 export function hiddenArgs(configFile, { model = "", effort = "high" } = {}) {
-  return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence",
+  return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages", "--no-session-persistence",
     "--mcp-config", configFile, "--strict-mcp-config", "--allowedTools", fastNames().map((t) => `mcp__${SERVER}__${t}`).join(","), ...slimArgs(["--system-prompt"]), "--system-prompt", FAST_PROMPT,
     ...(model ? ["--model", model] : []), ...(effort && effort !== "default" ? ["--effort", effort] : [])];
 }
 
 // Claude Code says something at least every 2 s, also while it thinks (measured 2026-12-25: 1.7 s in 20 s of thinking). Longer silence
 // with no tool at work is an answer that got lost on the way; without this it is waited for for minutes.
+const QUIET_MS = 2500; // written down, to find out what the waiting is made of
 export const SILENT_MS = 8000, STARTING_MS = 25000, MAX_ASKED_AGAIN = 3;
 const ACT = `mcp__${SERVER}__act`;
 const GO_ON = "Your last answer was lost on the way. Go on with the task from where it stands now. What is done stays done: look before doing anything again that may already have happened.";
 
-export const userLine = (msg) => `${JSON.stringify({ type: "user", message: { role: "user",
+export const userLine = (msg, uuid) => `${JSON.stringify({ type: "user", ...(uuid && { uuid }), message: { role: "user",
   content: channelTag(msg.type === "steer" ? { ...msg, text: `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${msg.text}` } : msg) } })}\n`;
 
 export class HiddenClaude extends HiddenAgent {
@@ -58,6 +60,7 @@ export class HiddenClaude extends HiddenAgent {
     mkdirSync(this.dir, { recursive: true });
     const config = join(this.dir, "hidden-mcp.json");
     writeFileSync(config, JSON.stringify({ mcpServers: { [SERVER]: { type: "http", url: `http://127.0.0.1:${this.port()}/hand`, headers: { Authorization: `Bearer ${HAND_KEY}` }, alwaysLoad: true } } }), { mode: 0o600 });
+    this.unread = new Set();
     return this.run(bin, hiddenArgs(config, { model: this.model(s), effort: s.claudeEffort ?? configuredClaudeEffort(this.env) }),
       { cwd: this.dir, env: this.childEnv(), stdio: ["pipe", "pipe", "pipe"] });
   }
@@ -69,17 +72,21 @@ export class HiddenClaude extends HiddenAgent {
   newView(model) { this.view = new View(); this.view.turns = /haiku/i.test(model ?? ""); return this.view; }
 
   write(child, msg) {
-    if (this.open <= 1) { this.tools = 0; this.asked = 0; this.lost = false; }
-    child.stdin.write(userLine(msg));
+    if (this.open <= 1) { this.tools = 0; this.asked = 0; this.lost = false; this.heardAt = Date.now(); }
+    child.stdin.write(userLine(msg, this.sent()));
     this.heard(child);
   }
+
+  /** Words sent and not yet read by Claude, which confirms each one by its id. Words said during a task join the turn that runs: counting ends of turns
+   *  alone left one "still owed" after them, and the session was asked again after 8 s and killed after 16, in the middle of the next task. */
+  sent() { const id = randomUUID(); (this.unread ??= new Set()).add(id); return id; }
 
   /** It may end its turn with the answer in plain words and no `reply`: the task must not wait for more (it did, for 2 minutes). */
   async plainEnd(child, text) {
     const back = await this.channel.plainEnd?.(text);
     if (!back || this.child !== child || this.open) return;
     this.open++; this.tools = 0;
-    child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: back } })}\n`);
+    child.stdin.write(`${JSON.stringify({ type: "user", uuid: this.sent(), message: { role: "user", content: back } })}\n`);
     this.heard(child);
   }
 
@@ -100,30 +107,40 @@ export class HiddenClaude extends HiddenAgent {
   /** A sign of life: the wait for the next one starts, unless a tool is at work or the turn is over. */
   heard(child, stopping = false) {
     clearTimeout(this.silence);
-    if (this.child !== child || !this.open || this.tools > 0 || (!stopping && (this.asked ?? 0) >= MAX_ASKED_AGAIN)) return;
+    if (!stopping) {
+      const now = Date.now(), quiet = now - (this.heardAt ?? now);
+      if (this.open && !this.tools && quiet > QUIET_MS) this.log(`claude: ${quiet} ms without a sign of life`);
+      this.heardAt = now;
+    }
+    if (this.child !== child || !this.open || this.tools > 0 || this.held === child) return; // held: Claude has nothing to answer yet
     this.silence = setTimeout(() => this.askAgain(child), this.silentMs ?? (this.spoke === child ? SILENT_MS : STARTING_MS));
     this.silence.unref?.();
   }
 
   askAgain(child) {
     if (this.child !== child || !this.open) return;
-    if (this.lost) { this.log("claude: does not even stop, starting it again"); return void child.kill(); }
+    if (this.lost || (this.asked ?? 0) >= MAX_ASKED_AGAIN) { this.log("claude: does not even stop, starting it again"); return void child.kill(); } // the task goes on in the next one (agent/resume.js)
     this.lost = true; this.asked = (this.asked ?? 0) + 1;
     this.log("claude: silent too long, asking again");
     child.stdin.write(`${JSON.stringify({ type: "control_request", request_id: `again-${this.asked}`, request: { subtype: "interrupt" } })}\n`);
     this.heard(child, true);
   }
 
+  /** It owes an answer and is at it. */
+  alive(child) { return this.child === child && this.open > 0 && (this.tools > 0 || this.held === child || Date.now() - (this.heardAt ?? 0) < 2 * SILENT_MS); }
+
   stop() { clearTimeout(this.silence); super.stop(); }
 
   event(child, e) {
+    if (e.type === "user" && e.isReplay && this.child === child) { this.reads = child; this.unread?.delete(e.uuid); return this.heard(child); }
     if (e.type === "assistant") this.tools = (this.tools ?? 0) + (e.message?.content ?? []).filter?.((c) => c.type === "tool_use").length;
-    if (e.type === "user") this.tools = Math.max(0, (this.tools ?? 0) - ([e.message?.content ?? []].flat().filter((c) => c?.type === "tool_result").length));
+    if (e.type === "user") { this.asked = 0; this.tools = Math.max(0, (this.tools ?? 0) - ([e.message?.content ?? []].flat().filter((c) => c?.type === "tool_result").length)); } // a step was done: silences before it do not count any more
     if (e.type === "result" && this.lost && this.child === child) { // the lost answer has ended; the task goes on
       this.lost = false; this.tools = 0;
       this.reader = null;
-      Promise.resolve(this.channel.cutOff?.(true)).catch(() => "").then((done) => { if (this.child === child) child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: done ? `${GO_ON} ${done}` : GO_ON } })}\n`); });
-      return this.heard(child);
+      this.held = child;
+      Promise.resolve(this.channel.cutOff?.(true)).catch(() => "").then((done) => { this.held = null; if (this.child !== child) return; child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: done ? `${GO_ON} ${done}` : GO_ON } })}\n`); this.heard(child); });
+      return clearTimeout(this.silence);
     }
     if (e.type === "rate_limit_event") {
       const i = e.rate_limit_info ?? {}, w = i.unifiedWindows ?? {};
@@ -139,7 +156,7 @@ export class HiddenClaude extends HiddenAgent {
       if (this.view && now > RENEW_TOKENS) this.view.long = true;
     }
     if (e.type !== "result") return;
-    this.open = Math.max(0, this.open - 1);
+    this.open = this.reads === child ? this.unread.size : Math.max(0, this.open - 1);
     if (!this.open) clearTimeout(this.silence);
     const u = e.usage ?? {};
     this.used = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);

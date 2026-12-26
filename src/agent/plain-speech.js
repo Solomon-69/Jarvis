@@ -30,6 +30,9 @@ const PULL = /(^|[.,;]\s*|\b(?:and|then)\s+)(?:pull|bring) up (?:my |the )?(?=[\
 /** From here on the words belong to what is written, sent or said to somebody: nothing after it is touched. */
 const DICTATES = /\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named)\b/i;
 
+/** The name called once more behind the request: "open a new tab. Hey Jabas". */
+const TAIL = /(?<=\S)[.!?,;]\s*(?:page|paige|hey|hay|hei)[\s,-]*(?:(?:j|g|ch|dr)?[aeiouy]+r?[vwbg]\w{0,7}|jar\w*|java\w*)\W*$/i;
+
 function head(s) {
   let t = s.replace(/^[\s,.;:!?…]+/, "");
   for (let i = 0; i < 10; i++) { const was = t; for (const re of HEADS) t = t.replace(re, ""); if (t === was) break; }
@@ -42,6 +45,7 @@ export function plainSpeech(text) {
   if (!/[a-z]/i.test(all)) return all;
   const cut = DICTATES.exec(all), upTo = cut ? cut.index : all.length;
   let s = all.slice(0, upTo).replace(NOISE, "$1").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
+  if (!cut) s = s.replace(TAIL, "");
   const rest = all.slice(upTo);
   for (let i = 0; i < 2; i++) s = head(s.replace(MISHEARD, "").replace(FAR, "").replace(CALLED, ""));
   // "… and I want you to go to Wikipedia", "… Safari. And then can you play a game".
@@ -52,8 +56,10 @@ export function plainSpeech(text) {
 }
 
 // Names of apps as they are heard. "Clouding Chrome" was "Claude and Chrome".
-const HEARD = [[/^(\W*)footnotes (?=(?:and|to the|on the|next to|beside)\b)/i, "$1put Notes "], [/^(\W*)opens? (?:fari|far e|safar)\b/i, "$1open Safari"], [/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/(?<!\b(?:search|look|google|find|about|for)\b.*)\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?=\W*$|[,.;]| (?:and|app|next|beside|besides|side|on|at|in|to|please|window|windows|full|fill|left|right|half|is|now|then)\b)/gi, "Claude"], [/\bg[ei]o ?(?:guess(?:e?r|ers|es|or|ing)?|gess?er|gas|guest|guesser)\b/gi, "GeoGuessr"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
+const HEARD = [[/^(\W*)footnotes (?=(?:and|to the|on the|next to|beside)\b)/i, "$1put Notes "], [/^(\W*)opens? (?:fari|far e|safar)\b/i, "$1open Safari"], [/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/(?<!\b(?:search|look|google|find|about|for)\b.*)\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?=\W*$|[,.;]| (?:and|app|next|beside|besides|side|on|at|in|to|please|window|windows|full|fill|left|right|half|is|now|then)\b)/gi, "Claude"], [/\bg[ei]o[ -]?g(?:ue|e|a|u)(?:s+|z+)(?:e?r|ers|es|or|ing|t)?\b/gi, "GeoGuessr"], [/\b(open|play|start|go) (?:to |on )?(?:your|the|you|a) guess?ers?\b/gi, "$1 GeoGuessr"], [/\b(except|but|open|show|hide|minimi[sz]e|close|to|with) (?:claws|clause|clods|clauds|claw)\b(?=\W*$|[,.;]| (?:and|then|app|please)\b)/gi, "$1 Claude"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
+/** The own name in the middle of a sentence, also in a title: "call it Java's test bicycle" (26 Dec 2026) was "Jarvis Test bicycle". */
+const ownName = (t) => (/\b(?:code|coding|program\w*|script|class|compiler|coffee|island|version|developer|indonesia\w*|software)\b/i.test(t) ? t : t.replace(/\bJava's(?= \p{L})/gu, "Jarvis")).replace(/\b(?:Jargus|Chargus|Jabas|Jarvus|Jarviss?es|Jervis)\b(?= \p{L})/gu, "Jarvis");
 export const heardNames = (text) => {
-  const all = String(text), cut = DICTATES.exec(all)?.index ?? all.length; // never inside what is written, sent or said
+  const all = ownName(String(text)), cut = DICTATES.exec(all)?.index ?? all.length; // never inside what is written, sent or said
   return HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut)) + all.slice(cut);
 };

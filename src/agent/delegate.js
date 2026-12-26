@@ -20,9 +20,9 @@ import { answerBox } from "./box-words.js";
 import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
 import { claimsDone, DelegateOutcome } from "./delegate-verdict.js";
+import { LOOK_MS, lookAfter } from "./resume.js";
 import { Proof } from "./proof.js";
 import { RuleWatch } from "./kept-rules.js";
-import { undone } from "../fast/feed.js";
 import { fastAct, fastObserve } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
 import { Stages } from "./stages.js";
@@ -31,7 +31,6 @@ import { text } from "./delegate-common.js";
 import { DelegateTools } from "./delegate-tools.js";
 
 const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
-const IDLE_MS = 180000; // no tool call and no reply for this long: the agent has dropped the task
 const STOPPED = "(Stopped by the user before finishing.)";
 export class DelegateRun extends DelegateTools {
   constructor({ id, instruction, context, hub, rt, emit, thread = null }) {
@@ -58,6 +57,9 @@ export class DelegateRun extends DelegateTools {
     for (const c of this.ctls) c.abort(new Error(reason));
     return true;
   }
+
+  /** Ends what is being done, and what is still being written begins no further step. False when nothing was going on. */
+  halt(why) { const writing = this.live; this.plan?.halt(why); return this.abortAll(why === "the user said something new" ? "steered by the user" : why) || !!writing; }
 
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
@@ -109,10 +111,16 @@ export class DelegateRun extends DelegateTools {
     return fresh;
   }
 
-  // Watchdog: an agent that neither calls a tool nor replies has dropped the task.
-  arm() {
+  // Watchdog: an agent that neither calls a tool nor replies has dropped the task: it is given it once more (resume.js).
+  arm(quiet = 0) {
     clearTimeout(this.idle);
-    if (!this.result) this.idle = setTimeout(() => this.finish(false, "The MCP agent stopped answering.", "error"), IDLE_MS).unref();
+    if (this.result) return;
+    const mine = this.idle = setTimeout(async () => {
+      const cared = this.ctls.size > 0 || await lookAfter(this.hub, this, quiet + LOOK_MS).catch((e) => { this.rt.log?.(`channel: ${e.message}`); return false; });
+      if (this.result || this.idle !== mine) return; // a sign of life meanwhile
+      if (cared) this.arm(quiet + LOOK_MS); else this.finish(false, "The AI stopped answering.", "error");
+    }, LOOK_MS);
+    mine.unref();
   }
 
   // soft: the sentence goes on. Nothing is stopped for it; the words come with the next tool result.
@@ -123,11 +131,11 @@ export class DelegateRun extends DelegateTools {
     this.inbox.push(withContext(t, context));
     this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id });
     if (!soft) this.status("planning", "steered");
-    if (!soft && this.abortAll("steered by the user")) return;
+    if (!soft && this.halt("the user said something new")) return; // the words come with the result of the call
     clearTimeout(this.push);
     this.push = setTimeout(() => {
-      if (this.result || !this.inbox.length || (this.soft && this.ctls.size)) return;
-      if (this.abortAll("steered by the user")) return;
+      if (this.result || !this.inbox.length || (this.soft && (this.ctls.size || this.live))) return;
+      if (this.halt("the user said something new")) return;
       this.hub.send({ type: "steer", run_id: this.id, text: this.takeInbox() });
     }, STEER_PUSH_MS).unref();
   }
@@ -135,7 +143,7 @@ export class DelegateRun extends DelegateTools {
   stop() {
     if (this.result) return;
     this.stopped = true;
-    this.abortAll("stopped by the user");
+    this.halt("stopped by the user");
     this.finish(false, "Stopped.", "stopped");
   }
 
@@ -154,6 +162,7 @@ export class DelegateRun extends DelegateTools {
 
   finish(ok, answer, state = ok ? "done" : "error", message) {
     if (this.result) return this.result;
+    if (!ok) this.halt("the task is over");
     clearTimeout(this.idle);
     clearTimeout(this.push);
     const ms = Date.now() - this.stats.started;
@@ -203,11 +212,11 @@ export class DelegateRun extends DelegateTools {
   async act(args, view) {
     const feed = this.live;
     this.live = null;
-    if (feed?.matches(args)) { this.cut = null; return feed.over; }
+    if (feed && (feed.halted || feed.matches(args))) { this.cut = null; return feed.over; }
     if (feed) { feed.lost(); await feed.over; this.cut = feed.steps.slice(0, feed.ran); }
-    const rest = this.cut?.length ? { ...args, steps: undone(args.steps, this.cut) } : args;
+    const done = this.cut ?? [];
     this.cut = null;
-    return rest.steps?.length || !args.steps?.length ? fastAct(this, rest, view) : text("all of these steps had been carried out already; look at the screen before going on");
+    return fastAct(this, args, view, null, done);
   }
 
   // One tool call from the agent for this run. A call that is answered while the run is open
@@ -223,9 +232,9 @@ export class DelegateRun extends DelegateTools {
     }
     heard(this.instruction, this.context, this.said);
     const made = guessed(args);
-    if (made.length) return text(GUESSED(made), true);
+    if (made.length && !(name === "act" && this.live)) return text(GUESSED(made), true); // steps that were read along are looked at one by one
     const before = this.latest.get(args.app) ?? (this.latest.size === 1 ? [...this.latest.values()][0] : null);
-    const result = view && name === "act" ? await this.act(args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
+    const result = await (this.atWork = view && name === "act" ? this.act(args, view) : view && name === "observe" ? fastObserve(this, args, view) : view ? this.withSay(name, args) : this.execute(name, args));
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
     const rule = result.isError ? "" : this.kept.saw(name, args);
