@@ -8,7 +8,8 @@ import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
 const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
-const keyOf = (calls) => JSON.stringify(calls ?? null);
+// "click download", then "click downloads": one press, not two.
+const keyOf = (calls) => JSON.stringify(calls ?? null, (k, v) => (k === "act" ? v.toLowerCase().replace(/(\p{L}{3,})s\b/gu, "$1") : v));
 
 export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */

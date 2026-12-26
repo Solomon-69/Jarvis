@@ -118,3 +118,13 @@ test("a lone verb waits for its thing, and a step put right goes on although the
   await new Promise((r) => setTimeout(r, 400));
   assert.ok(done.includes("good"), String(done));
 });
+
+test("a button heard in the singular first is pressed once", async () => {
+  const done = [], l = new Live({ act: async (c) => { done.push(c[0].args.act); return { ok: true, text: "" }; }, log: () => {} });
+  l.plan = (t) => (/^click/i.test(t) ? { calls: [{ name: "first_rule", args: { act: t } }], at: {} } : null);
+  l.heard("b", "click download and then hide");
+  await new Promise((r) => setTimeout(r, 20));
+  l.heard("b", "click downloads and then hide");
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(done.length, 1, String(done));
+});
