@@ -18,13 +18,15 @@ public enum WindowLayout {
     }
 
     /// The places for `count` windows, the main one first. A MacBook holds three; a fourth stands on the older one at the side.
-    public static func places(_ count: Int, in area: CGRect, under: CGFloat?) -> [CGRect] {
+    /// `least`: how wide each one has to be, for apps whose windows do not go narrower; the one beside it gives way.
+    public static func places(_ count: Int, in area: CGRect, under: CGFloat?, least: [CGFloat] = []) -> [CGRect] {
         guard count > 0 else { return [] }
         let g = gap(area), f = frame(area, under: under, count: count)
         if count == 1 { return [f] }
         if count == 2 {
-            let w = ((f.width - g) / 2).rounded(.down)
-            return [CGRect(x: f.minX, y: f.minY, width: w, height: f.height), CGRect(x: f.maxX - w, y: f.minY, width: w, height: f.height)]
+            let all = f.width - g, half = (all / 2).rounded(.down), l = least.first ?? 0, r = least.dropFirst().first ?? 0
+            let right = r > half ? min(r, all - max(l, all / 4)) : l > half ? max(all - l, all / 4) : half
+            return [CGRect(x: f.minX, y: f.minY, width: all - right, height: f.height), CGRect(x: f.maxX - right, y: f.minY, width: right, height: f.height)]
         }
         let h = ((f.height - g) / 2).rounded(.down)
         if count >= 4, area.width >= wide {
@@ -32,7 +34,7 @@ public enum WindowLayout {
             let four = [CGPoint(x: xs[0], y: ys[0]), CGPoint(x: xs[1], y: ys[0]), CGPoint(x: xs[0], y: ys[1]), CGPoint(x: xs[1], y: ys[1])].map { CGRect(origin: $0, size: CGSize(width: w, height: h)) }
             return four + (4..<max(4, count)).map { four[1 + ($0 - 4) % 3] }
         }
-        let big = ((f.width - g) * main).rounded(.down), side = f.width - g - big
+        let wants = least.dropFirst().max() ?? 0, side = max(f.width - g - ((f.width - g) * main).rounded(.down), min(wants, (f.width - g) * 0.55)), big = f.width - g - side
         let two = [CGRect(x: f.maxX - side, y: f.minY, width: side, height: h), CGRect(x: f.maxX - side, y: f.maxY - h, width: side, height: h)]
         return [CGRect(x: f.minX, y: f.minY, width: big, height: f.height)] + (1..<count).map { two[($0 - 1) % 2] }
     }

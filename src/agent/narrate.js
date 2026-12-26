@@ -5,6 +5,7 @@
 // another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS, and the answer cut for speech
 // (briefAnswer). The language follows the user's words (a Chinese instruction is answered in Chinese whatever the UI
 // language), Traditional when the instruction is written in Traditional characters.
+import { aboutSound } from "./sound-rules.js";
 
 export const PROGRESS_GAP_MS = 8000;
 export const QUIET_MS = 25000;
@@ -135,6 +136,7 @@ export class Narrator {
     if (this.runs.get(id) !== r) return;
     const instruction = this.instructionOf(id) ?? "";
     r.lang = speechLang(instruction);
+    if (aboutSound(this.instructionOf(id))) { r.started = true; return; } // it is done at once, and its answer says the same words
     r.started = true;
     const L = LINES[r.lang], start = startLine(instruction, r.lang);
     r.generic = start === L.startLong() || start === L.startOther("");

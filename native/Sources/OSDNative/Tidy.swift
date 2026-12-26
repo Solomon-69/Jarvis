@@ -34,10 +34,13 @@ enum Tidy {
         var frames = [String: [Double]]()
         if let first = items.first {
             let area = await MainActor.run { Desk.visibleArea(near: first.now) }, places = WindowLayout.places(items.count, in: area, under: pillEnds(in: area))
-            for (item, place) in zip(items, places) {
-                let got = put(item.win, now: item.now, at: place, area: area)
-                frames[item.app] = [got.minX, got.minY, got.width, got.height].map(Double.init)
+            var got = zip(items, places).map { put($0.win, now: $0.now, at: $1, area: area) }
+            // One that does not go so narrow (Notes, Mail): the one beside it gives way, instead of lying under it.
+            if zip(got, places).contains(where: { $0.width > $1.width + 1 }) {
+                let again = WindowLayout.places(items.count, in: area, under: pillEnds(in: area), least: zip(got, places).map { $0.width > $1.width + 1 ? $0.width : 0 })
+                got = items.indices.map { put(items[$0].win, now: got[$0], at: again[$0], area: area) }
             }
+            for (item, at) in zip(items, got) { frames[item.app] = [at.minX, at.minY, at.width, at.height].map(Double.init) }
         }
         return ["placed": frames, "left": left]
     }

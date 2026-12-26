@@ -36,3 +36,8 @@ test("a film is paused once: a player that hides its button by the space bar, a 
   assert.match((await go("pause", web, "4 button Description: Play (k)")).text, /is paused/); assert.match((await go("pause", web, "4 button Description: Pause (k)")).text, /^ok: Done/);
   assert.deepEqual(clicks, [4]);
 });
+
+test("a new document and bold are one key", () => {
+  for (const [t, a] of [["New document.", "new_document"], ["open a new file", "new_document"], ["make it bold", "bold"], ["make this italic", "italic"], ["underline that", "underline"]]) assert.equal(inFront(t.replace(".", ""))?.action, a, t);
+  for (const t of ["make a new document about whales", "make it bolder", "open the new document"]) assert.equal(inFront(t), null, t);
+});

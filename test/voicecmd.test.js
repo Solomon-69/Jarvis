@@ -31,3 +31,10 @@ test("preVerdict answers commands and echo without a model", () => {
   assert.equal(preVerdict("改成打开备忘录", { spoken: ["好的，正在打开相册"], said: ["打开相册"] }), null);
   assert.equal(preVerdict("好的，正在打开相册"), null, "no spoken lines: no echo check");
 });
+
+test("a request made of words it has just read out in a list is no echo; the list itself is", () => {
+  const spoken = ["Open now: Finder, Claude, Safari, Notes, Calculator, Reminders and Jarvis."];
+  assert.equal(isEcho("Hey John. Open reminders.", spoken), false);
+  assert.equal(isEcho("Open Notes", spoken), false);
+  assert.equal(isEcho("open now finder claude safari notes", spoken), true);
+});

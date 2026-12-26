@@ -70,3 +70,9 @@ test("a sound never submits, clears, tells or throws anything away", () => {
   for (const words of ["submit the form", "tweet it", "clear the inbox", "tell Sam I am late", "donate ten euros", "throw it away", "empty the trash", "press Allow and confirm"]) assert.match(r.add({ sound: "clap", words }), /^error/, words);
   for (const words of ["pause the video", "next slide", "turn the volume down", "open Reminders"]) assert.match(r.add({ sound: "clap", words }), /^ok/, words);
 });
+
+test("ending it waits for the whole sentence too: half of it once went to the agent", async () => {
+  const { aboutSound } = await import("../src/agent/sound-rules.js");
+  for (const t of ["Stop listening", "Stop listening for the club.", "Hey Jarvis, stop listening for sounds", "don't react to the clap"]) assert.ok(aboutSound(t), t);
+  for (const t of ["stop the video", "listen to music", "don't wait for me, open Notes".replace("wait", "stop")]) assert.ok(!aboutSound(t), t);
+});

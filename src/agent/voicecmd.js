@@ -58,6 +58,9 @@ export function isEcho(take, spoken, said = []) {
   const own = new Set((Array.isArray(said) ? said : [said]).flatMap(units));
   const fromVoice = t.filter((u) => heard.has(u));
   if (fromVoice.length / t.length < 0.7) return false;
+  // Its voice comes back in the order it spoke: "open Reminders" is no echo of "Open now: Finder, Notes, Reminders".
+  const pairs = t.slice(1).map((u, i) => `${t[i]} ${u}`), said2 = lines.map((l) => ` ${units(l).join(" ")} `);
+  if (pairs.length && pairs.filter((p) => said2.some((l) => l.includes(` ${p} `))).length / pairs.length < 0.5) return false;
   const userWords = fromVoice.filter((u) => own.has(u)).length;
   return userWords / t.length < 0.7;
 }

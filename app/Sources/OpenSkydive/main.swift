@@ -25,6 +25,9 @@ if let i = arguments.firstIndex(of: "--render-brand"), i + 1 < arguments.count {
     }
 }
 
+// The watcher (PointerGuard): does nothing until the app is gone, then gives the person their own pointer back.
+if arguments.contains(PointerGuard.flag) { PointerGuard.wait() }
+
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()

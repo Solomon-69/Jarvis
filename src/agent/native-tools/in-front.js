@@ -13,6 +13,7 @@ const KEYS = {
   back: ["cmd+[", "Went back."], forward: ["cmd+]", "Went forward."], reload: ["cmd+r", "Reloaded.", true],
   top: ["cmd+Up", "At the top."], bottom: ["cmd+Down", "At the bottom."], zoom_in: ["cmd+=", "Bigger."], zoom_out: ["cmd+-", "Smaller."], actual_size: ["cmd+0", "Normal size."],
   new_window: ["cmd+n", "Opened a new window."], close_window: ["cmd+shift+w", "Closed the window.", true], minimise: ["cmd+m", "Minimised."], hide: ["cmd+h", "Hidden."],
+  bold: ["cmd+b", "Bold."], italic: ["cmd+i", "Italic."], underline: ["cmd+u", "Underlined."], new_document: ["cmd+n", "Opened a new document."],
   undo: ["cmd+z", "Undone."], redo: ["cmd+shift+z", "Done again."], copy: ["cmd+c", "Copied."], select_all: ["cmd+a", "All selected."], save: ["cmd+s", "Saved."],
   app_settings: ["cmd+,", "The settings of the app are open."], history: ["cmd+y", "Your history shows.", true], private_window: ["cmd+shift+n", "A private window is open.", true],
 };
@@ -113,6 +114,8 @@ const SAID = [
   [/^minimi[sz]e(?: (?:this|the|that) window| it| this)?$/, () => ({ action: "minimise" })],
   [/^hide (?:this|the|that) (?:window|app)$/, () => ({ action: "hide" })],
   [/^undo(?: (?:that|this|it))?$/, () => ({ action: "undo" })], [/^redo(?: (?:that|this|it))?$/, () => ({ action: "redo" })],
+  [/^(?:make|put|set) (?:it|this|that|the (?:text|word|words|selection)) (?:in )?(bold|italics?|underlined?)$|^(bold|underline) (?:it|this|that|the text)$/, (m) => ({ action: /^b/.test(m[1] ?? m[2]) ? "bold" : /^i/.test(m[1] ?? "") ? "italic" : "underline" })],
+  [/^(?:(?:open|make|create|start) )?(?:a )?new (?:blank |empty )?(?:document|file)$/, () => ({ action: "new_document" })],
   [/^copy (?:that|this|it)$/, () => ({ action: "copy" })], [/^select (?:all|everything)$/, () => ({ action: "select_all" })],
 ];
 export function inFront(t) {

@@ -116,6 +116,8 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   voice.natural = runs.lines.natural = new NaturalVoice({ voices: voice, log: (m) => rt.log(m) });
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
+  // The app crashed or was forced to quit: nobody can see or stop a task any more, so it ends here.
+  setInterval(() => { const run = runs.active; if (run && !run.result && serviceHost.state()?.gone) { rt.log("the app is gone: the task is stopped"); runs.stop(); } }, 1000).unref();
   const seen = {};
   const sessions = new Map();
   const tokenStore = new TokenStore(tokensFile, (m) => rt.log(m));

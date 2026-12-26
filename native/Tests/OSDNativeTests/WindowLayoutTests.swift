@@ -37,4 +37,16 @@ final class WindowLayoutTests: XCTestCase {
         XCTAssertEqual(WindowLayout.settle(CGSize(width: 400, height: 300), in: place, area: book), CGPoint(x: 901, y: 353))
         XCTAssertEqual(WindowLayout.settle(CGSize(width: 900, height: 700), in: place, area: book).x, 570)
     }
+
+    func testAWindowThatDoesNotGoNarrowGetsItsRoomAndTheOneBesideItGivesWay() {
+        let three = WindowLayout.places(3, in: book, under: 125, least: [871, 578, 590])
+        XCTAssertEqual(three[1].width, 590); XCTAssertEqual(three[2].width, 590)
+        XCTAssertEqual(three[1].minX - three[0].maxX, 8); XCTAssertEqual(three[1].maxX, 1462)
+        let two = WindowLayout.places(2, in: book, under: 125, least: [0, 900])
+        XCTAssertEqual(two[1].width, 900); XCTAssertEqual(two[1].minX - two[0].maxX, 8); XCTAssertEqual(two[0].minX, 8)
+        let left = WindowLayout.places(2, in: book, under: 125, least: [1000, 100])
+        XCTAssertEqual(left[0].width, 1000); XCTAssertEqual(left[1].minX - left[0].maxX, 8)
+        let odd = WindowLayout.places(2, in: CGRect(x: 0, y: 33, width: 1471, height: 848), under: 125)
+        XCTAssertEqual(odd[1].minX - odd[0].maxX, 8)
+    }
 }

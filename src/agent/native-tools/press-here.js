@@ -11,10 +11,12 @@ const WHOLE = 0.98; // while the name may still go on ("click start" … "click 
 export const HALF_SAID = "the name may not have been said to its end";
 /** Words that say something on the screen is to be pressed. */
 export const PRESSING = /\b(?:click|press|tap|hit|push|select|choose|tick|check|clique|appuie|sélectionne|choisis)\b/i;
-const last = { app: "", at: 0, ax: null };
+const last = { app: "", at: 0, ax: null, since: 0 };
+const FILLS_MS = 2500, LOOK_MS = 250; // a window that has just come fills up: its names are looked for again
 
 const read = async (x, app, now = Date.now) => {
   if (last.app === app && now() - last.at < FRESH_MS && last.ax) return last.ax;
+  if (last.app !== app) last.since = now();
   Object.assign(last, { app, at: now(), ax: x.ax(app).catch(() => "") });
   return last.ax;
 };
@@ -59,6 +61,7 @@ export async function runPressHere({ name, kind, loose, early } = {}, { rt, agen
     let best = await pick();
     if (early && !(best?.score >= WHOLE && !best.goesOn)) return { text: `error: ${HALF_SAID}` };
     if (!best) { last.at = 0; best = await pick(); } // the screen has changed since it was read
+    while (!best && !signal?.aborted && Date.now() - last.since < FILLS_MS) { await new Promise((r) => setTimeout(r, LOOK_MS)); last.at = 0; best = await pick(); }
     if (loose && !(best?.score >= SURE)) return { text: `error: nothing here is called “${said}”` };
     if (!best) return (await menuNamed(engine, app, said, kind, { signal, agent })) ?? { text: `error: nothing here is called “${said}”` };
     if (best.unclear) return { text: `error: “${said}” could be ${best.unclear.map((n) => `“${n}”`).join(" or ")}` };

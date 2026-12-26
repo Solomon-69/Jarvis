@@ -35,7 +35,8 @@ const which = (words) => SOUNDS.find((s) => new RegExp(`^(?:${s.said})$`, "i").t
 const often = (w) => (/twice|two/i.test(w ?? "") ? 2 : /three/i.test(w ?? "") ? 3 : 1);
 
 /** The sentence has begun to be about a sound: nothing of it is done while it is still being said. */
-export const aboutSound = (text) => BEGUN.test(tidy(text));
+const ENDING = new RegExp(`^${LEAD}(?:stop|quit|don't|do not|no longer) (?:listen|react|respond|wait|watch)(?:ing)?(?=\\s|$)`, "i"); // "… listening for the club" is still becoming "clap"
+export const aboutSound = (text) => BEGUN.test(tidy(text)) || ENDING.test(tidy(text));
 
 /** { add: { sound, words, times, once } } | { drop: id | "all" } | { list: true } | null, from the person's own words. */
 export function soundWords(said) {

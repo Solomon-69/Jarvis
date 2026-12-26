@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         PointerSkin.prepare()
+        PointerGuard.start()
         hud = HUDController(settings: settings, supervisor: supervisor)
         hud.onOpenSettings = { [weak self] in self?.showSettings() }
         hud.model.openPermissions = { [weak self] in self?.showOnboarding(page: OnboardingView.Page.permissions) }

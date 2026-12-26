@@ -46,6 +46,7 @@ const ROWS = [
   [/^(?:make|let) (.+?) fill the screen$/, (m, find) => { const app = /^(?:this|it|this window|the window)$/i.test(m[1]) ? undefined : find(m[1]); return app === null ? null : mac("arrange", { place: "fill", ...(app && { app }) }); }],
   [/^(?:put|move|snap) (?:this|it|this window|the window) (?:on|to|in) the (left|right|centre|center|middle)$|^(centre|center) (?:this|the)(?: window)?$/, (m) => mac("arrange", { place: sideOf(m[1] ?? m[2]) })],
   [/^(?:put|make|move|snap|let) (?:the )?(.+?)(?: window)? (?:fill |take |on |to |in |onto )(?:up )?(?:the )?(left|right)(?: half| side)?(?: of (?:the|my) screen)?$/, (m, find) => { const app = find(m[1]); return app ? [{ name: "open_app", args: { app } }, mac("arrange", { app, place: lower(m[2]) })] : null; }],
+  [/^(?:put|move|snap|place) (?:the )?(.+?)(?: window)? (?:in|to) the (?:centre|center|middle)(?: of (?:the|my) screen)?$/, (m, find) => { const app = find(m[1]); return app ? [{ name: "open_app", args: { app } }, mac("arrange", { app, place: "centre" })] : null; }],
   [/^zoom (in|out) (?:in|on) (.+)$/, (m, find) => { const app = find(m[2]); return app ? [{ name: "open_app", args: { app } }, front(`zoom_${lower(m[1])}`)] : null; }],
   [/^(?:which|what) (?:windows|apps)(?: do i have| are| have i got)?(?: currently)? open(?: right now| now)?$|^(?:which|what) (?:windows|apps) are (?:open|running)(?: right now| now)?$|^list (?:my |the |all )?open (?:windows|apps)$/, () => mac("open_now")],
   [/^show (?:me )?all (?:the |my )?windows$|^(?:open )?mission control$/, () => mac("views")],

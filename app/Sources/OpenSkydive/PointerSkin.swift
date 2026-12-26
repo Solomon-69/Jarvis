@@ -37,6 +37,13 @@ enum PointerSkin {
         note()
     }
 
+    /// The app is gone and another process puts the pointer right (PointerGuard).
+    static func rescue() {
+        guard FileManager.default.fileExists(atPath: mark.path), let was = load(), !was.isEmpty else { return }
+        own = was; worn = true
+        takeOff()
+    }
+
     /// Every pointer becomes `images` (one per scale). Nothing changes when macOS does not offer it.
     static func wear(_ images: [CGImage], size: CGSize, hot: CGPoint) {
         // Another size in System Settings since the start: write them down again. Never while ours are worn.
