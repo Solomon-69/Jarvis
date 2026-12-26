@@ -89,7 +89,6 @@ enum Permission: String, CaseIterable, Identifiable {
 }
 
 enum Permissions {
-    static var allGranted: Bool { Permission.allCases.allSatisfy(\.granted) }
     /// Screen Recording and Accessibility are needed for core work; Microphone is optional until voice is used.
     static var requiredGranted: Bool { Permission.screen.granted && Permission.accessibility.granted }
 }
@@ -133,6 +132,5 @@ final class PermissionStatus: ObservableObject {
         if now != granted { granted = now; PermissionRepair.note(now) }
     }
 
-    var allGranted: Bool { Permission.allCases.allSatisfy { granted[$0] == true } }
     var requiredGranted: Bool { granted[.screen] == true && granted[.accessibility] == true }
 }
