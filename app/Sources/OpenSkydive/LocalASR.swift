@@ -23,7 +23,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var finished = false
     private var lastSegment = -1
     /// The segment of the newest text, whether the service called it settled, and the last one the app took before it was final.
-    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast }
+    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast, text = "", given = "", givenIn = -1 }
     private let heard = OSAllocatedUnfairLock(initialState: Heard())
     var settled: Bool { heard.withLock { $0.settled } }
     /// The settled words hold everything said up to here: the service may be a little behind the microphone.
@@ -82,6 +82,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     /// The app acts on the settled words: the service begins a new segment, and nothing more is heard of this one.
     func flushed() {
         let segment = heard.withLock { h -> (Int, Int)? in
+            if !h.settled, !h.text.isEmpty { h.given = h.text; h.givenIn = h.segment } // a service that hung: the same words come again when it wakes up
             guard h.settled else { return nil }
             h.settled = false; h.taken = h.segment
             return (h.segment, h.count)
@@ -134,11 +135,13 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
         if let error = r.error { onError(HumanWords.reason(localizedLookup(error), or: String(ui: "I could not hear that. Try again."))); return false }
-        let text = (r.text ?? "").trimmingCharacters(in: .whitespaces), segment = r.segment ?? 0
+        let segment = r.segment ?? 0, whole = (r.text ?? "").trimmingCharacters(in: .whitespaces)
+        let before = heard.withLock { $0.givenIn == segment ? $0.given : "" }
+        let text = SpokenRest.after(before, in: whole)
         let behind = r.at.map { at in queue.sync { max(0, Double(sent - at) / 16000) } } ?? 0
         let late = heard.withLock { h -> Bool in
             guard segment > h.taken else { return true }
-            h.segment = segment; h.settled = r.is_settled == true && !text.isEmpty
+            h.segment = segment; h.text = r.is_final == true || whole == SpeechInput.speaking ? "" : whole; h.settled = r.is_settled == true && !text.isEmpty
             if h.settled { h.count = r.count ?? 0; h.until = Date().addingTimeInterval(-behind) }
             return false
         }

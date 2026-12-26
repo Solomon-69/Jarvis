@@ -7,6 +7,7 @@ import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
+const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
 const keyOf = (calls) => JSON.stringify(calls ?? null);
 
 export class Live {
@@ -77,7 +78,7 @@ export class Live {
   // How long the last part has to stand. The recogniser puts a full stop where the words sound finished, and guesses at the edge: a word
   // it heard a moment ago ("open Notes and open Notes") is often the next one not heard yet.
   hold(t, i, plan) {
-    const p = t.list[i], guess = p.lost || (i > 0 && same(p.text, t.list[i - 1].text));
+    const p = t.list[i], guess = p.lost || /\s\p{L}[.,]?$/u.test(p.text) || (i > 0 && same(p.text, t.list[i - 1].text));
     if (guess || hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
     if (!p.ended) return plan && !plan.ends ? OPEN_MS : SLOW_MS;
     if (t.twice) return HOLD_MS; // heard the same way twice
@@ -90,7 +91,7 @@ export class Live {
       const p = t.list?.[i];
       if (!p || this.takes.get(t.id) !== t || t.final) return;
       if (t.agentRun && i >= t.from) return void this.tell(t, i);
-      if (hangs(p.text)) return;
+      if (hangs(p.text) || LONE.test(p.text)) return;
       this.commit(t, i, this.plan(p.text, this.place(t, i)));
     }, ms);
     t.timer?.unref?.();
@@ -112,10 +113,10 @@ export class Live {
     const again = was && [was.calls, plan.calls].every((c) => c.length === 1 && c[0].name === "web_go");
     const d = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: again ? [{ name: "web_go", args: { ...plan.calls[0].args, tab: "same" } }] : plan.calls };
     if (was && !again) this.takeBack(t, was);
-    if (again) t.broken = 0;
+    if (again || (was && t.broken === i + 1)) t.broken = 0;
     t.did[i] = d;
     this.log(`voice live: "${p.text.slice(0, 50)}"${was ? " (put right)" : ""}`);
-    t.idle = t.idle.then(async () => { if (d.gone || t.broken) return; d.result = await this.act(d.calls, p.text).catch((e) => ({ ok: false, text: e.message })); if (!d.result.ok) { t.broken = i + 1; this.log(`voice live: part ${i + 1} not done: ${String(d.result.text).slice(0, 120)}`); } });
+    t.idle = t.idle.then(async () => { if (d.gone || t.broken) return; d.result = await this.act(d.calls, p.text).catch((e) => ({ ok: false, text: e.message })); if (!d.result.ok && !d.gone) { t.broken = i + 1; this.log(`voice live: part ${i + 1} not done: ${String(d.result.text).slice(0, 120)}`); } });
     return true;
   }
 

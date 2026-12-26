@@ -108,3 +108,13 @@ test("an app opened first does not turn the next request into something to open"
   assert.deepEqual(l.widen([{ text: "Open Mail and send the draft to me", over: true }]).map((p) => p.text), ["Open Mail", "send the draft to me"]);
   assert.deepEqual(l.widen([{ text: "Open Mail and Notes", over: true }]).map((p) => p.text), ["Open Mail", "Open Notes"]);
 });
+
+test("a lone verb waits for its thing, and a step put right goes on although the first try failed", async () => {
+  const done = [], l = new Live({ act: async (c) => { await new Promise((r) => setTimeout(r, 60)); done.push(c[0].name); return { ok: c[0].name !== "bad", text: "" }; }, log: () => {} });
+  l.plan = (t) => (/chess$/i.test(t) ? { calls: [{ name: "bad", args: {} }], at: {} } : /board$/i.test(t) ? { calls: [{ name: "good", args: {} }], at: {} } : null);
+  l.heard("a", "hide chess and then hide");
+  await new Promise((r) => setTimeout(r, 20));
+  l.heard("a", "hide chess board and then hide");
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(done.includes("good"), String(done));
+});

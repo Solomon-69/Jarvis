@@ -42,6 +42,7 @@ test("Jarvis does a plain press itself, right after opening", () => {
   assert.equal(pressName("go to the Contents page"), "Contents");
   assert.equal(pressName("search for cats and open the first"), null);
   assert.equal(pickRule("1 link Main page\n2 link Contents\n3 link Contents", "contents").index, 2);
+  assert.equal(pickRule("1 link Download page\n2 link Downloads", "download").index, 2, "the start of the word, heard early");
 });
 test("an agent's answer waits until the rule was done, also in a place it went to by itself", () => {
   const rule = placeRule("Every time I go on Wikipedia, first go to the Contents page"), w = new RuleWatch([rule], []);

@@ -6,7 +6,7 @@ import { controls } from "./press-named.js";
 
 const PRESS = /^(?:(?:always|first)\s+)*(?:go|jump|switch|head|move|get|navigate|take me|bring me)(?: straight| directly)?(?: (?:to|into|onto|on))+\s+(.+)$|^(?:click|press|tap|open|show|select|choose|visit)(?: me)?(?: up| on)?\s+(.+)$/i;
 const TAIL = /\s+(?:section|page|tab|link|button|category|menu|part|view|area|folder)$/i;
-const FAST = 120, LOAD_MS = 6000, MOVED_MS = 2500;
+const FAST = 120, LOAD_MS = 6000, MOVED_MS = 2500, AGAIN_MS = 1500;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -19,7 +19,8 @@ export function pressName(act) {
 /** The control meant by the name: called exactly so, else the shortest name that begins with it. The first of several alike (a page has them twice, top and bottom). */
 export function pickRule(ax, name) {
   const want = plain(name), all = controls(ax).filter((c) => !c.disabled && c.role !== "menu item").map((c) => ({ ...c, said: c.names.map(plain) }));
-  const exact = all.find((c) => c.said.includes(want));
+  const one = (t) => t.replace(/(\p{L}{3,})s\b/gu, "$1"); // "click download" was the start of "downloads"
+  const exact = all.find((c) => c.said.includes(want)) ?? all.find((c) => c.said.some((n) => one(n) === one(want)));
   return exact ?? all.filter((c) => c.said.some((n) => n.startsWith(`${want} `) && n.length < want.length + 24)).sort((a, b) => a.said[0].length - b.said[0].length)[0] ?? null;
 }
 
@@ -39,12 +40,17 @@ export async function runFirstRule({ act, place, app, site } = {}, { rt, agent, 
     for (const end = Date.now() + LOAD_MS; !hit && Date.now() < end && !signal?.aborted; await wait(FAST)) { ax = await x.ax(where).catch(() => ""); hit = pickRule(ax, name); }
     if (!hit) return { text: `error: nothing called “${name}” came up on ${place}` };
     const was = await x.page?.(where).catch(() => null);
-    const r = await engine.plan({ app: where, steps: [{ click: hit.index }] }, { signal, onStep: (s) => agent?.onStep?.(s) });
-    if (r?.ok === false) return { text: `error: ${r.failed?.error ?? "the press did not go through"}` };
+    const press = async (c) => { const r = await engine.plan({ app: where, steps: [{ click: c.index }] }, { signal, onStep: (s) => agent?.onStep?.(s) }); return r?.ok === false ? `error: ${r.failed?.error ?? "the press did not go through"}` : ""; };
+    let bad = await press(hit), again = hit.role === "link" ? Date.now() + AGAIN_MS : Infinity;
+    if (bad) return { text: bad };
     // Believed only when the page or the window is another one now.
-    for (const end = Date.now() + MOVED_MS; Date.now() < end; await wait(FAST)) {
+    for (const end = Date.now() + MOVED_MS + AGAIN_MS; Date.now() < end; await wait(FAST)) {
       const now = await x.page?.(where).catch(() => null);
       if (now?.url && was?.url ? now.url !== was.url : (await x.ax(where).catch(() => ax)) !== ax) return { app: where, text: `ok: at ${name}` };
+      if (Date.now() < again || signal?.aborted) continue; // a page that was still being built swallowed the press on its link: once more
+      again = Infinity;
+      const link = pickRule(await x.ax(where).catch(() => ""), name);
+      if (link && (bad = await press(link))) return { text: bad };
     }
     return { text: `error: “${name}” was pressed on ${place}, but the screen did not change` };
   } catch (e) { return { text: `error: ${e.message}` }; }
