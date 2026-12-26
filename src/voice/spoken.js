@@ -10,9 +10,9 @@ const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the
 
 export class Spoken {
   /** `decode(samples)` -> text; `result(text, { final, settled })`; `clock()` in ms. */
-  constructor({ decode, result, clock = () => performance.now() }) { Object.assign(this, { decode, result, clock }); this.idle(); this.before = new Float32Array(0); }
+  constructor({ decode, result, clock = () => performance.now() }) { Object.assign(this, { decode, result, clock }); this.count = 0; this.idle(); this.before = new Float32Array(0); }
 
-  idle() { this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.text = ""; this.busyUntil = 0; }
+  idle() { this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
 
   audio() { const all = new Float32Array(this.length); let at = 0; for (const p of this.parts) { all.set(p, at); at += p.length; } this.parts = [all]; return all; }
 
@@ -34,7 +34,7 @@ export class Spoken {
       return;
     }
     this.quiet += samples.length;
-    if (!this.settled) { this.settled = true; this.settledTo = this.length; this.read(true); if (this.length > LONG_S * RATE) return this.end(); }
+    if (!this.settled) { this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.read(true); if (this.length > LONG_S * RATE) return this.end(); }
     if (this.quiet >= OVER_S * RATE) this.end();
   }
 
@@ -42,7 +42,7 @@ export class Spoken {
     const from = this.clock(), text = this.decode(this.audio()).trim(), took = this.clock() - from;
     this.unread = 0; this.busyUntil = this.clock() + took;
     if (!text && !settled) return;
-    if (settled || text !== this.text) { this.text = text; this.result(text, { settled }); }
+    if (settled || text !== this.text) { this.text = text; this.result(text, { settled, ...(settled && { count: this.count }) }); }
   }
 
   /** The utterance is over: its words, whole. Nothing is said about a noise without words but that it is over. */
@@ -53,14 +53,18 @@ export class Spoken {
     this.result(text, { final: true });
   }
 
-  /** The app took the settled words. What was said since begins a new utterance. */
-  taken() {
+  /**
+   * The app took the settled words, those of settling `count` (the newest when it does not say). What was said since begins a new utterance:
+   * also when the voice has fallen quiet again meanwhile. Those words were thrown away before, with "go to Reddit" in them.
+   */
+  taken(count) {
     if (!this.speaking) return;
-    const goesOn = !this.settled, rest = this.audio().slice(this.settledTo);
+    const to = this.ends.get(count) ?? this.settledTo, more = this.settled && to < this.settledTo, goesOn = !this.settled || more, rest = this.audio().slice(to), quiet = this.quiet;
     this.idle();
     if (!goesOn) { this.before = rest.slice(-Math.round(PREROLL_S * RATE)); return; }
     this.speaking = true;
     this.parts = [rest]; this.length = rest.length;
+    if (more) { this.quiet = quiet; this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.read(true); }
   }
 
   /** The microphone closed. */

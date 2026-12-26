@@ -67,9 +67,9 @@ function decodeWhole(samples) {
 }
 
 function openOffline(sid) {
-  const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0 };
-  s.spoken = new Spoken({ decode: decodeWhole, result: (text, { final = false, settled = false }) => {
-    send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled });
+  const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0, at: 0 };
+  s.spoken = new Spoken({ decode: decodeWhole, result: (text, { final = false, settled = false, count }) => {
+    send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled, count, at: s.at });
     if (final) s.segment += 1;
   } });
   return s;
@@ -82,6 +82,7 @@ function feedOffline(s, samples) {
   let i = 0;
   for (; i + VAD_WINDOW <= all.length; i += VAD_WINDOW) {
     const window = all.subarray(i, i + VAD_WINDOW);
+    s.at += window.length; // how much of the take has been listened to
     s.vad.acceptWaveform(window);
     while (!s.vad.isEmpty()) s.vad.pop(); // only whether there is a voice is asked of it; the audio is kept in s.spoken
     s.spoken.feed(window, s.vad.isDetected());
@@ -111,7 +112,7 @@ process.on("message", (m) => {
         stepOnline(m.sid, s);
         break;
       case "taken": // the app acted on the settled words of segment m.segment
-        if (s?.spoken && m.segment === s.segment) { s.spoken.taken(); s.segment += 1; }
+        if (s?.spoken && m.segment === s.segment) { s.segment += 1; s.spoken.taken(m.count); }
         break;
       case "done":
         if (!s) return;

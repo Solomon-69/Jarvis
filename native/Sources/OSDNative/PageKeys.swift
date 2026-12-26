@@ -23,7 +23,8 @@ enum PageKeys {
 
     /// The page in the window of a browser: its address, name and whether it has loaded. nil when there is none to read yet.
     static func page(pid: pid_t) -> [String: Any]? {
-        guard let win = AXHelpers.mainWindowElement(pid: pid), let page = AXSettle.webArea(win, depth: 0) else { return nil }
+        guard let win = AXHelpers.mainWindowElement(pid: pid) else { return ["none": "no window"] }
+        guard let page = AXSettle.webArea(win, depth: 0) else { return ["none": "\(AXHelpers.str(win, kAXTitleAttribute)): \(AXHelpers.children(win).map { AXHelpers.str($0, kAXRoleAttribute) }.joined(separator: " "))"] }
         let url = (AXHelpers.attr(page, "AXURL") as? URL)?.absoluteString ?? ""
         return ["url": url, "title": AXHelpers.str(win, kAXTitleAttribute), "loaded": AXHelpers.bool(page, "AXLoaded") ?? true]
     }

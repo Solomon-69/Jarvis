@@ -96,3 +96,8 @@ test("several apps after one open are opened one after the other", async () => {
   const { log } = await speak([[300, "Open Notes"], [900, "Open Notes, then Chess"], [1900, "Open Notes, then Chess, and open Maps"]]);
   assert.deepEqual(log.map((l) => l.undo ? `undo ${l.undo}` : l.words), ["Open Notes", "Open Chess", "open Maps"]);
 });
+test("an app with a weighty word in its name opens at once", async () => {
+  const { log } = await speak([[300, "Open Chess and open TextEdit"], [900, "Open Chess and open TextEdit"]]);
+  assert.equal(log.length, 2);
+  assert.equal(planPart("open Font Book", {}, { plan: () => ({ rounds: [[{ name: "open_app", args: { app: "Font Book" } }]] }) }).calls[0].name, "show_app");
+});

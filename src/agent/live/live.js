@@ -6,6 +6,7 @@ import { planPart, WEIGHTY } from "./plan.js";
 import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
+const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
 const keyOf = (calls) => JSON.stringify(calls ?? null);
 
 export class Live {
@@ -99,7 +100,7 @@ export class Live {
   commit(t, i, plan) {
     const p = t.list[i];
     if (i > t.did.length) return false;
-    if (WEIGHTY.test(p.text) && plan && !t.did[i]) return false; // prepared by nothing: a plain command takes no time once the sentence is over
+    if (WEIGHTY.test(p.text) && plan && !t.did[i] && !plan.calls.every((c) => LIGHT.has(c.name))) return false; // prepared by nothing: a plain command takes no time once the sentence is over
     if (plan && dictates(p.text)) return false; // the words to write are still coming
     if (!plan) return this.think(t, i);
     const was = t.did[i];

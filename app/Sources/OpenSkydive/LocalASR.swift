@@ -23,9 +23,12 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var finished = false
     private var lastSegment = -1
     /// The segment of the newest text, whether the service called it settled, and the last one the app took before it was final.
-    private struct Heard { var segment = 0, settled = false, taken = -1 }
+    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast }
     private let heard = OSAllocatedUnfairLock(initialState: Heard())
     var settled: Bool { heard.withLock { $0.settled } }
+    /// The settled words hold everything said up to here: the service may be a little behind the microphone.
+    var settledUntil: Date? { heard.withLock { $0.settled ? $0.until : nil } }
+    private var sent = 0 // samples, on `queue`
     /// What errors are prefixed with: the local model.
     private let label: String
 
@@ -78,13 +81,13 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
 
     /// The app acts on the settled words: the service begins a new segment, and nothing more is heard of this one.
     func flushed() {
-        let segment = heard.withLock { h -> Int? in
+        let segment = heard.withLock { h -> (Int, Int)? in
             guard h.settled else { return nil }
             h.settled = false; h.taken = h.segment
-            return h.segment
+            return (h.segment, h.count)
         }
         guard let segment else { return }
-        queue.async { if !self.finished { self.task.send(.string("Taken \(segment)")) { _ in } } }
+        queue.async { if !self.finished { self.task.send(.string(segment.1 > 0 ? "Taken \(segment.0) \(segment.1)" : "Taken \(segment.0)")) { _ in } } }
     }
 
     /// Sends the rest of the audio and "Done"; the last segment and is_eof follow.
@@ -104,6 +107,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     }
 
     private func send(_ samples: [Float]) {
+        sent += samples.count
         let data = samples.withUnsafeBufferPointer { Data(buffer: $0) } // Float32, little-endian on every Mac
         task.send(.data(data)) { [weak self] error in
             if let error, self?.finished == false { NSLog("Jarvis: local speech \(error.localizedDescription)"); self?.onError(String(ui: "I could not hear that. Try again.")) }
@@ -124,16 +128,18 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var error: String?; var notice: String?; var model: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var count: Int?; var at: Int?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
         if let error = r.error { onError(HumanWords.reason(localizedLookup(error), or: String(ui: "I could not hear that. Try again."))); return false }
         let text = (r.text ?? "").trimmingCharacters(in: .whitespaces), segment = r.segment ?? 0
+        let behind = r.at.map { at in queue.sync { max(0, Double(sent - at) / 16000) } } ?? 0
         let late = heard.withLock { h -> Bool in
             guard segment > h.taken else { return true }
             h.segment = segment; h.settled = r.is_settled == true && !text.isEmpty
+            if h.settled { h.count = r.count ?? 0; h.until = Date().addingTimeInterval(-behind) }
             return false
         }
         if late, r.is_eof != true { return true }

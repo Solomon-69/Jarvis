@@ -34,3 +34,10 @@ test("a noise without words says only that it is over", () => {
   for (let i = 0; i < 9; i++) s.feed(win(1), true); for (let i = 0; i < 40; i++) s.feed(win(0), false);
   assert.deepEqual(out.at(-1), ["", true]);
 });
+
+test("words said and over before the app took the ones before them are not lost", () => {
+  const { s, out, say, hush } = run();
+  say(20); hush(5); say(10); hush(3); s.taken(1);
+  assert.deepEqual(out.at(-1), ["w10", true, false]);
+  hush(40); assert.deepEqual(out.filter((o) => o[2]), [["w10", false, true]]);
+});

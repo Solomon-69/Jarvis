@@ -39,10 +39,23 @@ enum AXSettle {
         return AXHelpers.bool(area, "AXLoaded") == false
     }
 
-    static func webArea(_ el: AXUIElement, depth: Int) -> AXUIElement? {
+    /// The page of a browser window. With many tabs, or a side bar, it sits further down than the quick look goes.
+    static func webArea(_ win: AXUIElement, depth: Int) -> AXUIElement? {
+        if let hit = near(win, depth: depth) { return hit }
+        var line = [win], seen = 0
+        while !line.isEmpty, seen < 500 {
+            let el = line.removeFirst(), role = AXHelpers.str(el, kAXRoleAttribute)
+            seen += 1
+            if role == "AXWebArea" { return el }
+            if !["AXToolbar", "AXButton", "AXRadioButton", "AXStaticText", "AXImage", "AXTextField", "AXMenuButton"].contains(role) { line += AXHelpers.children(el) }
+        }
+        return nil
+    }
+
+    private static func near(_ el: AXUIElement, depth: Int) -> AXUIElement? {
         if AXHelpers.str(el, kAXRoleAttribute) == "AXWebArea" { return el }
         if depth > 7 { return nil }
-        for child in AXHelpers.children(el).prefix(12) { if let hit = webArea(child, depth: depth + 1) { return hit } }
+        for child in AXHelpers.children(el).prefix(12) { if let hit = near(child, depth: depth + 1) { return hit } }
         return nil
     }
 }

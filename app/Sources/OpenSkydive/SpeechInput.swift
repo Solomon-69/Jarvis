@@ -245,7 +245,9 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = quiet > self.basePause + 6 ? quiet : heard
-                    if Self.deliversNow(segment: self.recognizer?.settled == true ? "" : self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
+                    // Words were spoken that the settled text does not have yet: they come in a moment. A noise that is no word holds it only shortly.
+                    let until = self.recognizer?.settledUntil, more = self.sound.known && until.map { self.sound.last > $0.addingTimeInterval(0.1) } == true && silent < pause + 0.6
+                    if !more, Self.deliversNow(segment: self.recognizer?.settled == true ? "" : self.segment, quiet: silent, pause: pause, endpointed: self.endpointed) {
                         Self.logSend(self.latest, quiet: silent, words: quiet)
                         Self.lastSound = Date().addingTimeInterval(-silent)
                         self.flush()

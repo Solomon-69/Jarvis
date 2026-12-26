@@ -1,5 +1,6 @@
 // The two web steps of a sentence that is still being spoken. web_go gives the browser an address and does not wait for the page: the
 // next words are already coming. pick_result waits for the list it needs, and opens the n-th of it.
+import { hands } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { openWeb, related, typeAddress, webTarget } from "../weblink.js";
 
@@ -9,8 +10,10 @@ const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catc
 export async function runWebGo({ url, tab } = {}, { rt } = {}) {
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app, target = webTarget(app, { url });
   if (target.error) return { text: `error: ${target.error}` };
-  const open = typeof x?.page === "function" ? await x.page(app).catch(() => null) : null;
-  if (!open?.title || typeof x.key !== "function") return { app, text: await openWeb(app, target, { x }) }; // not running yet, or no window
+  if (typeof x?.go !== "function") return { app, text: await openWeb(app, target, { x }) };
+  // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.
+  if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading` };
+  if (!(await x.page?.(app).catch(() => null))?.title) return { app, text: await openWeb(app, target, { x }) };
   await typeAddress(x, app, url, { newTab: tab !== "same" });
   return { app, text: `ok: ${host(url)} is loading` };
 }
@@ -65,7 +68,7 @@ export async function runPickResult({ n = 1, from } = {}, { rt, agent, signal } 
     was = list.length ? `${p.url} ${list[0].name}` : null;
   }
   const pick = () => (n < 0 ? list.at(-1) : list[n - 1]);
-  if (!pick()) { const p = await x.page?.(app).catch(() => null); rt.log?.(`pick_result: none on ${p?.url ?? "no page"}, loaded ${p?.loaded}, asked for ${from ?? "any"}, ${(await x.ax(app).catch((e) => e.message)).length} chars`); return { text: "error: no list of results came up on that page" }; }
+  if (!pick()) { const p = await x.page?.(app).catch(() => null); rt.log?.(`pick_result: none on ${p?.url ?? "no page"}, loaded ${p?.loaded}, ${p?.none ?? ""}, asked for ${from ?? "any"}, ${(await x.ax(app).catch((e) => e.message)).length} chars`); return { text: "error: no list of results came up on that page" }; }
   const before = (await x.page?.(app).catch(() => null))?.url;
   // A page that is still being built moves its results about: the list is read again when the one meant is gone.
   let hit = pick(), r = null;

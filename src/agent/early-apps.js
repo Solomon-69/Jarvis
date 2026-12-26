@@ -21,6 +21,9 @@ export function darwinApps({ dirs = DIRS, now = Date.now } = {}) {
   };
   return (name) => {
     if (!names || now() - at > TTL_MS) { names = read(); at = now(); }
-    return names.get(String(name).trim().toLowerCase()) ?? null;
+    const k = String(name).trim().toLowerCase(), one = k.replace(/\s/g, "");
+    if (names.has(k) || one.length < 5) return names.get(k) ?? null;
+    for (const [n, app] of names) if (n.replace(/\s/g, "") === one) return app; // "fontbook", "text edit"
+    return null;
   };
 }

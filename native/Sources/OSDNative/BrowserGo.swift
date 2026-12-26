@@ -7,10 +7,16 @@ import Foundation
 enum BrowserGo {
     static func go(pid: pid_t, url: String, newTab: Bool, show: Bool) -> [String: Any] {
         let ax = AXUIElementCreateApplication(pid)
+        var newTab = newTab
         var front = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         if show, !front { // the page is what they asked to see, and in the background the address field does not take the keyboard
             AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
             for _ in 0..<40 where !front { usleep(10_000); front = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+        }
+        if (AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement])?.isEmpty != false { // every window is closed: a new one, with its own empty tab
+            guard KeyInput.pressMenuKey(pid: pid, spec: "cmd+n") != nil || (front && (try? KeyInput.press(pid: pid, spec: "cmd+n")) != nil) else { return ["ok": false, "why": "no window"] }
+            for _ in 0..<60 { usleep(20_000); if (AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement])?.isEmpty == false { break } }
+            newTab = false
         }
         let was = newTab ? field(ax).map { AXHelpers.str($0, kAXValueAttribute) } : nil
         let key = newTab ? "cmd+t" : "cmd+l"
@@ -32,8 +38,22 @@ enum BrowserGo {
             usleep(20_000)
         }
         guard AXHelpers.str(f, kAXValueAttribute).hasPrefix(url) else { return ["ok": false, "why": "the field shows something else"] }
-        if AXUIElementPerformAction(f, kAXConfirmAction as CFString) != .success { guard (try? KeyInput.press(pid: pid, spec: "return")) != nil else { return ["ok": false, "why": "return"] } }
-        return ["ok": true]
+        // Safari sometimes answers "done" to the confirming and stays on its empty tab with the address in the field: then Return is pressed.
+        if AXUIElementPerformAction(f, kAXConfirmAction as CFString) == .success, taken(ax, url) { return ["ok": true] }
+        for _ in 0..<2 where field(ax) != nil {
+            guard (try? KeyInput.press(pid: pid, spec: "return")) != nil else { return ["ok": false, "why": "return"] }
+            if taken(ax, url) { return ["ok": true, "how": "return"] }
+        }
+        return field(ax) == nil ? ["ok": true] : ["ok": false, "why": "the browser did not take the address"]
+    }
+
+    /// The browser took the address: its field has let go of the keyboard, or no longer holds what was put in.
+    private static func taken(_ app: AXUIElement, _ url: String) -> Bool {
+        for _ in 0..<25 {
+            guard let f = field(app), AXHelpers.str(f, kAXValueAttribute).hasPrefix(url) else { return true }
+            usleep(10_000)
+        }
+        return false
     }
 
     private static func field(_ app: AXUIElement) -> AXUIElement? {
