@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 
 const MOST = 40, LONGEST = 240;
-const file = () => process.env.OPENSKYDIVE_REMEMBER_FILE || join(platform.stateDir(), "remembered.json");
+// A test run never sees what the user of this Mac asked for.
+const file = () => process.env.OPENSKYDIVE_REMEMBER_FILE || (process.env.NODE_TEST_CONTEXT && "/dev/null") || join(platform.stateDir(), "remembered.json");
 const plain = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 
 export function remembered() {

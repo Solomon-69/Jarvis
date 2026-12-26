@@ -155,8 +155,13 @@ const teachNote = (text) => (TEACH.test(text) ? "[Teaching: the user does it, yo
   + "mark the ONE place for the first step with mark_screen (shape box, x and y on the screen, size, seconds 30, label: the step in a few words), and answer with that one step and \"say next when you have done it\". "
   + "When they say next: look at what changed, mark_screen shape clear, then mark and say the following step.]" : "");
 
+const WHERE = /\bwhere (?:do|can|would) (?:i|you|we)\b.{0,30}\b(?:turn|switch|change|set|find|enable|disable)\b|\bwhere (?:is|are) the .{2,40}\b(?:setting|switch|option|button)s?\b/i;
+/** They ask for the place, not for the deed; and about the Mac unless they name a site or an app. */
+const whereNote = (text) => (WHERE.test(text) ? "[Where: show the place, change nothing. It is about this Mac, not the page in front, unless they name a site or an app. Dark mode, Wi-Fi, Bluetooth, AirDrop, focus, brightness: "
+  + "Control Center, the two switches at the top right of the menu bar, comes first. mark_screen a box on that spot (Control Center's icon is about 160 points from the right edge, 16 from the top) and say where it is in one sentence, without another way.]" : "");
+
 export function withContext(text, context) {
-  const lines = [rememberedNote(), teachNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
+  const lines = [rememberedNote(), teachNote(text), whereNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it
