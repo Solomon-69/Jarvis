@@ -2,6 +2,7 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { Latency } from "../telemetry/latency.js";
 import { rulesFor } from "./kept-rules.js";
 import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
@@ -83,12 +84,14 @@ export class RunManager extends RunWords {
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
     this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen) });
+    this.latency = new Latency({ dir: rt?.executor && !rt.fake ? rt.cfg?.logDir : null, how: (id) => { const r = this.runs.get(id); return r?.brain?.provider ?? r?.provider ?? null; } });
     this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: this Mac's own voices (tts.js)
   }
 
   publish(e) {
     const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) + this.short.line() }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.short.see(ev);
+    this.latency.see(ev);
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);

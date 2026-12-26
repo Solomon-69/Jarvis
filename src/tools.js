@@ -131,6 +131,7 @@ export class Runtime {
   // /health; signal (its client's) drops it while it still waits; owner (the agent session) with
   // indexed (the plan clicks AX element indices) refuses indices another agent's read renumbered.
   async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, indexed = false, aside = false } = {}) {
+    if (!aside) this.ahead = null; // what was read while they spoke is out of date (fast/brief.js)
     fn = keepRules(fn); // a lane may start it from another task's turn, which knows nothing of this one's person
     const appKey = app && (this.executor.concurrent || owner) ? await this.appKey(app) : null;
     const key = exclusive || this.desk === "all" || !this.executor.concurrent ? null : appKey;

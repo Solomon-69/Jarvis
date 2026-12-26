@@ -41,6 +41,7 @@ import { windDown } from "./wind-down.js";
 import { hearNames } from "./native-tools/press-here.js";
 import { liveOn } from "./live/index.js";
 import { darwinApps } from "./early-apps.js";
+import { readAhead } from "../fast/brief.js";
 import { hearApp } from "./native-tools/app-web.js";
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
@@ -114,6 +115,7 @@ export async function agentRoute(req, res, url, runs) {
       return json(res, 200, { did, rules: runs.rt.sounds?.list() ?? [] });
     }
     if (url.pathname === "/agent/early") {
+      if (body.text) runs.latency.heard();
       if (body.text && body.speak) runs.lines?.warm();
       if (body.drop) { runs.lookahead.drop(body.take); runs.clauses.drop(body.take); runs.live.drop(String(body.take ?? "")); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
@@ -121,6 +123,7 @@ export async function agentRoute(req, res, url, runs) {
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
       if (typeof body.text === "string" && liveOn(runs)) {
         runs.wake(); runs.lookahead.heard(body.take, body.text); hearNames(runs.rt, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());
+        if (body.text.split(" ").length > 4) readAhead(runs.rt);
         runs.live.heard(String(body.take ?? ""), body.text, { first: body.first !== false, final: !!body.final, quiet: !!body.quiet });
         return json(res, 200, { app: null });
       }
