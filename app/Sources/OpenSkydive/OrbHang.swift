@@ -43,7 +43,43 @@ private struct StandsUnderOrb: ViewModifier {
     }
 }
 
+/// One movement for all that comes from under the orb: shape and content are one piece, which grows from the orb's centre, down and to both sides
+/// alike, and goes back the same way. The orb lies over it, so it is never seen to begin. Turned round halfway, it goes on from where it is.
+struct GrowsOutOfOrb: ViewModifier {
+    static let time: TimeInterval = 0.2
+    let out: Bool, size: CGSize, orbX: CGFloat, above: CGFloat, still: Bool
+
+    func body(content: Content) -> some View {
+        let from = UnitPoint(x: size.width > 0 ? 0.5 + orbX / size.width : 0.5, y: size.height > 0 ? -above / size.height : 0)
+        content
+            .scaleEffect(out || still ? 1 : 0.06, anchor: from)
+            .animation(still ? nil : out ? .smooth(duration: Self.time) : .easeInOut(duration: Self.time), value: out)
+            .opacity(out ? 1 : 0)
+            // Solid while it moves: only the last bit, which the orb covers, fades.
+            .animation(still ? .easeOut(duration: 0.1) : out ? .linear(duration: 0.03) : .linear(duration: 0.05).delay(Self.time - 0.05), value: out)
+    }
+}
+
+/// An answer comes out of the orb and goes back into it like the pill does; away from the orb it is simply there.
+final class AnswerOut: ObservableObject { @Published var out = false }
+
+struct AnswerOutOfOrb: ViewModifier {
+    @ObservedObject var state: AnswerOut
+    @ObservedObject var place = HangPlace.answer
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var size = CGSize.zero
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .modifier(GrowsOutOfOrb(out: state.out || place.orbX == nil, size: size, orbX: place.orbX ?? 0, above: UnderOrb.answer - HangPlace.margin, still: still))
+    }
+}
+
 extension View {
+    /// `orbX`: from the middle of this view to the orb. `above`: from its upper edge up to the orb's centre.
+    func growsOutOfOrb(_ out: Bool, size: CGSize, orbX: CGFloat, above: CGFloat = UnderOrb.begins, still: Bool) -> some View {
+        modifier(GrowsOutOfOrb(out: out, size: size, orbX: orbX, above: above, still: still))
+    }
     func underOrb(_ place: HangPlace) -> some View { modifier(StandsUnderOrb(place: place)) }
 
     /// The Mac's own clear glass: it takes the colour of what is behind it, and its words turn dark on something light.

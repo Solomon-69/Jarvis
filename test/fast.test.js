@@ -269,3 +269,11 @@ test("an app named by its id is opened as an app, an address as a page", () => {
   assert.deepEqual(segments(null, [{ open: "com.apple.VoiceMemos" }]).list, [{ open: { app: "com.apple.VoiceMemos" } }]);
   assert.equal(segments(null, [{ open: "apple.com" }]).list[0].open.url, "apple.com");
 });
+
+test("read: the rows with the words, as soon as they are there", async () => {
+  let looks = 0;
+  const x = { ax: async () => (++looks < 3 ? "0 standard window Denali\n" : "0 standard window Denali\n\t1 text Value: Elevation\n\t2 link Description: 6,190 m\n\t3 button Weather\n") };
+  const note = await fastStep({ x }, "Safari", { read: "elevation|first ascent" }, { target: async () => 1, on: async () => {} });
+  assert.match(note, /^read: /); assert.match(note, /6,190 m/); assert.ok(!/Weather/.test(note)); assert.equal(looks, 3);
+  await assert.rejects(() => fastStep({ x }, "Safari", { read: " " }, { on: async () => {} }), /needs words/);
+});

@@ -50,7 +50,7 @@ export class SpokenLines {
   /** Every published event: the narrator picks the lines; a final event speaks the answer. */
   observe(ev) {
     if (!ev?.run_id || !this.wants(ev.run_id)) return;
-    if (ev.type === "final" && typeof ev.text === "string") this.say(ev.run_id, briefAnswer(ev.text));
+    if ((ev.type === "final" || ev.type === "aside") && typeof ev.text === "string") this.say(ev.run_id, briefAnswer(ev.text));
     this.narrator.observe(ev);
   }
 

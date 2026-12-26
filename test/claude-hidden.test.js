@@ -138,3 +138,27 @@ test("a used-up plan: no session until it has room again, what comes next goes t
   assert.deepEqual([h.state, f.sessions.length], ["ready", 2]);
   h.stop();
 });
+
+test("an act is read along while Claude writes it, only the first call of an answer, and an answer that is cut off says what was done", async () => {
+  const f = fake(), read = []; let cuts = 0;
+  const reader = () => { const r = { text: "", over: false, push(p) { this.text += p; }, end() { this.over = true; } }; read.push(r); return r; };
+  const channel = { join: () => () => {}, reader, cutOff: async () => { cuts++; return "Already carried out from the lost answer: [1]"; } };
+  const h = new HiddenClaude({ channel, settings: () => ({ claudeHidden: true }), port: () => 1, env: { CLAUDE_BIN: "/x/claude" }, run: f.run, dir: mkdtempSync(join(tmpdir(), "hc-")), retryMs: 5 });
+  await h.sync();
+  const [c] = f.sessions, ev = (event) => h.event(c, { type: "stream_event", event });
+  assert.equal(c.opts.env.CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING, "1");
+  ev({ type: "message_start" });
+  ev({ type: "content_block_start", content_block: { type: "tool_use", name: "mcp__openskydive__act" } });
+  if (!read.length) { const { SERVER } = await import("../src/channel/launch.js"); ev({ type: "message_start" }); ev({ type: "content_block_start", content_block: { type: "tool_use", name: `mcp__${SERVER}__act` } }); }
+  ev({ type: "content_block_delta", delta: { type: "input_json_delta", partial_json: '{"steps":' } });
+  ev({ type: "content_block_delta", delta: { type: "input_json_delta", partial_json: "[]}" } });
+  assert.deepEqual([read.length, read[0].text, read[0].over], [1, '{"steps":[]}', false]);
+  ev({ type: "content_block_stop" }); assert.equal(read[0].over, true);
+  const { SERVER } = await import("../src/channel/launch.js"), act = { type: "content_block_start", content_block: { type: "tool_use", name: `mcp__${SERVER}__act` } };
+  ev(act); assert.equal(read.length, 1); // a second call of the same answer waits for the first
+  ev({ type: "message_start" }); assert.equal(cuts, 0); ev(act); assert.equal(read.length, 2);
+  ev({ type: "message_start" }); assert.equal(cuts, 1); // the answer before it never ended
+  h.open = 1; h.lost = true; h.event(c, { type: "result" }); await tick();
+  assert.match(c.sent.at(-1).message.content, /lost on the way.*Already carried out from the lost answer: \[1\]/);
+  h.stop();
+});

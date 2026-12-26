@@ -16,13 +16,16 @@ test("one app is large, and the next one is large as well", async () => {
   assert.deepEqual(d.calls, [["Notes"], ["Safari"], ["TextEdit"]]); assert.deepEqual(d.hits.kept.at(-1), ["TextEdit"]);
 });
 
-test("two only when they work together: said so, carried over, or gone back to", () => {
+test("two only when they ask for it, or something goes from one to the other", () => {
   const c = (o) => chosen({ seen: [], trail: ["Notes", "Safari"], app: "Safari", ...o });
   assert.deepEqual(c({ words: "put Notes and Safari side by side" }), ["Notes", "Safari"]);
   assert.deepEqual(c({ words: "open Notes, then compare it with the page in Safari" }), ["Notes", "Safari"]);
   assert.deepEqual(c({ words: "copy the first paragraph from Safari into Notes", app: "Notes", trail: ["Safari", "Notes"] }), ["Safari", "Notes"]);
   assert.deepEqual(c({ words: "open Notes and open Safari" }), ["Safari"]);
-  assert.deepEqual(c({ words: "", app: "Notes", trail: ["Notes", "Safari", "Notes"], seen: ["Safari"] }), ["Safari", "Notes"]);
+  assert.deepEqual(c({ words: "", app: "Notes", trail: ["Notes", "Safari", "Notes"], seen: ["Safari"] }), ["Notes"]); // gone back to: no reason to move anything
+  assert.deepEqual(c({ words: "open Notes, type a list of ten fruits, then open Safari and search for apples" }), ["Safari"]);
+  assert.deepEqual(c({ words: "Look the heights up in Safari and put them into a new table in Numbers. Then write a letter in TextEdit.", app: "Numbers", trail: ["Safari", "Numbers"] }), ["Safari", "Numbers"]);
+  assert.deepEqual(c({ words: "Look the heights up in Safari and put them into a new table in Numbers. Then write a letter in TextEdit.", app: "TextEdit", trail: ["Safari", "Numbers", "TextEdit"], seen: ["Safari", "Numbers"] }), ["TextEdit"]);
   assert.deepEqual(c({ words: "write what is on the screen here into a note", app: "Notes", trail: ["Notes"], front: "Pages" }), ["Pages", "Notes"]);
   assert.deepEqual(c({ words: "", app: "Notes", trail: ["Notes", "Safari", "Notes"], seen: ["Notes", "Safari"] }), ["Notes", "Safari"]);
   assert.deepEqual(c({ words: "", app: "Mail", trail: ["Notes", "Safari", "Mail"], seen: ["Notes", "Safari"] }), ["Mail"]);
@@ -45,8 +48,17 @@ test("a window that is not there yet is looked for again, for a while only", asy
 
 test("what the person moved, a full screen and a fixed window are left alone from then on", async () => {
   const d = desk({ Notes: (n) => (n > 2 ? "moved" : null), Calculator: "fixed" });
-  await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", ""); await d.tidy.opened("Safari", ""); await d.tidy.opened("Notes", ""); const n = d.calls.length; await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", "");
+  await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", ""); await d.tidy.opened("Safari", ""); await d.tidy.opened("Notes", "copy it from Safari into Notes"); const n = d.calls.length; await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", "");
   assert.equal(d.calls.length, n); assert.ok(d.tidy.alone.has("notes") && d.tidy.alone.has("calculator"));
+});
+
+test("a window is placed once and then stays for the whole task, however often the task comes back to it", async () => {
+  const d = desk({}); for (let i = 0; i < 20; i++) { await d.tidy.opened("Safari", "look it up in Safari and write it into Numbers"); await d.tidy.opened("Numbers", "look it up in Safari and write it into Numbers"); await d.tidy.opened("Mail", ""); }
+  assert.deepEqual(d.calls, [["Safari"], ["Safari", "Numbers"], ["Mail"]]);
+});
+
+test("three side by side, when all three are asked for", async () => {
+  const d = desk({}), r = await d.tidy.pair("Notes", "Safari", "TextEdit"); assert.deepEqual(d.calls.at(-1), ["Notes", "Safari", "TextEdit"]); assert.equal(r.overlap, false);
 });
 
 test("Jarvis itself is never placed, and without a helper nothing happens", async () => {

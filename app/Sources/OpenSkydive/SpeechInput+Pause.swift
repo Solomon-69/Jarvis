@@ -64,12 +64,18 @@ enum VoicePause {
 struct SoundGate {
     private var floor: CGFloat = 0.02
     private(set) var last = Date.distantPast
+    /// Since when it has been a little louder than the room. Soft speech, or a voice from across the room, never reaches `plain`: taken for silence,
+    /// it was cut after every few words and the rest got lost (measured 26 Dec 2026: the room 0.01, soft speech 0.04, plain speech 0.13 and more).
+    private var soft: Date?
+    static let plain: CGFloat = 0.08, least: CGFloat = 0.022, softFor = 0.05
     /// The microphone has been heard above the floor in this take, so `last` measures the pause.
     var known: Bool { last != .distantPast }
 
     mutating func hear(_ level: CGFloat, at now: Date = Date()) {
         floor = level < floor ? level : floor + (level - floor) * 0.002
-        if level > max(0.08, floor * 3) { last = now }
+        if level > max(Self.plain, floor * 3) { last = now }
+        guard level > max(Self.least, floor * 2.5) else { soft = nil; return }
+        if let soft { if now.timeIntervalSince(soft) >= Self.softFor { last = now } } else { soft = now } // a click of a key is over sooner
     }
 }
 

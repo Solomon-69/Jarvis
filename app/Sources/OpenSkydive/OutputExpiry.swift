@@ -16,6 +16,8 @@ final class OutputExpiry {
     private let panel: NSPanel
     /// The transparent room around the card inside the panel: the pointer there is not over the card.
     private let margin: () -> CGFloat
+    /// Sends the card back into the orb (false), or out again.
+    private let back: (Bool) -> Void
     private var timer: Timer?
     /// When the current countdown started; nil while the card is held (hovered or waiting on the user).
     private var since: Date?
@@ -23,11 +25,12 @@ final class OutputExpiry {
     private var generation = 0
     private static let fade: TimeInterval = 0.4
 
-    init(model: HUDModel, settings: AppSettings, panel: NSPanel, margin: @escaping () -> CGFloat) {
+    init(model: HUDModel, settings: AppSettings, panel: NSPanel, margin: @escaping () -> CGFloat, back: @escaping (Bool) -> Void = { _ in }) {
         self.model = model
         self.settings = settings
         self.panel = panel
         self.margin = margin
+        self.back = back
     }
 
     /// The card has just appeared: its countdown starts.
@@ -52,6 +55,7 @@ final class OutputExpiry {
     private var held: Bool {
         switch model.phase {
         case .finished, .failed: break
+        case .running where model.aside != nil: break
         default: return true // queued waits for the service; running and idle have no result card
         }
         return model.offersModel || model.offersPermissions || model.offersBrowser != nil || model.outputOpen || panel.isKeyWindow
@@ -71,7 +75,7 @@ final class OutputExpiry {
     }
 
     /// The setting, or longer for a reply the user asked to see again.
-    private var seconds: Int { max(settings.blob ? min(settings.messageSeconds, Self.reading(model.activity)) : settings.messageSeconds, model.recall.hold) }
+    private var seconds: Int { max(settings.blob ? min(settings.messageSeconds, Self.reading(model.words)) : settings.messageSeconds, model.recall.hold) }
 
     /// Long enough to read the answer twice, so a short "Notes is open." does not stay in the middle of the screen.
     static func reading(_ text: String) -> Int { 3 + Int((Double(text.split(whereSeparator: \.isWhitespace).count) * 0.55).rounded(.up)) }
@@ -80,7 +84,15 @@ final class OutputExpiry {
         timer?.invalidate()
         timer = nil
         let run = generation
-        NSLog("Jarvis: result card fades after \(seconds) s")
+        NSLog("Jarvis: result card goes after \(seconds) s")
+        if settings.blob, HangPlace.answer.orbX != nil {
+            back(false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + GrowsOutOfOrb.time + 0.05) { [weak self] in
+                guard let self, self.generation == run else { return }
+                self.model.dismissOutput(expired: true)
+            }
+            return
+        }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Self.fade
             panel.animator().alphaValue = 0

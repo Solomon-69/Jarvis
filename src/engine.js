@@ -4,7 +4,7 @@
 // Optional hooks: `signal` (AbortSignal) stops a plan between steps, between chunks of long
 // actions (typing, multi-page scrolls, strokes, draw), inside waits and in-flight vision calls;
 // `onStep({app, action, point, size, label})` fires just before each action runs, with the
-// target in frame pixels when the step has one (the HUD's cursor companion moves there).
+// target in frame pixels when the step has one (the HUD's cursor companion moves there); `feed`: more steps that are still being written (fast/feed.js).
 import { countingTowards } from "./counting.js"; import { isOnScreen } from "./on-screen.js"; import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
@@ -19,7 +19,7 @@ import { resultForStep, resultForError, summarizeEffects } from "./action-result
 import { checkChatTyping } from "./chatguard.js";
 import { checkSecureTyping } from "./secrets/field.js";
 import { checkDescription } from "./rules/index.js";
-import { fastStep, isFastStep } from "./fast/steps.js"; import { namedTargets } from "./fast/targets.js";
+import { inOrder } from "./fast/feed.js"; import { fastStep, isFastStep } from "./fast/steps.js"; import { namedTargets } from "./fast/targets.js";
 
 export { penLines };
 const q = (v) => JSON.stringify(v); const STILL_MS = 3000; // words do not come any more on a screen that stood still so long (until(); patient: the plan gave its own time)
@@ -247,13 +247,12 @@ export class Engine {
   // state: "full" (default, the AX tree after the plan), "none", or "a|b" (only the tree lines that
   // contain one of the substrings). max_width caps the screenshot's width. timing splits total_ms.
   async plan(args, hooks = {}) {
-    const { app, steps = [], until, timeout_ms = 8000, screenshot = false, static_layout = false, state: stateMode, max_width } = args;
+    const { app, steps = [], until, timeout_ms = 8000, static_layout = false, state: stateMode } = args; let { screenshot = false, max_width } = args;
     const t0 = Date.now();
     this.lastDumps.delete(app);
     const all = [...steps, ...(until ? [{ wait: until }] : [])];
     const needHash = all.some((s) => s.wait?.screen_changed);
-    const events = [];
-    let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
+    const events = []; let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = stateMode === "settled" ? namedTargets(this.x, app, { signal: hooks.signal }) : elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
     const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
@@ -262,7 +261,7 @@ export class Engine {
       failed = { ...refused, step: brief(all[refused.i]), aborted: false };
       events.push({ i: refused.i, step: q(all[refused.i]).slice(0, 120), ms: 0, note: `REFUSED: ${refused.error}`, ...resultForError(refused.error, { refused: true }) });
     }
-    for (const [i, step] of (refused ? [] : all.entries())) {
+    for await (const [i, step] of (refused ? [] : inOrder(all, hooks.feed, hooks.signal))) {
       const s0 = Date.now();
       try {
         checkAbort(hooks.signal);
@@ -283,6 +282,7 @@ export class Engine {
         break;
       }
     }
+    if (hooks.feed) ({ screenshot = false, max_width } = hooks.feed.tail());
     const aborted = !!hooks.signal?.aborted, t1 = Date.now(), last = all.at(-1);
     const fresh = !failed && stateMode !== "settled" && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
     const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && hooks.skipState?.();

@@ -1,0 +1,58 @@
+// What the user says while a task runs: a question is answered beside the task, which goes on without a pause; a change goes to the task.
+// Plain cases are told apart by their words; the rest the talker decides (channel/claude-talker.js), which answers or says that it is work.
+import { slimRows, slimText } from "../fast/slim.js";
+import { asks } from "./live/split.js";
+import { corrects } from "./intent.js";
+
+const LEAD = /^\W*(?:(?:hey |ok(?:ay)?,? )?jarvis|oh|and|so|by the way|btw|quick question|one question|also|um+|uh+|well|wait|sorry|just curious|tell me|do you know|can you tell me|could you tell me|i wonder)\b[\s,:]*/i;
+const ASKING = /^(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|am|do|does|did|has|have|had|will|would|should|could|can|may|isn't|aren't|don't|didn't|quel\w*|qui|quand|o[uù]|pourquoi|comment|combien|est-ce|qu[eé]|cu[aá]l\w*|qui[eé]n|cu[aá]ndo|d[oó]nde|c[oó]mo|cu[aá]nt\w*|was|wer|wann|wo|warum|wie|welche\w*)\b/i;
+const TO_DO = /^(?:can|could|would|will|may) (?:you|we|i|it)\b(?! (?:tell|say|explain|remember)\b)/i;
+
+const WORK = /^(?:(?:please|just|now|then|rather|instead|actually)\s+)*(?:skip|leave|do|use|swap|change|colou?r|keep|fill|give|let|try|go|hit|solve|finish|continue|carry|hurry|wait|take|draw|edit|replace|exchange|double|cut|drop|include|exclude|start|begin|repeat|undo|redo|don't)\b/i;
+
+/** "question", "change" or "unsure". */
+export function sort(words) {
+  let t = String(words ?? "").replace(/\u2019/g, "'").trim(), lead = "";
+  for (let m; (m = LEAD.exec(t)) && m[0].length < t.length; t = t.slice(m[0].length)) lead += m[0];
+  if (TO_DO.test(t)) return "change";
+  if (ASKING.test(t)) return "question";
+  if (/\btell me\b/i.test(lead)) return "unsure"; // "tell me your time when it's done"
+  if (corrects(words) || asks(t) || WORK.test(t)) return "change";
+  return "unsure";
+}
+
+const STEPS = 14, SCREEN = 1800;
+const brief = (s) => { const v = JSON.stringify(s); return v.length > 110 ? `${v.slice(0, 107)}…` : v; };
+const cut = (s, n) => { const t = String(s ?? ""); return t.length > n ? `${t.slice(0, n)}…` : t; };
+
+/** The task as the talker is told of it: what was asked, what was done, what is on the screen. */
+export function record(run, { now = Date.now(), before = [] } = {}) {
+  const steps = (run.did ?? []).flatMap((d) => d.steps.map((s) => `${d.app}: ${brief(s)}`)), last = [...(run.latest ?? [])].at(-1);
+  let screen = "";
+  try { screen = last ? cut(slimText(slimRows(last[1])), SCREEN) : ""; } catch { screen = cut(last?.[1], SCREEN); }
+  return [
+    `It is ${new Date(now).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.`,
+    ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, 300)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
+    `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
+    steps.length ? `Steps carried out so far (${steps.length}${steps.length > STEPS ? `, the last ${STEPS}` : ""}):\n${steps.slice(-STEPS).join("\n")}` : "No step was carried out yet.",
+    screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
+  ].filter(Boolean).join("\n");
+}
+
+/** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */
+export async function answerTo(runs, run, words) {
+  if (sort(words) === "change" || !runs.talker) return null;
+  const answer = await runs.talker.ask(words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
+  if (!answer || /^WORK\b/.test(answer)) return null;
+  return /^NOTHING\b/.test(answer) ? "" : answer;
+}
+
+/** A quick plan that only says something, a sum or the time: it needs no turn on the screen. */
+export const onlySays = (plan) => !!plan && plan.rounds.flat().every((c) => c.name === "calculate");
+
+/** Shows and speaks an answer beside the task at work (an `aside`: the task keeps its place, HUDModel+Events.swift); its next request is told of it. */
+export function tellAside(runs, run, words, answer) {
+  runs.publish({ type: "aside", run_id: run.id, text: answer, question: words, t: Date.now() });
+  run.thread?.localNotes?.push?.(`the user asked “${words}” during the task; Jarvis answered: ${answer}`);
+  runs.rt?.log?.(`aside: ${words.length} chars answered beside the task`);
+}

@@ -12,7 +12,7 @@ enum Desk {
         var want = area
         switch part {
         case "left": want.size.width = half
-        case "right": want.origin.x += half; want.size.width = half
+        case "right": want.origin.x += half; want.size.width -= half
         case "fill": break
         case "centre":
             want = CGRect(x: (area.midX - now.width / 2).rounded(), y: max(area.minY, (area.midY - now.height / 2).rounded()), width: now.width, height: now.height)

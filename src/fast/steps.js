@@ -4,9 +4,9 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
-import { readLine } from "./slim.js";
+import { findRows, readLine, slimRows } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into", "keys"];
+export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -145,6 +145,18 @@ async function menuOnceOn(x, app, path, signal) {
   }
 }
 
+const READ_MS = 4000, READ_MAX = 1500;
+/** The rows of the window with these words, as soon as one is there: several pages can be opened and read in one act. */
+async function read(x, app, words, signal) {
+  const want = String(words).toLowerCase().split("|").map((w) => w.trim()).filter(Boolean);
+  if (!want.length) throw new Error('read needs words, for example {read: "Height|First ascent"}');
+  for (const end = Date.now() + READ_MS; ; await pause(90)) {
+    if (signal?.aborted) throw signal.reason ?? new Error("aborted");
+    const tree = await x.ax(app).catch(() => ""), there = tree.toLowerCase();
+    if (want.some((w) => there.includes(w)) || Date.now() > end) return `read: ${findRows(slimRows(tree), words, READ_MAX, { value: true })}`;
+  }
+}
+
 /** Runs one of the steps above; returns its note. */
 export async function fastStep(engine, app, step, { signal, target, on }) {
   const { x } = engine;
@@ -156,6 +168,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`;
   }
   if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
+  if ("read" in step) return read(x, app, step.read, signal);
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);
   const at = await target(step.into, { field: true });

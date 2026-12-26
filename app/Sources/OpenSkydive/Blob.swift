@@ -12,9 +12,8 @@ final class BlobState: ObservableObject {
 
 /// Clicks reach the buttons at once, with the panel never taking key: typing stays with the frontmost app.
 private final class BlobHost<V: View>: NSHostingView<V> {
-    var onHover: ((Bool) -> Void)?
-    /// The part of the panel the blob fills now, in this view's coordinates.
-    var shape: () -> NSRect = { .zero }
+    /// The pointer moved over the panel.
+    var moved: (() -> Void)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func updateTrackingAreas() {
@@ -22,10 +21,9 @@ private final class BlobHost<V: View>: NSHostingView<V> {
         trackingAreas.filter { $0.owner === self && $0.options.contains(.activeAlways) }.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways], owner: self))
     }
-    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); note(event) }
-    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); note(event) }
-    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); onHover?(false) }
-    private func note(_ event: NSEvent) { onHover?(shape().contains(convert(event.locationInWindow, from: nil))) }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); moved?() }
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); moved?() }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); moved?() }
 }
 
 private final class BlobPanel: NSPanel {
@@ -47,7 +45,7 @@ final class Blob {
     private var drag: BlobDrag!, pod: OrbPod!
     /// Its centre in points from the top left of the screen; nil: at home.
     private var spot: CGPoint?
-    private var through: DispatchWorkItem?
+    private var solid: SolidWhere!
 
     /// The dot with its light, and its panel. The ball itself is 52 across.
     static let dot: CGFloat = 60
@@ -81,17 +79,17 @@ final class Blob {
             BlobView(model: model, work: work, talk: talk)
         }
         let host = BlobHost(rootView: LocalizedRoot { view })
-        host.onHover = { [weak self] in self?.hover($0) }
+        host.moved = { [weak self] in self?.solid.look() }
         if QuietHarness.on, CommandLine.arguments.contains("--blob-hover") { state.hovering = true } // a picture of the open blob
         if QuietHarness.on, CommandLine.arguments.contains("--blob-coil") { // pictures of it opening and closing
             for (at, open) in [(3.0, true), (5.0, false)] { DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in self?.state.hovering = open } }
         }
-        host.shape = { [weak self, weak host] in
-            guard let self, let host else { return .zero }
-            let d = Self.ball * self.contentScale.value + 8
-            return NSRect(x: host.bounds.midX - d / 2, y: host.bounds.midY - d / 2, width: d, height: d)
-        }
         panel.contentView = host
+        solid = SolidWhere(panel, body: { [weak self] p in
+            guard let self, self.panel.isVisible else { return false }
+            let c = self.centre
+            return hypot(p.x - c.x, p.y - c.y) <= Self.ball * self.contentScale.value / 2 + 2
+        }, over: { [weak self] in self?.hover($0) })
         // @Published sinks run before the property changes; sync reads the new value a turn later.
         settings.$blob.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.sync() } }.store(in: &subs)
         settings.$onboardingDone.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.sync() } }.store(in: &subs)
@@ -164,22 +162,7 @@ final class Blob {
     func letThrough(_ p: CGPoint) {
         let c = spot ?? home
         pod.letThrough(flipped(p))
-        guard hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale else { return }
-        through?.cancel()
-        panel.ignoresMouseEvents = true
-        solidAgain(from: nil)
-    }
-
-    /// The orb takes the mouse again once the pointer has left the place of that click: resting there, it would open the orb over the button just pressed.
-    private func solidAgain(from rest: CGPoint?) {
-        let look = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            let now = NSEvent.mouseLocation
-            guard let rest, hypot(now.x - rest.x, now.y - rest.y) > 4 || !self.panel.frame.contains(now) else { return self.solidAgain(from: rest ?? now) }
-            self.panel.ignoresMouseEvents = false
-        }
-        through = look
-        DispatchQueue.main.asyncAfter(deadline: .now() + (rest == nil ? 0.7 : 0.25), execute: look)
+        if hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale { solid.letThrough() }
     }
 
     /// The screen with the menu bar: the blob stays on it.

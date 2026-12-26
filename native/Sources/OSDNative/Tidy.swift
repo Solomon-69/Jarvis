@@ -2,12 +2,13 @@ import AppKit
 import ApplicationServices
 import OSDNativeSupport
 
-/// Puts the window a task works in large, or two that work together beside each other (WindowLayout), each in one step. Left alone: full
-/// screen, minimised and fixed windows, question boxes, windows on another desktop, and any window the person has moved since it was placed.
+/// Puts the window a task works in over the whole screen between menu bar and Dock, or two that work together beside each other (WindowLayout), each
+/// in one step. Left alone: a window that fits already, full screen, minimised and fixed windows, question boxes, windows on another desktop, and any
+/// window the person has moved since it was placed.
 enum Tidy {
     private static let near: CGFloat = 6, patience: Float = 0.25 // seconds for one answer of an app
     private static let fresh: TimeInterval = 20
-    private struct Item { let app: String, bundle: String, pid: pid_t, win: AXUIElement, now: CGRect; var fixed = false }
+    private struct Item { let app: String, bundle: String, pid: pid_t, win: AXUIElement, now: CGRect; var fixed = false, own: CGSize? } // own: a size it keeps, or gets no wider than
 
     /// `apps`: the ones to be seen, from left to right; `newest`: the one the task works in now. `placed`: where each was put before.
     /// Returns what became of each: its frame, or why it was left; `alone` when they do not fit beside each other and only the newest was placed. `force`: the person asked for both, so they may overlap.
@@ -33,24 +34,26 @@ enum Tidy {
             let why = unfit(window)
             if let why, !(force && why == "fixed") { left[name] = why; continue } // asked for by name, a window of a fixed size is at least put beside the other
             if let was = placed[name], was.count == 4, max(abs(was[0] - now.minX), abs(was[1] - now.minY), abs(was[2] - now.width), abs(was[3] - now.height)) > near { left[name] = "moved"; continue }
-            items.append(Item(app: name, bundle: app.bundleID, pid: app.pid, win: window, now: now, fixed: why != nil))
+            items.append(Item(app: name, bundle: app.bundleID, pid: app.pid, win: window, now: now, fixed: why != nil, own: why != nil ? now.size : nil))
         }
         var frames = [String: [Double]](), alone = false, overlap = false
         if let first = items.first(where: { $0.app == newest }) ?? items.last {
-            let area = await MainActor.run { Desk.visibleArea(near: first.now) }, under = pillEnds(in: area)
+            let area = await MainActor.run { Desk.visibleArea(near: first.now) }
             // Beside each other only where both keep a width in which they are easy to use. What an app needs is known from the last time.
-            for _ in 0..<2 {
-                let room = WindowLayout.fits(items.map { LeastSizes.width($0.bundle) }, in: area)
+            for _ in 0..<3 {
+                let room = WindowLayout.fits(items.map { LeastSizes.width($0.bundle) }, in: area, asked: force)
                 if !room, !force { items = [first]; alone = true }
                 overlap = !room && force
-                let places = WindowLayout.beside(fixed: items.map { $0.fixed ? $0.now.size : nil }, WindowLayout.places(items.count, in: area, under: under, least: items.map { LeastSizes.width($0.bundle) }))
-                var same = true
-                for (item, place) in zip(items, places) {
-                    let got = put(item, at: place, area: area)
-                    frames[item.app] = [got.minX, got.minY, got.width, got.height].map(Double.init)
-                    if got.width > place.width + 1, items.count > 1 { same = false }
+                let places = WindowLayout.beside(fixed: items.map(\.own), WindowLayout.places(items.count, in: area, least: items.map { LeastSizes.width($0.bundle) }))
+                var again = false
+                for (i, place) in places.enumerated() {
+                    let stays = items.count == 1 && WindowLayout.fitsAlready(items[i].now, in: area), got = stays ? items[i].now : put(items[i], at: place, area: area)
+                    frames[items[i].app] = [got.minX, got.minY, got.width, got.height].map(Double.init)
+                    // An app seen for the first time that wants more room, or that gets no wider than this: once more, the other one takes what is left.
+                    if items.count > 1, got.width > place.width + 1 { again = true }
+                    if items.count > 1, items[i].own == nil, got.width < place.width - near { items[i].own = CGSize(width: got.width, height: place.height); again = true }
                 }
-                if same || items.count < 2 { break } // an app seen for the first time that wants more: once more, and known from now on
+                if !again { break }
             }
             frames = frames.filter { name, _ in items.contains { $0.app == name } }
             await show(items, force: force)
@@ -92,19 +95,5 @@ enum Tidy {
             if abs(got.width - place.width) > near || abs(got.height - place.height) > near { Desk.set(win, WindowLayout.settle(got.size, in: place, area: area)) } // it keeps a size of its own
             return AXHelpers.frame(win) ?? got
         }
-    }
-
-    /// How far down the pill at the orb reaches, when the orb is at the top of this screen; its room is kept free also while it is not shown.
-    private static func pillEnds(in area: CGRect) -> CGFloat? {
-        let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        let own = Set(NSRunningApplication.runningApplications(withBundleIdentifier: "com.solomon.macpilot").map(\.processIdentifier))
-        for w in list {
-            guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, own.contains(pid), let b = w[kCGWindowBounds as String] as? [String: Any], let r = CGRect(dictionaryRepresentation: b as CFDictionary) else { continue }
-            let s = r.width / 460 // OrbPod's panel, 460 by 90, at the size chosen for the bar
-            guard s > 0.5, s < 2.5, abs(r.height - 90 * s) < 2 else { continue }
-            let ends = r.minY + (12 + 32) * s
-            return ends < area.minY + 160 && r.maxX > area.minX && r.minX < area.maxX ? ends.rounded(.up) : nil
-        }
-        return nil
     }
 }

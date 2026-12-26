@@ -109,9 +109,12 @@ export function slimText({ head, rows, menus, tail }, max = MAX_SLIM) {
 }
 
 /** The rows with one of the words of "a|b". */
-export function findRows(slim, find, max = MAX_SLIM) {
+const LABEL = 60;
+export function findRows(slim, find, max = MAX_SLIM, { value = false } = {}) {
   const want = String(find).toLowerCase().split("|").map((w) => w.trim()).filter(Boolean);
-  const rows = slim.rows.filter((r) => want.some((w) => r.text.toLowerCase().includes(w)));
+  const hit = slim.rows.map((r) => want.some((w) => r.text.toLowerCase().includes(w)));
+  // `value`: the row after a short one belongs to it ("Elevation", then "6,190 m").
+  const rows = slim.rows.filter((r, i) => hit[i] || (value && hit[i - 1] && slim.rows[i - 1].text.length < LABEL));
   return slimText({ ...slim, menus: [], rows: rows.length ? rows : [{ key: null, text: `(nothing on the screen says ${want.join(" or ")})` }] }, max);
 }
 

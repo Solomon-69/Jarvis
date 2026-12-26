@@ -86,7 +86,7 @@ struct OutputCard: View {
         .environment(\.colorScheme, .dark)
         .onHover { pointed = $0 }
         .onAppear { revealStart = Date() }
-        .onChange(of: model.activity) { revealStart = Date() }
+        .onChange(of: model.words) { revealStart = Date() }
     }
 
     private var splitting: some View {
@@ -105,7 +105,7 @@ struct OutputCard: View {
         .onChange(of: closable) { _, now in
             if now { split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }
         }
-        .onChange(of: model.activity) { revealStart = Date() }
+        .onChange(of: model.words) { revealStart = Date() }
     }
 
     /// A click on the text opens or closes the transcript. It is a Button: the panel moves by its
@@ -122,15 +122,15 @@ struct OutputCard: View {
                             if model.outputOpen {
                                 Text(String(ui: "Output")).lineLimit(1)
                             } else {
-                                TypewriterText(text: model.activity, start: revealStart)
+                                TypewriterText(text: model.words, start: revealStart)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                                        onClosedHeight(model.activity, max(Self.line, ceil(h) + 2 * Self.textInset))
+                                        onClosedHeight(model.words, max(Self.line, ceil(h) + 2 * Self.textInset))
                                     }
                             }
                         }
                         // Running: light sweeps across the text, left to right (the rainbow is for listening only).
-                        .shimmer(model.phase == .running && !model.outputOpen)
+                        .shimmer(model.phase == .running && model.aside == nil && !model.outputOpen)
                         if model.outputOpen { Spacer(minLength: 0) }
                     }
                     .padding(.vertical, Self.textInset)

@@ -1,0 +1,53 @@
+// A clear panel takes the mouse only where something of it is drawn: beside the orb and its pill every click, scroll and drag is for the window
+// underneath. macOS lets go of clear points by itself only until a panel is told once to take the mouse again, and the orb has to step aside for
+// Jarvis's own clicks; so the panel lets everything through, and is solid just while the pointer is over its body.
+import AppKit
+
+@MainActor
+final class SolidWhere {
+    private let panel: NSPanel, body: (NSPoint) -> Bool, over: (Bool) -> Void
+    private var inside = false, monitor: Any?, timer: Timer?, subs: [NSObjectProtocol] = []
+    /// Jarvis acts here itself: until then nothing of the panel is solid, and after that not before the pointer has left the place of the click.
+    private var freeUntil = Date.distantPast, rest: NSPoint?
+    private static let click: TimeInterval = 0.7, away: CGFloat = 4
+
+    /// `body`: whether a point of the screen (AppKit's) is over what is drawn. `over`: the pointer has come or gone.
+    init(_ panel: NSPanel, body: @escaping (NSPoint) -> Bool, over: @escaping (Bool) -> Void) {
+        (self.panel, self.body, self.over) = (panel, body, over)
+        panel.ignoresMouseEvents = true
+        guard !QuietHarness.on else { return }
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        // While Jarvis is the app in front (Settings), macOS tells nobody of a pointer over the windows of others.
+        for (name, on) in [(NSApplication.didBecomeActiveNotification, true), (NSApplication.didResignActiveNotification, false)] {
+            subs.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.poll(on) } })
+        }
+    }
+
+    private func poll(_ on: Bool) {
+        timer?.invalidate()
+        timer = on ? Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } } : nil
+    }
+
+    /// The pointer has moved, or the body has.
+    func look() {
+        guard NSEvent.pressedMouseButtons == 0 else { return } // a press or a drag that began here ends here
+        let p = NSEvent.mouseLocation
+        if Date() < freeUntil { rest = p }
+        if let r = rest, body(p), hypot(p.x - r.x, p.y - r.y) <= Self.away { return set(false) }
+        rest = nil
+        set(body(p))
+    }
+
+    func letThrough() {
+        freeUntil = Date().addingTimeInterval(Self.click)
+        rest = NSEvent.mouseLocation
+        set(false)
+    }
+
+    private func set(_ on: Bool) {
+        if panel.ignoresMouseEvents == on { panel.ignoresMouseEvents = !on }
+        guard on != inside else { return }
+        inside = on
+        over(on)
+    }
+}

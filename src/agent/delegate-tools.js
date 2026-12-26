@@ -24,7 +24,8 @@ import { CLIENT, text } from "./delegate-common.js";
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
 
 export class DelegateTools {
-  async execute(name, args) {
+  /** `growing`: { feed, skipState } of an act whose steps are still being written (fast/plan.js). */
+  async execute(name, args, growing = {}) {
     if (this.inbox.length && !this.soft) return text(`not run: the user spoke before this ${name} started.`, true);
     const together = name === "act_together" ? togetherPlans(args) : null;
     if (together?.error) return text(`error: ${together.error}`, true);
@@ -51,7 +52,7 @@ export class DelegateTools {
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.stepped(s, cursor) })))
-          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s) }));
+          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s), ...growing }));
       // A cookie question over the page is answered here, so no step of the agent is spent on it (src/popups/).
       if ((name === "observe" || name === "act") && args.app && !signal.aborted && await clearInResult(this.rt, String(args.app), result.content?.map((c) => c.text ?? "").join("\n"))) {
         result = name === "observe" ? await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal }))

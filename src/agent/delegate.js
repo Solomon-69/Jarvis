@@ -22,6 +22,7 @@ import { keep, note as noteStep, replay } from "./routines.js";
 import { claimsDone, DelegateOutcome } from "./delegate-verdict.js";
 import { Proof } from "./proof.js";
 import { RuleWatch } from "./kept-rules.js";
+import { undone } from "../fast/feed.js";
 import { fastAct, fastObserve } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
 import { Stages } from "./stages.js";
@@ -175,6 +176,40 @@ export class DelegateRun extends DelegateTools {
 
   release() { this.inbox = []; this.thread = null; }
 
+  /** Claude has begun to write an act: its steps are carried out as they come (fast/feed.js), and the call itself finds them done. */
+  begin(feed, view) {
+    if (this.stopped || this.result || this.inbox.length || this.live) return false;
+    this.arm();
+    heard(this.instruction, this.context, this.said);
+    feed.done = this.cut ?? [];
+    this.live = feed;
+    feed.over = fastAct(this, {}, view, feed).catch((e) => text(`error: ${e.message}`, true));
+    return true;
+  }
+
+  /** The answer Claude was writing got lost on the way. What of it was done is kept, so that it is not done twice; its words for the next answer. */
+  async cutOff(told = false) {
+    const feed = this.live;
+    if (!feed) return "";
+    feed.lost();
+    await feed.over;
+    this.live = null;
+    const did = feed.steps.slice(0, feed.ran);
+    this.cut = told ? null : did; // told of them, it goes on after them; else the same answer comes again from its beginning
+    return did.length ? `Already carried out from the lost answer: ${JSON.stringify(did)}` : "";
+  }
+
+  /** An act: the steps of the call, or what is left of them when they were carried out while it was written. */
+  async act(args, view) {
+    const feed = this.live;
+    this.live = null;
+    if (feed?.matches(args)) { this.cut = null; return feed.over; }
+    if (feed) { feed.lost(); await feed.over; this.cut = feed.steps.slice(0, feed.ran); }
+    const rest = this.cut?.length ? { ...args, steps: undone(args.steps, this.cut) } : args;
+    this.cut = null;
+    return rest.steps?.length || !args.steps?.length ? fastAct(this, rest, view) : text("all of these steps had been carried out already; look at the screen before going on");
+  }
+
   // One tool call from the agent for this run. A call that is answered while the run is open
   // enters the thread log (before the user's newer words are appended to its result).
   async call(name, args = {}, view = null) {
@@ -190,7 +225,7 @@ export class DelegateRun extends DelegateTools {
     const made = guessed(args);
     if (made.length) return text(GUESSED(made), true);
     const before = this.latest.get(args.app) ?? (this.latest.size === 1 ? [...this.latest.values()][0] : null);
-    const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
+    const result = view && name === "act" ? await this.act(args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
     const rule = result.isError ? "" : this.kept.saw(name, args);

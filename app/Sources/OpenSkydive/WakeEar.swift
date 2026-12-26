@@ -49,7 +49,7 @@ final class WakeEar: @unchecked Sendable {
         if level > 0 { lastSound = now }
         floor = level < floor ? level : floor + (level - floor) * 0.002
         // Music or a fan lifts the floor; a voice over it still has to count.
-        if level > max(0.03, min(floor * 2.5, floor + 0.06)) { loud = now }
+        if level > max(0.022, min(floor * 2.5, floor + 0.06)) { loud = now } // soft speech is about 0.04, the quiet room 0.01 (SoundGate)
         if now.timeIntervalSince(loud) < Self.hold {
             if onset == nil {
                 onset = now

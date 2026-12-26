@@ -4,7 +4,8 @@ import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
 import { goOn } from "./live/index.js";
 import { apart, going } from "./next.js";
-import { besideRun, readsAsRequest } from "./instant.js";
+import { besideRun, instantPlan, readsAsRequest, startInstant } from "./instant.js";
+import { answerTo, onlySays, tellAside } from "./aside.js";
 import { RunBrains } from "./runs-brains.js";
 
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
@@ -69,10 +70,20 @@ export class RunWords extends RunBrains {
 
   // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
   // Resolves with the run that carries the words; null when "stop" came first.
-  said(id, text, context) {
+  async said(id, text, context) {
     const live = typeof text === "string" ? goOn(this, text, { context }) : null; // parts of it were done while they spoke
     if (live?.run) return live.run;
     if (live) ({ instruction: text, context } = live);
+    const at = going(this.active) && !this.active.instant && typeof text === "string" && text.trim() ? this.active : null;
+    if (at && !context?.point && onlySays(instantPlan(text)) && besideRun(this, text, context)) return at; // a sum, the time: at once
+    const answer = at && !context?.point ? await answerTo(this, at, text) : null; // a question: answered beside the task
+    if (at?.stopped || at?.result?.state === "stopped") return null; // "stop" came while the words were read
+    if (answer !== null) {
+      this.talkedAt = Date.now();
+      if (!answer || !at.result) { if (answer) tellAside(this, at, text, answer); return at; }
+      const run = startInstant(this, text, { context, settings: agentSettings(this.rt), plan: { rounds: [], check: () => ({ ok: true, text: answer }) } }); // the task ended meanwhile
+      if (run) return run;
+    }
     const busy = going(this.active) ? this.active : null;
     if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
     this.talkedAt = Date.now();

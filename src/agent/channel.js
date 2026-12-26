@@ -18,10 +18,9 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDrawAction } from "../discovery/index.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { DelegateRun } from "./delegate.js";
+import { DelegateRun } from "./delegate.js"; import { readAlong } from "./read-along.js";
 import { CLIENT } from "./delegate-common.js";
-import { togetherPlans, drawsIn, actTogether } from "./together.js";
-import { withContext } from "./thread.js";
+import { togetherPlans, drawsIn, actTogether } from "./together.js"; import { withContext } from "./thread.js";
 import { forwardPoints } from "../point/agent-tool.js";
 import { markScreen } from "../point/mark.js";
 import { runNativeTool } from "./native-tools/index.js";
@@ -214,12 +213,15 @@ export class Channel {
     };
   }
 
+  reader() { return readAlong(this); } // an act the agent is writing just now, and what was done of one that was cut off
+  async cutOff(told = false) { return (await this.runs?.active?.cutOff?.(told)) ?? ""; }
+
   // One call from the agent. Words pushed after its last tool result are queued in its session and
   // arrive with this result: a call planned without them is not run.
   async call(name, args, signal, { fast = false } = {}) {
     if (fast ? !isFastTool(name) : !CHANNEL_TOOLS.some((t) => t.name === name)) return note(`unknown tool ${name}`, true);
     const unseen = this.standby.unseen(args, this.runs.active?.id);
-    if (unseen?.type === "steer") {
+    if (unseen?.type === "steer" && !(name === "act" && this.runs.active?.live)) {
       this.standby.returned();
       const run = this.runs.runs.get(String(unseen.run_id));
       if (name === "reply" && args.text) run?.emit?.({ type: "text", delta: String(args.text) });

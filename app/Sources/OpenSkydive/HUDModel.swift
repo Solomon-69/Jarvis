@@ -30,6 +30,10 @@ final class HUDModel: ObservableObject {
     let mic = MicLevels()
     var levels: [CGFloat] { get { mic.levels } set { mic.levels = newValue } }
     @Published var activity = ""
+    /// The answer to a question asked while a task runs. It has the card for as long as it takes to read; the task and its pill go on.
+    @Published var aside: String?
+    /// The words on the card.
+    var words: String { aside ?? activity }
     /// What the task is about, in a few words, for the pill under the orb (TaskName); it stays the same until the task ends.
     @Published var taskName = ""
     /// What it does this moment, "Opening Photos": it changes with every action (HUDModel+Events). Empty between actions.

@@ -77,6 +77,11 @@ extension HUDModel {
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
+        case .aside(let run, let text):
+            guard mine(run), phase == .running else { return }
+            note(text)
+            recall.record(text, ok: true)
+            aside = text
         case .final(let run, let ok, let text, let code):
             guard mine(run) else { return }
             if code == "nothing" { rest(run); return } // the words asked for nothing: nothing shows
@@ -128,6 +133,7 @@ extension HUDModel {
     private func finish(_ run: String?, ok: Bool, text: String) {
         guard phase == .running else { return }
         markEnded(runID ?? run)
+        aside = nil // the task's own answer takes the card
         let shown = shows(ok, text) // decided first: a card that came up only to go again would blink
         if shown { phase = ok ? .finished(true) : .failed(text) }
         activity = !ok && HumanWords.isTechnical(text) ? HumanWords.reason(text) : text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text

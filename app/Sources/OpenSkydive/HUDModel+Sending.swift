@@ -62,6 +62,11 @@ extension HUDModel {
     /// (the thread is kept; a queued instruction is dropped). Never closes a running task. `expired`: the card
     /// timed out (OutputExpiry), so a reply still being spoken carries on and the bar's field is left as it is.
     func dismissOutput(expired: Bool = false) {
+        if aside != nil, phase == .running { // read: the card goes, the task goes on
+            if !expired { SpeechOutput.shared.stop() }
+            aside = nil
+            return
+        }
         guard phase != .running && phase != .idle else { return }
         if !expired { SpeechOutput.shared.stop() }
         recall.release()

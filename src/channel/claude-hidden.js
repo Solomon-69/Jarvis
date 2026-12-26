@@ -34,6 +34,7 @@ export function hiddenArgs(configFile, { model = "", effort = "high" } = {}) {
 // Claude Code says something at least every 2 s, also while it thinks (measured 2026-12-25: 1.7 s in 20 s of thinking). Longer silence
 // with no tool at work is an answer that got lost on the way; without this it is waited for for minutes.
 export const SILENT_MS = 8000, STARTING_MS = 25000, MAX_ASKED_AGAIN = 3;
+const ACT = `mcp__${SERVER}__act`;
 const GO_ON = "Your last answer was lost on the way. Go on with the task from where it stands now. What is done stays done: look before doing anything again that may already have happened.";
 
 export const userLine = (msg) => `${JSON.stringify({ type: "user", message: { role: "user",
@@ -47,7 +48,7 @@ export class HiddenClaude extends HiddenAgent {
   statusArgs = ["auth", "status"];
 
   picked(s) { return s.claudeHidden === true; }
-  key(s) { return `${s.claudeModel ?? ""}|${s.claudeEffort ?? ""}`; }
+  key(s) { return `${s.claudeModel ?? ""}|${s.claudeEffort ?? ""}|${s.claudeStream !== false}`; }
   model(s) { return claudeModelId(s.claudeModel); }
   shown(model) { return claudeName(model); }
   bin() { return claudeBin(this.env); }
@@ -62,7 +63,7 @@ export class HiddenClaude extends HiddenAgent {
   }
 
   // Nothing beside the work itself: no titles for a session nobody sees, no updates while a task runs.
-  childEnv() { return { ...super.childEnv(), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1", MCP_TOOL_TIMEOUT: "600000" }; }
+  childEnv() { return { ...super.childEnv(), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", ...(this.streams() && { CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING: "1" }), DISABLE_AUTOUPDATER: "1", MCP_TOOL_TIMEOUT: "600000" }; }
   // Haiku does not take a request that arrives inside a tool result for the user's own, and is right to be careful: with it every
   // task is a message of its own, sent once the turn before has ended (agent/channel.js).
   newView(model) { this.view = new View(); this.view.turns = /haiku/i.test(model ?? ""); return this.view; }
@@ -80,6 +81,20 @@ export class HiddenClaude extends HiddenAgent {
     this.open++; this.tools = 0;
     child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: back } })}\n`);
     this.heard(child);
+  }
+
+  /** Steps are carried out while Claude writes them; `agent.claudeStream: false` goes back to waiting for the whole call. */
+  streams() { return this.settings().claudeStream !== false; }
+
+  /** What Claude is writing at this moment. */
+  writes(e) {
+    if (e?.type === "message_start") { this.blocks = 0; if (this.reader) { this.reader = null; this.channel.cutOff?.(); } } // the answer before this one never ended
+    if (e?.type === "content_block_start" && e.content_block?.type === "tool_use") this.reader = !this.blocks++ && !this.tools && e.content_block.name === ACT && this.streams() ? this.channel.reader?.() ?? null : null;
+    if (!this.reader) return;
+    try {
+      if (e.delta?.type === "input_json_delta") this.reader.push(e.delta.partial_json);
+      if (e.type === "content_block_stop") { this.reader.end(); this.reader = null; }
+    } catch (x) { this.reader = null; this.log(`claude: a call that cannot be read along (${x.message})`); this.channel.cutOff?.(); }
   }
 
   /** A sign of life: the wait for the next one starts, unless a tool is at work or the turn is over. */
@@ -106,7 +121,8 @@ export class HiddenClaude extends HiddenAgent {
     if (e.type === "user") this.tools = Math.max(0, (this.tools ?? 0) - ([e.message?.content ?? []].flat().filter((c) => c?.type === "tool_result").length));
     if (e.type === "result" && this.lost && this.child === child) { // the lost answer has ended; the task goes on
       this.lost = false; this.tools = 0;
-      child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: GO_ON } })}\n`);
+      this.reader = null;
+      Promise.resolve(this.channel.cutOff?.(true)).catch(() => "").then((done) => { if (this.child === child) child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: done ? `${GO_ON} ${done}` : GO_ON } })}\n`); });
       return this.heard(child);
     }
     if (e.type === "rate_limit_event") {
@@ -116,7 +132,7 @@ export class HiddenClaude extends HiddenAgent {
     }
     this.spoke = child;
     this.heard(child, this.lost);
-    if (e.type === "stream_event") return;
+    if (e.type === "stream_event") return this.child === child && !e.parent_tool_use_id ? this.writes(e.event) : undefined;
     if (e.type === "system" && e.subtype === "init" && e.model && e.model !== this.answers) { this.answers = e.model; this.log(`claude: ${claudeName(e.model)} (${e.model}) answers`); }
     if (e.type === "assistant" && this.child === child) { // how much is read again at each step
       const u = e.message?.usage ?? {}, now = (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);

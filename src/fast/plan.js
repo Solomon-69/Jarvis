@@ -7,6 +7,9 @@ import { isBrowser } from "../agent/weblink.js";
 import { frontApp } from "../executor/pen.js";
 import { appOfAddress } from "../maps/app-links.js";
 import * as W from "../rules/words.js";
+import { GUESSED, guessed } from "../agent/addresses.js";
+import { laneOf } from "../lane-of.js";
+import { Feed } from "./feed.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -64,7 +67,7 @@ const short = (v) => { const s = typeof v === "string" ? v : JSON.stringify(v); 
 function notes(events = [], from = 0) {
   return events.flatMap((e) => {
     const plain = /^(?:clicked|pressed|typed|scrolled|dragged)$/.test(e.note ?? "") && ["confirmed", "unverifiable", undefined].includes(e.effect);
-    return plain ? [] : [`step ${from + e.i + 1} ${WORD[e.effect] ?? "sent"}: ${short(e.note ?? "").slice(0, 60) === (e.note ?? "") ? e.note : String(e.note).slice(0, 700)}${e.effect === "suspected_noop" && e.evidence ? ` (${e.evidence})` : ""}`];
+    return plain ? [] : [`step ${from + e.i + 1} ${WORD[e.effect] ?? "sent"}: ${short(e.note ?? "").slice(0, 60) === (e.note ?? "") ? e.note : String(e.note).slice(0, /^read:/.test(e.note) ? 1600 : 700)}${e.effect === "suspected_noop" && e.evidence ? ` (${e.evidence})` : ""}`];
   });
 }
 
@@ -91,67 +94,148 @@ const endsInKeys = (steps) => typeof steps.at(-1)?.key === "string" && !/\b(?:cm
 
 const NOT_ARRIVED = (n) => `all ${n} steps were sent, but it is not certain that the keys arrived: nothing on the screen changed. Do not say they were pressed. Click the page or board they are for, press them again in the same act with picture: true, and check`;
 
-export async function fastAct(run, args = {}, view) {
-  const steps = Array.isArray(args.steps) ? args.steps : [];
-  const app = args.app ?? (steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle);
-  const plan = segments(app, steps);
-  if (plan.error) return out(`error: ${plan.error}`, true);
-  if (!steps.length) return out("error: no steps", true);
-  if (plan.list.some((s) => s.steps && deletesByPlaceTwice(s.steps))) return out(ONE_DELETE, true);
+/** What is to be done next, piece by piece: { open } or { app, step }, each with the number `raw` of the step it comes from. */
+class Row {
+  constructor(feed, app) { Object.assign(this, { feed, at: app, pieces: [], read: 0, error: null, before: 0 }); }
+
+  /** The next piece, waited for while it is being written; null when there is none (or it is no step: `error`). */
+  async peek(signal) {
+    while (!this.pieces.length && !this.error) {
+      if (!this.now() && !this.error && (await this.feed.step(this.read, signal)) === undefined) return null;
+    }
+    return this.pieces[0] ?? null;
+  }
+
+  /** The next piece if it is there already. */
+  now() {
+    while (!this.pieces.length && !this.error && this.read < this.feed.steps.length) {
+      const raw = this.read++;
+      if (this.feed.before(raw)) { this.before++; continue; } // done by an answer that got lost on the way
+      const r = segments(this.at, [this.feed.steps[raw]]);
+      if (r.error) this.error = r.error;
+      else { this.at = r.app; this.pieces = r.list.flatMap((x) => (x.open ? [{ ...x, raw }] : x.steps.map((step) => ({ app: x.app, step, raw })))); }
+    }
+    return this.pieces[0] ?? null;
+  }
+
+  take() { return this.pieces.shift(); }
+  left() { return this.pieces.length + this.feed.steps.length - this.read; }
+}
+
+/** The steps for one app that go to it in one plan: those that are there, and (`feed`, only while the call is still being written) those that come. */
+class Group {
+  constructor(run, row, app, all) { Object.assign(this, { run, row, app, all, steps: [], raws: [], veto: null }); }
+
+  /** Why this step may not run at all, or null. */
+  against(step) {
+    const again = twice(this.run, this.app, [step]);
+    if (again) return `not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`;
+    if (deletesByPlaceTwice([...this.steps, step])) return ONE_DELETE;
+    const made = guessed({ steps: [step] });
+    return made.length ? GUESSED(made) : null;
+  }
+
+  take() { const p = this.row.take(); this.steps.push(p.step); this.raws.push(p.raw); }
+
+  /** Everything for this app that is there already. */
+  fill() {
+    for (let p = this.row.now(); p && !p.open && p.app === this.app && !(this.veto = this.against(p.step)); p = this.row.now()) this.take();
+    this.lane = laneOf("act", { app: this.app, steps: this.steps });
+    return this.steps.length > 0;
+  }
+
+  /** A step that needs another place in the line than those before it (the real mouse, the front, numbers of the window) begins a plan of its own. */
+  apart(step) {
+    const lane = laneOf("act", { app: this.app, steps: [step] });
+    return lane.exclusive !== this.lane.exclusive || (lane.indexed && !this.lane.indexed) || (this.lane.shared && !lane.shared);
+  }
+
+  feed() {
+    return {
+      peek: async (signal) => { const p = await this.row.peek(signal); return p && !p.open && p.app === this.app && !this.apart(p.step) && !(this.veto = this.against(p.step)) ? p.step : null; },
+      take: () => this.take(),
+      tail: () => (this.last() ? { until: this.all.args?.until, ...(this.all.args?.picture && { screenshot: true, max_width: 1280 }) } : {}),
+    };
+  }
+
+  /** Nothing comes after this group. */
+  last() { return this.all.closed && !this.row.now() && !this.row.error && !this.veto; }
+}
+
+/** `live`: the call is still being written, and its steps come one by one (feed.js); `args` is empty then. */
+export async function fastAct(run, args = {}, view, live = null) {
+  if (!live) {
+    const steps = Array.isArray(args.steps) ? args.steps : [], plan = segments(args.app ?? "?", steps);
+    if (plan.error) return out(`error: ${plan.error}`, true);
+    if (!steps.length) return out("error: no steps", true);
+    if (plan.list.some((s) => s.steps && deletesByPlaceTwice(s.steps))) return out(ONE_DELETE, true);
+  } else await live.begins();
+  const feed = live ?? Feed.of(args), first = feed.steps[0];
+  const row = new Row(feed, feed.name ?? (first?.open || first?.app || feed.steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle));
   const said = [], more = [];
-  let n = 0, changed = null, ok = true, unsure = false, last = null;
-  for (const [i, seg] of plan.list.entries()) {
-    const final = i === plan.list.length - 1;
-    if (seg.open) {
-      const r = await run.execute("open_app", { ...seg.open, front: args.front });
+  let n = 0, changed = null, ok = true, unsure = false, last = null, ended = null;
+  for (let next; ok && !run.stopped && (next = await row.peek());) {
+    if (next.open) {
+      row.take();
+      ended = null;
+      const r = await run.execute("open_app", { ...next.open, front: args.front });
       n++;
       const text = r.content[0].text;
       if (r.isError) { ok = false; said.push(`step ${n} failed: ${text.replace(/^error: /, "")}`); more.push(...pictures(r)); break; }
-      if (seg.open.url || seg.open.search) said.push(`step ${n} done: ${text.replace(/^ok: /, "")}`);
-      if (final && (args.picture || !args.say)) {
-        const s = await run.execute("observe", { app: seg.open.app, settle: true, ...(args.picture && { screenshot: true, max_width: 1280 }) });
-        if (!s.isError) { changed = view.after(seg.open.app, dataOf(s)?.text ?? s.content[0].text); changed.app = seg.open.app; more.push(...pictures(s)); said.push(...extras(s)); }
+      feed.ran = next.raw + (row.pieces.length ? 0 : 1);
+      if (next.open.url || next.open.search) said.push(`step ${n} done: ${text.replace(/^ok: /, "")}`);
+      if (!(await row.peek()) && !row.error && (feed.args?.picture || !feed.args?.say)) {
+        const s = await run.execute("observe", { app: next.open.app, settle: true, ...(feed.args?.picture && { screenshot: true, max_width: 1280 }) });
+        if (!s.isError) { changed = view.after(next.open.app, dataOf(s)?.text ?? s.content[0].text); changed.app = next.open.app; more.push(...pictures(s)); said.push(...extras(s)); }
       }
       continue;
     }
-    const again = twice(run, seg.app, seg.steps);
-    if (again) { ok = false; said.push(`not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`); break; }
-    const byScreen = final && !args.until && endsInKeys(seg.steps);
-    if (byScreen) { const b = await run.execute("observe", { app: seg.app }); if (!b.isError) view.look(seg.app, dataOf(b)?.text ?? b.content[0].text); }
-    const r = await run.execute("act", { app: seg.app, steps: seg.steps, state: "settled", ...(final && args.until && { until: args.until }), ...(args.picture && final && { screenshot: true, max_width: 1280 }) });
+    const app = next.app, g = new Group(run, row, app, feed);
+    if (!g.fill()) { ok = false; said.push(g.veto); break; }
+    const steps = (ended = g.steps), growing = !feed.closed, whole = g.last(), end = feed.args ?? {};
+    const byScreen = growing ? "key" in steps[0] || "wait" in steps[0] : whole && !end.until && endsInKeys(steps);
+    if (byScreen) { const b = await run.execute("observe", { app }); if (!b.isError) view.look(app, dataOf(b)?.text ?? b.content[0].text); }
+    const r = await run.execute("act", { app, steps: [...steps], state: "settled", ...(whole && end.until && { until: end.until }), ...(end.picture && whole && { screenshot: true, max_width: 1280 }) },
+      growing ? { feed: g.feed(), skipState: () => { const p = row.now(); return !!p && !p.open && p.app === app && !g.veto; } } : {});
     const d = dataOf(r);
     if (!d || !Array.isArray(d.events)) { ok = false; said.push(r.content[0].text); break; }
-    remember(run, seg.app, seg.steps, d.failed ? d.failed.i : seg.steps.length);
-    if (!d.failed && d.effect !== "suspected_noop") run.did?.push({ app: seg.app, steps: seg.steps });
+    remember(run, app, steps, d.failed ? d.failed.i : steps.length);
+    feed.ran = d.failed ? g.raws[d.failed.i] ?? feed.ran : g.raws.at(-1) + (row.pieces[0]?.raw === g.raws.at(-1) ? 0 : 1);
+    if (!d.failed && d.effect !== "suspected_noop") run.did?.push({ app, steps });
     said.push(...notes(d.events.filter((e) => !d.failed || e.i !== d.failed.i), n), ...extras(r));
     const was = changed;
-    changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(seg.app, d.state), app: seg.app } : was;
+    changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(app, d.state), app } : was;
     last = d.events.at(-1);
     if (d.failed) {
       ok = false;
-      if (/no single menu item|nothing called/.test(d.failed.error)) (run.missed ??= new Set()).add(seg.app); // its map may be old (maps/after.js)
-      const rest = plan.list.slice(i).reduce((k, s) => k + (s.steps?.length ?? 1), 0) - d.failed.i - 1;
-      said.push(`step ${n + d.failed.i + 1} (${short(seg.steps[d.failed.i] ?? "until")}) failed: ${d.failed.error}${rest > 0 ? ` The ${rest} step(s) after it did not run.` : ""}`);
+      if (/no single menu item|nothing called/.test(d.failed.error)) (run.missed ??= new Set()).add(app); // its map may be old (maps/after.js)
+      const rest = row.left() + Math.max(0, steps.length - d.failed.i - 1);
+      said.push(`step ${n + d.failed.i + 1} (${short(steps[d.failed.i] ?? "until")}) failed: ${d.failed.error}${!feed.closed ? " No step after it ran." : rest > 0 ? ` The ${rest} step(s) after it did not run.` : ""}`);
       more.push(...pictures(r));
       break;
     }
-    if (final) { more.push(...(args.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || ((byScreen || d.effect !== "confirmed") && last?.effect !== "confirmed" && changed?.same === true && !args.until); }
-    n += seg.steps.length;
+    if (g.veto) { ok = false; said.push(g.veto); break; }
+    if (g.last()) { const until = feed.args?.until; more.push(...(feed.args?.picture ? pictures(r) : [])); unsure = d.effect === "suspected_noop" || d.effect === "partial" || ((byScreen || d.effect !== "confirmed") && last?.effect !== "confirmed" && changed?.same === true && !until); }
+    n += steps.length;
   }
-  const lost = unsure && changed?.same === true && !args.until && endsInKeys(plan.list.at(-1).steps ?? [{}]);
+  const end = feed.args ?? {};
+  if (ok && row.error) { ok = false; said.push(`step ${n + 1} failed: ${row.error}`); }
+  if (row.before) said.unshift(`the first ${row.before} step(s) had been carried out already, before your answer was cut off; they did not run again`);
+  const lost = unsure && changed?.same === true && !end.until && ended && endsInKeys(ended);
   const head = ok ? (lost ? NOT_ARRIVED(n) : unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";
   const screen = changed ? `${changed.whole ? `screen of ${changed.app} now:\n` : ""}${changed.text}` : "";
   const nothing = last?.effect === "suspected_noop";
-  if (n || !ok) run.proof?.steps({ ok, unsure, app: changed?.app ?? plan.app, hard: !ok || nothing, line: doubtLine(said, head), seen: run.latest?.get(changed?.app) ?? "" });
-  if (ok && !unsure && args.say && !run.inbox.length) {
-    const r = run.reply(String(args.say), args.done ?? true);
+  if (n || !ok) run.proof?.steps({ ok, unsure, app: changed?.app ?? row.at, hard: !ok || nothing, line: doubtLine(said, head), seen: run.latest?.get(changed?.app) ?? "" });
+  if (live && end.say && run.rules?.speaking?.open) await run.rules.speaking.over; // the words for the user come after their sentence
+  if (ok && !unsure && end.say && !run.inbox.length) {
+    const r = run.reply(String(end.say), end.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
   }
   // Two calls of one step each in a row: a round of thinking for every press. Said once each time it happens.
-  run.singles = steps.length === 1 && ok ? (run.singles ?? 0) + 1 : 0;
+  run.singles = feed.steps.length === 1 && ok ? (run.singles ?? 0) + 1 : 0;
   const nudge = run.singles === 2 ? "\n(Send the next steps you are sure of together, in one act.)" : "";
   if (nudge) run.singles = 0;
-  const kept = args.say ? `\n(${ok ? "Your words were not shown: check the result" : "Your words were not shown"}, then reply.)` : "";
+  const kept = end.say ? `\n(${ok ? "Your words were not shown: check the result" : "Your words were not shown"}, then reply.)` : "";
   return out(`${head}${said.length ? `\n${said.join("\n")}` : ""}${screen ? `\n${screen}` : ""}${kept}${nudge}`, !ok, more);
 }
 

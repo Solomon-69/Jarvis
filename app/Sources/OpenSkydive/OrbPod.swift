@@ -10,20 +10,17 @@ private final class PodPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 private final class PodHost<V: View>: NSHostingView<V> {
-    var onHover: ((Bool) -> Void)?
-    var body: () -> NSRect = { .zero }
+    /// The pointer moved over the panel.
+    var moved: (() -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    /// Outside the glass a click is for the app below.
-    override func hitTest(_ point: NSPoint) -> NSView? { body().contains(convert(point, from: superview)) ? super.hitTest(point) : nil }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.filter { $0.owner === self && $0.options.contains(.activeAlways) }.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways], owner: self))
     }
-    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); note(event) }
-    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); note(event) }
-    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); onHover?(false) }
-    private func note(_ event: NSEvent) { onHover?(body().contains(convert(event.locationInWindow, from: nil))) }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); moved?() }
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); moved?() }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); moved?() }
 }
 
 /// What the pod shows now, and where the orb is over it.
@@ -33,7 +30,8 @@ final class PodState: ObservableObject {
     /// The typing bar or an answer hangs in its place.
     @Published var covered = false
     /// The body as drawn, for clicks and the pointer.
-    var size: CGSize = .zero
+    var size: CGSize = .zero { didSet { if size != oldValue { changed?() } } }
+    var changed: (() -> Void)?
 }
 
 struct PodActions { var talk, type, settings: () -> Void }
@@ -45,7 +43,7 @@ final class OrbPod {
     private static let size = NSSize(width: 460, height: 90)
     let state = PodState()
     private let panel: PodPanel, scale: PanelScale, orb: () -> NSPoint
-    private var subs = Set<AnyCancellable>(), through: DispatchWorkItem?, leave: DispatchWorkItem?
+    private var subs = Set<AnyCancellable>(), solid: SolidWhere!
 
     init(model: HUDModel, work: WorkState, blob: BlobState, settings: AppSettings, supervisor: ServiceSupervisor, actions: PodActions, orb: @escaping () -> NSPoint, hover: @escaping (Bool) -> Void) {
         self.orb = orb
@@ -60,13 +58,14 @@ final class OrbPod {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let state = state, scale = scale
         let host = PodHost(rootView: LocalizedRoot { ScaledContent(scale: scale) { OrbPodView(model: model, work: work, supervisor: supervisor, settings: settings, blob: blob, state: state, actions: actions) } })
-        host.onHover = hover
-        host.body = { [weak host] in
-            guard let host, state.size.height > 0 else { return .zero }
-            let s = scale.value, w = state.size.width * s, h = state.size.height * s, top = Self.margin * s
-            return NSRect(x: host.bounds.midX - w / 2 + OrbPod.shift(state.orbX, w / s) * s, y: host.isFlipped ? top : host.bounds.height - top - h, width: w, height: h)
-        }
+        host.moved = { [weak self] in self?.solid.look() }
         panel.contentView = host
+        solid = SolidWhere(panel, body: { [weak panel] p in
+            guard let panel, panel.isVisible, state.size.height > 0 else { return false }
+            let s = scale.value, w = state.size.width * s, h = state.size.height * s, f = panel.frame
+            return NSRect(x: f.midX - w / 2 + OrbPod.shift(state.orbX, w / s) * s, y: f.maxY - Self.margin * s - h, width: w, height: h).contains(p)
+        }, over: hover)
+        state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
@@ -92,12 +91,7 @@ final class OrbPod {
 
     /// The agent acts at `p` (AppKit coordinates): its click goes to the app under the pod.
     func letThrough(_ p: NSPoint) {
-        guard panel.isVisible, panel.frame.contains(p) else { return }
-        through?.cancel()
-        panel.ignoresMouseEvents = true
-        let back = DispatchWorkItem { [weak self] in self?.panel.ignoresMouseEvents = false }
-        through = back
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: back)
+        if panel.isVisible, panel.frame.contains(p) { solid.letThrough() }
     }
 }
 
@@ -112,6 +106,11 @@ private struct OrbPodView: View {
     let actions: PodActions
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.colorScheme) private var scheme
+
+    /// What the pill holds: it stays until the pill is back in the orb. `out`: it is under the orb, or on its way there.
+    @State private var shown: Face = .none
+    @State private var out = false
+    @State private var closed = Date.distantPast
 
     private static let widest: CGFloat = 280
     private enum Face: Equatable { case none, buttons, busy }
@@ -128,7 +127,7 @@ private struct OrbPodView: View {
     private var trouble: String? { let m = BlobView.modelName(supervisor); return m.ready ? nil : m.detail }
 
     private var body_: CGSize {
-        switch face {
+        switch shown {
         case .none: return .zero
         case .buttons: return CGSize(width: max(164, trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: 38 + (trouble == nil ? 0 : 16))
         case .busy: return CGSize(width: min(Self.measure(words, 13) + 50, Self.widest), height: UnderOrb.height)
@@ -136,22 +135,35 @@ private struct OrbPodView: View {
     }
 
     var body: some View {
-        let size = body_, on = face != .none
-        ZStack { content.id(face).transition(.opacity) }
-            .frame(width: on ? size.width : 60, height: on ? size.height : UnderOrb.height)
+        let size = body_, aside = OrbPod.shift(state.orbX, size.width)
+        ZStack { content.id(shown).transition(.opacity) }
+            .frame(width: size.width, height: size.height)
+            .clipShape(Capsule())
             .pillGlass()
             .shadow(color: .black.opacity(0.18), radius: 7, y: 3)
-            .opacity(on ? 1 : 0)
-            .offset(x: OrbPod.shift(state.orbX, size.width))
+            .animation(.easeOut(duration: still ? 0.1 : 0.18), value: size)
+            .growsOutOfOrb(out, size: size, orbX: state.orbX - aside, still: still)
+            .offset(x: aside)
             .padding(.top, OrbPod.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .animation(.easeOut(duration: still ? 0.1 : 0.18), value: size)
-            .onChange(of: size, initial: true) { state.size = size }
+            .onChange(of: face, initial: true) { turn(to: face) }
+            .onChange(of: out ? size : .zero, initial: true) { state.size = out ? size : .zero }
             .onChange(of: face == .busy ? words : face == .buttons ? "(buttons)" : "") { _, now in CheckLog.note("pill \(now)") }
     }
 
+    /// Out of the orb, back into it, or from one content to the other while it is out.
+    private func turn(to face: Face) {
+        guard face != .none else { closed = Date(); out = false; return }
+        if !out, Date().timeIntervalSince(closed) > GrowsOutOfOrb.time { // in the orb: it holds the new content before anything of it shows
+            var at = Transaction()
+            at.disablesAnimations = true
+            withTransaction(at) { shown = face }
+        } else { shown = face }
+        out = true
+    }
+
     @ViewBuilder private var content: some View {
-        switch face {
+        switch shown {
         case .none: EmptyView()
         case .buttons:
             VStack(spacing: 2) {

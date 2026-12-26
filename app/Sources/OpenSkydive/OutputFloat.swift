@@ -40,6 +40,8 @@ final class OutputFloat {
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
+    /// On the orb the card grows out of it (OrbHang.swift).
+    private let growth = AnswerOut()
     /// Set once the user drags the card: it stays there until the output goes.
     private var pinned = false
     /// Moves before this time are the app's own placements (and their animation), not a user drag.
@@ -48,7 +50,7 @@ final class OutputFloat {
     private var measured: (text: String, height: CGFloat)?
     /// Fades a finished result out after AppSettings.messageSeconds (issue #41).
     private lazy var expiry = OutputExpiry(model: model, settings: settings, panel: panel,
-                                           margin: { [unowned self] in self.scaled(Self.margin) })
+                                           margin: { [unowned self] in self.scaled(Self.margin) }, back: { [unowned self] in self.growth.out = $0 })
 
     /// Room around the card for the glass edge; also the gap left between the bar and a card under it.
     static let margin: CGFloat = 14
@@ -72,6 +74,7 @@ final class OutputFloat {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        let growth = growth
         let view = ScaledContent(scale: contentScale) {
             OutputCard(model: model, settings: settings, onClosedHeight: { [weak self] text, height in
                 // After this layout pass: resizing the panel inside it would lay the card out again at once.
@@ -81,6 +84,7 @@ final class OutputFloat {
                 // Glass pixels are drawn by the compositor and would pass clicks through: this fill keeps the
                 // card clickable. It covers the card only, so the space beside a short line or under a short transcript stays click-through.
                 .background(Color.black.opacity(0.01))
+                .modifier(AnswerOutOfOrb(state: growth))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: settings.blob ? .top : .topLeading)
         }
         panel.contentView = NSHostingView(rootView: LocalizedRoot { view })
@@ -112,9 +116,18 @@ final class OutputFloat {
         model.$outputOpen.removeDuplicates().sink { [weak self] open in
             Task { @MainActor in self?.resize(open: open) }
         }.store(in: &subs)
+        // A question answered while a task runs: the card comes for it, stays for the next one, and goes once it was read.
+        model.$aside.removeDuplicates().sink { [weak self] text in
+            Task { @MainActor in
+                guard let self, self.model.aside == text else { return }
+                guard let text else { if self.model.phase == .running || self.model.phase == .idle { self.vanish() }; return }
+                self.resize(text: text)
+                self.recalledShown()
+            }
+        }.store(in: &subs)
         // A longer or shorter result wraps onto more or fewer lines: the closed card grows or shrinks downward.
         model.$activity.removeDuplicates().sink { [weak self] text in
-            Task { @MainActor in self?.resize(text: text) }
+            Task { @MainActor in if self?.model.aside == nil { self?.resize(text: text) } }
         }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in
             Task { @MainActor in self?.resize(scale: s) }
@@ -154,7 +167,8 @@ final class OutputFloat {
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
-        CheckLog.note("card \(model.activity)")
+        DispatchQueue.main.async { [weak self] in if self?.panel.isVisible == true { self?.growth.out = true } } // drawn once inside the orb, then out of it
+        CheckLog.note("card \(model.words)")
         expiry.arm()
     }
 
@@ -188,12 +202,14 @@ final class OutputFloat {
     private func recalledShown() {
         guard panel.isVisible else { return appear() }
         panel.alphaValue = 1
+        growth.out = true
         expiry.arm()
     }
 
     private func vanish() {
         if panel.isVisible { CheckLog.note("card gone") }
         panel.orderOut(nil)
+        growth.out = false
         expiry.disarm()
         panel.allowsKey = false
         pinned = false
@@ -240,7 +256,7 @@ final class OutputFloat {
     private func size(open: Bool? = nil, scale: Double? = nil, text: String? = nil) -> NSSize {
         let s = CGFloat(scale ?? settings.hudScale)
         let card = (open ?? model.outputOpen) ? Pill.height + OutputCard.transcriptHeight + Pill.inset
-            : closedHeight(text ?? model.activity)
+            : closedHeight(text ?? model.words)
         let h = card + 2 * Self.margin
         return NSSize(width: ((Pill.width + 2 * Self.margin) * s).rounded(), height: (h * s).rounded())
     }
@@ -248,7 +264,7 @@ final class OutputFloat {
     private func measuredClosed(_ text: String, _ height: CGFloat) {
         guard measured?.text != text || abs((measured?.height ?? 0) - height) > 0.5 else { return }
         measured = (text, height)
-        if !model.outputOpen, text == model.activity { resize() }
+        if !model.outputOpen, text == model.words { resize() }
     }
 
     private func closedHeight(_ text: String) -> CGFloat {

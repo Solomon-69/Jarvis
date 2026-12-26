@@ -51,7 +51,7 @@ export function fromHelperReply(op, r = {}) {
 
 // Classify a succeeded step from its step object, note and optional executor ActionResult.
 export function resultForStep(step, note, execResult) {
-  if (step.wait) return actionResult({ effect: "confirmed", route: "wait", evidence: note });
+  if (step.wait || "read" in step) return actionResult({ effect: "confirmed", route: "wait", evidence: note });
   if (execResult && EFFECT_SET.has(execResult.effect)) return execResult;
   if ("quit" in step) {
     const running = typeof note === "string" && /still running/i.test(note);

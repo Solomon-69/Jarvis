@@ -1,4 +1,6 @@
 // Where the web parts of a sentence go: "go to YouTube", "search for piano music" (there, not on Google), "play the first one".
+import { isWork } from "../instant-doubt.js";
+
 const q = encodeURIComponent;
 /** name -> [address, the address of a search there]. */
 const SITES = {
@@ -50,7 +52,7 @@ export function webPart(text, at = {}) {
   if ((m = /^(?:search|look up|look for|find(?! out\b)|google)(?: (?:on |in )?(youtube|google|wikipedia|github|amazon|reddit))?(?: for)?\s+(?:for\s+)?(.+?)(?:\s+(?:on|in)\s+([\p{L} ]+?))?$/iu.exec(t))) {
     const named = m[3] ? siteNamed(m[3]) : null, site = named ?? (m[1] ? siteNamed(m[1]) : /^google\b/i.test(t) ? "google" : /^(?:search|look up)/i.test(t) || at.site ? at.site : null);
     const what = m[3] && !named ? `${m[2]} ${/\s(on|in)\s/i.exec(t.slice(t.toLowerCase().lastIndexOf(m[2].toLowerCase())))?.[1] ?? "in"} ${m[3]}` : m[2];
-    if (site && SITES[site]?.[1] && !/^(?:it|that|this|them)$/i.test(what)) return { calls: [call("web_go", { url: SITES[site][1](what.replace(/^["“]|["”]$/g, "")), tab: at.site ? "same" : "new" })], at: { site, list: SITES[site][1](what.replace(/^["“]|["”]$/g, "")) }, ends: true };
+    if (site && SITES[site]?.[1] && !/^(?:it|that|this|them)$/i.test(what) && !isWork(what, t)) return { calls: [call("web_go", { url: SITES[site][1](what.replace(/^["“]|["”]$/g, "")), tab: at.site ? "same" : "new" })], at: { site, list: SITES[site][1](what.replace(/^["“]|["”]$/g, "")) }, ends: true };
   }
   if ((m = /^(?:open|play|click(?: on)?|press|watch|choose|select|pick|start|show me|go to|read)\s+(?:the\s+)?(first|1st|top|second|2nd|third|3rd|fourth|4th|fifth|5th|last)(?:\s+(?:one|result|video|link|article|song|item|repo(?:sitory)?|post|story|hit|clip|page|book))?$/i.exec(t)) && at.site)
     return { calls: [call("pick_result", { n: NTH[m[1].toLowerCase()], ...(at.list && { from: at.list }) })], at: { site: at.site }, ends: false };
@@ -79,7 +81,7 @@ export function siteSearch(words) {
   if (GOES_ON.test(t.replace(/^(?:open|go to|go on) .+? (?:and|then|and then) /i, ""))) return null;
   for (const [form, where, what] of FORMS) {
     const m = form.exec(t), site = m && siteNamed(m[where]), wanted = m?.[what].replace(/^["“]|["”]$/g, "").trim();
-    if (site && SITES[site][1] && !/^(?:it|that|this|them|something|stuff)$/i.test(wanted)) return { url: SITES[site][1](wanted), text: `Here is the search on ${SAID[site] ?? site.replace(/\b\p{L}/gu, (c) => c.toUpperCase())}.` };
+    if (site && SITES[site][1] && !/^(?:it|that|this|them|something|stuff)$/i.test(wanted) && !isWork(wanted, t)) return { url: SITES[site][1](wanted), text: `Here is the search on ${SAID[site] ?? site.replace(/\b\p{L}/gu, (c) => c.toUpperCase())}.` };
   }
   return null;
 }

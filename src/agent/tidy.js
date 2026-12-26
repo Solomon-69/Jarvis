@@ -1,6 +1,7 @@
-// The windows of what is being worked on (native Tidy.swift; council of 26 Dec 2026, evening): one large window, or two beside each other when
-// two apps really work together. It runs beside the task: a window is placed as it comes, in one step, and no step waits for it. An app they
-// moved themselves, a full screen, a box and a window of a fixed size are left alone. Off with agent.tidy: false.
+// The windows of what is being worked on (native Tidy.swift; the user's words of 26 Dec 2026, part 3): from the menu bar to the Dock and from wall to
+// wall, or two beside each other when they ask for it or something goes from one to the other. It runs beside the task: a window is placed once, as it
+// comes, in one step, and no step waits for it; after that it stays where it is for the whole task. One that fits already, one they moved
+// themselves, a full screen, a box and a window of a fixed size are left alone. Off with agent.tidy: false.
 import { hands } from "../hands.js";
 import { heardText } from "../rules/index.js";
 import { limitOf } from "./app-limit.js";
@@ -14,20 +15,24 @@ const BOTH = /\b(?:both|them|these two|the two|together|les deux|los dos|ambos)\
 const CARRIES = /\b(?:copy|copies|move|drag|transfer|paste|put|bring|write|note|add|type|import|sum\w*|using|based on|from|copie\w*|mets|pon|copia)\b/i;
 /** The person says where a window goes: whoever does that places it, and nobody before. */
 const PLACED = /\b(?:(?:on|to|in|onto) the (?:left|right|centre|center|middle)|fill(?:s|ing)? (?:up )?(?:the|my) screen|left (?:half|side)|right (?:half|side)|side by side|[àa] gauche|[àa] droite|izquierda|derecha)\b/i;
+/** Said about both in one breath, with a direction: out of the one, into the other. */
+const FLOWS = /\b(?:from|into|to|onto|using|based on|with what|depuis|dans|vers|desde|hacia)\b/i, BREATHS = /[.;!?\n]+|,?\s+(?:and )?(?:then|after that|afterwards|next)\b,?|,\s+(?:and )?(?:open|close|go to|launch|start)\b/i;
+const flows = (words, a, b) => low(words).split(BREATHS).some((s) => s && s.includes(low(a)) && s.includes(low(b)) && CARRIES.test(s) && FLOWS.test(s));
 const HERE = /\b(?:this|these|here|what(?:'s| is) on (?:the|my) screen|ceci|cette|esto|esta)\b/i;
 
 const low = (s) => String(s ?? "").toLowerCase();
 const same = (a, b) => low(a) === low(b);
+const setOf = (apps) => apps.map(low).sort().join("|");
 
 /** The apps to be seen now, the one on the left first. `trail`: the apps of this task in the order it went to them, `app` the last; `seen`: the ones shown until now. */
 export function chosen({ app, trail, seen, words = "", front = null }) {
   const others = [...new Set(trail.map(low))].filter((a) => a !== low(app)).map((a) => trail.find((t) => same(t, a))), before = others.at(-1) ?? null;
   if (seen.length > 1 && seen.some((s) => same(s, app))) return seen; // the pair stays as it is
-  const named = others.filter((o) => low(words).includes(low(o))), back = trail.length > 2 && same(trail.at(-3), app) && !same(trail.at(-2), app);
+  const named = others.filter((o) => low(words).includes(low(o))), source = named.findLast((o) => flows(words, o, app));
   const beside = BESIDE.test(words), spoken = (a) => low(words).indexOf(low(a));
   if (beside && !named.length && !BOTH.test(words)) return HERE.test(words) && front && !same(front, app) ? [front, app] : []; // the one beside it is still to come: both are placed then, once
   if (beside && named.length) return [named.at(-1), app].sort((a, b) => spoken(a) - spoken(b)); // left to right as they were named
-  const partner = beside ? before ?? front : named.length && CARRIES.test(words) ? named.at(-1) : HERE.test(words) && CARRIES.test(words) && front ? front : back ? trail.at(-2) : null;
+  const partner = beside ? before ?? front : source ?? (HERE.test(words) && CARRIES.test(words) && front ? front : null);
   if (!partner || same(partner, app)) return [app];
   const at = seen.findIndex((s) => same(s, partner)); // who was there keeps its side
   return at === 1 ? [app, partner] : [partner, app];
@@ -37,7 +42,7 @@ export class Tidy {
   /** `op(name, args)`: the helper. `limit`: the limit on open apps (app-limit.js). */
   constructor({ op, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, limit = null, front = () => null, fill = async () => {} }) { Object.assign(this, { op, now, wait, log, limit, front, fill }); this.fresh(); this.at = 0; this.last = Promise.resolve(); }
 
-  fresh() { this.apps = []; this.trail = []; this.placed = {}; this.alone = new Set(); }
+  fresh() { this.sets = new Set(); this.apps = []; this.trail = []; this.placed = {}; this.alone = new Set(); }
 
   /** The task works in `app` now. Never waited for by the task; the promise is for tests. */
   opened(app, words = heardText()) {
@@ -52,18 +57,19 @@ export class Tidy {
     if (!apps.length) return this.last;
     if (apps.length === this.apps.length && apps.every((a, i) => same(a, this.apps[i]) && this.placed[this.apps[i]])) return this.last;
     this.apps = apps;
+    const stands = apps.length === 1 ? this.placed[mine] : this.sets.has(setOf(apps)); // two that were placed beside each other still are
+    if (stands) return void this.limit?.keep(apps, [mine]).catch((e) => this.log(`apps: ${e.message}`)) ?? this.last; // it stands where it was put
     return (this.last = this.last.then(() => this.place(mine, apps)).catch((e) => this.log(`windows: ${e.message}`)));
   }
 
-  /** "Put Notes and Safari side by side": both at once, also when they overlap a little. Resolves to { ok, overlap }. */
-  async pair(leftApp, rightApp) {
-    const apps = [leftApp, rightApp];
+  /** "Put Notes and Safari side by side", from left to right: all at once, also when they overlap a little. Resolves to { ok, overlap }. */
+  async pair(...apps) {
     Object.assign(this, { at: this.now(), apps, trail: [...this.trail, ...apps].slice(-TRAIL) });
     for (const a of apps) { this.alone.delete(low(a)); delete this.placed[a]; this.limit?.used(a); }
     await this.last.catch(() => {});
     let r = null, asked = false;
     for (const from = this.now(), end = this.now() + COMES_MS; this.now() < end; await this.wait(LOOK_MS)) {
-      r = await this.op("tidy", { apps, placed: {}, newest: rightApp, force: true });
+      r = await this.op("tidy", { apps, placed: {}, newest: apps.at(-1), force: true });
       if (Object.values(r?.left ?? {}).every((w) => !/^(?:none|closed|slow|a box)$/.test(w))) break;
       if (!asked && this.now() - from > NO_WINDOW_MS) { asked = true; for (const [a, w] of Object.entries(r.left)) if (/^(?:none|a box)$/.test(w)) await this.fill(a); } // an open app without any window gets one
     }
@@ -84,6 +90,7 @@ export class Tidy {
       const why = left[newest] ?? "";
       if (r?.placed?.[newest] || !not.test(why)) {
         if (r?.alone || left[newest]) this.apps = left[newest] ? [] : [newest];
+        else if (apps.length > 1) this.sets.add(setOf(apps));
         this.log(`windows: ${Object.keys(r?.placed ?? {}).join(", ") || "none"} placed${r?.alone ? " (no room for two)" : ""}${Object.keys(left).length ? `; left alone: ${Object.entries(left).map(([a, w]) => `${a} (${w})`).join(", ")}` : ""}`);
         return void this.limit?.keep(this.apps.length ? this.apps : [newest], order).catch((e) => this.log(`apps: ${e.message}`));
       }

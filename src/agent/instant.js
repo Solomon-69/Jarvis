@@ -7,7 +7,7 @@ import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { parts } from "./live/split.js";
 import { soundPlan } from "./sound-rules.js"; import { onshapeCall } from "../onshape/tool.js";
 import { siteSearch, webPart } from "./live/sites.js";
-import { doubtful } from "./instant-doubt.js";
+import { doubtful } from "./instant-doubt.js"; import { onlySays, tellAside } from "./aside.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
@@ -240,7 +240,7 @@ export function besideRun(runs, text, context) {
   const { rt } = runs;
   if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
   const run = new AgentRun({ id: randomUUID(), instruction: text, brain: new InstantBrain(plan, { log: (s) => rt.log?.(s) }), rt, context, agent: "Jarvis", verify: false,
-    emit: (e) => { if (e.type === "step") runs.publish(e); else if (e.type === "final") rt.log?.(`beside the task: ${e.text}`); } });
+    emit: (e) => { if (e.type === "step") runs.publish(e); else if (e.type === "final") { rt.log?.(`beside the task: ${e.text}`); if (onlySays(plan) && runs.active) tellAside(runs, runs.active, text, e.text); } } });
   run.closed = run.start().catch((e) => rt.log?.(`beside the task: ${e.message}`)).then(() => run.release());
   return true;
 }
