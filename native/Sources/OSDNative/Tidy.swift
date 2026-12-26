@@ -7,7 +7,7 @@ import OSDNativeSupport
 enum Tidy {
     private static let near: CGFloat = 6, patience: Float = 0.25 // seconds for one answer of an app
     private static let fresh: TimeInterval = 20
-    private struct Item { let app: String, bundle: String, pid: pid_t, win: AXUIElement, now: CGRect }
+    private struct Item { let app: String, bundle: String, pid: pid_t, win: AXUIElement, now: CGRect; var fixed = false }
 
     /// `apps`: the ones to be seen, from left to right; `newest`: the one the task works in now. `placed`: where each was put before.
     /// Returns what became of each: its frame, or why it was left; `alone` when they do not fit beside each other and only the newest was placed. `force`: the person asked for both, so they may overlap.
@@ -30,9 +30,10 @@ enum Tidy {
             let window = win as! AXUIElement
             AXUIElementSetMessagingTimeout(window, patience)
             guard let now = AXHelpers.frame(window), now.width > 1 else { left[name] = "none"; continue }
-            if let why = unfit(window) { left[name] = why; continue }
+            let why = unfit(window)
+            if let why, !(force && why == "fixed") { left[name] = why; continue } // asked for by name, a window of a fixed size is at least put beside the other
             if let was = placed[name], was.count == 4, max(abs(was[0] - now.minX), abs(was[1] - now.minY), abs(was[2] - now.width), abs(was[3] - now.height)) > near { left[name] = "moved"; continue }
-            items.append(Item(app: name, bundle: app.bundleID, pid: app.pid, win: window, now: now))
+            items.append(Item(app: name, bundle: app.bundleID, pid: app.pid, win: window, now: now, fixed: why != nil))
         }
         var frames = [String: [Double]](), alone = false, overlap = false
         if let first = items.first(where: { $0.app == newest }) ?? items.last {
@@ -42,7 +43,7 @@ enum Tidy {
                 let room = WindowLayout.fits(items.map { LeastSizes.width($0.bundle) }, in: area)
                 if !room, !force { items = [first]; alone = true }
                 overlap = !room && force
-                let places = WindowLayout.places(items.count, in: area, under: under, least: items.map { LeastSizes.width($0.bundle) })
+                let places = WindowLayout.beside(fixed: items.map { $0.fixed ? $0.now.size : nil }, WindowLayout.places(items.count, in: area, under: under, least: items.map { LeastSizes.width($0.bundle) }))
                 var same = true
                 for (item, place) in zip(items, places) {
                     let got = put(item, at: place, area: area)
@@ -80,6 +81,7 @@ enum Tidy {
         let there = { (r: CGRect) in abs(r.minX - place.minX) < 2 && abs(r.minY - place.minY) < 2 && abs(r.width - place.width) < 2 && abs(r.height - place.height) < 2 }
         if there(now) { return now }
         return Desk.still(item.pid) {
+            if item.fixed { Desk.set(win, place.origin); return AXHelpers.frame(win) ?? now }
             // One move: its size and its place, in the order that shows nothing in between.
             if WindowLayout.sizeFirst(from: now, to: place) { Desk.set(win, place.size); Desk.set(win, place.origin) } else { Desk.set(win, place.origin); Desk.set(win, place.size) }
             var got = AXHelpers.frame(win) ?? place

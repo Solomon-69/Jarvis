@@ -33,7 +33,7 @@ export const helper = (rt) => {
 async function hide({ app, others }, { run }) {
   const n = await jxa(`${RUNNING} const front = ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
     const hits = ${others ? `all.filter((a) => id(a) !== front && id(a) !== "${OWN}" && !a.hidden)` : named(app)}; hits.forEach((a) => a.hide); hits.length`, 5000, run);
-  if (!others && !Number(n)) return { text: `error: ${app} is not running` };
+  if (!others && !Number(n)) return ok(`${app} is not open.`); // nothing to hide, and nobody has to think about it
   return ok(others ? "Everything else is hidden." : `${app} is hidden.`);
 }
 

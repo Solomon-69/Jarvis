@@ -45,6 +45,16 @@ public enum WindowLayout {
         return widths.map { w in defer { x += w + g }; return CGRect(x: max(f.minX, min(x, f.maxX - w)), y: f.minY, width: w, height: f.height) }
     }
 
+    /// Two beside each other, one of them of a size that cannot change (Calculator): it keeps its size at the outer edge, the other gets the rest.
+    public static func beside(fixed: [CGSize?], _ places: [CGRect]) -> [CGRect] {
+        guard places.count == 2, fixed.count == 2, let one = fixed.firstIndex(where: { $0 != nil }), let size = fixed[one] else { return places }
+        let left = places[0], right = places[1], gap = right.minX - left.maxX, all = left.union(right), rest = all.width - gap - size.width
+        guard fixed[1 - one] == nil, rest > size.width else { return places }
+        let own = CGRect(x: one == 0 ? all.minX : all.maxX - size.width, y: all.minY, width: size.width, height: size.height)
+        let other = CGRect(x: one == 0 ? own.maxX + gap : all.minX, y: all.minY, width: rest, height: all.height)
+        return one == 0 ? [own, other] : [other, own]
+    }
+
     /// A window that keeps a size of its own stands in the middle of its place, or at its top left corner when it is larger.
     public static func settle(_ size: CGSize, in place: CGRect, area: CGRect) -> CGPoint {
         let x = size.width <= place.width ? place.midX - size.width / 2 : min(place.minX, area.maxX - size.width)

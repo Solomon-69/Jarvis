@@ -14,8 +14,8 @@ enum OwnAnswer {
         if #available(macOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
             You answer a question that was spoken aloud. Answer in one or two short, plain sentences, in the language of the question. \
-            Give only what you know for certain. When the answer needs the internet, news, prices, the weather, live results, anything after 2024, \
-            or anything about this person, their computer or their files, or when you are not certain, reply with the one word \(unknown).
+            Answer well-known facts, translations, definitions, simple explanations and short texts directly: "Who wrote Hamlet?" is "William Shakespeare." When the answer needs the internet, news, prices, the weather, live results, anything after 2024, \
+            or anything about this person, their computer or their files, or when it is so rare that you would have to guess, reply with the one word \(unknown).
             """)
             do {
                 let text = try await session.respond(to: String(question.prefix(600)), options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 160)).content.trimmingCharacters(in: .whitespacesAndNewlines)

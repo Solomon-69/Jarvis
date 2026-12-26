@@ -282,7 +282,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
   const t = runs.threads.pick(thread);
   const next = () => { const p = runs.provider(undefined, settings); return p.realtime || !runs.reach.usable(p) ? null : runs.brain(p, settings); };
-  const brain = new InstantBrain(plan, { next, leave: () => !!runs.channel?.delegates?.(settings) && !!runs.channel.attached?.(), log: (s) => rt.log?.(s) });
+  const brain = new InstantBrain(plan, { next, leave: () => !runs.offline?.on && !!runs.channel?.delegates?.(settings) && !!runs.channel.attached?.(), log: (s) => rt.log?.(s) });
   const run = new AgentRun({
     id: randomUUID(), instruction, brain, rt, emit: (e) => { if (!brain.left || !["final", "text"].includes(e.type) && !(e.type === "status" && e.state !== "planning")) runs.publish(e); }, thread: t, context,
     agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,

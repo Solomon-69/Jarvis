@@ -2,6 +2,14 @@ import XCTest
 @testable import OSDNativeSupport
 
 final class WindowLayoutTests: XCTestCase {
+    func testFixedSizeKeepsItsSizeAtTheEdge() {
+        let p = [CGRect(x: 8, y: 40, width: 700, height: 800), CGRect(x: 716, y: 40, width: 700, height: 800)], calc = CGSize(width: 232, height: 408)
+        let r = WindowLayout.beside(fixed: [nil, calc], p), l = WindowLayout.beside(fixed: [calc, nil], p)
+        XCTAssertEqual(r, [CGRect(x: 8, y: 40, width: 1168, height: 800), CGRect(x: 1184, y: 40, width: 232, height: 408)])
+        XCTAssertEqual(l, [CGRect(x: 8, y: 40, width: 232, height: 408), CGRect(x: 248, y: 40, width: 1168, height: 800)])
+        XCTAssertEqual(WindowLayout.beside(fixed: [nil, nil], p), p)
+    }
+
     private let book = CGRect(x: 0, y: 33, width: 1470, height: 848), big = CGRect(x: 0, y: 25, width: 2560, height: 1335)
 
     func testEveryGapIsTheSameAndNoWindowIsAQuarter() {

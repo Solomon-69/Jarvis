@@ -12,6 +12,9 @@ export const linked = (nets = networkInterfaces()) => Object.entries(nets).some(
 /** Does the internet answer? Apple's own page for this question; nothing about the person is sent. */
 export const answers = (get = fetch) => get("http://captive.apple.com/hotspot-detect.html", { signal: AbortSignal.timeout(3000), redirect: "manual" }).then(() => true, () => false);
 
+/** Only for tests, set when the app is started from one: "1" as if there were no network, "bare" and no free model either. */
+const TEST = process.env.JARVIS_TEST_OFFLINE;
+
 const QUIET_MS = 6000, AGAIN_MS = 5000;
 export const OFFLINE = "The internet does not answer.";
 
@@ -22,7 +25,7 @@ export class Offline {
 
   /** Before a request goes to an agent on the internet. */
   now() {
-    if (!this.on && !this.link()) this.begin("no network");
+    if (!this.on && (TEST || !this.link())) this.begin("no network");
     return this.on;
   }
 
@@ -36,7 +39,7 @@ export class Offline {
   /** The free model takes the request, or false when there is none. Its start is waited for by the run (runs.ready). */
   take(runs) {
     const s = this.standIn();
-    if (!s?.has()) return false;
+    if (!s?.has() || TEST === "bare") return false;
     if (!s.on) { this.ours = true; runs.ready = s.start(); }
     return s.on;
   }
@@ -44,7 +47,7 @@ export class Offline {
   again() {
     clearTimeout(this.timer);
     this.timer = this.wait(async () => {
-      if (!this.link() || !(await this.probe())) return this.again();
+      if (TEST || !this.link() || !(await this.probe())) return this.again();
       this.on = false;
       this.log("the internet is back");
       if (this.ours) { this.ours = false; this.standIn()?.end(); }
