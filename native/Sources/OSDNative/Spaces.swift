@@ -76,6 +76,9 @@ enum Spaces {
                 _ = AXUIElementPerformAction(list[to], kAXPressAction as CFString)
             }
             guard await until(1500, { active() == row[to] }) else { throw NativeError.failed("the desktop did not change") }
+            // macOS (or another app coming to the front) can pull it straight back: the answer says what is there after that.
+            let back = await until(450) { active() != row[to] }
+            if back { throw NativeError.failed("the desktop changed, but another app coming to the front pulled it straight back to desktop \((row.firstIndex(of: active()) ?? 0) + 1)") }
             return ["desktop": to + 1, "desktops": row.count]
         default: throw NativeError.invalidArgs("unknown: \(what)")
         }

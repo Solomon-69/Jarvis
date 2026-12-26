@@ -125,6 +125,14 @@ async function windows(_a, { rt }) {
   return ok(`the screen is ${w} x ${h}. Front first: ${list.windows.map((x) => { const [l, t, a, b] = String(x.frame).split(","); return `${x.app} "${x.title}" from (${l}, ${t}), ${a} x ${b}`; }).join("; ")}`);
 }
 
+/** The apps with a window, said as a person would. */
+async function openNow(_a, { rt }) {
+  const { windows: all } = await helper(rt)("windows", {}), apps = [...new Set(all.map((w) => w.app).filter((a) => a && a !== "Jarvis"))];
+  if (!apps.length) return ok("No windows are open.");
+  const [first, ...rest] = apps, title = all.find((w) => w.app === first)?.title;
+  return ok(`${first} is in front${title && title !== first ? ` (${title})` : ""}.${rest.length ? ` Also open: ${rest.join(", ")}.` : ""}`);
+}
+
 async function nextWindow({ app }, { rt }) {
   const name = app ?? (await frontApp())?.name;
   return ok(`${(await helper(rt)("nextwindow", { app: name })).title || "The next window"} is in front.`);
@@ -252,7 +260,7 @@ const font = async ({ name }, { run }) => {
   return ok(hit ? `Yes, you have ${hit}.` : `No, there is no font called ${name}.`);
 };
 
-const DO = { control, hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { open_now: openNow, control, hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};

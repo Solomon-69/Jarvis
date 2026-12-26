@@ -62,8 +62,11 @@ extension Router {
                 try PointerLocator.shared.scroll(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: local, direction: direction, pages: pages)
                 return [:]
             }
-            if let pt = pointVal(req["target"]) {
+            // Without a place: over the main part of the window, a little right of its middle, past a sidebar or a list.
+            let whole = req["target"] == nil || req["target"] is NSNull
+            if whole || pointVal(req["target"]) != nil {
                 let (win, size) = try windowAndSize(app, req)
+                let pt = pointVal(req["target"]) ?? CGPoint(x: size.width * 0.6, y: size.height * 0.55)
                 try PointerLocator.shared.scroll(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: pt, direction: direction, pages: pages)
                 return [:]
             }
