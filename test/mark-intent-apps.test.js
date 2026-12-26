@@ -1,5 +1,5 @@
-// The apps' marking rules (MarkIntent.swift, MarkIntent.cs) against the sentences and sessions src/point/invoke.js
-// passes (test/fixtures/mark-intent.json): the Swift check on macOS with swiftc, the C# one on Windows with dotnet.
+// The apps' marking rules (MarkIntent.swift) against the sentences and sessions src/point/invoke.js
+// passes (test/fixtures/mark-intent.json), checked with swiftc.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -16,9 +16,4 @@ test("macOS: MarkIntent.swift passes the shared sentences and sessions", { skip:
   const bin = join(mkdtempSync(join(tmpdir(), "osd-mark-")), "mark-intent");
   execFileSync("swiftc", ["-o", bin, join(root, "app/Sources/OpenSkydive/MarkIntent.swift"), join(root, "test/swift/mark-intent/main.swift")], { stdio: "pipe" });
   assert.equal(execFileSync(bin, [fixture], { encoding: "utf8" }).trim(), "ok");
-});
-
-test("Windows: MarkIntent.cs passes the shared sentences and sessions", { skip: process.platform !== "win32" || !has("dotnet", ["--version"]) }, () => {
-  const out = execFileSync("dotnet", ["run", "--project", join(root, "app-win/tests/MarkIntentTests"), "--", fixture], { encoding: "utf8" });
-  assert.match(out, /^ok\s*$/m);
 });

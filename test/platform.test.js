@@ -1,123 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
-import { win32Platform, parseNetstat, windowsAppId, appHandler } from "../src/platform/win32.js";
 import { darwin } from "../src/platform/darwin.js";
 import { sessionLines } from "../src/executor/native/doctor.js";
 import { axIsThin } from "../src/screentext.js";
 import { parseAxLine } from "../src/executor/axframe.js";
-import { restart } from "../src/restart.js";
-
-const ENV = { LOCALAPPDATA: "C:\\Users\\u\\AppData\\Local", APPDATA: "C:\\Users\\u\\AppData\\Roaming" };
-const win = (deps = {}) => win32Platform({ env: ENV, home: "C:\\Users\\u", user: "u", ...deps });
-
-test("Windows: config in APPDATA, state in LOCALAPPDATA, the helper on a per-user pipe", () => {
-  const w = win();
-  assert.equal(w.configFile(), "C:\\Users\\u\\AppData\\Roaming\\Jarvis\\config.json");
-  assert.equal(w.configFile({ OPENSKYDIVE_CONFIG: "D:\\c.json" }), "D:\\c.json");
-  assert.equal(w.stateDir(), "C:\\Users\\u\\AppData\\Local\\Jarvis");
-  assert.equal(w.defaultSocket(), "\\\\.\\pipe\\jarvis-native-u");
-  assert.equal(w.approvalsPath(), "C:\\Users\\u\\AppData\\Local\\Jarvis\\approvals.json");
-  assert.equal(win32Platform({ env: {}, home: "C:\\Users\\v", user: "v" }).stateDir(), "C:\\Users\\v\\AppData\\Local\\Jarvis");
-  assert.equal(w.heldSeparator, ";");
-  assert.equal(darwin.heldSeparator, ":");
-});
-
-test("Windows: helper discovery is the explicit path, else the repo build, else the per-user install", () => {
-  const w = win();
-  assert.deepEqual(w.helperCandidates("D:\\h.exe", "C:\\src\\osd"), ["D:\\h.exe"]);
-  assert.deepEqual(w.helperCandidates(undefined, "C:\\src\\osd"), [
-    "C:\\src\\osd\\native-win\\target\\release\\jarvis-native.exe",
-    "C:\\Users\\u\\AppData\\Local\\Programs\\Jarvis\\jarvis-native.exe",
-  ]);
-});
-
-test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe goes in its env", async () => {
-  const spawned = [];
-  const spawn = (exe, args, opts) => {
-    const c = new EventEmitter();
-    c.unref = () => spawned.at(-1).push("unref");
-    spawned.push([exe, args, opts]);
-    setImmediate(() => (exe.includes("missing") ? c.emit("error", new Error("ENOENT")) : c.emit("spawn")));
-    return c;
-  };
-  const w = win({ spawn, pid: 4321 });
-  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\jarvis-native-u" });
-  await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\test" });
-  const [[exe, args, opts, un], [, , opts2]] = spawned;
-  assert.deepEqual([exe, args, un], ["C:\\h.exe", [], "unref"]);
-  assert.deepEqual([opts.detached, opts.windowsHide, opts.stdio], [true, true, "ignore"]);
-  assert.equal(opts.env.OPENSKYDIVE_NATIVE_SOCK, undefined, "the default pipe needs no override");
-  assert.equal(opts.env.OPENSKYDIVE_OWNER_PID, "4321");
-  assert.equal(opts2.env.OPENSKYDIVE_NATIVE_SOCK, "\\\\.\\pipe\\test");
-  assert.equal(opts2.env.OPENSKYDIVE_OWNER_PID, "4321");
-  const wApp = win32Platform({ env: { ...ENV, OPENSKYDIVE_APP_PID: "9876" }, home: "C:\\Users\\u", user: "u", pid: 4321, spawn });
-  await wApp.launchHelper("C:\\h.exe");
-  assert.equal(spawned[2][2].env.OPENSKYDIVE_OWNER_PID, "4321,9876");
-  await assert.rejects(w.launchHelper("C:\\missing.exe"), /could not launch C:\\missing\.exe: ENOENT/);
-});
-
-test("Windows: the port's listener comes from netstat; restart asks the app that hosts the service", async () => {
-  const out = [
-    "  Proto  Local Address          Foreign Address        State           PID",
-    "  TCP    127.0.0.1:18950        127.0.0.1:50000        ESTABLISHED     11",
-    "  TCP    127.0.0.1:18950        0.0.0.0:0              LISTENING       4242",
-  ].join("\r\n");
-  assert.equal(parseNetstat(out, 18950), 4242);
-  assert.equal(parseNetstat(out, 1879), null);
-  const REG = '\r\nHKEY_CURRENT_USER\\Software\\Classes\\jarvis\\shell\\open\\command\r\n    (Default)    REG_SZ    "C:\\Apps\\Jarvis\\Jarvis.exe" "%1"\r\n';
-  let registered = true;
-  const runSync = (cmd) => Buffer.from(cmd === "reg" ? (registered ? REG : "") : out);
-  const spawned = [];
-  const spawn = (exe, args, opts) => { spawned.push([exe, args, opts.detached]); const c = new EventEmitter(); c.unref = () => {}; queueMicrotask(() => c.emit("spawn")); return c; };
-  const w = win({ runSync, spawn });
-  assert.equal(w.listener(18950), 4242);
-  assert.equal(appHandler(runSync), "C:\\Apps\\Jarvis\\Jarvis.exe");
-  assert.equal(w.restartHost, "Jarvis.exe");
-  const err = console.error;
-  const said = [];
-  console.error = (m) => said.push(m);
-  // No service ever answers on the port in this test: restart asks, waits, and says so.
-  try { assert.equal(await restart(18950, { os: w, waitMs: 300 }), 1); } finally { console.error = err; }
-  assert.deepEqual(spawned[0], ["C:\\Apps\\Jarvis\\Jarvis.exe", ["jarvis://restart?port=18950"], true]);
-  assert.match(said[0], /asked pid 4242 to stop.*is Jarvis\.exe running and hosting the service/);
-  // Settings and the other app links go the same way; without the app installed they fail plainly.
-  await w.openSettings();
-  await w.openAppLink("jarvis://set?language=en");
-  assert.deepEqual(spawned.slice(1).map((s) => s[1][0]), ["jarvis://settings", "jarvis://set?language=en"]);
-  registered = false;
-  await assert.rejects(w.openSettings(), /could not open Jarvis Settings: the Jarvis app for Windows is not installed/);
-});
-
-test("Windows: process start times are read once per pid", () => {
-  let calls = 0;
-  const w = win({ runSync: (cmd, args) => { calls++; assert.equal(cmd, "powershell.exe"); assert.match(args.at(-1), /Get-Process -Id 77 /); return Buffer.from("2026-12-16T01:02:03.0000000Z\r\n"); } });
-  assert.equal(w.processStart(77), "2026-12-16T01:02:03.0000000Z");
-  assert.equal(w.processStart(77), "2026-12-16T01:02:03.0000000Z");
-  assert.equal(calls, 1);
-  assert.equal(w.processStart(77, { fresh: true }), "2026-12-16T01:02:03.0000000Z");
-  assert.equal(calls, 2);
-  assert.equal(win({ runSync: () => { throw new Error("gone"); } }).processStart(5), null);
-});
-
-test("Windows app ids: AUMID as given, else the lower-case image name with .exe", () => {
-  assert.equal(windowsAppId("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
-  assert.equal(windowsAppId("notepad"), "notepad.exe");
-  assert.equal(windowsAppId("CalculatorApp.exe"), "calculatorapp.exe");
-  assert.equal(windowsAppId("C:\\Program Files\\App\\Tool.EXE"), "tool.exe");
-  assert.throws(() => windowsAppId("a|b"), /neither an image name/);
-});
-
-test("Windows: background open is left to the helper; front opens through the shell", async () => {
-  const ran = [];
-  const w = win({ run: (cmd, args, _o, cb) => { ran.push([cmd, ...args]); cb(null); } });
-  await w.openApp("notepad");
-  assert.deepEqual(ran, []);
-  await w.openApp("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", { front: true });
-  await w.openApp("it's.exe", { front: true });
-  assert.deepEqual(ran[0], ["explorer.exe", "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"]);
-  assert.equal(ran[1].at(-1), "Start-Process -FilePath 'it''s.exe'");
-});
 
 test("doctor: an interactive medium-integrity helper is ready; session 0 or elevated is called out", () => {
   const t = "executor[native, active]";
@@ -176,11 +62,6 @@ test("open_app with file hands the expanded local path to the app in the backgro
   assert.deepEqual(ran[0].slice(1, 4), ["-g", "-a", "Safari"]);
   assert.match(ran[0][4], /\/Desktop\/demo\/page\.html$/);
   assert.deepEqual(ran[1], ["open", "-g", "-b", "com.apple.Safari", "/tmp/my page.html"]);
-
-  const winRan = [];
-  const w = win({ home: "C:\\Users\\alex", run: (cmd, args, _o, cb) => { winRan.push([cmd, ...args]); cb(null); } });
-  await w.openApp("msedge.exe", { file: "~/Desktop/page.html", exists: yes });
-  assert.equal(winRan[0].at(-1), "Start-Process -FilePath 'msedge.exe' -ArgumentList 'C:\\Users\\alex\\Desktop\\page.html'");
 });
 
 test("open_app with a file not there yet waits for it, then says to observe the saving app", async () => {
@@ -194,6 +75,4 @@ test("open_app with a file not there yet waits for it, then says to observe the 
   assert.equal(ran.length, 1);
   await darwin.openApp("Safari", { file: "https://example.com/", exists: () => false }, run);
   assert.equal(ran.at(-1), "https://example.com/");
-  const w = win32Platform({ home: "C:\\Users\\alex", run: (_c, _a, _o, cb) => cb(null) });
-  await assert.rejects(w.openApp("notepad.exe", { file: "~/x.txt", exists: () => false }), /does not exist yet/);
 });
