@@ -149,8 +149,14 @@ export function nowLine(text, now = new Date()) {
   return `[now: ${day(now)} ${ymd(now)} ${p(now.getHours())}:${p(now.getMinutes())}; coming days: ${coming.join(", ")}]`;
 }
 
+const TEACH = /\b(?:teach me|show me how|walk me through|guide me through|apprends-moi|montre-moi comment)\b/i;
+/** The user wants to do it with their own hands: one step at a time, shown on the screen. */
+const teachNote = (text) => (TEACH.test(text) ? "[Teaching: the user does it, you show it. Never list all the steps. Now: open the app (with a sample file if it needs one: files finds one), observe it with a screenshot, "
+  + "mark the ONE place for the first step with mark_screen (shape box, x and y on the screen, size, seconds 30, label: the step in a few words), and answer with that one step and \"say next when you have done it\". "
+  + "When they say next: look at what changed, mark_screen shape clear, then mark and say the following step.]" : "");
+
 export function withContext(text, context) {
-  const lines = [rememberedNote(), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
+  const lines = [rememberedNote(), teachNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it

@@ -3,6 +3,7 @@
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
 import { convert, zoneOf } from "./native-tools/places.js";
 
+const cc = (what, state) => mac("control", { what: String(what).toLowerCase(), state: String(state).toLowerCase() });
 const mac = (what, more = {}) => ({ name: "mac", args: { do: what, ...more } });
 const file = (what, more = {}) => ({ name: "mac_files", args: { do: what, ...more } });
 const front = (action, more = {}) => ({ name: "in_front", args: { action, ...more } });
@@ -59,6 +60,15 @@ const ROWS = [
   [/^(?:turn |switch )?(?:the )?stage manager (on|off)$|^turn (on|off) stage manager$|^turn stage manager (on|off)$/, (m) => mac("stage_manager", { state: lower(m[1] ?? m[2] ?? m[3]) })],
   [/^(hide|show) (?:the )?dock$/, (m) => mac("dock", { state: /^hide/i.test(m[1]) ? "on" : "off" })],
   [/^(show|hide) (?:the )?hidden files$/, (m) => mac("hidden_files", { state: /^show/i.test(m[1]) ? "on" : "off" })],
+  // Control Center.
+  [/^(?:please )?(?:turn|switch|put) (on|off) (?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone)$/, (m) => cc(m[2], m[1])],
+  [/^(?:please )?(?:(?:turn|switch|put) )?(?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone) (?:to )?(on|off)$/, (m) => cc(m[1], m[2])],
+  [/^(?:turn|switch) (?:the |my )?(wi-?fi|bluetooth) off and (?:straight |right )?(?:back )?on(?: again)?$/, (m) => mac("control", { what: lower(m[1]), state: "cycle" })],
+  [/^(?:switch to |go to |use |turn on )?(light|dark) mode(?: please)?$/, (m) => cc("dark mode", lower(m[1]) === "dark" ? "on" : "off")],
+  [/^is (?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|night shift|true tone) on$/, (m) => mac("control", { what: lower(m[1]), state: "look" })],
+  [/^(?:set|put|turn|switch|make) (?:my )?air ?drop (?:to |on (?:for )?)(everyone|contacts only|my contacts|contacts)$/, (m) => mac("control", { what: "airdrop", choose: /every/i.test(m[1]) ? "Everyone" : "Contacts Only" })],
+  [/^(?:show|list|what)(?: me)? (?:the |my )?(wi-?fi networks|bluetooth devices)(?: are there)?$/, (m) => mac("control", { what: /wi/i.test(m[1]) ? "wi-fi" : "bluetooth", show: true })],
+  [/^(?:set|put|turn) (?:up |down )?(?:the |my )?keyboard (?:light|brightness|backlight) (?:up |down )?to (\d{1,3})(?: ?%| percent)?$/, (m) => mac("control", { what: "keyboard light", to: m[1] })],
   [/^turn (?:the )?wi-?fi off and (?:straight |right )?back on(?:, as one script)?$/, () => mac("wifi", { state: "cycle" })],
   [/^turn (?:the )?wi-?fi on$|^turn on (?:the )?wi-?fi$/, () => mac("wifi", { state: "on" })],
   [/^turn on (?:do not disturb|focus)(?:,? (?:and )?then (?:turn it )?off(?: again)?)$/, () => mac("focus", { state: "cycle" })],

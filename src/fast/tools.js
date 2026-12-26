@@ -28,6 +28,7 @@ const JOBS = {
   calculate: "Exact sums: amounts by kind, or an expression.",
   mac_settings: "Open a page of System Settings (page), or set the sound volume.",
   system_appearance: "Dark or light mode.",
+  remember: "Keep a wish for good (from now on, always, never, remember), or forget one. Without it the wish is gone after this conversation.",
   system_popup: "Read a pop-up in front of everything, or answer one of an app.",
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
@@ -66,7 +67,7 @@ const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. to
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
 // These do something: the final words can come with the call (agent/delegate.js withSay), which saves a round.
-const DOES = new Set(["new_note", "calendar", "reminders", "document", "textedit", "pages", "numbers", "files", "notes", "keynote", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front"]);
+const DOES = new Set(["new_note", "calendar", "reminders", "document", "textedit", "pages", "numbers", "files", "notes", "keynote", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front", "remember"]);
 const withSay = (name, schema) => (DOES.has(name) ? { ...schema, properties: { ...schema.properties, say: { type: "string" } } } : schema);
 
 let made = null;

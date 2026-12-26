@@ -110,7 +110,12 @@ final class Router {
             let app = try await requireApp(req)
             return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "") }
         case "spaces": return try await Spaces.run(req["do"] as? String ?? "")
-        case "control": return try await ControlCentre.flip(req["part"] as? String ?? "", want: req["want"] as? Bool)
+        case "control":
+            let part = req["part"] as? String ?? ""
+            if let choice = req["choose"] as? String { return try await ControlCentre.choose(part, choice, on: req["want"] as? Bool) }
+            if let to = req["to"] as? Double { return try await ControlCentre.slide(part, to: to) }
+            return try await ControlCentre.flip(part, want: req["want"] as? Bool)
+        case "controlparts": return try await ControlCentre.parts(req["part"] as? String ?? "")
         case "closewindows": return Spaces.closeWindows(req["app"] as? String ?? "", title: req["title"] as? String ?? "")
         case "dockmenu": return try await Spaces.dockMenu(req["name"] as? String ?? "")
         case "owners": return Spaces.owners()

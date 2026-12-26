@@ -5,8 +5,8 @@ import { instantPlan } from "../src/agent/instant.js";
 const calls = (s) => instantPlan(s, { os: "darwin", find: (n) => (/^(notes|spotify|safari)$/i.test(n) ? n : null) })?.rounds.flat().map((c) => `${c.name} ${Object.values(c.args).join(" ")}`);
 
 test("spoken settings run without a model, whatever is wrapped around them", () => {
-  assert.deepEqual(calls("right we're watching a film so make the screen dark and turn the sound up to like eighty, no seventy, seventy's fine"), ["system_appearance dark", "mac_settings 70"]);
-  assert.deepEqual(calls("um can you make it dark"), ["system_appearance dark"]);
+  assert.deepEqual(calls("right we're watching a film so make the screen dark and turn the sound up to like eighty, no seventy, seventy's fine"), ["mac control dark mode on", "mac_settings 70"]);
+  assert.deepEqual(calls("um can you make it dark"), ["mac control dark mode on"]);
   assert.deepEqual(calls("turn the volume down a bit please"), ["mac_settings down"]);
   assert.deepEqual(calls("set the volume to twenty five"), ["mac_settings 25"]);
 });

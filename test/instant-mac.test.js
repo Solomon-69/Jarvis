@@ -22,7 +22,7 @@ test("what the Mac does by itself needs no model", () => {
 
 test("the second half of a sentence knows what the first was about", () => {
   assert.deepEqual(calls("Open Notes, then close it"), [["open_app", { app: "Notes" }], ["quit_app", { app: "Notes" }]]);
-  assert.deepEqual(calls("Switch to dark, then light").map((c) => c[1].mode), ["dark", "light"]);
+  assert.deepEqual(calls("Switch to dark mode, then light mode").map((c) => c[1].state), ["on", "off"]);
   assert.deepEqual(calls("Turn Stage Manager on, then off").map((c) => c[1].state), ["on", "off"]);
   assert.deepEqual(calls("Close this tab, then bring it back").map((c) => c[1].action), ["close_tab", "reopen_tab"]);
   assert.deepEqual(calls("Bin that copy, then undo").map((c) => c[1].do), ["bin", "put_back"]);
@@ -78,4 +78,10 @@ test("drawings cleared, a brightness in percent, a menu closed", () => {
   assert.deepEqual(calls("Clear the drawings"), [["mark_screen", { shape: "clear" }]]);
   assert.deepEqual(calls("Set the brightness to 3 percent"), [["mac", { do: "brightness", to: "3" }]]);
   assert.deepEqual(calls("Close that menu"), [["mac", { do: "views", view: "menu" }]]);
+});
+
+test("Control Center is used for what it holds", () => {
+  for (const [t, args] of [["Turn off Bluetooth", { what: "bluetooth", state: "off" }], ["AirDrop on", { what: "airdrop", state: "on" }], ["Set AirDrop to contacts only", { what: "airdrop", choose: "Contacts Only" }],
+    ["Is Night Shift on?", { what: "night shift", state: "look" }], ["Turn Wi-Fi off and back on", { what: "wi-fi", state: "cycle" }], ["Set the keyboard light to 40 percent", { what: "keyboard light", to: "40" }]])
+    assert.deepEqual(calls(t), [["mac", { do: "control", ...args }]], t);
 });

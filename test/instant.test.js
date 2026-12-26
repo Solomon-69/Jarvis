@@ -26,8 +26,8 @@ test("spoken sums become plain expressions", () => {
 test("plain requests become tool calls", () => {
   assert.deepEqual(calls("Open Calculator and add 12 and 44").at(-1), ["type_text", { app: "Calculator", text: "12+44=" }]);
   assert.deepEqual(calls("In Calculator, work out 15 times 12 and then take away 30, and tell me the answer shown").at(-1), ["type_text", { app: "Calculator", text: "15*12=-30=" }]);
-  assert.deepEqual(calls("turn on dark mode, please"), [["system_appearance", { mode: "dark" }]]);
-  assert.deepEqual(calls("turn off dark mode"), [["system_appearance", { mode: "light" }]]);
+  assert.deepEqual(calls("turn on dark mode, please"), [["mac", { do: "control", what: "dark mode", state: "on" }]]);
+  assert.deepEqual(calls("turn off dark mode"), [["mac", { do: "control", what: "dark mode", state: "off" }]]);
   assert.deepEqual(calls("set the volume to 30%"), [["mac_settings", { volume: "30" }]]);
   assert.deepEqual(calls("open wifi settings"), [["mac_settings", { page: "wifi" }]]);
   assert.deepEqual(calls("open Notes and write call mum and dad"), [["new_note", { text: "call mum and dad" }]]);
@@ -38,7 +38,7 @@ test("plain requests become tool calls", () => {
 
 test("anything the patterns do not take whole goes to the brain", () => {
   for (const t of ["open Notes and delete the last note", "delete my notes", "pay for my order", "rename the screenshots by date", "close all windows",
-    "open Notfound", "send Anna a message saying hi", "turn off wifi", "open Mail and reply to Anna", ""]) assert.equal(plan(t), null, t);
+    "open Notfound", "send Anna a message saying hi", "open Mail and reply to Anna", ""]) assert.equal(plan(t), null, t);
 });
 
 test("the scripted planner hands over calls, then answers; a failure goes to the built-in brain or is said", async () => {

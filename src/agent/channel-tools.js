@@ -12,7 +12,7 @@ import { MARK_HELP, MARK_PROPERTIES } from "../point/mark.js";
 import { nativeTools } from "./native-tools/index.js";
 
 // The tools that do a whole job in one call without the screen (native-tools/). A deciding agent has them beside observe and act.
-export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "calculate", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front"]);
+export const DIRECT = new Set(["notes", "new_note", "files", "calendar", "document", "check_dates", "calculate", "reminders", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front", "remember"]);
 
 export const CHANNEL_TOOLS = [
   ...TOOLS.filter((t) => t !== RELEASE_TOOL), // giving the Mac back is for agents from outside
