@@ -84,6 +84,9 @@ extension SpeechInput {
     /// When a recording began to play in the microphone's place, for checks that count from its last word.
     static func logMicFile(_ began: Date) { note(String(format: "mic file %.3f", began.timeIntervalSince1970)) }
 
+    /// The words so far, only into the file of a check.
+    static func logHeard(_ text: String) { if ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"] != nil { note("heard \(text)") } }
+
     static func logSend(_ text: String, quiet: TimeInterval, words: TimeInterval) {
         note(String(format: "send %d chars after %.2f s quiet (no new words for %.2f s)", text.count, quiet, words))
     }
@@ -94,7 +97,7 @@ extension SpeechInput {
         guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],
               let file = FileHandle(forWritingAtPath: path) ?? (FileManager.default.createFile(atPath: path, contents: nil) ? FileHandle(forWritingAtPath: path) : nil) else { return }
         file.seekToEndOfFile()
-        file.write(Data("\(ISO8601DateFormatter().string(from: Date())) \(line)\n".utf8))
+        file.write(Data(String(format: "%.3f %@\n", Date().timeIntervalSince1970, line).utf8))
         try? file.close()
     }
 

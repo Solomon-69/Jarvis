@@ -22,7 +22,7 @@ import { CLIENT, text } from "./delegate-common.js";
 
 export class DelegateTools {
   async execute(name, args) {
-    if (this.inbox.length) return text(`not run: the user spoke before this ${name} started.`, true);
+    if (this.inbox.length && !this.soft) return text(`not run: the user spoke before this ${name} started.`, true);
     const together = name === "act_together" ? togetherPlans(args) : null;
     if (together?.error) return text(`error: ${together.error}`, true);
     // draw takes the real mouse and the front app: only for a task where the user asked for a picture.
@@ -41,7 +41,7 @@ export class DelegateTools {
     let result;
     try {
       if (name === "act" && args.app && !draws) await stageOf(this).enter(args.app); // the user sees the app that is worked in (stage.js)
-      result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      result = name === "open_app" ? await this.open(args, signal) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : isNativeTool(name) ? await this.direct(name, args, signal)
         : name === "product_docs" ? this.productDocs(args)
@@ -75,7 +75,7 @@ export class DelegateTools {
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
-  async open({ app, front = false, url, search, file }) {
+  async open({ app, front = false, url, search, file }, signal = null) {
     // A mail address with its subject and text opens as a finished draft in Mail; nothing is sent.
     const mail = [url, app].find((s) => /^mailto:/i.test(String(s ?? "")));
     if (mail) {
@@ -96,7 +96,7 @@ export class DelegateTools {
     const web = webTarget(String(app), { url, search });
     if (web?.error) return text(`error: ${web.error}`, true);
     if (web) {
-      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x, ...stage.web(app) }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
+      const said = await this.queued(() => openWeb(String(app), web, { signal, x: this.rt.engine?.x, ...stage.web(app) }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
       return text(said + (said.startsWith("ok") ? await afterOpen(this.rt, String(app), { said: this.said }) : ""), said.startsWith("error"));
     }
     stage.is(app);

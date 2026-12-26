@@ -9,14 +9,15 @@ extension SpeechInput {
         Thread.detachNewThread {
             guard let file = try? AVAudioFile(forReading: url) else { return }
             let format = file.processingFormat, frames = AVAudioFrameCount(format.sampleRate / 10)
-            for _ in 0..<Int(file.length / Int64(frames)) + tail * 10 {
+            let began = Date() // kept to the clock, so that a time in the recording is a time of day
+            for n in 1...Int(file.length / Int64(frames)) + tail * 10 {
                 guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return }
                 if (try? file.read(into: buffer, frameCount: frames)) == nil || buffer.frameLength == 0 {
                     buffer.frameLength = frames // silence after the recording
                     for c in 0..<Int(format.channelCount) { buffer.floatChannelData?[c].update(repeating: 0, count: Int(frames)) }
                 }
                 sink(buffer)
-                Thread.sleep(forTimeInterval: 0.1)
+                Thread.sleep(until: began.addingTimeInterval(Double(n) * 0.1))
             }
         }
     }

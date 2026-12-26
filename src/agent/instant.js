@@ -3,6 +3,7 @@
 // run at once through the same tools, guards and events as a planned task (AgentRun), with a scripted planner in place
 // of a model. They work with no brain connected. A request the patterns do not take whole goes to the brain as usual,
 // and so does one whose first action fails, when a built-in brain is there to take over.
+import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { doubtful } from "./instant-doubt.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
@@ -230,6 +231,9 @@ export function besideRun(runs, text, context) {
   return true;
 }
 
+/** "Go on Wikipedia", with a rule for it: opened by its name, although nobody would guess the words for an address. */
+const visitPlan = (rules, said) => (rules?.length === 1 && String(said).split(" ").length <= 8 && !/\b(?:and|then|for|search|find)\b|,/i.test(said) ? instantPlan(`open ${rules[0].place}`) ?? instantPlan(`open ${rules[0].key}`) : null);
+
 /** Starts the instruction as an instant action, or returns null when it needs a brain (RunManager.start). */
 const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === false || isOff("OPENSKYDIVE_INSTANT");
 
@@ -237,14 +241,14 @@ const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === fal
 export const pointed = (context) => !!(context?.point?.marks?.length || context?.point?.batch || context?.point?.taken);
 
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
-export const readsAsRequest = (runs, text) => !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
+export const readsAsRequest = (runs, text) => !off(runs) && !!keepPlan(text) || !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
 
-export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after }) {
+export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after, plan: given }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = instantPlan(instruction, { owner: rt.cfg?.agent?.github });
+  const plan = given ?? keepPlan(instruction) ?? ruledPlan(instantPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();

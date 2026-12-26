@@ -28,6 +28,8 @@ struct OutputCard: View {
     static let disc = Pill.height
     static let gap = Pill.gap
     static let width = Pill.width
+    /// The most it is wide on the orb.
+    static let hung: CGFloat = 380
     /// `MarsExpandingSearchField`: the end pulls off the disc on the island spring and swallows it on a
     /// critically damped one; the output goes `fuse` after the press, once the two are one body.
     static let split = Animation.spring(duration: 0.5, bounce: 0.28)
@@ -44,7 +46,7 @@ struct OutputCard: View {
     /// The closed card's height for `text`: one Pill row, plus a line for each line it wraps onto. The text's
     /// width leaves room for the close disc and the insets.
     static func closedHeight(_ text: String) -> CGFloat {
-        let width = Self.width - disc - gap - 2 * Pill.inset 
+        let width = AppSettings.shared.blob ? hung - 2 * Pill.inset : Self.width - disc - gap - 2 * Pill.inset 
         let font = NSFont.systemFont(ofSize: 14.5, weight: .medium)
         let rect = (text as NSString).boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude),
                                                    options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -66,7 +68,28 @@ struct OutputCard: View {
 
     /// The disc stays mounted under the card's trailing end; the card pulls away from it on `apart`, so
     /// the container draws the liquid neck sideways between them (liquid-morph: never `if closable`).
-    var body: some View {
+    @ViewBuilder var body: some View { if settings.blob { hanging } else { splitting } }
+
+    /// On the orb: only the words, and a small cross in the corner while the pointer is on it.
+    private var hanging: some View {
+        card.overlay(alignment: .trailing) {
+            if closable {
+                Button { model.dismissOutput() } label: {
+                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22)
+                        .background(Circle().fill(Color(white: 0.28))).contentShape(Circle())
+                }.buttonStyle(.plain).padding(.trailing, 7).help("Close the output").transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: closable)
+        .underOrb(.answer)
+        .frame(maxWidth: Self.hung)
+        .environment(\.colorScheme, .dark)
+        .onHover { pointed = $0 }
+        .onAppear { revealStart = Date() }
+        .onChange(of: model.activity) { revealStart = Date() }
+    }
+
+    private var splitting: some View {
         GlassMorph(spacing: Self.gap) {
             ZStack(alignment: .topTrailing) {
                 closeDisc
@@ -76,7 +99,7 @@ struct OutputCard: View {
         // The container draws its glass in its own colour scheme: without this it follows a light system
         // appearance, so the card came out lighter than the bar and its text turned black.
         .environment(\.colorScheme, .dark)
-        .frame(maxWidth: Self.width, alignment: settings.blob ? .center : .leading)
+        .frame(maxWidth: Self.width, alignment: .leading)
         .onHover { if !closing { pointed = $0 } }
         .onAppear { revealStart = Date(); if closable { split() } }
         .onChange(of: closable) { _, now in

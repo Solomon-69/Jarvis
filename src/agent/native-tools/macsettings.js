@@ -41,6 +41,7 @@ async function setVolume(v, run) {
   let set;
   if (/^\d{1,3}$/.test(s) && Number(s) <= 100) set = `set volume output volume ${Number(s)}${Number(s) > 0 ? "\nset volume without output muted" : ""}`;
   else if (s === "up" || s === "down") set = `set v to (output volume of (get volume settings)) ${s === "up" ? "+" : "-"} 12\nif v > 100 then set v to 100\nif v < 0 then set v to 0\nset volume output volume v`;
+  else if (s === "read") set = "";
   else if (s === "mute") set = "set volume with output muted";
   else if (s === "unmute") set = "set volume without output muted";
   else return { text: "error: volume must be 0 to 100, up, down, mute or unmute" };

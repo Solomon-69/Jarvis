@@ -32,18 +32,22 @@ struct HUDView: View {
         .onChange(of: model.focusRequest) { focused = true }
     }
 
-    private var bar: some View {
+    /// With the orb, the field stands under it, in the same glass pill; without it, a capsule of its own.
+    @ViewBuilder private var bar: some View {
+        if model.settings.blob {
+            row.padding(.leading, 18).padding(.trailing, 6).frame(width: 420, height: 48).pillGlass().underOrb(.bar)
+        } else {
+            row.padding(.leading, 22).padding(.trailing, 8).frame(width: 560, height: 56).darkGlass(in: Capsule())
+                .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 12) {
             input
             if model.isListening { LevelMeter(levels: model.levels) }
             controls
         }
-        .padding(.leading, 22)
-        .padding(.trailing, 8)
-        .frame(width: 560, height: 56)
-        // Dark grey liquid glass; light text on it whatever the system appearance.
-        .darkGlass(in: Capsule())
-        .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
     }
 
     @ViewBuilder private var input: some View {

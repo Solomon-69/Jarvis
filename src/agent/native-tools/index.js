@@ -12,6 +12,9 @@ import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSet
 import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
 import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
 import { runPressNamed } from "./press-named.js";
+import { runFirstRule } from "./first-rule.js";
+import { runShowApp, runShowPlace } from "../live/show-app.js";
+import { runPickResult, runWebGo, runWebThere } from "../live/web-tools.js";
 import { setSubject } from "../subject.js";
 import { runAppWeb } from "./app-web.js";
 import { runMac } from "./mac.js";
@@ -59,7 +62,7 @@ const SPECS = [
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
+const INSTANT_ONLY = [{ name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 

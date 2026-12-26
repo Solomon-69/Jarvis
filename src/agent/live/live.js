@@ -1,0 +1,170 @@
+// Doing while they speak. Every partial text of a take (POST /agent/early) comes here. The sentence is cut into its parts (split.js); a
+// part is done as soon as it is over, or has stood still for a moment, while the rest is still being said. Plain parts are done by Jarvis
+// itself (plan.js); from the first one that needs thinking on, the connected agent works, and gets the words as they come. "No wait" takes
+// back what was just done. What sends, deletes or buys waits for the end of the sentence, which can still change who or what it is about.
+import { planPart, WEIGHTY } from "./plan.js";
+import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
+
+const KEEP_MS = 60_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
+const keyOf = (calls) => JSON.stringify(calls ?? null);
+
+export class Live {
+  /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
+  constructor({ act, agent = () => null, plan = planPart, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, log, now, timers }); this.takes = new Map(); }
+
+  /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. */
+  heard(take, text, { first = true, final = false } = {}) {
+    if (!take || typeof text !== "string" || !text.trim()) return null;
+    for (const [k, t] of this.takes) if (this.now() - t.at > KEEP_MS && !t.agentRun) this.takes.delete(k);
+    const t = this.takes.get(take) ?? { id: take, did: [], idle: Promise.resolve(), told: 0, first };
+    this.takes.set(take, t);
+    Object.assign(t, { at: this.now(), text, final });
+    const { parts: list, back } = parts(text);
+    if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
+    this.timers.clearTimeout(t.timer);
+    const last = list.at(-1)?.text ?? "";
+    t.twice = last !== "" && last === t.last;
+    t.last = last;
+    t.list = list;
+    this.better(t);
+    if (back || (t.back && list.length < t.did.length)) this.shorten(t, list.length);
+    t.back = back;
+    this.go(t);
+    return t;
+  }
+
+  // The agent was given words that were heard wrong ("open the door"), and what they are now ("open the Downloads folder") needs no thought: as
+  // long as it has done nothing, it goes, and the sentence goes on without it.
+  better(t) {
+    const p = t.agentRun && t.list[t.from];
+    if (!p || same(p.text, t.toldWords[0]) || t.agentRun.stats?.tool_calls > 0 || !this.plan(p.text, this.place(t, t.from))) return;
+    this.log(`voice live: no agent needed for "${p.text.slice(0, 50)}"`);
+    t.speaking.end();
+    t.agentRun.stop();
+    t.agentRun = null;
+  }
+
+  // Parts in order: each one that is over is done; the last one once it has stood for a moment.
+  go(t) {
+    const last = t.list.length - 1;
+    for (let i = 0; i <= last; i++) {
+      const p = t.list[i], done = t.did[i];
+      if (done && same(done.words, p.text)) continue;
+      if (t.agentRun && i >= t.from) { if (p.over || t.final) this.tell(t, i); else this.later(t, i, p.ended ? THINK_MS : SLOW_MS); continue; }
+      const plan = this.plan(p.text, this.place(t, i));
+      if (done && plan && keyOf(plan.calls) === done.key) { done.words = p.text; continue; }
+      if (done && !plan && !p.over && !t.final) return this.later(t, i, OPEN_MS); // "open Notes" … "open Notes fol"
+      if (!p.over && !t.final) return this.later(t, i, this.hold(t, i, plan));
+      if (!this.commit(t, i, plan)) return;
+    }
+  }
+
+  // How long the last part has to stand. The recogniser puts a full stop where the words sound finished, and guesses at the edge: a word
+  // it heard a moment ago ("open Notes and open Notes") is often the next one not heard yet.
+  hold(t, i, plan) {
+    const p = t.list[i], guess = p.lost || (i > 0 && same(p.text, t.list[i - 1].text));
+    if (guess || hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
+    if (!p.ended) return plan && !plan.ends ? OPEN_MS : SLOW_MS;
+    if (t.twice) return HOLD_MS; // heard the same way twice
+    return plan ? (plan.ends ? SLOW_MS : HOLD_MS) : SURE_MS; // "search for the Sharp" was the start of "piano music"
+  }
+
+  later(t, i, ms) {
+    this.timers.clearTimeout(t.timer);
+    t.timer = this.timers.setTimeout(() => {
+      const p = t.list?.[i];
+      if (!p || this.takes.get(t.id) !== t || t.final) return;
+      if (t.agentRun && i >= t.from) return void this.tell(t, i);
+      if (hangs(p.text)) return;
+      this.commit(t, i, this.plan(p.text, this.place(t, i)));
+    }, ms);
+    t.timer?.unref?.();
+  }
+
+  /** Where the sentence has got to before part i: the site or app of the last part done. */
+  place(t, i) { return t.did.slice(0, i).reduce((at, d) => ({ ...at, ...d.at }), {}); }
+
+  // Does part i. False when nothing after it may start: it waits for the end of the sentence, or for the agent.
+  commit(t, i, plan) {
+    const p = t.list[i];
+    if (i > t.did.length) return false;
+    if (WEIGHTY.test(p.text) && plan && !t.did[i]) return false; // prepared by nothing: a plain command takes no time once the sentence is over
+    if (plan && dictates(p.text)) return false; // the words to write are still coming
+    if (!plan) return this.think(t, i);
+    const was = t.did[i];
+    // Another address in the same tab takes the place of the first: closing that tab before would only flicker.
+    const again = was && [was.calls, plan.calls].every((c) => c.length === 1 && c[0].name === "web_go");
+    const d = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: again ? [{ name: "web_go", args: { ...plan.calls[0].args, tab: "same" } }] : plan.calls };
+    if (was && !again) this.takeBack(t, was);
+    if (again) t.broken = 0;
+    t.did[i] = d;
+    this.log(`voice live: "${p.text.slice(0, 50)}"${was ? " (put right)" : ""}`);
+    t.idle = t.idle.then(async () => { if (d.gone || t.broken) return; d.result = await this.act(d.calls, p.text).catch((e) => ({ ok: false, text: e.message })); if (!d.result.ok) { t.broken = i + 1; this.log(`voice live: part ${i + 1} not done: ${String(d.result.text).slice(0, 120)}`); } });
+    return true;
+  }
+
+  // From here on somebody has to think: the agent gets the words now, and what is said next as it comes.
+  think(t, i) {
+    const p = t.list[i];
+    if (t.agentRun || !asks(p.text) || p.text.split(" ").length < 3) return false;
+    let open;
+    const speaking = { open: true, over: new Promise((ok) => (open = ok)) };
+    speaking.end = () => { speaking.open = false; open(); };
+    const run = this.agent(p.text, { live: this.noteOf(t), speaking, after: t.idle, first: t.first });
+    if (!run) return false;
+    Object.assign(t, { agentRun: run, speaking, from: i, told: i + 1, toldWords: [p.text] });
+    this.log(`voice live: the agent begins with "${p.text.slice(0, 50)}"`);
+    return true;
+  }
+
+  // A part for the agent that is at work already: new words, or other words for a part it has been told.
+  tell(t, i) {
+    const p = t.list[i], k = i - t.from, had = t.toldWords[k];
+    if (had && same(had, p.text)) return;
+    if (k > t.toldWords.length || (!had && p.text.split(" ").length < 2)) return;
+    t.toldWords[k] = p.text;
+    t.agentRun.steer?.(had ? `The user goes on. Not “${had}” but: ${p.text}` : `The user goes on: ${p.text}`, undefined, { soft: true });
+  }
+
+  /** "No wait": what was done beyond the first `n` parts is taken back, the last one first. */
+  shorten(t, n) {
+    while (t.did.length > n) this.takeBack(t, t.did.pop());
+    if (t.agentRun && n <= t.from) { t.agentRun.stop(); t.speaking.end(); t.agentRun = null; }
+  }
+  takeBack(t, d) {
+    d.gone = true;
+    t.broken = 0;
+    t.idle = t.idle.then(async () => { if (!d.result?.ok) return; await d.result.undo?.(); this.log(`voice live: took back "${d.words.slice(0, 50)}"`); }).catch((e) => this.log(`voice live: not taken back: ${e.message}`));
+  }
+
+  /** Some of this text was begun already. */
+  has(text) { const said = plainText(text); return [...this.takes.values()].some((t) => (t.did.length || t.agentRun) && plainText(t.text) === said); }
+
+  /** The take was thrown away (Esc). */
+  drop(take) {
+    const t = this.takes.get(take);
+    if (!t) return;
+    this.timers.clearTimeout(t.timer);
+    this.takes.delete(take);
+    this.shorten(t, 0);
+  }
+
+  // For the agent: what is done already, read when it is told, not when it is asked for.
+  noteOf(t) { return () => { const ok = t.did.filter((d) => d.result?.ok), bad = t.did.filter((d) => d.result && !d.result.ok); return [ok.length && `Done already, while the user was still speaking (do not do it again): ${ok.map((d) => d.words).join("; ")}.`, bad.length && `Tried and not done: ${bad.map((d) => `${d.words} (${d.result.text})`).join("; ")}. Do it as well, first.`].filter(Boolean).join(" "); }; }
+
+  /** The whole sentence has come: { did, rest, idle, note, verdict, agentRun } when some of it was done meanwhile, else null. */
+  settle(text) {
+    const said = plainText(text), start = said.split(" ").slice(0, 3).join(" ");
+    const t = [...this.takes.values()].reverse().find((x) => (x.did.length || x.agentRun) && (plainText(x.text) === said || plainText(x.text).startsWith(start)));
+    if (!t) return null;
+    this.heard(t.id, text, { first: true, final: true });
+    this.timers.clearTimeout(t.timer);
+    this.takes.delete(t.id);
+    if (t.agentRun) { t.speaking.end(); return { agentRun: t.agentRun }; }
+    if (!t.did.length) return null;
+    const end = t.did.at(-1), there = end.calls.length === 1 && end.calls[0].name === "web_go" ? end.calls[0].args.url : null; // the page is looked at once, at the end
+    if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words) }; }).catch(() => {});
+    const rest = t.list.slice(t.did.length).map((p) => p.text).join(", then ");
+    return { rest, did: t.did.map((d) => d.words), idle: t.idle, note: this.noteOf(t), verdict: () => { const bad = t.did.find((d) => d.result && !d.result.ok); return bad ? { ok: false, text: bad.result.text } : { ok: true, text: t.did.map((d) => d.result?.text).filter(Boolean).at(-1) ?? "Done." }; } };
+  }
+}

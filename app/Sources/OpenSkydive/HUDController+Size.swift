@@ -20,7 +20,7 @@ extension HUDController {
         f.origin.y = f.maxY - size.height
         f.size = size
         // A larger bar at the edge of its screen stays whole; an open menu's extra room is no part of it.
-        if scale != nil, !model.expanded, let vf = panel.screen?.visibleFrame {
+        if scale != nil, !model.expanded, HangPlace.bar.orbX == nil || !settings.blob, let vf = panel.screen?.visibleFrame {
             f = HUDPlacement.rect(BarMove.clamped(NSPoint(x: f.minX, y: f.maxY), size: size, in: vf), size)
         }
         let corner = NSPoint(x: f.minX, y: f.maxY)
@@ -50,6 +50,7 @@ extension HUDController {
         if let placed = placedTopLeft, abs(placed.x - corner.x) < 0.5, abs(placed.y - corner.y) < 0.5 { return }
         if settings.barLocked { return } // not a drag: macOS moved the panel, such as off a display that went away
         placedTopLeft = corner
+        HangPlace.bar.orbX = nil
         HUDPlacement.save(topLeft: corner)
     }
 }

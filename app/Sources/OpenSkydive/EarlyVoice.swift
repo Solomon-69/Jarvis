@@ -8,8 +8,8 @@ import Foundation
 extension AgentClient {
     /// The take's text so far, or `drop`. Returns the app the service opened for it, if any.
     @discardableResult
-    func early(_ take: String, _ text: String?, drop: Bool = false, timeout: TimeInterval = 3) async -> String? {
-        var body: [String: Any] = ["take": take, "drop": drop, "speak": await MainActor.run { AppSettings.shared.speakReplies }]
+    func early(_ take: String, _ text: String?, drop: Bool = false, first: Bool = true, final: Bool = false, timeout: TimeInterval = 3) async -> String? {
+        var body: [String: Any] = ["take": take, "drop": drop, "first": first, "final": final, "speak": await MainActor.run { AppSettings.shared.speakReplies }]
         if let text { body["text"] = text }
         guard let (status, json) = try? await post("agent/early", body, timeout: timeout), (200..<300).contains(status) else { return nil }
         return json["app"] as? String
@@ -18,8 +18,10 @@ extension AgentClient {
 
 @MainActor
 final class EarlyVoice {
-    /// A partial longer than this no longer changes the head of the take.
-    private static let headChars = 80
+    /// Longer than anybody asks in one breath: dictated words.
+    private static let headChars = 700
+    /// Said right after the name, so it is meant for Jarvis.
+    var first = true
     private var take = UUID().uuidString
     private var segment = 0
     private var sent = ""
@@ -45,9 +47,9 @@ final class EarlyVoice {
 
     private func post(_ text: String, client: AgentClient) {
         sent = text
-        let key = key
+        let key = key, meant = first
         posting = Task {
-            await client.early(key, text)
+            await client.early(key, text, first: meant)
             posting = nil
             if let next = pending { pending = nil; if next != sent { post(next, client: client) } }
         }
@@ -56,11 +58,11 @@ final class EarlyVoice {
     /// The utterance is over: returns the call that posts its final text, to await before it is checked and
     /// sent; the next utterance gets a new key.
     func settle(_ text: String, client: AgentClient) -> @MainActor () async -> Void {
-        let key = key, before = posting
+        let key = key, before = posting, meant = first
         segment += 1
         sent = ""
         pending = nil
-        return { await before?.value; await client.early(key, text) }
+        return { await before?.value; await client.early(key, text, first: meant, final: true) }
     }
 
     /// The take was discarded: its action is taken back.

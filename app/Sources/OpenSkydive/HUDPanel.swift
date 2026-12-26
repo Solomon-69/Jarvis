@@ -9,6 +9,8 @@ final class HUDPanel: NSPanel {
     var allowsKey = true
     override var canBecomeKey: Bool { allowsKey }
     override var canBecomeMain: Bool { false }
+    /// Hanging on the orb, its clear edge reaches under the menu bar; macOS would push the bar down, away from the orb.
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { HangPlace.bar.orbX == nil ? super.constrainFrameRect(frame, to: screen) : frame }
     override func cancelOperation(_ sender: Any?) { onCancel?() }
     var onUserClick: (() -> Void)?
     var onNewTask: (() -> Void)?

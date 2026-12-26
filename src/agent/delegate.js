@@ -21,6 +21,7 @@ import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
 import { claimsDone, DelegateOutcome } from "./delegate-verdict.js";
 import { Proof } from "./proof.js";
+import { RuleWatch } from "./kept-rules.js";
 import { fastAct, fastObserve } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
 import { Stages } from "./stages.js";
@@ -38,6 +39,7 @@ export class DelegateRun extends DelegateTools {
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction];
     this.rules = rulesOf(this.said); // the fixed rules (src/rules/)
+    this.rules.speaking = context?.speaking; // begun before the sentence was over (live/live.js)
     this.inbox = [];
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
@@ -45,6 +47,7 @@ export class DelegateRun extends DelegateTools {
     this.did = []; // the steps that worked, for the maps (src/maps/after.js)
     this.settled = new Promise((ok) => (this.settle = ok));
     this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.kept = new RuleWatch(this.context?.rules); // what the user asked to be done first in a place
     this.proof = new Proof(); // no "done" that the screen does not show
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
@@ -110,16 +113,18 @@ export class DelegateRun extends DelegateTools {
     if (!this.result) this.idle = setTimeout(() => this.finish(false, "The MCP agent stopped answering.", "error"), IDLE_MS).unref();
   }
 
-  steer(t, context) {
+  // soft: the sentence goes on. Nothing is stopped for it; the words come with the next tool result.
+  steer(t, context, { soft = false } = {}) {
     if (this.result) return;
     this.said.push(t);
+    this.soft = soft && (this.soft || !this.inbox.length);
     this.inbox.push(withContext(t, context));
     this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id });
-    this.status("planning", "steered");
-    if (this.abortAll("steered by the user")) return;
+    if (!soft) this.status("planning", "steered");
+    if (!soft && this.abortAll("steered by the user")) return;
     clearTimeout(this.push);
     this.push = setTimeout(() => {
-      if (this.result || !this.inbox.length) return;
+      if (this.result || !this.inbox.length || (this.soft && this.ctls.size)) return;
       if (this.abortAll("steered by the user")) return;
       this.hub.send({ type: "steer", run_id: this.id, text: this.takeInbox() });
     }, STEER_PUSH_MS).unref();
@@ -137,7 +142,7 @@ export class DelegateRun extends DelegateTools {
   // The user's newer words, appended to a tool result so the agent sees them this turn.
   withInbox(result) {
     if (!this.inbox.length) return result;
-    const note = `\n\nThe user said while you were working (follow this; it may change the task):\n${this.takeInbox()}`;
+    const note = `\n\n${this.soft ? "The user went on speaking (the same request goes on)" : "The user said while you were working (follow this; it may change the task)"}:\n${this.takeInbox()}`;
     const content = [...(result.content ?? [])];
     const i = content.findIndex((c) => c.type === "text");
     if (i >= 0) content[i] = { ...content[i], text: content[i].text + note };
@@ -174,6 +179,7 @@ export class DelegateRun extends DelegateTools {
   async call(name, args = {}, view = null) {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
+    if (name === "reply" && this.rules.speaking?.open) { await this.rules.speaking.over; this.arm(); } // the answer comes after the question
     if (name === "reply") return this.reply(String(args.text ?? ""), args.done);
     if (view && name === "own") {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
@@ -186,6 +192,8 @@ export class DelegateRun extends DelegateTools {
     const result = view && name === "act" ? await fastAct(this, args, view) : view && name === "observe" ? await fastObserve(this, args, view) : view ? await this.withSay(name, args) : await this.execute(name, args);
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
+    const rule = result.isError ? "" : this.kept.saw(name, args);
+    if (rule) result.content.push({ type: "text", text: rule });
     if (result.said) return result;
     this.proof.tool(name, result, name === "observe" ? [...this.latest.values()].at(-1) : "");
     this.outcome.note(name, args, result);
@@ -212,6 +220,8 @@ export class DelegateRun extends DelegateTools {
       if (answer) this.thread?.push({ role: "assistant", content: answer }, { kind: "note", run: this.id });
       return this.withInbox(text("Not shown as final yet."));
     }
+    const first = this.kept.missing();
+    if (first && claimsDone(answer, done, this.said)) return text(first, true);
     const against = this.proof.against(claimsDone(answer, done, this.said));
     if (against?.ask) return text(against.ask, true);
     if (against?.not) done = false, answer = against.not;

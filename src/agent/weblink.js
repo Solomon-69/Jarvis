@@ -8,6 +8,7 @@
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
 // The result says ok only once a window of that browser shows the page: a new title with the query
 // (a search), or with the site's name or the site in the address bar (a url).
+import { hands } from "../hands.js";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { appWindows } from "../wintitles.js";
@@ -137,14 +138,18 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
   }
 }
 
+const label = (u) => { try { return new URL(u).host.replace(/^www\./, "").split(".").slice(0, -1); } catch { return []; } };
+/** The same site, whatever its country or language: m.youtube.com for youtube.com, amazon.fr for amazon.com. */
+export const related = (a, b) => { const x = label(a), y = label(b); return x.some((w) => w.length > 1 && y.includes(w)); };
+
 // The page as the browser itself has it (the helper's page op: address, name, loaded), asked for every 50 ms: far cheaper than reading the
 // window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read.
-export async function awaitLoaded(app, was, target, { page, timeoutMs = 9000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function awaitLoaded(app, was, target, { page, signal = null, timeoutMs = 9000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const t0 = now(), same = (u) => u.replace(/\/$/, "") === target.url.replace(/\/$/, "");
   let since = null;
-  while (now() - t0 < timeoutMs) {
+  while (now() - t0 < timeoutMs && !signal?.aborted) {
     const p = await page(app).catch(() => null), url = p?.url ?? "";
-    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700));
+    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (related(url, target.url) && now() - t0 > 2500)); // or sent on to where it was: amazon.com to amazon.fr
     if (!fresh || !p.title) since = null;
     else {
       since ??= now();
@@ -156,19 +161,48 @@ export async function awaitLoaded(app, was, target, { page, timeoutMs = 9000, no
 }
 
 
+// A Safari that has been open for days can stop taking addresses from other apps: nothing happened, and it was found out after 24 s.
+// So an address that changed nothing within a second is typed by hand, in a new tab, and that browser is typed to at once for a while.
+const deaf = new Map(), DEAF_MS = 15 * 60_000, now = () => Date.now();
+async function stood(page, app, was, target) {
+  if (was.replace(/\/$/, "") === target.url.replace(/\/$/, "")) return false;
+  for (const end = now() + 1000; now() < end; await new Promise((r) => setTimeout(r, 60))) {
+    const p = await page(app).catch(() => null);
+    if ((p?.url ?? "") !== was) return false;
+  }
+  return true;
+}
+export async function typeAddress(x, app, url, { newTab = true } = {}) {
+  const show = !hands.apart; // while the user works somewhere else, the browser stays behind
+  if (await x.go?.(app, url, { newTab, show })) return;
+  if (typeof x.go === "function") { // the page was in the middle of something, and its address field gone for a moment
+    await new Promise((r) => setTimeout(r, 200));
+    if (await x.go(app, url, { newTab, show }) || (!newTab && await x.go(app, url, { newTab: true, show }))) return;
+  }
+  await x.key(app, newTab ? "cmd+t" : "cmd+l");
+  await x.type(app, url);
+  await x.key(app, "forwarddelete"); // what the browser added from its history
+  await x.key(app, "return");
+}
+
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the address bar on macOS), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
-export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
+export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, signal = null, background = backgroundTab } = {}) {
   const bg = await background(app, target.url).catch(() => null);
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const quick = os === "darwin" && typeof x?.page === "function" ? (a) => x.page(a) : null;
   // An empty tab in front stays where it is: reading and closing Safari's start page took 2.5 s of every opening.
   const was = quick ? (await quick(app).catch(() => null))?.url ?? "" : "";
   const names = titles(app, os).catch(() => []), before = quick ? null : await names; // only the slower way needs them
-  await open(os === "win32" ? winImage(app) : app, { url: target.url });
+  const typed = quick && typeof x.go === "function" && (was || (await names).length) ? () => typeAddress(x, app, target.url) : null;
+  if (typed && now() - (deaf.get(app) ?? 0) < DEAF_MS) await typed();
+  else {
+    await open(os === "win32" ? winImage(app) : app, { url: target.url });
+    if (typed && await stood(quick, app, was, target)) { deaf.set(app, now()); await typed(); }
+  }
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);
-  const page = (quick && await awaitLoaded(app, was, target, { page: quick, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before ?? await names, { query: target.query, host: target.host, bar, timeoutMs, titles: (a) => titles(a, os) });
+  const page = (quick && await awaitLoaded(app, was, target, { page: quick, signal, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before ?? await names, { query: target.query, host: target.host, bar, timeoutMs: timeoutMs ?? (quick ? 2500 : undefined), titles: (a) => titles(a, os) });
   const what = target.query ? `the search for "${target.query}"` : target.url;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";

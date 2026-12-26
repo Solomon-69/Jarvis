@@ -24,6 +24,12 @@ const PRESSED = new Set(["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AX
 /** The same run's rules when `fn` is started later, from elsewhere. */
 export const keepRules = (fn) => { const rules = store.getStore(); return rules ? (...a) => store.run(rules, () => fn(...a)) : fn; };
 const said = () => store.getStore()?.said ?? [];
+const LAST_PRESS = new Set(["send", "pay", "destroy"]);
+/** The user is still speaking: what sends, buys or deletes is ready, and waits for the end of the sentence. */
+export async function whole(weighs) {
+  const speaking = store.getStore()?.speaking;
+  if (speaking?.open && await weighs()) await speaking.over;
+}
 
 /** Reads what an input would reach. Nothing readable there (a game, an old helper): the rules judge what is known. */
 async function probe(x, app, target) {
@@ -34,7 +40,8 @@ async function probe(x, app, target) {
 /** Checks one input method of an executor before it runs; throws RuleError. */
 export async function checkInput(x, app, method, args) {
   let p = {};
-  const judge = async () => {
+  const saidNow = said;
+  const judge = async (said = saidNow) => {
     if (method === "click" || method === "clickPoint") {
       p = await probe(x, app, method === "clickPoint" ? { global: args[0] } : args[0]);
       const option = args[1]?.option;
@@ -63,6 +70,7 @@ export async function checkInput(x, app, method, args) {
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };
+  await whole(async () => LAST_PRESS.has((await judge(() => []))?.rule));
   settle(await judge());
 }
 

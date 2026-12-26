@@ -1,0 +1,87 @@
+// Doing while they speak (src/agent/live/): each part of a sentence starts before the sentence is over, once, and "no wait" takes it back.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Live } from "../src/agent/live/live.js";
+import { planPart } from "../src/agent/live/plan.js";
+import { siteNamed } from "../src/agent/live/sites.js";
+import { parts } from "../src/agent/live/split.js";
+import { results } from "../src/agent/live/web-tools.js";
+
+const APPS = ["Safari", "Notes", "Chess", "Maps", "Calculator", "TextEdit"], find = (n) => APPS.find((a) => a.toLowerCase() === String(n).toLowerCase().trim()) ?? null;
+const { instantPlan } = await import("../src/agent/instant.js");
+const plan = (t, at) => planPart(t, at, { plan: (x) => instantPlan(x, { find, os: "darwin" }) });
+const texts = (t) => parts(t).parts.map((p) => p.text);
+const tick = () => new Promise((r) => setImmediate(r));
+
+/** Speaks a list of [ms, words so far] and returns what was done when. */
+async function speak(steps, { agent, fail = () => false, final = true } = {}) {
+  let now = 0; const timers = [], log = [];
+  const clock = { setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; }, clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } };
+  const to = async (ms) => { for (;;) { const t = timers.filter((x) => x.at <= ms).sort((a, b) => a.at - b.at)[0]; if (!t) break; now = t.at; timers.splice(timers.indexOf(t), 1); t.fn(); await tick(); } now = ms; };
+  const live = new Live({ plan, now: () => now, timers: clock, agent, act: async (calls, words) => { log.push({ at: now, words, calls }); return { ok: !fail(words), text: fail(words) ? "no" : `did ${words}`, undo: async () => { log.push({ at: now, undo: words }); } }; } });
+  for (const [ms, text] of steps) { await to(ms); live.heard("t", text); for (let i = 0; i < 6; i++) await tick(); }
+  await to(steps.at(-1)[0] + 600);
+  const end = final ? live.settle(steps.at(-1)[1]) : null;
+  for (let i = 0; i < 20; i++) await tick();
+  return { log, end, live };
+}
+
+test("a sentence is cut into what it asks for", () => {
+  assert.deepEqual(texts("Open Safari, go to YouTube, search for piano music and play the first one."), ["Open Safari", "go to YouTube", "search for piano music", "play the first one"]);
+  assert.deepEqual(texts("search for cats and dogs and then open the first result"), ["search for cats and dogs", "open the first result"]);
+  assert.deepEqual(texts("make a note saying buy milk and call mum"), ["make a note saying buy milk and call mum"]);
+  assert.deepEqual(texts("search for how to open and close files"), ["search for how to open and close files"]);
+});
+test("a change of mind puts the part right", () => {
+  assert.deepEqual(texts("open Safari, no wait, Notes instead"), ["open Notes"]);
+  assert.deepEqual(texts("Open Safari and set the volume to 30, no wait, 20 and open Chess"), ["Open Safari", "set the volume to 20", "open Chess"]);
+  assert.equal(parts("open Notes, never mind").back, true);
+  assert.deepEqual(texts("Actually open Notes"), ["open Notes"]);
+});
+test("each part is done while the next one is being said, in order and once", async () => {
+  const { log, end } = await speak([[400, "Open"], [800, "Open Safari."], [1100, "Open Safari, go to YouTube."], [1500, "Open Safari, go to YouTube, search for"], [2300, "Open Safari, go to YouTube, search for piano music."], [2700, "Open Safari, go to YouTube, search for piano music and play the"], [3200, "Open Safari, go to YouTube, search for piano music and play the first one."]]);
+  assert.deepEqual(log.map((l) => l.words), ["Open Safari", "go to YouTube", "search for piano music", "play the first one"]);
+  assert.ok(log[0].at <= 1100 && log[1].at <= 1500 && log[2].at <= 2830 && log[3].at <= 3430, JSON.stringify(log.map((l) => l.at)));
+  assert.equal(log[2].calls[0].args.url, "https://www.youtube.com/results?search_query=piano%20music");
+  assert.deepEqual([end.rest, end.verdict().ok], ["", true]);
+});
+test("words that go on change what was done, and nothing is done twice", async () => {
+  const { log } = await speak([[300, "search for piano."], [1300, "search for piano music"], [2100, "search for piano music and open Notes"]]);
+  assert.deepEqual(log.map((l) => l.undo ? `undo ${l.undo}` : l.words), ["search for piano", "search for piano music", "open Notes"]);
+  assert.equal(log[1].calls[0].args.tab, "same");
+});
+test("no wait: stopped, taken back, and the new words followed", async () => {
+  const { log } = await speak([[300, "open Safari"], [900, "open Safari, no wait"], [1500, "open Safari, no wait, Notes instead"]]);
+  assert.deepEqual(log.map((l) => l.undo ? `undo ${l.undo}` : l.words), ["open Safari", "undo open Safari", "open Notes"]);
+});
+test("sending, deleting, buying and dictated words wait for the whole sentence", async () => {
+  for (const words of ["open Notes and delete the last one and open Maps", "open Notes and make a note saying hello there"]) {
+    const { log, end } = await speak([[300, "open Notes"], [900, words]]);
+    assert.deepEqual(log.map((l) => l.words), ["open Notes"]);
+    assert.ok(end.rest.length > 5);
+  }
+});
+test("what needs thinking goes to the agent at once, and the rest as it is said", async () => {
+  const told = [], run = { result: null, steer: (t) => told.push(t), stop() {} }; let begun = null;
+  const { log, end } = await speak([[300, "open Safari"], [800, "open Safari and compare the two newest iPhones"], [1500, "open Safari and compare the two newest iPhones and write"], [2100, "open Safari and compare the two newest iPhones and tell me the cheaper one"]], { agent: (words, c) => { begun = { words, c }; return run; } });
+  assert.deepEqual(log.map((l) => l.words), ["open Safari"]);
+  assert.equal(begun.words, "compare the two newest iPhones");
+  assert.match(begun.c.live(), /Done already.*open Safari/);
+  assert.match(told.at(-1), /tell me the cheaper one/);
+  assert.equal(end.agentRun, run);
+  assert.equal(begun.c.speaking.open, false);
+});
+test("a part that fails is told, and what comes after it waits", async () => {
+  const { log, end } = await speak([[300, "open Notes"], [900, "open Notes and open Maps"], [1500, "open Notes and open Maps and open Chess"]], { fail: (w) => /Notes/.test(w) });
+  assert.deepEqual(log.map((l) => l.words), ["open Notes"]);
+  assert.equal(end.verdict().ok, false);
+  assert.match(end.note(), /Tried and not done: open Notes/);
+});
+test("sites by the names people use, and the results of a page", () => {
+  assert.equal(siteNamed("the YouTube website"), "youtube"); assert.equal(siteNamed("Notes"), null);
+  assert.equal(plan("search for Mars", { site: "wikipedia" }).calls[0].args.url, "https://en.wikipedia.org/wiki/Special:Search?search=Mars");
+  assert.equal(plan("search for Mars", {}).calls[0].args.url, "https://www.google.com/search?q=Mars");
+  assert.equal(plan("play the first one", {}), null);
+  const ax = "1 heading Suggested products\n2 link Ad: a piano\n5 heading Calm Piano Music 2 hours\n\t6 link Calm Piano Music 2 hours, Help: Calm\n9 heading most beautiful\n\t10 link most beautiful";
+  assert.deepEqual(results(ax).map((r) => r.index), [6, 10]);
+});

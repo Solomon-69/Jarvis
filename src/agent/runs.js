@@ -2,6 +2,7 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { rulesFor } from "./kept-rules.js";
 import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
@@ -21,6 +22,7 @@ import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { besideRun, pointed, startInstant } from "./instant.js";
+import { goOn, makeLive } from "./live/index.js";
 import { EarlyClauses } from "./early-clauses.js";
 import { startSuite } from "../suite/runner.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
@@ -66,6 +68,7 @@ export class RunManager extends RunWords {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.clauses = new EarlyClauses((words) => { rt.log?.(`voice early: "${words.slice(0, 40)}"`); besideRun(this, words); });
+    this.live = makeLive(this); // each part of a sentence, as it is spoken (live/)
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
@@ -101,7 +104,7 @@ export class RunManager extends RunWords {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false } = {}) {
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false, begun = false } = {}) {
     hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
@@ -112,11 +115,16 @@ export class RunManager extends RunWords {
     }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
+    const live = provider || begun ? null : goOn(this, instruction, { context, thread, speak, shortcutOnly, missingPermissions, after });
+    if (live?.run) return live.run;
+    if (live) ({ instruction, context, after } = live);
     context = this.early.into(instruction, context);
     const early = this.clauses.left(instruction); // the parts done while they were still speaking
     if (early.did.length) { this.rt.log?.(`voice early: ${early.did.length} parts were done already`); instruction = early.rest; context = { ...context, did: early.did.join("; ") }; }
     if (!provider && AGAIN.test(instruction.trim()) && this.lastWords) instruction = this.lastWords; // "do that again"
     else if (!provider) this.lastWords = instruction;
+    const kept = provider ? [] : rulesFor(instruction);
+    if (kept.length) { context = { ...context, rules: kept }; this.rt.log?.(`rule: ${kept.map((r) => r.key).join(", ")}`); }
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
@@ -124,7 +132,7 @@ export class RunManager extends RunWords {
     const settings = agentSettings(this.rt);
     const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after });
     if (quick) return quick;
-    if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
+    if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings, after: after && Promise.all([after, this.active?.closed]) });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
     const fallback = this.brains.planner ? null : new PlannerFailure(p);

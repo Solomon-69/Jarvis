@@ -19,6 +19,8 @@ private final class OutputPanel: NSPanel {
         if let event = dragPress.filter(event, in: self) { super.sendEvent(event) }
     }
     override var canBecomeMain: Bool { false }
+    /// Hanging on the orb, its clear edge reaches under the menu bar.
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { HangPlace.answer.orbX == nil ? super.constrainFrameRect(frame, to: screen) : frame }
 }
 
 @MainActor
@@ -33,7 +35,7 @@ final class OutputFloat {
     private let barFrame: () -> NSRect
     /// Whether the command bar is on screen; with it away the card goes under RunBadge (HUDController sets it).
     var barVisible: () -> Bool = { false }
-    /// Under the orb and its label (Blob.answerTop).
+    /// Right below the orb and its pill (Blob.answerTop).
     var answerTop: (() -> NSPoint)?
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
@@ -88,6 +90,7 @@ final class OutputFloat {
             Task { @MainActor in
                 guard let self, self.panel.isVisible, Date() >= self.quietUntil else { return }
                 self.pinned = true
+                HangPlace.answer.orbX = nil
             }
         }
         // @Published sinks run before the property changes, so they pass the new value on.
@@ -159,8 +162,9 @@ final class OutputFloat {
     private func barSlot(_ size: NSSize) -> NSRect {
         // With the orb: always centred under it, the same place in every app (Skydive's black pill under its label).
         if settings.blob, !barVisible(), let top = answerTop?() {
-            return clamped(NSRect(x: top.x - size.width / 2, y: top.y - size.height + scaled(Self.margin), width: size.width, height: size.height), near: top)
+            return HangPlace.answer.frame(size, orb: top, top: top, scale: CGFloat(settings.hudScale), screen: Blob.screen.frame)
         }
+        HangPlace.answer.orbX = nil
         let bar = barFrame()
         let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
         return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
@@ -226,7 +230,7 @@ final class OutputFloat {
         f.origin.y = f.maxY - size.height
         f.size = size
         quietUntil = Date().addingTimeInterval(0.3)
-        panel.setFrame(panel.isVisible ? clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) : f, display: true)
+        panel.setFrame(panel.isVisible && HangPlace.answer.orbX == nil ? clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) : f, display: true)
     }
 
     /// The closed card is as tall as its wrapped text; open, a one-row header with the transcript and its

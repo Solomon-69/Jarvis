@@ -66,9 +66,14 @@ export class NativeExecutor extends NativeInput {
 
   // One op. Reads are retried once when the connection drops mid-call (the helper restarted);
   // actions are not, since the helper may already have performed them.
+  /** One request to the helper. One that took long is noted: everything after it waited. */
   async op(op, args = {}, timeoutMs = this.timeoutMs) {
+    const from = Date.now();
+    try { return await this.ask(op, args, timeoutMs); } finally { const ms = Date.now() - from; if (ms > 1500 && !process.env.NODE_TEST_CONTEXT) this.log?.(`native: ${op} ${args.app ?? ""} took ${ms} ms`); }
+  }
+  async ask(op, args = {}, timeoutMs = this.timeoutMs) {
     if (args.app && !NO_LAUNCH.has(op)) await this.notQuit(args.app);
-    if (ACTIONS.has(op)) await hands.free(); // the person comes first: nothing is pressed or typed while they use the Mac
+    if (ACTIONS.has(op)) { const held = await hands.free(); if (held > 300) this.log(`native: ${op} waited ${held} ms for their hands`); } // the person comes first: nothing is pressed or typed while they use the Mac
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
     try {
@@ -212,6 +217,8 @@ export class NativeExecutor extends NativeInput {
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
+  /** Gives the browser an address in a new tab, or in the one in front: true once Return is pressed (native BrowserGo). */
+  async go(app, url, { newTab = true, show = true } = {}) { try { return (await this.op("go", { app, url, new_tab: newTab, show }, 4000)).went?.ok === true; } catch { return false; } }
   async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).ok === true; } catch { return false; } }
   /** Presses one button of a pop-up as popups() read it: {result: "closed" | "open" | "changed" | "covered" | ...} (native PopupWatcher). */
   popupPress(_app, popup, button) { return this.op("popup_press", { app: popup.app, popup: popup.id, button, ...(/terminal|iterm/i.test(popup.app) && { sheet: "terminal" }) }, 5000); }

@@ -59,7 +59,7 @@ export class LoopExec {
       if (p.open && !p.web && stage.on) { p.front = await stage.bring(p.front); stage.is(p.open); }
       if (p.plan?.app && !p.error && !denied && name !== "draw" && name !== "quit_app") await stage.enter(p.plan.app);
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
-      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }, out.text += await this.clearPage(p.open, out.text); // weblink.js
+      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { signal, x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }, out.text += await this.clearPage(p.open, out.text); // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
         const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Jarvis ${name} ${p.open}` });

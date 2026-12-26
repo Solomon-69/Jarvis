@@ -182,6 +182,9 @@ final class Router {
             return ["tapped": Pen.tap(p, pid: app.pid)]
         case "popups": return ["popups": PopupWatcher.shared.list(app: AppResolver.findRunning(req["app"] as? String ?? "")?.pid, banners: req["banners"] as? Bool ?? false, onlySystem: req["system"] as? Bool ?? false)]
         case "page": return AppResolver.findRunning(req["app"] as? String ?? "").flatMap { PageKeys.page(pid: $0.pid) } ?? [:]
+        case "go":
+            guard let app = AppResolver.findRunning(req["app"] as? String ?? ""), let url = req["url"] as? String, url.hasPrefix("http") else { throw NativeError.invalidArgs("app and url") }
+            return ["went": try inputGate.shared { BrowserGo.go(pid: app.pid, url: url, newTab: req["new_tab"] as? Bool ?? true, show: req["show"] as? Bool ?? true) }]
         case "notification_center": return ["ok": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
         case "click":

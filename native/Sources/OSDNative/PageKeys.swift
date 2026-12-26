@@ -33,7 +33,7 @@ enum PageKeys {
         return (v as! AXUIElement)
     }
 
-    private static func inToolbar(_ e: AXUIElement) -> Bool {
+    static func inToolbar(_ e: AXUIElement) -> Bool {
         var at = e
         for _ in 0..<8 {
             guard let up = element(at, kAXParentAttribute) else { return false }

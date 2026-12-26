@@ -7,6 +7,7 @@
 // so runs and MCP clients share its per-app lanes (lanes.js): the tool calls of one turn on
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
+import { RuleWatch } from "./kept-rules.js";
 import { afterOpen } from "../popups/watch.js";
 import { project } from "./projection.js";
 import { rulesOf, withSkipped } from "../rules/index.js";
@@ -28,6 +29,14 @@ import { LoopExec } from "./loop-exec.js";
 
 const STOPPED = "(Stopped by the user before finishing.)";
 
+/** The planner has come to a place the user set a rule for: it is told at once. */
+function tellRule(run, t, { call }) {
+  let args = {};
+  try { args = JSON.parse(call.function.arguments || "{}"); } catch { return; }
+  const say = run.kept.saw(call.function.name, args);
+  if (say) t.push({ role: "user", content: say }, { kind: "rule", run: run.id });
+}
+
 export class AgentRun extends LoopExec {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
   constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "Jarvis", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, shortcutOnly = false, fixedTools = null, missingPermissions = null }) {
@@ -42,7 +51,7 @@ export class AgentRun extends LoopExec {
     this.stateful = brain instanceof RealtimeBrain || brain?.stateful === true;
     this.emit = (e) => emit({ ...e, run_id: id, t: Date.now() });
     this.said = [instruction]; // the user's own words in this run (no context lines)
-    this.rules = rulesOf(this.said); // the fixed rules read them, and note what they left out (src/rules/)
+    this.rules = rulesOf(this.said); this.rules.speaking = context?.speaking; // the fixed rules read them, and note what they left out (src/rules/)
     this.inbox = [];
     this.stopped = false;
     this.ctl = null;
@@ -52,6 +61,7 @@ export class AgentRun extends LoopExec {
     this.appsUsed = new Set(); // apps it acted on
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
+    this.kept = new RuleWatch(context?.rules);
     this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat }); // repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
   }
 
@@ -64,7 +74,8 @@ export class AgentRun extends LoopExec {
     return this.done;
   }
 
-  steer(text, context) {
+  steer(text, context, { soft = false } = {}) {
+    if (soft) { this.said.push(text); this.inbox.push(withContext(text, context)); return; } // the sentence goes on: nothing is stopped for it
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
     this.inbox.push(withContext(text, context));
     this.emit({ type: "status", state: "planning", message: "steered" });
@@ -174,7 +185,7 @@ export class AgentRun extends LoopExec {
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
       budget.settle(results);
-      this.verifier.note(results); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
+      this.verifier.note(results); for (const x of results) tellRule(this, t, x); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
@@ -182,7 +193,9 @@ export class AgentRun extends LoopExec {
         t.push({ role: "user", content: "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
         continue;
       }
-      const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt) : null;
+      if (!results.length && this.context?.speaking?.open) { await this.context.speaking.over; if (this.inbox.length) continue; }
+      const first = !results.length && r.text && !this.instant ? this.kept.missing() : null;
+      const back = first ? { push: first } : !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt) : null;
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
       if (!results.length) { if (r.text) await showOpened(this); const own = notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished

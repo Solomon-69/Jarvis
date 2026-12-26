@@ -2,6 +2,7 @@
 import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
+import { goOn } from "./live/index.js";
 import { apart, going } from "./next.js";
 import { besideRun, readsAsRequest } from "./instant.js";
 import { RunBrains } from "./runs-brains.js";
@@ -14,6 +15,7 @@ export class RunWords extends RunBrains {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
+    if (this.live?.has(text)) return { instruction: true, reason: "begun while it was said", by: "live", ...(options.rewrite && { text: text.trim() }) };
     const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
     if (readsAsRequest(this, text)) return { instruction: true, reason: "a request the app runs by itself", by: "instant", ...(options.rewrite && { text: text.trim() }) }; // no model needed to tell
     let brain = null;
@@ -63,6 +65,9 @@ export class RunWords extends RunBrains {
   // Words during a task: a correction of it, or the next task, which begins once this one and those before it are done.
   // Resolves with the run that carries the words; null when "stop" came first.
   said(id, text, context) {
+    const live = typeof text === "string" ? goOn(this, text, { context }) : null; // parts of it were done while they spoke
+    if (live?.run) return live.run;
+    if (live) ({ instruction: text, context } = live);
     const busy = going(this.active) ? this.active : null;
     if (!busy || busy.instant || typeof text !== "string" || !apart(text, (busy.said ?? [busy.instruction]).join(" "))) return this.steer(id, text, context);
     this.talkedAt = Date.now();

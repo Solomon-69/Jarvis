@@ -80,6 +80,7 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
+        HUDPlacement.underOrb = { [weak self] in self?.blob.barTop ?? .zero }
         output.answerTop = { [weak self] in self?.blob.answerTop ?? .zero }
         blob = Blob(model: model, work: work, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
                     type: { [weak self] in self?.show(listen: false) },
@@ -160,6 +161,7 @@ final class HUDController {
     private func collapse() {
         guard panel.isVisible else { badge.sync(running: true); return }
         panel.orderOut(nil)
+        blob.barOpen(false)
         badge.sync(running: true)
     }
 
@@ -192,6 +194,7 @@ final class HUDController {
         if takeKey { panel.makeKey(); model.focusRequest += 1 }
         if let target { flight.launch(panel, to: target) }
         badge.sync()
+        blob.barOpen(true)
         output.barChanged()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
         if takeKey, listen ?? settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
@@ -201,6 +204,7 @@ final class HUDController {
     func hide() {
         flight.land(panel) { [panel, weak self] in
             panel.orderOut(nil)
+            self?.blob.barOpen(false)
             self?.badge.sync()
             self?.output.barChanged()
         }

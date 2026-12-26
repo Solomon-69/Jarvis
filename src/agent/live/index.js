@@ -1,0 +1,38 @@
+// Puts live.js to work in the service: who acts, who thinks, and what becomes of the whole sentence when it comes.
+import { isOff } from "../switches.js";
+import { plainRequest } from "../intent.js";
+import { agentSettings } from "../settings.js";
+import { keepPlan } from "../kept-rules.js";
+import { instantPlan, startInstant } from "../instant.js";
+import { actor } from "./acts.js";
+import { Live } from "./live.js";
+
+const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
+const EDIT_MS = 5 * 60_000;
+
+/** On a Mac, unless a test scripts the planner or it is switched off (agent.live: false, OPENSKYDIVE_LIVE=0). */
+export const liveOn = (runs, os = process.platform) => os === "darwin" && !runs.brains.planner && runs.rt.cfg?.agent?.live !== false && runs.rt.cfg?.agent?.instant !== false && !isOff("OPENSKYDIVE_LIVE") && !isOff("OPENSKYDIVE_INSTANT");
+
+export function makeLive(runs) {
+  return new Live({ log: (s) => runs.rt?.log?.(s), act: actor(runs), agent: (words, { live, speaking, after, first }) => {
+    const busy = runs.active && !runs.active.result;
+    if (instantPlan(words) || keepPlan(words)) return null; // answered by Jarvis itself once it is whole
+    if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;
+    try {
+      const settings = agentSettings(runs.rt), context = { live, speaking };
+      return runs.channel.delegates(settings) ? runs.delegate(words, { context, settings, after }) : runs.start(words, { context, after, begun: true });
+    } catch (e) { runs.rt.log?.(`voice live: no agent yet: ${e.message}`); return null; }
+  } });
+}
+
+/** The whole sentence, of which some was done already: { run } that goes on with it, { instruction, context, after } for what is left, or null. */
+export function goOn(runs, instruction, options = {}) {
+  const l = runs.live?.settle(instruction);
+  if (!l) return null;
+  if (l.agentRun) return { run: l.agentRun };
+  runs.rt.log?.(`voice live: ${l.did.length} parts were done while they spoke${l.rest ? `; left: ${l.rest.slice(0, 60)}` : ""}`);
+  const context = { ...options.context, live: l.note };
+  if (l.rest) return { instruction: l.rest, context, after: Promise.all([options.after, l.idle]) };
+  const run = startInstant(runs, instruction, { ...options, context, settings: agentSettings(runs.rt), after: Promise.all([options.after, l.idle]), plan: { rounds: [], check: l.verdict } });
+  return run ? { run } : { instruction, context, after: l.idle };
+}

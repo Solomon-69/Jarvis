@@ -144,15 +144,12 @@ extension HUDModel {
             onPartial: { [weak self] in
                 guard let self else { return }
                 text = WakePhrase.strip(WakePhrase.spelled(Vocabulary.correct($0, extra: fixes)), first: voice.turns == 0)
+                SpeechInput.logHeard(text)
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
-                if voice.turns == 0 || !elsewhere { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
+                if voice.turns == 0 || !elsewhere { voice.early.first = voice.turns == 0; voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
-            onClause: { [weak self] in
-                self?.utteranceHeard($0)
-                self?.voice.goesOn = true
-            },
             onLevel: { [weak self] in self?.push(level: $0) },
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
     }

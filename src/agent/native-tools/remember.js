@@ -3,10 +3,14 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { platform } from "../../platform/index.js";
+import { frontApp } from "../../executor/pen.js";
+import { tellAgents } from "../agent-memory.js";
+import { isHere, keepWords, names, placeRule } from "../kept-words.js";
 
 const MOST = 40, LONGEST = 240;
 // A test run never sees what the user of this Mac asked for.
 const file = () => process.env.OPENSKYDIVE_REMEMBER_FILE || (process.env.NODE_TEST_CONTEXT && "/dev/null") || join(platform.stateDir(), "remembered.json");
+const SECRET = /\b(?:password|passcode|pin code|mot de passe)\b.*(?:[:=]| is )|\b(?:\d[ -]?){13,19}\b/i;
 const plain = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 
 export function remembered() {
@@ -17,6 +21,7 @@ function keep(lines) {
   mkdirSync(dirname(file()), { recursive: true });
   writeFileSync(`${file()}.new`, JSON.stringify(lines, null, 1), { mode: 0o600 });
   renameSync(`${file()}.new`, file());
+  tellAgents(lines);
 }
 
 /** The lines as every task gets them, or "". */
@@ -34,9 +39,42 @@ export const REMEMBER_PROPERTIES = {
 const WISH = /\b(?:from now on|always|never|remember|forget|in future|i (?:prefer|live|work)|désormais|toujours|jamais|retiens|souviens)\b/i;
 export const wantsRemember = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && WISH.test(m.content));
 
-export async function runRemember({ add, forget } = {}) {
+/** "this website" and "this section" in a rule become the page in front, or the app. */
+async function placed(line, x) {
+  const r = placeRule(line);
+  if (!r || !(isHere(r.place) || /\bthis (?:section|page|tab)\b/i.test(r.act))) return line;
+  const front = await frontApp().catch(() => null), page = front && (await x?.page?.(front.bundle).catch(() => null)), url = page?.url && /^https?:/.test(page.url) ? new URL(page.url) : null;
+  if (!url && !(front?.name && isHere(r.place) && !/site/i.test(r.place))) return null;
+  const place = isHere(r.place) ? (url ? url.host.replace(/^www\./, "") : front.name) : r.place;
+  return `Every time I go on ${place}, first ${url ? r.act.replace(/\b(?:go|jump|switch) to this (?:section|page|tab)\b|\bthis (?:section|page|tab)\b/i, (m) => `${/^(?:go|jump|switch)/i.test(m) ? "go to " : ""}${url.origin}${url.pathname}`) : r.act}`;
+}
+
+/** The user's own words, without an agent: keep, drop or list. */
+async function fromWords(said, x) {
+  const k = keepWords(said), all = remembered();
+  if (!k) return null;
+  if (k.list) return { text: all.length ? `ok: I remember: ${all.join("; ")}.` : "ok: Nothing yet. Say \"remember that…\" and I keep it." };
+  if (k.drop) {
+    const every = /^(?:everything|all|all of it)\b/i.test(k.drop), left = every ? [] : all.filter((l) => !names(l, k.drop));
+    if (left.length === all.length) return { text: `error: nothing kept is about “${k.drop}”` };
+    keep(left);
+    return { text: `ok: Forgotten: ${all.filter((l) => !left.includes(l)).join("; ")}.` };
+  }
+  if (SECRET.test(k.add)) return { text: "ok: I don't keep passwords or card numbers." };
+  const line = (await placed(k.add, x))?.slice(0, LONGEST);
+  if (!line) return { text: "ok: I can't see which page you mean. Open it, or say its name." };
+  const rule = placeRule(line);
+  // One rule for a place: a new one takes the place of the old one.
+  const next = [...all.filter((l) => l.toLowerCase() !== line.toLowerCase() && !(rule && placeRule(l)?.key === rule.key)), line].slice(-MOST);
+  keep(next);
+  if (!remembered().includes(line)) return { text: "error: it could not be saved" };
+  return { text: `ok: ${rule ? `I'll remember: every time on ${rule.place}, first ${rule.act}.` : `I'll remember: ${line}.`}` };
+}
+
+export async function runRemember({ add, forget, said } = {}, { rt } = {}) {
+  if (said) return (await fromWords(said, rt?.engine?.x)) ?? { text: "error: nothing to remember in that" };
   const line = plain(add).slice(0, LONGEST), gone = plain(forget).toLowerCase(), all = remembered();
-  if (/\b(?:password|passcode|pin code|mot de passe)\b.*[:=]|\b(?:\d[ -]?){13,19}\b/i.test(line)) return { text: "error: passwords and card numbers are not kept" };
+  if (SECRET.test(line)) return { text: "error: passwords and card numbers are not kept" };
   const left = all.filter((l) => !(gone && l.toLowerCase().includes(gone)) && l.toLowerCase() !== line.toLowerCase());
   if (gone && !line && left.length === all.length) return { text: `error: nothing kept holds “${plain(forget)}”; kept: ${all.join("; ") || "nothing"}` };
   if (!line && !gone) return { text: `ok: kept: ${all.join("; ") || "nothing yet"}` };

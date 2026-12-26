@@ -21,8 +21,8 @@ enum HUDPlacement {
 
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 
-    /// From the panel's top edge to the middle of the bar's field: the margin and half the bar.
-    static let fieldMiddle: CGFloat = 14 + 28
+    /// The point right under the orb (HUDController sets it).
+    static var underOrb: (() -> NSPoint)?
 
     /// Moves the bar (HUDController.place): the Settings button and jarvis://set go through it.
     static var move: (BarMove) -> Void = { _ in }
@@ -31,14 +31,15 @@ enum HUDPlacement {
     /// so the whole bar is visible), else the top centre of the screen under the pointer, below the menu bar.
     static func frame(for size: NSSize) -> NSRect {
         if let p = saved, let screen = screen(overlapping: NSRect(x: p.x, y: p.y - size.height, width: size.width, height: size.height)) {
+            HangPlace.bar.orbX = nil
             return rect(BarMove.clamped(p, size: size, in: screen.visibleFrame), size)
         }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
-        // With the blob on, the bar is in the middle of the screen; its field is what sits there, not the panel's lower rows.
+        // With the orb on, the bar hangs right under it, as Skydive's typing field does.
         if AppSettings.shared.blob {
-            let vf = screen.visibleFrame, middle = Self.fieldMiddle * CGFloat(AppSettings.shared.hudScale)
-            return rect(NSPoint(x: vf.midX - size.width / 2, y: vf.midY + middle), size)
+            let under = underOrb?() ?? NSPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.maxY - 40)
+            return HangPlace.bar.frame(size, orb: under, top: under, scale: CGFloat(AppSettings.shared.hudScale), screen: Blob.screen.frame)
         }
         return rect(BarMove.to("default").corner(from: .zero, size: size, in: screen.visibleFrame), size)
     }
