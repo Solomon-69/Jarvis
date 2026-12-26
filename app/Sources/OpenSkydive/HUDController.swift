@@ -80,6 +80,7 @@ final class HUDController {
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
+        output.answerTop = { [weak self] in self?.blob.answerTop ?? .zero }
         blob = Blob(model: model, work: work, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
                     type: { [weak self] in self?.show(listen: false) },
                     openSettings: { [weak self] in self?.onOpenSettings?() })

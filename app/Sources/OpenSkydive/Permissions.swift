@@ -142,7 +142,7 @@ final class PermissionStatus: ObservableObject {
         isLooking = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(4)) // the helper that answers it starts again after the last switch
-            if await OrbSight.look(CGMainDisplayID(), part: CGRect(x: 0, y: 0, width: 32, height: 32)) != nil { d.set(true, forKey: key) }
+            if await OrbSight.firstPicture(CGMainDisplayID()) { d.set(true, forKey: key) }
             isLooking = false
         }
     }

@@ -27,6 +27,8 @@ final class HUDModel: ObservableObject {
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
     @Published var activity = ""
+    /// What the task is about, in a few words, for the pill under the orb (TaskName); it stays the same until the task ends.
+    @Published var taskName = ""
     /// What the run did, newest last: the output card shows it when expanded. Reset by each new run.
     @Published var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).

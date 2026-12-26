@@ -76,7 +76,7 @@ struct WhatsNewCard: View {
     }
 }
 
-/// The update's kind as a small solid capsule with white text: sky blue for New, blue for Improved, grey for Fixed.
+/// The update's kind as a small solid capsule with white text: navy blue for New, blue for Improved, grey for Fixed.
 struct WhatsNewTag: View {
     let tag: WhatsNewFeed.Tag
 

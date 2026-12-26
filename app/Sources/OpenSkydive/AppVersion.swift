@@ -7,7 +7,7 @@ enum AppVersion {
     static let original = URL(string: "https://github.com/Mars-CRM-Agent/OpenSkydive")!
 
     @MainActor static func showAbout() {
-        let credits = NSMutableAttributedString(string: String(ui: "A free, sky-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI."),
+        let credits = NSMutableAttributedString(string: String(ui: "A free, navy-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI."),
                                                 attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }

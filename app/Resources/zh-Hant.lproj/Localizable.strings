@@ -659,7 +659,7 @@
 
 /* Interface strings added for the last code changes */
 "No brain is connected yet. Start Claude or choose a model on this Mac under Settings › Model." = "尚未連接任何大腦。請啟動 Claude，或在這台 Mac 的「設定 › 模型」中選擇一個模型。";
-"A free, sky-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI." = "一份免費的天藍色 OpenSkydive 版本，由 OpenSkydive 貢獻者提供，依 MIT 授權使用。與 OpenAI 無關。";
+"A free, navy-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI." = "一份免費的海軍藍 OpenSkydive 版本，由 OpenSkydive 貢獻者提供，依 MIT 授權使用。與 OpenAI 無關。";
 "Ready for quick tasks" = "適合快速任務";
 "Choose a model for the rest" = "其餘任務請選擇模型";
 "On this Mac" = "在這台 Mac 上";
@@ -943,5 +943,4 @@
 "Let your own Claude Code work this Mac through Jarvis. Claude Code asks you before it uses Jarvis; clicking in a browser needs the switch under Browsers as well." = "讓你自己的 Claude Code 透過 Jarvis 操作這台 Mac。Claude Code 使用 Jarvis 前會先問你；要在瀏覽器中點按，還需開啟「瀏覽器」裡的開關。";
 "Listening for its name needs macOS 26 or later." = "聆聽名字需要 macOS 26 或更新版本。";
 "It cannot understand you yet: the Mac still has to download its speech model." = "還聽不懂你說的話：這台 Mac 還需要下載語音模型。";
-"It makes room by itself" = "自動讓位";
-"On: it rests under the notch, or where you drag it, and moves to the nearest free place where an app has something there. Off: it never moves by itself." = "開啟：它停在瀏海下方或你拖到的位置，如果 App 在那裡有內容，就移到最近的空位。關閉：它不會自己移動。";
+"Working" = "正在工作";

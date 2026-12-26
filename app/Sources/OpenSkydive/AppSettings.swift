@@ -72,11 +72,8 @@ final class AppSettings: ObservableObject {
     /// The small blob at the top of the screen and the Mac's own pointer (default); off: the original bar and agent cursors.
     @Published var blob: Bool { didSet { d.set(blob, forKey: "blob") } }
     /// Where the user dragged the orb, as shares of the screen's width and height; nil: it makes room by itself (OrbKeeper).
-    /// The orb's resting place under the menu bar: "centre" (below the notch), "left", "right", or "own": where the user put it (orbOwn).
+    /// The orb's place under the menu bar: "centre" (below the notch), "left" or "right". It never leaves it by itself.
     @Published var orbSide: String { didSet { d.set(orbSide, forKey: "orbSide") } }
-    /// The user's own place for it, as a share of the screen.
-    @Published var orbOwn: [Double]? { didSet { d.set(orbOwn, forKey: "orbOwn") } }
-    @Published var orbPin: [Double]? { didSet { d.set(orbPin, forKey: "orbPin") } }
 
     /// Port of the service. OPENSKYDIVE_PORT wins, then the stored value, then 18950.
     var servicePort: Int {
@@ -113,11 +110,8 @@ final class AppSettings: ObservableObject {
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
-        orbSide = d.string(forKey: "orbSide") ?? "centre"
-        orbOwn = d.array(forKey: "orbOwn") as? [Double]
-        // Until 26 Dec 2026 a drag froze the orb where it was, over buttons too.
-        if d.string(forKey: "orbSide") == nil { d.removeObject(forKey: "orbPin"); d.set("centre", forKey: "orbSide") }
-        orbPin = d.array(forKey: "orbPin") as? [Double]
+        for old in ["orbPlaces", "orbPlacesByHome", "orbOwn", "orbPin"] { UserDefaults.standard.removeObject(forKey: old) } // from when it moved about
+        orbSide = d.string(forKey: "orbSide").flatMap { ["left", "right"].contains($0) ? $0 : nil } ?? "centre"
         blob = d.object(forKey: "blob") == nil ? true : d.bool(forKey: "blob") // also reads a launch argument (-blob NO)
         barLocked = d.bool(forKey: "barLocked")
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))

@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Onb {
     static let size = CGSize(width: 1060, height: 624)
-    /// The one accent (sky blue): main actions, step numbers, progress.
+    /// The one accent (navy blue): main actions, step numbers, progress.
     /// Everything else is white or grey, and green (OnbStatus.green) only says something is set up.
     static var accent: Color { Color(hex: BrandPalette.accent) }
     static var ember: Color { accent }

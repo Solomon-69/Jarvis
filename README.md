@@ -1,7 +1,7 @@
 # Jarvis
 
 A free assistant for the Mac. Say or type what you want and it does it on the screen, in your own apps: it moves the
-pointer (sky blue while it works), clicks and types. Touch the mouse or keyboard and it pauses until you let go.
+pointer (navy blue while it works), clicks and types. Touch the mouse or keyboard and it pauses until you let go.
 
 ## What you need
 

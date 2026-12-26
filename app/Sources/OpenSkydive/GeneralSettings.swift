@@ -20,9 +20,6 @@ struct GeneralSettings: View {
                 SettingToggle("Small blob at the top of the screen",
                               "On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent.",
                               isOn: $settings.blob)
-                SettingToggle("It makes room by itself",
-                              "On: it rests under the notch, or where you drag it, and moves to the nearest free place where an app has something there. Off: it never moves by itself.",
-                              isOn: Binding(get: { settings.orbPin == nil }, set: { settings.orbPin = $0 ? nil : Blob.pinHere?() })).disabled(!settings.blob)
                 SettingSlider(title: "Mouse speed", note: "How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land.") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).disabled(!settings.blob)
                 }
@@ -50,7 +47,7 @@ struct GeneralSettings: View {
                 LabeledContent {
                     Link("The original project", destination: AppVersion.original).foregroundStyle(Color.sky)
                 } label: {
-                    SettingLabel("Free and open", "A free, sky-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI.")
+                    SettingLabel("Free and open", "A free, navy-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI.")
                 }
             }
         }

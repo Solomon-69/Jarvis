@@ -1,4 +1,4 @@
-// The Mac's own pointer, moved to where the agent acts, in plain view: it goes there in a straight line (PointerPath). It is sky blue for as long as the
+// The Mac's own pointer, moved to where the agent acts, in plain view: it goes there in a straight line (PointerPath). It is navy blue for as long as the
 // agent works (WorkState, BluePointer), and then it is the only arrow there is. Nothing waits for it. The person comes first (Hands): at
 // their first touch the pointer is the Mac's own again and is not moved; when they have let go and the task goes on, it is blue where they left it.
 import AppKit

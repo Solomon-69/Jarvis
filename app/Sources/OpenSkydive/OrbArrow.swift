@@ -1,5 +1,5 @@
 // The arrow on the orb: one shape and one paint for the Dock icon, the app's own pictures and the live mark in the corner.
-// Milky glass: soft white at the tip fading to pale sky blue at the tail, a little of the sky showing through, a lighter upper edge.
+// Milky glass: soft white at the tip fading to pale blue at the tail, a little of the sky showing through, a lighter upper edge.
 import AppKit
 
 extension BrandMark {

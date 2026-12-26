@@ -1,4 +1,4 @@
-// The colour of the whole app: sky blue, and Claude's orange while Claude works the Mac from outside (ClaudeControl in src/claude-control.js).
+// The colour of the whole app: navy blue, and Claude's orange while Claude works the Mac from outside (ClaudeControl in src/claude-control.js).
 // One switch: pages read it through BrandPalette while they draw themselves, so SwiftUI draws them again when it turns; the pictures macOS
 // keeps for the app (Dock, menu bar, pointer) are changed here and in BluePointer.
 import AppKit

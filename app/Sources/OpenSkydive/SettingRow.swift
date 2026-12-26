@@ -1,5 +1,5 @@
 // The rows every Settings page is made of: a control with its name and, under the name, one short explanation in grey. The explanation
-// belongs to its control, so no line runs between the two. Also the sky-blue look the pages share: one accent, one header.
+// belongs to its control, so no line runs between the two. Also the navy-blue look the pages share: one accent, one header.
 import SwiftUI
 
 /// A name with its explanation under it.

@@ -18,6 +18,8 @@ struct OutputCard: View {
     @State private var apart: CGFloat = 0
     /// True from the close press until the output goes: the disc is being swallowed.
     @State private var closing = false
+    /// The pointer is on it: only then is there a cross to close it.
+    @State private var pointed = false
     /// When the closed card's text started to type in (TypewriterText); reset by each new text.
     @State private var revealStart = Date()
 
@@ -34,16 +36,20 @@ struct OutputCard: View {
     /// The open transcript's most height; OutputFloat sizes its panel from it.
     static let transcriptHeight: CGFloat = 230
     /// Above and below the closed text, so one line sits centred in a Pill-high capsule.
-    static let textInset: CGFloat = 10
+    static let textInset: CGFloat = 8
+    /// The answer is only its words, white on black.
+    static let words = Font.system(size: 14.5, weight: .medium)
+    /// One line of it: lower than the bar's own rows.
+    static let line: CGFloat = 36
     /// The closed card's height for `text`: one Pill row, plus a line for each line it wraps onto. The text's
-    /// width leaves room for the close disc, the insets and the symbol.
+    /// width leaves room for the close disc and the insets.
     static func closedHeight(_ text: String) -> CGFloat {
-        let width = Self.width - disc - gap - 2 * Pill.inset - Pill.spacing - 24
-        let font = NSFont.systemFont(ofSize: 16, weight: .semibold)
+        let width = Self.width - disc - gap - 2 * Pill.inset 
+        let font = NSFont.systemFont(ofSize: 14.5, weight: .medium)
         let rect = (text as NSString).boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude),
                                                    options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                    attributes: [.font: font])
-        return max(Pill.height, ceil(rect.height) + 2 * textInset)
+        return max(line, ceil(rect.height) + 2 * textInset)
     }
     /// Without a glass container (before macOS 26) the disc under the card would stack a second material.
     static var morphs: Bool {
@@ -52,18 +58,8 @@ struct OutputCard: View {
     }
 
     /// A finished, failed or queued run has an output to close; a running one does not.
-    private var closable: Bool { model.phase != .running && model.phase != .idle }
+    private var closable: Bool { pointed && model.phase != .running && model.phase != .idle }
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-
-    /// The SF Symbol for the run phase.
-    private var symbol: String {
-        switch model.phase {
-        case .running: return "sparkle"
-        case .queued: return "tray.and.arrow.down"
-        case .failed: return model.offersModel || model.offersPermissions || model.offersBrowser != nil ? "exclamationmark.triangle" : "text.bubble"
-        default: return "checkmark.circle"
-        }
-    }
 
     /// The transcript, or the activity line alone when nothing was noted (a voice error never starts a run).
     private var lines: [String] { model.transcript.isEmpty ? [model.activity] : model.transcript }
@@ -81,9 +77,10 @@ struct OutputCard: View {
         // appearance, so the card came out lighter than the bar and its text turned black.
         .environment(\.colorScheme, .dark)
         .frame(maxWidth: Self.width, alignment: settings.blob ? .center : .leading)
+        .onHover { if !closing { pointed = $0 } }
         .onAppear { revealStart = Date(); if closable { split() } }
         .onChange(of: closable) { _, now in
-            if now { revealStart = Date(); split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }
+            if now { split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }
         }
         .onChange(of: model.activity) { revealStart = Date() }
     }
@@ -93,12 +90,11 @@ struct OutputCard: View {
     private var card: some View {
         // Closed it is a Pill capsule as wide as its line (at most the bar's width, then the text wraps onto
         // more lines and the card grows down); open, the transcript hangs under a one-line header at the full width.
-        let shape = RoundedRectangle(cornerRadius: Pill.height / 2, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Self.line / 2, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: Pill.spacing) {
                 Button { withAnimation(.easeOut(duration: 0.18)) { model.outputOpen.toggle() } } label: {
                     HStack(alignment: .firstTextBaseline, spacing: Pill.spacing) {
-                        Image(systemName: symbol)
                         Group {
                             if model.outputOpen {
                                 Text(String(ui: "Output")).lineLimit(1)
@@ -106,7 +102,7 @@ struct OutputCard: View {
                                 TypewriterText(text: model.activity, start: revealStart)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                                        onClosedHeight(model.activity, max(Pill.height, ceil(h) + 2 * Self.textInset))
+                                        onClosedHeight(model.activity, max(Self.line, ceil(h) + 2 * Self.textInset))
                                     }
                             }
                         }
@@ -115,7 +111,7 @@ struct OutputCard: View {
                         if model.outputOpen { Spacer(minLength: 0) }
                     }
                     .padding(.vertical, Self.textInset)
-                    .frame(minHeight: Pill.height)
+                    .frame(minHeight: Self.line)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -129,10 +125,11 @@ struct OutputCard: View {
             }
             if model.outputOpen { transcript.padding(.bottom, Pill.inset) }
         }
-        .font(Pill.font)
+        .font(Self.words)
         .padding(.horizontal, Pill.inset)
         .frame(maxWidth: model.outputOpen ? .infinity : nil, alignment: .leading)
-        .darkGlass(in: shape)
+        .background(shape.fill(Color.black.opacity(0.92)))
+        .foregroundStyle(.white)
         .glassID("card", in: glass)
     }
 

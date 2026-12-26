@@ -3,7 +3,7 @@
 import Metal
 import QuartzCore
 
-/// `stir`, 0 to 1: how much the edge ripples and the colours churn on top of their slow flow. The size stays. `warm`, 0 to 1: from sky blue
+/// `stir`, 0 to 1: how much the edge ripples and the colours churn on top of their slow flow. The size stays. `warm`, 0 to 1: from navy blue
 /// to Claude's orange (BrandTheme).
 struct OrbLook { var phase: Float = 3, tile: Float = 0, pixel: Float = 0, stir: Float = 0, warm: Float = 0 }
 
@@ -89,8 +89,8 @@ final class OrbShader {
       return 42.0 * dot(q * q, float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
     }
     static float3 ramp(float t, float w) {
-      float3 a = mix(float3(0.075, 0.18, 0.72), float3(0.78, 0.31, 0.16), w), b = mix(float3(0.04, 0.45, 1), float3(0.87, 0.44, 0.29), w);
-      float3 c = mix(float3(0.2, 0.7, 1), float3(0.95, 0.59, 0.44), w), d = mix(float3(0.62, 0.9, 1), float3(1, 0.83, 0.73), w); t = clamp(t, 0.0, 1.0);
+      float3 a = mix(float3(0.035, 0.075, 0.33), float3(0.78, 0.31, 0.16), w), b = mix(float3(0.065, 0.165, 0.56), float3(0.87, 0.44, 0.29), w);
+      float3 c = mix(float3(0.15, 0.33, 0.80), float3(0.95, 0.59, 0.44), w), d = mix(float3(0.55, 0.71, 1), float3(1, 0.83, 0.73), w); t = clamp(t, 0.0, 1.0);
       return t < 0.33 ? mix(a, b, t / 0.33) : t < 0.68 ? mix(b, c, (t - 0.33) / 0.35) : mix(c, d, (t - 0.68) / 0.32);
     }
     static float3 flow(float2 p, float s, float ph, float w) {
@@ -106,7 +106,7 @@ final class OrbShader {
       float2 u = p / 1.2; float ru = r / 1.2, Ru = R / 1.2;
       float A = smoothstep(k.pixel, -k.pixel, r - R), e = smoothstep(Ru - 0.3, Ru, ru);
       float3 c = flow(u + k.stir * 0.16 * float2(sin(ph * 0.55), cos(ph * 0.43)), 0.8, ph, k.warm); c = mix(c, c * mix(float3(0.5, 0.7, 0.95), float3(0.95, 0.7, 0.5), k.warm), e * 0.4);
-      c += mix(float3(0.45, 0.6, 0.7), float3(0.7, 0.55, 0.42), k.warm) * smoothstep(Ru - 0.075, Ru - 0.01, ru) * (0.18 + 0.3 * smoothstep(-0.3, 0.8, u.y));
+      c += mix(float3(0.36, 0.46, 0.72), float3(0.7, 0.55, 0.42), k.warm) * smoothstep(Ru - 0.075, Ru - 0.01, ru) * (0.18 + 0.3 * smoothstep(-0.3, 0.8, u.y));
       c += float3(0.5, 0.6, 0.6) * smoothstep(0.46, 0.0, length((u - float2(-0.2, 0.44)) * float2(0.8, 1.3))) * 0.3;
       return float4(clamp(c, 0.0, 1.0) * A, A);
     }

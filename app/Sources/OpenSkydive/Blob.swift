@@ -1,4 +1,4 @@
-// The blob: Jarvis is one glass dot, there as long as the app is open. Its home is the top centre of the Mac, just under the notch, or one of the two top corners; it makes room by itself
+// The blob: Jarvis is one glass dot, there as long as the app is open. Its home is the top centre of the Mac, just under the notch, or one of the two top corners; it stays there, over buttons too, as Skydive's orb does
 // where an app has something there (OrbKeeper), and stays where the user drags it (BlobDrag). At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
 // left (to the right on the left side of the screen), to the model in use and a few buttons; a click on the
 // mark talks to it, right there; only typing opens the bar in the middle of the screen. AppSettings.blob off brings back the original
@@ -33,6 +33,8 @@ private final class BlobHost<V: View>: NSHostingView<V> {
 }
 
 private final class BlobPanel: NSPanel {
+    /// The panel's clear edge may reach under the menu bar; macOS would push the whole panel, and the orb with it, down.
+    override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect { frame }
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
@@ -46,19 +48,20 @@ final class Blob {
     private let panel: BlobPanel
     private var subs = Set<AnyCancellable>()
     private var leave: DispatchWorkItem?
-    private var keeper: OrbKeeper!, drag: BlobDrag!
+    private var drag: BlobDrag!, label: OrbLabel!
     /// Its centre in points from the top left of the screen; nil: at home.
     private var spot: CGPoint?
     private var through: DispatchWorkItem?
-
-    /// The orb's place now as `AppSettings.orbPin`, for the settings page.
-    static var pinHere: (() -> [Double])?
 
     /// The dot, and the panel it opens inside.
     static let dot: CGFloat = 60
     static let size = NSSize(width: 460, height: 96)
     /// Gap to the screen's right edge and to the menu bar: the command bar's own margin, so the bar opens in place.
     static let inset: CGFloat = 14
+    /// From the menu bar down to the orb: a hair, as Skydive has it.
+    static let under: CGFloat = 4
+    /// Where an answer begins, below the orb's centre: under the orb and the pill that stood there during the task.
+    var answerTop: NSPoint { NSPoint(x: centre.x, y: centre.y - (Self.dot / 2 + OrbLabel.gap + OrbLabel.height + 6) * CGFloat(settings.hudScale)) }
 
     init(model: HUDModel, work: WorkState, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void,
          openSettings: @escaping () -> Void) {
@@ -95,21 +98,16 @@ final class Blob {
         settings.$onboardingDone.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.sync() } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.place() } }.store(in: &subs)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.spot = nil; self?.place(); self?.keeper.changed() }
+            Task { @MainActor in self?.spot = nil; self?.place() }
         }
-        keeper = OrbKeeper(.init(home: { [weak self] in self?.home ?? .zero }, homes: { [weak self] in self?.homes ?? [:] }, radius: { settings.hudScale * Self.dot / 2 },
-                                 canMove: { [weak self] in self.map { $0.panel.isVisible && !$0.state.hovering && !$0.drag.isDragging } ?? false },
-                                 move: { [weak self] in self?.move(to: $0) }), settings: settings)
-        Self.pinHere = { [weak self] in
-            let p = self?.spot ?? self?.home ?? .zero, f = Self.screen.frame.size
-            return [p.x / f.width, p.y / f.height]
-        }
+        settings.$orbSide.dropFirst().removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.goHome() } }.store(in: &subs)
+        label = OrbLabel(model: model, work: work, state: state, settings: settings) { [weak self] in (self?.centre ?? .zero, settings.hudScale * Self.dot / 2) }
         drag = BlobDrag(panel, radius: { settings.hudScale * Self.dot / 2 }, centre: { [weak self] in self?.centre ?? .zero }, move: { [weak self] in
             guard let self else { return }
             self.hover(false, now: true)
             self.spot = self.flipped($0)
             self.place()
-        }, drop: { [weak self] in if let self { self.keeper.dropped(at: self.spot ?? self.home) } })
+        }, drop: { [weak self] in self?.dropped() })
     }
 
     /// The blob shows as long as the app is open.
@@ -121,7 +119,6 @@ final class Blob {
         }
         if !panel.isVisible { place() }
         panel.orderFrontRegardless()
-        if !QuietHarness.on { keeper.start() }
     }
 
     /// The dot's centre on the screen: the command bar flies out of it and back into it.
@@ -138,15 +135,18 @@ final class Blob {
     /// The three places it rests at, all just under the menu bar: below the notch, and the two corners.
     private var homes: [String: CGPoint] {
         let s = CGFloat(settings.hudScale), f = Self.screen.frame, vf = Self.screen.visibleFrame, d = (Self.inset + Self.dot / 2) * s
-        let y = f.maxY - vf.maxY + d
-        var all = ["centre": CGPoint(x: f.width / 2, y: y), "left": CGPoint(x: vf.minX - f.minX + d, y: y), "right": CGPoint(x: vf.maxX - f.minX - d, y: y)]
-        if let own = settings.orbOwn, own.count == 2 {
-            all["own"] = CGPoint(x: min(max(own[0] * f.width, d), f.width - d), y: min(max(own[1] * f.height, y), f.maxY - vf.minY - d))
-        }
-        return all
+        let y = f.maxY - vf.maxY + (Self.under + Self.dot / 2) * s
+        return ["centre": CGPoint(x: f.width / 2, y: y), "left": CGPoint(x: vf.minX - f.minX + d, y: y), "right": CGPoint(x: vf.maxX - f.minX - d, y: y)]
     }
 
-    /// Goes to a free place: short and smooth, or at once with Reduce Motion.
+    /// Dragged and let go: it goes to the nearest of its three places, and that is its home from now on.
+    private func dropped() {
+        let p = spot ?? home, near = homes.min { hypot($0.value.x - p.x, $0.value.y - p.y) < hypot($1.value.x - p.x, $1.value.y - p.y) }
+        if let near, near.key != settings.orbSide { settings.orbSide = near.key } else { goHome() }
+    }
+    private func goHome() { move(to: home); spot = nil }
+
+    /// Short and smooth, or at once with Reduce Motion.
     private func move(to p: CGPoint) {
         spot = p
         guard panel.isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return place() }
@@ -156,11 +156,13 @@ final class Blob {
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.1, 1)
             panel.animator().setFrame(f, display: true)
         }
+        label.place()
     }
 
     /// The agent is about to act at `p` (from the top left of the screen): its click goes to the app, not to the orb above it.
     func letThrough(_ p: CGPoint) {
         let c = spot ?? home
+        label.letThrough(flipped(p))
         guard hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale else { return }
         through?.cancel()
         panel.ignoresMouseEvents = true
@@ -186,6 +188,7 @@ final class Blob {
         contentScale.set(settings.hudScale)
         let f = frame()
         if panel.frame != f { panel.setFrame(f, display: true) }
+        label?.place()
     }
 
     /// The panel round the orb's place, on the side with room for it to open.

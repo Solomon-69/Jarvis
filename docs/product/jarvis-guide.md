@@ -31,7 +31,7 @@ Jarvis is based on the OpenSkydive project and is not affiliated with OpenAI.
 ## The blue pointer and your mouse
 <!-- keywords: 鼠标,滑鼠,光标,游标,游標,看不到鼠标,看不到滑鼠,没有鼠标,沒有滑鼠,虚拟鼠标,虛擬滑鼠,暂停,暫停,cursor,pointer,mouse,blue,cannot see cursor,invisible cursor,missing cursor,pause,touch -->
 
-While Jarvis works, your own Mac pointer turns sky blue and moves to each step. There is no second pointer.
+While Jarvis works, your own Mac pointer turns navy blue and moves to each step. There is no second pointer.
 
 - **Touch the mouse, trackpad or keyboard and Jarvis pauses.** The pointer is yours. It carries on by itself shortly
   after you let go.

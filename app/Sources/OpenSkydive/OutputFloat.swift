@@ -33,6 +33,8 @@ final class OutputFloat {
     private let barFrame: () -> NSRect
     /// Whether the command bar is on screen; with it away the card goes under RunBadge (HUDController sets it).
     var barVisible: () -> Bool = { false }
+    /// Under the orb and its label (Blob.answerTop).
+    var answerTop: (() -> NSPoint)?
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
@@ -132,7 +134,7 @@ final class OutputFloat {
         }
     }
 
-    /// With the blob on, answers always come in the middle of the screen, where the bar opens.
+    /// With the orb on, answers always come right under it.
     private var atBar: Bool { settings.resultsAtBar || settings.blob }
 
     private func appear() {
@@ -155,10 +157,12 @@ final class OutputFloat {
     /// Under the bar, or with the bar away under RunBadge's mark and capsule, which hang from the bar's top edge.
     /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
     private func barSlot(_ size: NSSize) -> NSRect {
+        // With the orb: always centred under it, the same place in every app (Skydive's black pill under its label).
+        if settings.blob, !barVisible(), let top = answerTop?() {
+            return clamped(NSRect(x: top.x - size.width / 2, y: top.y - size.height + scaled(Self.margin), width: size.width, height: size.height), near: top)
+        }
         let bar = barFrame()
-        // With the blob on, the answer is in the middle of the screen: in the bar's own place, or right under it.
-        let under = settings.blob ? (barVisible() ? bar.maxY - scaled(2 * Self.margin + 56 - 8) : bar.maxY - scaled(Self.margin))
-            : barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
+        let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
         return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
     }
