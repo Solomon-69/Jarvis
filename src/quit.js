@@ -45,5 +45,6 @@ export async function quitStep(x, app, on, now = Date.now) {
   }
   memo.delete(key);
   if (r.state === "not-running") return `${app} was not running: nothing to quit`;
+  if (r.state === "closing") return `quit ${r.name ?? app}: its windows are closed, and it ends by itself in a moment`;
   return `quit ${r.name ?? app}: all its windows and tabs are closed and it is no longer running`;
 }

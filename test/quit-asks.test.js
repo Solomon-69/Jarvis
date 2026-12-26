@@ -69,3 +69,8 @@ test("an app that hangs is asked once, gets no Escape, and is named as hanging",
   assert.match(JSON.stringify(r), /Chess hangs/);
   assert.deepEqual(x.calls, [["quit", "Chess"]]);
 });
+
+test("an app whose windows are gone but which takes its time to end is quit: nobody waits for it", async () => {
+  const x = fakeX({ quitEscape: true, states: ["closing"] });
+  assert.match(await quitStep(x, "Stocks", async () => {}), /windows are closed/);
+});
