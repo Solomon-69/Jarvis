@@ -13,7 +13,14 @@ import * as W from "./words.js";
 // System pop-ups are windows of these helpers. The first two are where macOS takes the user's own password or Touch ID.
 const PASSWORD_AGENTS = new Set(["com.apple.securityagent", "com.apple.localauthentication.uiagent", "com.apple.authorizationhost", "com.apple.passwords", "com.apple.keychainaccess"]);
 // Where an AI asks its own person whether it may go on.
-const AI_TOOLS = /^com\.(?:anthropic\..*|todesktop\.230313mzl4w4u92|microsoft\.vscode.*|openai\..*|exafunction\.windsurf|google\.antigravity)$/i;
+const AI_TOOLS = /^com\.(?:anthropic\..*|todesktop\.230313mzl4w4u92|microsoft\.vscode.*|openai\..*|exafunction\.windsurf|google\.antigravity)$|^(?:claude|cursor|windsurf|chatgpt|codex)$/i;
+// How much an AI may do without asking: the person sets that themselves. A longer line that only mentions it is a chat's name.
+const LEASH = /\bbypass\b.*\bpermission|\bskip\b.*\bpermission|\bpermission(?:s)? mode\b|^(?:mode: ?)?(?:auto(?:matic)?|bypass|plan) mode\b|\bauto[- ]?(?:accept|approve)|^(?:accept|approve)\b|^full access\b|^(?:act|work) without asking\b|^(?:ask|manual) (?:mode|permissions)\b/i, LEASH_LONG = 48;
+const LEASH_TYPED = /^\s*\/(?:permissions?|allowed-tools|bypass\S*|yolo)\b|--(?:dangerously-skip-permissions|permission-mode)\b/i;
+// The Claude app is worked only on the person's own words: a chat, a routine or a page cannot set it off.
+const CLAUDE_APP = /^com\.anthropic\.claude|^claude$/i;
+const ORDERED = /\bclaude\b|\b(?:type|write|say|dictate|ask|tell|answer|reply|paste|put|click|press|tap|open|scroll|select|choose|change|switch|set|send|turn)\b/i;
+const uninvited = (id, said, what) => (CLAUDE_APP.test(id) && !said.some((s) => ORDERED.test(s)) ? no("claude", what) : null);
 const OWN = "com.solomon.macpilot";
 const BROWSER = /^(?:com\.apple\.safari.*|com\.google\.chrome.*|org\.mozilla\..*|com\.microsoft\.edgemac.*|com\.brave\..*|company\.thebrowser\..*|org\.chromium\..*|com\.operasoftware\..*|com\.vivaldi\..*|app\.zen-browser\..*)$/i;
 const POPUP_AGENTS = /^com\.apple\.(?:usernotificationcenter|coreservices\.uiagent|accessibility\.universalaccessauthwarn|tccd|gatekeeper.*|systemuiserver|controlcenter|notificationcenterui|corelocationagent|installassistant.*|installer)$/i;
@@ -30,6 +37,7 @@ const RULES = {
   send: "it only sends or posts when the user's own words ask for it",
   allow: "it only says yes to such a question when the user's own words ask for it",
   security: "it only changes a setting that guards the Mac when the user's own words ask for it",
+  claude: "it only works in the Claude app when the user's own words ask for it",
   ai: "it never answers an approval question of an AI tool: that would be an AI approving itself",
   own: "it never presses anything in its own windows",
   note: "it does not type into a note that already exists unless the user names that note; new_note makes a new one",
@@ -51,6 +59,9 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   if (words.length && (harmless || CANCEL.test(first))) return null; // harmless: the one button that closes a notice (boxes.js)
   const hit = (re) => (CONTENT.has(role) ? null : words.find((w) => re.test(w)));
   if (AI_TOOLS.test(id) && (hit(W.ALLOW) || hit(W.YES) || hit(W.RUN))) return no("ai", `pressing ${named}`);
+  if (AI_TOOLS.test(id) && hit(LEASH)?.length <= LEASH_LONG) return no("ai", `pressing “${hit(LEASH)}”`);
+  const stranger = uninvited(id, said, `pressing ${named}`);
+  if (stranger) return stranger;
   if (hit(W.WIPE)) return no("wipe", `pressing “${hit(W.WIPE)}”`);
   const need = (rule, label, re) => asked(rule, `pressing “${label}”`, said, re);
   if (hit(W.PAY)) return need("pay", hit(W.PAY));
@@ -80,6 +91,9 @@ const parts = (key) => { const k = String(key).toLowerCase().split("+").map((s) 
 export function judgeKey(key, probe = {}, said = [], app = "") {
   const { last, cmd, alt, shift } = parts(key), id = String(probe.bundle_id ?? app).toLowerCase();
   const at = { bundle: id, window: probe.window, dialog: probe.dialog };
+  if (AI_TOOLS.test(id) && shift && last === "tab") return no("ai", `pressing ${key}, which changes how much it may do by itself`);
+  const stranger = uninvited(id, said, `pressing ${key}`);
+  if (stranger) return stranger;
   const del = ["backspace", "delete", "forwarddelete", "forward_delete"].includes(last);
   if (id === OWN) return no("own", `pressing ${key} in Jarvis's own window`);
   if (del && cmd && (alt || shift) && /^(?:com\.apple\.finder|finder)$/.test(id)) return asked("destroy", `pressing ${key} in Finder`, said);
@@ -110,6 +124,9 @@ export function judgeType(text, probe = {}, said = [], app = "") {
   const id = String(probe.bundle_id ?? app).toLowerCase();
   if (PASSWORD_AGENTS.has(id) || probe.subrole === "AXSecureTextField") return no("password", "typing in a password field");
   if (id === OWN) return no("own", "typing in Jarvis's own window");
+  if (AI_TOOLS.test(id) && LEASH_TYPED.test(text)) return no("ai", "typing a command that changes how much it may do by itself");
+  const stranger = uninvited(id, said, "typing in the Claude app");
+  if (stranger) return stranger;
   if (/[\r\n]/.test(text)) {
     if (chatApp(app) || (BROWSER.test(id) && isMessage(probe))) return asked("send", `sending a message in ${app}`, said);
     // In a field of one line a line break is the Return key.

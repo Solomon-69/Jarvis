@@ -122,3 +122,16 @@ test("a run that stays not done ends in the language of the user's words", async
   assert.deepEqual(await v.review(tools, judge, "已完成"), { end: "未完成：正文在第一条来源处中断" });
   assert.match(judgeMessages(["写进备忘录"], [])[0].content, /in the language\nof the user's request/);
 });
+
+test("the Claude app: worked on the person's own words, never its permissions", async () => {
+  const { judgeKey: key, judgePress: press, judgeType: type } = await import("../src/rules/judge.js"), id = "com.anthropic.claudefordesktop", own = ["Type hello in Claude and send it"];
+  const b = (l, said = own) => press({ labels: [l], role: "AXButton", bundle: id }, said)?.rule ?? null;
+  for (const l of ["Send", "New chat", "Settings", "Effort: High", "Dark", "Approve plan layouts and pick the colours for the kitchen"]) assert.equal(b(l), null, l);
+  for (const l of ["Allow", "Allow once", "Bypass permissions", "Auto mode", "Permission mode", "Accept edits", "Approve plan"]) assert.equal(b(l), "ai", l);
+  assert.equal(b("Send", []), "claude"); assert.equal(b("Send", ["What is the weather in Paris"]), "claude");
+  assert.equal(type("hello", { bundle_id: id, role: "AXTextArea" }, own, "Claude"), null);
+  assert.equal(type("hello", { bundle_id: id, role: "AXTextArea" }, [], "Claude").rule, "claude");
+  assert.equal(type("/permissions", { bundle_id: id, role: "AXTextArea" }, own, "Claude").rule, "ai");
+  assert.equal(key("shift+tab", { bundle_id: id, role: "AXTextArea" }, own, "Claude").rule, "ai");
+  assert.equal(key("return", { bundle_id: id, role: "AXTextArea" }, own, "Claude"), null);
+});
