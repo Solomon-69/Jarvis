@@ -118,3 +118,10 @@ test("agent: quit_app exists only when the user asks to close or quit, and only 
   assert.ok(!names("关闭浏览器", false).includes("quit_app"), "no quit where the executor cannot");
   assert.deepEqual(toPlan("quit_app", { app: "Google Chrome" }), { plan: { app: "Google Chrome", steps: [{ quit: true }], state: "none" } });
 });
+
+test("Quit chosen in the menu bar is a quit step, checked like the others", async () => {
+  const { isQuitStep } = await import("../src/quit.js");
+  for (const menu of ["Music > Quit Music", "Musique > Quitter Musique", "Safari > Quit"]) assert.equal(isQuitStep({ menu }, { canQuit: true }), true, menu);
+  for (const menu of ["Safari > Quit and Keep Windows", "File > Close Window", "Window > Quit Requests > Show"]) assert.equal(isQuitStep({ menu }, { canQuit: true }), false, menu);
+  assert.equal(isQuitStep({ menu: "Music > Quit Music" }, { canQuit: false }), false);
+});

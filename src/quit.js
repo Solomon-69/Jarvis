@@ -13,7 +13,10 @@ const QUIT_CHORD = /^(cmd|command|super|meta)\+q$/i;
 export const QUIT_ASKED_MS = 60_000;
 const asked = new WeakMap(); // executor -> Map(lower-cased app -> {at, name})
 
-export const isQuitStep = (step, x) => "quit" in step || ("key" in step && !!x?.canQuit && QUIT_CHORD.test(String(step.key).replace(/\s+/g, "")));
+// "Music > Quit Music" chosen in the menu bar quits too, and is checked in the same way: an app with a question open does not go.
+const QUIT_MENU = /^[^>]+>\s*(?:quit|quitter|salir de)(?:\s(?!and\b|et\b|y\b)[^>]*)?$/i;
+
+export const isQuitStep = (step, x) => "quit" in step || (typeof step.menu === "string" && !!x?.canQuit && QUIT_MENU.test(step.menu.trim())) || ("key" in step && !!x?.canQuit && QUIT_CHORD.test(String(step.key).replace(/\s+/g, "")));
 
 const stillRunning = (name, waited, escaped) => new Error(`${name} is still running ${waited} s after it was asked to quit${escaped ? ", also after Escape" : ""}: ` +
   "it is most likely asking something first (exit or minimize to tray? unsaved changes? close all tabs?). Observe it and answer that dialog; " +
