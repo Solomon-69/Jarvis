@@ -18,13 +18,19 @@ export function planPart(text, at = {}, options) {
   return whole && ONE_WORD.test(text) ? { ...whole, ends: true } : whole;
 }
 
-function plainPart(text, at, { plan = instantPlan } = {}) {
-  const web = webPart(text, at);
-  if (web) return web;
-  const p = plan(text);
-  if (!p?.rounds.length || p.rounds.length > 3) return null;
+const START = /^\W*(?:(?:and|then|also|now|so|okay|ok)\b[\s,]*)+/i; // "Then open Calendar", said after a pause
+// "text edit" is TextEdit, and "FontBook" is Font Book.
+const spelt = (t) => [t, t.replace(/([a-z])([A-Z])/g, "$1 $2"), t.replace(/^(\W*(?:open|start|launch|quit|close|hide)) (\p{L}+) (\p{L}+)\W*$/iu, "$1 $2$3")];
+
+function plainPart(words, at, { plan = instantPlan } = {}) {
+  const text = String(words).replace(START, "") || String(words);
+  const web = webPart(text, at), named = web?.calls[0].name === "first_rule"; // something on the page, by its name: only if it is nothing Jarvis knows ("open a new tab")
+  if (web && !named) return web;
+  let p = null;
+  for (const t of new Set(spelt(text))) if ((p = plan(t))?.rounds.length) break;
+  if (!p?.rounds.length || p.rounds.length > 3) return named ? web : null;
   const calls = p.rounds.flat(), url = calls.length === 1 && calls[0].name === "open_app" && (calls[0].args.url ?? (calls[0].args.search ? `https://www.google.com/search?q=${encodeURIComponent(calls[0].args.search)}` : null));
-  if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
+  if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site && !at.old ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
   const app = calls.find((c) => c.name === "open_app")?.args.app;
   return { calls, at: app ? { app, site: isBrowser(app) ? at.site : null } : {}, ends: calls.some((c) => OPEN.has(c.name) || c.name === "type_text"), answer: p.check };
 }

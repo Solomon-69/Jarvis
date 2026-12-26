@@ -5,7 +5,7 @@
 import { planPart, WEIGHTY } from "./plan.js";
 import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
-const KEEP_MS = 60_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
+const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 const keyOf = (calls) => JSON.stringify(calls ?? null);
 
 export class Live {
@@ -19,7 +19,7 @@ export class Live {
     const t = this.takes.get(take) ?? { id: take, did: [], idle: Promise.resolve(), told: 0, first };
     this.takes.set(take, t);
     Object.assign(t, { at: this.now(), text, final });
-    const { parts: list, back } = parts(text);
+    const { parts: heard, back } = parts(text), list = this.widen(heard);
     if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
     const last = list.at(-1)?.text ?? "";
@@ -31,6 +31,17 @@ export class Live {
     t.back = back;
     this.go(t);
     return t;
+  }
+
+  // "Open Font Book, then System Settings": two apps, though "open" is said once.
+  widen(list) {
+    return list.flatMap((p) => {
+      const m = /^(\W*(?:please )?(?:open|launch|start) )(.+)$/i.exec(p.text), names = m?.[2].split(/\s*(?:,\s*(?:and then|and|then)?|\b(?:and then|and|then)\b)\s+/i).map((s) => s.trim());
+      if (!m || names.length < 2) return [p];
+      const all = names.map((n, i) => ({ ...p, text: `${m[1]}${n}`.trim(), over: p.over || i < names.length - 1 })), last = all.at(-1);
+      const good = (x) => this.plan(x.text, {})?.calls.every((c) => c.name === "show_app");
+      return all.slice(0, -1).every(good) && (good(last) || !last.over) ? all : [p];
+    });
   }
 
   // The agent was given words that were heard wrong ("open the door"), and what they are now ("open the Downloads folder") needs no thought: as
@@ -66,7 +77,7 @@ export class Live {
     if (guess || hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
     if (!p.ended) return plan && !plan.ends ? OPEN_MS : SLOW_MS;
     if (t.twice) return HOLD_MS; // heard the same way twice
-    return plan ? (plan.ends ? SLOW_MS : HOLD_MS) : SURE_MS; // "search for the Sharp" was the start of "piano music"
+    return plan ? (plan.ends ? SURE_MS : HOLD_MS) : SURE_MS; // "search for the Sharp" was the start of "piano music"
   }
 
   later(t, i, ms) {
@@ -81,8 +92,8 @@ export class Live {
     t.timer?.unref?.();
   }
 
-  /** Where the sentence has got to before part i: the site or app of the last part done. */
-  place(t, i) { return t.did.slice(0, i).reduce((at, d) => ({ ...at, ...d.at }), {}); }
+  /** Where the sentence has got to before part i: the site or app of the last part done. After a pause it goes on from there: "… and search for maps". */
+  place(t, i) { return t.did.slice(0, i).reduce((at, d) => ({ ...at, ...d.at, old: false }), this.where && this.now() - this.where.time < PLACE_MS ? { ...this.where.at, old: !/^\W*(?:and|then|also)\b/i.test(t.text) } : {}); }
 
   // Does part i. False when nothing after it may start: it waits for the end of the sentence, or for the agent.
   commit(t, i, plan) {
@@ -162,6 +173,7 @@ export class Live {
     this.takes.delete(t.id);
     if (t.agentRun) { t.speaking.end(); return { agentRun: t.agentRun }; }
     if (!t.did.length) return null;
+    this.where = { at: this.place(t, t.did.length), time: this.now() };
     const end = t.did.at(-1), there = end.calls.length === 1 && end.calls[0].name === "web_go" ? end.calls[0].args.url : null; // the page is looked at once, at the end
     if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words) }; }).catch(() => {});
     const rest = t.list.slice(t.did.length).map((p) => p.text).join(", then ");

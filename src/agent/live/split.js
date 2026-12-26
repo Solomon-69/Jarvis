@@ -49,7 +49,10 @@ function corrected(was, now) {
   const num = /^(?:to )?(\d+|zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i.exec(t);
   if (num && /\d+|\b(?:zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i.test(was)) return was.replace(/(?:\d+|\b(?:zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b)(?!.*\d)/i, num[1]) + t.slice(num[0].length);
   const verb = /^((?:please )?(?:search (?:youtube |google |wikipedia |amazon )?for|look up|look for|go to|go on|turn (?:on|off|up|down)|switch to|play|open(?: up)?|launch|start|close|quit|visit|show(?: me)?|find|click(?: on)?|press|google|watch))\s+/i.exec(was);
-  return verb ? `${verb[1]} ${t.replace(/^(?:for|to|on)\s+/i, "")}` : t;
+  // "Search for lemon cake on YouTube, actually, carrot cake": still on YouTube.
+  const where = /\s(?:on|in)\s+(?:youtube|google|wikipedia|github|amazon|reddit|maps|safari|notes)$/i, tail = where.test(t) ? "" : where.exec(trim(was))?.[0] ?? "";
+  const all = t.replace(/^(?:for|to|on)\s+/i, ""), first = trim(cut(`find ${all}`)[0] ?? "").replace(/^find /, "");
+  return verb ? `${verb[1]} ${first}${tail}${all.slice(first.length)}` : t;
 }
 
 /** { parts: [{ text, over }], back }: `back` says that the last part was taken back and nothing has come in its place yet. */

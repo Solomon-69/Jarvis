@@ -18,9 +18,10 @@ export async function runWebGo({ url, tab } = {}, { rt } = {}) {
 /** At the end of the sentence: did the page they asked for come? If not, it is opened the other way. */
 export async function runWebThere({ url } = {}, { rt } = {}) {
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app;
-  for (const end = Date.now() + THERE_MS; Date.now() < end; await wait(80)) {
+  const from = Date.now();
+  for (const end = from + THERE_MS; Date.now() < end; await wait(80)) {
     const p = await x?.page?.(app).catch(() => null);
-    if (p?.title && related(p.url, url)) return { app, text: `ok: “${p.title.slice(0, 80)}” is open` };
+    if (p?.title && related(p.url, url) && (Date.now() - from > 2500 || (at(p.url, url) && p.loaded))) return { app, text: `ok: “${p.title.slice(0, 80)}” is open` };
   }
   return { app, text: await openWeb(app, webTarget(app, { url }), { x }) };
 }
@@ -59,7 +60,7 @@ export async function runPickResult({ n = 1, from } = {}, { rt, agent, signal } 
     if (!p?.url || !/^https?:/.test(p.url) || !there(p.url)) continue;
     list = results(await x.ax(app).catch(() => ""));
     // YouTube keeps the videos of the page before under the new address for a moment: results speak of what was searched for.
-    if (words.length && Date.now() - t0 < 4000 && !list.slice(0, 4).some((r) => words.some((w) => r.name.toLowerCase().includes(w)))) { was = null; continue; }
+    if (words.length && Date.now() - t0 < 4000 && !list.slice(0, 5).some((r) => words.filter((w) => r.name.toLowerCase().includes(w)).length >= Math.ceil(words.length * 0.6))) { was = null; continue; }
     if (list.length >= Math.max(1, n) && was === `${p.url} ${list[0].name}`) break;
     was = list.length ? `${p.url} ${list[0].name}` : null;
   }

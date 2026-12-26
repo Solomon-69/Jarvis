@@ -43,9 +43,9 @@ export function webPart(text, at = {}) {
   let m;
   if ((m = /^(?:open|go (?:on)?to|go on|visit|load|bring up|show me|pull up|take me to|head to)\s+(.+?)(?:\s+(?:in|on|with)\s+(?:safari|the browser|a new tab))?$/i.exec(t))) {
     const site = siteNamed(m[1]);
-    if (site) return { calls: [call("web_go", { url: SITES[site][0], tab: at.site ? "same" : "new" })], at: { site, list: SITES[site][0] }, ends: false };
+    if (site) return { calls: [call("web_go", { url: SITES[site][0], tab: at.site && !at.old ? "same" : "new" })], at: { site, list: SITES[site][0] }, ends: false };
   }
-  if ((m = /^(?:search|look up|look for|find|google)(?: (?:on |in )?(youtube|google|wikipedia|github|amazon|reddit))?(?: for)?\s+(?:for\s+)?(.+?)(?:\s+(?:on|in)\s+([\p{L} ]+?))?$/iu.exec(t))) {
+  if ((m = /^(?:search|look up|look for|find(?! out\b)|google)(?: (?:on |in )?(youtube|google|wikipedia|github|amazon|reddit))?(?: for)?\s+(?:for\s+)?(.+?)(?:\s+(?:on|in)\s+([\p{L} ]+?))?$/iu.exec(t))) {
     const named = m[3] ? siteNamed(m[3]) : null, site = named ?? (m[1] ? siteNamed(m[1]) : /^google\b/i.test(t) ? "google" : /^(?:search|look up)/i.test(t) || at.site ? at.site : null);
     const what = m[3] && !named ? `${m[2]} ${/\s(on|in)\s/i.exec(t.slice(t.toLowerCase().lastIndexOf(m[2].toLowerCase())))?.[1] ?? "in"} ${m[3]}` : m[2];
     if (site && SITES[site]?.[1] && !/^(?:it|that|this|them)$/i.test(what)) return { calls: [call("web_go", { url: SITES[site][1](what.replace(/^["“]|["”]$/g, "")), tab: at.site ? "same" : "new" })], at: { site, list: SITES[site][1](what.replace(/^["“]|["”]$/g, "")) }, ends: true };
@@ -54,10 +54,12 @@ export function webPart(text, at = {}) {
     return { calls: [call("pick_result", { n: NTH[m[1].toLowerCase()], ...(at.list && { from: at.list }) })], at: { site: at.site }, ends: false };
   if ((m = /^(?:click(?: on)?|press|go to|open|show me|select|choose)\s+(?:the\s+)?(.{3,40}?)(?:\s+(?:page|tab|section|button|link|menu))$/i.exec(t)) && at.site && !NTH[m[1].toLowerCase()])
     return { calls: [call("first_rule", { act: `click ${m[1]}`, place: at.site, site: true })], at: { site: at.site }, ends: false };
+  if ((m = /^(?:click(?: on)?|press|tap)\s+(?:the\s+|on\s+)?((?!it$|that$|this$|there$).{2,40})$/i.exec(t)) && at.site && !NTH[m[1].split(" ")[0].toLowerCase()])
+    return { calls: [call("first_rule", { act: `click ${m[1]}`, place: at.site, site: true })], at: { site: at.site }, ends: true };
   if ((m = /^(?:open|go to|show(?: me)?)\s+(?:the\s+|my\s+)?(downloads|documents|desktop|pictures|movies|music|applications)\s+folder$/i.exec(t))) return { calls: [call("show_place", { folder: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })], at: { app: "Finder", site: null }, ends: false };
   if (at.app === "Maps" && (m = /^(?:search(?: for)?|find|look for|look up|show(?: me)?|go to|zoom (?:in )?(?:on|to))\s+(?:me\s+)?(.+)$/i.exec(t)) && !siteNamed(m[1])) return { calls: [call("show_place", { map: m[1] })], at: { app: "Maps", site: null }, ends: true };
   if (at.app === "Notes" && /^(?:make|create|start|open|add) (?:a |an? )?(?:new |empty |blank )?note$/i.test(t) || /^open (?:a )?new window$/i.test(t)) return { calls: [call("in_front", { action: "new_window" })], at: {}, ends: false };
   if ((m = /^(?:show me|check|look up|what's|tell me) the weather(?: (?:in|for) (.+))?$/i.exec(t))) return { calls: [call("web_go", { url: SITES.google[1](`weather ${m[1] ?? ""}`.trim()), tab: at.site ? "same" : "new" })], at: { site: "google" }, ends: true };
-  if (/^(?:go|take me) back(?: a page)?$/i.test(t) && at.site) return { calls: [call("in_front", { action: "back" })], at: { site: at.site }, ends: false };
+  if (/^(?:go|take me) back(?: a page)?$/i.test(t) && at.site) return { calls: [call("in_front", { action: "back" })], at: { site: at.site }, ends: true };
   return null;
 }

@@ -85,3 +85,14 @@ test("sites by the names people use, and the results of a page", () => {
   const ax = "1 heading Suggested products\n2 link Ad: a piano\n5 heading Calm Piano Music 2 hours\n\t6 link Calm Piano Music 2 hours, Help: Calm\n9 heading most beautiful\n\t10 link most beautiful";
   assert.deepEqual(results(ax).map((r) => r.index), [6, 10]);
 });
+test("a correction keeps the site, and a sentence goes on after a pause where it was", async () => {
+  assert.deepEqual(texts("Search for lemon cake on YouTube, actually, carrot cake, and play the second one."), ["Search for carrot cake on YouTube", "play the second one"]);
+  assert.deepEqual(planPart("find out when Mozart was born", { site: "wikipedia" }), null);
+  assert.equal(planPart("Open a new tab", { site: "amazon" }).calls[0].args.action, "new_tab");
+  assert.equal(planPart("click Downloads", { site: "web" }).calls[0].name, "first_rule");
+  assert.equal(planPart("And search for old maps", { site: "reddit" }).calls[0].args.tab, "same");
+});
+test("several apps after one open are opened one after the other", async () => {
+  const { log } = await speak([[300, "Open Notes"], [900, "Open Notes, then Chess"], [1900, "Open Notes, then Chess, and open Maps"]]);
+  assert.deepEqual(log.map((l) => l.undo ? `undo ${l.undo}` : l.words), ["Open Notes", "Open Chess", "open Maps"]);
+});
