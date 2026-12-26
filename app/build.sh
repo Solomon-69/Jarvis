@@ -50,8 +50,7 @@ if command -v cpu-build-gate >/dev/null; then cpu-build-gate run -- "${BUILD[@]}
 BIN="$(swift build -c release --package-path "$APP_DIR" --show-bin-path)/OpenSkydive"
 
 # 2. Bundle layout.
-VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -1)
-BUILD_NO=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)
+read -r VERSION BUILD_NO <<< "$("$ROOT/tools/version.sh")" # 1.0.<how many changes>
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/service"
 cp "$BIN" "$OUT/Contents/MacOS/$NAME"
@@ -101,6 +100,7 @@ fi
 rsync -a --delete --exclude test --exclude bench --exclude '*.d.ts' --exclude '*.d.cts' --exclude '*.d.mts' --exclude '*.map' --exclude 'README*' --exclude 'CHANGELOG*' \
   --exclude '/node_modules/zod/src' --exclude '/node_modules/zod/**/*.cjs' --exclude '/node_modules/@modelcontextprotocol/sdk/dist/cjs' --exclude '/node_modules/.package-lock.json' "$SERVICE_SRC/bin" "$SERVICE_SRC/src" "$SERVICE_SRC/skills" "$SERVICE_SRC/package.json" \
   "$ROOT/node_modules" "$OUT/Contents/Resources/service/"
+sed -i '' "s/\"version\": *\"[^\"]*\"/\"version\": \"$VERSION\"/" "$OUT/Contents/Resources/service/package.json" # the service says the same number
 # Jarvis's answers about itself (src/agent/product-docs.js reads service/docs/product).
 mkdir -p "$OUT/Contents/Resources/service/docs"
 cp -R "$SERVICE_SRC/docs/product" "$OUT/Contents/Resources/service/docs/"

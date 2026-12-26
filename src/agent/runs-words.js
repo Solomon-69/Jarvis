@@ -4,9 +4,10 @@ import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
 import { goOn } from "./live/index.js";
 import { apart, going } from "./next.js";
-import { besideRun, instantPlan, readsAsRequest, startInstant } from "./instant.js";
-import { answerTo, onlySays, tellAside } from "./aside.js";
+import { besideRun, instantPlan, pointed, readsAsRequest, startInstant } from "./instant.js";
+import { answerTo, halves, mayBeMeant, onlySays, tellAside } from "./aside.js";
 import { RunBrains } from "./runs-brains.js";
+import { plainText } from "./live/split.js";
 
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
 const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -45,6 +46,7 @@ export class RunWords extends RunBrains {
     const t0 = Date.now();
     const before = this.heldTake.take();
     const verdict = await classifyIntent(brain, text, { running, lastAnswer, before, sinceLast: this.room?.some ? Infinity : Date.now() - (this.talkedAt ?? 0) }, options).then((v) => (early ? { ...v, instruction: true } : v));
+    if (verdict.instruction === false && verdict.by === "words" && mayBeMeant(this, a, text)) { this.rt.log?.("agent intent: a task runs, so the one who talks decides"); return { instruction: true, reason: "said during a task", by: "talker" }; }
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;
@@ -64,7 +66,8 @@ export class RunWords extends RunBrains {
     // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
     if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
     if (!run.instant && besideRun(this, text, context)) return run;
-    run.steer(text, this.early.into(text, context), { soft: !turnsAround(text) });
+    run.steer(text, this.early.into(text, context), { soft: !turnsAround(text), weak: this.unsure === plainText(text) });
+    this.unsure = null;
     return run;
   }
 
@@ -76,8 +79,11 @@ export class RunWords extends RunBrains {
     if (live?.run) return live.run;
     if (live) ({ instruction: text, context } = live);
     const at = going(this.active) && !this.active.instant && typeof text === "string" && text.trim() ? this.active : null;
-    if (at && !context?.point && onlySays(instantPlan(text)) && besideRun(this, text, context)) return at; // a sum, the time: at once
-    const answer = at && !context?.point ? await answerTo(this, at, text) : null; // a question: answered beside the task
+    const free = at && !pointed(context); // "no pictures at the pointer" (point.shots) comes with every word while that is off: it is no place
+    const two = free ? halves(text) : null;
+    if (two) { void this.said(id, two.question, context).catch((e) => this.rt.log?.(`a question beside the task: ${e.message}`)); return this.said(id, two.rest, context); }
+    if (free && onlySays(instantPlan(text)) && besideRun(this, text, context)) return at; // a sum, the time: at once
+    const answer = free ? await answerTo(this, at, text) : null; // a question: answered beside the task
     if (at?.stopped || at?.result?.state === "stopped") return null; // "stop" came while the words were read
     if (answer !== null) {
       this.talkedAt = Date.now();

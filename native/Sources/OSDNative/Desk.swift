@@ -28,6 +28,8 @@ enum Desk {
         }
         _ = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
         guard let got = AXHelpers.frame(win) else { throw NativeError.failed("the window is gone") }
+        DockRoom.placed(win, pid: pid, frame: got, area: area)
+        DockRoom.lift(pid: pid, area: area, but: part == "centre" ? nil : win)
         guard abs(got.minX - want.minX) <= 30, abs(got.minY - want.minY) <= 30 else { throw NativeError.failed("the window did not move") }
         return ["x": Double(got.minX), "y": Double(got.minY), "width": Double(got.width), "height": Double(got.height)]
     }

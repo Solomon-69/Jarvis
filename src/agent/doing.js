@@ -44,7 +44,7 @@ const TOOLS = {
   new_note: () => "Writing a note", notes: (a) => (a.add_to ? "Writing in the note" : "Looking in Notes"), reminders: (a) => REMINDERS[a.action] ?? "Reminders", calendar: (a) => CALENDAR[a.action] ?? "Calendar",
   document: () => "Writing a document", calculate: () => "Working it out", check_dates: () => "Checking the dates", shortcuts: (a) => (a.name ? `Running ${cut(a.name, 24)}` : "Looking at Shortcuts"),
   numbers: () => "Working in Numbers", pages: () => "Writing in Pages", textedit: () => "Writing in TextEdit", keynote: () => "Working in Keynote", quicktime: () => "Working on the video",
-  system_appearance: () => "Changing the look", system_popup: () => "Answering a box", open_blocked_app: () => "Opening {app}", remember: () => "Remembering that", hand_to_user: () => "Your turn",
+  system_appearance: () => "Changing the look", system_popup: () => "Answering a box", open_blocked_app: () => "Opening {app}", remember: () => "Remembering that", login: () => "Signing in", hand_to_user: () => "Your turn",
   open_settings: () => "Opening Settings", resize_bar: () => "Changing the bar", place_bar: () => "Moving the bar", change_settings: () => "Changing a setting", product_docs: () => "Looking that up", mark_screen: () => "Showing you",
   own_answer: () => "Thinking",
   onshape_model: (a) => (a.change ? "Changing the model" : "Building the model"),

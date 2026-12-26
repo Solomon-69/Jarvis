@@ -95,3 +95,12 @@ it("a wait ends early on a screen that stands still, unless the plan gave its ow
   assert.ok(Date.now() - from < 5000);
   await assert.rejects(eng.until("App", { ax_contains: "other" }, null, 300), /not met in 300 ms/);
 });
+
+it("a plan that only read is not followed by another look at the whole page", async () => {
+  let looks = 0;
+  const eng = new Engine({ ax: async () => (looks++, "0 standard window Danube, ID: w\n\t1 text Value: Length 2,850 km") }, {});
+  const found = await eng.plan({ app: "Safari", steps: [{ read: "Length" }], state: "settled" });
+  assert.deepEqual([found.ok, found.state, looks], [true, "", 1]);
+  const missing = await eng.plan({ app: "Safari", steps: [{ read: "Mouth" }], state: "settled" });
+  assert.match(missing.state, /Danube/, "nothing found: what the screen shows helps");
+});

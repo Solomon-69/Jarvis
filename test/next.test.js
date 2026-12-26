@@ -40,3 +40,14 @@ test("stop drops what waits in line", async () => {
   assert.equal(await next, null);
   assert.deepEqual(begun, []);
 });
+
+test("a question is answered beside the task, also while pictures at the pointer are switched off", async () => {
+  const { runs, task } = line(), first = task(RUNNING), told = [];
+  Object.assign(runs, { publish: (e) => told.push(e.text), memory: { load: () => [] }, talker: { ask: async (w) => (/viaduct/.test(w) ? "One carries a road, the other water." : "WORK") } });
+  const off = { point: { shots: false } }; // sent with every word then: no place is pointed at (26 Dec 2026: every question waited in line)
+  await runs.said(first.id, "What's the difference between a viaduct and an aqueduct?", off);
+  assert.deepEqual([told, runs.steered, runs.line.length], [["One carries a road, the other water."], [], 0]);
+  await runs.said(first.id, "What's the difference between a viaduct and an aqueduct? And do the Brooklyn Bridge too, please.", off);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([told.length, runs.steered, runs.line.length], [2, ["And do the Brooklyn Bridge too, please."], 0]);
+});

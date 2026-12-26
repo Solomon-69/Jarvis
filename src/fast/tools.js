@@ -33,6 +33,7 @@ const JOBS = {
   system_popup: "Read a pop-up in front of everything, or answer one of an app.",
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
+  login: "A page or app the task needs wants the user signed in: says how this site is signed in to, or asks them once and remembers it.",
   hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",
 };
 const PARAM_CUT = 90;
@@ -54,6 +55,7 @@ export const ACT = {
 {key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the save panel; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} keys in a row (pad: on the number pad, then Enter)
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}; {follow: [x, y], times: 30} presses that point, then the same-looking thing wherever it is next (targets that jump, boxes alike); {watch: [x, y, w, h], press: true, times: 50} presses what lights up there, in its order, round after round; {when: [x, y]} presses it the moment it looks different; {each: [x, y, w, h], press: {"seen": "Old", "new": "New"}, times: 200} reads what is shown there, one thing after another, and presses what belongs to it (also {"red|pink": [x, y], "else": …}); {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
+{as: "box", do: [{key: "r"}, {drag: {from: "$1", to: "$2"}}, {type: "$3"}]} names a row of steps (any free word), and {box: [[x, y], [x, y], "Fridge"]} does it with these values, as often as you like, in later acts too: the quick way for everything done three times or more in the same manner (shapes, labels, cards, form rows, files)
 {draw: [[[x, y], …], …]} lines with the real pen, only for a drawing asked for; {shift: {target, by, px_per_unit}} moves a clip or slider
 A step with app: "Other" goes on in that app. say: your final words, shown if every step worked.`,
   inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),

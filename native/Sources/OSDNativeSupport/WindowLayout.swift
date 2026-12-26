@@ -59,6 +59,23 @@ public enum WindowLayout {
             && (abs(now.minX - area.minX) <= touch || abs(now.maxX - area.maxX) <= touch)
     }
 
+    /// A window that ends below the free part of the screen, behind the Dock: as much shorter as it takes, or moved up where it would become too low
+    /// to use. nil: it ends above the Dock already.
+    public static func above(_ now: CGRect, area: CGRect, least: CGFloat = 320) -> CGRect? {
+        guard now.maxY > area.maxY + 0.5 else { return nil }
+        let height = min(now.height, max(area.maxY - now.minY, min(least, now.height)), area.height)
+        return CGRect(x: now.minX, y: max(area.minY, min(now.minY, area.maxY - height)), width: now.width, height: height)
+    }
+
+    /// Where a window that was placed in `was` stands now that the free part of the screen is `area` (the Dock hid, came back, or changed its size). An edge
+    /// that touched the old border touches the new one. nil: nothing to change.
+    public static func follow(_ now: CGRect, was: CGRect, area: CGRect) -> CGRect? {
+        let left = abs(now.minX - was.minX) <= touch ? area.minX : now.minX, right = abs(now.maxX - was.maxX) <= touch ? area.maxX : now.maxX
+        let top = abs(now.minY - was.minY) <= touch ? area.minY : now.minY, bottom = abs(now.maxY - was.maxY) <= touch ? area.maxY : now.maxY
+        let want = CGRect(x: left, y: top, width: right - left, height: bottom - top), clear = above(want, area: area) ?? want
+        return clear == now ? nil : clear
+    }
+
     /// The order in which a window is given its size and place, so that it shows no place in between: larger ones move first and then grow,
     /// smaller ones shrink first and then move.
     public static func sizeFirst(from now: CGRect, to place: CGRect) -> Bool { place.width < now.width || (place.width == now.width && place.height < now.height) }

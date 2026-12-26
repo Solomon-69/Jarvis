@@ -39,3 +39,8 @@ test("the wrapping of speech goes, the request stays", () => {
   assert.equal(heardNames("open Geogesser and Cloud Code"), "open GeoGuessr and Claude");
   assert.equal(heardNames("save it to cloud storage"), "save it to cloud storage");
 });
+
+test("its own name is put right in a title too, however it was heard", () => {
+  assert.equal(heardNames("Export it as a PDF to my desktop, please, and call it Jivus Test volcano."), "Export it as a PDF to my desktop, please, and call it Jarvis Test volcano.");
+  assert.equal(heardNames("Make a script in JavaScript"), "Make a script in JavaScript");
+});

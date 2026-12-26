@@ -113,6 +113,7 @@ final class Router {
             guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
             let apps = req["apps"] as? [String] ?? [], placed = req["placed"] as? [String: [Double]] ?? [:]
             return await Tidy.run(apps: Array(apps.prefix(3)), placed: placed, newest: req["newest"] as? String, force: req["force"] as? Bool ?? false)
+        case "showfolder": return await DockRoom.show(folder: req["path"] as? String ?? "")
         case "spaces": return try await Spaces.run(req["do"] as? String ?? "")
         case "control":
             let part = req["part"] as? String ?? ""
@@ -276,7 +277,6 @@ final class Router {
             "id": Int(w.id),
         ]
     }
-
     func resolveIndex(_ raw: Any?, pid: pid_t, reqCaptureId: String?) throws -> Int? {
         if let s = raw as? String, let tok = CaptureToken.parse(s) {
             if let reqCaptureId, reqCaptureId != tok.captureId {

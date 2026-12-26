@@ -8,6 +8,7 @@ import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
+import { isOwnFile, rememberWritten } from "../rules/own-files.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
 export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each"];
@@ -68,7 +69,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
   const dir = folder ? full(folder) : null;
   if (dir && !existsSync(dir)) throw new Error(`there is no folder ${folder}: make it with files first`);
-  const over = replaceAsked(); // "replace the old one": the person's own words are the yes
+  const over = replaceAsked() || (dir && isOwnFile(join(dir, name))); // "replace the old one": the person's own words are the yes; and a file Jarvis made itself, as it made it
   if (dir && existsSync(join(dir, name)) && !over) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
   const open = (els) => byId(els, NAME);
   let panel = await waitFor(x, app, open, 0, signal);
@@ -89,6 +90,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   // The app may add its own ending; what counts is the file on the disk.
   const at = await fileCame(dir, name, t0);
   if (!at) throw new Error(`the panel closed, but ${name} is not in ${folder}: look before saving again`);
+  rememberWritten(at);
   return `saved, the file is there: ${at}`;
 }
 

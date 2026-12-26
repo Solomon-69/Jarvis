@@ -8,17 +8,29 @@ const LEAD = /^\W*(?:(?:hey |ok(?:ay)?,? )?jarvis|oh|and|so|by the way|btw|quick
 const ASKING = /^(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|am|do|does|did|has|have|had|will|would|should|could|can|may|isn't|aren't|don't|didn't|quel\w*|qui|quand|o[uù]|pourquoi|comment|combien|est-ce|qu[eé]|cu[aá]l\w*|qui[eé]n|cu[aá]ndo|d[oó]nde|c[oó]mo|cu[aá]nt\w*|was|wer|wann|wo|warum|wie|welche\w*)\b/i;
 const TO_DO = /^(?:can|could|would|will|may) (?:you|we|i|it)\b(?! (?:tell|say|explain|remember)\b)/i;
 
+/** "and do the Brooklyn Bridge too": an order, though questions begin with "do" as well ("do the trains run on Sunday?"). */
+const DO_IT = /^do (?:the|it|that|this|these|those|them|an?|one|another|both|all|some|my|not|so)\b/i;
+
 const WORK = /^(?:(?:please|just|now|then|rather|instead|actually)\s+)*(?:skip|leave|do|use|swap|change|colou?r|keep|fill|give|let|try|go|hit|solve|finish|continue|carry|hurry|wait|take|draw|edit|replace|exchange|double|cut|drop|include|exclude|start|begin|repeat|undo|redo|don't)\b/i;
 
 /** "question", "change" or "unsure". */
 export function sort(words) {
   let t = String(words ?? "").replace(/\u2019/g, "'").trim(), lead = "";
   for (let m; (m = LEAD.exec(t)) && m[0].length < t.length; t = t.slice(m[0].length)) lead += m[0];
-  if (TO_DO.test(t)) return "change";
+  if (TO_DO.test(t) || (DO_IT.test(t) && !/\?\s*$/.test(t))) return "change";
   if (ASKING.test(t)) return "question";
   if (/\btell me\b/i.test(lead)) return "unsure"; // "tell me your time when it's done"
   if (corrects(words) || asks(t) || WORK.test(t)) return "change";
   return "unsure";
+}
+
+/** A question and something to do, said in one breath: { question, rest }, or null. Only what ends with a question mark counts as a question here. */
+export function halves(words) {
+  const parts = String(words ?? "").trim().split(/(?<=[.?!])\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  const isAsked = (p) => /\?$/.test(p) && plainText(p).split(" ").length > 3 && sort(p) === "question";
+  const asked = parts.filter(isAsked), rest = parts.filter((p) => !isAsked(p));
+  return asked.length && rest.some((p) => sort(p) === "change") ? { question: asked.join(" "), rest: rest.join(" ") } : null;
 }
 
 const STEPS = 14, SCREEN = 1800;
@@ -33,13 +45,14 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
   return [
     `It is ${new Date(now).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.`,
     ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, 300)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
-    `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
+    `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.told ?? run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
     steps.length ? `Steps carried out so far (${steps.length}${steps.length > most ? `, the last ${most}` : ""}):\n${steps.slice(-most).join("\n")}` : "No step was carried out yet.",
     screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
   ].filter(Boolean).join("\n");
 }
 
-const put = (runs, run, words) => runs.talker.ask(words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
+const ROOM = "\n(The microphone hears everybody in the room, and these words do not say that they are for you. When they fit the task or change what it is about, they are: WORK, or the answer. When they have nothing to do with it: NOTHING.)";
+const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
 
 /** A question that sounds finished is thought about at once, while the app still waits whether more comes (about a second): the same words
  *  then find their answer on the way. One guess at a time; other words are asked anew. */
@@ -51,9 +64,24 @@ export function askAhead(runs, words) {
   a.answer = put(runs, run, words).catch(() => null).finally(() => { a.open = false; });
 }
 
+const TO_OTHERS = /\b(?:love you|see you|bye|good ?night|dinner'?s)\b/i;
+
+/** Words that no rule takes as meant for Jarvis, said while a task runs ("his friend isn't coming after all, so clear that one", 26 Dec 2026:
+ *  left out, and the form was wrong): the one who talks decides, who knows what the task is about. */
+export function mayBeMeant(runs, run, words) {
+  if (!runs.talker || !run || run.result || run.stopped || run.instant || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 3) return false;
+  runs.unsure = plainText(words); // whatever becomes of them, they give no leave for anything (delegate.js steer)
+  if (sort(words) !== "change") runs.doubted = plainText(words); // "swap the sink and the cooker": an order, which needs nobody to ask
+  return true;
+}
+
 /** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */
 export async function answerTo(runs, run, words) {
-  if (sort(words) === "change" || !runs.talker) return null;
+  const doubted = !!runs.doubted && runs.doubted === plainText(words);
+  runs.doubted = null;
+  if (!runs.talker) return null;
+  if (doubted) { const a = await put(runs, run, words, true); return !a || /^NOTHING\b/.test(a) ? "" : /^WORK\b/.test(a) ? null : a; }
+  if (sort(words) === "change") return null;
   const a = runs.ahead;
   runs.ahead = null;
   const answer = (a?.run === run && a.key === plainText(words) ? await a.answer : null) ?? await put(runs, run, words);

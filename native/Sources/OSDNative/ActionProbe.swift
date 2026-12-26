@@ -12,7 +12,9 @@ enum ActionProbe {
         if let element {
             out["role"] = AXHelpers.str(element, kAXRoleAttribute)
             out["subrole"] = AXHelpers.str(element, kAXSubroleAttribute)
-            out["labels"] = labels(element)
+            let words = labels(element)
+            out["labels"] = words
+            if words.contains(where: signsIn), let s = site(element) { out["site"] = s }
             // A text with nothing in it yet: a new note may be written into, one with words may not (rules/judge.js).
             if out["role"] as? String == "AXTextArea", let n = AXHelpers.attr(element, kAXNumberOfCharactersAttribute) as? Int {
                 out["empty"] = n == 0
@@ -30,6 +32,22 @@ enum ActionProbe {
             if out["default_button"] == nil, let d = ui(box, kAXDefaultButtonAttribute) { out["default_button"] = labels(d).first ?? "" }
         }
         return out
+    }
+
+    /// Words of a button that signs in ("Continue with Google"): only for these the site is looked up, so other presses stay quick.
+    private static func signsIn(_ words: String) -> Bool {
+        words.count < 90 && words.range(of: #"(?i)\b(?:with|using|via|avec|con|as|en tant que|como)\b"#, options: .regularExpression) != nil
+    }
+
+    /// The site of the page the element is on, as the browser itself knows it: of the outermost page, not of a frame inside it.
+    private static func site(_ element: AXUIElement) -> String? {
+        var at: AXUIElement? = element, found: String?
+        for _ in 0..<80 {
+            guard let el = at else { break }
+            if AXHelpers.str(el, kAXRoleAttribute) == "AXWebArea", let url = AXHelpers.attr(el, "AXURL") as? URL, let host = url.host { found = url.port.map { "\(host):\($0)" } ?? host }
+            at = ui(el, kAXParentAttribute)
+        }
+        return found?.lowercased().replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
     }
 
     static func focused(pid: pid_t) -> AXUIElement? { ui(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute) }

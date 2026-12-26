@@ -36,6 +36,7 @@ import { REMEMBER_HELP, REMEMBER_PROPERTIES, runRemember, wantsRemember } from "
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
 import { SHORTCUTS_HELP, SHORTCUTS_PROPERTIES, runShortcuts, wantsShortcuts } from "./shortcuts.js";
 import { IN_FRONT_HELP, IN_FRONT_PROPERTIES, runInFront, wantsInFront } from "./in-front.js";
+import { LOGIN_HELP, LOGIN_PROPERTIES, runLogin } from "./login.js";
 import { HANDOVER_HELP, HANDOVER_PROPERTIES, runHandover } from "./handover.js";
 
 const fn = (name, description, properties, required) =>
@@ -66,6 +67,7 @@ const SPECS = [
   { name: "onshape_model", os: "darwin", wants: wantsOnshape, help: ONSHAPE_HELP, props: ONSHAPE_PROPERTIES, req: [], run: (args) => runOnshape(args) },
   // Always offered: a check only the user may pass can appear in any task (handover.js).
   { name: "hand_to_user", os: "both", wants: () => true, help: HANDOVER_HELP, props: HANDOVER_PROPERTIES, req: ["reason"], run: runHandover },
+  { name: "login", os: "darwin", wants: () => true, help: LOGIN_HELP, props: LOGIN_PROPERTIES, req: [], run: runLogin },
   { name: "keynote", os: "darwin", wants: wantsKeynote, help: KEYNOTE_HELP, props: KEYNOTE_PROPERTIES, req: ["action"], run: runKeynote },
 ];
 

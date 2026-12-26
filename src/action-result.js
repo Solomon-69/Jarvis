@@ -118,3 +118,6 @@ export function stepNote(e) {
   if (e?.effect === "confirmed" && /^chose the menu item/.test(e.evidence ?? "")) return `${e.note}: ${e.evidence}`;
   return e?.note;
 }
+
+/** Every step only read, and found its words: nothing on the screen was changed by it. */
+export const onlyRead = (events, steps) => steps.length > 0 && steps.every((s) => "read" in s) && events.every((e) => !/nothing on the screen says/.test(e.note ?? ""));

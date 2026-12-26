@@ -2,6 +2,7 @@
 // It never types into the note that happens to be open: with Notes on another Space, cmd+n did nothing and the words
 // landed in the user's last note (2026-12-25).
 import { asq, exec, osascript } from "./sh.js";
+import { rememberNote } from "../../rules/own-files.js";
 
 const RE = /\bnotes?\b|备忘录|備忘錄|笔记|筆記/i;
 export const wantsNotes = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && RE.test(m.content));
@@ -20,5 +21,6 @@ export async function runNotes(args = {}, { run = exec } = {}) {
   const out = await osascript(`tell application "Notes"\n  set n to make new note with properties {body:${asq(body)}}\n  return (id of n) & linefeed & (plaintext of n)\nend tell`, 20000, run);
   const [id, ...rest] = String(out).split(/\r?\n/);
   if (flat(rest.join(" ")) !== flat(text)) return { text: "error: the note was made but its text does not read back as asked" };
+  rememberNote(text);
   return { text: `ok: a new note says “${text.length > 120 ? `${text.slice(0, 120)}…` : text}”`, id };
 }

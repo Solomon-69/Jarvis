@@ -48,6 +48,7 @@ enum Tidy {
                 var again = false
                 for (i, place) in places.enumerated() {
                     let stays = items.count == 1 && WindowLayout.fitsAlready(items[i].now, in: area), got = stays ? items[i].now : put(items[i], at: place, area: area)
+                    DockRoom.placed(items[i].win, pid: items[i].pid, frame: got, area: area)
                     frames[items[i].app] = [got.minX, got.minY, got.width, got.height].map(Double.init)
                     // An app seen for the first time that wants more room, or that gets no wider than this: once more, the other one takes what is left.
                     if items.count > 1, got.width > place.width + 1 { again = true }
@@ -57,6 +58,7 @@ enum Tidy {
             }
             frames = frames.filter { name, _ in items.contains { $0.app == name } }
             await show(items, force: force)
+            for item in items { DockRoom.lift(pid: item.pid, area: area, but: item.win) } // its other windows end above the Dock as well
         }
         return ["placed": frames, "left": left, "alone": alone, "overlap": overlap, "young": young]
     }

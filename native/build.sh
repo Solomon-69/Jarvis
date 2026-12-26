@@ -32,8 +32,7 @@ if command -v cpu-build-gate >/dev/null; then cpu-build-gate run -- "${BUILD[@]}
 BIN="$(swift build -c release --package-path "$NATIVE_DIR" --show-bin-path)/OSDNative"
 
 # 2. Bundle layout.
-VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -1)
-BUILD_NO=$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)
+read -r VERSION BUILD_NO <<< "$("$ROOT/tools/version.sh")" # 1.0.<how many changes>
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$BIN" "$OUT/Contents/MacOS/JarvisHelper"

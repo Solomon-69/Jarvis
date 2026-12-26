@@ -74,9 +74,10 @@ export class AgentRun extends LoopExec {
     return this.done;
   }
 
-  steer(text, context, { soft = false } = {}) {
-    if (soft) { this.said.push(text); this.inbox.push(withContext(text, context)); return; } // the sentence goes on: nothing is stopped for it
-    this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
+  steer(text, context, { soft = false, weak = false } = {}) {
+    if (!weak) this.said.push(text); // weak: perhaps not meant for Jarvis, so no leave for anything (delegate.js)
+    if (soft) { this.inbox.push(withContext(text, context)); return; } // the sentence goes on: nothing is stopped for it
+    this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
     this.inbox.push(withContext(text, context));
     this.emit({ type: "status", state: "planning", message: "steered" });
     this.ctl?.abort(new Error("steered"));

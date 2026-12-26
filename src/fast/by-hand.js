@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { icsEvent } from "../agent/native-tools/calendar.js";
 import { decimalMark, localRows } from "../platform/number-format.js";
 import { dataOf } from "./plan.js";
+import { rememberNote } from "../rules/own-files.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const lineOf = (tree, re) => String(tree).split("\n").find((l) => re.test(l));
@@ -34,6 +35,7 @@ const HAND = {
     await open(run, { app: "Notes" });
     await steps(run, "Notes", [{ menu: "File > New Note" }]);
     const tree = await steps(run, "Notes", [{ type: said }]);
+    rememberNote(said);
     const first = said.split("\n")[0].slice(0, 40);
     return tree.includes(first) ? { text: `ok: a new note says “${said.length > 120 ? `${said.slice(0, 120)}…` : said}”` } : { text: `ok: typed a new note that starts “${first}”; look at it to be sure` };
   },

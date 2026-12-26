@@ -124,9 +124,11 @@ export class DelegateRun extends DelegateTools {
   }
 
   // soft: the sentence goes on. Nothing is stopped for it; the words come with the next tool result.
-  steer(t, context, { soft = false } = {}) {
+  // weak: nobody is sure that the words were meant for Jarvis (the television). They may change the work, but give no leave to send, buy or delete.
+  steer(t, context, { soft = false, weak = false } = {}) {
     if (this.result) return;
-    this.said.push(t);
+    if (!weak) this.said.push(t);
+    (this.told ??= [this.instruction]).push(t);
     this.soft = soft && (this.soft || !this.inbox.length);
     this.inbox.push(withContext(t, context));
     this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id });

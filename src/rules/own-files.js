@@ -1,0 +1,41 @@
+// Files and notes Jarvis wrote itself while it runs. One of them may be written again without being asked ("no, the end of February"): it is still
+// exactly what Jarvis wrote, so nothing of the user's is lost. Once anybody has changed it, it counts as theirs.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const MOST = 200;
+const wrote = new Map(); // path -> what stood in it
+const look = (file) => { try { return createHash("sha256").update(readFileSync(file)).digest("hex"); } catch { return null; } };
+
+export function rememberWritten(file) {
+  const now = look(file);
+  if (!now) return;
+  wrote.delete(file);
+  wrote.set(file, now);
+  if (wrote.size > MOST) wrote.delete(wrote.keys().next().value);
+}
+
+export const isOwnFile = (file) => { const was = wrote.get(file); return was !== undefined && was === look(file); };
+
+const NOTE_MS = 2 * 3600_000, STARTS = 120; // so much of a note the helper tells
+const notes = new Map(); // how a note begins that Jarvis made -> when
+const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** A note Jarvis made for the user a while ago may be put right ("they start at two, write next to each one …"). */
+export function rememberNote(text, now = Date.now()) {
+  const t = flat(text).slice(0, STARTS);
+  if (t) notes.set(t, now);
+  if (notes.size > MOST) notes.delete(notes.keys().next().value);
+}
+
+/** `starts`: how the note on the screen begins. The same title is not enough, for the user may have a "Shopping" of their own: what follows it has to be
+ *  Jarvis's too, up to where it was last changed. */
+export function isOwnNote(starts, now = Date.now()) {
+  const here = flat(starts).slice(0, STARTS), title = flat(String(starts ?? "").trimStart().split(/[\r\n]/)[0]);
+  return [...notes].some(([mine, at]) => {
+    if (now - at >= NOTE_MS || !title || !mine.startsWith(title)) return false;
+    let same = 0;
+    while (same < mine.length && mine[same] === here[same]) same++;
+    return same === Math.max(mine.length, here.length) || (mine.length > title.length + 12 && same >= title.length + 12);
+  });
+}

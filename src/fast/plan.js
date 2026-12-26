@@ -11,6 +11,7 @@ import { GUESSED, guessed } from "../agent/addresses.js";
 import { keyboardRefusal } from "../keyguard.js";
 import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
+import { unfold } from "./forms.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -26,9 +27,10 @@ const KINDS = [["Preview", /\.(?:pdf|png|jpe?g|heic|gif|tiff?|webp)$/i], ["TextE
 export const appFor = (file) => KINDS.find(([, re]) => re.test(String(file)))?.[0] ?? "Finder";
 
 /** The steps in runs of one app: [{open: {app, url}} | {app, steps}]. */
-export function segments(app, steps) {
-  const list = [];
+export function segments(app, written, forms = new Map()) {
+  const list = [], steps = [];
   let at = app;
+  for (const w of written) { const u = unfold(w, forms); if (u.error) return { error: u.error }; steps.push(...u.steps); } // forms.js
   for (const raw of steps) {
     if (!raw || typeof raw !== "object") return { error: `a step must be an object, not ${JSON.stringify(raw)}` };
     const { app: other, press, ...rest } = raw;
@@ -105,7 +107,7 @@ function failedAgain(run, app, step) {
 
 /** What is to be done next, piece by piece: { open } or { app, step }, each with the number `raw` of the step it comes from. */
 class Row {
-  constructor(feed, app) { Object.assign(this, { feed, at: app, pieces: [], read: 0, error: null, before: 0, taken: new Map() }); }
+  constructor(feed, app, forms) { Object.assign(this, { feed, forms, at: app, pieces: [], read: 0, error: null, before: 0, taken: new Map() }); }
 
   /** The next piece, waited for while it is being written; null when there is none (or it is no step: `error`). */
   async peek(signal) {
@@ -120,7 +122,7 @@ class Row {
     if (this.feed.halted) return null;
     while (!this.pieces.length && !this.error && this.read < this.feed.steps.length) {
       const raw = this.read++;
-      const r = segments(this.at, [this.feed.steps[raw]]);
+      const r = segments(this.at, [this.feed.steps[raw]], this.forms);
       if (this.feed.before(raw)) { this.before++; this.at = r.app ?? this.at; continue; } // done by an answer that got lost on the way
       if (r.error) this.error = r.error;
       else { this.at = r.app; this.pieces = r.list.flatMap((x) => (x.open ? [{ ...x, raw }] : x.steps.map((step) => ({ app: x.app, step, raw })))); }
@@ -178,13 +180,13 @@ class Group {
 /** `live`: the call is still being written, and its steps come one by one (feed.js); `args` is empty then. */
 export async function fastAct(run, args = {}, view, live = null, done = []) {
   if (!live) {
-    const steps = Array.isArray(args.steps) ? args.steps : [], plan = segments(args.app ?? "?", steps);
+    const steps = Array.isArray(args.steps) ? args.steps : [], plan = segments(args.app ?? "?", steps, new Map(run.forms));
     if (plan.error) return out(`error: ${plan.error}`, true);
     if (!steps.length) return out("error: no steps", true);
     if (plan.list.some((s) => s.steps && deletesByPlaceTwice(s.steps))) return out(ONE_DELETE, true);
   } else await live.begins();
   const feed = run.plan = live ?? Feed.of(args, done), first = feed.steps[0];
-  const row = new Row(feed, feed.name ?? (first?.open || first?.app || feed.steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle));
+  const row = new Row(feed, feed.name ?? (first?.open || first?.app || feed.steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle), (run.forms ??= new Map()));
   const said = [], more = [];
   let n = 0, changed = null, ok = true, unsure = false, last = null, ended = null;
   for (let next; ok && !run.stopped && (next = await row.peek());) {
@@ -226,6 +228,7 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
     const was = changed;
     changed = d.state && !d.state.startsWith("AX state unavailable") ? { ...view.after(app, d.state), app } : was;
     last = d.events.at(-1);
+    if (!d.failed && !d.state && steps.every((s) => "read" in s)) said.push("(Only this was read; observe for the other parts of the screen.)");
     if (d.failed) {
       ok = false;
       if (/no single menu item|nothing called/.test(d.failed.error)) (run.missed ??= new Set()).add(app); // its map may be old (maps/after.js)

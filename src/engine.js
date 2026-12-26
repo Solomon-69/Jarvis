@@ -15,7 +15,7 @@ import { isJianyingStep, jianyingStep } from "./jianying/step.js";
 import { elementTargets, modifiersOf, penLines } from "./stepargs.js";
 import { smoothLines } from "./smooth.js"; import { canvasOf, fitLines } from "./canvas.js";
 import { pressKey } from "./keyrepeat.js";
-import { resultForStep, resultForError, summarizeEffects } from "./action-result.js";
+import { resultForStep, resultForError, summarizeEffects, onlyRead } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
 import { checkSecureTyping } from "./secrets/field.js";
 import { checkDescription } from "./rules/index.js";
@@ -244,7 +244,7 @@ export class Engine {
     return raceAbort(this.vision.locateMany(frame, steps.slice(i, j).map((s) => s.locate_click)), signal);
   }
 
-  // state: "full" (default, the AX tree after the plan), "none", or "a|b" (only the tree lines that
+  // state: "full" (default, the AX tree after the plan; "settled" leaves it out when the plan only read: up to 1.6 s on a long page), "none", or "a|b" (only the tree lines that
   // contain one of the substrings). max_width caps the screenshot's width. timing splits total_ms.
   async plan(args, hooks = {}) {
     const { app, steps = [], until, timeout_ms = 8000, static_layout = false, state: stateMode } = args; let { screenshot = false, max_width } = args;
@@ -285,7 +285,7 @@ export class Engine {
     if (hooks.feed) ({ screenshot = false, max_width } = hooks.feed.tail());
     const aborted = !!hooks.signal?.aborted, t1 = Date.now(), last = all.at(-1);
     const fresh = !failed && stateMode !== "settled" && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
-    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && hooks.skipState?.();
+    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && (hooks.skipState?.() || (stateMode === "settled" && onlyRead(events, all)));
     this.lastDumps.delete(app);
     const needState = !aborted && !gone && !skipState, needImage = !aborted && !gone && (screenshot || (failed && stateMode !== "settled"));
     let stateMs = 0, imageMs = 0;

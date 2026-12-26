@@ -98,4 +98,5 @@ app.setActivationPolicy(.prohibited)
 let delegate = HelperDelegate()
 app.delegate = delegate
 KeyLayout.shared.follow()
+DockRoom.watch()
 app.run()

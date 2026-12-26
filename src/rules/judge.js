@@ -7,6 +7,8 @@
 //         Words on the screen, in a file or from an AI never count as theirs.
 // Everything else is simply done, moving to the Trash included.
 import { subject } from "../agent/subject.js";
+import { isOwnNote } from "./own-files.js";
+import { SIGNS_IN_WITH, maySignIn } from "../agent/logins.js";
 import { chatApp } from "../chatguard.js";
 import * as W from "./words.js";
 
@@ -41,6 +43,7 @@ const RULES = {
   ai: "it never answers an approval question of an AI tool: that would be an AI approving itself",
   mac: "it changes the Dock only when the user's own words ask for it",
   own: "it never presses anything in its own windows",
+  login: "it signs in only where the user has set up a login",
   note: "it does not type into a note that already exists unless the user names that note; new_note makes a new one",
   blocked: "it never opens or drives password apps, terminals or scripts",
 };
@@ -52,7 +55,7 @@ const asked = (rule, what, said, re = WORDS[rule]) => (W.asked(said, re) ? null 
 const TICKS = new Set(["AXCheckBox", "AXRadioButton", "AXSwitch"]);
 
 /** What pressing something with these words would do: {rule, what} when a rule forbids it, else null. */
-export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false, harmless = false }, said = []) {
+export function judgePress({ labels = [], role = "", bundle = "", window = "", dialog = "", written = false, harmless = false, site }, said = []) {
   const id = String(bundle).toLowerCase(), words = labels.map((l) => String(l).replace(/[\u200b-\u200f\u2060]/g, "").trim()).filter(Boolean);
   const first = words[0] ?? "", named = first ? `“${first.slice(0, 60)}”` : "a button";
   if (id === OWN) return no("own", `pressing ${named} in Jarvis's own window`);
@@ -65,6 +68,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   if (stranger) return stranger;
   if (hit(W.WIPE)) return no("wipe", `pressing “${hit(W.WIPE)}”`);
   const need = (rule, label, re) => asked(rule, `pressing “${label}”`, said, re);
+  if (hit(SIGNS_IN_WITH) && !maySignIn(site ?? (BROWSER.test(id) ? "" : `app:${id}`), said)) return { rule: "login", what: `pressing “${hit(SIGNS_IN_WITH)}”`, how: "login" };
   if (hit(W.PAY)) return need("pay", hit(W.PAY));
   if (hit(W.DESTROY)) return need("destroy", hit(W.DESTROY));
   if (dialog && W.NO_WAY_BACK.test(dialog) && hit(W.DELETE_BUTTON) && !W.ABOUT_APP.test(dialog)) return asked("destroy", `pressing ${named} (its dialog says it cannot be undone)`, said);
@@ -91,7 +95,7 @@ const parts = (key) => { const k = String(key).toLowerCase().split("+").map((s) 
 /** The same for a key: Return presses the default button, Space the focused one, and some shortcuts act by themselves. */
 export function judgeKey(key, probe = {}, said = [], app = "") {
   const { last, cmd, alt, shift } = parts(key), id = String(probe.bundle_id ?? app).toLowerCase();
-  const at = { bundle: id, window: probe.window, dialog: probe.dialog };
+  const at = { bundle: id, window: probe.window, dialog: probe.dialog, site: probe.site };
   if (AI_TOOLS.test(id) && shift && last === "tab") return no("ai", `pressing ${key}, which changes how much it may do by itself`);
   const stranger = uninvited(id, said, `pressing ${key}`);
   if (stranger) return stranger;
@@ -135,7 +139,7 @@ export function judgeType(text, probe = {}, said = [], app = "") {
     const pressed = probe.role && probe.role !== "AXTextArea" ? judgeKey("return", probe, said, app) : null;
     if (pressed) return pressed;
   }
-  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s)) && !ownNote(probe, said)) return no("note", "typing into a note that is already there");
+  if (/^(?:com\.apple\.notes|notes)$/.test(id) && probe.role !== "AXTextField" && !probe.empty && !said.some((s) => NAMES_NOTE.test(s)) && !ownNote(probe, said) && !isOwnNote(probe.starts)) return no("note", "typing into a note that is already there");
   return null;
 }
 
@@ -148,7 +152,7 @@ export const ruleText = (rule) => RULES[rule];
 export class RuleError extends Error {
   constructor({ rule, what, how = "never" }, { words = true } = {}) {
     const why = `because Jarvis has a fixed rule: ${RULES[rule]}.`, rest = "Do the rest of the task, then say plainly in your answer that this part was left out and why.";
-    super(how === "hand" ? `rule: ${what} was not done, ${why} If the task cannot go on without it, call hand_to_user with what the person must do; else go on.`
+    super(how === "login" ? `rule: ${what} was not done, ${why} Call login: it asks them to sign in here once, and then knows the way.` : how === "hand" ? `rule: ${what} was not done, ${why} If the task cannot go on without it, call hand_to_user with what the person must do; else go on.`
       : `rule: ${what} was not done, ${why}${how === "words" && !words ? " (Only a task given in Jarvis's own bar carries the user's words.)" : ""} Do not try another way and do not ask. ${rest}`);
     this.code = "rule";
     this.rule = rule;

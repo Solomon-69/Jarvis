@@ -24,6 +24,7 @@ extension AXActions {
             if option != nil { throw NativeError.invalidArgs("option is for a pop-up or menu button; element \(index) is neither") }
             return nil
         }
+        bringIntoView(el)
         let available = Set(AXHelpers.actions(el))
         let action = available.contains("AXPress") ? "AXPress" : "AXShowMenu"
         guard AXUIElementPerformAction(el, action as CFString) == .success else { return nil }
@@ -109,6 +110,33 @@ extension AXActions {
             }
         }
         return nil
+    }
+
+    /// The list of a web page that stands outside the part of the page on screen opens its menu somewhere else, or not at all (Safari, 26 Dec
+    /// 2026: five of five in a long form): the page is scrolled to it first, and the press waits until it stands still.
+    private static func bringIntoView(_ el: AXUIElement) {
+        guard inWebPage(el), let seen = visiblePart(el), let at = AXHelpers.frame(el), !seen.insetBy(dx: 0, dy: 6).contains(CGPoint(x: at.midX, y: at.midY)) else { return }
+        guard AXUIElementPerformAction(el, "AXScrollToVisible" as CFString) == .success else { return }
+        var last = at
+        for _ in 0..<20 {
+            usleep(25_000)
+            guard let now = AXHelpers.frame(el) else { return }
+            if now == last, seen.contains(CGPoint(x: now.midX, y: now.midY)) { return }
+            last = now
+        }
+    }
+
+    /// The part of the screen the page of `el` is shown in: the scroll area around the outermost page, cut to its window.
+    private static func visiblePart(_ el: AXUIElement) -> CGRect? {
+        var up: AXUIElement? = el, part: CGRect?
+        for _ in 0..<80 {
+            guard let e = up else { break }
+            let role = AXHelpers.str(e, kAXRoleAttribute)
+            if role == "AXScrollArea" || role == "AXWindow", let f = AXHelpers.frame(e) { part = part.map { $0.intersection(f) } ?? f }
+            if role == "AXWindow" { break }
+            up = parent(e)
+        }
+        return part
     }
 
     private static func parent(_ el: AXUIElement) -> AXUIElement? { AXHelpers.attr(el, kAXParentAttribute).flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } }

@@ -86,10 +86,19 @@ enum SpokenClauses {
 
     /// `next` goes on with the sentence sent a moment ago ("search the best repos that can" … "edit videos").
     static func goesOn(_ next: String, after sent: String, seconds: TimeInterval) -> Bool {
-        guard seconds < 7, let last = words(sent).last.map(bare) else { return false }
+        guard seconds < 7, !newAfterQuestion(next, after: sent), let last = words(sent).last.map(bare) else { return false }
         if VoicePause.isOpen(last) { return true }
         guard let first = words(next).first.map(bare), !verbs.contains(first) || first == "help" else { return false }
         return next.lowercased().range(of: onward, options: .regularExpression) != nil && cutless(next)
+    }
+
+    /// "What's the difference between a viaduct and an aqueduct?" … "And do the Brooklyn Bridge too": the question was whole, and is answered
+    /// while the rest is done. Put together, its answer waited for the work (26 Dec 2026: 36 s).
+    static func newAfterQuestion(_ next: String, after sent: String) -> Bool {
+        guard sent.trimmingCharacters(in: .whitespaces).hasSuffix("?"), words(sent).count >= 4, let first = words(next).first.map(bare) else { return false }
+        let n = words(next).count
+        if n >= 4, next.trimmingCharacters(in: .whitespaces).hasSuffix("?") { return true } // another question
+        return n >= 3 && (joins.contains(first) || next.lowercased().range(of: onward, options: .regularExpression) == nil)
     }
 
     /// "and turn it off" is a request of its own, not the end of the one before.

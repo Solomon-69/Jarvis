@@ -37,12 +37,15 @@ enum VoicePause {
     /// "I want to know…": the beginning of a request.
     private static let leadIn = #"^(?!.*\b(?:what|which|where|how|who|quoi|qué|was)\b).*\b(?:i|we)(?:'d)? (?:want|need|like|would like)(?: you)?(?: to(?: (?:know|see|find|find out|do|make|have))?)?$|\bje (?:veux|voudrais)(?: (?:que tu|savoir))?$|\bquiero(?: saber| que)?$|\bich (?:möchte|will)(?: wissen)?$"#
     static func isOpen(_ word: String) -> Bool { open.contains(word) }
+    /// "… and the sea they flow into.": the last word looks like the middle of a sentence, and is its end.
+    private static let ends = #"(?:\S+ ){4,}(?:they|it|he|she|we|you|i)(?:'\w+)?(?: \w+){1,2} (?:into|from|with|for|to|about|of|in|on)$"#
 
     /// The pause for these words: short once they can stand as a request, the user's own choice otherwise and when it was set longer.
     /// `goesOn`: the words follow, within a breath, a request that was sent already.
     static func wait(for text: String, chosen: Double, goesOn: Bool = false) -> Double {
         guard chosen <= standard else { return chosen }
         let words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+        if text.last == "." || text.last == "?", words.joined(separator: " ").range(of: ends, options: .regularExpression) != nil { return min(chosen, careful) }
         if words.count >= 2, let last = words.last, open.contains(last) || words.joined(separator: " ").range(of: leadIn, options: .regularExpression) != nil { return thinking }
         guard let last = words.last, !text.hasSuffix(",") else { return chosen }
         // Words to be written down come with pauses of their own.

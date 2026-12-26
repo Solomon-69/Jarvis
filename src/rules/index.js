@@ -82,7 +82,7 @@ export async function checkInput(x, app, method, args) {
 }
 
 /** A web element found by a word: judged by its own label, which may say more than the word did. */
-export const checkLabel = (app, label) => settle(judgePress({ labels: [label], role: "AXButton", bundle: app }, said()));
+export const checkLabel = (app, label, site) => settle(judgePress({ labels: [label], role: "AXButton", bundle: app, site }, said()));
 // Files that run by themselves later: login items, and what a shell or an AI tool reads as it starts. They count as scripts.
 const STARTS = /\/Library\/(?:Launch(?:Agents|Daemons)|StartupItems|Input Methods|Application Scripts|Services)\/|\/\.[^/]+(?:\/|$)/i;
 /** Before a tool writes a file whose words come from an AI. */

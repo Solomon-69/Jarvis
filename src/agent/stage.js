@@ -88,7 +88,8 @@ export class Stage {
       if (at.note) return (await quiet("osascript", ["-l", "JavaScript", "-e", NOTE, at.note], this.run)) || this.raise(at.app);
       if (at.folder) {
         const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;
-        return quiet("open", [dir], this.run);
+        const r = typeof this.rt?.executor?.op === "function" ? await this.rt.executor.op("showfolder", { path: dir }, 4000).catch(() => null) : null; // one window for all its folders
+        return (r && !r.error) || quiet("open", [dir], this.run);
       }
       return this.raise(at.app);
     }).catch(() => false);

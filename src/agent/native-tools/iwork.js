@@ -2,6 +2,7 @@
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
+import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
 import { decimalMark, localCell, localRows } from "../../platform/number-format.js";
@@ -81,7 +82,7 @@ async function editTable({ sort_by, descending, add_rows, cells }, run) {
         if (item i of heads as text) is ${asq(sort_by)} then set at_ to i
       end repeat
       if at_ is 0 then return "error: no column called " & ${asq(sort_by)}
-      sort t by column at_ direction ${descending ? "descending" : "ascending"}`);
+      sort t by (column at_ of t) direction ${descending ? "descending" : "ascending"}`);
   }
   for (const row of Array.isArray(add_rows) ? add_rows : []) {
     if (!Array.isArray(row)) return { text: "error: add_rows must be a list of rows" };
@@ -180,15 +181,17 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
     checkWrite(target);
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });
-    if (existsSync(target) && readFileSync(target, "utf8") !== args.text) checkReplace(target);
+    const there = existsSync(target), again = there && isOwnFile(target);
+    if (there && !again && readFileSync(target, "utf8") !== args.text) checkReplace(target);
     writeFileSync(target, args.text, "utf8");
+    if (!there || again) rememberWritten(target);
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
     if (args.open_with) {
       try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
       return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
     }
-    return { text: `ok: saved plain text to ${target} and opened it in TextEdit` };
+    return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved plain text to ${target} and opened it in TextEdit` };
   }
   const parts = args.text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
   await osascript(`tell application id ${asq(TEXTEDIT)}
