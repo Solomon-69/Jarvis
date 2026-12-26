@@ -1,32 +1,47 @@
-// The windows of a task, beside each other (src/agent/tidy.js).
+// The windows of a task: one large, or two that work together (src/agent/tidy.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tidy, tidyOf } from "../src/agent/tidy.js";
+import { Tidy, chosen, tidyOf } from "../src/agent/tidy.js";
 
-function desk(state) {
-  let t = 1_000_000; const calls = [];
-  const op = async (name, { apps, placed }) => { calls.push([...apps]); const out = { placed: {}, left: {} }; for (const a of apps) { const s = typeof state[a] === "function" ? state[a](calls.length) : state[a]; if (s) out.left[a] = s; else out.placed[a] = [apps.indexOf(a), 0, 1, 1]; } return out; };
-  return { calls, tidy: new Tidy({ op, now: () => t, wait: async (ms) => { t += ms; } }), pass: (ms) => { t += ms; } };
+function desk(state, { front = null, narrow = false } = {}) {
+  let t = 1_000_000; const calls = [], hits = { kept: [], ours: [] };
+  const op = async (_name, { apps, newest }) => { calls.push([...apps]); const out = { placed: {}, left: {}, young: [] }; if (narrow && apps.length > 1) { out.alone = true; apps = [newest]; }
+    for (const a of apps) { const s = typeof state[a] === "function" ? state[a](calls.length) : state[a]; if (s) out.left[a] = s; else out.placed[a] = [0, 0, 1, 1]; } return out; };
+  const limit = { used: () => {}, ours: (a) => hits.ours.push(a), keep: async (a) => { hits.kept.push(a); } };
+  return { calls, hits, tidy: new Tidy({ op, limit, front: () => front, now: () => t, wait: async (ms) => { t += ms; } }), pass: (ms) => { t += ms; } };
 }
 
-test("each new app joins the ones before; the same one again does nothing", async () => {
-  const d = desk({}); await d.tidy.opened("Notes"); await d.tidy.opened("Safari"); await d.tidy.opened("Safari");
-  assert.deepEqual(d.calls, [["Notes"], ["Notes", "Safari"]]);
+test("one app is large, and the next one is large as well", async () => {
+  const d = desk({}); await d.tidy.opened("Notes", "open Notes"); await d.tidy.opened("Safari", "open Safari"); await d.tidy.opened("Safari", ""); await d.tidy.opened("TextEdit", "open TextEdit");
+  assert.deepEqual(d.calls, [["Notes"], ["Safari"], ["TextEdit"]]); assert.deepEqual(d.hits.kept.at(-1), ["TextEdit"]);
+});
+
+test("two only when they work together: said so, carried over, or gone back to", () => {
+  const c = (o) => chosen({ seen: [], trail: ["Notes", "Safari"], app: "Safari", ...o });
+  assert.deepEqual(c({ words: "put Notes and Safari side by side" }), ["Notes", "Safari"]);
+  assert.deepEqual(c({ words: "open Notes, then compare it with the page in Safari" }), ["Notes", "Safari"]);
+  assert.deepEqual(c({ words: "copy the first paragraph from Safari into Notes", app: "Notes", trail: ["Safari", "Notes"] }), ["Safari", "Notes"]);
+  assert.deepEqual(c({ words: "open Notes and open Safari" }), ["Safari"]);
+  assert.deepEqual(c({ words: "", app: "Notes", trail: ["Notes", "Safari", "Notes"], seen: ["Safari"] }), ["Safari", "Notes"]);
+  assert.deepEqual(c({ words: "write what is on the screen here into a note", app: "Notes", trail: ["Notes"], front: "Pages" }), ["Pages", "Notes"]);
+  assert.deepEqual(c({ words: "", app: "Notes", trail: ["Notes", "Safari", "Notes"], seen: ["Notes", "Safari"] }), ["Notes", "Safari"]);
+  assert.deepEqual(c({ words: "", app: "Mail", trail: ["Notes", "Safari", "Mail"], seen: ["Notes", "Safari"] }), ["Mail"]);
+});
+
+test("no room for two: the one in use is large", async () => {
+  const d = desk({}, { narrow: true }); await d.tidy.opened("Claude", ""); await d.tidy.opened("Notes", "Notes next to Claude");
+  assert.deepEqual(d.calls.at(-1), ["Claude", "Notes"]); assert.deepEqual(d.tidy.apps, ["Notes"]);
 });
 
 test("a window that is not there yet is looked for again, for a while only", async () => {
-  const d = desk({ Chess: (n) => (n < 4 ? "none" : null) }); await d.tidy.opened("Chess"); assert.equal(d.calls.length, 4); assert.ok(d.tidy.placed.Chess);
-  const never = desk({ Chess: "closed" }); await never.tidy.opened("Chess"); assert.ok(never.calls.length < 70); assert.deepEqual(never.tidy.apps, []);
+  const d = desk({ Chess: (n) => (n < 4 ? "none" : null) }); await d.tidy.opened("Chess", ""); assert.equal(d.calls.length, 4); assert.ok(d.tidy.placed.Chess);
+  const never = desk({ Chess: "closed" }); await never.tidy.opened("Chess", ""); assert.ok(never.calls.length < 70); assert.deepEqual(never.tidy.apps, []);
 });
 
 test("what the person moved, a full screen and a fixed window are left alone from then on", async () => {
-  const d = desk({ Notes: (n) => (n > 1 ? "moved" : null), Calculator: "fixed" });
-  await d.tidy.opened("Notes"); await d.tidy.opened("Safari"); await d.tidy.opened("Calculator"); await d.tidy.opened("Notes");
-  assert.deepEqual(d.calls.at(-1), ["Safari", "Calculator"]); assert.deepEqual(d.tidy.apps, ["Safari"]);
-});
-
-test("after a rest the next app begins a set of its own", async () => {
-  const d = desk({}); await d.tidy.opened("Notes"); d.pass(4 * 60_000); await d.tidy.opened("Safari"); assert.deepEqual(d.calls.at(-1), ["Safari"]);
+  const d = desk({ Notes: (n) => (n > 2 ? "moved" : null), Calculator: "fixed" });
+  await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", ""); await d.tidy.opened("Safari", ""); await d.tidy.opened("Notes", ""); const n = d.calls.length; await d.tidy.opened("Notes", ""); await d.tidy.opened("Calculator", "");
+  assert.equal(d.calls.length, n); assert.ok(d.tidy.alone.has("notes") && d.tidy.alone.has("calculator"));
 });
 
 test("Jarvis itself is never placed, and without a helper nothing happens", async () => {

@@ -235,7 +235,7 @@ function join(plans) {
  */
 export function besideRun(runs, text, context) {
   if (off(runs) || pointed(context)) return false;
-  const plan = soundPlan(text) ?? instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
+  const plan = soundPlan(text, { can: alone(runs) }) ?? instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
   if (!plan) return false;
   const { rt } = runs;
   if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });
@@ -266,6 +266,8 @@ export const pointed = (context) => !!(context?.point?.marks?.length || context?
 export const backPlan = (said) => { const p = parts(said); return p.back && !p.parts.length && /\S\s*[,.;…!]\s+\S/.test(String(said)) ? { rounds: [], check: done("All right.") } : null; };
 
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
+/** Can Jarvis do these words without an AI? */
+export const alone = (runs) => (words) => !!instantPlan(words, { owner: runs.rt.cfg?.agent?.github });
 export const readsAsRequest = (runs, text) => !off(runs) && !!(backPlan(text) ?? soundPlan(text) ?? keepPlan(text)) || !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
 
 export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after, plan: given }) {
@@ -273,7 +275,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction) ?? keepPlan(instruction) ?? ruledPlan(openPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
+  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction, { can: alone(runs) }) ?? keepPlan(instruction) ?? ruledPlan(openPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();

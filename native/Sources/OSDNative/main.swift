@@ -5,7 +5,7 @@ import OSDNativeSupport
 
 /// ~/.local/state/jarvis, or Application Support when that cannot be created or written (a root-owned
 /// ~/.local); the same order as the service's src/platform/statedir.js, so both find one socket.
-private func stateDir() -> String {
+func stateDir() -> String {
     let home = NSHomeDirectory() as NSString
     let candidates = [home.appendingPathComponent(".local/state/jarvis"),
                       home.appendingPathComponent("Library/Application Support/Jarvis/state")]
@@ -82,6 +82,8 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         sigIntSource = intr
     }
 }
+
+if CommandLine.arguments.contains(where: { $0.hasPrefix("--dock-") }) { DockKeeper.run(CommandLine.arguments) }
 
 let lockPath = ProcessInfo.processInfo.environment["OPENSKYDIVE_NATIVE_LOCK"]
     ?? (stateDir() as NSString).appendingPathComponent("native.lock")

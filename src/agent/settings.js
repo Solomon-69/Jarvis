@@ -66,6 +66,10 @@ export function saveAgentSettings(rt, patch = {}) {
     if (!DECIDERS.includes(patch.decider)) throw new Error(`decider must be one of ${DECIDERS.join(", ")}`);
     next.decider = patch.decider;
   }
+  if (patch.appLimit !== undefined) { // how many apps stay open (app-limit.js); 0 or nothing: automatic
+    const most = Math.round(Number(patch.appLimit));
+    if (most >= 1 && most <= 50) next.appLimit = most; else delete next.appLimit;
+  }
   if (patch.provider !== undefined) {
     const name = String(patch.provider).trim();
     if (!name) delete next.provider;

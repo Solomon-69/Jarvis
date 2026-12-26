@@ -4,19 +4,23 @@ import XCTest
 final class WindowLayoutTests: XCTestCase {
     private let book = CGRect(x: 0, y: 33, width: 1470, height: 848), big = CGRect(x: 0, y: 25, width: 2560, height: 1335)
 
-    func testEveryGapIsTheSame() {
+    func testEveryGapIsTheSameAndNoWindowIsAQuarter() {
         for (area, under) in [(book, CGFloat(125)), (big, 117)] {
-            for n in 1...4 {
+            for n in 1...WindowLayout.room(area) {
                 let g = WindowLayout.gap(area), p = WindowLayout.places(n, in: area, under: under)
                 XCTAssertEqual(p.count, n)
-                XCTAssertEqual(p.map(\.minY).min(), under + g)
-                XCTAssertEqual(p.map(\.maxY).max(), area.maxY - g)
-                for i in 0..<n { for j in 0..<i {
-                    XCTAssertTrue(p[i] == p[j] || p[i].insetBy(dx: -g + 1, dy: 0).intersection(p[j]).isNull || p[i].insetBy(dx: 0, dy: -g + 1).intersection(p[j]).isNull)
-                    XCTAssertTrue(p[i] == p[j] || !p[i].intersects(p[j]))
-                } }
+                for (i, r) in p.enumerated() {
+                    XCTAssertEqual(r.minY, under + g); XCTAssertEqual(r.maxY, area.maxY - g)
+                    if i > 0 { XCTAssertEqual(r.minX - p[i - 1].maxX, g) }
+                }
             }
         }
+    }
+
+    func testTwoOnlyWhereBothAreEasyToUse() {
+        XCTAssertTrue(WindowLayout.fits([800, 575], in: book)); XCTAssertFalse(WindowLayout.fits([800, 700], in: book))
+        XCTAssertFalse(WindowLayout.fits([0, 0, 0], in: book)); XCTAssertTrue(WindowLayout.fits([800, 700, 600], in: big)); XCTAssertFalse(WindowLayout.fits([0, 1100], in: book))
+        XCTAssertFalse(WindowLayout.fits([700, 600], in: CGRect(x: 0, y: 25, width: 1280, height: 700)))
     }
 
     func testOneFillsTheMacBookAndTwoAreHalves() {
@@ -39,21 +43,15 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testAWindowThatDoesNotGoNarrowGetsItsRoomAndTheOneBesideItGivesWay() {
-        let three = WindowLayout.places(3, in: book, under: 125, least: [CGSize(width: 871, height: 0), CGSize(width: 578, height: 0), CGSize(width: 590, height: 0)])
-        XCTAssertEqual(three[1].width, 590); XCTAssertEqual(three[2].width, 590)
-        XCTAssertEqual(three[1].minX - three[0].maxX, 8); XCTAssertEqual(three[1].maxX, 1462)
-        let two = WindowLayout.places(2, in: book, under: 125, least: [CGSize(width: 0, height: 0), CGSize(width: 900, height: 0)])
-        XCTAssertEqual(two[1].width, 900); XCTAssertEqual(two[1].minX - two[0].maxX, 8); XCTAssertEqual(two[0].minX, 8)
-        let left = WindowLayout.places(2, in: book, under: 125, least: [CGSize(width: 1000, height: 0), CGSize(width: 100, height: 0)])
-        XCTAssertEqual(left[0].width, 1000); XCTAssertEqual(left[1].minX - left[0].maxX, 8)
-        let odd = WindowLayout.places(2, in: CGRect(x: 0, y: 33, width: 1471, height: 848), under: 125)
-        XCTAssertEqual(odd[1].minX - odd[0].maxX, 8)
+        let two = WindowLayout.places(2, in: book, under: 125, least: [0, 900])
+        XCTAssertEqual(two[1].width, 900); XCTAssertEqual(two[1].minX - two[0].maxX, 8); XCTAssertEqual(two[0].minX, 8); XCTAssertEqual(two[1].maxX, 1462)
+        let left = WindowLayout.places(2, in: book, under: 125, least: [800, 575])
+        XCTAssertEqual(left[0].width, 800); XCTAssertEqual(left[1].width, 646); XCTAssertEqual(left[1].maxX, 1462)
     }
 
-    func testAWindowThatDoesNotGoShortGetsItsRoomAndTheOneAboveItGivesWay() {
-        let p = WindowLayout.places(3, in: book, under: 125, least: [.zero, .zero, CGSize(width: 0, height: 450)])
-        XCTAssertEqual(p[2].height, 450); XCTAssertEqual(p[2].minY - p[1].maxY, 8); XCTAssertEqual(p[2].maxY, 873); XCTAssertEqual(p[1].minY, 133)
-        let q = WindowLayout.places(3, in: book, under: 125, least: [.zero, CGSize(width: 0, height: 500), .zero])
-        XCTAssertEqual(q[1].height, 500); XCTAssertEqual(q[2].minY - q[1].maxY, 8); XCTAssertEqual(q[2].maxY, 873)
+    func testOneMoveShowsNothingInBetween() {
+        let now = CGRect(x: 100, y: 100, width: 900, height: 700)
+        XCTAssertTrue(WindowLayout.sizeFirst(from: now, to: CGRect(x: 739, y: 133, width: 723, height: 740)))
+        XCTAssertFalse(WindowLayout.sizeFirst(from: now, to: CGRect(x: 8, y: 133, width: 1454, height: 740)))
     }
 }

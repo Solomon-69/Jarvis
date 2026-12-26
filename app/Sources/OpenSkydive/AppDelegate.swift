@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         supervisor.start()
         ChipVoice.warm()
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.
-        if !scripted { LoginItem.apply() }
+        if !scripted { LoginItem.apply(); settings.hideDock ? settings.applyDock() : DockHiding.shared.tidyUp() }
         // Every question macOS has about other apps, in a row, instead of one in the middle of each task.
         settings.$onboardingDone.filter { $0 }.first().sink { _ in Task { @MainActor in AppAccess.shared.askAll() } }.store(in: &subs)
         registerHotkeys()
@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         BluePointer.end()
+        DockHiding.shared.stop()
         supervisor.stopOwnedService()
     }
 

@@ -23,7 +23,8 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
-import { besideRun, pointed, startInstant } from "./instant.js";
+import { alone, besideRun, pointed, startInstant } from "./instant.js";
+import { keepNames, letNames } from "./native-tools/press-here.js";
 import { goOn, makeLive } from "./live/index.js";
 import { EarlyClauses } from "./early-clauses.js";
 import { RunningShort } from "./running-short.js";
@@ -77,7 +78,7 @@ export class RunManager extends RunWords {
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
-    if (rt) rt.sounds ??= new SoundRules({ tell: (rules) => this.publish({ type: "sounds", rules }), run: (words) => { if (this.active && !this.active.result) return void besideRun(this, words); try { this.start(words); } catch (e) { rt.log?.(`sound: ${e.message}`); } } });
+    if (rt) rt.sounds ??= new SoundRules({ can: alone(this), warm: (on) => (on ? void keepNames(rt).catch(() => {}) : letNames()), tell: (rules) => this.publish({ type: "sounds", rules }), run: (words) => { if (this.active && !this.active.result) return void besideRun(this, words); try { this.start(words); } catch (e) { rt.log?.(`sound: ${e.message}`); } } });
     if (rt) rt.leave ??= () => setTimeout(() => this.publish({ type: "leave" }), LEAVE_MS).unref(); // "close yourself": the app ends once its answer is out
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)

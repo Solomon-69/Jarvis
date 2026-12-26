@@ -20,8 +20,11 @@ enum Desk {
         }
         if AXHelpers.bool(win, "AXFullScreen") == true { throw NativeError.failed("the window is full screen") }
         if part == "centre" { set(win, want.origin) } else {
-            // Size, place, size: a window near an edge refuses a size that would reach past the screen.
-            set(win, want.size); set(win, want.origin); set(win, want.size)
+            // Size, place, and the size again where a window near an edge refused one that would have reached past the screen.
+            still(pid) {
+                set(win, want.size); set(win, want.origin)
+                if let got = AXHelpers.frame(win), abs(got.width - want.width) > 2 || abs(got.height - want.height) > 2 { set(win, want.size) }
+            }
         }
         _ = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
         guard let got = AXHelpers.frame(win) else { throw NativeError.failed("the window is gone") }
@@ -114,6 +117,16 @@ enum Desk {
         return flipped((mine ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame)
     }
     private static func area(_ r: CGRect) -> CGFloat { r.isNull ? 0 : r.width * r.height }
+
+    /// Moves windows of an app without its animation. An app that was told somebody reads its screen (Claude, Chrome: AXHelpers) glides every
+    /// change of size and place, and a second change in the middle of the first made it shake.
+    @discardableResult static func still<T>(_ pid: pid_t, _ move: () -> T) -> T {
+        let app = AXUIElementCreateApplication(pid), key = "AXEnhancedUserInterface"
+        guard AXHelpers.bool(app, key) == true else { return move() }
+        AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanFalse)
+        defer { AXUIElementSetAttributeValue(app, key as CFString, kCFBooleanTrue) }
+        return move()
+    }
 
     static func set(_ win: AXUIElement, _ p: CGPoint) {
         var p = p

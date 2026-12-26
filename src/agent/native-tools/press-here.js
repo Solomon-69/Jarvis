@@ -5,7 +5,7 @@ import { frontApp } from "../../executor/pen.js";
 import { bestName } from "../name-match.js";
 import { controls } from "./press-named.js";
 
-const FRESH_MS = 1500, OWN = "com.solomon.macpilot", TWICE = 2;
+const FRESH_MS = 1500, KEPT_MS = 3500, OWN = "com.solomon.macpilot", TWICE = 2;
 const SURE = 0.85; // how alike a name must be when the word for pressing was itself heard wrongly
 const WHOLE = 0.98; // while the name may still go on ("click start" … "click styles") only this one, as it is written, is pressed
 export const HALF_SAID = "the name may not have been said to its end";
@@ -15,7 +15,7 @@ const last = { app: "", at: 0, ax: null, since: 0 };
 const FILLS_MS = 2500, LOOK_MS = 250; // a window that has just come fills up: its names are looked for again
 
 const read = async (x, app, now = Date.now) => {
-  if (last.app === app && now() - last.at < FRESH_MS && last.ax) return last.ax;
+  if (last.app === app && now() - last.at < (last.kept ? KEPT_MS : FRESH_MS) && last.ax) return last.ax;
   if (last.app !== app) last.since = now();
   Object.assign(last, { app, at: now(), ax: x.ax(app).catch(() => "") });
   return last.ax;
@@ -29,6 +29,10 @@ export async function warmNames(rt, { front = frontApp } = {}) {
   const names = controls(await read(x, app)).filter((c) => !c.disabled).map((c) => c.names[0]).filter((n) => n && n.length > 1 && n.length < 41);
   return { app, names: [...new Set(names)] };
 }
+
+/** A sound may press something at any moment: the names are read again and again, and count a little longer (sound-rules.js). */
+export async function keepNames(rt) { last.kept = true; const f = await inFront(frontApp); if (f && typeof rt?.engine?.x?.ax === "function") { last.at = 0; await read(rt.engine.x, f); } }
+export const letNames = () => { last.kept = false; };
 
 /** While "click …" is still being said: the names on the screen are read, and the recogniser listens for them. */
 export function hearNames(rt, text, { now = Date.now, front } = {}) {
@@ -66,7 +70,9 @@ export async function runPressHere({ name, kind, loose, early } = {}, { rt, agen
     if (!best) return (await menuNamed(engine, app, said, kind, { signal, agent })) ?? { text: `error: nothing here is called “${said}”` };
     if (best.unclear) return { text: `error: “${said}” could be ${best.unclear.map((n) => `“${n}”`).join(" or ")}` };
     if (best.hits.length > TWICE) return { text: `error: ${best.hits.length} things here are called “${best.name}”` };
-    const r = await engine.plan({ app, steps: [{ click: best.hits[0].index }] }, { signal, onStep: (s) => agent?.onStep?.(s) });
+    const press = () => engine.plan({ app, steps: [{ click: best.hits[0].index }] }, { signal, onStep: (s) => agent?.onStep?.(s) });
+    let r = await press();
+    if (r?.ok === false && last.kept) { last.at = 0; const now = await pick(); if (now?.hits?.length === 1) { best = now; r = await press(); } } // read a moment ago, and gone since
     last.at = 0;
     return r?.ok === false ? { text: `error: ${r.failed?.error ?? "the press did not go through"}` } : { app, text: `ok: Pressed “${best.name}”.` };
   } catch (e) { last.at = 0; return { text: `error: ${e.message}` }; }

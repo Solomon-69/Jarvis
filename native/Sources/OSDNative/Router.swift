@@ -112,7 +112,7 @@ final class Router {
         case "tidy":
             guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
             let apps = req["apps"] as? [String] ?? [], placed = req["placed"] as? [String: [Double]] ?? [:]
-            return await Tidy.run(apps: Array(apps.prefix(8)), placed: placed)
+            return await Tidy.run(apps: Array(apps.prefix(3)), placed: placed, newest: req["newest"] as? String, force: req["force"] as? Bool ?? false)
         case "spaces": return try await Spaces.run(req["do"] as? String ?? "")
         case "control":
             let part = req["part"] as? String ?? ""

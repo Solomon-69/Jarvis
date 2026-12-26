@@ -52,20 +52,30 @@ export function soundWords(said) {
   return { add: { sound: sound.id, words: words.trim(), times: often(times), once } };
 }
 
+const PRESSING = /\b(?:click|press|tap|hit|push|select|choose|tick|check|clique|appuie)\b/i, WARM_MS = 2500;
 const AGAIN_MS = 1200, TOGETHER_MS = 1600;
 export class SoundRules {
   /** `run(words)` does them; `tell(rules)` lets the app know what to listen for. */
-  constructor({ run, tell = () => {}, now = Date.now }) { Object.assign(this, { run, tell, now }); this.rules = []; this.heardAt = {}; this.last = 0; }
+  constructor({ run, tell = () => {}, now = Date.now, can = null, warm = null }) { Object.assign(this, { run, tell, now, can, warm }); this.rules = []; this.heardAt = {}; this.last = 0; }
 
-  list() { return this.rules.map((r) => ({ sound: r.sound, ids: SOUNDS.find((s) => s.id === r.sound).ids, words: r.words, times: r.times, once: r.once })); }
-  changed() { this.tell(this.list()); }
+  list() { return this.rules.map((r) => ({ sound: r.sound, ids: SOUNDS.find((s) => s.id === r.sound).ids, words: r.said ?? r.words, times: r.times, once: r.once })); }
+  /** The app hears of every change. While a rule presses something, the names on the screen are kept read (`warm`), so the press is ready. */
+  changed() {
+    this.tell(this.list());
+    clearInterval(this.timer);
+    if (!this.warm || !this.rules.some((r) => PRESSING.test(r.words))) return this.warm?.(false);
+    this.warm(true);
+    this.timer = setInterval(() => this.warm(true), WARM_MS);
+    this.timer.unref?.();
+  }
 
-  add({ sound, words, times = 1, once = false }) {
-    if ([WEIGHTY, SAID_SEND, SAID_PAY, SAID_DELETE, SAID_REPLACE, ALSO].some((re) => re.test(words))) return `error: I do not tie that to a sound: another noise could set it off. Say it when you want it done.`;
-    this.rules = [...this.rules.filter((r) => r.sound !== sound), { sound, words, times, once }];
+  add({ sound, words, said = null, times = 1, once = false }) {
+    if (!SOUNDS.some((s) => s.id === sound)) return "error: I do not know that sound";
+    if ([WEIGHTY, SAID_SEND, SAID_PAY, SAID_DELETE, SAID_REPLACE, ALSO].some((re) => re.test(words) || re.test(said ?? ""))) return `error: I do not tie that to a sound: another noise could set it off. Say it when you want it done.`;
+    this.rules = [...this.rules.filter((r) => r.sound !== sound), { sound, words, ...(said && { said }), times, once }];
     this.changed();
     const name = SOUNDS.find((s) => s.id === sound).name;
-    return `ok: ${once ? "The next time I hear" : "Whenever I hear"} ${times === 2 ? name.replace(/^an? /, "two ").replace(/([^s])$/, "$1s") : times === 3 ? name.replace(/^an? /, "three ").replace(/([^s])$/, "$1s") : name}: ${words}.`;
+    return `ok: ${once ? "The next time I hear" : "Whenever I hear"} ${times === 2 ? name.replace(/^an? /, "two ").replace(/([^s])$/, "$1s") : times === 3 ? name.replace(/^an? /, "three ").replace(/([^s])$/, "$1s") : name}: ${said ?? words}.`;
   }
 
   drop(which = "all") {
@@ -75,7 +85,7 @@ export class SoundRules {
     return had === this.rules.length ? "ok: I was not listening for that." : this.rules.length ? "ok: I no longer listen for that." : "ok: I no longer listen for sounds.";
   }
 
-  told() { return this.rules.length ? `ok: ${this.rules.map((r) => `${SOUNDS.find((s) => s.id === r.sound).name.replace(/^\w/, (c) => c.toUpperCase())}: ${r.words}`).join(". ")}.` : "ok: I am not listening for any sound."; }
+  told() { return this.rules.length ? `ok: ${this.rules.map((r) => `${SOUNDS.find((s) => s.id === r.sound).name.replace(/^\w/, (c) => c.toUpperCase())}: ${r.said ?? r.words}`).join(". ")}.` : "ok: I am not listening for any sound."; }
 
   /** The app heard `sound`. Returns the words that are done for it, or null. */
   heard(sound) {
@@ -92,14 +102,25 @@ export class SoundRules {
   }
 }
 
-/** The plan for a wish about a sound, answered by Jarvis itself, or null. */
-export function soundPlan(said) {
+/** The plan for a wish about a sound, answered by Jarvis itself, or null. `can(words)`: Jarvis does them without an AI. If not, somebody looks
+ * at the screen now and finds the button (sound_rule below), so that nobody has to think when the sound comes. */
+export function soundPlan(said, { can = () => true } = {}) {
   const w = soundWords(said);
-  if (!w) return null;
+  if (!w || (w.add && !can(w.add.words))) return null;
   return { rounds: [[{ name: "sound_rule", args: w }]], check: (t) => { const r = String(t.at(-1) ?? ""); return { ok: /^ok: /.test(r), text: r.replace(/^(?:ok|error): /, "") }; } };
 }
 
+export const SOUND_HELP = "What Jarvis does at a sound (a clap, a finger snap, a whistle, a knock …). Nobody thinks when the sound comes, so prepare it now: look at the screen, find the button or key, and give words as ONE plain command Jarvis does alone: press <the button's exact name>, press the <key> key, open <app or site>, play, pause, scroll down, next tab, volume up. Do not carry it out now.";
+export const SOUND_PROPERTIES = {
+  sound: { type: "string", enum: SOUNDS.map((s) => s.id) }, words: { type: "string", description: "The plain command, for example: press Next video" }, said: { type: "string", description: "What the person calls it, in a few words" },
+  times: { type: "number", description: "2 for two claps in a row" }, once: { type: "boolean", description: "Only the next time" }, drop: { type: "string", description: "A sound to stop listening for, or all" } };
+export const wantsSound = (messages) => messages.some((m) => m.role === "user" && aboutSound(typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")));
+
 export async function runSoundRule(args = {}, { rt, rules = rt?.sounds } = {}) {
   if (!rules) return { text: "error: sounds need the Jarvis app" };
+  if (args.sound && args.words) {
+    if (rules.can && !rules.can(args.words)) return { text: `error: Jarvis cannot do “${args.words}” alone. Give one plain command, such as: press <exact name of a button on the screen>, press the space key, open Notes, pause, next tab` };
+    return { text: rules.add({ sound: args.sound, words: args.words, said: args.said, times: args.times, once: args.once }) };
+  }
   return { text: args.add ? rules.add(args.add) : args.drop ? rules.drop(args.drop) : rules.told() };
 }

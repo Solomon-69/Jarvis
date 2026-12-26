@@ -7,7 +7,7 @@ const STALE_MS = 3000; // no word from the app for this long: it has gone, and n
 const APART_MS = 60000; // how long an app the person went to themselves stays theirs
 
 export class Hands {
-  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; this.until = 0; this.kind = "type"; this.front = []; }
+  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; this.until = 0; this.kind = "type"; this.front = []; this.touched = new Set(); this.frontAt = 0; }
 
   get busy() { return this.on && this.now() - this.at < STALE_MS && this.now() >= this.until; }
 
@@ -22,12 +22,15 @@ export class Hands {
 
   /** The app's report. `kind`: "move", "click" or "type"; `front`: name and bundle id of the app they do it in; `app`: bundle id of the app in front when the person let go, if they went there themselves. */
   set({ on, app, kind = "type", front = [] } = {}) {
-    if (on) { const was = this.on && this.kind !== "move" ? this.kind : null; this.kind = kind === "move" ? was ?? kind : kind; this.front = front.filter(Boolean).map((f) => String(f).toLowerCase()); }
+    if (on) { const was = this.on && this.kind !== "move" ? this.kind : null; this.kind = kind === "move" ? was ?? kind : kind; this.front = front.filter(Boolean).map((f) => String(f).toLowerCase()); if (this.kind !== "move") { for (const f of this.front) this.touched.add(f); this.frontAt = this.now(); this.name = front[0]; } }
     if (on && !this.on) this.touches += 1;
     this.on = !!on; this.at = this.now();
     if (app) { this.theirs = String(app).toLowerCase(); this.left = this.now(); }
     if (!this.on) this.release();
   }
+
+  /** The app they clicked or typed in last, for a while: what "this" is about. */
+  get lately() { return this.name && this.now() - this.frontAt < 5 * APART_MS ? this.name : null; }
 
   release() { for (const f of [...this.waiting]) f(); this.waiting.clear(); }
 

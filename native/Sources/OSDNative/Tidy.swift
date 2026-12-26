@@ -2,23 +2,26 @@ import AppKit
 import ApplicationServices
 import OSDNativeSupport
 
-/// Puts the windows a task works in beside each other (WindowLayout), each in one step. Left alone: full screen, minimised and fixed
-/// windows, question boxes, windows on another desktop, and any window the person has moved since it was placed.
+/// Puts the window a task works in large, or two that work together beside each other (WindowLayout), each in one step. Left alone: full
+/// screen, minimised and fixed windows, question boxes, windows on another desktop, and any window the person has moved since it was placed.
 enum Tidy {
     private static let near: CGFloat = 6, patience: Float = 0.25 // seconds for one answer of an app
-    private struct Item { let app: String, pid: pid_t, win: AXUIElement, now: CGRect }
+    private static let fresh: TimeInterval = 20
+    private struct Item { let app: String, bundle: String, pid: pid_t, win: AXUIElement, now: CGRect }
 
-    /// `apps`: in the order the task came to them. `placed`: where each was put before. Returns what became of each: its frame, or why it was left.
+    /// `apps`: the ones to be seen, from left to right; `newest`: the one the task works in now. `placed`: where each was put before.
+    /// Returns what became of each: its frame, or why it was left; `alone` when they do not fit beside each other and only the newest was placed. `force`: the person asked for both, so they may overlap.
     /// Beside everything else and never on the main thread: an app that is slow to answer (it is starting, or busy) keeps nobody waiting.
-    static func run(apps: [String], placed: [String: [Double]]) async -> [String: Any] {
-        let run = Task.detached(priority: .utility) { await arrange(apps: apps, placed: placed) }
+    static func run(apps: [String], placed: [String: [Double]], newest: String?, force: Bool = false) async -> [String: Any] {
+        let run = Task.detached(priority: .utility) { await arrange(apps: apps, placed: placed, newest: newest, force: force) }
         return await run.value
     }
 
-    private static func arrange(apps: [String], placed: [String: [Double]]) async -> [String: Any] {
-        var left = [String: String](), items = [Item]()
+    private static func arrange(apps: [String], placed: [String: [Double]], newest: String?, force: Bool = false) async -> [String: Any] {
+        var left = [String: String](), items = [Item](), young = [String]()
         for name in apps {
             guard let app = await MainActor.run(body: { AppResolver.findRunning(name) }) else { left[name] = "closed"; continue }
+            if let began = app.runningApp.launchDate, Date().timeIntervalSince(began) < fresh { young.append(name) }
             let ax = AXUIElementCreateApplication(app.pid)
             AXUIElementSetMessagingTimeout(ax, patience)
             var any: CFTypeRef?
@@ -29,28 +32,36 @@ enum Tidy {
             guard let now = AXHelpers.frame(window), now.width > 1 else { left[name] = "none"; continue }
             if let why = unfit(window) { left[name] = why; continue }
             if let was = placed[name], was.count == 4, max(abs(was[0] - now.minX), abs(was[1] - now.minY), abs(was[2] - now.width), abs(was[3] - now.height)) > near { left[name] = "moved"; continue }
-            items.append(Item(app: name, pid: app.pid, win: window, now: now))
+            items.append(Item(app: name, bundle: app.bundleID, pid: app.pid, win: window, now: now))
         }
-        var frames = [String: [Double]]()
-        if let first = items.first {
-            let area = await MainActor.run { Desk.visibleArea(near: first.now) }, places = WindowLayout.places(items.count, in: area, under: pillEnds(in: area))
-            var got = zip(items, places).map { put($0.win, now: $0.now, at: $1, area: area) }
-            // One that does not go so small (Notes, Maps): the one beside it gives way, instead of lying under it.
-            if zip(got, places).contains(where: { $0.width > $1.width + 1 || $0.height > $1.height + 1 }) {
-                let again = WindowLayout.places(items.count, in: area, under: pillEnds(in: area), least: zip(got, places).map { CGSize(width: $0.width > $1.width + 1 ? $0.width : 0, height: $0.height > $1.height + 1 ? $0.height : 0) })
-                got = items.indices.map { put(items[$0].win, now: got[$0], at: again[$0], area: area) }
+        var frames = [String: [Double]](), alone = false, overlap = false
+        if let first = items.first(where: { $0.app == newest }) ?? items.last {
+            let area = await MainActor.run { Desk.visibleArea(near: first.now) }, under = pillEnds(in: area)
+            // Beside each other only where both keep a width in which they are easy to use. What an app needs is known from the last time.
+            for _ in 0..<2 {
+                let room = WindowLayout.fits(items.map { LeastSizes.width($0.bundle) }, in: area)
+                if !room, !force { items = [first]; alone = true }
+                overlap = !room && force
+                let places = WindowLayout.places(items.count, in: area, under: under, least: items.map { LeastSizes.width($0.bundle) })
+                var same = true
+                for (item, place) in zip(items, places) {
+                    let got = put(item, at: place, area: area)
+                    frames[item.app] = [got.minX, got.minY, got.width, got.height].map(Double.init)
+                    if got.width > place.width + 1, items.count > 1 { same = false }
+                }
+                if same || items.count < 2 { break } // an app seen for the first time that wants more: once more, and known from now on
             }
-            for (item, at) in zip(items, got) { frames[item.app] = [at.minX, at.minY, at.width, at.height].map(Double.init) }
-            await show(items)
+            frames = frames.filter { name, _ in items.contains { $0.app == name } }
+            await show(items, force: force)
         }
-        return ["placed": frames, "left": left]
+        return ["placed": frames, "left": left, "alone": alone, "overlap": overlap, "young": young]
     }
 
     /// An app that comes to the front brings all its windows, and the others of TextEdit once lay over the page beside it. So the windows of
     /// the task are raised above them, the one in front last. Not when the person has gone to another app meanwhile.
-    private static func show(_ items: [Item]) async {
+    private static func show(_ items: [Item], force: Bool) async {
         let front = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
-        guard items.count > 1, items.contains(where: { $0.pid == front }) else { return }
+        guard items.count > 1, force || items.contains(where: { $0.pid == front }) else { return }
         for item in items.filter({ $0.pid != front }) + items.filter({ $0.pid == front }) { _ = AXUIElementPerformAction(item.win, kAXRaiseAction as CFString) }
     }
 
@@ -64,16 +75,21 @@ enum Tidy {
         return may.boolValue ? nil : "fixed"
     }
 
-    private static func put(_ win: AXUIElement, now: CGRect, at place: CGRect, area: CGRect) -> CGRect {
-        if abs(now.minX - place.minX) < 2, abs(now.minY - place.minY) < 2, abs(now.width - place.width) < 2, abs(now.height - place.height) < 2 { return now }
-        // Size, place, size: a window near an edge refuses a size that would reach past the screen.
-        if place.width < now.width || place.height < now.height { Desk.set(win, place.size) }
-        Desk.set(win, place.origin)
-        Desk.set(win, place.size)
-        let got = AXHelpers.frame(win) ?? place
-        guard abs(got.width - place.width) > near || abs(got.height - place.height) > near else { return got }
-        Desk.set(win, WindowLayout.settle(got.size, in: place, area: area)) // it keeps a size of its own
-        return AXHelpers.frame(win) ?? got
+    private static func put(_ item: Item, at place: CGRect, area: CGRect) -> CGRect {
+        let win = item.win, now = AXHelpers.frame(win) ?? item.now
+        let there = { (r: CGRect) in abs(r.minX - place.minX) < 2 && abs(r.minY - place.minY) < 2 && abs(r.width - place.width) < 2 && abs(r.height - place.height) < 2 }
+        if there(now) { return now }
+        return Desk.still(item.pid) {
+            // One move: its size and its place, in the order that shows nothing in between.
+            if WindowLayout.sizeFirst(from: now, to: place) { Desk.set(win, place.size); Desk.set(win, place.origin) } else { Desk.set(win, place.origin); Desk.set(win, place.size) }
+            var got = AXHelpers.frame(win) ?? place
+            if there(got) { LeastSizes.learn(item.bundle, asked: place.width, got: got.width); return got }
+            // Near an edge a size that reached past the screen was cut short: asked for again now that the window is in its place.
+            if got.width < place.width - near || got.height < place.height - near { Desk.set(win, place.size); got = AXHelpers.frame(win) ?? got }
+            LeastSizes.learn(item.bundle, asked: place.width, got: got.width)
+            if abs(got.width - place.width) > near || abs(got.height - place.height) > near { Desk.set(win, WindowLayout.settle(got.size, in: place, area: area)) } // it keeps a size of its own
+            return AXHelpers.frame(win) ?? got
+        }
     }
 
     /// How far down the pill at the orb reaches, when the orb is at the top of this screen; its room is kept free also while it is not shown.

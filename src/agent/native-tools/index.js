@@ -14,7 +14,7 @@ import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from
 import { runPressNamed } from "./press-named.js";
 import { COMMAND_HELP, COMMAND_PROPERTIES, runCommand, wantsCommand } from "./command.js";
 import { runPressHere } from "./press-here.js";
-import { runSoundRule } from "../sound-rules.js";
+import { SOUND_HELP, SOUND_PROPERTIES, runSoundRule, wantsSound } from "../sound-rules.js";
 import { runFirstRule } from "./first-rule.js";
 import { runShowApp, runShowPlace } from "../live/show-app.js";
 import { runPickResult, runWebGo, runWebThere } from "../live/web-tools.js";
@@ -60,13 +60,14 @@ const SPECS = [
   { name: "textedit", os: "darwin", wants: wantsTextEdit, help: TEXTEDIT_HELP, props: TEXTEDIT_PROPERTIES, req: ["action", "text"], run: runTextEdit },
   { name: "quicktime", os: "darwin", wants: wantsQuickTime, help: QUICKTIME_HELP, props: QUICKTIME_PROPERTIES, req: ["action"], run: runQuickTime },
   { name: "in_front", os: "darwin", wants: wantsInFront, help: IN_FRONT_HELP, props: IN_FRONT_PROPERTIES, req: ["action"], run: runInFront },
+  { name: "sound_rule", os: "darwin", wants: wantsSound, help: SOUND_HELP, props: SOUND_PROPERTIES, req: [], run: runSoundRule },
   // Always offered: a check only the user may pass can appear in any task (handover.js).
   { name: "hand_to_user", os: "both", wants: () => true, help: HANDOVER_HELP, props: HANDOVER_PROPERTIES, req: ["reason"], run: runHandover },
   { name: "keynote", os: "darwin", wants: wantsKeynote, help: KEYNOTE_HELP, props: KEYNOTE_PROPERTIES, req: ["action"], run: runKeynote },
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "sound_rule", os: "darwin", run: runSoundRule }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
+const INSTANT_ONLY = [{ name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 

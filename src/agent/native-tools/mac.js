@@ -1,5 +1,6 @@
 // mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
 // windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { tidyOf } from "../tidy.js";
 import { closeAll, hideAll } from "./close-all.js";
 import { control } from "./control-centre.js";
 import { desktop, dockMenu, emoji, focus, views } from "./mac-desktops.js";
@@ -83,6 +84,12 @@ async function arrange({ left, right, app, place }, { rt }) {
   const front = left && right ? null : (await frontApp().catch(() => null))?.name;
   const want = [...(left ? [[left, "left"]] : []), ...(right ? [[right, "right"]] : []), ...(place ? [[app ?? front, place]] : [])];
   if (!want.length || want.some(([a]) => !a)) return { text: "error: no window to place" };
+  const tidy = tidyOf(rt); // one part of Jarvis places windows, once
+  if (left && right && tidy.pair) {
+    const r = await tidy.pair(left, right), bad = Object.entries(r.left)[0];
+    if (bad) return { text: `error: ${bad[0]} could not be placed: ${/none|closed/.test(bad[1]) ? "it has no window" : bad[1]}` };
+    return ok(`${left} is on the left and ${right} on the right${r.overlap ? "; they overlap a little, because they do not get narrower" : ""}.`);
+  }
   for (const [name, where] of want) await helper(rt)("place", { app: name, place: where });
   return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : `The window is on the ${place ?? (left ? "left" : "right")}.`);
 }

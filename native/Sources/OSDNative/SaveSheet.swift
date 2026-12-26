@@ -22,6 +22,18 @@ enum SaveSheet {
         return ["sheet": true, "saved": false]
     }
 
+    /// Is there anything in its windows that has not been saved, or a question open? A document app marks its close button as edited.
+    static func unsaved(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        guard let wins = AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return true } // it does not answer: then nobody knows
+        return wins.contains { win in
+            if AXHelpers.children(win).contains(where: { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole as String }) || AXHelpers.bool(win, kAXModalAttribute) == true { return true }
+            guard let button = AXHelpers.attr(win, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
+            return AXHelpers.bool(button as! AXUIElement, kAXEditedAttribute) == true
+        }
+    }
+
     private static func find(pid: pid_t, _ id: String) -> AXUIElement? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)

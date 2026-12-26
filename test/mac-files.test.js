@@ -43,7 +43,7 @@ test("\"this picture\" is never the text file that came last", mac, async () => 
 });
 
 test("windows are placed by the helper, never by a script macOS would ask about", mac, async () => {
-  const asked = [], rt = { executor: { op: async (op, a) => { asked.push([op, a.app, a.place]); return {}; } } };
+  const asked = [], rt = { executor: { op: async (op, a) => { asked.push(op === "tidy" ? [op, ...a.apps, a.force] : [op, a.app, a.place]); return op === "tidy" ? { placed: Object.fromEntries(a.apps.map((x) => [x, [0, 0, 1, 1]])), left: {} } : {}; } } };
   assert.match((await runMac({ do: "arrange", left: "Safari", right: "Notes" }, { rt })).text, /^ok: Safari is on the left/);
-  assert.deepEqual(asked, [["place", "Safari", "left"], ["place", "Notes", "right"]]);
+  assert.deepEqual(asked, [["tidy", "Safari", "Notes", true]]); // both in one go
 });

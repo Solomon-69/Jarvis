@@ -76,3 +76,16 @@ test("ending it waits for the whole sentence too: half of it once went to the ag
   for (const t of ["Stop listening", "Stop listening for the club.", "Hey Jarvis, stop listening for sounds", "don't react to the clap"]) assert.ok(aboutSound(t), t);
   for (const t of ["stop the video", "listen to music", "don't wait for me, open Notes".replace("wait", "stop")]) assert.ok(!aboutSound(t), t);
 });
+
+test("what Jarvis cannot do alone is prepared by somebody who looks at the screen, never at the sound", async () => {
+  const { runSoundRule, wantsSound } = await import("../src/agent/sound-rules.js");
+  const can = (w) => /^(?:pause|press )/.test(w), did = [], warm = [], s = new SoundRules({ run: (w) => did.push(w), can, warm: (on) => warm.push(on) });
+  assert.equal(soundPlan("when I clap, go to the funny part", { can }), null);
+  assert.ok(soundPlan("when I clap, pause", { can }));
+  assert.ok(wantsSound([{ role: "user", content: "when I clap, go to the funny part" }]));
+  assert.match((await runSoundRule({ sound: "clap", words: "go to the funny part" }, { rules: s })).text, /^error: Jarvis cannot do/);
+  assert.match((await runSoundRule({ sound: "clap", words: "press Chapter 3", said: "go to the funny part" }, { rules: s })).text, /clap: go to the funny part/);
+  assert.deepEqual(warm, [true]); s.heard("clap"); assert.deepEqual(did, ["press Chapter 3"]);
+  assert.match((await runSoundRule({ sound: "clap", words: "press Send", said: "send the message" }, { rules: s })).text, /^error: I do not tie/);
+  s.drop(); assert.equal(warm.at(-1), false);
+});

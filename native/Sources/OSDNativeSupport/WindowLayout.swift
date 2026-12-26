@@ -1,12 +1,17 @@
 import CoreGraphics
 
-/// Where the windows of a task stand: one frame on every screen, the same narrow gap all round and between them. The place under the
-/// pill of the orb stays free the whole time, so that no window has to jump when it comes. Counted from the top, as windows are.
+/// Where the windows of a task stand: one large one, or two that work together beside each other, with the same narrow gap all round. Three
+/// columns only on a wide screen, and never quarters (council of 26 Dec 2026, evening). The place under the pill of the orb stays free the
+/// whole time, so that no window has to jump when it comes. Counted from the top, as windows are.
 public enum WindowLayout {
-    /// A screen this wide has room for more air, and for four windows.
-    static let wide: CGFloat = 1900, most: CGFloat = 1600, pair: CGFloat = 2016, main: CGFloat = 0.6
+    /// A screen this wide has room for more air; from `three` on for three windows.
+    static let wide: CGFloat = 1900, three: CGFloat = 2400, most: CGFloat = 1600, pair: CGFloat = 2016
+    /// Narrower than this no app is easy to use beside another one.
+    static let useful: CGFloat = 480
 
     public static func gap(_ area: CGRect) -> CGFloat { area.width >= wide ? 16 : 8 }
+    /// How many windows a screen shows side by side at most.
+    public static func room(_ area: CGRect) -> Int { area.width >= three ? 3 : 2 }
 
     /// The part of `area` (what the menu bar and the Dock leave free) that windows may take. `under`: how far down the pill reaches.
     public static func frame(_ area: CGRect, under: CGFloat?, count: Int) -> CGRect {
@@ -17,28 +22,27 @@ public enum WindowLayout {
         return f
     }
 
-    /// The places for `count` windows, the main one first. A MacBook holds three; a fourth stands on the older one at the side.
-    /// `least`: how large each one has to be, for apps whose windows do not go smaller; the one beside or above it gives way.
-    public static func places(_ count: Int, in area: CGRect, under: CGFloat?, least: [CGSize] = []) -> [CGRect] {
+    /// Do windows that need at least these widths fit beside each other?
+    public static func fits(_ least: [CGFloat], in area: CGRect) -> Bool {
+        guard least.count > 1 else { return true }
+        guard least.count <= room(area) else { return false }
+        return least.map { max($0, useful) }.reduce(gap(area) * CGFloat(least.count - 1), +) <= frame(area, under: nil, count: least.count).width
+    }
+
+    /// The columns for `count` windows, the main one first. `least`: how wide each has to be; the ones beside it give way.
+    public static func places(_ count: Int, in area: CGRect, under: CGFloat?, least: [CGFloat] = []) -> [CGRect] {
         guard count > 0 else { return [] }
-        let g = gap(area), f = frame(area, under: under, count: count)
-        if count == 1 { return [f] }
-        if count == 2 {
-            let all = f.width - g, half = (all / 2).rounded(.down), l = least.first?.width ?? 0, r = least.dropFirst().first?.width ?? 0
-            let right = r > half ? min(r, all - max(l, all / 4)) : l > half ? max(all - l, all / 4) : half
-            return [CGRect(x: f.minX, y: f.minY, width: all - right, height: f.height), CGRect(x: f.maxX - right, y: f.minY, width: right, height: f.height)]
+        let g = gap(area), f = frame(area, under: under, count: count), all = f.width - g * CGFloat(count - 1), even = (all / CGFloat(count)).rounded(.down)
+        var widths = (0..<count).map { max(even, $0 < least.count ? least[$0].rounded(.up) : 0) }
+        // What the wide ones take more comes from those that have room to give.
+        var over = widths.reduce(0, +) - all
+        for i in widths.indices.reversed() where over != 0 {
+            let floor = max(useful, i < least.count ? least[i].rounded(.up) : 0), give = over > 0 ? min(over, max(0, widths[i] - floor)) : over
+            widths[i] -= give
+            over -= give
         }
-        let h = ((f.height - g) / 2).rounded(.down)
-        if count >= 4, area.width >= wide {
-            let w = ((f.width - g) / 2).rounded(.down), xs = [f.minX, f.maxX - w], ys = [f.minY, f.maxY - h]
-            let four = [CGPoint(x: xs[0], y: ys[0]), CGPoint(x: xs[1], y: ys[0]), CGPoint(x: xs[0], y: ys[1]), CGPoint(x: xs[1], y: ys[1])].map { CGRect(origin: $0, size: CGSize(width: w, height: h)) }
-            return four + (4..<max(4, count)).map { four[1 + ($0 - 4) % 3] }
-        }
-        let wants = least.dropFirst().map(\.width).max() ?? 0, side = max(f.width - g - ((f.width - g) * main).rounded(.down), min(wants, (f.width - g) * 0.55)), big = f.width - g - side
-        let tall = [1, 3].map { least.count > $0 ? least[$0].height : 0 }.max()!, low = least.count > 2 ? least[2].height : 0, room = f.height - g
-        let lower = low > h ? min(low, room * 0.75) : tall > h ? max(room - tall, room * 0.25) : h, upper = low > h || tall > h ? room - lower : h
-        let two = [CGRect(x: f.maxX - side, y: f.minY, width: side, height: upper), CGRect(x: f.maxX - side, y: f.maxY - lower, width: side, height: lower)]
-        return [CGRect(x: f.minX, y: f.minY, width: big, height: f.height)] + (1..<count).map { two[($0 - 1) % 2] }
+        var x = f.minX
+        return widths.map { w in defer { x += w + g }; return CGRect(x: max(f.minX, min(x, f.maxX - w)), y: f.minY, width: w, height: f.height) }
     }
 
     /// A window that keeps a size of its own stands in the middle of its place, or at its top left corner when it is larger.
@@ -47,4 +51,8 @@ public enum WindowLayout {
         let y = size.height <= place.height ? place.midY - size.height / 2 : min(place.minY, area.maxY - size.height)
         return CGPoint(x: max(area.minX, x).rounded(), y: max(area.minY, y).rounded())
     }
+
+    /// The order in which a window is given its size and place, so that it shows no place in between: larger ones move first and then grow,
+    /// smaller ones shrink first and then move.
+    public static func sizeFirst(from now: CGRect, to place: CGRect) -> Bool { place.width < now.width || (place.width == now.width && place.height < now.height) }
 }

@@ -33,6 +33,16 @@ struct GeneralSettings: View {
                 SettingToggle("Lock position", "On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\".",
                               isOn: $settings.barLocked)
             }
+            Section("Windows and apps") {
+                SettingToggle("Hide the Dock while Jarvis runs", "More room for your windows. It comes up when the pointer is at its edge, and stays again as soon as Jarvis quits.", isOn: $settings.hideDock)
+                Picker(selection: $settings.appLimit) {
+                    Text("Automatic for this Mac").tag(0)
+                    ForEach([3, 4, 5, 6, 8, 10, 12, 16, 20], id: \.self) { Text("\($0)").tag($0) }
+                } label: {
+                    SettingLabel("Apps open at once", "At the limit Jarvis hides, and later closes, only apps it opened itself, never yours and never unsaved work. An app you ask for always opens.")
+                }
+                .onChange(of: settings.appLimit) { settings.applyAppLimit() }
+            }
             Section("Answers") {
                 SettingSlider(title: "Messages disappear after",
                               note: "A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\".",

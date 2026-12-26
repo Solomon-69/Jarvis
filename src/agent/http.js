@@ -106,6 +106,7 @@ export async function agentRoute(req, res, url, runs) {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
+    if (url.pathname === "/agent/app-limit") return json(res, 200, { most: saveAgentSettings(runs.rt, { appLimit: Number(body.most) || 0 })?.appLimit ?? 0 });
     if (url.pathname === "/agent/wind-down") return json(res, 200, windDown(runs)); // "stop listening"
     if (url.pathname === "/agent/sound") { // {heard: "clap"} from the app's ear, {stop: true}, or nothing: what to listen for
       const did = body.heard ? runs.rt.sounds?.heard(String(body.heard)) ?? null : body.stop ? runs.rt.sounds?.drop() : null;
