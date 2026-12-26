@@ -12,3 +12,9 @@ test("what a person says over it still counts", () => {
   for (const t of ["open Safari", "stop", "no", "Hey Jarvis", "wait", "search for lemon cake"]) assert.equal(overItsVoice(t, ["Notes is open"]), false, t);
   assert.equal(overItsVoice("the blue one", ["Which one do you want?"]), false);
 });
+
+test("its own \"On it\" with the person's words in it is still its own voice", async () => {
+  const { isEcho } = await import("../src/agent/voicecmd.js"); const spoken = ["On it: what is 17 times 23.", "17 × 23 = 391."], said = ["what is 17 times 23?"];
+  assert.equal(isEcho("On it, what is 17 times 23?", spoken, said), true); assert.equal(isEcho("On it. What is 17 times 20?", spoken, said), true);
+  assert.equal(isEcho("what is 17 times 23?", spoken, said), false); assert.equal(isEcho("open Notes and Safari", spoken, said), false);
+});

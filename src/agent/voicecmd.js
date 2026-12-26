@@ -62,6 +62,8 @@ export function isEcho(take, spoken, said = []) {
   // Its voice comes back in the order it spoke: "open Reminders" is no echo of "Open now: Finder, Notes, Reminders".
   const pairs = t.slice(1).map((u, i) => `${t[i]} ${u}`), said2 = lines.map((l) => ` ${units(l).join(" ")} `);
   if (pairs.length && pairs.filter((p) => said2.some((l) => l.includes(` ${p} `))).length / pairs.length < 0.5) return false;
+  // A whole line of its own, with words the person did not say ("On it, what is 17 times 23"), is its voice, also where it repeats theirs.
+  if (t.length > 2 && t.some((u) => !own.has(u)) && said2.some((l) => l.startsWith(` ${t.slice(0, 2).join(" ")} `) && pairs.filter((p) => l.includes(` ${p} `)).length / pairs.length > 0.7)) return true;
   const userWords = fromVoice.filter((u) => own.has(u)).length;
   return userWords / t.length < 0.7;
 }

@@ -30,13 +30,15 @@ export function spokenLanguage(text) {
   return n.fr > n.en && n.fr >= n.es ? "fr" : n.es > n.en ? "es" : "en";
 }
 
+const START_AFTER_MS = 900;
+
 export class SpokenLines {
   // runs: the RunManager (rt.cfg.agent.voice, voice: VoiceOut, runs); synth is injected by tests.
   constructor(runs, { synth = synthesize, log = () => {} } = {}) {
     Object.assign(this, { runs, synth, log });
     this.queues = new Map(); // run id -> promise of the line being spoken
     this.told = new Set(); // runs whose apps were told the voice is unavailable
-    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction });
+    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction, startAfterMs: START_AFTER_MS });
   }
 
   /** A run speaks here when the app asked for voice and its planner has no voice of its own. */

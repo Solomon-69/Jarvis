@@ -5,6 +5,8 @@
 const NAME = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|charvis|jarvas|java(?:['’]?s)?|javas";
 // "Hey Jarvis" at the start of a take, as the recogniser hears it with an accent: "He drives a s open…".
 const MISHEARD = /^\W*(?:he|hey|a|hi|the|she)\s+(?:drives?|drive is|charvis|jar ?vis|jar ?vice|service|travis)(?:\s+(?:a|an|us|as|is|it))?(?:\s+s\b)?[\s,.!]*/i;
+/** The name again, through a loudspeaker or a noisy room: "Page Arvis. Open notes", "Page rivers. Put…", "Hey John, open…". */
+const FAR = /^\W*(?:page|paige|hey|hay|pay|hate|they|day)\s+(?:j?arvis|arves|rivers|harvest|jar\w*|john|joe|george)\b[\s,.!]*(?=\S)/i;
 const CALLED = new RegExp(`^\\W*(?:(?:hey|hay|hi|hello|ok|okay|yo|oye|salut)\\W+)?(?:${NAME})\\b[\\s,.!]*`, "i");
 const NOISE = /(^|[\s,])(?:u+m+|u+h+m*|e+r+m*|m+h*m+|hm+|a+h+|euh+)(?=$|[\s,.!?])[,.]?/gi;
 const VERB = "open|close|quit|find|search|look|google|make|create|write|draft|add|put|move|rename|sort|tidy|clean|clear|copy|set|turn|switch|play|watch|pause|stop|start|launch|check|read|list|show|tell|give|download|install|scroll|click|press|tap|type|go|mute|unmute|minimi[sz]e|maximi[sz]e|resize|take|delete|remove|save|send|email|text|message|reply|get|bring|pull|hide|select|choose|zoom|reload|lower|raise|log|sign|model|build|draw|use|fill|shut|exit|full";
@@ -35,7 +37,7 @@ export function plainSpeech(text) {
   const cut = DICTATES.exec(all), upTo = cut ? cut.index : all.length;
   let s = all.slice(0, upTo).replace(NOISE, "$1").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
   const rest = all.slice(upTo);
-  for (let i = 0; i < 2; i++) s = head(s.replace(MISHEARD, "").replace(CALLED, ""));
+  for (let i = 0; i < 2; i++) s = head(s.replace(FAR, "").replace(MISHEARD, "").replace(CALLED, ""));
   // "… and I want you to go to Wikipedia", "… Safari. And then can you play a game".
   s = s.replace(/((?:[,.;!?]\s*|\s)(?:(?:and then|and|then|also)\s+)+)([^]*?)(?=$|(?:[,.;!?]\s*|\s)(?:and|then)\s)/gi, (m, join, words) => { const h = head(words); return h ? `${join}${h}` : m; });
   const out = `${s}${rest}`.replace(/\s{2,}/g, " ").trim();
