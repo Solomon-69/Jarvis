@@ -10,7 +10,7 @@ export class NativeInput {
     if (await this.viaCdp("click", { app, target, button, count, modifiers })) return "ok";
     const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }); return clickNote(r, target); };
     if (!button && !(count > 1) && holdMs == null && !modifiers && await this.tapped(app, target)) return "ok";
-    return this.canvasClick ? this.canvasClick(this, app, target, opts, send) : send();
+    return this.canvasClick && !opts.seen ? this.canvasClick(this, app, target, opts, send) : send(); // seen: the caller looks by itself whether it did anything
   }
 
   // A click in a small menu hanging from the window the user sees (a colour picker) is a real one: many ignore one sent in the background

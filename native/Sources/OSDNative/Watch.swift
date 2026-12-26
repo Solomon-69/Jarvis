@@ -15,7 +15,7 @@ enum Watch {
 
     /// `area` in points of the window; the pictures are a quarter of the size, in colour.
     static func look(pid: pid_t, window: WindowInfo, area: CGRect) async throws -> ColourPicture {
-        let image = try await FrameCapture.plain(pid: pid, window: window)
+        let image = try await LiveView.image(pid: pid, window: window)
         let k = Double(image.width) / max(1, window.frame.width), cut = image.cropping(to: area.applying(CGAffineTransform(scaleX: k, y: k))) ?? image
         let w = max(1, Int(area.width) / shrink), h = max(1, Int(area.height) / shrink)
         var out = [UInt8](repeating: 0, count: w * h * 4)
@@ -85,7 +85,7 @@ final class Shown: @unchecked Sendable {
             now = again
         }
         lock.withLock { last[pid] = now }
-        let image = try await FrameCapture.plain(pid: pid, window: window), k = Double(image.width) / max(1, window.frame.width)
+        let image = try await LiveView.image(pid: pid, window: window), k = Double(image.width) / max(1, window.frame.width)
         guard let cut = image.cropping(to: area.applying(CGAffineTransform(scaleX: k, y: k))) else { throw NativeError.invalidArgs("that area is outside the window") }
         let words = try TextRecognizer.recognize(cut, languages: Self.languages, correct: false).compactMap { $0["text"] as? String }
         return (words.joined(separator: "\n"), changed, ms())

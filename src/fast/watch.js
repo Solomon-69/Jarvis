@@ -31,6 +31,6 @@ export async function when(x, app, step, { signal, target, on }) {
   const at = !other ? step.when : point(step.press) ? step.press : await target(step.press); // looked up before, so that nothing is lost at the signal
   const r = await eyes.look({ target: step.when, waitMs: Math.min(Number(step.seconds) * 1000 || SIGNAL_MS, 60_000) });
   if (!r.came) throw new Error(`that place looked the same for ${Math.round(r.ms / 1000)} s: nothing was pressed`);
-  await eyes.press(at, on, step.press);
+  await eyes.press(at, on, step.press, "", true); // at a signal every moment counts
   return `it changed after ${(r.ms / 1000).toFixed(1)} s and was pressed at once`;
 }

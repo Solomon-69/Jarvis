@@ -30,16 +30,15 @@ final class Follow: @unchecked Sendable {
             k.stays.removeAll { now.difference(k.piece, atX: $0.x, $0.y) ?? .max > Self.same }
             let still = (now.difference(k.piece, atX: old.x, old.y) ?? .max) <= Self.same
             // It has not gone yet: what was pressed needs a moment. After that it is a thing that stays, and counts as done.
-            if still, Date().timeIntervalSince(began) < 0.25 { try await Task.sleep(nanoseconds: 8_000_000); continue }
+            if still, Date().timeIntervalSince(began) < 0.25 { continue } // a look waits for the next change by itself
             if still { k.stays.append(old) }
             if let hit = now.find(k.piece, not: k.stays, limit: Self.same) { return CGPoint(x: hit.x * Self.shrink, y: hit.y * Self.shrink) }
-            try await Task.sleep(nanoseconds: 15_000_000)
         }
         return nil
     }
 
     private static func look(pid: pid_t, window: WindowInfo) async throws -> GreyPicture {
-        let image = try await FrameCapture.plain(pid: pid, window: window)
+        let image = try await LiveView.image(pid: pid, window: window)
         let w = max(1, Int(window.frame.width) / shrink), h = max(1, Int(window.frame.height) / shrink)
         var out = [UInt8](repeating: 0, count: w * h)
         out.withUnsafeMutableBytes { p in

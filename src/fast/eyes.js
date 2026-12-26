@@ -19,10 +19,12 @@ export class Eyes {
     try { return await this.x.watch(this.app, ask); } finally { clearInterval(eye); this.signal?.removeEventListener("abort", stop); this.check(done); }
   }
 
-  async press(at, on, name, done) {
+  /** The first press is checked by the click itself (does this app take one in the background?); after that the next look shows it, without two more pictures for each press. */
+  async press(at, on, name, done, seen = this.works) {
     this.check(done);
     await on("click", Array.isArray(at) ? at : null, null, Array.isArray(at) ? undefined : String(name ?? `element ${at}`));
     this.check(done);
-    await this.x.click(this.app, at);
+    await this.x.click(this.app, at, seen ? { seen } : {});
+    this.works = true;
   }
 }
