@@ -1,4 +1,4 @@
-// JarvisEar <model folder> [ultra|v3|v2]: a speech model on the Neural Engine, for the voice worker (src/voice/neural.js). Nothing is
+// JarvisEar <model folder> [ultra|v3|v2|nano]: a speech model on the Neural Engine, for the voice worker (src/voice/neural.js). Nothing is
 // downloaded, kept or sent from here. In, on stdin: frames of [kind: UInt32][bytes: UInt32][payload], little-endian.
 //   1  audio of the utterance so far, Float32 at 16 kHz     -> {"id":n,"text":"…","ms":12}, n counting these frames from 1
 //   2  the names on the screen, a JSON list of strings: they are heard more easily from the next reading on (v3 and ultra)
@@ -23,21 +23,22 @@ private func read(_ count: Int) -> Data? {
 }
 private func since(_ start: Date) -> Int { Int(Date().timeIntervalSince(start) * 1000) }
 
+/// What reads the sound: Parakeet (quick, while one speaks) or Cohere Transcribe 2.0 Nano (surer, for a whole sentence).
+protocol Ear { func hear(_ samples: [Float]) async throws -> String; func names(_ list: [String]) async }
+
 private enum Limits { static let shortest = 4800, names = 120, frame = 64 << 20; static let weight: Float = Float(ProcessInfo.processInfo.environment["JARVIS_EAR_WEIGHT"] ?? "") ?? 2.5 }
 
 let args = CommandLine.arguments
 guard args.count > 1 else { say(["error": "no model folder"]); exit(2) }
-let version: AsrModelVersion = args.count > 2 ? (args[2] == "v2" ? .v2 : args[2] == "v3" ? .v3 : .ultra) : .ultra
 let units: MLComputeUnitsChoice = MLComputeUnitsChoice(ProcessInfo.processInfo.environment["JARVIS_EAR_UNITS"])
 
 let began = Date()
-let asr = AsrManager()
+let ear: any Ear
 do {
-    let models = try AsrModels.loadLocal(from: URL(fileURLWithPath: args[1]), version: version, encoderComputeUnits: units.value)
-    try await asr.loadModels(models)
+    let folder = URL(fileURLWithPath: args[1])
+    ear = args.count > 2 && args[2] == "nano" ? try await NanoEar(folder, units: units.value) : try await ParakeetEar(folder, args.count > 2 ? args[2] : "ultra", units: units.value, most: Limits.names, weight: Limits.weight)
     // The first reading sets the chip up: it is done now, not on the first words.
-    var state = TdtDecoderState.make(decoderLayers: version.decoderLayers)
-    _ = try? await asr.transcribe([Float](repeating: 0, count: 16000), decoderState: &state, language: nil)
+    _ = try? await ear.hear([Float](repeating: 0, count: 16000))
 } catch { say(["error": "\(error)"]); exit(1) }
 say(["ready": true, "ms": since(began)])
 
@@ -48,7 +49,7 @@ while let head = read(8) {
     guard bytes <= Limits.frame, let body = bytes == 0 ? Data() : read(bytes) else { break }
     if kind == 2 {
         let names = (try? JSONSerialization.jsonObject(with: body) as? [String]) ?? []
-        await asr.setCustomVocabulary(names.prefix(Limits.names).map { CustomVocabularyTerm(text: $0, weight: Limits.weight) })
+        await ear.names(names)
         continue
     }
     guard kind == 1 else { continue }
@@ -57,8 +58,6 @@ while let head = read(8) {
     var samples = body.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
     if samples.count < Limits.shortest { samples += [Float](repeating: 0, count: Limits.shortest - samples.count) }
     do {
-        var state = TdtDecoderState.make(decoderLayers: version.decoderLayers)
-        let heard = try await asr.transcribe(samples, decoderState: &state, language: nil)
-        say(["id": id, "text": heard.text, "ms": since(start)])
+        say(["id": id, "text": try await ear.hear(samples), "ms": since(start)])
     } catch { say(["id": id, "text": "", "ms": since(start), "error": "\(error)"]) }
 }

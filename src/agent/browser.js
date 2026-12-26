@@ -65,7 +65,8 @@ export const systemProbe = (os = platform.name, run = exec) => os === "win32"
   }
   : {
     kind: "darwin", fallback: "Safari",
-    defaultBrowser: async () => macDefault(await run("/usr/bin/plutil", ["-extract", "LSHandlers", "json", "-o", "-", LS_PLIST()])),
+    defaultBrowser: async () => process.env.JARVIS_BROWSER || macDefault( // JARVIS_BROWSER: another one for as long as Jarvis runs (the tests stay in Safari)
+      await run("/usr/bin/plutil", ["-extract", "LSHandlers", "json", "-o", "-", LS_PLIST()])),
     running: async () => macRunning(await run("/usr/bin/lsappinfo", ["list"])),
   };
 
