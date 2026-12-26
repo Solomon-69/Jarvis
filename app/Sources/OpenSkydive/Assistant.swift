@@ -34,7 +34,7 @@ enum Assistant: String, CaseIterable, Identifiable {
         // Then where Node's version managers and package installers put it, nvm's newest Node first.
         let nvm = "\(home)/.nvm/versions/node"
         let versions = ((try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-        places += (versions.map { "\(nvm)/\($0)/bin" } + [".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims"].map { "\(home)/\($0)" })
+        places += (versions.map { "\(nvm)/\($0)/bin" } + [".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims", ".local/share/mise/shims"].map { "\(home)/\($0)" })
             .map { "\($0)/\(command)" }
         return places.first { FileManager.default.isExecutableFile(atPath: $0) }.map(URL.init(fileURLWithPath:))
     }
