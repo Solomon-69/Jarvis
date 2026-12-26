@@ -87,13 +87,19 @@ struct OrbChoice {
     /// How much further from home than the nearest free place it may stay, for the sake of not moving.
     static let calm: CGFloat = 90
     /// How far it goes to avoid a text, a table or a page: something may come there any moment.
-    private static let contentCost: CGFloat = 120, usedCost: CGFloat = 200
+    private static let contentCost: CGFloat = 40, usedCost: CGFloat = 110
     private static let step: CGFloat = 6, apart: CGFloat = 22
 
     /// The place to take: home whenever it is free, else the one it has, else the one it had in this app, else the nearest free one.
     /// Nil when nothing is free: then it does not move for nothing.
     func pick(in room: OrbRoom, now: CGPoint, before: CGPoint?, memory: OrbMemory, under: (CGPoint) -> OrbUnder) -> CGPoint? {
-        if room.free(home, tight), under(home) != .control { return home }
+        // Text, a table or a page under it is no reason to leave home: it scrolls and changes all the time. A button is; and so is something
+        // drawn there that the app does not explain, which may be one.
+        switch under(home) {
+        case .content: return home
+        case .nothing where room.free(home, tight): return home
+        default: break
+        }
         let best = nearest(in: room, memory: memory, under: under), limit = best.map { far($0) + Self.calm } ?? .infinity
         for p in [now, before].compactMap({ $0 }) where area.contains(p) && far(p) <= limit && room.free(p, tight) && under(p) != .control { return p }
         return best

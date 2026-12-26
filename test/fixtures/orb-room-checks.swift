@@ -24,7 +24,7 @@ func screen(_ w: Int, _ h: Int, _ busy: [CGRect]) -> OrbRoom {
             let q = c.pick(in: room, now: home, before: nil, memory: none) { hypot($0.x - p.x, $0.y - p.y) < 50 ? .control : .nothing }!
             expect(hypot(q.x - p.x, q.y - p.y) >= 50, "never on a button that is not in the picture, \(size)")
             let far = c.pick(in: room, now: home, before: nil, memory: none) { $0.y < 260 && $0.x > CGFloat(w) - 90 ? .content : .nothing }!
-            expect(!(far.y < 260 && far.x > CGFloat(w) - 90), "beside a page rather than on it, \(size): \(far)")
+            expect(far == home, "text or a page under it is no reason to leave home, \(size): \(far)")
             expect(c.pick(in: screen(w, h, [CGRect(x: 0, y: 0, width: w, height: h)]), now: home, before: nil, memory: none, under: nothing) == nil, "nothing free: does not move, \(size)")
             var used = OrbMemory(); used.note(screen(w, h, [bar, CGRect(x: w - 120, y: 100, width: 120, height: 140)]))
             let u = c.pick(in: room, now: home, before: nil, memory: used, under: nothing)!

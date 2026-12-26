@@ -22,7 +22,10 @@ final class OrbKeeper {
     private var app: String?, window: CGRect?
     /// Looks in a row at which something lay under it, the last look, and until when a page that moves does not move it again.
     private var strikes = 0, looked = Date.distantPast, calmUntil = Date.distantPast, moves = 0
-    private static let store = "orbPlacesByHome", settle = 0.3, every: TimeInterval = 3
+    private static let store = "orbPlacesByHome", settle = 0.3, again = 0.6, every: TimeInterval = 3
+    /// Where the last look wanted it, until the next one agrees.
+    private var doubts = 0
+    private var wanted: (key: String, to: CGPoint)?
 
     init(_ orb: Orb, settings: AppSettings) {
         self.orb = orb
@@ -46,7 +49,7 @@ final class OrbKeeper {
 
     /// Another app, space, screen or size: looks once it has settled, so that switching quickly moves nothing.
     func changed(after delay: Double = OrbKeeper.settle) {
-        (strikes, moves, calmUntil) = (0, 0, .distantPast)
+        (strikes, moves, calmUntil, wanted, doubts) = (0, 0, .distantPast, nil, 0)
         if let pin = pinned { pending?.cancel(); return go(pin) }
         find(after: delay)
     }
@@ -81,21 +84,23 @@ final class OrbKeeper {
         let due = Date().timeIntervalSince(looked) >= Self.every, pid = front.processIdentifier, at = place, r = orb.radius(), was = window
         guard let display = Blob.screen.display else { return }
         pending = Task { [weak self] in
-            let seen = await Task.detached(priority: .utility) { () -> (CGRect?, blocked: Bool, control: Bool) in
+            let seen = await Task.detached(priority: .utility) { () -> (CGRect?, blocked: Bool, under: OrbUnder) in
                 let w = OrbSight.window(of: pid)
-                guard w == was, due else { return (w, false, false) }
-                let control = OrbSight.under(at, of: pid, radius: r) == .control
+                guard w == was, due else { return (w, false, .content) }
+                let under = OrbSight.under(at, of: pid, radius: r)
+                guard under == .nothing else { return (w, false, under) }
                 let part = CGRect(x: (at.x - r).rounded() - 2, y: (at.y - r).rounded() - 2, width: 2 * r.rounded() + 6, height: 2 * r.rounded() + 6)
                 let room = await OrbSight.look(display, part: part)
-                return (w, !(room?.free(CGPoint(x: at.x - part.minX, y: at.y - part.minY), r) ?? true), control)
+                return (w, !(room?.free(CGPoint(x: at.x - part.minX, y: at.y - part.minY), r) ?? true), under)
             }.value
             guard let self, !Task.isCancelled else { return }
             self.pending = nil
             if seen.0 != was { return self.changed() }
             guard due else { return }
             self.looked = Date()
-            self.strikes = seen.blocked || seen.control ? self.strikes + 1 : 0
-            guard self.strikes > 0, seen.control || (self.strikes > 1 && Date() > self.calmUntil) else { return }
+            // Text that scrolls under it is nothing to flee from; a button, or something the app does not explain, is.
+            self.strikes = seen.blocked || seen.under == .control ? self.strikes + 1 : 0
+            guard self.strikes > 1, seen.under == .control || Date() > self.calmUntil else { return }
             // A page that scrolls under it: each move makes it more patient, and what it saw makes the next place better.
             self.moves += 1
             self.calmUntil = Date().addingTimeInterval(min(120, 6 * pow(2, Double(self.moves))))
@@ -132,6 +137,16 @@ final class OrbKeeper {
         guard let got else { return go(choice.home) }
         (memories[key], window, app) = (got.1, got.2, key)
         guard let to = got.0, orb.canMove() else { return }
+        // It moves only when a second look a moment later says the same: a page that loads or a menu that opens passes by.
+        guard hypot(to.x - place.x, to.y - place.y) > 1 else { return }
+        guard let first = wanted, first.key == key, hypot(to.x - first.to.x, to.y - first.to.y) < 40 else {
+            guard doubts < 4 else { doubts = 0; wanted = nil; return } // the screen keeps changing: it stays where it is
+            doubts += 1
+            wanted = (key, to)
+            try? await Task.sleep(for: .seconds(Self.again))
+            return Task.isCancelled ? () : await look()
+        }
+        (wanted, doubts) = (nil, 0)
         if to != choice.home, to != before { kept[key] = to }
         go(to)
     }
