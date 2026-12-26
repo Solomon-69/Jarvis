@@ -123,6 +123,7 @@ export async function agentRoute(req, res, url, runs) {
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      if (typeof body.text === "string" && body.first === false && runs.room.leavesOut(body.text)) { runs.live.drop(String(body.take ?? "")); return json(res, 200, { app: null }); } // what was begun of it is taken back
       if (typeof body.text === "string" && liveOn(runs)) {
         runs.wake(); runs.lookahead.heard(body.take, body.text); hearNames(runs.rt, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());
         if (body.text.split(" ").length > 4) readAhead(runs.rt);
@@ -148,10 +149,14 @@ export async function agentRoute(req, res, url, runs) {
       const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said, over: body.over_voice === true });
       if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
       const cut = text !== body.text.trim() ? { text } : {};
+      if (body.strict !== true) runs.room.called();
+      else if (runs.room.leavesOut(text)) { runs.live?.unsaid(text); runs.room.overheard(text); runs.rt.log?.("agent intent ignored by room"); return json(res, 200, { instruction: false, reason: "others are talking", by: "room", room: true }); }
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
       const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, strict: body.strict === true });
+      if (body.strict === true && verdict?.instruction) runs.room.taken();
+      if (body.strict === true && verdict?.instruction === false) { runs.room.overheard(text); if (runs.room.over) return json(res, 200, { ...verdict, room: true }); }
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/claude") { // {on}: the hidden Claude Code session as the decider, or not

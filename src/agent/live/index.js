@@ -16,6 +16,7 @@ export const liveOn = (runs, os = process.platform) => os === "darwin" && !runs.
 
 export function makeLive(runs) {
   return new Live({ log: (s) => runs.rt?.log?.(s), act: actor(runs), understand: runs.rt ? understandOf(runs.rt) : null, agent: (words, { live, speaking, after, first }) => {
+    if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;
     if (instantPlan(words) || keepPlan(words)) return null; // answered by Jarvis itself once it is whole
     if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;

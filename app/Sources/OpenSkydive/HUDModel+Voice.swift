@@ -274,6 +274,7 @@ extension HUDModel {
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")
             if verdict?.instruction == false {
                                 NSLog("Jarvis: voice take left out (\(verdict?.reason ?? ""))")
+                if verdict?.room == true { overheard() }
                 return
             }
             let sent = verdict?.text ?? heard

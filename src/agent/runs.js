@@ -2,6 +2,7 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { RoomTalk } from "./room-talk.js";
 import { Offline } from "./offline.js";
 import { NEEDS_AI, ownAnswerPlan } from "./own-answer.js";
 import { Latency } from "../telemetry/latency.js";
@@ -79,6 +80,7 @@ export class RunManager extends RunWords {
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.clauses = new EarlyClauses((words) => { rt.log?.(`voice early: "${words.slice(0, 40)}"`); besideRun(this, words); });
     this.live = makeLive(this); // each part of a sentence, as it is spoken (live/)
+    this.room = new RoomTalk(); // others talking near the Mac (room-talk.js)
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
@@ -98,6 +100,7 @@ export class RunManager extends RunWords {
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
+    if (ev.type === "final" && ev.code === "nothing") this.room.heldNothing();
     if (ev.type === "final" && ev.run_id) { this.talkedAt = Date.now(); this.voice.end(ev.run_id); }
     this.lines.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);

@@ -241,6 +241,9 @@ export class Live {
     this.shorten(t, 0);
   }
 
+  /** Words that turned out to be others talking: what was begun of them, without the name, is taken back. */
+  unsaid(text) { const said = plainText(clean(text)); for (const [k, t] of [...this.takes]) if (!t.first && plainText(t.text) === said) this.drop(k); }
+
   // For the agent: what is done already, read when it is told, not when it is asked for.
   noteOf(t) { return () => { const ok = t.did.filter((d) => d.result?.ok), bad = t.did.filter((d) => d.result && !d.result.ok); return [ok.length && `Done already, while the user was still speaking (do not do it again): ${ok.map((d) => d.words).join("; ")}.`, bad.length && `Tried and not done: ${bad.map((d) => `${d.words} (${d.result.text})`).join("; ")}. Do it as well, first.`].filter(Boolean).join(" "); }; }
 
