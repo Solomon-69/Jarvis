@@ -33,6 +33,7 @@ enum PointerSkin {
             own = load() ?? [:]
             worn = !own.isEmpty
             takeOff()
+            BluePointer.arrow()
         }
         note()
     }
@@ -42,6 +43,7 @@ enum PointerSkin {
         guard FileManager.default.fileExists(atPath: mark.path), let was = load(), !was.isEmpty else { return }
         own = was; worn = true
         takeOff()
+        BluePointer.arrow()
     }
 
     /// Every pointer becomes `images` (one per scale). Nothing changes when macOS does not offer it.

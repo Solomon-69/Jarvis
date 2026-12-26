@@ -4,7 +4,7 @@
 import { mayNow } from "../agent/native-tools/may-script.js";
 import { byHand } from "./by-hand.js";
 
-const SCRIPTED = { new_note: "com.apple.Notes", textedit: "com.apple.TextEdit", numbers: "com.apple.Numbers", pages: "com.apple.Pages" };
+const SCRIPTED = { new_note: "com.apple.Notes", textedit: "com.apple.TextEdit", pages: "com.apple.Pages" };
 const HALF_DONE = /note was made|timed? ?out|does not read back|half way/i;
 
 /** `script()` runs the tool itself. */

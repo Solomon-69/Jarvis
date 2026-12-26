@@ -66,6 +66,9 @@ final class BluePointer {
         NSCursor.arrow.set()
     }
 
+    /// After a crash: the picture the dead app set last stays on the screen until another one is set.
+    static func arrow() { if allowed { NSCursor.arrow.set() } }
+
     private typealias Connection = @convention(c) () -> Int32
     private typealias SetProperty = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
     /// An app that is not in front may set the pointer only after telling the window server so. Where that is refused, the pointer stays as it is.

@@ -112,6 +112,7 @@ private struct OrbPodView: View {
     let actions: PodActions
     @Environment(\.accessibilityReduceMotion) private var still
 
+    private static let widest: CGFloat = 280
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
@@ -129,7 +130,7 @@ private struct OrbPodView: View {
         switch face {
         case .none: return .zero
         case .buttons: return CGSize(width: max(164, trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: 38 + (trouble == nil ? 0 : 16))
-        case .busy: return CGSize(width: min(Self.measure(words, 13) + 50, 280), height: UnderOrb.height)
+        case .busy: return CGSize(width: min(Self.measure(words, 13) + 50, Self.widest), height: UnderOrb.height)
         }
     }
 
@@ -162,7 +163,11 @@ private struct OrbPodView: View {
             }
         case .busy:
             HStack(spacing: 7) {
-                Text(verbatim: words).font(.system(size: 13, weight: .semibold)).lineLimit(1).contentTransition(.opacity)
+                // The words change at once and never reach over the edge while the pill grows or shrinks to them.
+                Text(verbatim: words).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    .fixedSize(horizontal: Self.measure(words, 13) + 50 <= Self.widest, vertical: false)
+                    .contentTransition(.opacity).animation(.easeOut(duration: 0.07), value: words)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
                 Button { onlyEar ? ear.stop() : model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything() } label: {
                     Image(systemName: "stop.circle.fill").font(.system(size: 18, weight: .medium)).frame(width: 20, height: 20).contentShape(Circle())
                 }

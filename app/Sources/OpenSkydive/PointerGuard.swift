@@ -28,6 +28,7 @@ enum PointerGuard {
         MainActor.assumeIsolated {
             NSApplication.shared.setActivationPolicy(.prohibited)
             PointerSkin.rescue()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2)) // the picture is on the screen before this process goes
         }
         exit(0)
     }
