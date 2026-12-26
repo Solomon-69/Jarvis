@@ -67,6 +67,7 @@ extension HUDModel {
             guard mine(run), phase == .running else { return }
             if ["stopped", "error", "done"].contains(state) { finish(run, ok: state == "done", text: message ?? state); return }
             guard message != "steered" else { return }
+            if state == "waiting" { doingOver?.cancel(); doing = String(ui: "Your turn") } else if doing == String(ui: "Your turn") { doing = "" }
             activity = HumanWords.step(state, message)
             note(activity)
         case .step, .mark, .control, .doing, .sounds, .leave:

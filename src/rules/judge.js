@@ -8,7 +8,7 @@
 // Everything else is simply done, moving to the Trash included.
 import { subject } from "../agent/subject.js";
 import { isOwnNote } from "./own-files.js";
-import { SIGNS_IN_WITH, maySignIn } from "../agent/logins.js";
+import { SIGNS_IN_WITH, SIGN_IN_PAGE, WAY_OUT, maySignIn } from "../agent/logins.js";
 import { chatApp } from "../chatguard.js";
 import * as W from "./words.js";
 
@@ -24,6 +24,8 @@ const CLAUDE_APP = /^com\.anthropic\.claude|^claude$/i;
 const ORDERED = /\bclaude\b|\b(?:type|write|say|dictate|ask|tell|answer|reply|paste|put|click|press|tap|open|scroll|select|choose|change|switch|set|send|turn)\b/i;
 const uninvited = (id, said, what) => (CLAUDE_APP.test(id) && !said.some((s) => ORDERED.test(s)) ? no("claude", what) : null);
 const OWN = "com.solomon.macpilot";
+const GUEST = /\b(?:as|en tant qu)\W{0,2}(?:a )?(?:guest|invit[ée])/i; // no login at all
+const NOT_THE_PAGE = new Set(["AXMenuItem", "AXMenuBarItem", "AXRadioButton", "AXTab", "AXTextField", "AXComboBox"]); // the browser's own menus, tabs and fields
 const BROWSER = /^(?:com\.apple\.safari.*|com\.google\.chrome.*|org\.mozilla\..*|com\.microsoft\.edgemac.*|com\.brave\..*|company\.thebrowser\..*|org\.chromium\..*|com\.operasoftware\..*|com\.vivaldi\..*|app\.zen-browser\..*)$/i;
 const POPUP_AGENTS = /^com\.apple\.(?:usernotificationcenter|coreservices\.uiagent|accessibility\.universalaccessauthwarn|tccd|gatekeeper.*|systemuiserver|controlcenter|notificationcenterui|corelocationagent|installassistant.*|installer)$/i;
 const SETTINGS = "com.apple.systempreferences";
@@ -68,7 +70,8 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   if (stranger) return stranger;
   if (hit(W.WIPE)) return no("wipe", `pressing “${hit(W.WIPE)}”`);
   const need = (rule, label, re) => asked(rule, `pressing “${label}”`, said, re);
-  if (hit(SIGNS_IN_WITH) && !maySignIn(site ?? (BROWSER.test(id) ? "" : `app:${id}`), said)) return { rule: "login", what: `pressing “${hit(SIGNS_IN_WITH)}”`, how: "login" };
+  if (BROWSER.test(id) && !NOT_THE_PAGE.has(role) && SIGN_IN_PAGE.test(String(window).trim()) && !hit(WAY_OUT) && !maySignIn(site ?? "", said)) return { rule: "login", what: `pressing ${named} on a page to sign in`, how: "login" };
+  if (hit(SIGNS_IN_WITH) && !GUEST.test(hit(SIGNS_IN_WITH)) && !maySignIn(site ?? (BROWSER.test(id) ? "" : `app:${id}`), said)) return { rule: "login", what: `pressing “${hit(SIGNS_IN_WITH)}”`, how: "login" };
   if (hit(W.PAY)) return need("pay", hit(W.PAY));
   if (hit(W.DESTROY)) return need("destroy", hit(W.DESTROY));
   if (dialog && W.NO_WAY_BACK.test(dialog) && hit(W.DELETE_BUTTON) && !W.ABOUT_APP.test(dialog)) return asked("destroy", `pressing ${named} (its dialog says it cannot be undone)`, said);

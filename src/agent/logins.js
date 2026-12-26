@@ -54,5 +54,17 @@ export const SIGNS_IN_WITH = /\b(?:sign|log) ?(?:in|on|up)\b.{0,20}\b(?:with|usi
 /** "Sign in", "log me in", said as something to do: not "he signed in", and not "don't sign in" (asked). */
 export const ASKS = /\b(?:sign|log) ?(?:me |us )?(?:back )?(?:in|on|up)\b|\blogin\b|\b(?:se connecter|connecte[- ](?:toi|moi)|connectez[- ]vous)\b|\binici(?:a|ar|e) sesión\b/i;
 
-/** May this button be pressed here? Yes where the login was set up, on the company's own page, or when the user spoke of signing in. */
-export const maySignIn = (site, said = []) => !!loginFor(site) || Object.values(WITH).some((re) => re.test(site ?? "")) || logins().some((l) => l.way === `via:${site}`) || asked(said, ASKS);
+/** A page that is there to sign in: "Hallmark: choose an account", "Sign in - Google Accounts". What is pressed on it signs in, whatever the button says. */
+export const SIGN_IN_PAGE = /\bchoose an account\b|choisi(?:r|ssez) un compte|elige una cuenta|konto ausw[äa]hlen|^(?:sign|log) ?in\b(?! (?:page|help|issues?|problems?)).{0,40}$/i;
+export const WAY_OUT = /\b(?:guest|skip|not now|later|close|cancel|back|without|no,? thanks|language|help|privacy|terms|search|menu|new tab|reload|sidebar|tab overview|downloads|share|start page|invité|plus tard|fermer|annuler|retour)\b/i;
+const OPEN_MS = 180_000;
+let open = { way: "", until: 0 };
+/** Jarvis is signing in where the user set it up: for a few minutes the pages of that one way ("google", "via:id.example.com") are open, no others. */
+export const openTheWay = (login, now = Date.now()) => { open = { way: login?.way ?? "", until: now + OPEN_MS }; };
+const isOpen = (site, now) => !!site && now < open.until && (open.way === `via:${site}` || !!WITH[open.way]?.test(site));
+/** May something be pressed here that signs in? Yes where the login was set up, on the pages that login leads through, or when the user spoke of signing in. */
+export function maySignIn(site, said = [], now = Date.now()) {
+  const known = loginFor(site);
+  if (known) openTheWay(known, now);
+  return !!known || isOpen(site, now) || asked(said, ASKS);
+}

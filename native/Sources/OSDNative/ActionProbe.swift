@@ -14,7 +14,8 @@ enum ActionProbe {
             out["subrole"] = AXHelpers.str(element, kAXSubroleAttribute)
             let words = labels(element)
             out["labels"] = words
-            if words.contains(where: signsIn), let s = site(element) { out["site"] = s }
+            let title = window.flatMap { AXHelpers.str($0, kAXTitleAttribute) } ?? ""
+            if words.contains(where: signsIn) || signInPage(title), let s = site(element) { out["site"] = s }
             // A text with nothing in it yet: a new note may be written into, one with words may not (rules/judge.js).
             if out["role"] as? String == "AXTextArea", let n = AXHelpers.attr(element, kAXNumberOfCharactersAttribute) as? Int {
                 out["empty"] = n == 0
@@ -37,6 +38,11 @@ enum ActionProbe {
     /// Words of a button that signs in ("Continue with Google"): only for these the site is looked up, so other presses stay quick.
     private static func signsIn(_ words: String) -> Bool {
         words.count < 90 && words.range(of: #"(?i)\b(?:with|using|via|avec|con|as|en tant que|como)\b"#, options: .regularExpression) != nil
+    }
+
+    /// A page that is there to sign in ("Hallmark: choose an account", "Sign in - Google Accounts"): what is pressed on it signs in too (logins.js).
+    private static func signInPage(_ title: String) -> Bool {
+        title.range(of: #"(?i)\bchoose an account\b|\bchoisi(?:r|ssez) un compte\b|\belige una cuenta\b|\bkonto ausw|^\s*(?:sign|log) ?in\b"#, options: .regularExpression) != nil
     }
 
     /// The site of the page the element is on, as the browser itself knows it: of the outermost page, not of a frame inside it.

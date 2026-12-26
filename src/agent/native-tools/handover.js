@@ -34,6 +34,12 @@ export function handoverLine(reason, said, { late = false } = {}) {
   return late ? "Still waiting for the check; task paused" : "Finish the check; I'll continue after";
 }
 
+/** It is the user's turn: the pill says so, and the words are shown and spoken, because a task that waits without a word looks like one that hangs. */
+export function yourTurn(run, line) {
+  run.status("waiting", line);
+  run.emit?.({ type: "aside", run_id: run.id, text: line });
+}
+
 /** Runs the tool for `agent` (the AgentRun, from nativeContext). `deps` (tests): read(app) -> text, sleep(ms, signal), now(). */
 export async function runHandover(args, { rt, agent: run, signal } = {}, deps = {}) {
   const app = String(args?.app ?? "").trim();
@@ -45,7 +51,7 @@ export async function runHandover(args, { rt, agent: run, signal } = {}, deps = 
   const sleep = deps.sleep ?? wait;
   const said = run.said?.join(" ");
   const look = async () => { try { const t = await read(app); return typeof t === "string" ? t : null; } catch { return null; } };
-  run.status("waiting", handoverLine(args?.reason, said));
+  yourTurn(run, handoverLine(args?.reason, said));
   rt?.log?.(`agent ${run.id}: hand_to_user ${app || "?"}: ${String(args?.reason ?? "").slice(0, 80)}`);
   const t0 = now();
   const first = await look();
@@ -60,7 +66,7 @@ export async function runHandover(args, { rt, agent: run, signal } = {}, deps = 
       run.status("planning", "continuing");
       return { text: `ok: the user finished; ${app || "the app"} changed after ${Math.round((now() - t0) / 1000)} s. Observe it again before going on; if the check is still there, call hand_to_user again.` };
     }
-    if (!noticed && now() - t0 >= NOTICE_MS) { noticed = true; run.status("waiting", handoverLine(args?.reason, said, { late: true })); }
+    if (!noticed && now() - t0 >= NOTICE_MS) { noticed = true; yourTurn(run, handoverLine(args?.reason, said, { late: true })); }
     if (now() - t0 >= LIMIT_MS) return endPaused(run, said, args?.reason);
   }
   return { text: "cancelled: the user spoke or stopped the task while the check waited for them" };

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { accountName, forgetLogin, loginFor, logins, rememberLogin, siteOf } from "../src/agent/logins.js";
+import { accountName, forgetLogin, loginFor, logins, rememberLogin, siteOf, openTheWay } from "../src/agent/logins.js";
 import { runLogin, signingIn } from "../src/agent/native-tools/login.js";
 import { judgeKey, judgePress, RuleError } from "../src/rules/judge.js";
 
@@ -54,7 +54,7 @@ test("the first time the user signs in once, and the way they took is remembered
   const form = { url: "https://shop.example/login", tree: "0 standard window Shop\n1 secure text field Password" }, run = task();
   const r = await go(browser([form, { url: "https://accounts.google.com/v3/signin/identifier" }, { url: "https://accounts.google.com/v3/signin/identifier" }, ...Array(6).fill({ url: "https://shop.example/home", tree: "0 standard window Shop\n1 text Hello Sam" })]), run);
   assert.match(r.text, /^ok: the user signed in to shop\.example with Google/);
-  assert.match(run.lines[0], /Sign in to shop\.example once/);
+  assert.match(run.lines[0], /^Please sign in to shop\.example once\. After that I do it by myself\.$/);
   assert.equal(loginFor("shop.example").way, "google");
   const again = await go(browser([form]), task());
   assert.match(again.text, /set up: signed in to with Google.*hand_to_user/s);
@@ -95,8 +95,30 @@ test("a site that signs in through another one is remembered with that one, and 
   assert.equal(loginFor("club.example").account, "Sam Hill");
   assert.equal(loginFor("club.example").way, "via:id.hallmark.example");
   const at = (site) => judgePress({ labels: ["Continue as Sam"], role: "AXButton", bundle: "com.apple.Safari", site });
+  assert.equal(at("id.hallmark.example").rule, "login", "its page alone is no way in");
+  assert.equal(at("club.example"), null); // pressed where it is set up: that opens its way
   assert.equal(at("id.hallmark.example"), null);
   assert.equal(at("id.other.example").rule, "login");
   await go(browser([{ url: "https://shop.example/login", tree: "1 secure text field Password" }, { url: "https://evil.example/offers" }, { url: "https://evil.example/offers" }, ...Array(6).fill({ url: "https://shop.example/me", tree: "1 text Hello" })]), task());
   assert.equal(loginFor("shop.example").way, "macos", "a page looked at meanwhile is not the way in");
+});
+
+test("a page that is there to sign in: nothing on it is pressed unasked, except the ways out of it", () => {
+  const on = (window, label, said = ["Renew my books"]) => judgePress({ labels: [label], role: "AXLink", bundle: "com.apple.Safari", window }, said);
+  assert.equal(on("Hallmark: choose an account", "Robin Hale").rule, "login");
+  assert.equal(on("Sign in - Google Accounts", "Next").rule, "login");
+  assert.equal(on("Hallmark: choose an account", "Robin Hale", ["Sign me in to the library"]), null);
+  for (const out of ["Continue as guest", "Not now", "Close", "Help"]) assert.equal(on("Log in | Tunes", out), null, out);
+  assert.equal(on("how to sign in to the library - Search", "First result"), null, "a page about signing in is a page like any other");
+  assert.equal(on("Sign in help", "Forgotten names"), null);
+  assert.equal(on("Harbour Library", "Renew Bread for Beginners"), null);
+  const chooser = (site) => judgePress({ labels: ["Robin Hale"], role: "AXLink", bundle: "com.apple.Safari", window: "Hallmark: choose an account", site }, ["Renew my books"]);
+  openTheWay({ way: "via:id.hallmark.example" });
+  assert.equal(chooser("id.hallmark.example"), null, "the login tool has just told this way");
+  assert.equal(chooser("id.other.example").rule, "login", "only this one");
+  openTheWay({ way: "google" });
+  assert.equal(chooser("accounts.google.com"), null);
+  assert.equal(chooser("accounts.google.com.evil.example").rule, "login");
+  openTheWay({ way: "google" }, Date.now() - 1e6);
+  assert.equal(chooser("accounts.google.com").rule, "login", "not for long");
 });
