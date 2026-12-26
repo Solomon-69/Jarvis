@@ -38,7 +38,7 @@ function head(s) {
 
 /** `text` without its wrapping, at its start and after each "and". The same words when nothing is left over, so a start ("I want you to") stays one. */
 export function plainSpeech(text) {
-  const all = String(text ?? "");
+  const all = String(text ?? "").replace(/\bput(?=notes and\b)/gi, "put "); // "Putnotes and Safari side by side"
   if (!/[a-z]/i.test(all)) return all;
   const cut = DICTATES.exec(all), upTo = cut ? cut.index : all.length;
   let s = all.slice(0, upTo).replace(NOISE, "$1").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ");
@@ -52,7 +52,7 @@ export function plainSpeech(text) {
 }
 
 // Names of apps as they are heard. "Clouding Chrome" was "Claude and Chrome".
-const HEARD = [[/^(\W*)putnotes\b/i, "$1put Notes"], [/^(\W*)footnotes (?=(?:and|to the|on the|next to|beside)\b)/i, "$1put Notes "], [/^(\W*)opens? (?:fari|far e|safar)\b/i, "$1open Safari"], [/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/(?<!\b(?:search|look|google|find|about|for)\b.*)\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?=\W*$|[,.;]| (?:and|app|next|beside|besides|side|on|at|in|to|please|window|windows|full|fill|left|right|half|is|now|then)\b)/gi, "Claude"], [/\bg[ei]o ?(?:guess(?:e?r|ers|es|or|ing)?|gess?er|gas|guest|guesser)\b/gi, "GeoGuessr"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
+const HEARD = [[/^(\W*)footnotes (?=(?:and|to the|on the|next to|beside)\b)/i, "$1put Notes "], [/^(\W*)opens? (?:fari|far e|safar)\b/i, "$1open Safari"], [/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/(?<!\b(?:search|look|google|find|about|for)\b.*)\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?=\W*$|[,.;]| (?:and|app|next|beside|besides|side|on|at|in|to|please|window|windows|full|fill|left|right|half|is|now|then)\b)/gi, "Claude"], [/\bg[ei]o ?(?:guess(?:e?r|ers|es|or|ing)?|gess?er|gas|guest|guesser)\b/gi, "GeoGuessr"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
 export const heardNames = (text) => {
   const all = String(text), cut = DICTATES.exec(all)?.index ?? all.length; // never inside what is written, sent or said
   return HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut)) + all.slice(cut);
