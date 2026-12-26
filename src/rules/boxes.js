@@ -32,6 +32,8 @@ const ASKS = /would like to|\bwants (?:access )?to\b|is requesting to|souhaite|v
 const GRAVE = /password|administrator|make changes|\b(?:pay|buy|purchase|delete|erase|remove|send|install)\b|mot de passe|administrateur|supprimer|effacer|envoyer|acheter|contraseña|borrar|eliminar|enviar|comprar/i;
 /** Wider than what one task needs: only the person decides that for another app. */
 const WIDE = /record|bypass|control|keystrokes|accessib|full disk|administer|enregistrer|contourner|contrôler|grabar|controlar/i;
+/** The question itself, without the reason under it ("... named with the location where they are recorded"). */
+const question = (text) => { const from = text.search(ASKS), end = text.slice(from).search(/[.?!](?:\s|$)/); return end < 0 ? text : text.slice(0, from + end); };
 const NOT_FOR = /safari|chrome|firefox|mozilla|edgemac|brave|browser|opera|vivaldi|anthropic|openai|terminal|iterm/i;
 
 /**
@@ -42,7 +44,7 @@ const NOT_FOR = /safari|chrome|firefox|mozilla|edgemac|brave|browser|opera|vival
 export function ownYes({ kind, signer, password, text = "", buttons = [], asker = "" }, working = () => false) {
   if (kind !== "system" || signer !== "apple" || password || !asker || !ASKS.test(text) || GRAVE.test(text)) return null;
   const mine = asker === OWN;
-  if (!mine && (WIDE.test(text) || NOT_FOR.test(asker) || !working(asker))) return null;
+  if (!mine && (WIDE.test(question(text)) || NOT_FOR.test(asker) || !working(asker))) return null;
   const yes = buttons.filter((b) => MAY.test(b.trim()));
   return yes.length === 1 ? { button: yes[0], why: mine ? "a question about Jarvis itself" : "an app Jarvis works in asks" } : null;
 }

@@ -31,6 +31,10 @@ test("an app Jarvis works in may have what it asks for, a browser or an idle app
   assert.equal(ownYes(place, isWorkingIn), null);
   worksIn(NOTES);
   assert.equal(ownYes(place, isWorkingIn).button, "Allow");
+  const why = " Voice Memos will be named with the location where they are recorded.";
+  assert.equal(ownYes({ ...place, text: place.text + why }, isWorkingIn).button, "Allow", "the reason under it is not the question");
+  assert.equal(ownYes({ ...place, text: "“Voice Memos” would like to record this computer’s screen and audio. It helps." }, isWorkingIn), null);
+  assert.equal(ownYes({ ...place, text: "“Voice Memos” wants access to control “Finder”. It helps." }, isWorkingIn), null);
   assert.equal(isWorkingIn(NOTES, Date.now() + 61_000), false);
   assert.equal(isBusy(Date.now() + 61_000), false);
   assert.equal(ownYes({ ...place, asker: "com.apple.Safari" }, () => true), null);
