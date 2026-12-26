@@ -20,9 +20,9 @@ test("what needs a mind goes to the brain", () => {
 test("the player's own button is pressed; without one the window goes full screen", async () => {
   const ax = "1 window YouTube\n\t2 button Description: Play\n\t3 button Description: Full screen (f)\n\t4 button Full screen videos near you";
   assert.equal(playerButton(ax, /^full ?screen/i), 3);
-  const did = [], x = { ax: async () => ax, click: async (a, i) => did.push(i), key: async (a, k) => did.push(k), scroll: async (...a) => did.push(a[2]) }, go = (action, o = {}) => runInFront({ action, ...o }, { rt: { engine: { x } }, os: "darwin", front: async () => ({ bundle: "com.apple.Safari" }) });
+  const did = [], x = { ax: async () => ax, click: async (a, i) => did.push(i), key: async (a, k) => did.push(k), scroll: async (...a) => did.push(a[2]) }, go = (action, o = {}) => runInFront({ action, ...o }, { rt: { engine: { x }, executor: { op: async (op, a) => { if (op === "fullscreen") did.push(`whole ${a.on}`); return { ok: true, was: false }; } } }, os: "darwin", front: async () => ({ bundle: "com.apple.Safari" }) });
   await go("full_screen"); await go("play"); await go("scroll_up"); await go("close_tab"); x.ax = async () => "1 window Doc"; await go("full_screen");
-  assert.deepEqual(did, [3, 2, "up", "cmd+w", "ctrl+cmd+f"]); assert.match((await go("pause")).text, /^error/);
+  assert.deepEqual(did, [3, 2, "up", "cmd+w", "whole true"]); assert.match((await go("pause")).text, /^error/);
   assert.equal(inFront("make me a full screen of ideas"), null);
 });
 

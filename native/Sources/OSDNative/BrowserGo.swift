@@ -11,8 +11,7 @@ enum BrowserGo {
         var newTab = newTab
         var front = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         if show, !front { // the page is what they asked to see, and in the background the address field does not take the keyboard
-            AXUIElementSetAttributeValue(ax, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-            for _ in 0..<40 where !front { usleep(10_000); front = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+            front = Front.bring(pid)
         }
         if (AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement])?.isEmpty != false { // every window is closed: a new one, with its own empty tab
             guard KeyInput.pressMenuKey(pid: pid, spec: "cmd+n") != nil || (front && (try? KeyInput.press(pid: pid, spec: "cmd+n")) != nil) else { return ["ok": false, "why": "no window"] }

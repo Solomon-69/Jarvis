@@ -4,6 +4,7 @@ import { exec } from "./sh.js";
 import { frontApp } from "../../executor/pen.js";
 import { platform } from "../../platform/index.js";
 import { controls } from "./press-named.js";
+import { helper } from "./mac.js";
 
 const BROWSER = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\.browser|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
 /** action -> [key, what was done, only in a browser]. */
@@ -37,6 +38,9 @@ const PLAYERS = { "com.apple.quicktimeplayerx": "QuickTime Player", "org.videola
 const plays = async (name, run) => new RegExp(`\\(${name}\\):[^\\n]*DisplaySleep`).test(await run("/usr/bin/pmset", ["-g", "assertions"]).catch(() => ""));
 const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboard shortcut k)?$/i;
 
+/** The window itself, read back: a key said "full screen" of a window that cannot be. */
+const whole = async (rt, app, on) => { try { return await helper(rt)("fullscreen", { app, on }); } catch (e) { return { ok: false, why: e.message }; } };
+
 export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec } = {}) {
   const x = rt?.engine?.x, action = String(args.action ?? "");
   if (os !== "darwin" || typeof x?.key !== "function") return { text: "error: not available here" };
@@ -61,8 +65,12 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       if (/^(?:play|lecture)(?!\/)/i.test(says) && action === "pause") return { app, text: "ok: It is paused." };
       if (/^pause/i.test(says) && action === "play") return { app, text: "ok: It is playing." };
       if (i !== null) { await x.click(app, i); return { app, text: action === "full_screen" ? "ok: Full screen." : "ok: Done." }; }
-      if (action === "leave_full_screen") { await x.key(app, "Escape"); return { app, text: "ok: Done." }; }
-      if (action === "full_screen") { await x.key(app, "ctrl+cmd+f"); return { app, text: "ok: Full screen." }; }
+      if (action === "leave_full_screen") {
+        const r = await whole(rt, app, false);
+        if (!r.was) await x.key(app, "Escape"); // a film that fills the page, not the window
+        return { app, text: "ok: Done." };
+      }
+      if (action === "full_screen") { const r = await whole(rt, app, true); return r.ok ? { app, text: "ok: Full screen." } : { text: `error: ${r.why}` }; }
       return { text: `error: nothing in front has a ${action} button` };
     }
     if (action === "tab") {
