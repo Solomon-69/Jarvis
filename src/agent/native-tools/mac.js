@@ -111,10 +111,13 @@ async function menuSwitch(app, want, rt) {
   return ok(`${app} is ${want} in the menu bar.`);
 }
 
-async function menuIcon({ app, want }, { rt }) {
-  if (want === "on" || want === "off") return menuSwitch(app, want, rt);
-  const { icon } = await helper(rt)("menuicon", { app });
-  return ok(`the menu bar icon of ${app}${icon ? ` (${icon})` : ""} is pressed; look at ${app} (observe) for what it opened.`);
+async function menuIcon({ app, want, choose, keep }, { rt }) {
+  if (!choose && (want === "on" || want === "off")) return menuSwitch(app, want, rt);
+  if (!app) { const { icons } = await helper(rt)("menubar", {}); return ok(`in the menu bar: ${icons.map((i) => i.app || i.words).filter(Boolean).join(", ")}`); }
+  const r = await helper(rt)("menubar", { name: app, ...(choose && { choose: String(choose), ...(want && { want: want === "on" }) }), ...(keep && { keep: true }) });
+  if (r.already) return ok(`${r.chose} is${r.now || " off"} already in ${r.app}'s menu.`);
+  if (r.chose) return ok(`${r.chose} is pressed in ${r.app}'s menu${r.now && r.now !== r.was ? `; it is${r.now} now` : ""}.`);
+  return ok(`${r.app}'s menu${keep ? " is open and" : ""} shows: ${r.items.slice(0, 60).map((i) => i.slice(0, 90)).join(" | ")}`);
 }
 
 async function windows(_a, { rt }) {
@@ -253,7 +256,7 @@ const DO = { control, hide, force_quit: forceQuit, running, battery, storage, ad
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
-arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app, want?: on|off}: press an app's icon in the menu bar, the only way into many small apps (want: only if it is not so already); next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app?, choose?: a line or "Theme > Dark", keep?: true, want?: on|off}: the icons at the right of the menu bar: none given lists them, app reads its menu, choose presses a line there, keep leaves it open to see, want turns it on or off; next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); control {what: wi-fi|bluetooth|airdrop|dark mode|stage manager|do not disturb|night shift|true tone|screen mirroring, state: on|off|toggle|look, show: true (its networks, devices, choices), choose: one of those (Contacts Only, a network)} or {what: brightness|keyboard light, to: 0-100}: Control Center, always instead of System Settings; brightness {to: up|down|0-100}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 

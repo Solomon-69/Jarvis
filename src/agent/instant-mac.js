@@ -60,6 +60,9 @@ const ROWS = [
   [/^(?:turn |switch )?(?:the )?stage manager (on|off)$|^turn (on|off) stage manager$|^turn stage manager (on|off)$/, (m) => mac("stage_manager", { state: lower(m[1] ?? m[2] ?? m[3]) })],
   [/^(hide|show) (?:the )?dock$/, (m) => mac("dock", { state: /^hide/i.test(m[1]) ? "on" : "off" })],
   [/^(show|hide) (?:the )?hidden files$/, (m) => mac("hidden_files", { state: /^show/i.test(m[1]) ? "on" : "off" })],
+  // The menu bar.
+  [/^(?:what|which)(?: apps?| icons?)? (?:are |is |have (?:an )?icons? )?(?:there )?in (?:my|the) menu bar$|^(?:show|list)(?: me)? (?:the |my )?menu bar (?:icons|apps)$/, () => mac("menu_icon")],
+  [/^(?:open|show)(?: me)? (?:the )?(.{2,30}?)(?:'s)? (?:menu|icon)(?: in| from)? (?:the |my )?menu bar$|^open (.{2,30}?) (?:in|from) (?:the |my )?menu bar$/, (m) => mac("menu_icon", { app: m[1] ?? m[2], keep: true })],
   // Control Center.
   [/^(?:please )?(?:turn|switch|put) (on|off) (?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone)$/, (m) => cc(m[2], m[1])],
   [/^(?:please )?(?:(?:turn|switch|put) )?(?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone) (?:to )?(on|off)$/, (m) => cc(m[1], m[2])],

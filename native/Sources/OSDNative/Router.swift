@@ -116,6 +116,9 @@ final class Router {
             if let to = req["to"] as? Double { return try await ControlCentre.slide(part, to: to) }
             return try await ControlCentre.flip(part, want: req["want"] as? Bool)
         case "controlparts": return try await ControlCentre.parts(req["part"] as? String ?? "")
+        case "menubar":
+            guard let name = req["name"] as? String, !name.isEmpty else { return try MenuBarIcons.list() }
+            return try await MenuBarIcons.use(name, choose: req["choose"] as? String, want: req["want"] as? Bool, keep: req["keep"] as? Bool ?? false)
         case "closewindows": return Spaces.closeWindows(req["app"] as? String ?? "", title: req["title"] as? String ?? "")
         case "dockmenu": return try await Spaces.dockMenu(req["name"] as? String ?? "")
         case "owners": return Spaces.owners()
