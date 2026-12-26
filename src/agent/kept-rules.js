@@ -3,6 +3,7 @@
 // back until the rule was done. The agent is never trusted to think of it.
 import { remembered } from "./native-tools/remember.js";
 import { pressName } from "./native-tools/first-rule.js";
+import { siteAddress } from "./live/sites.js";
 import { keepWords, mainWords, names, placeRule } from "./kept-words.js";
 
 const squash = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -30,7 +31,10 @@ export const forgetVisits = () => visits.clear();
 
 export const rulesNote = (rules) => (rules?.length ? rules.map((r) => `[A rule the user set: every time on ${r.place}, the very first thing is: ${r.act}. Do that before anything else in this task, even if the request does not mention it; then do the request.]`).join("\n") : "");
 
+const hostOf = (u) => { try { return new URL(/^\w+:/.test(u) ? u : `https://${u}`).host.replace(/^www\./, ""); } catch { return ""; } };
 const isPlace = (key, args) => {
+  const known = args?.url && siteAddress(key); // "Hacker News" lives at news.ycombinator.com
+  if (known && hostOf(known) === hostOf(args.url)) return true;
   const k = squash(key), app = squash(args?.app);
   if (args?.url) { try { const host = squash(new URL(/^\w+:/.test(args.url) ? args.url : `https://${args.url}`).host); if (host.includes(k)) return true; } catch { /* not an address */ } }
   return app.length > 1 && (app === k || (k.length > 3 && app.endsWith(k)));

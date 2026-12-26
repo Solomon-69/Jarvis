@@ -81,3 +81,14 @@ test("the agents' own memory files: written, changed and cleaned, the rest untou
     assert.equal(readFileSync(codex, "utf8"), "# Mine\nkeep this\n"); assert.throws(() => readFileSync(claude));
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
+
+test("a site known by its name has its rule, spoken and typed", async () => {
+  const { openPlan } = await import("../src/agent/instant.js"), { ruledPlan, ruleCall } = await import("../src/agent/kept-rules.js");
+  const lines = ["Every time I go on Hacker News, first go to the ask page", "Every time I go on Wikipedia, first go to the Contents page"];
+  assert.equal(ruleCall("Open Hacker News", [{ name: "web_go", args: { url: "https://news.ycombinator.com/" } }], lines).args.act, "go to the ask page");
+  for (const [said, url] of [["Open Hacker News", "https://news.ycombinator.com/"], ["Go to the Wikipedia website please", "https://en.wikipedia.org/wiki/Main_Page"], ["Go on Wikipedia", "https://en.wikipedia.org/wiki/Main_Page"]]) {
+    const plan = ruledPlan(openPlan(said, {}), rulesFor(said, { lines }));
+    assert.equal(plan.rounds[0][0].args.url, url); assert.equal(plan.rounds[1][0].name, "first_rule");
+  }
+  assert.equal(openPlan("Open Notes and write a poem", {})?.rounds[0][0].args.app === "browser", false);
+});

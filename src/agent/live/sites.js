@@ -35,6 +35,8 @@ export const siteNamed = (s) => {
   if (Object.hasOwn(SITES, k)) return k;
   return one.length < 6 ? null : Object.keys(SITES).find((n) => n.length > 5 && Math.abs(n.length - one.length) < 2 && far(n.replace(/ /g, ""), one) <= (n.length > 8 ? 2 : 1)) ?? (/^[jg][ie]t ?h[ua]b$/.test(k) ? "github" : null);
 };
+/** The address of a site by its name: "Hacker News" -> "https://news.ycombinator.com/". */
+export const siteAddress = (name) => { const n = siteNamed(name); return n ? SITES[n][0] : null; };
 const call = (name, args) => ({ name, args });
 
 /** What a part of a sentence asks of the web, with `at`: { site, browser } where the sentence has got to. { calls, at, ends } or null. */
