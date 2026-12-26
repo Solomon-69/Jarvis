@@ -201,6 +201,7 @@ final class OutputFloat {
 
     private func recalledShown() {
         guard panel.isVisible else { return appear() }
+        CheckLog.note("card \(model.words)") // another answer in the same card
         panel.alphaValue = 1
         growth.out = true
         expiry.arm()

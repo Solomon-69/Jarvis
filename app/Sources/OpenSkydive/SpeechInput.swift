@@ -87,8 +87,19 @@ final class SpeechInput {
                 }
             }
         }
-        let partial: (String) -> Void = { text in onMain { $0.heard(partial: text, onPartial: onPartial) }() }
-        let utterance: (String) -> Void = { text in onMain { $0.heard(utterance: text, onPartial: onPartial, onUtterance: onUtterance) }() }
+        gone.reset()
+        let gone = gone
+        let partial: (String) -> Void = { text in
+            let at = gone.stamp
+            onMain { $0.heard(partial: gone.new(in: text, stamp: at), onPartial: onPartial) }()
+        }
+        let utterance: (String) -> Void = { text in
+            let at = gone.stamp
+            onMain {
+                let new = gone.new(in: text, stamp: at)
+                if !new.isEmpty || text.isEmpty { $0.heard(utterance: new, onPartial: onPartial, onUtterance: onUtterance) }
+            }()
+        }
         let finished = onMain { $0.end(error: nil) }
         flush = { [weak self] in self?.flushSegments(onPartial: onPartial, onUtterance: onUtterance) }
         let failed: (String) -> Void = { message in onMain { $0.end(error: message) }() }
@@ -158,6 +169,8 @@ final class SpeechInput {
     }
 
     /// Live text after the last finalized utterance (streaming), or all of the take so far.
+    private let gone = SentWords()
+
     private func heard(partial: String, onPartial: (String) -> Void) {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
         if partial != segment, !partial.isEmpty { lastWords = Date(); if began == nil { began = Date() } }
@@ -193,6 +206,7 @@ final class SpeechInput {
         // How long the speaker had been quiet when these words began, counted from the end of those sent before.
         resumedAfter = spokeUntil.map { (began ?? Date()).timeIntervalSince($0) }
         spokeUntil = sound.known ? sound.last : lastWords; began = nil
+        gone.sent(segment.isEmpty || segment == Self.speaking ? committed.last ?? "" : segment)
         committed = []; segment = ""; latest = ""; sent = []
         cutSent = false
         recognizer?.flushed()
