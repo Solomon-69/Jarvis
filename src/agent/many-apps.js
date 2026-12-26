@@ -42,6 +42,7 @@ export function manyApps(text, find = darwinApps()) {
   if (!all) return null;
   if (/^tabs?$/i.test(things ?? "") && !/\bother\b/i.test(other ?? "")) return null; // "close all tabs": of the browser
   if (/^tabs?$/i.test(things ?? "") && new RegExp(`^(?:${CLOSE})$`, "i").test(verb)) return null;
+  if (!things && /^(?:clear|end|kill|terminate)$/i.test(verb)) return null; // "clear all" may be anything
   if (!things && !els && !/^(?:everything|tout|todo|all)$/i.test(each ?? "")) return null;
   const what = new RegExp(`^(?:${HIDE})$`, "i").test(verb) ? "hide" : "close";
   const others = !!els || /^(?:other|else|rest|remaining|autres|otras)/i.test(other ?? "");

@@ -25,7 +25,7 @@ export async function macFacts({ run = exec, memory = totalmem() } = {}) {
 
 export class AppLimit {
   /** `op`: the helper; `setting()`: a number, or anything else for automatic. */
-  constructor({ op, setting = () => null, facts = macFacts, touched = () => false, now = Date.now, log = () => {} }) { Object.assign(this, { op, setting, facts, touched, now, log }); this.mine = new Map(); this.usedAt = new Map(); this.known = null; }
+  constructor({ op, setting = () => null, facts = macFacts, touched = () => false, cancel = async () => {}, now = Date.now, log = () => {} }) { Object.assign(this, { op, setting, facts, touched, cancel, now, log }); this.mine = new Map(); this.usedAt = new Map(); this.known = null; }
 
   used(app) { this.usedAt.set(low(app), this.now()); }
   /** Jarvis has just opened it: it was not running before. */
@@ -62,9 +62,16 @@ export class AppLimit {
     const r = await this.op("quit", { app: a.id || a.name, timeout_ms: 3000 }).catch(() => ({}));
     const gone = r.state === "quit" || r.state === "closing";
     if (gone) this.mine.delete(low(a.name));
+    else await this.cancel(a.id || a.name).catch(() => {});
     this.log(`apps: ${a.name} ${gone ? "closed, nobody used it" : "stays open"}`);
     return gone;
   }
 }
 
-export const limitOf = (rt) => (rt.appLimit ??= new AppLimit({ op: (op, args) => rt.executor.op(op, args, 4000), setting: () => rt.cfg?.agent?.appLimit, touched: (app) => hands.touched.has(low(app)), log: (s) => rt.log?.(s) }));
+/** The box of an app that was asked to quit and would rather ask: answered with Cancel, so that nothing is left on the screen. */
+async function cancelBox(x, app) {
+  const box = (await x.popups(app)).filter((p) => p.kind !== "banner").at(-1), no = box?.buttons?.find((b) => /^(?:cancel|annuler|cancelar|not now)$/i.test(b.trim()));
+  if (no) await x.popupPress(box.app, box, no);
+}
+
+export const limitOf = (rt) => (rt.appLimit ??= new AppLimit({ op: (op, args) => rt.executor.op(op, args, 4000), setting: () => rt.cfg?.agent?.appLimit, touched: (app) => hands.touched.has(low(app)), cancel: (app) => cancelBox(rt.executor, app), log: (s) => rt.log?.(s) }));

@@ -67,7 +67,7 @@ export function webPart(text, at = {}) {
 }
 
 const SAID = { youtube: "YouTube", github: "GitHub", imdb: "IMDb", ebay: "eBay", tiktok: "TikTok", bbc: "the BBC", "bbc news": "the BBC" };
-const GOES_ON = /\s(?:and|then)\s+(?:play|open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let|type|buy|order)\b/i;
+const GOES_ON = /\s(?:and|then)\s+(?:play|open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let|type|buy|order|send|e-?mail|text|message|share|add|put|copy|post|tweet|print|remind|call|translate)\b/i;
 const FORMS = [
   [/^(?:search|look)(?: (?:on|in|through|up))? (.+?) for (.+)$/i, 1, 2],
   [/^(?:open|go to|go on) (.+?)(?:,)? (?:and|then|and then) (?:search|look)(?: for| up)? (.+)$/i, 1, 2],

@@ -22,10 +22,24 @@ export function said(line, text) {
 const ALL = /\b(?:all|every\w*|other|others|rest|else|everything)\b/i, SHUT = /\b(?:close|quit|exit|shut|get rid|kill|end|clear)\b/i, AWAY = /\b(?:hide|minimi[sz]\w*|put away|away|clear)\b/i;
 const LOOKS = /\b(?:search|look(?:ing)? (?:up|for)|google|find|weather|results?)\b/i, WIDE = /\b(?:full|fill|whole|entire|big(?:ger)?|maximi[sz]e|main|large(?:r)?)\b/i, GOES = /\b(?:open|go|launch|start|pull up|bring up|show|load|take me|visit|get|switch|need|want)\b/i;
 
+const NOT = /\b(?:don['’]?t|do not|never|not|without|no need)\b/i;
+const DOES = /\b(?:e-?mail|mail|text(?! ?edit)|send|message|call|write|type|play|pause|search|find|look up|delete|remove|save|move|copy|paste|make|create|add|put|remind|book|buy|order|turn|set|close|quit|hide|open|show|tell|read|share|download|print|scroll|click|press|rename|answer|reply|translate|summari[sz]e)\b/gi;
+const SMALL = new Set("the and then that this those these with for from into onto have has had was were are you your please just also here there now can could would will what when where who how its him her them all out off some any".split(" "));
+/** Is a clause of the request, one that asks for something, in none of the lines? Then the model has left it out, and nothing may be lost. */
+export function leftOut(lines, text) {
+  const told = lines.join(" ").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " "), has = (w) => told.includes(w.slice(0, 4));
+  return String(text).toLowerCase().split(/\b(?:and|then)\b|[,;.!?]/).some((c) => {
+    const does = c.match(DOES);
+    if (!does) return false;
+    const things = (c.replace(DOES, " ").match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 2 && !SMALL.has(w));
+    return things.length ? !things.some(has) : !does.some(has);
+  });
+}
+
 /** One line as this file lets it through, or null: then its words need somebody who thinks. */
 export function passes(line, text) {
   if (/^ask\b/i.test(line)) return null;
-  if (!FORM.test(line)) return null;
+  if (!FORM.test(line) || NOT.test(text)) return null;
   let l = line.trim().replace(/[.!]+$/, "");
   if (/^search /i.test(l)) { if (!LOOKS.test(text)) return null; l = l.replace(/^search (?:WEBSITE|the web|online|the internet) for /i, "search Google for "); if (/^search Google for /.test(l) && !/google/i.test(text) && EMPTY.test(l)) return null; }
   if (EMPTY.test(l)) return null;
@@ -48,11 +62,11 @@ export function sorted(lines, text, find = darwinApps()) {
     if (l) { if (left) return null; out.push({ text: l, plain: true }); continue; } // after something to think about, the order is for whoever thinks
     const own = line.replace(/^ask\s+/i, "").trim(), app = !left && out.length && /^open /i.test(out.at(-1).text) && find(own);
     if (app && said(own, text)) { out.push({ text: `open ${app}`, plain: true }); continue; } // "pull up my calendar and then text edit"
-    if (!own || !said(own, text)) return out.length && !left ? { parts: out, rest: null } : null;
+    if (!own || !said(own, text)) return out.length && !left && !leftOut(lines, text) ? { parts: out, rest: null } : null;
     left = true;
     out.push({ text: own, plain: false });
   }
-  return out.some((p) => p.plain) ? { parts: out } : null;
+  return out.some((p) => p.plain) && !leftOut(lines, text) ? { parts: out } : null;
 }
 
 export class Understand {

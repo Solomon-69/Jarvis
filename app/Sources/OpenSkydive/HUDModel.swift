@@ -156,7 +156,16 @@ final class HUDModel: ObservableObject {
         let front = NSWorkspace.shared.frontmostApplication
         var body: [String: Any] = ["on": on, "kind": kind, "front": [front?.localizedName, front?.bundleIdentifier].compactMap { $0 }]
         if let app { body["app"] = app }
-        Task { _ = try? await client.post("hands", body, timeout: 2) }
+        Task {
+            _ = try? await client.post("hands", body, timeout: 2)
+            // The app they clicked in comes to the front a moment after the click.
+            guard on, kind == "click" else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            let then = NSWorkspace.shared.frontmostApplication
+            guard Hands.shared.on, then?.processIdentifier != front?.processIdentifier else { return }
+            body["front"] = [then?.localizedName, then?.bundleIdentifier].compactMap { $0 }
+            _ = try? await client.post("hands", body, timeout: 2)
+        }
     }
 
     /// Escape twice: the bar's run, and one that Claude Code or a routine started.

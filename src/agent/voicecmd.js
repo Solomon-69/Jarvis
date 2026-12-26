@@ -95,7 +95,7 @@ export function stripEcho(take, spoken, said = []) {
   return kept.join("").replace(/^[，,。.!！?？；;、\s]+/u, "").trim();
 }
 
-const ANSWER = /^(?:yes|yeah|yep|yup|no|nope|sure|ok(?:ay)?$|stop|wait|cancel|hey|hold on|thanks?|thank you|oui|non|s[ií]|ja|nein)\b/i;
+const ANSWER = /^(?:yes|yeah|yep|yup|no|nope|sure|ok(?:ay)?$|stop|wait|cancel|hey|hold on|louder|quieter|again|and|next|the (?:first|second|third|last|other|next)|that one|this one|both|neither|never mind|not|thanks?|thank you|oui|non|s[ií]|ja|nein)\b/i;
 /**
  * Words that began while Jarvis itself was speaking, and that ask for nothing: its own voice from the loudspeaker, heard as something else
  * ("Notes is open" came back as "On it. Says okay", and Notes was opened again, twice; 2026-12-26). After a question of its own they may

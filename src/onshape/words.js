@@ -25,9 +25,12 @@ const plain = (s) => String(s).toLowerCase().replace(/[,;.!?]+(?=\s|$)/g, " ").r
 const shapeIn = (t) => Object.keys(SHAPES).find((k) => SHAPES[k].names.test(t)) ?? null;
 
 /** { shape, sizes } of a request that names Onshape and one of the shapes, or null. */
+/** "… and email it": there is more to do than the model. */
+const AND_MORE = /\b(?:and|then) (?:then )?(?:e-?mail|mail|send|share|export|print|download|save|post|open|show|tell|put|add (?!a (?:lid|hole)|walls)|copy|rename|call)\b/;
 export function modelWanted(said) {
   const t = plain(said);
   if (!/\bon ?shape\b/.test(t) || !/\b(?:make|create|build|design|model|draw|generate|new)\b/.test(t)) return null;
+  if (AND_MORE.test(t)) return null;
   const shape = shapeIn(t); // two different things, or a thing with more to it, need somebody who thinks
   if (!shape || /\b(?:then|engrave|logo|text|with (?!(?:a |its )?lid|\d|walls?|holes?|a hole|teeth|sides?|a (?:diameter|height|width|bore|wall)|(?:one|two|three|four|five|six|eight|ten|twelve|sixteen|twenty|thirty|forty)\b))\b/.test(t)) return null;
   return { shape, sizes: sizesIn(t, shape) };
@@ -36,7 +39,7 @@ export function modelWanted(said) {
 /** The new sizes after "make it 2 centimetres taller", "make it 12 cm high", "twice as wide", "10 percent bigger", or null. `now`: { shape, sizes }. */
 export function modelChanged(said, now) {
   const t = plain(said).replace(/^(?:please|now|ok(?:ay)?|and) /, ""), kind = now && SHAPES[now.shape];
-  if (!kind || !/^(?:make|change|set|give) (?:it|its|the|that)\b/.test(t)) return null;
+  if (!kind || AND_MORE.test(t) || !/^(?:make|change|set|give) (?:it|its|the|that)\b/.test(t)) return null;
   const which = (w) => (/tall|high|low|short/.test(w) && (w !== "shorter" || !kind.long) ? kind.tall : /wide|narrow/.test(w) ? kind.wide : /long|short|deep/.test(w) ? kind.long ?? kind.tall : /thick|thin/.test(w) ? ("wall" in now.sizes ? "wall" : "thickness" in now.sizes ? "thickness" : null) : null);
   const less = (w) => /low|short|narrow|thin|small/.test(w), next = { ...now.sizes }, keep = /teeth|lid/;
   let m;

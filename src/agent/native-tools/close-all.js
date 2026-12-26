@@ -14,14 +14,16 @@ const LIST = `ObjC.import("AppKit"); JSON.stringify(ObjC.unwrap($.NSWorkspace.sh
 const SAVE = /^(?:save(?: and (?:quit|close))?|save all|save changes|keep changes|keep|enregistrer(?: et (?:quitter|fermer))?|tout enregistrer|guardar(?: y (?:salir|cerrar))?|sichern)(?:…|\.\.\.)?$/i;
 const REVIEW = /^(?:review(?: changes)?|v[ée]rifier(?: les modifications)?|revisar(?: cambios)?)(?:…|\.\.\.)?$/i;
 const GOES = /^(?:quit(?: anyway| now)?|close(?: all)?(?: \d+)?(?: tabs?| windows?)?|leave(?: page)?|exit|ok|quitter|fermer|salir|cerrar)$/i;
+const LATER = /^(?:not now|never(?: for this (?:website|site))?|no thanks?|don['’]t save)$/i;
 const CANCEL = /^(?:cancel|annuler|cancelar|not now|later|close|done)$/i;
 /** What would be lost, or cut off, by going on. */
-const LOSES = /\b(?:unsaved|lose|lost|not (?:been )?saved|discard|downloads?|downloading|uploads?|uploading|exports?|exporting|render(?:ing)?|recording|in progress|still (?:working|running)|will (?:stop|be (?:stopped|interrupted|cancel+ed)))\b|perd|en cours|perder|en curso/i;
+const LOSES = /\b(?:sessions?|not (?:be |been )?sent|unsent|terminat\w*|killed|unsaved|lose|lost|not (?:been )?saved|discard|downloads?|downloading|uploads?|uploading|exports?|exporting|render(?:ing)?|recording|in progress|still (?:working|running)|will (?:stop|be (?:stopped|interrupted|cancel+ed)))\b|perd|en cours|perder|en curso/i;
 
 /** What to do with one box of an app that is closing: { press }, { cancel }, { save: true } or { stay: why }. */
 export function answerFor(box) {
   const buttons = box.buttons ?? [], find = (re) => buttons.find((b) => re.test(b.trim())), words = `${box.title ?? ""} ${box.text ?? ""}`.trim();
   if (box.password) return { stay: "it asks for the password" };
+  if (/\b(?:password|passkey|credit card|log ?in details)\b/i.test(words)) return find(LATER) ? { press: find(LATER) } : { stay: "it asks about a password" };
   const saves = find(SAVE);
   if (saves) return { press: saves };
   if (find(REVIEW)) return { press: find(REVIEW) };
