@@ -30,10 +30,11 @@ import { MATH_HELP, MATH_PROPERTIES, runMath } from "./math-tool.js";
 import { DATES_HELP, DATES_PROPERTIES, runDates } from "./dates.js";
 import { DOCUMENT_HELP, DOCUMENT_PROPERTIES, runDocument } from "./document.js";
 import { CALENDAR_HELP, CALENDAR_PROPERTIES, runCalendar } from "./calendar.js";
-import { wantsCalendar, wantsDates, wantsDocument, wantsMath } from "./wants.js";
+import { wantsCalendar, wantsDates, wantsDocument, wantsMath, wantsSlides } from "./wants.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
 import { REMEMBER_HELP, REMEMBER_PROPERTIES, runRemember, wantsRemember } from "./remember.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
+import { SLIDES_HELP, SLIDES_PROPERTIES, runSlides } from "./slides.js";
 import { SHORTCUTS_HELP, SHORTCUTS_PROPERTIES, runShortcuts, wantsShortcuts } from "./shortcuts.js";
 import { IN_FRONT_HELP, IN_FRONT_PROPERTIES, runInFront, wantsInFront } from "./in-front.js";
 import { LOGIN_HELP, LOGIN_PROPERTIES, runLogin } from "./login.js";
@@ -54,6 +55,7 @@ const SPECS = [
   { name: "notes", os: "darwin", wants: wantsNotes, help: NOTES_FIND_HELP, props: NOTES_FIND_PROPERTIES, req: [], run: runNotesFind },
   { name: "calendar", os: "darwin", wants: wantsCalendar, help: CALENDAR_HELP, props: CALENDAR_PROPERTIES, req: ["action"], run: runCalendar },
   { name: "document", os: "darwin", wants: wantsDocument, help: DOCUMENT_HELP, props: DOCUMENT_PROPERTIES, req: ["title"], run: runDocument },
+  { name: "slides", os: "darwin", wants: wantsSlides, help: SLIDES_HELP, props: SLIDES_PROPERTIES, req: [], run: runSlides },
   { name: "check_dates", os: "both", wants: wantsDates, help: DATES_HELP, props: DATES_PROPERTIES, req: ["events"], run: runDates },
   { name: "calculate", os: "both", wants: wantsMath, help: MATH_HELP, props: MATH_PROPERTIES, req: ["expression"], run: runMath },
   { name: "reminders", os: "darwin", wants: wantsReminders, help: REMINDERS_HELP, props: REMINDERS_PROPERTIES, req: ["action"], run: runReminders },

@@ -10,7 +10,7 @@ const S = (description) => ({ type: "string", ...(description && { description }
 const obj = (properties, required = []) => ({ type: "object", properties, ...(required.length && { required }) });
 
 /** What `own` leads to: topic -> the channel's tool. */
-export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app", mac: "mac", mac_files: "mac_files" };
+export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app", mac: "mac", mac_files: "mac_files", slides: "slides" };
 // Whole jobs in one call, without the screen (agent/native-tools/), and how each is told here.
 const JOBS = {
   files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
@@ -66,7 +66,7 @@ export const OBSERVE = {
   inputSchema: obj({ app: S("the app in front when left out"), find: S(), picture: { type: "boolean" } }),
 };
 const REPLY = { name: "reply", description: "Your answer to the user; ends the task. done: false when any part was not done, and text says which.", inputSchema: obj({ text: S(), done: { type: "boolean" } }, ["text"]) };
-const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked), mac (battery, disk, IP, open apps, windows side by side, press an app's menu bar icon, desktops, Dock, screenshots, clipboard, Wi-Fi, lock), mac_files (copy, bin, unzip, tag, size, join PDFs, text of a picture, cut out its subject). Without args it answers how to use the topic.`,
+const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked), mac (battery, disk, IP, open apps, windows side by side, press an app's menu bar icon, desktops, Dock, screenshots, clipboard, Wi-Fi, lock), mac_files (copy, bin, unzip, tag, size, join PDFs, text of a picture, cut out its subject), slides (every presentation: designed, with photos, in seconds). Without args it answers how to use the topic.`,
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
 // These do something: the final words can come with the call (agent/delegate.js withSay), which saves a round.

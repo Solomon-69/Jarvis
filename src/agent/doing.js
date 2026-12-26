@@ -42,7 +42,7 @@ const TOOLS = {
   mac_files: (a) => big(FILES[a.do] ?? "Working on files"),
   files: (a) => (["list", "find"].includes(a.action) ? `${FILES[a.action]} ${folder(a.path)}` : a.action === "read" ? `Reading ${cut(folder(a.path))}` : FILES[a.action] ?? "Working on files"),
   new_note: () => "Writing a note", notes: (a) => (a.add_to ? "Writing in the note" : "Looking in Notes"), reminders: (a) => REMINDERS[a.action] ?? "Reminders", calendar: (a) => CALENDAR[a.action] ?? "Calendar",
-  document: () => "Writing a document", calculate: () => "Working it out", check_dates: () => "Checking the dates", shortcuts: (a) => (a.name ? `Running ${cut(a.name, 24)}` : "Looking at Shortcuts"),
+  document: () => "Writing a document", slides: () => "Making the slides", calculate: () => "Working it out", check_dates: () => "Checking the dates", shortcuts: (a) => (a.name ? `Running ${cut(a.name, 24)}` : "Looking at Shortcuts"),
   numbers: () => "Working in Numbers", pages: () => "Writing in Pages", textedit: () => "Writing in TextEdit", keynote: () => "Working in Keynote", quicktime: () => "Working on the video",
   system_appearance: () => "Changing the look", system_popup: () => "Answering a box", open_blocked_app: () => "Opening {app}", remember: () => "Remembering that", login: () => "Signing in", hand_to_user: () => "Your turn",
   open_settings: () => "Opening Settings", resize_bar: () => "Changing the bar", place_bar: () => "Moving the bar", change_settings: () => "Changing a setting", product_docs: () => "Looking that up", mark_screen: () => "Showing you",
