@@ -7,6 +7,7 @@ import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
+const LAST_MS = 5000;
 const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
 // "click download", then "click downloads": one press, not two.
 const keyOf = (calls) => JSON.stringify(calls ?? null, (k, v) => (k === "act" ? v.toLowerCase().replace(/(\p{L}{3,})s\b/gu, "$1") : v));
@@ -19,8 +20,9 @@ export class Live {
   heard(take, text, { first = true, final = false } = {}) {
     if (!take || typeof text !== "string" || !text.trim()) return null;
     for (const [k, t] of this.takes) if (this.now() - t.at > KEEP_MS && !t.agentRun) this.takes.delete(k);
-    const t = this.takes.get(take) ?? { id: take, did: [], idle: Promise.resolve(), told: 0, first };
+    const t = this.takes.get(take) ?? { id: take, did: [], idle: this.afterLast(), told: 0, first };
     this.takes.set(take, t);
+    this.latest = t;
     Object.assign(t, { at: this.now(), text, final });
     const { parts: heard, back } = parts(text), list = this.widen(heard);
     if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
@@ -34,6 +36,14 @@ export class Live {
     t.back = back;
     this.go(t);
     return t;
+  }
+
+  // A pause cut the sentence: "open the second story" … "then go back". What was begun is finished first, unless it hangs.
+  afterLast() {
+    const busy = this.latest?.idle;
+    if (!busy) return Promise.resolve();
+    let timer;
+    return Promise.race([busy, new Promise((ok) => { timer = this.timers.setTimeout(ok, LAST_MS); timer?.unref?.(); })]).then(() => this.timers.clearTimeout(timer));
   }
 
   // "Open Font Book, then System Settings": two apps, though "open" is said once.

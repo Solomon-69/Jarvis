@@ -128,3 +128,12 @@ test("a button heard in the singular first is pressed once", async () => {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(done.length, 1, String(done));
 });
+
+test("the second half of a sentence cut by a pause waits for the first", async () => {
+  const done = [], l = new Live({ act: async (c) => { await new Promise((r) => setTimeout(r, c[0].args.ms)); done.push(c[0].name); return { ok: true, text: "" }; }, log: () => {} });
+  l.plan = (t) => (/^open/i.test(t) ? { calls: [{ name: "slow", args: { ms: 120 } }], at: {} } : /back$/i.test(t) ? { calls: [{ name: "quick", args: { ms: 1 } }], at: {} } : null);
+  l.heard("one", "open the story", { final: true });
+  l.heard("two", "go back", { final: true });
+  await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(done, ["slow", "quick"]);
+});
