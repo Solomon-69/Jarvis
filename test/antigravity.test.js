@@ -59,7 +59,7 @@ test("agy runs as a custom agent whose system prompt is the Claude decider's sys
 test("each task or correction is one turn with the channel text Claude Code gets", () => {
   const task = { type: "task", run_id: "r1", thread_id: "t1", text: "画一只鹈鹕" };
   assert.equal(turnText(task), '<channel source="jarvis" run_id="r1" kind="task" thread_id="t1">\n画一只鹈鹕\n</channel>');
-  assert.match(turnText({ type: "steer", run_id: "r1", text: "停" }), /^<channel [^>]*kind="steer">\nCorrection for the task in progress:\n停\n<\/channel>$/);
+  assert.match(turnText({ type: "steer", run_id: "r1", text: "停" }), /^<channel [^>]*kind="steer">\nMore from the user while you work on this: [^\n]*\n停\n<\/channel>$/);
 });
 
 test("turns go to agy as one NDJSON user event per line", () => {

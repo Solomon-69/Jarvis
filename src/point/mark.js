@@ -9,19 +9,19 @@ import { platform } from "../platform/index.js";
 import { displayAt } from "./display.js";
 import { fitFigure, wantsScreenDraw } from "./screen-draw.js";
 
-export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "check", "freehand"];
+export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "check", "freehand", "clear"];
 export const MAX_STROKES = 40, MAX_POINTS = 400, MAX_SECONDS = 30;
 
 export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a few seconds (an on-screen annotation; nothing is clicked or typed). " +
   "Use it when the user asks to circle, mark, underline, point at, highlight or draw on something on screen (圈出, 圈一下, 标出, 划线, 画个箭头, 框出, circle, underline, arrow). " +
-  "shape: ring (default), box, arrow (pointing at the spot), underline, cross, check (a tick), or freehand with strokes. " +
+  "shape: ring (default), box, arrow (pointing at the spot), underline, cross, check (a tick), or freehand with strokes; clear takes away every mark on the screen. " +
   "x and y are screen coordinates as the [Pointer: ... at screen (x, y)] and [Point shots: mark n at screen (x, y)] lines give them; " +
   "leave both out for where the user is pointing now (the newest point mark, else the mouse pointer). " +
   "strokes: freehand polylines, [[[x, y], [x, y], ...], ...] (scribbles, letters, any figure); with relative true they are offsets from the spot, " +
   "so a figure at the user's pointer needs no coordinates (e.g. a star: relative true, strokes around [0, 0]). label: a few words shown with it.";
 
 export const MARK_PROPERTIES = {
-  shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, check, or freehand (give strokes)" },
+  shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, check, freehand (give strokes), or clear (takes all marks away)" },
   x: { type: "number", description: "Screen x, as in the [Pointer] or [Point shots] line; omit for where the user points" },
   y: { type: "number", description: "Screen y, as in the [Pointer] or [Point shots] line; omit for where the user points" },
   size: { type: "number", description: "Optional radius of the shape around the spot, in screen units (default about 46)" },
@@ -84,6 +84,7 @@ export async function markScreen({ args = {}, context = null, emit, points = nul
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
+  if (shape === "clear") { emit({ type: "mark", x: 0, y: 0, seconds: 0, shape }); return "ok: the drawings on the screen are gone."; }
   let spot = markSpot(args, context);
   const picture = !!context?.screenDraw && shape === "freehand" && strokes.length > 0;
   if (picture) {

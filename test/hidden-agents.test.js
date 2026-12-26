@@ -54,7 +54,7 @@ test("ChatGPT: a task opens a turn, words during it steer it, and the next task 
   assert.deepEqual(c.sent.map((m) => m.method), ["initialize", "initialized", "thread/start", "turn/start", "turn/steer"]);
   assert.match(c.sent[3].params.input[0].text, /open Notes/);
   assert.equal(c.sent[4].params.expectedTurnId, "u1");
-  assert.match(c.sent[4].params.input[0].text, /Correction for the task in progress:\nno, Safari/);
+  assert.match(c.sent[4].params.input[0].text, /More from the user while you work on this: an addition or a correction\. Do it as well before you answer:\nno, Safari/);
   c.say({ method: "turn/completed", params: { turn: { status: "completed" } } });
   await tick();
   joined[0].write({ type: "task", run_id: "r2", text: "thanks" });

@@ -102,12 +102,21 @@ export class NativeInput {
   // Drawing on a canvas (PencilKit on macOS, Paint on Windows) needs real mouse input in the foreground,
   // which the helper never does: pen.js / pen-win.js draw (the one place that takes the front), in
   // pixels of the last frame captured.
+  /** The emoji picker floats over every window and swallows what is drawn under it: Escape closes it. */
+  async closeEmoji() {
+    try {
+      const { windows = [] } = await this.client.call("owners", {}, { timeoutMs: 2000 });
+      if (windows.some((w) => /character|emoji/i.test(w))) await this.client.call("systemkey", { code: 53, mods: [] }, { timeoutMs: 2000 });
+    } catch { /* looked at again on the picture */ }
+  }
+
   async drawFront(app, lines, signal) {
     if (!this.canDraw) throw new Error("drawing is not available on this platform; nothing was drawn");
     if (!this.lastSize(app)) await this.frame(app);
     const size = this.lastSize(app);
     if (!size) throw new Error(`no window of ${app} to draw in`);
     await this.reset();
+    if (platform.name === "darwin") await this.closeEmoji();
     // The window the model saw: a second window (a note opened on its own) is drawn in, not the largest.
     return this.pen(app, lines, { size, window: this.windows.get(app) ?? (await this.windowFrame(app)), signal,
       ...(platform.name === "darwin" && { stroke: (a, l) => this.client.call("draw", { app: a, lines: l }, { timeoutMs: 60000 }) }) });

@@ -11,6 +11,7 @@ import { askNote, takeAsk } from "./clarify.js";
 export { ASK_LEAD } from "./clarify.js";
 import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
+import { rememberedNote } from "./native-tools/remember.js";
 import { withPlaybooks } from "./playbooks.js";
 import { pointLine } from "../point/context.js";
 import { Asked } from "./repeat.js";
@@ -149,7 +150,7 @@ export function nowLine(text, now = new Date()) {
 }
 
 export function withContext(text, context) {
-  const lines = [typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
+  const lines = [rememberedNote(), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it

@@ -32,9 +32,9 @@ export async function runAppearance(args = {}, { os = platform.name, run = exec 
   }
   const expr = mode === "toggle" ? "not dark mode" : (mode === "dark" ? "true" : "false");
   const out = await osascript(
-    `tell application "System Events" to tell appearance preferences\n  set dark mode to ${expr}\n  return dark mode as text\nend tell`,
+    `tell application "System Events" to tell appearance preferences\n  set was to dark mode\n  set dark mode to ${expr}\n  return (dark mode as text) & " " & (was as text)\nend tell`,
     15000, run,
   );
-  const isDark = out.trim().toLowerCase() === "true";
-  return { text: `ok: macOS appearance is now ${isDark ? "Dark Mode" : "Light Mode"}` };
+  const [isDark, was] = out.trim().toLowerCase().split(/\s+/).map((w) => w === "true");
+  return { text: `ok: macOS appearance is now ${isDark ? "Dark Mode" : "Light Mode"}${was === undefined ? "" : was === isDark ? ", as it already was before" : `; before it was ${was ? "Dark" : "Light"} Mode`}` };
 }

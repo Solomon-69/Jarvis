@@ -24,6 +24,7 @@ import { DOCUMENT_HELP, DOCUMENT_PROPERTIES, runDocument } from "./document.js";
 import { CALENDAR_HELP, CALENDAR_PROPERTIES, runCalendar } from "./calendar.js";
 import { wantsCalendar, wantsDates, wantsDocument, wantsMath } from "./wants.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
+import { REMEMBER_HELP, REMEMBER_PROPERTIES, runRemember, wantsRemember } from "./remember.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
 import { SHORTCUTS_HELP, SHORTCUTS_PROPERTIES, runShortcuts, wantsShortcuts } from "./shortcuts.js";
 import { IN_FRONT_HELP, IN_FRONT_PROPERTIES, runInFront, wantsInFront } from "./in-front.js";
@@ -33,6 +34,7 @@ const fn = (name, description, properties, required) =>
   ({ type: "function", function: { name, description, parameters: { type: "object", properties, required } } });
 
 const SPECS = [
+  { name: "remember", os: "both", wants: wantsRemember, help: REMEMBER_HELP, props: REMEMBER_PROPERTIES, req: [], run: runRemember },
   { name: "system_appearance", os: "both", wants: wantsAppearance, help: APPEARANCE_HELP, props: APPEARANCE_PROPERTIES, req: ["mode"], run: runAppearance },
   { name: "mac_settings", os: "darwin", wants: wantsMacSettings, help: MAC_SETTINGS_HELP, props: MAC_SETTINGS_PROPERTIES, req: [], run: runMacSettings },
   { name: "system_popup", os: "darwin", wants: wantsPopup, help: POPUP_HELP, props: POPUP_PROPERTIES, req: ["action"], run: runPopup },

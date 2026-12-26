@@ -73,3 +73,9 @@ test("a capital letter changes nothing: speech begins its sentences with one", (
   }
   assert.deepEqual(calls("Hide the dock"), [["mac", { do: "dock", state: "on" }]]);
 });
+
+test("drawings cleared, a brightness in percent, a menu closed", () => {
+  assert.deepEqual(calls("Clear the drawings"), [["mark_screen", { shape: "clear" }]]);
+  assert.deepEqual(calls("Set the brightness to 3 percent"), [["mac", { do: "brightness", to: "3" }]]);
+  assert.deepEqual(calls("Close that menu"), [["mac", { do: "views", view: "menu" }]]);
+});

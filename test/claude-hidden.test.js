@@ -62,7 +62,7 @@ test("a task is one user message, a correction says it is one", async () => {
   const [a, b] = f.sessions[0].sent;
   assert.equal(a.message.role, "user");
   assert.match(a.message.content, /run_id="r1" kind="task"[\s\S]*open Notes/);
-  assert.match(b.message.content, /Correction for the task in progress:\nno, Safari/);
+  assert.match(b.message.content, /More from the user while you work on this: an addition or a correction\. Do it as well before you answer:\nno, Safari/);
   assert.equal(f.sessions[0].opts.env.CLAUDECODE, undefined);
   h.stop();
 });

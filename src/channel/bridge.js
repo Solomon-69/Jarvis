@@ -44,7 +44,7 @@ export async function runBridge({ base = "http://127.0.0.1:18950", token = proce
   });
 
   const push = (m) => server.notification({ method: "notifications/claude/channel", params: {
-    content: m.type === "steer" ? `Correction for the task in progress:\n${m.text}` : m.text,
+    content: m.type === "steer" ? `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${m.text}` : m.text,
     meta: { run_id: String(m.run_id), kind: m.type, ...(m.thread_id && { thread_id: String(m.thread_id) }) },
   } });
 

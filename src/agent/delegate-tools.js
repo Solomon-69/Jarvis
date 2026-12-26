@@ -1,4 +1,5 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
+import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { byHand } from "../fast/by-hand.js";
 import { withRules } from "../rules/index.js";
@@ -75,6 +76,14 @@ export class DelegateTools {
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
   async open({ app, front = false, url, search, file }) {
+    // A mail address with its subject and text opens as a finished draft in Mail; nothing is sent.
+    const mail = [url, app].find((s) => /^mailto:/i.test(String(s ?? "")));
+    if (mail) {
+      const by = app && app !== mail ? app : "Mail";
+      stageOf(this).is(by);
+      await this.queued(() => new Promise((done, fail) => execFile("/usr/bin/open", ["-a", by, mail], (e) => (e ? fail(e) : done()))), { reset: false, exclusive: true, label: `${CLIENT} open draft (foreground)` });
+      return text(`ok: a draft with this address, subject and text is open in ${by}, not sent. That is all of it: it stays open, do not save or check it`);
+    }
     if (!app && !file) return text("error: app is required", true);
     if (file) {
       const by = app ?? appFor(file);

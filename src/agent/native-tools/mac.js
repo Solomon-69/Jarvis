@@ -128,6 +128,13 @@ async function nextWindow({ app }, { rt }) {
 
 
 async function bright({ to = "up" }, { rt }) {
+  const percent = Number.parseFloat(to);
+  if (Number.isFinite(percent)) {
+    const want = Math.min(100, Math.max(0, percent)) / 100, { now: is } = await helper(rt)("brightness", { step: 0 });
+    const { now } = await helper(rt)("brightness", { step: want - is });
+    if (Math.abs(now - want) > 0.03) return { text: `error: the brightness is ${Math.round(now * 100)} percent, not ${Math.round(want * 100)}` };
+    return ok(`The screen brightness is ${Math.round(now * 100)} percent, from ${Math.round(is * 100)}.`);
+  }
   const { was, now } = await helper(rt)("brightness", { step: to === "down" ? -0.125 : 0.125 });
   if (Math.abs(now - was) < 0.01) return ok(to === "down" ? "The screen is as dark as it goes." : "The screen is as bright as it goes already.");
   return ok(`The screen is ${to === "down" ? "darker" : "brighter"}: ${Math.round(now * 100)} percent, from ${Math.round(was * 100)}.`);
@@ -246,7 +253,7 @@ const DO = { hide, force_quit: forceQuit, running, battery, storage, address, ab
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
 arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app, want?: on|off}: press an app's icon in the menu bar, the only way into many small apps (want: only if it is not so already); next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
-dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
+dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); wifi {state: on|off|cycle}; brightness {to: up|down|0-100}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 
 export async function runMac(args = {}, { run = exec, rt, os = platform.name } = {}) {

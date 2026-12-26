@@ -20,15 +20,30 @@ export async function appears(rt, whose, act, ms = SHOWS_MS) {
   return null;
 }
 
+const APPS_VIEW = /^(?:Apps|Launchpad|Spotlight|Siri)#/;
+
+/** Closes what covers the screen: the view with all apps (Escape, then looked at again), else Mission Control. */
+async function closeView(rt) {
+  const open = async () => (await owners(rt)).some((w) => APPS_VIEW.test(w));
+  if (!(await open())) { await helper(rt)("spaces", { do: "hide" }); return ok("Mission Control is closed."); }
+  await helper(rt)("systemkey", { code: 53, mods: [] });
+  for (let left = SHOWS_MS; left > 0; left -= EVERY_MS) {
+    if (!(await open())) return ok("The view with all apps is closed.");
+    await new Promise((done) => setTimeout(done, EVERY_MS));
+  }
+  return { text: "error: the view with all apps is still on the screen" };
+}
+
 export async function views({ view = "all" }, { rt }) {
-  if (view === "close") { await helper(rt)("spaces", { do: "hide" }); return ok("Mission Control is closed."); }
+  if (view === "close") return closeView(rt);
+  if (view === "menu") { await helper(rt)("systemkey", { code: 53, mods: [] }); return ok("The menu is closed."); }
   if (view === "all") {
     const r = await helper(rt)("spaces", { do: "show" });
     return ok(`Mission Control is open: ${many(r.windows, "window")} and ${many(r.desktops, "desktop")} on the screen.`);
   }
   if (view === "apps") {
     // macOS 27 draws it as Siri's window; opening it a second time would close it.
-    const whose = /^(?:Apps|Launchpad|Spotlight|Siri)#/;
+    const whose = APPS_VIEW;
     if ((await owners(rt)).some((w) => whose.test(w))) return ok("The view with all apps is on the screen.");
     const by = await appears(rt, whose, () => new Promise((done, fail) => execFile("/usr/bin/open", ["-a", "Apps"], (e) => (e ? fail(e) : done()))));
     return by ? ok("The view with all apps is on the screen.") : { text: "error: the view with all apps did not show" };

@@ -31,7 +31,7 @@ export function threadParams({ port, model = "", dir, node = process.execPath })
   };
 }
 
-export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, text: `Correction for the task in progress:\n${msg.text}` } : msg);
+export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, text: `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${msg.text}` } : msg);
 
 export class HiddenCodex extends HiddenAgent {
   static dir = () => join(process.env.OPENSKYDIVE_LOG_DIR ?? platform.stateDir(), "chatgpt");

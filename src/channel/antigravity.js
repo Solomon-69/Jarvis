@@ -53,7 +53,7 @@ export function agyArgs(extra = [], { model = "", effort = "low" } = {}) {
 }
 
 // The text of one turn: what Claude Code gets as a channel message.
-export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, text: `Correction for the task in progress:\n${msg.text}` } : msg);
+export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, text: `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${msg.text}` } : msg);
 
 // The custom agent agy runs as: Markdown with YAML frontmatter, the H1 section is its system prompt.
 // excludeDefaultComponents drops agy's default prompt sections and built-in tools (shell, files,

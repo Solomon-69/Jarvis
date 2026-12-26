@@ -21,7 +21,8 @@ export const CHANNEL_TOOLS = [
     name: "open_app",
     description: "Launch an app in the background (it is not brought to the front unless front: true, which only the user may ask for). " +
       "In a browser, url opens a website and search searches the web for words: the browser shows the page (Chrome and Edge come to the front), and the result says which page it shows. Each url gets its own tab: no cmd+t. " +
-      "Use it to search or open a site (在浏览器搜索 X, 打开 X 网站) instead of typing into the address bar, where a Return in a background browser may load nothing.",
+      "Use it to search or open a site (在浏览器搜索 X, 打开 X 网站) instead of typing into the address bar, where a Return in a background browser may load nothing. " +
+      "An email draft is one call: app Mail, url mailto:ADDRESS?subject=...&body=... (percent-encoded, %0A for a new line). It stays open unsent.",
     inputSchema: { type: "object", required: ["app"], properties: { app: { type: "string", description: "Bundle id, app name or .app path" }, front: { type: "boolean" }, ...WEB } },
   },
   { name: "open_settings", description: SETTINGS_HELP, inputSchema: { type: "object", properties: {} } },

@@ -37,7 +37,7 @@ export const SILENT_MS = 8000, STARTING_MS = 25000, MAX_ASKED_AGAIN = 3;
 const GO_ON = "Your last answer was lost on the way. Go on with the task from where it stands now. What is done stays done: look before doing anything again that may already have happened.";
 
 export const userLine = (msg) => `${JSON.stringify({ type: "user", message: { role: "user",
-  content: channelTag(msg.type === "steer" ? { ...msg, text: `Correction for the task in progress:\n${msg.text}` } : msg) } })}\n`;
+  content: channelTag(msg.type === "steer" ? { ...msg, text: `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${msg.text}` } : msg) } })}\n`;
 
 export class HiddenClaude extends HiddenAgent {
   static dir = sessionDir;

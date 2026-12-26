@@ -73,7 +73,9 @@ final class PointMarks {
 
     /// The planner marked a spot (src/point/mark.js): a numbered ring, or its pen strokes, with `label` under it,
     /// gone after `seconds`.
+    /// No seconds: every mark goes at once.
     func circle(_ at: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]] = []) {
+        guard seconds > 0 else { return circles.clear() }
         circles.add(circles.count + 1, at: at, words: label ?? "", strokes: strokes)
         circles.finish(after: max(2, min(30, seconds)))
     }
