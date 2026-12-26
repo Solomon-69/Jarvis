@@ -137,11 +137,17 @@ extension TextInput {
         let label = [kAXDescriptionAttribute, kAXPlaceholderValueAttribute, kAXTitleAttribute, kAXHelpAttribute]
             .map { AXHelpers.str(el, $0) }.first { !$0.isEmpty } ?? ""
         out["role"] = AXHelpers.str(el, kAXRoleAttribute)
+        out["closed"] = isClosedNumber(el) && focusedChild(AXUIElementCreateApplication(pid)).map(isClosedNumber) != false
         out["label"] = label
         out["multiline"] = isMultiLine(el)
         // A password field (AXSecureTextField, also in web pages): the service never types into it (src/secrets/field.js).
         out["secure"] = AXHelpers.str(el, kAXSubroleAttribute) == "AXSecureTextField" || focusSecure
         return out
+    }
+
+    /// A number box of an Adobe app that is not open for typing: keys would be the app's shortcuts (a comma lays a clip in Premiere Pro).
+    static func isClosedNumber(_ el: AXUIElement) -> Bool {
+        AXHelpers.str(el, kAXDescriptionAttribute).contains("HotText") && AXHelpers.bool(el, kAXFocusedAttribute) == false
     }
 
     /// The app's keyboard focus (inside a web area: the page's focused element) is a password field.

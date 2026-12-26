@@ -29,5 +29,8 @@ export class PasswordFieldError extends Error {
 
 // Throws PasswordFieldError when typed text would go into a password field.
 export async function checkSecureTyping(x, app, opts) {
-  if (await secureTarget(x, app, opts)) throw new PasswordFieldError(app);
+  let target = null;
+  if (typeof x?.typeTarget === "function") target = await x.typeTarget(app).catch(() => null);
+  if (target?.closed) throw new Error(`nothing was typed: no box in ${app} is open for typing, and there the letters would be shortcuts. Click the number itself first, then type.`);
+  if (await secureTarget(target ? { typeTarget: async () => target } : null, app, opts)) throw new PasswordFieldError(app);
 }

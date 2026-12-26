@@ -25,3 +25,10 @@ test("typing into a password field is refused, nothing is typed, and the planner
   assert.equal(new PasswordFieldError("X").code, "password_field");
 });
 
+
+test("text is not typed while the number box it is meant for is closed", async () => {
+  const { checkSecureTyping } = await import("../src/secrets/field.js");
+  const x = (closed) => ({ typeTarget: async () => ({ found: true, closed }) });
+  await assert.rejects(checkSecureTyping(x(true), "com.adobe.PremierePro.27"), /no box .* is open for typing/);
+  await checkSecureTyping(x(false), "com.adobe.PremierePro.27");
+});
