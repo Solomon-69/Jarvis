@@ -149,8 +149,8 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
       for await (const c of req) sent += c;
       let body = {};
       try { body = JSON.parse(sent); } catch { /* nothing said: let go */ }
-      if (hands.on !== (body.on === true)) rt.log(`hands: ${body.on === true ? "the person touches the Mac, steps wait" : "let go"}`);
-      hands.set({ on: body.on === true, app: typeof body.app === "string" ? body.app : undefined });
+      if (hands.on !== (body.on === true)) rt.log(`hands: ${body.on === true ? `theirs (${body.kind ?? "type"})` : "let go"}`);
+      hands.set({ on: body.on === true, app: typeof body.app === "string" ? body.app : undefined, ...(typeof body.kind === "string" && { kind: body.kind }), ...(Array.isArray(body.front) && { front: body.front }) });
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok":true}');
       return;

@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { windDown } from "./wind-down.js";
 import { hearNames } from "./native-tools/press-here.js";
 import { liveOn } from "./live/index.js";
 import { darwinApps } from "./early-apps.js";
@@ -105,6 +106,7 @@ export async function agentRoute(req, res, url, runs) {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
+    if (url.pathname === "/agent/wind-down") return json(res, 200, windDown(runs)); // "stop listening"
     if (url.pathname === "/agent/sound") { // {heard: "clap"} from the app's ear, {stop: true}, or nothing: what to listen for
       const did = body.heard ? runs.rt.sounds?.heard(String(body.heard)) ?? null : body.stop ? runs.rt.sounds?.drop() : null;
       if (body.heard) runs.rt.log?.(`sound ${body.heard}${did ? `: ${did.slice(0, 60)}` : ": nothing to do"}`);
@@ -137,7 +139,7 @@ export async function agentRoute(req, res, url, runs) {
       const text = spoken.length ? stripEcho(body.text, spoken, said) : body.text;
       if (!text.trim()) { runs.rt.log?.("agent intent ignored by echo"); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
       if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
-      const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
+      const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said, over: body.over_voice === true });
       if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
       const cut = text !== body.text.trim() ? { text } : {};
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });

@@ -42,6 +42,7 @@ final class HUDController {
     static let menuSide: CGFloat = 170
     private var expandSub: AnyCancellable?
     private var boardSub: AnyCancellable?
+    private var listenSub: AnyCancellable?
     private var workSub: AnyCancellable?
     private var scaleSub: AnyCancellable?
     var lockSub: AnyCancellable?
@@ -112,12 +113,14 @@ final class HUDController {
         }
         watchPlace()
         watchWakeWord()
-        // The blue pointer and the orb's arrow go by the same state. While a task runs (one another agent started too), the person's first
-        // touch stops it and letting go lets it go on (Hands).
+        // The blue pointer and the orb's arrow go by the same state. While a task runs (one another agent started too), the person's
+        // clicks and keys hold back what would press or type in the same app (Hands).
         work.onChange = { [weak self] on in self?.pointer.work(on && settings.blob) }
-        work.onUnderWay = { on in on ? Hands.shared.start() : Hands.shared.stop() }
+        work.onUnderWay = { Hands.shared.watch("work", $0) }
+        listenSub = model.$isListening.removeDuplicates().sink { Hands.shared.watch("listening", $0) }
+        Hands.shared.onFirmTouch = { [weak model] in model?.touched() }
         Hands.shared.stopTask = { [weak model] in model?.stopEverything() }
-        Hands.shared.report = { [weak model] on, app in model?.handsChanged(on, app: app) }
+        Hands.shared.report = { [weak model] on, app, kind in model?.handsChanged(on, app: app, kind: kind) }
         Hands.shared.onChange.append { [weak self] on in self?.work.hands = on }
         workSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { [weak self] on in
             self?.work.task = on

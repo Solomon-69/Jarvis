@@ -1,4 +1,5 @@
 // Does one plain part of a sentence, as a small run of its own beside whatever goes on, and knows how to take it back.
+import { went } from "../same-tab.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "../loop.js";
 import { InstantBrain } from "../instant-brain.js";
@@ -20,7 +21,7 @@ async function wayBack(runs, call) {
       if (front?.name) await x?.raise?.(front.name).catch(() => {});
     };
   }
-  if (call.name === "web_go") return async () => { const { app } = await whichBrowser("open_app"); await x.key(app, a.tab === "same" ? "cmd+[" : "cmd+w"); };
+  if (call.name === "web_go") return async () => { const { app } = await whichBrowser("open_app"); await x.key(app, (went.get(a) ?? a.tab) === "same" ? "cmd+[" : "cmd+w"); };
   if (call.name === "mac_settings" && a.volume !== undefined) { const was = /(\d+)/.exec((await runMacSettings({ volume: "read" }).catch(() => null))?.text ?? "")?.[1]; return was ? () => runMacSettings({ volume: was }) : null; }
   if (call.name === "in_front" && OTHER_WAY[a.action]) return () => one(runs, "", [{ name: "in_front", args: { ...a, action: OTHER_WAY[a.action] } }]);
   if (call.name === "quit_app") return () => one(runs, "", [{ name: "show_app", args: { app: a.app } }]);

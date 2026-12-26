@@ -2,6 +2,7 @@
 // are independent, so a run keeps receiving events while the user speaks. Text sent while a run is
 // going steers it; after a run ends it continues the same thread until the user starts a new task
 // (⌘N). Esc, the stop button or the stop hotkey stops listening first, then the run.
+import AppKit
 import Foundation
 import CoreGraphics
 
@@ -150,9 +151,11 @@ final class HUDModel: ObservableObject {
     }
 
     /// Ends the bar's run; voice mode, if on, is left as it is.
-    /// The person touches the Mac while a task runs, or has let go: the service holds the task's steps meanwhile.
-    func handsChanged(_ on: Bool, app: String?) {
-        let body: [String: Any] = app.map { ["on": on, "app": $0] } ?? ["on": on]
+    /// The person touches the Mac while a task runs, or has let go: a step in the app they click or type in waits meanwhile.
+    func handsChanged(_ on: Bool, app: String?, kind: String) {
+        let front = NSWorkspace.shared.frontmostApplication
+        var body: [String: Any] = ["on": on, "kind": kind, "front": [front?.localizedName, front?.bundleIdentifier].compactMap { $0 }]
+        if let app { body["app"] = app }
         Task { _ = try? await client.post("hands", body, timeout: 2) }
     }
 

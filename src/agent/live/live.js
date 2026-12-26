@@ -5,6 +5,7 @@
 import { planPart, WEIGHTY } from "./plan.js";
 import { HALF_SAID } from "../native-tools/press-here.js";
 import { aboutSound } from "../sound-rules.js";
+import { heardNames, plainSpeech } from "../plain-speech.js";
 import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
@@ -12,25 +13,28 @@ const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_M
 const QUIET = { hold: 0, press: 140, open: 180, ends: 240, think: 240, guess: 450 };
 const PRESSES = new Set(["first_rule", "press_here", "press_named"]); // a press cannot be taken back
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
-const LAST_MS = 9000;
+const LAST_MS = 9000, READ_MS = 450; // how long the agent is held back while the words are being read (understand.js)
+/** The words without the wrapping of speech, names spelt right. */
+const clean = (text) => heardNames(plainSpeech(text));
 const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
 // "click download", then "click downloads": one press, not two.
 const keyOf = (calls) => JSON.stringify(calls ?? null, (k, v) => (k === "act" ? v.toLowerCase().replace(/(\p{L}{3,})s\b/gu, "$1") : v));
 
 export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
-  constructor({ act, agent = () => null, plan = planPart, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, log, now, timers }); this.takes = new Map(); }
+  constructor({ act, agent = () => null, plan = planPart, understand = null, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, log, now, timers }); this.takes = new Map(); }
 
   /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. `quiet`: the voice has stopped for now. */
-  heard(take, text, { first = true, final = false, quiet = false } = {}) {
-    if (!take || typeof text !== "string" || !text.trim()) return null;
+  heard(take, raw, { first = true, final = false, quiet = false } = {}) {
+    if (!take || typeof raw !== "string" || !raw.trim()) return null;
+    const text = clean(raw);
     if (aboutSound(text)) { this.drop(take); return null; } // "pause the video" … "when I clap": not now
     for (const [k, t] of this.takes) if (this.now() - t.at > KEEP_MS && !t.agentRun) this.takes.delete(k);
     const t = this.takes.get(take) ?? { id: take, did: [], idle: this.afterLast(), told: 0, first };
     this.takes.set(take, t);
     this.latest = t;
-    Object.assign(t, { at: this.now(), text, final, quiet });
-    const { parts: heard, back } = parts(text), list = this.widen(heard);
+    Object.assign(t, { at: this.now(), text, raw, final, quiet, first });
+    const { parts: heard, back } = parts(text), list = this.widen(this.clearer(t, heard));
     if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
     const last = list.at(-1)?.text ?? "";
@@ -42,6 +46,37 @@ export class Live {
     t.back = back;
     this.go(t);
     return t;
+  }
+
+  // Words no pattern knows, read by the Mac's own language model (understand.js): "pull up my calendar and then notes" is two parts Jarvis does
+  // itself. It is asked while they still speak, so its answer is there when the words are whole; what it cannot say plainly is for the agent.
+  clearer(t, list) {
+    if (!this.understand || t.agentRun) return list;
+    const out = [];
+    for (const p of list) {
+      const i = out.length, own = this.plan(p.text, this.place(t, i));
+      if (own || p.text.split(" ").length < 2) { out.push(p); continue; }
+      const known = this.understand.peek(p.text), before = t.read?.at === i ? t.read : null;
+      if (known === undefined) this.readOn(t, p.text);
+      if (known && known.parts.every((k) => !k.plain || this.plan(k.text, this.place(t, i)))) {
+        t.read = { at: i, words: p.text, parts: known.parts };
+        out.push(...known.parts.map((k, n) => ({ ...p, text: k.text, over: p.over || n < known.parts.length - 1, ended: true, lost: false })));
+      } else if (before && t.did[i]) {
+        // More was said since it was read. What was done stays done, and the words after it are a part of their own: none may get lost.
+        const now = plainText(p.text), then = plainText(before.words), more = now.startsWith(then) ? p.text.split(" ").slice(before.words.split(" ").length).join(" ").replace(/^(?:and|then|also|,)\s+(?:then\s+)?/i, "") : p.text;
+        out.push(...before.parts.map((k) => ({ ...p, text: k.text, over: true, ended: true, lost: false })), ...(more.trim() ? [{ ...p, text: more }] : []));
+      } else out.push(p);
+    }
+    return out;
+  }
+
+  readOn(t, words) {
+    if (t.reading === words) return;
+    t.reading = words;
+    this.understand.read(words).then((r) => {
+      if (t.reading === words) t.reading = null;
+      if (r && this.takes.get(t.id) === t && !t.final) this.heard(t.id, t.raw, { first: t.first, quiet: t.quiet });
+    });
   }
 
   // A pause cut the sentence: "open the second story" … "then go back". What was begun is finished first, unless it hangs.
@@ -151,6 +186,7 @@ export class Live {
   think(t, i) {
     const p = t.list[i];
     if (t.agentRun || !asks(p.text) || p.text.split(" ").length < 3) return false;
+    if (t.reading === p.text && !p.waited) { p.waited = true; this.later(t, i, READ_MS); return false; } // about to be known: often nobody has to think
     let open;
     const speaking = { open: true, over: new Promise((ok) => (open = ok)) };
     speaking.end = () => { speaking.open = false; open(); };
@@ -182,7 +218,7 @@ export class Live {
   }
 
   /** Some of this text was begun already. */
-  has(text) { const said = plainText(text); return [...this.takes.values()].some((t) => (t.did.length || t.agentRun) && plainText(t.text) === said); }
+  has(text) { const said = plainText(clean(text)); return [...this.takes.values()].some((t) => (t.did.length || t.agentRun) && plainText(t.text) === said); }
 
   /** The take was thrown away (Esc). */
   drop(take) {
@@ -198,7 +234,7 @@ export class Live {
 
   /** The whole sentence has come: { did, rest, idle, note, verdict, agentRun } when some of it was done meanwhile, else null. */
   settle(text) {
-    const said = plainText(text), start = said.split(" ").slice(0, 3).join(" ");
+    const said = plainText(clean(text)), start = said.split(" ").slice(0, 3).join(" ");
     const t = [...this.takes.values()].reverse().find((x) => (x.did.length || x.agentRun) && (plainText(x.text) === said || plainText(x.text).startsWith(start)));
     if (!t) return null;
     this.heard(t.id, text, { first: true, final: true });

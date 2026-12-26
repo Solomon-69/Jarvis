@@ -8,6 +8,7 @@
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
 // The result says ok only once a window of that browser shows the page: a new title with the query
 // (a search), or with the site's name or the site in the address bar (a url).
+import { tabFor } from "./same-tab.js";
 import { hands } from "../hands.js";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
@@ -198,8 +199,10 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   // An empty tab in front stays where it is: reading and closing Safari's start page took 2.5 s of every opening.
   const was = quick ? (await quick(app).catch(() => null))?.url ?? "" : "";
   const names = titles(app, os).catch(() => []), before = quick ? null : await names; // only the slower way needs them
-  const typed = quick && typeof x.go === "function" && (was || (await names).length) ? () => typeAddress(x, app, target.url) : null;
-  if (typed && now() - (deaf.get(app) ?? 0) < DEAF_MS) await typed();
+  const tab = quick && typeof x.go === "function" ? await tabFor(x, app, target.url) : "new"; // a second search on a site stays in its tab
+  const typed = quick && typeof x.go === "function" && (was || (await names).length) ? () => typeAddress(x, app, target.url, { newTab: tab === "new" }) : null;
+  if (typed && tab === "same") await typed();
+  else if (typed && now() - (deaf.get(app) ?? 0) < DEAF_MS) await typed();
   else {
     await open(os === "win32" ? winImage(app) : app, { url: target.url });
     if (typed && await stood(quick, app, was, target)) { deaf.set(app, now()); await typed(); }

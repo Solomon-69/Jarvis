@@ -14,6 +14,8 @@ enum AgentEvent {
     case doing(runID: String?, words: String, app: String?)
     /// The sounds to listen for now, none when it is over (SoundEar).
     case sounds([SoundEar.Rule])
+    /// "Close yourself".
+    case leave
     /// Claude has the Mac, or no longer has it (src/claude-control.js): the app is orange meanwhile (BrandTheme).
     case control(on: Bool)
     case text(runID: String?, delta: String)
@@ -74,12 +76,13 @@ struct AgentClient {
     /// With `rewrite`, `text` is the take cleaned up against `vocabulary` (nil from an older service).
     /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
     /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false, strict: Bool = false,
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false, strict: Bool = false, overVoice: Bool = false,
                 timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
         if commandsOnly { body["commands_only"] = true }
         if strict { body["strict"] = true } // later in a conversation: only words that ask for something
+        if overVoice { body["over_voice"] = true } // the words began while Jarvis itself was speaking
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
         guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil) }
@@ -89,6 +92,9 @@ struct AgentClient {
     func stop(_ runID: String?) async {
         _ = try? await post("agent/stop", runID.map { ["run_id": $0] } ?? [:])
     }
+
+    /// "Stop listening": what is small ends, what is important is finished.
+    func windDown() async { _ = try? await post("agent/wind-down", [:]) }
 
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
         var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
@@ -146,6 +152,7 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: PointerPath.target(of: o))
         case "tool", "live":
             return (o["doing"] as? String).map { .doing(runID: run, words: $0, app: o["app"] as? String) }
+        case "leave": return .leave
         case "sounds":
             guard let list = o["rules"], let raw = try? JSONSerialization.data(withJSONObject: list) else { return nil }
             return .sounds((try? JSONDecoder().decode([SoundEar.Rule].self, from: raw)) ?? [])
@@ -191,7 +198,7 @@ extension AgentEvent {
         switch self {
         case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .doing(let r, _, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
         case .voice(let v): return v.runID
-        case .control, .sounds: return nil
+        case .control, .sounds, .leave: return nil
         }
     }
 }

@@ -3,7 +3,7 @@
 // marked settled: nothing is missing, and the app may act on it without waiting for the utterance to be over. If the speaker goes on, the
 // same utterance goes on, read as one piece, which is also more often right than pieces cut at each breath.
 const RATE = 16000;
-const PREROLL_S = 0.35;     // kept from before the voice was noticed: a soft first sound
+const PREROLL_S = 0.9;      // kept from before the voice was noticed: a soft first word, or one said over the end of the last
 const EVERY_S = 0.3;        // new audio before the words are read again
 const OVER_S = 0.9;         // quiet that ends the utterance
 const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the latest here

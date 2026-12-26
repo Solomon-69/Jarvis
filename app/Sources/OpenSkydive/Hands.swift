@@ -1,6 +1,6 @@
 // The person's own hands on the mouse, trackpad and keyboard while a task runs. macOS counts the events an agent posts as input too, so
 // "seconds since the last input" cannot tell the two apart; every event does say which process posted it, and hardware is process 0.
-// At the first touch the task stops (the service holds every step, src/hands.js); shortly after the last one it goes on by itself.
+// The service is told what they do and in which app: only a step that would press or type in that same app waits (src/hands.js).
 // Escape pressed twice stops the task. Of the keys only Escape is told from the others; what is typed is never noted. Watching ends with the task.
 import AppKit
 
@@ -8,7 +8,7 @@ import AppKit
 final class Hands {
     static let shared = Hands()
     /// Quiet after which the Mac is free again: a pause in typing is longer than one in pointing.
-    static let afterPointing: TimeInterval = 0.9, afterTyping: TimeInterval = 1.4
+    static let afterPointing: TimeInterval = 0.35, afterTyping: TimeInterval = 0.9
     /// Movement below this many points is a table that shook, not a hand.
     private static let nudge: CGFloat = 5
 
@@ -17,8 +17,11 @@ final class Hands {
     private(set) var last: CFTimeInterval = 0
     /// Touched, and let go.
     var onChange: [(Bool) -> Void] = []
-    /// Tells the service; `app` is the one they left in front.
-    var report: (Bool, String?) -> Void = { _, _ in }
+    /// Tells the service; `app` is the one they left in front, `kind` what they do: "move" (the pointer or the scroll wheel), "click" or "type".
+    var report: (Bool, String?, String) -> Void = { _, _, _ in }
+    private(set) var kind = "move"
+    /// A click or a key of their own, never one of Jarvis: the listening ends with it (HUDModel).
+    var onFirmTouch: () -> Void = {}
     /// Escape twice, one shortly after the other.
     var stopTask: () -> Void = {}
     private static let twice: CFTimeInterval = 0.6, escapeKey: Int64 = 53
@@ -27,7 +30,14 @@ final class Hands {
     private var tap: CFMachPort?, source: CFRunLoopSource?, timer: Timer?
     var watching: Bool { tap != nil }
 
-    func start() {
+    /// Watched while a task runs ("work") and while Jarvis listens ("listening").
+    private var reasons: Set<String> = []
+    func watch(_ reason: String, _ on: Bool) {
+        if on { reasons.insert(reason) } else { reasons.remove(reason) }
+        reasons.isEmpty ? stop() : start()
+    }
+
+    private func start() {
         guard tap == nil, !QuietHarness.on else { return }
         let kinds: [CGEventType] = [.mouseMoved, .leftMouseDown, .leftMouseUp, .rightMouseDown, .leftMouseDragged, .rightMouseDragged, .scrollWheel, .keyDown]
         let mask = kinds.reduce(CGEventMask(0)) { $0 | CGEventMask(1) << $1.rawValue }
@@ -50,7 +60,7 @@ final class Hands {
         timer = t
     }
 
-    func stop() {
+    private func stop() {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
         timer?.invalidate()
@@ -75,14 +85,21 @@ final class Hands {
         if type == .keyDown, NSApp.isActive || NSApp.keyWindow != nil { return }
         last = now
         typed = type == .keyDown || (typed && on)
-        if !on { turn(true) }
+        let firm = type == .keyDown ? "type" : [.leftMouseDown, .rightMouseDown, .leftMouseDragged, .rightMouseDragged].contains(type) ? "click" : nil
+        if firm != nil, type != .leftMouseDragged, type != .rightMouseDragged { onFirmTouch() }
+        let was = kind
+        kind = firm ?? (on ? kind : "move")
+        if !on { turn(true) } else if kind != was { told = now; tell(true, nil) }
     }
+
+    /// The service needs to know only while a task runs.
+    private func tell(_ on: Bool, _ app: String?) { if reasons.contains("work") || !on { report(on, app, kind) } }
 
     func tick() {
         guard on else { return }
         let now = CACurrentMediaTime()
         if NSEvent.pressedMouseButtons == 0, now - last > (typed ? Self.afterTyping : Self.afterPointing) { return turn(false) }
-        if now - told > 1 { told = now; report(true, nil) }
+        if now - told > 1 { told = now; tell(true, nil) }
     }
 
     private func turn(_ on: Bool) {
@@ -92,7 +109,7 @@ final class Hands {
         let here = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let went = !on && here != front && here != Bundle.main.bundleIdentifier ? here : nil
         if on { front = here }
-        report(on, went)
+        tell(on, went)
         onChange.forEach { $0(on) }
     }
 

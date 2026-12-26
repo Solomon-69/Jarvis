@@ -26,7 +26,7 @@ const q = (v) => JSON.stringify(v); const STILL_MS = 3000; // words do not come 
 const DREW_NOTHING = (app, n) => `posted ${n} stroke segment(s) with the real mouse, but nothing changed in ${app}'s window: no drawing tool was active. Choose the pen first and check it on a screenshot; when the drawing or markup button is not in the toolbar, the window is too narrow for it: open the toolbar's overflow pop-up at its right end, or use the app's menu bar`;
 // Warm executor kernel overhead is ~3-13 ms/call; 12 code points per chunk keeps overhead
 // small while letting a voice or typed correction cut in within ~150-300 ms.
-export const DEFAULT_TYPE_CHUNK_SIZE = 12;
+export const DEFAULT_TYPE_CHUNK_SIZE = 40;
 function abortError(signal) {
   return signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason ?? "aborted"));
 }

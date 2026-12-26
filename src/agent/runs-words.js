@@ -10,6 +10,11 @@ import { RunBrains } from "./runs-brains.js";
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
 const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+// Words that change what is being done end the step at work; an addition does not: it comes with that step's answer. Every further half of a
+// sentence broke off the page that was just opening, and it was opened again (26 Dec 2026).
+const TURNS = /\b(?:no|not|don.?t|stop|wait|instead|rather|actually|cancel|never ?mind|forget|wrong|undo|go back|i (?:said|mean|meant)|non|pas|arr[eê]te|attends|plut[oô]t|annule|para|espera|mejor)\b|不|停|等/i;
+export const turnsAround = (text) => TURNS.test(String(text));
+
 export class RunWords extends RunBrains {
   // Is a voice take meant for the agent (intent.js)? Uses the memory provider, else the planner's,
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
@@ -58,7 +63,7 @@ export class RunWords extends RunBrains {
     // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
     if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
     if (!run.instant && besideRun(this, text, context)) return run;
-    run.steer(text, this.early.into(text, context));
+    run.steer(text, this.early.into(text, context), { soft: !turnsAround(text) });
     return run;
   }
 

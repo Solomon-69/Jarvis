@@ -5,6 +5,7 @@ import { agentSettings } from "../settings.js";
 import { keepPlan } from "../kept-rules.js";
 import { instantPlan, startInstant } from "../instant.js";
 import { actor } from "./acts.js";
+import { understandOf } from "../understand.js";
 import { Live } from "./live.js";
 
 const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
@@ -14,7 +15,7 @@ const EDIT_MS = 5 * 60_000;
 export const liveOn = (runs, os = process.platform) => os === "darwin" && !runs.brains.planner && runs.rt.cfg?.agent?.live !== false && runs.rt.cfg?.agent?.instant !== false && !isOff("OPENSKYDIVE_LIVE") && !isOff("OPENSKYDIVE_INSTANT");
 
 export function makeLive(runs) {
-  return new Live({ log: (s) => runs.rt?.log?.(s), act: actor(runs), agent: (words, { live, speaking, after, first }) => {
+  return new Live({ log: (s) => runs.rt?.log?.(s), act: actor(runs), understand: runs.rt ? understandOf(runs.rt) : null, agent: (words, { live, speaking, after, first }) => {
     const busy = runs.active && !runs.active.result;
     if (instantPlan(words) || keepPlan(words)) return null; // answered by Jarvis itself once it is whole
     if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;

@@ -73,7 +73,7 @@ export class NativeExecutor extends NativeInput {
   }
   async ask(op, args = {}, timeoutMs = this.timeoutMs) {
     if (args.app && !NO_LAUNCH.has(op)) await this.notQuit(args.app);
-    if (ACTIONS.has(op)) { const held = await hands.free(); if (held > 300) this.log(`native: ${op} waited ${held} ms for their hands`); } // the person comes first: nothing is pressed or typed while they use the Mac
+    if (ACTIONS.has(op)) { const held = await hands.clear(args.app); if (held > 300) this.log(`native: ${op} waited ${held} ms for their hands`); } // nothing is pressed or typed in the app they are clicking or typing in
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
     try {
@@ -217,6 +217,8 @@ export class NativeExecutor extends NativeInput {
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
+  /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */
+  async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }
   /** Gives the browser an address in a new tab, or in the one in front: true once Return is pressed (native BrowserGo). */
   async go(app, url, { newTab = true, show = true } = {}) { try { return (await this.op("go", { app, url, new_tab: newTab, show }, 4000)).went?.ok === true; } catch { return false; } }
   async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).ok === true; } catch { return false; } }

@@ -37,7 +37,7 @@ test("plain requests become tool calls", () => {
 });
 
 test("anything the patterns do not take whole goes to the brain", () => {
-  for (const t of ["open Notes and delete the last note", "delete my notes", "pay for my order", "rename the screenshots by date", "close all windows",
+  for (const t of ["open Notes and delete the last note", "delete my notes", "pay for my order", "rename the screenshots by date", "close all tabs",
     "open Notfound", "send Anna a message saying hi", "open Mail and reply to Anna", ""]) assert.equal(plan(t), null, t);
 });
 

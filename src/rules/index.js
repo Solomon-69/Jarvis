@@ -85,6 +85,8 @@ export const checkWrite = (file) => { if (STARTS.test(String(file))) refuse({ ru
 /** A tool that writes over a different file: only when the person's own words ask for it. */
 /** Whether the person's words are about a notification: only then Notification Centre is opened to look for it. */
 export const aboutNotifications = () => asked(said(), SAID_NOTICE);
+/** The person's own words in this task, for tools that go by them. */
+export const heardText = () => { const w = said(); return Array.isArray(w) ? w.join(" ") : String(w ?? ""); };
 export const replaceAsked = () => asked(said(), SAID_REPLACE);
 export const checkReplace = (file) => { if (!asked(said(), SAID_REPLACE)) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 

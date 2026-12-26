@@ -3,16 +3,20 @@
 import { hands } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { openWeb, related, typeAddress, webTarget } from "../weblink.js";
+import { tabFor, went } from "../same-tab.js";
 import { tidyOf } from "../tidy.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), LIST_MS = 9000, MOVED_MS = 5000, THERE_MS = 7000;
 const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return ""; } };
 
-export async function runWebGo({ url, tab } = {}, { rt } = {}) {
+export async function runWebGo(args = {}, { rt } = {}) {
+  const { url } = args;
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app, target = webTarget(app, { url });
   if (target.error) return { text: `error: ${target.error}` };
   if (!hands.apart) tidyOf(rt).opened(app);
   if (typeof x?.go !== "function") return { app, text: await openWeb(app, target, { x }) };
+  const tab = await tabFor(x, app, url, { asked: args.tab });
+  went.set(args, tab);
   // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.
   if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading` };
   if (!(await x.page?.(app).catch(() => null))?.title) return { app, text: await openWeb(app, target, { x }) };

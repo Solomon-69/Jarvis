@@ -22,6 +22,7 @@ const START = [
 ];
 
 /** The bare words of a take: lowercase, without punctuation, spaces or a trailing 吧/啊. */
+import { asks } from "./live/split.js";
 export function bare(text) {
   return String(text ?? "").toLowerCase().normalize("NFKC")
     .replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim()
@@ -90,13 +91,25 @@ export function stripEcho(take, spoken, said = []) {
   return kept.join("").replace(/^[，,。.!！?？；;、\s]+/u, "").trim();
 }
 
+const ANSWER = /^(?:yes|yeah|yep|yup|no|nope|sure|ok(?:ay)?$|stop|wait|cancel|hey|hold on|thanks?|thank you|oui|non|s[ií]|ja|nein)\b/i;
+/**
+ * Words that began while Jarvis itself was speaking, and that ask for nothing: its own voice from the loudspeaker, heard as something else
+ * ("Notes is open" came back as "On it. Says okay", and Notes was opened again, twice; 2026-12-26). After a question of its own they may
+ * well be the answer, and are kept.
+ */
+export function overItsVoice(text, spoken) {
+  const t = String(text ?? "").trim(), last = String(spoken?.at(-1) ?? "").trim();
+  if (!t || !last || last.endsWith("?") || ANSWER.test(t) || /\bjarvis\b/i.test(t) || asks(t)) return false;
+  return t.length <= Math.max(24, last.length * 1.6);
+}
+
 /**
  * The verdict for a take before any model sees it, or null. `spoken`/`said` as for isEcho. A voice command
  * answers {instruction: false, by: "command", voice_feedback}; an echo {instruction: false, by: "echo"}.
  */
-export function preVerdict(text, { spoken, said } = {}) {
+export function preVerdict(text, { spoken, said, over = false } = {}) {
   const command = voiceCommand(text);
   if (command !== null) return { instruction: false, reason: command ? "voice feedback on" : "voice feedback off", by: "command", voice_feedback: command };
-  if (spoken && isEcho(text, spoken, said)) return { instruction: false, reason: "the computer's own voice", by: "echo" };
+  if (spoken && (isEcho(text, spoken, said) || (over && overItsVoice(text, spoken)))) return { instruction: false, reason: "the computer's own voice", by: "echo" };
   return null;
 }

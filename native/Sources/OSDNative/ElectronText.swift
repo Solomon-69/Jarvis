@@ -95,12 +95,13 @@ enum ElectronText {
 extension Router {
     /// "write": the whole text into the box of an Electron app at once, or `wrote: false` with nothing changed.
     func writeOp(app: ResolvedApp, text: String) throws -> [String: Any] {
-        guard AppResolver.isElectron(pid: app.pid), !text.isEmpty else { return ["wrote": false] }
+        guard !text.isEmpty else { return ["wrote": false] }
         return try inputGate.shared {
-            guard let el = try TextInput.findEditableElement(pid: app.pid, isElectron: true) else { return ["wrote": false] }
-            _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-            guard ElectronText.write(el, text) else { return ["wrote": false] }
-            return ["wrote": true, "route": "ax", "effect": "confirmed", "verified": true, "evidence": "the text box reads back the same words"]
+            switch try WholeText.write(app: app, text: text) {
+            case .wrote(let evidence): return ["wrote": true, "effect": "confirmed", "verified": true, "evidence": evidence]
+            case .partly: return ["wrote": false, "partly": true]
+            case .no: return ["wrote": false]
+            }
         }
     }
 }

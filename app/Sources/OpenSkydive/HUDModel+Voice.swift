@@ -7,7 +7,7 @@
 // Listening runs beside the run phase: a running task keeps receiving events while the user speaks,
 // and a take is sent like typed text (a steer while a run is going, a follow-up after it ends).
 import Foundation
-import CoreGraphics
+import AppKit
 
 /// Voice-mode state the model keeps beside its published fields.
 @MainActor
@@ -18,6 +18,11 @@ final class VoiceSession {
     /// Takes are checked with the service before they are sent (voice mode, not push-to-talk).
     var checksIntent = false
     var takeStarted = Date()
+    /// When the first word of these came, and whether Jarvis was speaking then.
+    var wordsBegan: Date?
+    var beganOverVoice = false
+    /// When the listening began.
+    var opened = Date()
     /// The moment "Hey Jarvis" was said: the first take starts there.
     var calledAt: Date?
     /// A request was sent while the user went on talking: the next words belong to the same breath.
@@ -63,6 +68,7 @@ extension HUDModel {
     func startVoice(continuous: Bool, calledAt: Date? = nil) {
         guard !isListening else { return }
         voice.calledAt = calledAt
+        voice.opened = Date()
         voice.turns = 0
         SpeechOutput.shared.stop()
         voice.continuous = continuous
@@ -145,6 +151,8 @@ extension HUDModel {
                 guard let self else { return }
                 text = WakePhrase.strip(WakePhrase.spelled(Vocabulary.correct($0, extra: fixes)), first: voice.turns == 0)
                 SpeechInput.logHeard(text)
+                if !text.isEmpty, voice.wordsBegan == nil { voice.wordsBegan = Date(); voice.beganOverVoice = SpeechOutput.shared.spokeLately }
+                if text.isEmpty { voice.wordsBegan = nil }
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if voice.turns == 0 || !elsewhere { voice.early.first = voice.turns == 0; voice.early.heard(text, quiet: voice.speech.isQuiet, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
@@ -179,6 +187,7 @@ extension HUDModel {
         guard stops || WakePhrase.endsConversation(heard) else { return false }
         voice.early.drop(client: client)
         if stops, phase == .running { stopRun(); return true }
+        if WakePhrase.stopsListening(heard) { Task { await client.windDown() } } // small tasks end with it, an important one is finished
         SpeechOutput.shared.stop()
         endVoice(send: false)
         onConversationEnded?()
@@ -228,7 +237,8 @@ extension HUDModel {
         // Engines without partial results (some local models) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
-        let spoken = SpeechOutput.shared.recentLines
+        let spoken = SpeechOutput.shared.recentLines, overVoice = voice.beganOverVoice
+        voice.wordsBegan = nil
         let settled = voice.early.settle(heard, client: client)
         guard voice.checksIntent else {
             guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }
@@ -252,13 +262,13 @@ extension HUDModel {
         voice.delivery = Task {
             await previous?.value
             await settled()
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first)
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first, overVoice: overVoice)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, commandsOnly: first, strict: !first, overVoice: overVoice)
             }
             if let on = verdict?.feedback { setVoiceFeedback(on); return }
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")

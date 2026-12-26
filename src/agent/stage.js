@@ -71,7 +71,7 @@ export class Stage {
   /** Whether an app that is opened now comes to the front: not while the person has their hands on the Mac, nor, unless it was asked for, over an app they went to themselves. */
   async bring(asked = false) {
     if (!this.on) return asked;
-    await this.hands.free();
+    await this.hands.pause();
     return asked || !this.hands.apart;
   }
 

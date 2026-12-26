@@ -12,7 +12,7 @@ const calls = (t) => instantPlan(t, { find, os: "darwin" })?.rounds.flat().map((
 test("what the Mac does by itself needs no model", () => {
   forgetSubject();
   assert.deepEqual(calls("How much battery?"), [["mac", { do: "battery" }]]);
-  assert.deepEqual(calls("Hide everything else"), [["mac", { do: "hide", others: true }]]);
+  assert.deepEqual(calls("Hide everything else"), [["mac", { do: "hide_all", front: true }]]);
   assert.deepEqual(calls("Put Safari on the left, Notes on the right").at(-1), ["mac", { do: "arrange", left: "Safari", right: "Notes" }]);
   assert.deepEqual(calls("Screenshot the top half"), [["mac", { do: "screenshot", part: "top" }]]);
   assert.deepEqual(calls("Make a text file called hello in it"), [["mac_files", { do: "make_file", name: "hello", in: "it" }]]);

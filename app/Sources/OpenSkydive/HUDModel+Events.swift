@@ -1,4 +1,5 @@
 // The service's events: which run they belong to, and what each does to the bar.
+import AppKit
 import Foundation
 import CoreGraphics
 
@@ -29,6 +30,7 @@ extension HUDModel {
 
     private func handle(_ event: AgentEvent) {
         if case .control(let on) = event { onControl(on); return }
+        if case .leave = event { return NSApp.terminate(nil) } // the pointer and the Dock go back in applicationWillTerminate
         if case .sounds(let rules) = event { return SoundEar.shared.set(rules) }
         if case .doing(let run, let words, let app) = event {
             if run == nil || run == runID || !ended.contains(run ?? "") { now(words.replacingOccurrences(of: "{app}", with: app.map(Self.appName) ?? String(ui: "the app"))) }
@@ -67,7 +69,7 @@ extension HUDModel {
             guard message != "steered" else { return }
             activity = HumanWords.step(state, message)
             note(activity)
-        case .step, .mark, .control, .doing, .sounds:
+        case .step, .mark, .control, .doing, .sounds, .leave:
             break
         case .voice(let chunk):
             voiceEvent(chunk)

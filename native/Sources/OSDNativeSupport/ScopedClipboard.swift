@@ -12,6 +12,19 @@ public enum ScopedClipboard {
         on pb: NSPasteboard = .general,
         body: () throws -> Void
     ) rethrows {
+        let temp = NSPasteboardItem()
+        temp.setString(text, forType: .string)
+        try hold(temp, on: pb, body: body)
+    }
+
+    /// The same, with text that is handed over only when an app asks for it.
+    public static func withProvider(_ provider: NSPasteboardItemDataProvider, on pb: NSPasteboard = .general, body: () throws -> Void) rethrows {
+        let temp = NSPasteboardItem()
+        temp.setDataProvider(provider, forTypes: [.string])
+        try hold(temp, on: pb, body: body)
+    }
+
+    private static func hold(_ temp: NSPasteboardItem, on pb: NSPasteboard, body: () throws -> Void) rethrows {
         let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
             var dict: [NSPasteboard.PasteboardType: Data] = [:]
             for t in item.types { if let d = item.data(forType: t) { dict[t] = d } }
@@ -19,8 +32,6 @@ public enum ScopedClipboard {
         }
 
         pb.clearContents()
-        let temp = NSPasteboardItem()
-        temp.setString(text, forType: .string)
         temp.setData(Data(), forType: transientType)
         temp.setData(Data(), forType: concealedType)
         pb.writeObjects([temp])

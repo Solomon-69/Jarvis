@@ -31,5 +31,5 @@ function plainPart(words, at, { plan = instantPlan } = {}) {
   const calls = p.rounds.flat(), url = calls.length === 1 && calls[0].name === "open_app" && (calls[0].args.url ?? (calls[0].args.search ? `https://www.google.com/search?q=${encodeURIComponent(calls[0].args.search)}` : null));
   if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site && !at.old ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
   const app = calls.find((c) => c.name === "open_app")?.args.app;
-  return { calls, at: app ? { app, site: isBrowser(app) ? at.site : null } : {}, ends: calls.some((c) => OPEN.has(c.name) || c.name === "type_text"), answer: p.check };
+  return { calls, at: app ? { app, site: isBrowser(app) ? at.site : null } : {}, ends: !!p.many || calls.some((c) => OPEN.has(c.name) || c.name === "type_text"), answer: p.check };
 }

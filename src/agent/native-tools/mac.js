@@ -1,5 +1,6 @@
 // mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
 // windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { closeAll, hideAll } from "./close-all.js";
 import { control } from "./control-centre.js";
 import { desktop, dockMenu, emoji, focus, views } from "./mac-desktops.js";
 import { execFile, spawn } from "node:child_process";
@@ -264,10 +265,10 @@ const font = async ({ name }, { run }) => {
   return ok(hit ? `Yes, you have ${hit}.` : `No, there is no font called ${name}.`);
 };
 
-const DO = { open_now: openNow, control, hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
+const DO = { open_now: openNow, close_all: closeAll, leave: async (_a, { rt }) => { rt?.leave?.(); return ok("Goodbye."); }, hide_all: hideAll, control, hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
-export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. hide {app} or {others: true}; force_quit {app};
+export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. close_all or hide_all {keep?: [apps to leave], front?: true (leave the one in front too)}: every app at once, unsaved work is saved; hide {app} or {others: true}; force_quit {app};
 arrange {left: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app?, choose?: a line or "Theme > Dark", keep?: true, want?: on|off}: the icons at the right of the menu bar: none given lists them, app reads its menu, choose presses a line there, keep leaves it open to see, want turns it on or off; next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); control {what: wi-fi|bluetooth|airdrop|dark mode|stage manager|do not disturb|night shift|true tone|screen mirroring, state: on|off|toggle|look, show: true (its networks, devices, choices), choose: one of those (Contacts Only, a network)} or {what: brightness|keyboard light, to: 0-100}: Control Center, always instead of System Settings; brightness {to: up|down|0-100}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;

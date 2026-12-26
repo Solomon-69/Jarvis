@@ -87,6 +87,9 @@ final class SpeechOutput {
         log("stop \(reason)")
     }
 
+    /// Speaking now, or until half a second ago: the microphone hears it a little later.
+    var spokeLately: Bool { isSpeaking || recent.contains { $0.end.map { Date().timeIntervalSince($0) < 0.5 } ?? true } }
+
     /// What was said within the last few seconds (or is being said), for the intent check's echo filter.
     var recentLines: [String] {
         let now = Date()

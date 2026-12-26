@@ -224,6 +224,7 @@ final class Router {
         case "keys":
             return try keysOp(app: try await requireApp(req), req: req)
         default:
+            if let r = try await newerOp(op, req) { return r }
             throw NativeError.invalidArgs("unknown op: \(op)")
         }
     }
