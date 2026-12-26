@@ -2,6 +2,8 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { Offline } from "./offline.js";
+import { NEEDS_AI, ownAnswerPlan } from "./own-answer.js";
 import { Latency } from "../telemetry/latency.js";
 import { rulesFor } from "./kept-rules.js";
 import { watchFirstOpen } from "./first-open.js";
@@ -73,6 +75,7 @@ export class RunManager extends RunWords {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.short = new RunningShort(); // the Mac runs short of memory (running-short.js)
+    this.offline = new Offline({ standIn: () => this.standIn, log: (s) => rt?.log?.(s), ...brains.offline }); // the internet is off (offline.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.clauses = new EarlyClauses((words) => { rt.log?.(`voice early: "${words.slice(0, 40)}"`); besideRun(this, words); });
     this.live = makeLive(this); // each part of a sentence, as it is spoken (live/)
@@ -144,8 +147,18 @@ export class RunManager extends RunWords {
     const settings = agentSettings(this.rt);
     const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after });
     if (quick) return quick;
+    // No internet: nothing is sent to an agent that cannot be reached (offline.js).
+    if (!provider && this.channel.delegates(settings) && this.offline.now() && !this.offline.take(this)) {
+      const alone = startInstant(this, instruction, { context, thread, speak, settings, after, plan: ownAnswerPlan(instruction, this.rt) ?? { rounds: [], check: () => ({ ok: true, text: `NOT DONE: ${NEEDS_AI}` }) } });
+      if (alone) return alone;
+    }
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings, after: after && Promise.all([after, this.active?.closed]) });
-    const p = this.provider(provider, settings);
+    let p;
+    try { p = this.provider(provider, settings); } catch (e) { // no brain at all: a plain question still gets its answer, from the model of macOS
+      const own = e.code === "no_model" ? ownAnswerPlan(instruction, this.rt) : null, run = own && startInstant(this, instruction, { context, thread, speak, settings, after, plan: own });
+      if (run) return run;
+      throw e;
+    }
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
     const fallback = this.brains.planner ? null : new PlannerFailure(p);
     const prev = this.active;

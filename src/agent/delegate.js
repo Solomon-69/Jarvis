@@ -74,6 +74,7 @@ export class DelegateRun extends DelegateTools {
       this.status("planning", this.hub.label());
       if (!(await this.hub.sendTask(this, fresh))) return this.noAgent();
       this.stages.sent();
+      this.hub.runs?.offline?.watch(this, this.hub.runs);
       this.arm();
     };
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));

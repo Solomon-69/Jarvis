@@ -8,6 +8,7 @@ extension Router {
         case "understand":
             guard let text = req["text"] as? String, !text.isEmpty else { await Understanding.warm(); return ["warm": true, "missing": Understanding.missing ?? ""] }
             return try await Understanding.lines(text)
+        case "answer": return await OwnAnswer.answer(req["question"] as? String ?? "")
         case "save_sheet":
             guard let app = AppResolver.findRunning(req["app"] as? String ?? ""), let name = req["name"] as? String, !name.isEmpty else { throw NativeError.invalidArgs("app and name") }
             return SaveSheet.save(pid: app.pid, name: name)

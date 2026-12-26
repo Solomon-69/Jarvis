@@ -56,6 +56,9 @@ export function standIn(rt, runs, brains) {
       const id = pick();
       if (!id || on) return;
       on = true;
+      const list = rt.cfg.providers ?? [], known = list.some((p) => p.name === PROVIDER);
+      if (!known) rt.cfg.providers = [...list, providerFor(brains, id)];
+      rt.cfg.agent = { ...(rt.cfg.agent ?? {}), provider: PROVIDER };
       try {
         await brains.use(id);
         rt.cfg.providers = [...(rt.cfg.providers ?? []).filter((p) => p.name !== PROVIDER), providerFor(brains, id)];
