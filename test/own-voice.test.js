@@ -26,3 +26,11 @@ test("the end of its line, still being guessed at, starts nothing; and what does
   for (const s of ["Pagearas. Open notes", "Page Ivers. Open notes", "Hey Jivers. Open notes", "Hey drivers, open notes"]) assert.equal(plainSpeech(s).toLowerCase(), "open notes");
   assert.equal(plainSpeech("Page down"), "Page down"); assert.equal(plainSpeech("um, can you pull up my calendar?"), "open calendar?");
 });
+
+test("\"close TextEdit\" closes only that, saves what is new, and says when it was not open", async () => {
+  const { closeAll } = await import("../src/agent/native-tools/close-all.js"), asked = [], on = new Set(["TextEdit", "Notes"]);
+  const list = JSON.stringify([...on].map((name) => ({ name, id: `x.${name}` }))), x = { quit: async (id) => { asked.push(id); return { state: "quit" }; }, op: async () => ({}), popups: async () => [] };
+  const rt = { executor: x }, run = async () => list;
+  assert.equal((await closeAll({ only: ["TextEdit"] }, { rt, run })).text, "ok: TextEdit is closed."); assert.ok(asked.length && asked.every((a) => a === "x.TextEdit")); const n = asked.length;
+  assert.equal((await closeAll({ only: ["Safari"] }, { rt, run })).text, "ok: Safari was not open."); assert.equal(asked.length, n);
+});

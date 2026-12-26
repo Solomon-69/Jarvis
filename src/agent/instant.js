@@ -152,7 +152,7 @@ function single(t, find, prev) {
   }
   if ((m = /^(?:quit|close|exit)\s+(.+)$/i.exec(t)) && !/\b(window|tab|tabs|windows|everything|all)\b/i.test(m[1])) {
     const names = m[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => appNamed(w, find));
-    if (names.length && names.every(Boolean)) return { rounds: [names.map((app) => call("quit_app", { app }))], check: done(`${list(names)} ${names.length > 1 ? "are" : "is"} closed.`) };
+    if (names.length && names.every(Boolean)) return names.includes("Finder") ? { rounds: [names.map((app) => call("quit_app", { app }))], check: done(`${list(names)} closed.`) } : { rounds: [[call("mac", { do: "close_all", only: names })]], check: last("Closed.") };
   }
   return null;
 }

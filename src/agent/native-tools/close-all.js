@@ -83,11 +83,18 @@ export async function closeOne(x, app, { savePanel = async () => false, now = Da
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 const same = (app, names) => names.some((n) => [app.name, app.id].some((v) => String(v).toLowerCase() === String(n).toLowerCase()));
 
-export async function closeAll({ keep = [], front = false, self = false } = {}, { run = exec, rt, find = LIST } = {}) {
+/** The apps named in "close TextEdit and Safari", as far as they run. */
+async function named(x, names, all) {
+  const out = await Promise.all(names.map(async (n) => all.find((a) => same(a, [n])) ?? ((await x.op("pid", { app: n }, 2000).catch(() => ({}))).pid > 0 ? { name: n, id: n } : null)));
+  return out.filter(Boolean);
+}
+
+/** `only`: these apps and no others, with the same care for what is not saved. */
+export async function closeAll({ keep = [], only = null, front = false, self = false } = {}, { run = exec, rt, find = LIST } = {}) {
   const x = rt?.executor;
   if (typeof x?.quit !== "function") return { text: "error: Jarvis's helper is not running" };
   const look = async () => JSON.parse(await jxa(find, 5000, run)).filter((a) => a.id !== OWN && a.id !== FINDER), all = await look();
-  const theirs = all.filter((a) => !same(a, keep) && !(front && a.front)), dir = join(homedir(), "Documents"), files = [], names = new Set();
+  const theirs = only ? await named(x, only, all) : all.filter((a) => !same(a, keep) && !(front && a.front)), dir = join(homedir(), "Documents"), files = [], names = new Set();
   const savePanel = async (app) => { // false: the box is no save panel, and its button is simply pressed
     const name = clearName(app.name, dir, new Date(), (p) => existsSync(p) || names.has(p)); // two at the same moment get two names
     names.add(join(dir, name));
@@ -105,8 +112,9 @@ export async function closeAll({ keep = [], front = false, self = false } = {}, 
   const also = (here.length ? ` Saved in Documents: ${list(here)}.` : "") + there.map((f) => ` ${f.file} is saved in ${f.place}.`).join("");
   for (const l of left) rt.log?.(`close all: ${l.app.name} stays: ${l.why}`);
   if (self) rt.leave?.();
+  if (only && !left.length) return { text: `ok: ${only.length > theirs.length && !theirs.length ? `${list(only)} ${only.length > 1 ? "were" : "was"} not open.` : `${list(theirs.map((a) => a.name))} ${theirs.length > 1 ? "are" : "is"} closed.`}${also}` };
   if (!left.length) return { text: `ok: ${theirs.length ? (kept.length ? `Everything is closed but ${list(kept)}.` : "Everything is closed.") : "Nothing else was open."}${also}` };
-  return { text: `${left.length < theirs.length ? "ok" : "error"}: ${left.length < theirs.length ? "The rest is closed. " : ""}${left.map((l) => `${l.app.name} is still open: ${l.why.replace(/[.\s]+$/, "")}.`).join(" ")}${also}` };
+  return { text: `${left.length < theirs.length ? "ok" : "error"}: ${left.length < theirs.length ? `${only ? list(theirs.filter((t) => !left.some((l) => l.app === t)).map((a) => a.name)) + " closed. " : "The rest is closed. "}` : ""}${left.map((l) => `${l.app.name} is still open: ${l.why.replace(/[.\s]+$/, "")}.`).join(" ")}${also}` };
 }
 
 /** Hides every app but those to keep; the first of them comes to the front. */

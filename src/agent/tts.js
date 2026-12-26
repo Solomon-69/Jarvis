@@ -38,7 +38,7 @@ export class SpokenLines {
     Object.assign(this, { runs, synth, log });
     this.queues = new Map(); // run id -> promise of the line being spoken
     this.told = new Set(); // runs whose apps were told the voice is unavailable
-    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction, startAfterMs: START_AFTER_MS });
+    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction, startAfterMs: START_AFTER_MS, plain: (id) => !!this.runs.runs.get(id)?.instant });
   }
 
   /** A run speaks here when the app asked for voice and its planner has no voice of its own. */

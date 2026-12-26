@@ -32,8 +32,8 @@ test("an app comes up once, when the task goes to it, and a finished note is sho
 });
 
 test("everyday words are instant, in the languages the app listens in", () => {
-  assert.deepEqual(first("close the Claude app"), ["quit_app Claude"]);
-  assert.deepEqual(first("ferme Claude"), ["quit_app Claude"]);
+  assert.deepEqual(first("close the Claude app"), ["mac close_all Claude"]);
+  assert.deepEqual(first("ferme Claude"), ["mac close_all Claude"]);
   assert.deepEqual(first("ouvre Notes et Safari"), ["open_app Notes", "open_app Safari"]);
   assert.deepEqual(first("open up Notes please"), ["open_app Notes"]);
   assert.deepEqual(first("mets le volume à 30"), ["mac_settings 30"]);

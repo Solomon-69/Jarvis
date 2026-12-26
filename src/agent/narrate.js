@@ -98,8 +98,8 @@ const appName = (args) => {
  * `timer` are injected by tests. One Narrator serves the RunManager: runs replace each other.
  */
 export class Narrator {
-  constructor(publish, { defer = queueMicrotask, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, instructionOf = () => null, startAfterMs = 0 } = {}) {
-    Object.assign(this, { publish, defer, now, setTimer, clearTimer, instructionOf, startAfterMs });
+  constructor(publish, { defer = queueMicrotask, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, instructionOf = () => null, startAfterMs = 0, plain = () => false } = {}) {
+    Object.assign(this, { publish, defer, now, setTimer, clearTimer, instructionOf, startAfterMs, plain });
     this.runs = new Map(); // run_id -> {lang, lastAt, app, timer}
     this.ended = new Set(); // runs whose late events say nothing
   }
@@ -142,6 +142,7 @@ export class Narrator {
     r.generic = start === L.startLong() || start === L.startOther("");
     // What is done at once needs no "On it" first: the answer says it (26 Dec 2026: "On it: what is 17 times 23" came after the answer, and
     // was then heard as a new question).
+    if (this.plain(id)) return;
     if (!this.startAfterMs) return this.say(id, r, "start", start);
     const was = r.lastAt;
     r.timer = this.setTimer(() => { if (this.runs.get(id) === r && r.lastAt === was) this.say(id, r, "start", start); }, this.startAfterMs);

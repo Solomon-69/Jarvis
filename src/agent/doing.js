@@ -38,7 +38,7 @@ const TOOLS = {
   press_here: (a) => `Clicking ${cut(a.name, 24)}`, press_named: (a) => (a.on === undefined ? `Clicking ${cut(a.name, 24)}` : `Turning ${cut(a.name, 20)} ${a.on ? "on" : "off"}`),
   in_front: (a) => IN_FRONT[a.action] ?? big(String(a.action ?? "Working").replace(/_/g, " ")),
   mac_settings: (a) => (a.page ? `Opening ${cut(big(a.page))} settings` : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),
-  mac: (a) => (/^(?:hide|quit)$/.test(a.do) && a.app ? `${MAC[a.do]} {app}` : MAC[a.do] ?? "Changing a setting"),
+  mac: (a) => (a.do === "close_all" && a.only ? `Closing ${cut(a.only.join(" and "))}` : /^(?:hide|quit)$/.test(a.do) && a.app ? `${MAC[a.do]} {app}` : MAC[a.do] ?? "Changing a setting"),
   mac_files: (a) => big(FILES[a.do] ?? "Working on files"),
   files: (a) => (["list", "find"].includes(a.action) ? `${FILES[a.action]} ${folder(a.path)}` : a.action === "read" ? `Reading ${cut(folder(a.path))}` : FILES[a.action] ?? "Working on files"),
   new_note: () => "Writing a note", notes: (a) => (a.add_to ? "Writing in the note" : "Looking in Notes"), reminders: (a) => REMINDERS[a.action] ?? "Reminders", calendar: (a) => CALENDAR[a.action] ?? "Calendar",

@@ -21,7 +21,7 @@ test("what the Mac does by itself needs no model", () => {
 });
 
 test("the second half of a sentence knows what the first was about", () => {
-  assert.deepEqual(calls("Open Notes, then close it"), [["open_app", { app: "Notes" }], ["quit_app", { app: "Notes" }]]);
+  assert.deepEqual(calls("Open Notes, then close it"), [["open_app", { app: "Notes" }], ["mac", { do: "close_all", only: ["Notes"] }]]);
   assert.deepEqual(calls("Switch to dark mode, then light mode").map((c) => c[1].state), ["on", "off"]);
   assert.deepEqual(calls("Turn Stage Manager on, then off").map((c) => c[1].state), ["on", "off"]);
   assert.deepEqual(calls("Close this tab, then bring it back").map((c) => c[1].action), ["close_tab", "reopen_tab"]);

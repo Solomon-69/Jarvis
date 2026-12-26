@@ -5,11 +5,12 @@
 const NAME = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|charvis|jarvas|java(?:['’]?s)?|javas";
 // "Hey Jarvis" at the start of a take, as the recogniser hears it with an accent: "He drives a s open…".
 const MISHEARD = /^\W*(?:he|hey|a|hi|the|she)\s+(?:drives?|drive is|charvis|jar ?vis|jar ?vice|service|travis)\b(?:\s+(?:a|an|us|as|is|it))?(?:\s+s\b)?[\s,.!]*/i;
-/** The name again, through a loudspeaker or a noisy room: "Page Arvis. Open notes", "Page rivers. Put…", "Hey John, open…". */
-const FAR = /^\W*(?:(?:page|paige|pay|hate|day|they|hey|hay|hei|he|hi)[\s,-]*(?!are\b|ever|air|area)(?:(?:j|g|ch|dr|r|h|tr|s|cl)?[aeiy]+r?[vwr]\w{0,7}|jar\w*|java\w*|john|joe|george)|(?:hey|hi) (?:jarvis|jar\w*))\b[\s,.!]*(?=\S)/i;
 const CALLED = new RegExp(`^\\W*(?:(?:hey|hay|hi|hello|ok|okay|yo|oye|salut)\\W+)?(?:${NAME})\\b[\\s,.!]*`, "i");
 const NOISE = /(^|[\s,])(?:u+m+|u+h+m*|e+r+m*|m+h*m+|hm+|a+h+|euh+)(?=$|[\s,.!?])[,.]?/gi;
 const VERB = "open|close|quit|find|search|look|google|make|create|write|draft|add|put|move|rename|sort|tidy|clean|clear|copy|set|turn|switch|play|watch|pause|stop|start|launch|check|read|list|show|tell|give|download|install|scroll|click|press|tap|type|go|mute|unmute|minimi[sz]e|maximi[sz]e|resize|take|delete|remove|save|send|email|text|message|reply|get|bring|pull|hide|select|choose|zoom|reload|lower|raise|log|sign|model|build|draw|use|fill|shut|exit|full";
+/** The name again, through a loudspeaker or a noisy room: "Page Arvis. Open notes", "Page rivers. Put…", "Hey John, open…". */
+const NOT_NAME = `${VERB}|save|give|remove|review|rewrite|serve|reverse|drive|drives|hover|cover|are|ever\\w*|air\\w*|area|arrive|about|above|over\\w*|of|off|or|our|your|if|even|never|very|have|how|however|try|draw|browse|save\\w*|every\\w*|server|service|different|before|river|rib\\w*|habit`;
+const FAR = new RegExp(`^\\W*(?:(?:page|paige|pay|hate|day|they|hey|hay|hei|he|hi)[\\s,-]*(?!(?:${NOT_NAME})\\b)(?:(?:j|g|ch|dr|r|h|tr|s|cl)?[aeiouy]+r?[vwrfb]\\w{0,7}|jar\\w*|java\\w*|john|joe|george))\\b[\\s,.!]*(?=\\S)`, "i");
 const HEADS = [
   /^(?:so|well|alright|all right|okay|ok|yeah|yes|yep|basically|actually|please|just|and|then|also|oh|hey|hi)\b[\s,.]+/i,
   /^come,\s+/i, // "um", heard wrong
@@ -22,6 +23,7 @@ const HEADS = [
   new RegExp(`^(?:it['’]?s|is|to|you|a|us)\\s+(?=(?:${VERB})\\b)`, "i"),
 ];
 /** "Pull up my calendar" is "open calendar". */
+const MINE = /(^|[.,;]\s*|\b(?:and|then)\s+)open my (?=(?:calendar|notes?|photos|settings|reminders|messages|music|contacts|maps|e?-?mails?|inbox)\b)/gi;
 const PULL = /(^|[.,;]\s*|\b(?:and|then)\s+)(?:pull|bring) up (?:my |the )?(?=[\p{L}])/giu;
 /** From here on the words belong to what is written, sent or said to somebody: nothing after it is touched. */
 const DICTATES = /\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named)\b/i;
@@ -42,11 +44,11 @@ export function plainSpeech(text) {
   for (let i = 0; i < 2; i++) s = head(s.replace(MISHEARD, "").replace(FAR, "").replace(CALLED, ""));
   // "… and I want you to go to Wikipedia", "… Safari. And then can you play a game".
   s = s.replace(/((?:[,.;!?]\s*|\s)(?:(?:and then|and|then|also)\s+)+)([^]*?)(?=$|(?:[,.;!?]\s*|\s)(?:and|then)\s)/gi, (m, join, words) => { const h = head(words); return h ? `${join}${h}` : m; });
-  s = s.replace(PULL, "$1open ");
+  s = s.replace(PULL, "$1open ").replace(MINE, "$1open ").replace(/\bopen (?:e-?mails?|inbox)\b/gi, "open Mail");
   const out = `${s}${rest}`.replace(/\s{2,}/g, " ").trim();
   return out && /\p{L}/u.test(out) ? out : all.trim();
 }
 
 // Names of apps as they are heard. "Clouding Chrome" was "Claude and Chrome".
-const HEARD = [[/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?! (?:storage|drive|computing|service))/gi, "Claude"], [/\bg[ei]o ?(?:guess(?:e?r|ers|es|or|ing)?|gess?er|gas|guest|guesser)\b/gi, "GeoGuessr"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
+const HEARD = [[/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?! (?:storage|drive|computing|service))/gi, "Claude"], [/\bg[ei]o ?(?:guess(?:e?r|ers|es|or|ing)?|gess?er|gas|guest|guesser)\b/gi, "GeoGuessr"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
 export const heardNames = (text) => HEARD.reduce((s, [re, to]) => s.replace(re, to), String(text));
