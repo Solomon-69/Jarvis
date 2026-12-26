@@ -162,5 +162,6 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   await on("click", Array.isArray(at) ? at : null, null, Array.isArray(at) ? undefined : `element ${at}`);
   await x.click(app, at);
   if (step.replace) await x.key(app, "cmd+a");
+  if (step.replace && step.type === "") { await x.key(app, "delete"); return "emptied"; } // the key's own readback says whether it did
   return null; // the engine types, with its own checks
 }

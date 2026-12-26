@@ -43,7 +43,9 @@ enum ElectronText {
     private static func set(_ el: AXUIElement, _ wanted: String) -> Bool {
         let old = AXHelpers.str(el, kAXValueAttribute)
         guard AXUIElementSetAttributeValue(el, kAXValueAttribute as CFString, wanted as CFString) == .success else { return false }
-        if poll({ bare(AXHelpers.str(el, kAXValueAttribute)) == bare(wanted) }) {
+        // A space at the end is dropped by some boxes: then the keys do it.
+        let space = wanted.last == " "
+        if poll({ let now = AXHelpers.str(el, kAXValueAttribute); return bare(now) == bare(wanted) && (!space || now.last == " " || now.last == "\u{a0}") }) {
             var end = CFRange(location: AXHelpers.str(el, kAXValueAttribute).utf16.count, length: 0)
             if let v = AXValueCreate(.cfRange, &end) { AXUIElementSetAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, v) }
             return true
@@ -87,6 +89,19 @@ enum ElectronText {
     static func poll(for ms: Int = 160, _ ok: () -> Bool) -> Bool {
         for _ in 0..<(ms / 10) { if ok() { return true }; usleep(10_000) }
         return ok()
+    }
+}
+
+extension Router {
+    /// "write": the whole text into the box of an Electron app at once, or `wrote: false` with nothing changed.
+    func writeOp(app: ResolvedApp, text: String) throws -> [String: Any] {
+        guard AppResolver.isElectron(pid: app.pid), !text.isEmpty else { return ["wrote": false] }
+        return try inputGate.shared {
+            guard let el = try TextInput.findEditableElement(pid: app.pid, isElectron: true) else { return ["wrote": false] }
+            _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            guard ElectronText.write(el, text) else { return ["wrote": false] }
+            return ["wrote": true, "route": "ax", "effect": "confirmed", "verified": true, "evidence": "the text box reads back the same words"]
+        }
     }
 }
 

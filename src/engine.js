@@ -82,6 +82,7 @@ export class Engine {
   async typeText(app, text, signal) {
     const chars = Array.from(text);
     if (chars.length === 0) return "typed";
+    if (await this.x.write?.(app, text)) return "typed"; // a chat or web box takes it whole, read back (ElectronText.swift)
     let typed = 0;
     let landed = "";
     for (let i = 0; i < chars.length; i += this.typeChunkSize) {

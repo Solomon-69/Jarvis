@@ -207,6 +207,8 @@ final class Router {
             } }
             if let typed { return typed }
             return try inputGate.exclusive { try ElectronFocus.typeWithBriefFocus(app: app, text: text) }
+        case "write":
+            return try writeOp(app: try await requireApp(req), text: req["text"] as? String ?? "")
         case "typetarget":
             return try await typeTargetOp(req)
         case "key":
