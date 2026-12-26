@@ -113,7 +113,7 @@ const SAID = [
   [/^(?:go )?back(?: a page| one page| to the (?:last|previous) page)?$/, () => ({ action: "back" })],
   [/^go forward(?: a page| one page)?$/, () => ({ action: "forward" })],
   [/^(?:reload|refresh)(?: (?:the|this) page| it| this)?$/, () => ({ action: "reload" })],
-  [/^(?:make|put|play|go|open)?(?: (?:it|this|that|the video|the window))?(?: in| into| to)?(?: a)? ?full ?screen(?: mode)?$/, () => ({ action: "full_screen" })],
+  [/^(?:make|put|play|go|open)?(?: (?:it|this|that|the video|(?:the|this|that) (?:window|app)))?(?: in| into| to)?(?: a)? ?full ?screen(?: mode)?$/, () => ({ action: "full_screen" })],
   [/^(?:exit|leave|get out of|close|stop|end) (?:the )?full ?screen(?: mode)?$/, () => ({ action: "leave_full_screen" })],
   [/^(pause|play|resume|unpause)(?: (?:it|this|that|the video|the music|the song))?$/, (m) => ({ action: m[1] === "pause" ? "pause" : "play" })],
   [/^(?:actual|normal) size$|^reset (?:the )?zoom$/, () => ({ action: "actual_size" })],

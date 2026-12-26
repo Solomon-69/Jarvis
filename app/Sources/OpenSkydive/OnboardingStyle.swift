@@ -79,6 +79,8 @@ struct PagerDashes: View {
 struct OnbPrimaryButton: View {
     let title: String
     var wide = false
+    /// Leads on to the next step; Cancel does not.
+    var arrow = true
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
@@ -86,7 +88,7 @@ struct OnbPrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Text(title)
-                Image(systemName: "arrow.right")
+                if arrow { Image(systemName: "arrow.right") }
             }
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.white.opacity(enabled ? 1 : 0.78))

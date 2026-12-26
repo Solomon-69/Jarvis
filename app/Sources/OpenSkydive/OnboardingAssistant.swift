@@ -35,8 +35,8 @@ struct AssistantPage: View {
             }
             Spacer()
             if link.state == .connected { OnbPrimaryButton(title: String(ui: "Continue"), action: next) }
-            else if link.isBusy { OnbPrimaryButton(title: String(ui: "Cancel")) { link.cancel() } }
-            else { OnbPrimaryButton(title: link.trouble == nil ? String(ui: "Connect \(name)") : String(ui: "Try again")) { link.connect() } }
+            else if link.isBusy { OnbPrimaryButton(title: String(ui: "Cancel"), arrow: false) { link.cancel() } }
+            else { OnbPrimaryButton(title: link.trouble == nil ? String(ui: "Connect \(name)") : String(ui: "Try again"), arrow: link.trouble == nil) { link.connect() } }
         }
     }
 

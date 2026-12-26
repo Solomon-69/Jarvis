@@ -111,6 +111,7 @@ private struct OrbPodView: View {
     @ObservedObject private var ear = SoundEar.shared
     let actions: PodActions
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.colorScheme) private var scheme
 
     private static let widest: CGFloat = 280
     private enum Face: Equatable { case none, buttons, busy }
@@ -165,6 +166,7 @@ private struct OrbPodView: View {
             HStack(spacing: 7) {
                 // The words change at once and never reach over the edge while the pill grows or shrinks to them.
                 Text(verbatim: words).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0), radius: 1.5) // glass over a white page is light
                     .fixedSize(horizontal: Self.measure(words, 13) + 50 <= Self.widest, vertical: false)
                     .contentTransition(.opacity).animation(.easeOut(duration: 0.07), value: words)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
