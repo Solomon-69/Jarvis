@@ -117,20 +117,22 @@ async function choose(engine, app, path, signal) {
   return `chose ${basename(file)} from ${dirname(file)}`;
 }
 
-const PAD = /^pad:(\d+)$/, MAX_KEYS = 60, FOCUS_KEY = /(?:^|\+)(?:return|enter|kp_enter|space|backspace|delete|forward_?delete)$/i;
+const PAD = /^pad:(\d+)$/, MAX_KEYS = 60, SEEK_MS = 90, FOCUS_KEY = /(?:^|\+)(?:return|enter|kp_enter|space|backspace|delete|forward_?delete)$/i;
 /** "shift+2 pad:4000 i" -> the keys one by one; pad: types digits on the number pad and Enter, which sets the time in a film editor. */
 export const keyRun = (v) => String(v).trim().split(/\s+/).filter(Boolean).flatMap((k) => { const d = PAD.exec(k); return d ? [...d[1]].map((n) => `kp_${n}`).concat("kp_enter") : [k]; });
 async function keys(x, app, v, signal) {
   const all = keyRun(v);
   if (!all.length || all.length > MAX_KEYS) throw new Error(`keys takes 1 to ${MAX_KEYS} keys with spaces between them, for example "shift+3 pad:500 cmd+k"`);
   // Return and Space press what has the focus, which the keys before may have moved: each starts a row of its own, checked again.
-  const rows = all.reduce((r, k) => { if (!r.length || FOCUS_KEY.test(k)) r.push([]); r.at(-1).push(k); return r; }, []);
+  // A time typed on the number pad moves a playhead, which needs a moment: a mark set at once lands where it was before (Premiere Pro).
+  const rows = all.reduce((r, k) => { if (!r.length || FOCUS_KEY.test(k) || r.at(-1).at(-1) === "kp_enter") r.push([]); r.at(-1).push(k); return r; }, []);
   let done = 0;
   for (const row of rows) {
     if (signal?.aborted) throw new Error(`interrupted after ${done} of ${all.length} keys`);
     if (x.keys && row.length > 1) await x.keys(app, row);
     else for (const k of row) await x.key(app, k);
     done += row.length;
+    if (row.at(-1) === "kp_enter" && done < all.length) await pause(SEEK_MS);
   }
   return `pressed ${all.length} keys`;
 }

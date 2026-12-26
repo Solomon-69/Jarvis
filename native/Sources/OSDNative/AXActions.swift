@@ -269,7 +269,11 @@ enum AXActions {
     /// Where a person would point: the middle, but the box itself of a tick box or radio button whose words make its area a whole line wide.
     private static func spot(_ el: AXUIElement, _ rect: CGRect) -> CGPoint {
         // The box of an Adobe number is wider than the number, which stands at its left.
-        if AXHelpers.str(el, kAXDescriptionAttribute) == "UI_HotText" { return CGPoint(x: rect.minX + min(40, rect.width / 2), y: rect.midY) }
+        // Only the digits open it: a short number ("-6") does not reach the middle of its box (Premiere Pro).
+        if ["UI_HotText", "_HotText", "HotTextNumber", "HotTextX", "HotTextY"].contains(where: AXHelpers.str(el, kAXDescriptionAttribute).hasSuffix) {
+            let digits = CGFloat(max(1, AXHelpers.str(el, kAXValueAttribute).count)) * 3.5
+            return CGPoint(x: rect.minX + min(40, rect.width / 2, digits), y: rect.midY)
+        }
         let isBox = rect.width > rect.height * 3 && ["AXCheckBox", "AXRadioButton"].contains(AXHelpers.str(el, kAXRoleAttribute))
         return CGPoint(x: isBox ? rect.minX + rect.height / 2 : rect.midX, y: rect.midY)
     }
