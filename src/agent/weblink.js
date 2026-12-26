@@ -176,8 +176,11 @@ export async function typeAddress(x, app, url, { newTab = true } = {}) {
   const show = !hands.apart; // while the user works somewhere else, the browser stays behind
   if (await x.go?.(app, url, { newTab, show })) return;
   if (typeof x.go === "function") { // the page was in the middle of something, and its address field gone for a moment
-    await new Promise((r) => setTimeout(r, 200));
-    if (await x.go(app, url, { newTab, show }) || (!newTab && await x.go(app, url, { newTab: true, show }))) return;
+    for (const ms of [200, 500, 900]) {
+      await new Promise((r) => setTimeout(r, ms));
+      if (await x.go(app, url, { newTab, show }) || (!newTab && await x.go(app, url, { newTab: true, show }))) return;
+    }
+    return; // never letter by letter: a slow browser mixes its own suggestions in ("en.wikipedia.orgikipedia.org"). Whoever waits for the page says it is not there
   }
   await x.key(app, newTab ? "cmd+t" : "cmd+l");
   await x.type(app, url);

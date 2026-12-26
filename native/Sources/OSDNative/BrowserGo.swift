@@ -37,6 +37,7 @@ enum BrowserGo {
             guard (try? TextInput.type(pid: pid, text: url)) != nil else { return ["ok": false, "why": "typing"] }
             usleep(20_000)
         }
+        if AXHelpers.str(f, kAXValueAttribute) != url, AXHelpers.str(f, kAXValueAttribute).hasPrefix(url), field(ax) != nil { try? KeyInput.press(pid: pid, spec: "forwarddelete"); usleep(20_000) } // what the browser added from its history
         guard AXHelpers.str(f, kAXValueAttribute).hasPrefix(url) else { return ["ok": false, "why": "the field shows something else"] }
         // Safari sometimes answers "done" to the confirming and stays on its empty tab with the address in the field: then Return is pressed.
         if AXUIElementPerformAction(f, kAXConfirmAction as CFString) == .success, taken(ax, url) { return ["ok": true] }
