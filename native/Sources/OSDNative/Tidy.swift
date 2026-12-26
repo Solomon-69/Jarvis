@@ -6,7 +6,7 @@ import OSDNativeSupport
 /// windows, question boxes, windows on another desktop, and any window the person has moved since it was placed.
 enum Tidy {
     private static let near: CGFloat = 6, patience: Float = 0.25 // seconds for one answer of an app
-    private struct Item { let app: String, win: AXUIElement, now: CGRect }
+    private struct Item { let app: String, pid: pid_t, win: AXUIElement, now: CGRect }
 
     /// `apps`: in the order the task came to them. `placed`: where each was put before. Returns what became of each: its frame, or why it was left.
     /// Beside everything else and never on the main thread: an app that is slow to answer (it is starting, or busy) keeps nobody waiting.
@@ -29,7 +29,7 @@ enum Tidy {
             guard let now = AXHelpers.frame(window), now.width > 1 else { left[name] = "none"; continue }
             if let why = unfit(window) { left[name] = why; continue }
             if let was = placed[name], was.count == 4, max(abs(was[0] - now.minX), abs(was[1] - now.minY), abs(was[2] - now.width), abs(was[3] - now.height)) > near { left[name] = "moved"; continue }
-            items.append(Item(app: name, win: window, now: now))
+            items.append(Item(app: name, pid: app.pid, win: window, now: now))
         }
         var frames = [String: [Double]]()
         if let first = items.first {
@@ -41,8 +41,17 @@ enum Tidy {
                 got = items.indices.map { put(items[$0].win, now: got[$0], at: again[$0], area: area) }
             }
             for (item, at) in zip(items, got) { frames[item.app] = [at.minX, at.minY, at.width, at.height].map(Double.init) }
+            await show(items)
         }
         return ["placed": frames, "left": left]
+    }
+
+    /// An app that comes to the front brings all its windows, and the others of TextEdit once lay over the page beside it. So the windows of
+    /// the task are raised above them, the one in front last. Not when the person has gone to another app meanwhile.
+    private static func show(_ items: [Item]) async {
+        let front = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        guard items.count > 1, items.contains(where: { $0.pid == front }) else { return }
+        for item in items.filter({ $0.pid != front }) + items.filter({ $0.pid == front }) { _ = AXUIElementPerformAction(item.win, kAXRaiseAction as CFString) }
     }
 
     private static func unfit(_ win: AXUIElement) -> String? {

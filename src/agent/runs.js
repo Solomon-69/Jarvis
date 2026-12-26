@@ -26,6 +26,7 @@ import { PlannerFailure } from "./planner-failure.js";
 import { besideRun, pointed, startInstant } from "./instant.js";
 import { goOn, makeLive } from "./live/index.js";
 import { EarlyClauses } from "./early-clauses.js";
+import { RunningShort } from "./running-short.js";
 import { startSuite } from "../suite/runner.js";
 import { LOCAL_PROMPT, localOptions, warm } from "./local.js";
 import { switchRun } from "./switch.js";
@@ -68,6 +69,7 @@ export class RunManager extends RunWords {
     this.heldTake = new HeldTake(); // a voice take left out, which the next one may continue (intent.js)
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
+    this.short = new RunningShort(); // the Mac runs short of memory (running-short.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.clauses = new EarlyClauses((words) => { rt.log?.(`voice early: "${words.slice(0, 40)}"`); besideRun(this, words); });
     this.live = makeLive(this); // each part of a sentence, as it is spoken (live/)
@@ -82,7 +84,8 @@ export class RunManager extends RunWords {
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) + this.short.line() }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    this.short.see(ev);
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
