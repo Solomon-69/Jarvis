@@ -121,6 +121,10 @@ test("other ways to send count as sending", async () => {
   assert.equal(judgeKey("cmd+Return", { bundle_id: "com.microsoft.Outlook", role: "AXTextArea" })?.rule, "send");
   const web = { bundle_id: "com.apple.Safari", role: "AXTextArea", labels: ["Write a comment…"] };
   assert.equal(judgeKey("Return", web)?.rule, "send");
+  const code = { bundle_id: "com.apple.Safari", role: "AXTextArea", window: "p5.js Web Editor" };
+  assert.equal(judgeKey("cmd+Return", code), null, "runs the code");
+  assert.equal(judgeKey("cmd+Return", { ...code, window: "Gmail - p5.js web editor" })?.rule, "send");
+  assert.equal(judgeKey("cmd+Return", { ...code, window: "New post" })?.rule, "send");
   assert.equal(judgeKey("Return", web, ["comment that I like it"]), null);
   assert.equal(judgeType("hi\r", {}, [], "WhatsApp")?.rule, "send");
   assert.equal(judgeType("1234\n", { role: "AXTextField", default_button: "Pay now" })?.rule, "pay");

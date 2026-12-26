@@ -70,6 +70,9 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
 }
 
 const isMessage = (probe) => !/search|recherch|buscar/i.test((probe.labels ?? []).join(" ")) && (probe.labels ?? []).some((l) => l.length < 80 && W.MESSAGE_FIELD.test(l));
+// A page to write and run code in: there cmd+Return runs the code. The title is the site's own, so a page of mail never counts.
+const CODE_PAGE = /\b(?:p5\.js|codepen|jsfiddle|codesandbox|stackblitz|replit|jupyter\w*|colab|observable|overleaf|(?:code|web|script|sketch|sql|query) (?:editor|playground))\b/i;
+const runsCode = (probe) => CODE_PAGE.test(String(probe.window ?? "")) && !/mail|inbox|outlook|messag|chat/i.test(String(probe.window ?? "")) && !isMessage(probe);
 const MAIL = /mail|outlook|spark|mimestream|superhuman|thunderbird|canary/i;
 const parts = (key) => { const k = String(key).toLowerCase().split("+").map((s) => s.trim()); const has = (...n) => n.some((x) => k.slice(0, -1).includes(x)); return { last: k.at(-1), cmd: has("cmd", "command", "super", "meta"), alt: has("alt", "option", "opt"), shift: has("shift") }; };
 
@@ -86,7 +89,7 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
     const field = probe.role === "AXTextArea";
     if (cmd && MAIL.test(`${id} ${app}`)) return asked("send", `pressing ${key} in ${app || id}`, said);
     // In web mail cmd+Return sends; in a chat or comment box of a web site Return does.
-    if (BROWSER.test(id) && ["AXTextArea", "AXTextField", "AXComboBox"].includes(probe.role) && ((cmd && field) || (!shift && isMessage(probe)))) return asked("send", `pressing ${key} in ${(probe.labels ?? [])[0] ?? "a message"}`, said);
+    if (BROWSER.test(id) && ["AXTextArea", "AXTextField", "AXComboBox"].includes(probe.role) && ((cmd && field && !runsCode(probe)) || (!shift && isMessage(probe)))) return asked("send", `pressing ${key} in ${(probe.labels ?? [])[0] ?? "a message"}`, said);
     if (chatApp(app) && (field || !probe.role) && !shift) return asked("send", `sending a message in ${app}`, said);
     // A focused button or link takes Return itself; else the default button does.
     if (["AXButton", "AXLink", "AXMenuItem"].includes(probe.role)) return judgePress({ ...at, labels: probe.labels, role: probe.role }, said);
