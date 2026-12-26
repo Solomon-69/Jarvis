@@ -17,11 +17,11 @@ struct GeneralSettings: View {
                 LanguagePicker()
             }
             Section("On the screen") {
-                SettingToggle("Small blob in the top-right corner",
+                SettingToggle("Small blob at the top of the screen",
                               "On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent.",
                               isOn: $settings.blob)
                 SettingToggle("It makes room by itself",
-                              "On: it lives in the corner, and moves to the nearest free place where an app has something there. Drag it anywhere to keep it there; that turns this off.",
+                              "On: it rests under the notch, or where you drag it, and moves to the nearest free place where an app has something there. Off: it never moves by itself.",
                               isOn: Binding(get: { settings.orbPin == nil }, set: { settings.orbPin = $0 ? nil : Blob.pinHere?() })).disabled(!settings.blob)
                 SettingSlider(title: "Mouse speed", note: "How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land.") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).disabled(!settings.blob)

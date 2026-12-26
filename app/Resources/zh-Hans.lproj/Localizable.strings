@@ -688,7 +688,7 @@
 "The original project" = "原始项目";
 "On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent." = "开启：显示一个小圆点，指针移上去时展开，由你自己的指针完成点按。关闭：使用顶部的命令栏，并为每个代理显示一个带名称的光标。";
 "How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land." = "圆点开启时，指针前往每一步的速度。你自己移动鼠标时，指针归你；点按依然会落在正确位置。";
-"Small blob in the top-right corner" = "右上角的小圆点";
+"Small blob at the top of the screen" = "屏幕顶部的小圆点";
 "Reading…" = "正在读取…";
 "A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over the built-in ones of the same name." = "只有当你的话语包含某个技能的触发词时，该技能才会进入任务，因此代理只读取该任务需要的指南。你自己的操作手册优先于同名的内置手册。";
 "It speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Every voice is part of macOS and free." = "它会用这个声音说话。你也可以直接说“切换到女声”“切换到男声”，或说出某个声音的名字，例如“切换到 Cedar”。所有声音都是 macOS 自带的，免费。";
@@ -944,4 +944,4 @@
 "Listening for its name needs macOS 26 or later." = "聆听名字需要 macOS 26 或更高版本。";
 "It cannot understand you yet: the Mac still has to download its speech model." = "还听不懂你说的话：这台 Mac 还需要下载语音模型。";
 "It makes room by itself" = "自动让位";
-"On: it lives in the corner, and moves to the nearest free place where an app has something there. Drag it anywhere to keep it there; that turns this off." = "开启：它待在角落；如果那里有应用的内容，就移到最近的空位。把它拖到任何位置就会固定在那里，并关闭此项。";
+"On: it rests under the notch, or where you drag it, and moves to the nearest free place where an app has something there. Off: it never moves by itself." = "开启：它停在刘海下方或你拖到的位置，如果应用在那里有内容，就移到最近的空位。关闭：它不会自己移动。";

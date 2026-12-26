@@ -1,4 +1,4 @@
-// Keeps the orb out of the way. Its home is the top right corner; where an app has something there, it goes to the nearest free place and
+// Keeps the orb out of the way. Its home is the top centre under the notch, or wherever the user dragged it; where an app has something there, it goes to the nearest free place and
 // stays, until another app comes forward or something comes under it. A place the user drags it to is theirs: from then on it stays there.
 import AppKit
 import Combine
@@ -8,6 +8,8 @@ final class OrbKeeper {
     /// What the keeper needs of the orb: its home, its size on the screen, and whether it may move now.
     struct Orb {
         var home: () -> CGPoint
+        /// The places it can rest at, by name (AppSettings.orbSide).
+        var homes: () -> [String: CGPoint]
         var radius: () -> CGFloat
         var canMove: () -> Bool
         var move: (CGPoint) -> Void
@@ -20,7 +22,7 @@ final class OrbKeeper {
     private var app: String?, window: CGRect?
     /// Looks in a row at which something lay under it, the last look, and until when a page that moves does not move it again.
     private var strikes = 0, looked = Date.distantPast, calmUntil = Date.distantPast, moves = 0
-    private static let store = "orbPlaces", settle = 0.3, every: TimeInterval = 3
+    private static let store = "orbPlacesByHome", settle = 0.3, every: TimeInterval = 3
 
     init(_ orb: Orb, settings: AppSettings) {
         self.orb = orb
@@ -49,14 +51,15 @@ final class OrbKeeper {
         find(after: delay)
     }
 
-    /// The user put it here. Dropped in the corner, it is at home again and makes room by itself.
+    /// The user put it here. That is its home from now on, exactly under the notch or in a top corner when dropped near one; it still makes room for buttons.
     func dropped(at p: CGPoint) {
         pending?.cancel()
         place = p
-        let home = orb.home(), size = Blob.screen.frame.size
-        if hypot(p.x - home.x, p.y - home.y) < 40 {
-            if settings.orbPin != nil { settings.orbPin = nil } else { changed(after: 0) }
-        } else { settings.orbPin = [p.x / size.width, p.y / size.height] }
+        let size = Blob.screen.frame.size, share: [Double] = [Double(p.x / size.width), Double(p.y / size.height)]
+        if let side = orb.homes().first(where: { $0.key != "own" && hypot(p.x - $0.value.x, p.y - $0.value.y) < 60 })?.key {
+            settings.orbSide = side
+        } else { (settings.orbOwn, settings.orbSide) = (share, "own") }
+        if settings.orbPin != nil { settings.orbPin = share } else { changed(after: 0) }
     }
 
     /// The place the user chose, as a share of the screen: it fits another screen too.
@@ -123,7 +126,7 @@ final class OrbKeeper {
             memory.note(room)
             return (to, memory, window)
         }.value
-        // Without a picture (no permission yet) the corner it is.
+        // Without a picture (no permission yet) its home it is.
         guard !Task.isCancelled, settings.orbPin == nil, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
         looked = Date()
         guard let got else { return go(choice.home) }

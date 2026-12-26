@@ -1,4 +1,4 @@
-// The blob: Jarvis is one glass dot, there as long as the app is open. Its home is the top-right corner of the Mac; it makes room by itself
+// The blob: Jarvis is one glass dot, there as long as the app is open. Its home is the top centre of the Mac, just under the notch, or one of the two top corners; it makes room by itself
 // where an app has something there (OrbKeeper), and stays where the user drags it (BlobDrag). At rest it is faded; while it listens or works it is solid and pulses. Only under the pointer does it open to the
 // left (to the right on the left side of the screen), to the model in use and a few buttons; a click on the
 // mark talks to it, right there; only typing opens the bar in the middle of the screen. AppSettings.blob off brings back the original
@@ -97,7 +97,7 @@ final class Blob {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.spot = nil; self?.place(); self?.keeper.changed() }
         }
-        keeper = OrbKeeper(.init(home: { [weak self] in self?.home ?? .zero }, radius: { settings.hudScale * Self.dot / 2 },
+        keeper = OrbKeeper(.init(home: { [weak self] in self?.home ?? .zero }, homes: { [weak self] in self?.homes ?? [:] }, radius: { settings.hudScale * Self.dot / 2 },
                                  canMove: { [weak self] in self.map { $0.panel.isVisible && !$0.state.hovering && !$0.drag.isDragging } ?? false },
                                  move: { [weak self] in self?.move(to: $0) }), settings: settings)
         Self.pinHere = { [weak self] in
@@ -133,10 +133,17 @@ final class Blob {
         return CGPoint(x: p.x, y: f.maxY - p.y)
     }
 
-    /// The corner.
-    private var home: CGPoint {
-        let s = CGFloat(settings.hudScale), vf = Self.screen.visibleFrame, d = (Self.inset + Self.dot / 2) * s
-        return CGPoint(x: vf.maxX - d, y: Self.screen.frame.maxY - vf.maxY + d)
+    private var home: CGPoint { homes[settings.orbSide] ?? homes["centre"] ?? .zero }
+
+    /// The three places it rests at, all just under the menu bar: below the notch, and the two corners.
+    private var homes: [String: CGPoint] {
+        let s = CGFloat(settings.hudScale), f = Self.screen.frame, vf = Self.screen.visibleFrame, d = (Self.inset + Self.dot / 2) * s
+        let y = f.maxY - vf.maxY + d
+        var all = ["centre": CGPoint(x: f.width / 2, y: y), "left": CGPoint(x: vf.minX - f.minX + d, y: y), "right": CGPoint(x: vf.maxX - f.minX - d, y: y)]
+        if let own = settings.orbOwn, own.count == 2 {
+            all["own"] = CGPoint(x: min(max(own[0] * f.width, d), f.width - d), y: min(max(own[1] * f.height, y), f.maxY - vf.minY - d))
+        }
+        return all
     }
 
     /// Goes to a free place: short and smooth, or at once with Reduce Motion.
