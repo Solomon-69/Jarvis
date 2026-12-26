@@ -1,6 +1,6 @@
 // The things a slide is drawn with, in points on a page of 960 by 540, as the XML of a presentation file. Text stands exactly at the edge of its box.
 const E = (pt) => Math.round(pt * 12700);
-const esc = (s) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const esc = (s) => String(s ?? "").toWellFormed().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fill = (c) => (c ? `<a:solidFill><a:srgbClr val="${c}"/></a:solidFill>` : "<a:noFill/>");
 const box = (x, y, w, h) => `<a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>`;
 

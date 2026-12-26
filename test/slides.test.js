@@ -1,14 +1,15 @@
 // Presentations (src/slides/): whatever the content, nothing leaves the page, nothing lies on something else, and everything can be read.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOOKS, contrast, lookFor, onTop } from "../src/slides/looks.js";
 import { drawSlide } from "../src/slides/kinds.js";
-import { changed, drawAll, sheet, toFile, withPhotos } from "../src/slides/talk.js";
+import { changed, drawAll, ready, sheet, toFile, withPhotos } from "../src/slides/talk.js";
 import { photosFor, usable } from "../src/slides/photos.js";
+import { DelegateTools } from "../src/agent/delegate-tools.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const photo = (width, height, name = `p${width}`) => ({ name, data: PNG, type: "png", width, height, credit: "Ada Example, CC BY-SA 4.0", alt: "a photo" });
@@ -48,7 +49,7 @@ test("every look can be read", () => {
 test("words that are too long are said for all slides at once, with how long they may be", () => {
   const much = long.repeat(20);
   assert.throws(() => drawAll(lookFor("work"), deck, [{ kind: "cover" }, { kind: "points", title: "A", points: [much, much] }, { kind: "numbers", title: "B", numbers: [{ n: "1", text: much }] }]), (e) => /slide 2: /.test(e.message) && /slide 3: .*characters/.test(e.message));
-  assert.throws(() => drawAll(lookFor("work"), deck, [{ kind: "chart", title: "A" }]), /slide 1: there is no kind chart/);
+  assert.throws(() => ready([{ kind: "chart", title: "A" }]), /slide 1: there is no kind chart/);
 });
 
 test("a change touches only the slides it names, by the numbers the user sees", () => {
@@ -114,4 +115,80 @@ test("the file is a sound presentation, and so is the picture of all slides", ()
       if (name === "talk") assert.equal(new Set(ids).size, ids.length, "every thing on a slide has a number of its own");
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the tool: saves, changes the same file, and leaves a file alone that the user has changed since", async () => {
+  const home = mkdtempSync(join(tmpdir(), "slides-home-"));
+  process.env.OPENSKYDIVE_TALK_FILE = join(home, "talk.json");
+  const ctx = { home, run: async () => "", get: archive({ articles: { Honey: "Honey.jpg" } }).get }, first = { title: "Bees: a year", slides: [{ kind: "cover" }, { kind: "points", title: "A", points: ["one", "two"] }] };
+  try {
+    const { runSlides } = await import("../src/agent/native-tools/slides.js"), made = await runSlides(first, ctx);
+    assert.match(made.text, /^ok: 2 slides saved as ~\/Documents\/Bees- a year\.pptx/);
+    const next = await runSlides({ change: [{ after: 2, add: { kind: "photo", title: "B", photo: "Honey", points: ["x"] } }] }, ctx);
+    assert.match(next.text, /^ok: 3 slides/);
+    assert.equal(next.file, made.file);
+    writeFileSync(made.file, "changed by the user");
+    const third = await runSlides({ change: [{ slide: 2, remove: true }] }, ctx);
+    assert.notEqual(third.file, made.file);
+    assert.equal(readFileSync(made.file, "utf8"), "changed by the user");
+    assert.match((await runSlides({ change: [{ slide: 2, set: { points: [long.repeat(30)] } }] }, ctx)).text, /^error: no file yet\. slide 2: /);
+  } finally { delete process.env.OPENSKYDIVE_TALK_FILE; rmSync(home, { recursive: true, force: true }); }
+});
+
+test("the picture of all slides reaches Claude with the answer", async () => {
+  const home = mkdtempSync(join(tmpdir(), "slides-home-")), before = process.env.HOME;
+  Object.assign(process.env, { HOME: home, OPENSKYDIVE_TALK_FILE: join(home, "talk.json") });
+  const preview = async (cmd, args) => { if (cmd.endsWith("qlmanage")) writeFileSync(join(args[args.indexOf("-o") + 1], "all.pptx.png"), PNG); return ""; };
+  const run = { rules: {}, rt: {}, said: [], emit() {}, status() {}, nativeExec: preview };
+  try {
+    const out = await DelegateTools.prototype.direct.call(run, "slides", { title: "Bees", slides: [{ kind: "cover" }] });
+    assert.match(out.content[0].text, /^ok: 1 slides saved/);
+    assert.deepEqual([out.content[1]?.type, out.content[1]?.mimeType, out.content[1]?.data], ["image", "image/png", PNG.toString("base64")]);
+  } finally { process.env.HOME = before; delete process.env.OPENSKYDIVE_TALK_FILE; rmSync(home, { recursive: true, force: true }); }
+});
+
+test("other names for a field are understood; what cannot be shown is said, never dropped", () => {
+  const one = (s) => ready([s])[0], fails = (s, re) => assert.throws(() => ready([s]), re, JSON.stringify(s));
+  assert.deepEqual(one({ title: "A", rows: { Height: "3 km" } }), { kind: "facts", title: "A", rows: [["Height", "3 km"]] });
+  assert.deepEqual(one({ title: "A", rows: ["Height: 3 km"] }).rows, [["Height", "3 km"]]);
+  assert.deepEqual(one({ title: "A", numbers: [{ value: 12, label: "bees" }] }).numbers, [{ n: "12", text: "bees" }]);
+  assert.equal(one({ quote: "Be kind." }).text, "Be kind.");
+  assert.deepEqual(one({ kind: "sources", points: ["a book"] }).lines, ["a book"]);
+  assert.deepEqual(one({ title: "A", points: [{ heading: "B", body: "c" }, "d"] }).points.map((p) => [p.head, p.text]), [["B", "c"], ["", "d"]]);
+  assert.equal(one({ title: "A", photo: " Mount Etna ", points: ["x"] }).photo, "Mount Etna");
+  assert.equal(one({ kind: "points", title: "A", photo: "Etna", points: ["x"] }).kind, "photo");
+  fails({ kind: "grid", title: "A" }, /slide 1: points: 0 given, 2 to 8/);
+  fails({ kind: "grid", title: "A", photo: "Etna", points: ["a", "b"] }, /grid does not show photo/);
+  fails({ kind: "photo", title: "A", photo: "Etna", points: [{ text: "x", at: ["left", "top"] }] }, /at has to be/);
+  fails({ kind: "photo", title: "A", photo: "Etna", points: [{ text: "x", at: [50, 60] }] }, /at has to be/);
+  fails({ title: "A", photo: { name: "Etna" }, points: ["x"] }, /photo has to be words/);
+  fails({ title: "A", points: ["x"], chart: [1, 2] }, /points does not show chart/);
+  fails({ points: ["x"] }, /the title is missing/);
+  assert.throws(() => changed([{ title: "a" }], [{ slide: 1, title: "New" }]), /needs set, add, remove or to/);
+});
+
+test("photographers who have no room on their slide are named on the last one", () => {
+  const six = { kind: "grid", title: "Six", points: points(6).map((p, i) => ({ ...p, text: "short", photo: { ...photo(900 + i, 700), credit: `A photographer with quite a long name ${i}, CC BY-SA 4.0` } })) };
+  const pages = drawAll(lookFor("gallery"), deck, [{ kind: "cover" }, six, { kind: "sources", lines: ["a book"] }]), last = pages.at(-1).items.map((t) => t.text).join("\n");
+  assert.equal(pages.length, 3);
+  assert.match(last, /a book\nPhotos on slide 2: .*long name 0.*long name 5, CC BY-SA 4\.0/);
+  assert.equal(drawAll(lookFor("gallery"), deck, [{ kind: "cover" }, six]).length, 3, "a slide for it when there is none");
+});
+
+test("a new talk that has to be put right never takes the file of the one before; a change that fails is kept whole", async () => {
+  const home = mkdtempSync(join(tmpdir(), "slides-home-"));
+  process.env.OPENSKYDIVE_TALK_FILE = join(home, "talk.json");
+  const ctx = { home, run: async () => "", get: archive().get }, page = (title, text) => ({ kind: "points", title, points: [text] });
+  try {
+    const { runSlides } = await import("../src/agent/native-tools/slides.js"), a = await runSlides({ title: "A", slides: [page("one", "x"), page("two", "y"), page("three", "z")] }, ctx), before = readFileSync(a.file);
+    assert.match((await runSlides({ change: [{ slide: 1, remove: true }, { slide: 2, set: { points: [long.repeat(30)] } }] }, ctx)).text, /^error: no file yet\. slide 1: /);
+    assert.match((await runSlides({ change: [{ slide: 1, set: { points: ["short"] } }] }, ctx)).text, /^ok: 2 slides/, "the slide that was taken out stays out");
+    const kept = readFileSync(a.file);
+    assert.match((await runSlides({ title: "B", slides: [page("one", long.repeat(30))] }, ctx)).text, /^error: no file yet/);
+    const b = await runSlides({ change: [{ slide: 1, set: { points: ["short"] } }] }, ctx);
+    assert.notEqual(b.file, a.file);
+    assert.deepEqual([readFileSync(a.file).equals(kept), kept.equals(before)], [true, false]);
+    const stop = new AbortController(), get = async (...x) => { stop.abort(); return ctx.get(...x); };
+    await assert.rejects(runSlides({ title: "C", slides: [{ title: "x", photo: "Honey bee", points: ["y"] }] }, { ...ctx, get, signal: stop.signal }));
+  } finally { delete process.env.OPENSKYDIVE_TALK_FILE; rmSync(home, { recursive: true, force: true }); }
 });

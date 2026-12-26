@@ -5,7 +5,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { LOOKS } from "../../slides/looks.js";
-import { changed, drawAll, lookFor, sheet, toFile, withPhotos } from "../../slides/talk.js";
+import { changed, drawAll, lookFor, ready, sheet, toFile, withPhotos } from "../../slides/talk.js";
+import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { exec, openFileArgs, resolveHomePath } from "./sh.js";
 
 export const SLIDES_HELP = `Makes a whole designed presentation with real photos in a few seconds, as a file: the look, places, sizes and photo credits are done for you. You write the content: one idea a slide, the title says the message ("Vesuvius buried a whole town", not "Vesuvius"), short sentences, different kinds one after the other, a photo on most slides, 6 to 12 slides unless they said how many.
@@ -20,7 +21,7 @@ export const SLIDES_PROPERTIES = {
 };
 const APPS = { powerpoint: "com.microsoft.Powerpoint", keynote: "com.apple.Keynote" };
 const album = new Map(); // photos of this session: words -> photo
-const kept = () => join(platform.stateDir(), "talk.json");
+const kept = () => process.env.OPENSKYDIVE_TALK_FILE || join(platform.stateDir(), "talk.json");
 const last = () => { try { return JSON.parse(readFileSync(kept(), "utf8")); } catch { return null; } };
 const freeName = (dir, title) => { const base = String(title).replace(/[/:\\]/g, "-").replace(/^\.+/, "").trim().slice(0, 80) || "Presentation"; for (let i = 1; ; i++) { const f = join(dir, `${base}${i > 1 ? ` ${i}` : ""}.pptx`); if (!existsSync(f)) return f; } };
 
@@ -40,27 +41,28 @@ export async function runSlides(args = {}, { run = exec, home = homedir(), signa
   if (!changing && !(Array.isArray(args.slides) && args.slides.length)) return { text: "error: slides are needed: a list of slides, each with its kind" };
   const { title, subtitle, by, look: named, for: target } = { ...(changing && { ...before.deck, for: before.for }), ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) };
   if (!String(title ?? "").trim()) return { text: "error: title is required" };
-  const deck = { title, subtitle, by, look: named }, to = Object.hasOwn(APPS, target) ? target : "google";
-  let slides, pages, missing;
+  const deck = { title, subtitle, by, look: named }, to = Object.hasOwn(APPS, target) ? target : "google", mine = changing ? before.file : undefined; // a new talk never takes the file of the one before
+  const keep = (file) => writeFileSync(kept(), JSON.stringify({ deck, slides, for: to, file }), { mode: 0o600 });
+  let slides;
   const style = lookFor(named, { own: to !== "google" }), seen = lookFor(named, { own: true });
   try {
     slides = changing ? changed(before.slides, args.change) : args.slides;
-    const got = await withPhotos(slides, album, { signal, ...(get && { get }) });
-    missing = got.missing;
-    pages = drawAll(style, deck, got.slides);
-    writeFileSync(kept(), JSON.stringify({ deck, slides, for: to, file: before?.file }), { mode: 0o600 }); // also when it is put right in the next call
+    const { slides: full, missing } = await withPhotos(ready(slides), album, { signal, ...(get && { get }) }), pages = drawAll(style, deck, full);
     const dir = resolveHomePath(args.folder || "~/Documents", { home, searchDesktop: true });
     mkdirSync(dir, { recursive: true });
-    const file = changing && before.file && existsSync(before.file) && !args.folder ? before.file : freeName(dir, title);
+    const again = mine && existsSync(mine) && isOwnFile(mine) && !args.folder, file = again ? mine : freeName(dir, title); // what they changed in it themselves is theirs
     writeFileSync(file, toFile(deck, pages, style));
-    writeFileSync(kept(), JSON.stringify({ deck, slides, for: to, file }), { mode: 0o600 });
-    const image = await look(drawAll(seen, deck, got.slides), seen, run);
-    if (to !== "google" && !process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).catch(() => {});
-    const next = to === "google" ? " It is not in Google Slides yet: when the picture is right, open https://slides.new and bring it in with File > Import slides > Upload." : "";
-    return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}`, image, file };
+    rememberWritten(file);
+    keep(file);
+    const image = await look(drawAll(seen, deck, full), seen, run);
+    let shut = image ? "" : " There is no picture of it this time: open it to look at it.";
+    if (to !== "google" && !again && !process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).catch((e) => { shut += ` It could not be opened: ${e.message}`; });
+    const next = again && to !== "google" ? " Its window still shows the slides from before: close it there without saving and open the file again." : to === "google" ? " It is not in Google Slides yet: when the picture is right, open https://slides.new and bring it in with File > Import slides > Upload." : "";
+    return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}${shut}`, image, file };
   } catch (e) {
-    if (e.name === "AbortError") throw e;
-    if (slides && !changing) writeFileSync(kept(), JSON.stringify({ deck, slides, for: to, file: before?.file }), { mode: 0o600 });
-    return { text: `error: not saved yet. ${e.message}\nThe rest is kept: send only change for these slides.` };
+    if (e.name === "AbortError" || signal?.aborted) throw e;
+    if (!slides) return { text: `error: nothing was changed. ${e.message}` };
+    keep(mine);
+    return { text: `error: no file yet. ${e.message}\nEverything sent so far is kept, with these numbers: send only change for what is wrong.` };
   }
 }

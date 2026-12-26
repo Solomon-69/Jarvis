@@ -29,20 +29,39 @@ enum DockRoom {
         area.contains(CGPoint(x: now.midX, y: now.minY + 1)) && now.intersection(area).height >= now.height / 3
     }
 
-    /// Follows the Dock from now on: macOS tells when the free part of the screen changes.
+    /// Follows the Dock from now on: macOS tells when the free part of the screen changes. It then gives some windows an old size of its own (Safari, 27 Dec
+    /// 2026: from a third of the screen to all of it), a moment later than it tells. So it is looked at three times.
     static func watch() {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
-            Task.detached(priority: .utility) { await follow() }
+            Task.detached(priority: .utility) { for wait in [0, 500, 900] { try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000); await follow() } }
+        }
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        timer.schedule(deadline: .now() + 8, repeating: 8, leeway: .seconds(3))
+        timer.setEventHandler { Task.detached(priority: .utility) { await letGo() } }
+        timer.resume()
+        eye = timer
+    }
+    nonisolated(unsafe) private static var eye: DispatchSourceTimer?
+
+    private static func same(_ a: CGRect, _ b: CGRect) -> Bool { max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.width - b.width), abs(a.height - b.height)) <= near }
+
+    /// A window that has changed while the Dock did not was moved by the person: it is theirs from then on.
+    private static func letGo() async {
+        for p in lock.withLock({ puts }) {
+            guard let now = AXHelpers.frame(p.win) else { forget(p.win); continue }
+            if !same(now, p.frame), await MainActor.run(body: { Desk.visibleArea(near: now) }) == p.area { forget(p.win) }
         }
     }
 
     static func follow() async {
+        let dragged = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDragged) < 11 // since letGo looked last
         for p in lock.withLock({ puts }) {
             guard let now = AXHelpers.frame(p.win) else { forget(p.win); continue }
-            guard max(abs(now.minX - p.frame.minX), abs(now.minY - p.frame.minY), abs(now.width - p.frame.width), abs(now.height - p.frame.height)) <= near else { forget(p.win); continue }
-            let area = await MainActor.run { Desk.visibleArea(near: now) }
-            guard area != p.area, let want = WindowLayout.follow(now, was: p.area, area: area) else { continue }
-            if put(p.win, pid: p.pid, at: want, area: area), let got = AXHelpers.frame(p.win) { placed(p.win, pid: p.pid, frame: got, area: area) }
+            if !same(now, p.frame), dragged { forget(p.win); continue }
+            let area = await MainActor.run { Desk.visibleArea(near: p.frame) }, base = same(now, p.frame) ? now : p.frame
+            let want = area == p.area ? base : WindowLayout.follow(base, was: p.area, area: area) ?? base
+            if !same(now, want) || abs(now.maxY - want.maxY) > 0.5 { guard put(p.win, pid: p.pid, at: want, area: area) else { continue } }
+            if let got = AXHelpers.frame(p.win) { placed(p.win, pid: p.pid, frame: got, area: area) }
         }
     }
 

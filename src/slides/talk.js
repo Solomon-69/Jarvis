@@ -1,5 +1,6 @@
 // A whole presentation: from the words of each slide to a file, with photos found on the way, and one picture of all slides to look at.
-import { drawSlide, KIND_NAMES, TooLong } from "./kinds.js";
+import { tidy } from "./check.js";
+import { drawSlide, TooLong } from "./kinds.js";
 import { Page, pptx } from "./draw.js";
 import { lookFor } from "./looks.js";
 import { photosFor } from "./photos.js";
@@ -8,24 +9,24 @@ import { zip } from "./zip.js";
 const MOST = 40, GAP = 24, ACROSS = 3;
 const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 
-/** Every place of a slide where a photo is asked for in words, with a way to put the photo there. */
+/** Every photo a slide asks for in words. */
 function places(slide) {
-  const own = ["string"].includes(typeof slide.photo) ? [{ words: slide.photo, put: (photo) => ({ ...slide, photo }) }] : [];
-  return own.length ? own : ["photos", "points"].flatMap((key) => list(slide[key]).map((p, i) => ({ key, i, words: typeof p === "string" && key === "photos" ? p : p?.photo })).filter((x) => typeof x.words === "string"));
+  return [slide.photo, ...["photos", "points"].flatMap((key) => list(slide[key]).map((p) => p?.photo))].filter((w) => typeof w === "string");
 }
 
 /** The slides with their photos in place; what was not found is left out and said. `album`: photos found before, words -> photo. */
 export async function withPhotos(slides, album = new Map(), deps = {}) {
-  const wanted = [...new Set(slides.flatMap(places).map((p) => p.words))].filter((w) => !album.has(w)), missing = [];
+  const wanted = [...new Set(slides.flatMap(places))].filter((w) => !album.has(w)), missing = [];
   const used = new Set([...album.values()].map((p) => p.name));
   for (const [w, p] of await photosFor(wanted, { ...deps, used })) if (p instanceof Error) missing.push(p.message); else album.set(w, p);
+  deps.signal?.throwIfAborted();
   const get = (w) => (typeof w === "string" ? album.get(w) : w);
   const filled = slides.map((s) => ({
     ...s, photo: get(s.photo),
-    ...(s.photos && { photos: list(s.photos).map((p) => (typeof p === "string" ? { photo: get(p), caption: "" } : { ...p, photo: get(p?.photo) })).filter((p) => p.photo) }),
-    ...(s.points && { points: list(s.points).map((p) => (p && typeof p === "object" ? { ...p, photo: get(p.photo) } : p)) }),
+    ...(s.photos && { photos: s.photos.map((p) => ({ ...p, photo: get(p.photo) })) }),
+    ...(s.points && { points: s.points.map((p) => ({ ...p, photo: get(p.photo) })) }),
   }));
-  return { slides: filled.map((s) => (s.kind === "photo" && !s.photo ? { ...s, kind: "points" } : s.kind === "photos" && !s.photos?.length ? { ...s, kind: "points", points: list(s.points) } : s)), missing: [...new Set(missing)] };
+  return { slides: filled.map((s) => (s.kind === "photo" && !s.photo ? { ...s, kind: "points", points: s.points ?? [] } : s)), missing: [...new Set(missing)] };
 }
 
 /** Changes asked for later: { slide: 3, set: {…} }, { slide: 4, remove: true }, { after: 2, add: {…} }, { slide: 5, to: 2 }. Numbers are those before the changes. */
@@ -33,6 +34,7 @@ export function changed(slides, changes) {
   const row = slides.map((s, i) => ({ n: i + 1, s }));
   for (const c of list(changes)) {
     const at = row.findIndex((r) => r.n === Number(c.slide));
+    if (!c || !(c.add || c.set || c.remove || c.to)) throw new Error(`a change needs set, add, remove or to: ${JSON.stringify(c).slice(0, 80)}`);
     if (c.add) { const after = Number(c.after ?? slides.length), i = after === 0 ? 0 : row.findIndex((r) => r.n === after) + 1; if (after && !i) throw new Error(`there is no slide ${c.after}`); row.splice(i, 0, { n: null, s: c.add }); continue; }
     if (at < 0) throw new Error(`there is no slide ${c.slide}: the talk has ${slides.length}`);
     if (c.remove) row.splice(at, 1);
@@ -42,15 +44,29 @@ export function changed(slides, changes) {
   return row.map((r) => r.s);
 }
 
+/** The slides in the form the drawing knows; what is wrong is said for all of them at once. */
+export function ready(slides) {
+  if (!slides.length || slides.length > MOST) throw new Error(`a talk has 1 to ${MOST} slides`);
+  const all = slides.map(tidy), wrong = all.flatMap((t, i) => t.wrong.map((w) => `slide ${i + 1}: ${w}`));
+  if (wrong.length) throw new TooLong(wrong.join("\n"));
+  return all.map((t) => t.slide);
+}
+
+/** Photos whose names had no room on their own slide are listed on the last one: whoever took them has to be named. */
+function named(look, deck, slides, pages) {
+  const lines = pages.flatMap((p, i) => (p.crowded ? [`Photos on slide ${i + 1}: ${p.pictures.map((x) => x.credit).join("; ")}`] : []));
+  if (!lines.length) return pages;
+  const at = slides.findLastIndex((s) => s.kind === "sources"), n = at < 0 ? pages.length : at, own = at < 0 ? { kind: "sources", title: "Photos" } : slides[at];
+  return pages.toSpliced(n, at < 0 ? 0 : 1, drawSlide(look, deck, { ...own, lines: [...list(own.lines), ...lines] }, n + 1));
+}
+
 /** Draws every slide. Whatever does not fit is said for all slides at once, so that it is put right in one go. */
 export function drawAll(look, deck, slides) {
-  if (!slides.length || slides.length > MOST) throw new Error(`a talk has 1 to ${MOST} slides`);
   const wrong = [], pages = slides.map((s, i) => {
-    if (s.kind && !KIND_NAMES.includes(s.kind)) wrong.push(`slide ${i + 1}: there is no kind ${s.kind} (${KIND_NAMES.join(", ")})`);
     try { return drawSlide(look, deck, s, i + 1); } catch (e) { if (!(e instanceof TooLong)) throw e; wrong.push(`slide ${i + 1}: ${e.message}`); return null; }
   });
   if (wrong.length) throw new TooLong(wrong.join("\n"));
-  return pages;
+  return named(look, deck, slides, pages);
 }
 
 export const toFile = (deck, pages, look) => zip(pptx(pages, { title: deck.title, look }));

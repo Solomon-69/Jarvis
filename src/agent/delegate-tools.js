@@ -19,6 +19,7 @@ import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
+import { imageSize } from "../vision/grounding.js";
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -74,7 +75,9 @@ export class DelegateTools {
   async direct(name, args, signal) {
     const r = await quickest(this, name, args, () => withRules(this.rules, () => runNativeTool(name, args, nativeContext(this, signal))));
     stageOf(this).show(name, args, r);
-    return text(r.text, r.text.startsWith("error"));
+    const out = text(r.text, r.text.startsWith("error"));
+    if (r.image) out.content.push({ type: "image", data: r.image.toString("base64"), mimeType: imageSize(r.image)?.mime ?? "image/png" }); // slides: a look at its own work
+    return out;
   }
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone

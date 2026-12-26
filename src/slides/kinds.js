@@ -15,7 +15,7 @@ const point = (p) => (typeof p === "string" ? { head: "", text: clean(p) } : { h
 function words(page, text, x, y, w, h, o = {}) {
   const t = clean(text), font = o.font ?? page.look.text;
   if (!t) return 0;
-  const size = sizeFor([{ text: t, w, h }], font, o.size ?? 14, o.least ?? 11, o.bold);
+  const size = sizeFor([{ text: t, w, h: h - (t.split("\n").length - 1) * (o.gap ?? 0) }], font, o.size ?? 14, o.least ?? 11, o.bold);
   if (size === null) throw new TooLong(`“${t.slice(0, 60)}…” is too long for its place: ${Math.max(20, Math.floor(t.length * 0.7 / 10) * 10)} characters at most`);
   page.text(t, x, y, w, h, { ...o, font, size });
   return size;
@@ -23,9 +23,9 @@ function words(page, text, x, y, w, h, o = {}) {
 const title = (page, text, x = L, w = WIDE, y = TOP, size = 30) => words(page, text, x, y, w, 50, { font: page.look.title, size, least: 20, bold: true, title: true, anchor: "ctr" });
 
 /** The points of one page, all at the same size, each with its number, its heading and its words. Returns nothing: it fills the height it is given. */
-function points(page, all, x, y, w, h, { numbers = true, most = 14, on = page.look.block } = {}) {
+function points(page, all, x, y, w, h, { numbers = true, most = 14, least = 11.5, on = page.look.block } = {}) {
   const ps = all.map(point), step = h / ps.length, left = numbers ? 32 : 0, headSize = Math.min(20, most + 2), headH = (p) => (p.head ? heightOf(p.head, w - left, page.look.title, headSize, true) + 3 : 0);
-  const size = sizeFor(ps.map((p) => ({ text: p.text, w: w - left, h: step - headH(p) - 8 })), page.look.text, most, 10.5);
+  const size = sizeFor(ps.map((p) => ({ text: p.text, w: w - left, h: step - headH(p) - 8 })), page.look.text, most, least);
   if (size === null) throw new TooLong(`${ps.length} points do not fit beside each other here: shorten them to about ${Math.max(40, Math.floor((w - left) / 6) * 2)} characters each`);
   ps.forEach((p, i) => {
     const at = y + i * step, hh = headH(p);
@@ -61,7 +61,9 @@ function frame(page, deck, slide, n) {
   if (label) page.text(short(label, 280, look.title, 12), 480 - 144, y, 288, 20, { ...head, align: "ctr", name: "Label" });
   page.text(String(n), R - 100, y, 100, 20, { ...head, align: "r", name: "Page number" });
   const credits = page.pictures.map((p) => p.credit).filter(Boolean);
-  if (credits.length) page.text(`Photo: ${credits.join("; ")}`.slice(0, 150), L, 507, WIDE, 14, { size: 8.5, colour: look.soft, name: "Credit" });
+  const line = `Photo: ${credits.join("; ")}`;
+  page.crowded = credits.length > 0 && widthOf(line, look.text, 8.5) > WIDE; // then they are named on the last slide (talk.js)
+  if (credits.length) page.text(page.crowded ? "Photos: see the last slide" : line, L, 507, WIDE, 14, { size: 8.5, colour: look.soft, name: "Credit" });
 }
 
 const KINDS = {
@@ -74,8 +76,8 @@ const KINDS = {
     const h = heightOf(clean(d.title), w, look.title, size, true) + 4, below = y + 18 + h;
     page.text(clean(d.title), L, y + 18, w, h, { font: look.title, size, bold: true, title: true });
     words(page, d.subtitle, L, below + 6, w, wide ? 40 : 64, { font: look.title, size: 22, least: 13, italic: true, colour: look.soft });
-    words(page, d.by, L, 486, photo && !wide ? w : 480, 24, { size: 13, colour: look.soft });
-    if (photo) page.text(`Photo: ${photo.credit}`.slice(0, 90), wide ? 546 : L, wide ? 490 : 510, wide ? 360 : w, 14, { size: 8.5, colour: look.soft, align: wide ? "r" : "l", name: "Credit" });
+    words(page, d.by, L, 480, photo && !wide ? w : 480, 24, { size: 13, colour: look.soft });
+    if (photo) words(page, `Photo: ${photo.credit}`, wide ? 546 : L, wide ? 488 : 508, wide ? 360 : w, 24, { size: 8.5, least: 6, colour: look.soft, align: wide ? "r" : "l", name: "Credit" });
   },
   /** Two to six things in a grid: what the talk is about, or what belongs together. */
   grid(page, d) {
@@ -132,7 +134,7 @@ const KINDS = {
   photos(page, d) {
     const ps = list(d.photos), n = ps.length, columns = n <= 3 ? n : n === 4 ? 2 : Math.ceil(n / 2), rows = Math.ceil(n / columns), gap = 24, w = (WIDE - gap * (columns - 1)) / columns, y = TOP + 60, h = (END - y - 16 * (rows - 1)) / rows;
     title(page, d.title);
-    ps.forEach((p, i) => { const x = L + (i % columns) * (w + gap), at = y + Math.floor(i / columns) * (h + 16), text = clean(p.caption), c = text ? Math.min(40, heightOf(text, w, page.look.text, 12)) + 2 : 0; page.picture(p.photo ?? p, x, at, w, h - c - 6); words(page, text, x, at + h - c, w, c, { size: 12, least: 10, align: "ctr", colour: page.look.soft }); });
+    ps.forEach((p, i) => { const x = L + (i % columns) * (w + gap), at = y + Math.floor(i / columns) * (h + 16), text = clean(p.caption), c = text ? Math.min(40, heightOf(text, w, page.look.text, 12)) + 2 : 0; if (p.photo) page.picture(p.photo, x, at, w, h - c - 6); else page.shape("rect", x, at, w, h - c - 6, { colour: page.look.block }); words(page, text, x, at + h - c, w, c, { size: 12, least: 10, align: "ctr", colour: page.look.soft }); });
   },
   /** One to four big numbers. */
   numbers(page, d) {
@@ -150,7 +152,13 @@ const KINDS = {
     words(page, d.by, L + 28, 360, WIDE - 60, 30, { size: 14, colour: page.look.soft });
   },
   /** Points without a photo. */
-  points(page, d) { title(page, d.title); const end = d.so ? 418 : END; points(page, list(d.points), L, TOP + 72, WIDE, end - TOP - 72, { most: 24 }); so(page, d.so, L, 430, WIDE, 58); },
+  points(page, d) {
+    title(page, d.title);
+    const end = d.so ? 418 : END, y = TOP + (d.caption ? 96 : 72);
+    words(page, d.caption, L, TOP + 54, WIDE, 34, { size: 14, italic: true, colour: page.look.soft });
+    if (d.points?.length) points(page, d.points, L, y, WIDE, end - y, { most: 24, least: 15 });
+    so(page, d.so, L, 430, WIDE, 58);
+  },
   sources(page, d) { title(page, d.title ?? "Sources"); words(page, list(d.lines).map(clean).join("\n"), L, TOP + 66, WIDE, END - TOP - 66, { size: 17, least: 9, gap: 6 }); },
 };
 export const KIND_NAMES = Object.keys(KINDS);
