@@ -13,7 +13,7 @@ struct ClaudeCodeSection: View {
                     switch link.state {
                     case .looking: HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking…").foregroundStyle(.secondary) }
                     case .missing:
-                        Button("Install Claude Code") { Task { note = await Assistant.claude.start() } }.buttonStyle(.borderedProminent)
+                        Button("Install Claude Code") { note = Assistant.claude.useTerminal() }.buttonStyle(.borderedProminent)
                         Text("Its maker's own installer opens in Terminal, and you sign in there.").foregroundStyle(.secondary)
                     case .apart, .connected: good("Found")
                     }

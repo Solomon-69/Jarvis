@@ -4,8 +4,8 @@ import SwiftUI
 
 struct AssistantsSection: View {
     @ObservedObject var supervisor: ServiceSupervisor
-    @State private var waiting: Assistant?
-    @State private var problem: String?
+    /// The one whose steps are open.
+    @State private var open: Assistant?
 
     private var decider: DeciderStatus? { supervisor.health?.decider }
     /// It decides while its session is attached, unless a model of this Mac or one with a key was picked.
@@ -13,8 +13,7 @@ struct AssistantsSection: View {
 
     var body: some View {
         Section {
-            ForEach(Assistant.allCases) { a in row(a).padding(.vertical, 5) }
-            if let problem { Text(problem).font(.caption).foregroundStyle(.red) }
+            ForEach(Assistant.allCases) { a in AssistantRow(assistant: a, inUse: inUse(a), attached: a.attached(decider), open: $open).padding(.vertical, 5) }
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose a model").font(.title3.weight(.semibold)).foregroundStyle(.primary)
@@ -28,38 +27,52 @@ struct AssistantsSection: View {
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+}
 
-    private func row(_ a: Assistant) -> some View {
-        HStack(spacing: 12) {
-            AssistantTile(assistant: a)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(verbatim: a.title).font(.system(size: 14, weight: .semibold))
-                    if a == .claude { BrainTag(text: String(ui: "Best results"), accent: true) }
+/// One AI: what it is, whether it is in use, and its steps while it is being connected or when that failed.
+private struct AssistantRow: View {
+    let assistant: Assistant, inUse: Bool, attached: Bool
+    @Binding var open: Assistant?
+    @ObservedObject private var link: AssistantLink
+
+    init(assistant: Assistant, inUse: Bool, attached: Bool, open: Binding<Assistant?>) {
+        (self.assistant, self.inUse, self.attached, _open) = (assistant, inUse, attached, open)
+        link = .of(assistant)
+    }
+
+    private var shows: Bool { open == assistant && (link.isBusy || link.trouble != nil || (link.state == .connected && !inUse)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                AssistantTile(assistant: assistant)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: assistant.title).font(.system(size: 14, weight: .semibold))
+                        if assistant == .claude { BrainTag(text: String(ui: "Best results"), accent: true) }
+                    }
+                    Text(inUse ? assistant.line : assistant.account).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(a.line).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if link.isBusy { PillButton(title: String(ui: "Cancel"), accent: false) { link.cancel() } }
+                else if inUse {
+                    Label("In use", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(OnbStatus.green)
+                    Menu {
+                        Button("Repair the connection") { begin() }
+                        Button("Disconnect") { link.disconnect() }
+                    } label: { Image(systemName: "ellipsis.circle").font(.system(size: 15)) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for \(assistant.title)")
+                } else {
+                    PillButton(title: open == assistant && link.trouble != nil ? String(ui: "Try again") : assistant.binary == nil ? String(ui: "Set up") : String(ui: "Connect"), accent: true) { begin() }
+                }
             }
-            Spacer(minLength: 8)
-            if inUse(a) {
-                Label("In use", systemImage: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(OnbStatus.green)
-            } else if waiting == a {
-                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Sign in in Terminal…").font(.system(size: 12)).foregroundStyle(.secondary) }
-            } else {
-                PillButton(title: a.binary == nil ? String(ui: "Set up") : String(ui: "Use"), accent: a.binary != nil) { start(a) }
-            }
+            if shows { AssistantSteps(link: link).padding(.leading, 58) }
         }
-        .accessibilityIdentifier("assistant-\(a.rawValue)")
+        .animation(.spring(response: 0.36, dampingFraction: 0.88), value: shows)
+        .accessibilityIdentifier("assistant-\(assistant.rawValue)")
     }
 
-    private func start(_ a: Assistant) {
-        waiting = a
-        Task {
-            problem = await a.start()
-            // The row follows the service (inUse); the wait ends with it, or when the sign-in was given up.
-            for _ in 0..<(problem == nil ? 150 : 0) where !inUse(a) && waiting == a { try? await Task.sleep(for: .seconds(2)) }
-            if waiting == a { waiting = nil }
-        }
-    }
+    private func begin() { open = assistant; link.connect() }
 }
 
 extension Assistant {

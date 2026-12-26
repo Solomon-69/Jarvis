@@ -1,43 +1,19 @@
-// Onboarding page 3 for an AI the user has: one button starts it out of sight (Assistant). When its program is not on this Mac or is
-// signed out, Terminal opens with the maker's own installer and sign-in; the user signs in there and this page follows whether
-// the session is attached. Back (top left) returns to the choice.
+// Onboarding page 3 for an AI the user has: one button connects it, out of sight but for the sign-in in the browser (AssistantLink). Each step is
+// shown as it goes (AssistantSteps). Back (top left) returns to the choice.
 import SwiftUI
-
-@MainActor
-final class OnboardingAssistantModel: ObservableObject {
-    @Published var connected = false
-    @Published var waiting = false
-    @Published var error: String?
-
-    /// Reads the service's state every two seconds while the page shows.
-    func follow(_ a: Assistant) async {
-        let url = URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)/health")!
-        while !Task.isCancelled {
-            if let (data, _) = try? await URLSession.shared.data(from: url),
-               let h = try? JSONDecoder().decode(ServiceHealth.self, from: data) {
-                connected = a.attached(h.decider)
-                if connected { waiting = false }
-            }
-            try? await Task.sleep(for: .seconds(2))
-        }
-    }
-
-    func start(_ a: Assistant) {
-        waiting = true
-        Task {
-            error = await a.start()
-            if error != nil { waiting = false }
-        }
-    }
-}
 
 struct AssistantPage: View {
     let assistant: Assistant
     var next: () -> Void
     /// Switches to a model on this Mac.
     var useLocalModel: () -> Void
-    @StateObject private var model = OnboardingAssistantModel()
+    @ObservedObject private var link: AssistantLink
     private var name: String { assistant.title }
+
+    init(assistant: Assistant, next: @escaping () -> Void, useLocalModel: @escaping () -> Void) {
+        (self.assistant, self.next, self.useLocalModel) = (assistant, next, useLocalModel)
+        link = .of(assistant)
+    }
 
     var body: some View {
         OnbPage(title: String(ui: "Connect \(name)"), subtitle: String(ui: "You sign in yourself, once, with the plan you already have. Jarvis never sees that sign-in.")) {
@@ -53,42 +29,31 @@ struct AssistantPage: View {
                 }
             }
         } footer: {
-            if !model.connected {
-                SecondaryLink(title: String(ui: "Use a model on this Mac instead"), fill: false, action: useLocalModel).fixedSize()
-                SecondaryLink(title: String(ui: "Do this later"), fill: false, action: next).fixedSize()
+            if link.state != .connected {
+                SecondaryLink(title: String(ui: "Use a model on this Mac instead"), fill: false) { link.cancel(); useLocalModel() }.fixedSize()
+                SecondaryLink(title: String(ui: "Do this later"), fill: false) { link.cancel(); next() }.fixedSize()
             }
             Spacer()
-            if model.connected { OnbPrimaryButton(title: String(ui: "Continue"), action: next) }
-            else {
-                OnbPrimaryButton(title: model.waiting ? String(ui: "Waiting for you to sign in…") : String(ui: "Connect \(name)")) { model.start(assistant) }
-                    .disabled(model.waiting)
-            }
+            if link.state == .connected { OnbPrimaryButton(title: String(ui: "Continue"), action: next) }
+            else if link.isBusy { OnbPrimaryButton(title: String(ui: "Cancel")) { link.cancel() } }
+            else { OnbPrimaryButton(title: link.trouble == nil ? String(ui: "Connect \(name)") : String(ui: "Try again")) { link.connect() } }
         }
-        .task { await model.follow(assistant) }
     }
 
     private var status: some View {
         VStack(alignment: .leading, spacing: 14) {
-            AssistantTile(assistant: assistant)
-            if model.connected {
-                Label(String(ui: "\(name) is connected"), systemImage: "checkmark.circle.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(OnbStatus.green)
-                line(String(ui: "It runs out of sight. Click Continue to go on."))
-            } else if model.waiting {
-                Text(String(ui: "Sign in to \(name)")).font(.system(size: 18, weight: .semibold))
-                line(String(ui: "Sign in in the Terminal window that opened. This page updates by itself."))
-                ActionPill(title: String(ui: "Cancel"), accent: false) { model.waiting = false }
-            } else {
-                Text(String(ui: "Press Connect \(name)")).font(.system(size: 18, weight: .semibold))
-                line(assistant.binary != nil ? String(ui: "The first time, a Terminal window opens so you can sign in.")
-                    : String(ui: "A Terminal window opens, gets \(assistant.program) from its maker and asks you to sign in. It takes about a minute."))
+            HStack(spacing: 12) {
+                AssistantTile(assistant: assistant)
+                Text(link.state == .connected ? String(ui: "\(name) is ready") : assistant.account).font(.system(size: 14, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             }
-            if let error = model.error { Text(error).font(.system(size: 13)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            AssistantSteps(link: link)
+            if link.state == .idle {
+                Text(assistant.binary != nil ? String(ui: "It takes a few seconds when you are signed in already.") : String(ui: "It takes about a minute. You sign in in your browser, on \(assistant.maker)'s own page."))
+                    .font(.system(size: 13)).foregroundStyle(Onb.secondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .foregroundStyle(.white)
-    }
-
-    private func line(_ text: String) -> some View {
-        Text(text).font(.system(size: 13)).foregroundStyle(Onb.secondary).fixedSize(horizontal: false, vertical: true)
+        .environment(\.colorScheme, .dark)
     }
 }
 

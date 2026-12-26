@@ -1,7 +1,7 @@
 // The AI assistants the user may already have: Claude, ChatGPT and Gemini. Each decides the command bar's tasks through its maker's
 // own, unmodified program (Claude Code, Codex, Antigravity), which the service runs out of sight (src/channel/hidden.js); no window
-// of theirs has to be open. Terminal opens once, when the program is not on this Mac or is signed out: the maker's own installer and
-// sign-in run there and the user signs in themselves. This app never reads, copies or stores that sign-in.
+// of theirs has to be open. Installing it and signing in happen out of sight too (AssistantLink), the user signs in on the maker's own page
+// in the browser. This app never reads, copies or stores that sign-in.
 import AppKit
 
 @MainActor
@@ -15,7 +15,7 @@ enum Assistant: String, CaseIterable, Identifiable {
     /// The program behind it and who makes it, for the line that says what Set up installs.
     var program: String { self == .claude ? "Claude Code" : self == .codex ? "Codex" : "Antigravity" }
     private var command: String { self == .claude ? "claude" : self == .codex ? "codex" : "agy" }
-    private var installer: String {
+    var installer: String {
         switch self {
         case .claude: return "https://claude.ai/install.sh"
         case .codex: return "https://chatgpt.com/codex/install.sh"
@@ -48,22 +48,26 @@ enum Assistant: String, CaseIterable, Identifiable {
 
     static func anyAttached(_ decider: DeciderStatus?) -> Bool { allCases.contains { $0.attached(decider) } }
 
-    /// Has the service start the session, or opens the installer and the sign-in in Terminal; returns why it could not, or nil.
-    func start() async -> String? {
-        let url = URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)/agent/connect")!
+    private static var url: URL { URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)/agent/connect")! }
+    private var body: String { "{\"agent\":\"\(rawValue)\"}" }
+
+    private static func post(_ body: String) async -> String? {
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = Data(body.utf8)
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let state = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["state"] as? String else {
-            return String(ui: "The service is not running yet. Try again in a moment.")
-        }
-        guard ["signin", "missing"].contains(state) else { return state == "error" ? String(ui: "\(title) did not start. Try again.") : nil }
-        return setUp(then: url)
+        guard let (data, _) = try? await URLSession.shared.data(for: req) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["state"] as? String
     }
 
-    private var body: String { "{\"agent\":\"\(rawValue)\"}" }
+    /// Has the service start its session: what became of it ("starting", "ready", "signin", "missing", "error"), or nil without a service.
+    func begin() async -> String? { await Self.post(body) }
+
+    /// None of them decides any more. The person stays signed in to the maker's program.
+    static func leave() async { _ = await post("{\"agent\":\"\"}") }
+
+    /// The way round when a program does not work out of sight: the maker's installer and sign-in in a Terminal window. Returns why it could not, or nil.
+    func useTerminal() -> String? { setUp(then: Self.url) }
 
     private func setUp(then url: URL) -> String? {
         let dir = StateDir.url.appendingPathComponent("assistants"), file = dir.appendingPathComponent("Connect \(title).command")
