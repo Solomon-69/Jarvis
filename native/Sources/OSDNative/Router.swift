@@ -202,6 +202,8 @@ final class Router {
             return try await typeTargetOp(req)
         case "key":
             return try keyOp(app: try await requireApp(req), req: req)
+        case "keys":
+            return try keysOp(app: try await requireApp(req), req: req)
         default:
             throw NativeError.invalidArgs("unknown op: \(op)")
         }

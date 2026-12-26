@@ -58,6 +58,8 @@ export async function checkInput(x, app, method, args) {
     if (method === "clickText") return judgePress({ labels: [args[0]], bundle: app }, said());
     if (method === "menu") return judgePress({ labels: [String((args[0] ?? []).at(-1) ?? "")], role: "AXMenuItem", bundle: app }, said());
     if (method === "key") { p = await probe(x, app); return judgeKey(args[0], p, said(), app); }
+    // Several keys at once: only the first may be one that depends on what has the focus (fast/steps.js cuts the row there).
+    if (method === "keys") { p = await probe(x, app); return (args[0] ?? []).map((k) => judgeKey(k, p, said(), app)).find(Boolean) ?? null; }
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };

@@ -152,6 +152,8 @@ export async function canvasClick(x, app, target, opts, send, deps = {}) {
   // An element the last AX read names as a control is never clicked twice (notCanvas below), so the
   // screen hashes that only decide a second click are skipped: they cost 1-2 s a click (2026-12-21).
   if (Number.isInteger(target) && isControl(x.dumps?.get(app), target)) return send();
+  // With the app in front the first click was already the kind the second would be: nothing to compare.
+  if (x.inFront?.(app)) return send();
   const before = await x.hash(app).catch(() => null);
   const r = await send();
   if (before === null || r !== "ok") return r;

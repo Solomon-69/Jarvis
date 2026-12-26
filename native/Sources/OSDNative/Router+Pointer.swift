@@ -27,6 +27,7 @@ extension Router {
             }
             if let pt = pointVal(req["target"]) {
                 let (win, size) = try windowAndSize(app, req)
+                if button == "left", count == 1, OpenMenu.click(pid: app.pid, at: WindowEventPoster.resolvePoints(pixelPoint: pt, windowFrame: win.frame, frameSize: size).global) { return [:] }
                 try PointerLocator.shared.click(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, point: pt, button: button, count: count, holdMs: holdMs, flags: WindowEventPoster.modifierFlags(mods, bundleID: app.bundleID))
                 return [:]
             }

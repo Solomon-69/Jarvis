@@ -18,7 +18,7 @@ import { actionResult, fromHelperReply } from "../action-result.js";
 import { NativeInput } from "./native/input.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
-const ACTIONS = new Set(["click", "type", "key", "drag", "scroll", "menu"]);
+const ACTIONS = new Set(["click", "type", "key", "keys", "drag", "scroll", "menu"]);
 const NO_LAUNCH = new Set(["pid", "reset", "quit"]);
 const PID_TTL_MS = 10000;
 
@@ -32,6 +32,7 @@ export class NativeExecutor extends NativeInput {
     this.timeoutMs = timeoutMs;
     this.canDraw = deps.draw ?? platform.draw;
     this.pen = deps.pen ?? drawFront;
+    this.fronts = new Map();
     this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
@@ -196,8 +197,12 @@ export class NativeExecutor extends NativeInput {
       const w = await this.op("window", { app }, 3000);
       return this.op("probe", { app, target: [target.global[0] - w.x, target.global[1] - w.y], window: w.windowId, size: { width: w.width, height: w.height } }, 3000);
     }
-    return this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
+    const p = await this.op("probe", { app, ...(target !== undefined && { target }), ...this.measured(app, target) }, 3000);
+    this.fronts.set(app, { front: p?.front === true, at: Date.now() });
+    return p;
   }
+  /** Whether the app was in front when its last input was checked, a moment ago. */
+  inFront(app) { const f = this.fronts.get(app); return !!f?.front && Date.now() - f.at < 1000; }
   /** What is written in the focused text, {text} (native ActionProbe.subject): a Reply button beside it sends. */
   async subject(app) { try { return await this.op("subject", { app }, 2000); } catch { return {}; } }
   // The macOS questions open now (native SystemPopups): [{app, text, buttons}] or {app, password: true}.

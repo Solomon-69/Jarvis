@@ -47,4 +47,15 @@ extension Router {
             return out
         } }
     }
+
+    /// Different keys in a row, for an app in front (an editor's shortcuts); behind another app each goes the careful way above.
+    func keysOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
+        guard let keys = req["keys"] as? [String], !keys.isEmpty else { throw NativeError.invalidArgs("keys requires a list of keys") }
+        for (i, key) in keys.prefix(200).enumerated() {
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else { _ = try keyOp(app: app, req: ["key": key]); continue }
+            try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key) } }
+            if i + 1 < keys.count { usleep(6_000) }
+        }
+        return ["pressed": keys.count]
+    }
 }

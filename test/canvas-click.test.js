@@ -187,3 +187,9 @@ test("an element the last AX read names as a control is clicked once, with no sc
   await canvasClick(x, "App", 9, {}, sender(x.log), deps(x.log, { roles: ["AXButton"], actions: ["AXPress"] }));
   assert.equal(x.log[0], "hash");
 });
+
+test("with the app in front one click is all: no pictures are compared", async () => {
+  const x = { ...fakeX(), inFront: () => true };
+  assert.equal(await canvasClick(x, "App", [100, 50], {}, sender(x.log), deps(x.log)), "ok");
+  assert.deepEqual(x.log, ["click"]);
+});

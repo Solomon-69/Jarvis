@@ -112,6 +112,7 @@ extension Router {
             out = ActionProbe.describe(pid: app.pid, element: ActionProbe.focused(pid: app.pid))
         }
         out["bundle_id"] = app.bundleID
+        out["front"] = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid
         return out
     }
 }

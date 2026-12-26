@@ -1,4 +1,5 @@
 import AppKit
+import os
 import ApplicationServices
 import Carbon
 import CoreGraphics
@@ -172,6 +173,10 @@ enum TextInput {
     /// Unreadable values (secure fields) and a selection that already equals the text cannot be checked
     /// and are taken at the write's word.
     static func insertLanded(_ el: AXUIElement, text: String, timeoutMs: Int = 250) -> Bool {
+        var pid: pid_t = 0
+        AXUIElementGetPid(el, &pid)
+        let kind = "\(pid) \(AXHelpers.str(el, kAXRoleAttribute)) \(AXHelpers.str(el, kAXDescriptionAttribute))"
+        if deafFields.withLock({ $0.contains(kind) }) { return false } // it ignored such a write before: keys at once
         let before = readValue(el)
         let selected = readString(el, kAXSelectedTextAttribute)
         guard setSelectedText(el, text: text) else { return false }
@@ -179,10 +184,13 @@ enum TextInput {
         let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
         while true {
             if let after = readValue(el), after != before { return true }
-            if Date() >= deadline { return false }
+            if Date() >= deadline { deafFields.withLock { _ = $0.insert(kind) }; return false }
             usleep(20_000)
         }
     }
+
+    /// Kinds of fields that answered success to such a write and ignored it (the number boxes of Adobe apps).
+    private static let deafFields = OSAllocatedUnfairLock(initialState: Set<String>())
 
     /// The element's value when it has a readable string value, else nil (absent, secure or not text).
     static func readValue(_ el: AXUIElement) -> String? { readString(el, kAXValueAttribute) }

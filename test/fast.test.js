@@ -238,3 +238,9 @@ test("a menu command that is off for a moment is tried again", async () => {
   let n = 0; const x = { menu: async () => { if (++n < 3) throw new Error("the menu command A is switched off now"); return { chose: "A" }; } };
   assert.equal(await fastStep({ x }, "A", { menu: "A" }, { on: async () => {} }), "chose A");
 });
+
+test("a run of keys goes out in rows, and one that presses what has the focus starts a row of its own", async () => {
+  const rows = [], x = { keys: async (app, l) => { rows.push(l); }, key: async (app, k) => { rows.push([k]); } };
+  await fastStep({ x }, "A", { keys: "cmd+shift+a pad:60 d Return" }, { on: async () => {} });
+  assert.deepEqual(rows, [["cmd+shift+a", "kp_6", "kp_0"], ["kp_enter", "d"], ["Return"]]);
+});
