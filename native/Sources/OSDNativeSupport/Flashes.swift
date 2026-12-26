@@ -30,8 +30,10 @@ public struct ColourPicture: Sendable, Equatable {
 public struct Flashes: Sendable {
     public struct Spot: Sendable, Equatable { public let x: Int, y: Int, width: Int, height: Int, area: Int; public let at: Int }
     private var frames: [(at: Int, picture: ColourPicture)] = []
-    private static let least = 12, most = 400
-    public init() {}
+    private static let least = 12, most = 400, answerMs = 450
+    private let own: [(x: Int, y: Int)]
+    /// `own`: where one has just pressed oneself. A page lights that up as its answer, and it is no part of the pattern.
+    public init(own: [(x: Int, y: Int)] = []) { self.own = own }
 
     public var count: Int { frames.count }
     public var lastChange: Int { frames.last?.at ?? 0 }
@@ -71,6 +73,9 @@ public struct Flashes: Sendable {
             done += lit.map(\.spot); lit = still
         }
         done += lit.map(\.spot)
+        for p in own { // once for each press, and only right at the beginning
+            if let i = done.indices.filter({ i in let s = done[i]; return s.at < Self.answerMs && abs(s.x - p.x) <= s.width / 2 + 1 && abs(s.y - p.y) <= s.height / 2 + 1 }).min(by: { done[$0].at < done[$1].at }) { done.remove(at: i) }
+        }
         if fresh, let first = frames.first?.at { done.removeAll { $0.at == first } }
         guard let largest = done.map(\.area).max() else { return frames.count > 1 && frames[0].picture.share(from: rest) > 0.7 ? nil : [] }
         return done.filter { $0.area * 10 >= largest * 4 }.sorted { ($0.at, $0.y / max(1, $0.height), $0.x) < ($1.at, $1.y / max(1, $1.height), $1.x) }

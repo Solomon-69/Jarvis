@@ -13,7 +13,7 @@ export async function watch(x, app, step, { signal, on }) {
   let last = [], pressed = 0;
   for (let n = 1; n <= rounds; n++) {
     const so = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long` : "", before = so && `${so}; then `;
-    const r = await eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true }) }, so);
+    const r = await eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
     if (r.other) return `${before}the picture there became another one: look at it`;
     if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
     last = r.spots;

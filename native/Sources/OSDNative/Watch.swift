@@ -28,8 +28,8 @@ enum Watch {
     }
 
     /// The spots that lit up, in points of the window. Waits up to `maxMs`, and ends once all is still again for longer than the pattern's own pauses.
-    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, after: Bool, maxMs: Int) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
-        var flashes = Flashes(), looks = 0, rest = 1500
+    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, after: Bool, own: [CGPoint], maxMs: Int) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
+        var flashes = Flashes(own: own.map { (Int($0.x - area.minX) / shrink, Int($0.y - area.minY) / shrink) }), looks = 0, rest = 1500
         let began = Date(), stops = stopped(pid)
         func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
         while ms() < maxMs, stopped(pid) == stops {
@@ -115,7 +115,8 @@ extension Router {
             let r = try await Shown.shared.text(pid: app.pid, window: win, area: area, next: read == "next", maxMs: most)
             return ["text": r.text, "changed": r.changed, "ms": r.ms]
         }
-        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, after: req["after"] as? Bool ?? false, maxMs: most)
+        let own = (req["own"] as? [[Any]] ?? []).compactMap { p in p.count == 2 ? doubleVal(p[0]).flatMap { x in doubleVal(p[1]).map { CGPoint(x: x * scale, y: $0 * scale) } } : nil }
+        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, after: req["after"] as? Bool ?? false, own: own, maxMs: most)
         guard let spots = r.spots else { return ["other": true, "looks": r.looks, "ms": r.ms] }
         return ["looks": r.looks, "ms": r.ms, "spots": spots.map { s in
             [((area.minX + (Double(s.x) + 0.5) * 4) / scale).rounded(), ((area.minY + (Double(s.y) + 0.5) * 4) / scale).rounded(), Double(s.at)]

@@ -32,6 +32,9 @@ import Foundation
         // one's own last press is still lit at the first look, then the new pattern comes
         var own = Flashes(); for (i, p) in [board([5: 1]), board([5: 0.5]), board([:]), board([2: 1]), board([:]), board([5: 1]), board([:])].enumerated() { own.see(p, at: i * 100) }
         expect(own.spots(fresh: true)?.map(square) == [2, 5], "the answer to one's own press is left out: \(String(describing: own.spots(fresh: true)?.map(square)))")
+        // the answers to one's own last presses come a moment after the first look; the pattern may begin with one of the same squares
+        var late = Flashes(own: [(x: 61, y: 51), (x: 83, y: 29)]); for (i, p) in [board([:]), board([4: 1]), board([4: 1, 2: 1]), board([2: 1]), board([:]), board([:]), board([4: 1]), board([:]), board([7: 1]), board([:])].enumerated() { late.see(p, at: i * 100) }
+        expect(late.spots(fresh: true)?.map(square) == [4, 7], "late answers are left out: \(String(describing: late.spots(fresh: true)?.map(square)))")
         // how long to wait: the rhythm of the pattern, longer while something is lit, long when only one was seen
         func patience(_ frames: [(Int, ColourPicture)]) -> Int { var f = Flashes(); for (at, p) in frames { f.see(p, at: at) }; return f.patience(fresh: false) }
         expect(patience([(0, board([:])), (100, board([1: 1])), (400, board([:]))]) == 1500, "one flash")
