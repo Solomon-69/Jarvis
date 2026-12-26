@@ -1,0 +1,41 @@
+// Seeing and answering in one go: a pattern that lights up is pressed again in its order, and a signal is answered the moment it comes.
+// Nothing is asked between seeing and pressing: Claude needs 1.6 s for a look, a board gives half a second.
+const MOST_ROUNDS = 100, PATTERN_MS = 30_000, SIGNAL_MS = 20_000;
+const point = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), area = (a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
+const say = (spots) => spots.map(([x, y]) => `[${x}, ${y}]`).join(" ");
+
+/** {watch: [x, y, width, height]}: what lights up there, in its order. With press: the same spots are pressed at once; with times: round after round, until nothing lights up any more. */
+export async function watch(x, app, step, { signal, on }) {
+  if (typeof x.watch !== "function") throw new Error("watch is not available here: observe again and again");
+  if (!area(step.watch)) throw new Error("watch needs an area of the last picture, for example {watch: [200, 150, 400, 400], press: true}");
+  const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || 1), MOST_ROUNDS) : 1;
+  let last = [], pressed = 0;
+  for (let n = 1; n <= rounds; n++) {
+    const r = await x.watch(app, { area: step.watch, waitMs: PATTERN_MS });
+    const before = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long; then ` : "";
+    if (signal?.aborted) throw new Error(`interrupted after ${n - 1} rounds`);
+    if (r.other) return `${before}the picture there became another one: look at it`;
+    if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
+    last = r.spots;
+    if (!step.press) return `lit up, in this order: ${say(last)}`;
+    for (const [px, py] of last) {
+      if (signal?.aborted) throw new Error(`interrupted in round ${n}`);
+      await on("click", [px, py]);
+      await x.click(app, [px, py]);
+      pressed++;
+    }
+  }
+  return `${rounds === 1 ? "" : `${rounds} rounds, ${pressed} presses; the last one: `}lit up and pressed in this order: ${say(last)}`;
+}
+
+/** {when: [x, y]}: waits until that place looks different, and presses it at that moment (or `press`, another place). */
+export async function when(x, app, step, { signal, on }) {
+  if (typeof x.watch !== "function") throw new Error("when is not available here: wait and look again");
+  if (!point(step.when)) throw new Error("when needs a point of the last picture, for example {when: [640, 400]}");
+  const at = point(step.press) ? step.press : step.when, r = await x.watch(app, { target: step.when, waitMs: Math.min(Number(step.seconds) * 1000 || SIGNAL_MS, 60_000) });
+  if (signal?.aborted) throw new Error("interrupted while waiting for the signal");
+  if (!r.came) throw new Error(`that place looked the same for ${Math.round(r.ms / 1000)} s: nothing was pressed`);
+  await x.click(app, at);
+  await on("click", at);
+  return `it changed after ${(r.ms / 1000).toFixed(1)} s and was pressed at once`;
+}
