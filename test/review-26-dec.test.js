@@ -39,3 +39,11 @@ test("a search or a model with more to do is not the whole request", () => {
 test("words of the person over its voice are kept", () => {
   for (const s of ["the second one", "and Notes too", "louder"]) assert.equal(overItsVoice(s, ["Notes is open."]), false, s);
 });
+
+test("words that make no part of their own are still to do, and names in a row need no commas", async () => {
+  const { Live } = await import("../src/agent/live/live.js"), { planPart } = await import("../src/agent/live/plan.js");
+  const live = (did) => new Live({ act: async (c) => { did.push(...c.map((x) => x.args.app)); return { ok: true, text: "" }; }, agent: () => null, plan: (t, at) => planPart(t, at) }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const a = []; let l = live(a); l.heard("a", "open calculator and add 12.", {}); await wait(700); const s = l.settle("Open calculator and at 12 and 44."); assert.deepEqual(a, ["Calculator"]); assert.equal(s.rest, "at 12 and 44");
+  const b = []; l = live(b); l.heard("b", "open notes calendar and safari", { quiet: true }); await wait(500); assert.deepEqual(b, ["Notes", "Calendar", "Safari"]); assert.equal(l.settle("open notes calendar and safari please").rest, "");
+  const c = []; l = live(c); l.heard("c", "open notes", { quiet: true }); await wait(400); l.heard("c", "open notes for me please", {}); assert.equal(l.settle("open notes for me please").rest, "");
+});

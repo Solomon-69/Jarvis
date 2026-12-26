@@ -20,6 +20,8 @@ const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/
 // "click download", then "click downloads": one press, not two.
 const keyOf = (calls) => JSON.stringify(calls ?? null, (k, v) => (k === "act" ? v.toLowerCase().replace(/(\p{L}{3,})s\b/gu, "$1") : v));
 
+const SAYS_NOTHING = new Set("please now ok okay thanks thank you for me then and so app the a uh um just right quickly there".split(" "));
+
 export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
   constructor({ act, agent = () => null, plan = planPart, understand = null, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, log, now, timers }); this.takes = new Map(); }
@@ -88,9 +90,19 @@ export class Live {
   }
 
   // "Open Font Book, then System Settings": two apps, though "open" is said once.
+  // "Open Notes calendar and Safari": the commas are not always heard. Known names in a row are names of their own.
+  apart(names, verb) {
+    return names.flatMap((n) => {
+      const w = n.split(/\s+/), out = [], good = (x) => this.plan(`${verb}${x}`, {})?.calls.every((c) => c.name === "show_app");
+      if (w.length < 2 || w.length > 6 || good(n)) return [n];
+      for (let i = 0; i < w.length;) { let k = Math.min(3, w.length - i); while (k && !good(w.slice(i, i + k).join(" "))) k--; if (!k) return [n]; out.push(w.slice(i, i + k).join(" ")); i += k; }
+      return out;
+    });
+  }
+
   widen(list) {
     return list.flatMap((p) => {
-      const m = /^(\W*(?:please )?(?:open|launch|start) )(.+)$/i.exec(p.text), names = m?.[2].split(/\s*(?:,\s*(?:and then|and|then)?|\b(?:and then|and|then)\b)\s+/i).map((s) => s.trim());
+      const m = /^(\W*(?:please )?(?:open|launch|start) )(.+)$/i.exec(p.text), names = m && this.apart(m[2].split(/\s*(?:,\s*(?:and then|and|then)?|\b(?:and then|and|then)\b)\s+/i).map((s) => s.trim()), m[1]);
       if (!m || names.length < 2) return [p];
       const all = names.map((n, i) => ({ ...p, text: `${m[1]}${n}`.trim(), over: p.over || i < names.length - 1 })), last = all.at(-1);
       const good = (x) => this.plan(x.text, {})?.calls.every((c) => c.name === "show_app");
@@ -232,6 +244,14 @@ export class Live {
   // For the agent: what is done already, read when it is told, not when it is asked for.
   noteOf(t) { return () => { const ok = t.did.filter((d) => d.result?.ok), bad = t.did.filter((d) => d.result && !d.result.ok); return [ok.length && `Done already, while the user was still speaking (do not do it again): ${ok.map((d) => d.words).join("; ")}.`, bad.length && `Tried and not done: ${bad.map((d) => `${d.words} (${d.result.text})`).join("; ")}. Do it as well, first.`].filter(Boolean).join(" "); }; }
 
+  // "Open Calculator" was done, and the sentence went on with words that make no part of their own ("… and at 12 and 44"): they are still to do.
+  grown(t, end) {
+    const i = t.did.length - 1, now = t.list[i]?.text;
+    if (!now || same(end.words, now) || this.plan(now, this.place(t, i))) return null;
+    const had = plainText(end.words), more = plainText(now).startsWith(had) ? plainText(now).slice(had.length).trim().replace(/^(?:(?:and|then|also)\s+)+/, "") : now;
+    return more.split(" ").filter((w) => w && !SAYS_NOTHING.has(w)).length ? more : null;
+  }
+
   /** The whole sentence has come: { did, rest, idle, note, verdict, agentRun } when some of it was done meanwhile, else null. */
   settle(text) {
     const said = plainText(clean(text)), start = said.split(" ").slice(0, 3).join(" ");
@@ -245,7 +265,7 @@ export class Live {
     this.where = { at: this.place(t, t.did.length), time: this.now() };
     const end = t.did.at(-1), there = end.calls.length === 1 && end.calls[0].name === "web_go" ? end.calls[0].args.url : null; // the page is looked at once, at the end
     if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words) }; }).catch(() => {});
-    const rest = t.list.slice(t.did.length).map((p) => p.text).join(", then ");
+    const rest = [this.grown(t, end), ...t.list.slice(t.did.length).map((p) => p.text)].filter(Boolean).join(", then ");
     return { rest, did: t.did.map((d) => d.words), idle: t.idle, note: this.noteOf(t), verdict: () => { const bad = t.did.find((d) => d.result && !d.result.ok); return bad ? { ok: false, text: bad.result.text } : { ok: true, text: t.did.map((d) => d.result?.text).filter(Boolean).at(-1) ?? "Done." }; } };
   }
 }
