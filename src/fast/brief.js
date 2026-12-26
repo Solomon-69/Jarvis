@@ -23,7 +23,7 @@ async function screen(rt, view) {
   if (!front?.bundle || /^com\.solomon\.macpilot/i.test(front.bundle)) return null;
   const risky = knownHighRisk(front.bundle);
   if (risky && risky.kind !== "browser") return { app: front.bundle, text: `The app in front is ${front.name ?? front.bundle}, which Jarvis never reads.` };
-  const tree = await rt.run(() => x.ax(front.bundle), { app: front.bundle, reset: false, label: "Jarvis first look", owner: "client:claude-code-channel" });
+  const tree = await rt.run(() => x.ax(front.bundle), { app: front.bundle, reset: false, aside: true, label: "Jarvis first look", owner: "client:claude-code-channel" });
   const known = view.seen.has(view.key(front.bundle));
   const text = known ? view.after(front.bundle, tree).text : view.look(front.bundle, tree);
   return { app: front.bundle, host: hostIn(tree), text: text.length > SCREEN_CHARS ? `${text.slice(0, SCREEN_CHARS).replace(/\n[^\n]*$/, "")}\n(there is more: observe with find)` : text, known };

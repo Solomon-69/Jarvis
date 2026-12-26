@@ -65,9 +65,10 @@ enum WholeText {
         let before = el.flatMap { TextInput.readValue($0) }, box = Fetched(body)
         var out = Result.no
         try ScopedClipboard.withProvider(box) {
-            try KeyInput.press(pid: app.pid, spec: "cmd+v", paceUs: 3_000)
+            // By the menu item Paste: Safari let every second posted Command-V fall under the table (26 Dec 2026). The key only where there is no such item.
+            if !KeyInput.pressMenuShortcut(pid: app.pid, spec: "cmd+v") { try KeyInput.press(pid: app.pid, spec: "cmd+v", paceUs: 3_000) }
             guard ElectronText.poll(for: 700, { box.fetched }) else { return }
-            if let el, let before, ElectronText.poll(for: 700, { TextInput.readValue(el) != before }) {
+            if let el, let before, ElectronText.poll(for: 300, { TextInput.readValue(el) != before }) {
                 out = ElectronText.poll(for: 900, { holds(el, body) }) ? .wrote("the box reads back every line") : .partly
             } else {
                 usleep(40_000)

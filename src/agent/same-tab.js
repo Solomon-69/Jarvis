@@ -10,6 +10,8 @@ const HERE = /\b(?:same|this|current) tab\b|\bm[êe]me onglet\b|\bmisma pesta[ñ
 const WORK = /^https?:\/\/(?:docs\.google\.com\/\w+\/(?:u\/\d+\/)?d\/|cad\.onshape\.com\/documents\/|(?:www\.)?figma\.com\/(?:file|design|board)\/|(?:www\.)?canva\.com\/design\/|github\.com\/[^/]+\/[^/]+\/(?:edit|new|issues\/new|compare)\b|mail\.google\.com\/.*compose|meet\.google\.com\/\w{3}-|[\w.-]*zoom\.us\/(?:j|wc)\/)/i;
 const EMPTY = /^(?:|about:blank|favorites:.*|topsites:.*|chrome:\/\/(?:newtab|new-tab-page).*|edge:\/\/newtab.*)$/i;
 
+const decoded = (u) => { try { return decodeURIComponent(u.replace(/\+/g, " ")); } catch { return u; } }, bare = (s) => String(s).toLowerCase().replace(/[\s\p{P}]+/gu, " ");
+
 /** "same" or "new". `asked`: the tab the plan itself named ("same" when its words went on in the page they had just opened). */
 export async function tabFor(x, app, url, { asked = null, words = heardText() } = {}) {
   if (ASKED.test(words)) return "new";
@@ -19,7 +21,8 @@ export async function tabFor(x, app, url, { asked = null, words = heardText() } 
   if (!/^https?:/.test(at)) return asked ?? "new";
   if (!related(at, url) && asked !== "same" && !HERE.test(words)) return "new";
   if (WORK.test(at)) return "new";
-  return (await x.draft?.(app).catch(() => null)) ? "new" : "same";
+  const draft = await x.draft?.(app).catch(() => null);
+  return draft && !bare(decoded(at)).includes(bare(draft)) ? "new" : "same"; // the words of a search are in its address: nobody's draft
 }
 
 /** What was really done for a call, so that taking it back does the opposite of that. */

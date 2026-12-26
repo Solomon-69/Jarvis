@@ -130,7 +130,7 @@ export class Runtime {
   // calls inside one model turn and ends the turn with endTurn(apps). label names the request in
   // /health; signal (its client's) drops it while it still waits; owner (the agent session) with
   // indexed (the plan clicks AX element indices) refuses indices another agent's read renumbered.
-  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, indexed = false } = {}) {
+  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, indexed = false, aside = false } = {}) {
     fn = keepRules(fn); // a lane may start it from another task's turn, which knows nothing of this one's person
     const appKey = app && (this.executor.concurrent || owner) ? await this.appKey(app) : null;
     const key = exclusive || this.desk === "all" || !this.executor.concurrent ? null : appKey;
@@ -139,15 +139,16 @@ export class Runtime {
     const desk = this.desk === "all" || (this.desk === "front" && exclusive) ? await holdDesk(label ?? "jarvis request", { dir: this.deskDir, signal }) : null;
     if (desk?.behind) this.log(`desk: ${label} waited ${desk.waitedMs} ms behind ${desk.behind}`);
     try {
-      return await this.lanes.run(key, async ({ waitedMs }) => {
+      return await this.lanes.run(key, async (ctx) => {
+        const { waitedMs } = ctx;
         if (waitedMs > 1000) this.log(`queue: ${label ?? app ?? "request"} waited ${waitedMs} ms for its lane`);
         const prev = indexed && owner && appKey ? this.owners.get(appKey) : null;
         if (prev && prev.owner !== owner) throw renumbered(app, prev);
-        try { return await fn(); } finally {
+        try { return await fn(ctx); } finally {
           if (owner && appKey) this.owners.set(appKey, { owner, label });
           if (reset) await this.executor.reset(...(key === null ? [] : [app]));
         }
-      }, { shared, label, signal });
+      }, { shared, label, signal, aside });
     } finally { desk?.release(); }
   }
 

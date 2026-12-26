@@ -6,6 +6,8 @@
 // waits until every lane is idle and holds later requests back. Order is first come, first served:
 // a request never overtakes an earlier one it conflicts with. A request whose `signal` aborts while
 // it waits leaves the queue without running (its client went away, so nobody would see the result).
+// An `aside` request is a look of Jarvis's own (are there pop-ups on the page, what is in front): nobody waits for it. As soon as a real one
+// comes for its lane it gives the lane up and its context says so (`yielded`): it may finish reading, but must press nothing any more.
 export class Lanes {
   constructor() {
     this.waiting = [];
@@ -15,10 +17,10 @@ export class Lanes {
 
   // key: the lane (a string), or null for an exclusive request. Settles with fn's result; fn gets
   // {waitedMs}. label names the request in detail() (who runs, who waits).
-  run(key, fn, { shared = false, label = null, signal = null } = {}) {
+  run(key, fn, { shared = false, label = null, signal = null, aside = false } = {}) {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(cancelled());
-      const e = { key: key ?? null, shared: key != null && shared, fn, resolve, reject, label, at: Date.now() };
+      const e = { key: key ?? null, shared: key != null && shared, fn, resolve, reject, label, at: Date.now(), aside, ctx: { waitedMs: 0, yielded: false } };
       if (signal) {
         e.drop = () => {
           const i = this.waiting.indexOf(e);
@@ -31,6 +33,7 @@ export class Lanes {
         e.signal = signal;
       }
       this.waiting.push(e);
+      if (!aside) for (const r of [...this.active]) if (r.aside && (e.key === null || r.key === e.key)) { r.ctx.yielded = true; r.free(); }
       this.pump();
     });
   }
@@ -64,15 +67,16 @@ export class Lanes {
     this.active.add(e);
     const r = this.keys.get(e.key);
     this.keys.set(e.key, { n: (r?.n ?? 0) + 1, shared: e.shared });
-    const done = () => {
+    const done = (e.free = () => {
+      if (!this.active.has(e)) return; // given up before
       this.active.delete(e);
       const cur = this.keys.get(e.key);
       if (cur.n > 1) cur.n--;
       else this.keys.delete(e.key);
       this.pump();
-    };
-    const waitedMs = e.started - e.at;
-    Promise.resolve().then(() => e.fn({ waitedMs })).then((v) => { done(); e.resolve(v); }, (err) => { done(); e.reject(err); });
+    });
+    e.ctx.waitedMs = e.started - e.at;
+    Promise.resolve().then(() => e.fn(e.ctx)).then((v) => { done(); e.resolve(v); }, (err) => { done(); e.reject(err); });
   }
 }
 

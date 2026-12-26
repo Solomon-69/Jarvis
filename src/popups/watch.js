@@ -7,25 +7,27 @@ const FIRST_MS = 0, // looked at once; what comes later is caught by the watch b
   LATE_MS = 9000, LATE_EVERY = 900, ALL_MS = 4000;
 const WANTED = /\b(?:sign|log)(?:ging|ning)?[ -]?(?:in|up|on)\b|\baccount\b|\bsubscri|\bnewsletter|\bcookies?\b|\bconnexion|connecte|inscri|abonne|\bcompte\b|anmeld|iniciar sesi/i;
 const note = (r) => (r.done.length ? ` Cleared from the page by itself: ${r.done.join("; ")}.` : "") + (r.stuck ? ` Still open over the page: ${r.stuck}.` : "");
+/** Once a step of the task wants the browser, this looks no further and presses nothing (lanes.js, aside). */
+const held = (x, app, lane) => ({ press: (index) => { if (lane?.yielded) throw new Error("left for the task"); return x.click(app, index); } });
 const watching = new Map(); // app -> the watch that goes on, one for each browser
 
 /**
  * Clears the pop-ups of the page just opened in `app`; the result's extra words, or "". `run(fn)` runs fn in the app's own lane; `alone`:
  * opening it was the whole task, so no agent opens windows of the page meanwhile.
  */
-export async function afterOpen(rt, app, { said = [], run = (fn) => rt.run(fn, { reset: false, app, label: `Jarvis page pop-ups ${app}` }), firstMs = FIRST_MS, lateMs = LATE_MS, every = LATE_EVERY, alone = false } = {}) {
+export async function afterOpen(rt, app, { said = [], run = (fn) => rt.run(fn, { reset: false, app, aside: true, label: `Jarvis page pop-ups ${app}` }), firstMs = FIRST_MS, lateMs = LATE_MS, every = LATE_EVERY, alone = false } = {}) {
   const x = rt.engine?.x;
   if (typeof x?.ax !== "function" || typeof x.click !== "function") return "";
   const only = WANTED.test(said.join(" ")) ? "cookies" : "", log = (m) => rt.log?.(m);
   try {
-    const first = await run(() => clearPopups(x, app, { quietMs: firstMs, only, log }));
+    const first = await run((lane) => clearPopups(x, app, { quietMs: firstMs, only, log, ...held(x, app, lane) }));
     const mine = {}, from = Date.now(), end = from + lateMs;
     watching.set(app, mine);
     const next = () => { const t = setTimeout(late, every); t.unref?.(); };
     // Later on only cookie questions: by then the agent or the user may have opened a window of the page.
     const late = async () => {
       if (watching.get(app) !== mine) return;
-      try { await run(() => clearPopups(x, app, { only: alone && Date.now() - from < ALL_MS ? only : "cookies", log })); } catch (e) { log(`popups: ${app}: ${e.message}`); }
+      try { await run((lane) => clearPopups(x, app, { only: alone && Date.now() - from < ALL_MS ? only : "cookies", log, ...held(x, app, lane) })); } catch (e) { log(`popups: ${app}: ${e.message}`); }
       if (Date.now() < end) next(); else watching.delete(app);
     };
     next();

@@ -6,14 +6,13 @@
 import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { parts } from "./live/split.js";
 import { soundPlan } from "./sound-rules.js";
-import { webPart } from "./live/sites.js";
+import { siteSearch, webPart } from "./live/sites.js";
 import { doubtful } from "./instant-doubt.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js";
-import { closesItself, manyPlan } from "./many-apps.js";
-import { heardNames, plainSpeech } from "./plain-speech.js";
+import { closesItself, manyPlan } from "./many-apps.js"; import { heardNames, plainSpeech } from "./plain-speech.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
@@ -65,7 +64,8 @@ const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, "."
 function single(t, find, prev) {
   let m;
   // One small thing in the app in front: scroll, tabs, back, full screen.
-  const small = inFront(t);
+  const small = inFront(t), at = siteSearch(t);
+  if (at) return { rounds: [[call("open_app", { app: "browser", url: at.url })]], check: done(at.text), app: "browser" };
   if (small) return { rounds: [[call("in_front", small)]], check: last("Done.") };
   const day = dayPlan(t);
   if (day) return { rounds: [day], check: last("Done.") };

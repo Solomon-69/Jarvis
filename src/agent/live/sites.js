@@ -65,3 +65,21 @@ export function webPart(text, at = {}) {
   if (/^(?:go|take me) back(?: a page)?$/i.test(t) && at.site) return { calls: [call("in_front", { action: "back" })], at: { site: at.site }, ends: true };
   return null;
 }
+
+const SAID = { youtube: "YouTube", github: "GitHub", imdb: "IMDb", ebay: "eBay", tiktok: "TikTok", bbc: "the BBC", "bbc news": "the BBC" };
+const GOES_ON = /\s(?:and|then)\s+(?:play|open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let|type|buy|order)\b/i;
+const FORMS = [
+  [/^(?:search|look)(?: (?:on|in|through|up))? (.+?) for (.+)$/i, 1, 2],
+  [/^(?:open|go to|go on) (.+?)(?:,)? (?:and|then|and then) (?:search|look)(?: for| up)? (.+)$/i, 1, 2],
+  [/^(?:search(?: for)?|look up|look for|find)(?: me)? (.+) (?:on|in) (.+?)$/i, 2, 1],
+];
+/** A whole request that is one search on a site it names: "search YouTube for red bicycles". { url, text } or null. */
+export function siteSearch(words) {
+  const t = String(words).trim().replace(/[.!?]+$/, "").replace(/^(?:(?:please|now|just|can you|could you|then|and|also)\s+)+/i, "");
+  if (GOES_ON.test(t.replace(/^(?:open|go to|go on) .+? (?:and|then|and then) /i, ""))) return null;
+  for (const [form, where, what] of FORMS) {
+    const m = form.exec(t), site = m && siteNamed(m[where]), wanted = m?.[what].replace(/^["“]|["”]$/g, "").trim();
+    if (site && SITES[site][1] && !/^(?:it|that|this|them|something|stuff)$/i.test(wanted)) return { url: SITES[site][1](wanted), text: `Here is the search on ${SAID[site] ?? site.replace(/\b\p{L}/gu, (c) => c.toUpperCase())}.` };
+  }
+  return null;
+}

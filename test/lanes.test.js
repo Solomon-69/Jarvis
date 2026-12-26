@@ -178,3 +178,12 @@ test("agent: one turn's calls on two apps run at once, then reset each app once"
   assert.deepEqual(x.log.filter((l) => l.startsWith("reset")).sort(), ["reset Calculator", "reset TextEdit"]);
   assert.deepEqual(steps.sort(), ["planner:Jarvis", "planner:Jarvis#2"], "the second call has its own cursor");
 });
+
+test("a look of Jarvis's own gives its lane up at once, and is told so", async () => {
+  const l = new Lanes(), order = []; let end;
+  const look = l.run("safari", async (ctx) => { await new Promise((r) => { end = r; }); order.push(`look ${ctx.yielded}`); }, { aside: true });
+  await new Promise((r) => setTimeout(r, 5));
+  await l.run("safari", async () => { order.push("step"); }); end(); await look;
+  assert.deepEqual(order, ["step", "look true"]); assert.deepEqual(l.snapshot(), { running: [], waiting: [] });
+  const quiet = l.run("safari", async (ctx) => ctx.yielded, { aside: true }); assert.equal(await quiet, false);
+});
