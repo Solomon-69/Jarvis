@@ -264,3 +264,8 @@ test("a right click reaches the app as one, and no other button does", async () 
   assert.deepEqual(got, [["Notes", 4, { button: "right" }]]);
   await assert.rejects(engine.act("Notes", { click: 4, button: "middle" }, null, { target: async () => 4 }), /left or right/);
 });
+
+test("an app named by its id is opened as an app, an address as a page", () => {
+  assert.deepEqual(segments(null, [{ open: "com.apple.VoiceMemos" }]).list, [{ open: { app: "com.apple.VoiceMemos" } }]);
+  assert.equal(segments(null, [{ open: "apple.com" }]).list[0].open.url, "apple.com");
+});

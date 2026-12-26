@@ -9,6 +9,8 @@ import * as W from "../rules/words.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
+/** An app by its id, com.apple.Notes: not an address. */
+const APP_ID = /^(?:com|org|net|io|us|md|ru|de|fr)\.[\w-]+(?:\.[\w-]+)*$/i;
 const FILE = /^(?:~|\/)/;
 const ONCE = /\b(?:send|post|submit|publish|share|reply|delete|move to (?:trash|bin)|envoyer|publier|supprimer|enviar|publicar|eliminar|senden)\b/i;
 const out = (text, isError = false, more = []) => ({ content: [{ type: "text", text }, ...more], ...(isError && { isError: true }) });
@@ -30,7 +32,7 @@ export function segments(app, steps) {
     if ("open" in step) {
       const v = String(step.open), own = appOfAddress(step.file ?? v);
       if (own) { list.push({ open: { app: (at = own), file: step.file ?? v } }); continue; }
-      if (OUT.test(v) && !/\.app$/i.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
+      if (OUT.test(v) && !/\.app$/i.test(v) && !APP_ID.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
       else if ("search" in step && isBrowser(v)) list.push({ open: { app: (at = v), search: step.search } });
       // Any other app has a search box of its own.
       else if ("search" in step) list.push({ open: { app: (at = v) } }, { app: v, steps: [{ into: "search", type: String(step.search), replace: true }, { key: "Return" }] });
