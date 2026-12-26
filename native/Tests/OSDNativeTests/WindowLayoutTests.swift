@@ -39,14 +39,21 @@ final class WindowLayoutTests: XCTestCase {
     }
 
     func testAWindowThatDoesNotGoNarrowGetsItsRoomAndTheOneBesideItGivesWay() {
-        let three = WindowLayout.places(3, in: book, under: 125, least: [871, 578, 590])
+        let three = WindowLayout.places(3, in: book, under: 125, least: [CGSize(width: 871, height: 0), CGSize(width: 578, height: 0), CGSize(width: 590, height: 0)])
         XCTAssertEqual(three[1].width, 590); XCTAssertEqual(three[2].width, 590)
         XCTAssertEqual(three[1].minX - three[0].maxX, 8); XCTAssertEqual(three[1].maxX, 1462)
-        let two = WindowLayout.places(2, in: book, under: 125, least: [0, 900])
+        let two = WindowLayout.places(2, in: book, under: 125, least: [CGSize(width: 0, height: 0), CGSize(width: 900, height: 0)])
         XCTAssertEqual(two[1].width, 900); XCTAssertEqual(two[1].minX - two[0].maxX, 8); XCTAssertEqual(two[0].minX, 8)
-        let left = WindowLayout.places(2, in: book, under: 125, least: [1000, 100])
+        let left = WindowLayout.places(2, in: book, under: 125, least: [CGSize(width: 1000, height: 0), CGSize(width: 100, height: 0)])
         XCTAssertEqual(left[0].width, 1000); XCTAssertEqual(left[1].minX - left[0].maxX, 8)
         let odd = WindowLayout.places(2, in: CGRect(x: 0, y: 33, width: 1471, height: 848), under: 125)
         XCTAssertEqual(odd[1].minX - odd[0].maxX, 8)
+    }
+
+    func testAWindowThatDoesNotGoShortGetsItsRoomAndTheOneAboveItGivesWay() {
+        let p = WindowLayout.places(3, in: book, under: 125, least: [.zero, .zero, CGSize(width: 0, height: 450)])
+        XCTAssertEqual(p[2].height, 450); XCTAssertEqual(p[2].minY - p[1].maxY, 8); XCTAssertEqual(p[2].maxY, 873); XCTAssertEqual(p[1].minY, 133)
+        let q = WindowLayout.places(3, in: book, under: 125, least: [.zero, CGSize(width: 0, height: 500), .zero])
+        XCTAssertEqual(q[1].height, 500); XCTAssertEqual(q[2].minY - q[1].maxY, 8); XCTAssertEqual(q[2].maxY, 873)
     }
 }
