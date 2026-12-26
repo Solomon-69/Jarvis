@@ -227,10 +227,10 @@ final class SpeechInput {
     static var hasAudioInput: Bool { scripted != nil || Microphone.available }
 
     private func startSilenceTimer() {
-        silenceTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+        var last = Date()
+        silenceTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in Self.logStall(since: last); last = Date()
             Task { @MainActor in
-                guard let self else { return }
-                let quiet = Date().timeIntervalSince(self.lastChange)
+                guard let self else { return }; let quiet = Date().timeIntervalSince(self.lastChange)
                 if let heard = self.lastAudio, Date().timeIntervalSince(heard) > 3 {
                     self.end(error: String(ui: "The microphone stopped sending audio"))
                 } else if self.latest.isEmpty && !self.keepsOpen && Date().timeIntervalSince(self.lastActivity) > 45 {

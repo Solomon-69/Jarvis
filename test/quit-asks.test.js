@@ -61,3 +61,11 @@ test("a quit that goes through clears the memory, and other apps are not held ba
   t += 1;
   await assert.rejects(quitStep(x, "Player", on, now), /still running 5 s after/, "a quit that went through left no memory");
 });
+
+test("an app that hangs is asked once, gets no Escape, and is named as hanging", async () => {
+  const x = fakeX({ quitEscape: true, states: ["hangs"] });
+  const r = await new Engine(x, {}).plan({ app: "Chess", steps: [{ quit: true }], state: "none" });
+  assert.equal(r.ok, false);
+  assert.match(JSON.stringify(r), /Chess hangs/);
+  assert.deepEqual(x.calls, [["quit", "Chess"]]);
+});

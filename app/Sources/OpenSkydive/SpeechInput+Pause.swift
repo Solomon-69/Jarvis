@@ -87,6 +87,8 @@ extension SpeechInput {
     /// The words so far, only into the file of a check.
     static func logHeard(_ text: String) { if ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"] != nil { note("heard \(text)") } }
 
+    /// Scripted checks: the app itself was too busy to go on.
+    static func logStall(since last: Date) { let s = Date().timeIntervalSince(last); if s > 0.3 { note(String(format: "stalled %.2f s", s)) } }
     static func logSend(_ text: String, quiet: TimeInterval, words: TimeInterval) {
         note(String(format: "send %d chars after %.2f s quiet (no new words for %.2f s)", text.count, quiet, words))
     }

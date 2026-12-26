@@ -235,6 +235,7 @@ final class Router {
         // (or launching) the app.
         try SessionProbe.check()
         let app = try await AppResolver.resolve(q)
+        try Answering.check(app)
         adoptOpenedWindow(pid: app.pid)
         await ShareIndicator.shared.show(pid: app.pid, window: AppResolver.mainWindow(pid: app.pid)?.id, replace: false)
         return app

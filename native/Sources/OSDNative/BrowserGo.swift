@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import OSDNativeSupport
 
 /// Gives a browser an address the way a hand does, in one go: a new tab or the address field, the address, Return. Four separate keys took
 /// 1.2 s with their checks; this takes about 0.15 s. Nothing is waited for after Return: the page is looked at by whoever needs it.
@@ -18,6 +19,8 @@ enum BrowserGo {
             for _ in 0..<60 { usleep(20_000); if (AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement])?.isEmpty == false { break } }
             newTab = false
         }
+        // The very page is in front already: a second tab of it would only cost memory (forty of them once slowed the whole Mac down).
+        if newTab, let there = PageKeys.page(pid: pid)?["url"] as? String, AddressField.same(there, url) { return ["ok": true, "how": "there"] }
         let was = newTab ? field(ax).map { AXHelpers.str($0, kAXValueAttribute) } : nil
         let key = newTab ? "cmd+t" : "cmd+l"
         if front { guard (try? KeyInput.press(pid: pid, spec: key)) != nil else { return ["ok": false, "why": "key"] } }

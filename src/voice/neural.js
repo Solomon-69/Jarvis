@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
 const READY_MS = 180_000; // the first time on a Mac the chip has to be given the model, which takes a while
+const SLOW_MS = 300; // told in the log
 const NONE = new Float32Array(0);
 
 function frame(kind, body) {
@@ -34,14 +35,16 @@ export class Ear {
     let m;
     try { m = JSON.parse(line); } catch { return; }
     if (this.first) return this.first(m);
-    this.waiting.shift()?.resolve({ text: m.text ?? "", ms: m.ms ?? 0 });
+    const w = this.waiting.shift();
+    if (w && Date.now() - w.at > SLOW_MS) console.error(`a reading took ${Date.now() - w.at} ms (${m.ms} of them in the model)`);
+    w?.resolve({ text: m.text ?? "", ms: m.ms ?? 0 });
   }
 
   /** The text of these samples (16 kHz). */
   decode(samples = NONE) {
     if (this.gone) return Promise.reject(new Error("the speech program ended"));
     return new Promise((resolve, reject) => {
-      this.waiting.push({ resolve, reject });
+      this.waiting.push({ resolve, reject, at: Date.now() });
       this.child.stdin.write(frame(1, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength)));
     }).then((r) => r.text);
   }

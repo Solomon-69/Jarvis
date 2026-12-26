@@ -40,6 +40,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     private var sigIntSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Answering.setUp()
         let sockPath = ProcessInfo.processInfo.environment["OPENSKYDIVE_NATIVE_SOCK"]
             ?? (stateDir() as NSString).appendingPathComponent("native.sock")
         let srv = SocketServer(path: sockPath) { [router] req in

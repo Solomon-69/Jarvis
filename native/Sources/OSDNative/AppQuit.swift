@@ -14,8 +14,8 @@ enum AppQuit {
         "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.windowmanager",
     ]
 
-    /// `state`: "quit" (it exited), "not-running" (nothing to quit) or "running" (still up after
-    /// `timeoutMs`: it is most likely showing a dialog).
+    /// `state`: "quit" (it exited), "not-running" (nothing to quit), "running" (still up after
+    /// `timeoutMs`: it is most likely showing a dialog) or "hangs" (still up and answering nothing).
     static func quit(_ query: String, timeoutMs: Int) async throws -> [String: Any] {
         guard let app = AppResolver.findRunning(query) else { return ["state": "not-running"] }
         let id = app.bundleID.lowercased()
@@ -32,6 +32,7 @@ enum AppQuit {
         while !gone(), Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        return ["state": gone() ? "quit" : "running", "name": app.name, "pid": Int(app.pid)]
+        if gone() { return ["state": "quit", "name": app.name, "pid": Int(app.pid)] }
+        return ["state": Answering.answers(app.pid) ? "running" : "hangs", "name": app.name, "pid": Int(app.pid)]
     }
 }

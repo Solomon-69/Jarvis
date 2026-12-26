@@ -32,6 +32,9 @@ export async function quitStep(x, app, on, now = Date.now) {
       "it is most likely showing a question (exit or minimize to tray? save?). Observe it and answer that dialog. Until it quits, do not tell the user it is closed");
   }
   let r = await x.quit(app), escaped = false;
+  if (r.state === "hangs") {
+    throw new Error(`${r.name ?? app} hangs: it answers nothing, so it could not be quit. Leave it, go on with the rest, and tell the user it is still open and may need Force Quit`);
+  }
   if (r.state === "running" && x.key && x.quitEscape) {
     escaped = true;
     try { await x.key(app, "Escape"); r = await x.quit(app); } catch { /* keep the first answer */ }
