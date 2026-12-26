@@ -1,6 +1,7 @@
 // Desktops, Mission Control, the menus of the Dock, and things that only show for a moment (the emoji picker, the screen saver). Each looks at
 // the screen itself afterwards (native/Sources/OSDNative/Spaces.swift) and says what is there; without that it is not called done.
 import { execFile, spawn } from "node:child_process";
+import { frontApp } from "../../executor/pen.js";
 import { helper } from "./mac.js";
 
 const EVERY_MS = 40, SHOWS_MS = 2500;
@@ -34,9 +35,21 @@ async function closeView(rt) {
   return { text: "error: the view with all apps is still on the screen" };
 }
 
-export async function views({ view = "all" }, { rt }) {
+/** A menu of the app in front (or the Apple menu) opened to be seen, else the menu of an icon at the right of the menu bar. */
+async function openMenu(name, rt) {
+  const app = (await frontApp())?.bundle;
+  try {
+    const r = await helper(rt)("menu", { app, path: [name] });
+    if (r.opened) return ok(`The ${r.chose} menu is open: ${r.items.slice(0, 12).join(", ")}.`);
+  } catch (e) { if (!/not-found|no single/.test(e.message)) throw e; }
+  const icon = await helper(rt)("menubar", { name, keep: true });
+  return ok(`${icon.app}'s menu is open: ${icon.items.slice(0, 12).join(", ")}.`);
+}
+
+export async function views({ view = "all", name }, { rt }) {
   if (view === "close") return closeView(rt);
   if (view === "menu") { await helper(rt)("systemkey", { code: 53, mods: [] }); return ok("The menu is closed."); }
+  if (view === "open_menu") return openMenu(name, rt);
   if (view === "all") {
     const r = await helper(rt)("spaces", { do: "show" });
     return ok(`Mission Control is open: ${many(r.windows, "window")} and ${many(r.desktops, "desktop")} on the screen.`);

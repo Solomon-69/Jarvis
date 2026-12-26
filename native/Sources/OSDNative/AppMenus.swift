@@ -79,6 +79,17 @@ enum AppMenus {
         let whole = AXHelpers.children(try bar(pid))
         var level = Array(whole.dropFirst()), path = path
         var shown: [String] = []
+        // One name of the menu bar itself: that menu is opened, to be seen, and nothing in it is pressed.
+        if path.count == 1 {
+            let isApple = ["apple", "\u{F8FF}", "\u{1F34E}"].contains(path[0].lowercased())
+            if let top = isApple ? whole.first : level.first(where: { AXHelpers.str($0, kAXTitleAttribute).localizedCaseInsensitiveCompare(path[0]) == .orderedSame }) {
+                AXUIElementSetMessagingTimeout(top, 0.3) // it answers only when the menu closes again
+                let r = AXUIElementPerformAction(top, kAXPressAction as CFString)
+                guard r == .success || r == .cannotComplete else { throw NativeError.failed("the menu did not open") }
+                let name = isApple ? "Apple" : AXHelpers.str(top, kAXTitleAttribute)
+                return ["chose": name, "opened": true, "items": items(of: top).map { AXHelpers.str($0, kAXTitleAttribute) }.filter { !$0.isEmpty }]
+            }
+        }
         if path.count > 1, let first = whole.first, ["apple", "\u{F8FF}", "\u{1F34E}"].contains(path[0].lowercased()) {
             level = asking(items(of: first)); path.removeFirst(); shown = ["Apple"]
         }
