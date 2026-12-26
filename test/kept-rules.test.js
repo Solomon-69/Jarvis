@@ -37,7 +37,7 @@ test("a rule goes for every request that goes to its place, and for no other", (
 test("Jarvis does a plain press itself, right after opening", () => {
   const rule = placeRule("Every time I go on Wikipedia, first go to the Contents page"), plan = ruledPlan(instantPlan("open wikipedia", { find: () => null }), [rule]);
   assert.deepEqual(plan.rounds.map((r) => r[0].name), ["open_app", "first_rule"]);
-  assert.deepEqual(plan.rounds[1][0].args, { act: "go to the Contents page", place: "Wikipedia", site: true });
+  assert.deepEqual(plan.rounds[1][0].args, { act: "go to the Contents page", place: "Wikipedia", kept: true, site: true });
   assert.equal(ruledPlan(null, [rule]), null, "the agent does it, with the rule");
   assert.equal(pressName("go to the Contents page"), "Contents");
   assert.equal(pressName("search for cats and open the first"), null);
@@ -97,4 +97,17 @@ test("a link folded away in the site's own menu: the menu's button is found", as
   const { pickMenu } = await import("../src/agent/native-tools/first-rule.js");
   assert.equal(pickMenu("11 container Help: Main menu\n12 pop up button Main menu\n13 link Menu of the day").index, 12);
   assert.equal(pickMenu("1 link Menu\n2 button Go back"), null);
+});
+
+test("where a rule led to is gone to straight away the next time, and forgotten after two weeks", async () => {
+  const { mkdtempSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path");
+  process.env.OPENSKYDIVE_RULE_PLACES = join(mkdtempSync(join(tmpdir(), "jt-")), "p.json");
+  const { learnPlace, placeOfRule } = await import("../src/agent/rule-places.js"), { openPlan } = await import("../src/agent/instant.js");
+  const lines = ["Every time I go on Wikipedia, first go to the Contents page"], [rule] = rulesFor("Open Wikipedia", { lines }), to = "https://en.wikipedia.org/wiki/Wikipedia:Contents";
+  learnPlace(rule.place, rule.act, to);
+  const plan = ruledPlan(openPlan("Open Wikipedia", {}), [rule]);
+  assert.equal(plan.rounds.length, 1); assert.equal(plan.rounds[0][0].args.url, to);
+  assert.equal(placeOfRule(rule.place, rule.act, Date.now() + 15 * 86_400_000), null);
+  learnPlace(rule.place, rule.act, null); assert.equal(placeOfRule(rule.place, rule.act), null);
+  delete process.env.OPENSKYDIVE_RULE_PLACES;
 });

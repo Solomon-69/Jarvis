@@ -3,6 +3,7 @@
 // back until the rule was done. The agent is never trusted to think of it.
 import { remembered } from "./native-tools/remember.js";
 import { pressName } from "./native-tools/first-rule.js";
+import { placeOfRule } from "./rule-places.js";
 import { siteAddress } from "./live/sites.js";
 import { keepWords, mainWords, names, placeRule } from "./kept-words.js";
 
@@ -44,7 +45,7 @@ const isPlace = (key, args) => {
 export function ruleCall(said, calls, lines) {
   const at = calls.find((c) => c.name === "open_app" || c.name === "web_go"), r = at && !keepWords(said) && placeRules(lines).find((x) => isPlace(x.key, at.args) && going(x.key).test(said));
   if (!r) return null;
-  return pressName(r.act) || /https?:\/\//.test(r.act) ? { name: "first_rule", args: { act: r.act, place: r.place, ...(at.args.url ? { site: true } : { app: at.args.app }) } } : false;
+  return pressName(r.act) || /https?:\/\//.test(r.act) ? { name: "first_rule", args: { act: r.act, place: r.place, kept: true, ...(at.args.url ? { site: true } : { app: at.args.app }) } } : false;
 }
 
 /** Something to keep, drop or list: answered by Jarvis itself. */
@@ -63,9 +64,11 @@ export function ruledPlan(plan, rules) {
   if (rules.length > 1 || first?.name !== "open_app" || plan.rounds[0].length > 1 || !isPlace(rules[0].key, first.args)) return null;
   const [r] = rules, site = !!first.args.url;
   const rest = plan.rounds.slice(1);
+  const known = site && placeOfRule(r.place, r.act); // straight there: the site's front page would only be passed through
+  if (known) return { ...plan, rounds: [[{ ...first, args: { ...first.args, url: known } }], ...rest], check: (t) => { const done = plan.check(t); return done.ok && !rest.length ? { ok: true, text: `${r.place} is open, at ${pressName(r.act) ?? r.act}` } : done; } };
   return {
     ...plan,
-    rounds: [plan.rounds[0], [{ name: "first_rule", args: { act: r.act, place: r.place, ...(site ? { site: true } : { app: first.args.app }) } }], ...rest],
+    rounds: [plan.rounds[0], [{ name: "first_rule", args: { act: r.act, place: r.place, kept: true, ...(site ? { site: true } : { app: first.args.app }) } }], ...rest],
     check: (t) => { const done = plan.check([t[0], ...t.slice(2)]); return done.ok && !rest.length ? { ok: true, text: `${r.place} is open, ${String(t[1] ?? "").replace(/^ok: /, "")}` } : done; },
   };
 }
