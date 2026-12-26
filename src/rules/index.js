@@ -8,6 +8,10 @@ import { knownHighRisk } from "../executor/highrisk.js";
 import { asked, REPLY, SAID_NOTICE, SAID_REPLACE } from "./words.js";
 import { judgeKey, judgePress, judgeType, RuleError, ruleText, runsCommands } from "./judge.js";
 
+/** The items of a Window menu that only move or size the window: they touch nothing in the app, Claude's included. */
+const WINDOW_ONLY = /^(?:fill|cent(?:er|re)|zoom|minimi[sz]e|(?:move|resize|tile).*|left|right|top|bottom|left & right|right & left|return to previous size|bring all to front|enter full ?screen|exit full ?screen|toggle full ?screen|remplir|centrer|r[ée]duire|agrandir|gauche|droite|llenar|centrar|minimizar)$/i;
+const ofWindow = (path) => Array.isArray(path) && path.length > 1 && /^(?:window|fen[êe]tre|ventana|view|pr[ée]sentation)$/i.test(String(path[0])) && WINDOW_ONLY.test(String(path.at(-1)).trim());
+
 export { RuleError, ruleText };
 const store = new AsyncLocalStorage();
 /** What a run hands its calls. `said` is the run's own growing list, so a correction counts at once. */
@@ -65,6 +69,7 @@ export async function checkInput(x, app, method, args) {
     // A pop-up the helper read: it is pressed only while it is still the same one, so its own words are the place.
     if (method === "popupPress") { p = { bundle_id: args[0].app, app_name: args[0].name, window: args[0].title, dialog: args[0].text }; return judgePress({ ...p, bundle: args[0].app, role: "AXButton", labels: [args[1]], harmless: (args[0].kind === "system" && args[0].signer === "apple" && safeButton(args[0])?.button === args[1]) || ownYes(args[0], isWorkingIn)?.button === args[1] }, said()); }
     if (method === "clickText") return judgePress({ labels: [args[0]], bundle: app }, said());
+    if (method === "menu" && ofWindow(args[0])) return null;
     if (method === "menu") return judgePress({ labels: [String((args[0] ?? []).at(-1) ?? "")], role: "AXMenuItem", bundle: app }, said());
     if (method === "key") { p = await probe(x, app); return judgeKey(args[0], p, said(), app); }
     // Several keys at once: only the first may be one that depends on what has the focus (fast/steps.js cuts the row there).

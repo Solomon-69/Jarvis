@@ -5,7 +5,7 @@ import { hands } from "../hands.js";
 import { heardText } from "../rules/index.js";
 import { limitOf } from "./app-limit.js";
 
-const LOOK_MS = 90, COMES_MS = 5000, REST_MS = 3 * 60_000, TRAIL = 6;
+const LOOK_MS = 90, COMES_MS = 5000, NO_WINDOW_MS = 900, REST_MS = 3 * 60_000, TRAIL = 6;
 const OWN = /^(?:jarvis|com\.solomon\.macpilot|browser)$/i;
 /** Two apps are to be seen at the same time. */
 const BESIDE = /\b(?:side by side|next to|beside|alongside|split ?(?:screen|view)|compare|both (?:on|at once|at the same time|visible)|together|c[ôo]te [àa] c[ôo]te|[àa] c[ôo]t[ée] de|compar\w*|al lado de|junto a)\b/i;
@@ -31,7 +31,7 @@ export function chosen({ app, trail, seen, words = "", front = null }) {
 
 export class Tidy {
   /** `op(name, args)`: the helper. `limit`: the limit on open apps (app-limit.js). */
-  constructor({ op, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, limit = null, front = () => null }) { Object.assign(this, { op, now, wait, log, limit, front }); this.fresh(); this.at = 0; this.last = Promise.resolve(); }
+  constructor({ op, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, limit = null, front = () => null, fill = async () => {} }) { Object.assign(this, { op, now, wait, log, limit, front, fill }); this.fresh(); this.at = 0; this.last = Promise.resolve(); }
 
   fresh() { this.apps = []; this.trail = []; this.placed = {}; this.alone = new Set(); }
 
@@ -56,10 +56,11 @@ export class Tidy {
     Object.assign(this, { at: this.now(), apps, trail: [...this.trail, ...apps].slice(-TRAIL) });
     for (const a of apps) { this.alone.delete(low(a)); delete this.placed[a]; this.limit?.used(a); }
     await this.last.catch(() => {});
-    let r = null;
-    for (const end = this.now() + COMES_MS; this.now() < end; await this.wait(LOOK_MS)) {
+    let r = null, asked = false;
+    for (const from = this.now(), end = this.now() + COMES_MS; this.now() < end; await this.wait(LOOK_MS)) {
       r = await this.op("tidy", { apps, placed: {}, newest: rightApp, force: true });
       if (Object.values(r?.left ?? {}).every((w) => !/^(?:none|closed|slow)$/.test(w))) break;
+      if (!asked && this.now() - from > NO_WINDOW_MS) { asked = true; for (const [a, w] of Object.entries(r.left)) if (w === "none") await this.fill(a); } // an open app without any window gets one
     }
     this.placed = { ...(r?.placed ?? {}) };
     this.log(`windows: ${apps.join(", ")} side by side${r?.overlap ? ", overlapping" : ""}`);
@@ -90,5 +91,5 @@ export class Tidy {
 export function tidyOf(rt) {
   if (!rt) return { opened: () => {} };
   const may = process.platform === "darwin" && rt.cfg?.agent?.tidy !== false && typeof rt.executor?.op === "function";
-  return (rt.tidy ??= may ? new Tidy({ op: (op, args) => rt.executor.op(op, args, 3000), log: (s) => rt.log?.(s), limit: limitOf(rt), front: () => hands.lately }) : { opened: () => {}, pair: null });
+  return (rt.tidy ??= may ? new Tidy({ op: (op, args) => rt.executor.op(op, args, 3000), log: (s) => rt.log?.(s), limit: limitOf(rt), front: () => hands.lately, fill: (app) => rt.executor.key?.(app, "cmd+n") }) : { opened: () => {}, pair: null });
 }
