@@ -2,8 +2,9 @@
 import Foundation
 
 func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1) } }
-let suite = "jarvis.test.point-mark-defaults.\(getpid())"
+let suite = "jarvis.test.point-mark-defaults" // one name: macOS keeps an empty file for each suite ever used
 let d = UserDefaults(suiteName: suite)!
+d.removePersistentDomain(forName: suite)
 defer { d.removePersistentDomain(forName: suite) }
 
 // Fresh install: nothing stored -> both off.

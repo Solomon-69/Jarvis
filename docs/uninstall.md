@@ -4,8 +4,6 @@ Deleting the app keeps your settings and state, so a reinstall picks them up.
 App cleaner tools match files by bundle id and miss the hidden folders in your home directory. These steps
 remove the rest.
 
-## macOS
-
 1. Quit Jarvis from its menu bar icon. This also stops its service and native helper.
 2. Reset the privacy grants while the app is still installed:
 
@@ -36,23 +34,3 @@ remove the rest.
    security delete-generic-password -s "Jarvis model API key"
    security delete-generic-password -s "volcengine-speech-access-token"   # Doubao voice; skip if another tool uses it
    ```
-
-## Windows
-
-1. Uninstall **Jarvis** in **Settings > Apps > Installed apps**. This removes the program, the Start menu
-   entry, the `jarvis://` link handler and the start-at-login value.
-2. Delete the data (PowerShell):
-
-   ```powershell
-   Remove-Item -Recurse -Force "$env:APPDATA\Jarvis", "$env:LOCALAPPDATA\Jarvis"
-   ```
-
-3. In **Credential Manager > Web Credentials**, remove the entries named `Jarvis model API key` and
-   `Jarvis Doubao ASR`.
-
-## Connected agents
-
-Agents you connected by hand still list the server. Remove the `jarvis` MCP entry from each one (the file
-or command is in [clients/](clients/)). If you used `jarvis antigravity`, also remove
-`jarvis-decider` from `~/.gemini/config/mcp_config.json`. If you installed the CLI from source, run
-`npm unlink -g jarvis` and delete the checkout.
