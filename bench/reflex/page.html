@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf8><title>Reflex practice</title>
+<style>body{margin:0;background:#20314f;color:#fff;font:18px system-ui}#f{position:relative;width:900px;height:480px;margin:20px auto;background:#2c4a7c}
+.t{position:absolute;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle,#fff 18%,#d33 20% 40%,#fff 42% 60%,#d33 62%)}
+.c{position:absolute;width:90px;height:90px;border-radius:10px;background:#16325c;transition:background .12s}.on{background:#fff}#s{position:absolute;inset:60px;border-radius:12px;background:#a33}</style>
+<div id=f></div><div id=o style="text-align:center">ready</div><script>
+const f=document.getElementById('f'),o=document.getElementById('o'),tell=(r)=>{o.textContent=JSON.stringify(r);fetch('/state',{method:'POST',body:JSON.stringify(r)})},game=location.hash.slice(1),wait=ms=>new Promise(r=>setTimeout(r,ms));
+if(game==='jump'){let n=0,t0,times=[],miss=0;const put=()=>{f.innerHTML='';const d=document.createElement('div');d.className='t';if(!n){d.style.left='415px';d.style.top='205px'}else{d.style.left=Math.random()*830+'px';d.style.top=Math.random()*410+'px'}
+ d.onmousedown=(e)=>{e.stopPropagation();const t=performance.now();if(n)times.push(t-t0);t0=t;if(++n<31)put();else{f.innerHTML='';tell({game,done:true,mean:Math.round(times.reduce((a,b)=>a+b)/times.length),worst:Math.round(Math.max(...times)),miss})}};f.append(d)};f.onmousedown=()=>miss++;put()}
+if(game==='pattern'){const cells=[...Array(12)].map((_,i)=>{const d=document.createElement('div');d.className='c';d.style.left=210+(i%4)*120+'px';d.style.top=60+Math.floor(i/4)*120+'px';f.append(d);return d});let seq=[],at=0,play=false,level=0;
+ const next=async()=>{play=true;level++;at=0;seq=[...Array(level+2)].map(()=>Math.floor(Math.random()*12));await wait(900);for(const c of seq){cells[c].classList.add('on');await wait(330);cells[c].classList.remove('on');await wait(230)}play=false};
+ cells.forEach((d,i)=>d.onmousedown=()=>{if(play)return;d.classList.add('on');setTimeout(()=>d.classList.remove('on'),110);if(seq[at]!==i){tell({game,done:true,level,wrong:at});play=true;return}if(++at===seq.length){if(level===10)tell({game,done:true,level:10,wrong:null});else next()}});setTimeout(next,1500)}
+if(game==='signal'){const s=document.createElement('div');s.id='s';f.append(s);let t0=0,n=0,times=[];const arm=()=>{t0=0;s.style.background='#a33';setTimeout(()=>{s.style.background='#3b6';t0=performance.now()},900+Math.random()*1800)};s.onmousedown=()=>{if(!t0){tell({game,done:true,early:true});return}times.push(Math.round(performance.now()-t0));if(++n===5)tell({game,done:true,times,mean:Math.round(times.reduce((a,b)=>a+b)/5)});else arm()};arm()}
+</script>

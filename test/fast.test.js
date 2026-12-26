@@ -165,7 +165,7 @@ test("what sends or deletes is not pressed twice in one task", async () => {
 });
 
 test("the short tools are short, and the rare ones explain themselves", () => {
-  assert.ok(JSON.stringify(fastTools()).length < 17400); // run_command is 780 of it
+  assert.ok(JSON.stringify(fastTools()).length < 17700); // run_command is 780 of it, the steps that answer what they see without asking 520 (26 Dec 2026)
   assert.match(ownHelp("options"), /args: \{/);
   assert.match(ownHelp("x"), /no topic/);
 });

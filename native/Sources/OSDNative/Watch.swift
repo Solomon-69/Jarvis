@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import OSDNativeSupport
+import Vision
 
 /// Looks at a window without a break and says what happened in it: which spots lit up, in which order, or that a place looks different now.
 /// The hands can answer a pattern or a signal at once, with no AI between seeing and pressing.
@@ -8,7 +9,7 @@ enum Watch {
     private static let shrink = 4, firstMs = 6000, restMs = 700
 
     /// `area` in points of the window; the pictures are a quarter of the size, in colour.
-    private static func look(pid: pid_t, window: WindowInfo, area: CGRect) async throws -> ColourPicture {
+    static func look(pid: pid_t, window: WindowInfo, area: CGRect) async throws -> ColourPicture {
         let image = try await FrameCapture.plain(pid: pid, window: window)
         let k = Double(image.width) / max(1, window.frame.width), cut = image.cropping(to: area.applying(CGAffineTransform(scaleX: k, y: k))) ?? image
         let w = max(1, Int(area.width) / shrink), h = max(1, Int(area.height) / shrink)
@@ -57,6 +58,41 @@ enum Watch {
     }
 }
 
+/// What stands in one place of a window, one thing after the other: read, and read again as soon as something else is there.
+final class Shown: @unchecked Sendable {
+    static let shared = Shown()
+    private let lock = NSLock()
+    private var last: [pid_t: ColourPicture] = [:]
+
+    /// The words there; with `next`, once the place looks different from the last reading, or after `maxMs`.
+    func text(pid: pid_t, window: WindowInfo, area: CGRect, next: Bool, maxMs: Int) async throws -> (text: String, changed: Bool, ms: Int) {
+        let began = Date(), old = next ? lock.withLock { last[pid] } : nil
+        func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
+        var now = try await Watch.look(pid: pid, window: window, area: area), changed = old == nil
+        while let old, !changed, ms() < maxMs {
+            try Task.checkCancellation()
+            now = try await Watch.look(pid: pid, window: window, area: area)
+            changed = now.share(from: old) > 0.002
+        }
+        while ms() < maxMs + 300 { // it fades or slides in: read once it stands still
+            let again = try await Watch.look(pid: pid, window: window, area: area)
+            if again.share(from: now) < 0.001 { break }
+            now = again
+        }
+        lock.withLock { last[pid] = now }
+        let image = try await FrameCapture.plain(pid: pid, window: window), k = Double(image.width) / max(1, window.frame.width)
+        guard let cut = image.cropping(to: area.applying(CGAffineTransform(scaleX: k, y: k))) else { throw NativeError.invalidArgs("that area is outside the window") }
+        let words = try TextRecognizer.recognize(cut, languages: Self.languages, correct: false).compactMap { $0["text"] as? String }
+        return (words.joined(separator: "\n"), changed, ms())
+    }
+    /// The Mac's own languages first, as far as they can be read; English always.
+    private static let languages: [String] = {
+        let can = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? ["en-US"]
+        let own = Locale.preferredLanguages.compactMap { l in can.first { $0 == l || $0.hasPrefix(String(l.prefix(2))) } }
+        return own.contains { $0.hasPrefix("en") } ? own : own + ["en-US"]
+    }()
+}
+
 extension Router {
     func watchOp(_ req: [String: Any]) async throws -> [String: Any] {
         guard ScreenAccess.granted else { throw NativeError.permission("screen-recording") }
@@ -70,6 +106,10 @@ extension Router {
         var area = all
         if let a = (req["area"] as? [Any])?.compactMap(doubleVal), a.count == 4 { area = CGRect(x: a[0] * scale, y: a[1] * scale, width: a[2] * scale, height: a[3] * scale).intersection(all) }
         guard area.width >= 40, area.height >= 40 else { throw NativeError.invalidArgs("watch needs an area of the last picture: [x, y, width, height]") }
+        if let read = req["read"] as? String {
+            let r = try await Shown.shared.text(pid: app.pid, window: win, area: area, next: read == "next", maxMs: most)
+            return ["text": r.text, "changed": r.changed, "ms": r.ms]
+        }
         let r = try await Watch.pattern(pid: app.pid, window: win, area: area, maxMs: most)
         guard let spots = r.spots else { return ["other": true, "looks": r.looks, "ms": r.ms] }
         return ["looks": r.looks, "ms": r.ms, "spots": spots.map { s in

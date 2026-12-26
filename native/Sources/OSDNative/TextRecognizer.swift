@@ -10,11 +10,11 @@ enum TextRecognizer {
     /// Each recognized line as `{text, x, y, width, height, confidence}`, in pixels of `image`
     /// with a top-left origin (the same space as a frame, so `[x + width/2, y + height/2]` is a
     /// coordinate click on that text).
-    static func recognize(_ image: CGImage) throws -> [[String: Any]] {
+    static func recognize(_ image: CGImage, languages: [String] = Self.languages, correct: Bool = true) throws -> [[String: Any]] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = languages
-        request.usesLanguageCorrection = true
+        request.usesLanguageCorrection = correct
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         do {
             try handler.perform([request])

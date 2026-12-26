@@ -2,13 +2,14 @@
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
+import { each } from "./each.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when"];
+export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -193,6 +194,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   if ("follow" in step) return follow(x, app, step, { signal, target, on });
   if ("watch" in step) return watch(x, app, step, { signal, on });
   if ("when" in step) return when(x, app, step, { signal, on });
+  if ("each" in step) return each(x, app, step, { signal, target, on });
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);
   const at = await target(step.into, { field: true });
