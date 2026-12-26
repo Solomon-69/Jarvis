@@ -63,6 +63,7 @@ const ROWS = [
   // The menu bar.
   [/^(?:what|which)(?: apps?| icons?)? (?:are |is |have (?:an )?icons? )?(?:there )?in (?:my|the) menu bar$|^(?:show|list)(?: me)? (?:the |my )?menu bar (?:icons|apps)$/, () => mac("menu_icon")],
   [/^(?:open|show)(?: me)? (?:the )?(.{2,30}?)(?:'s)? (?:menu|icon)(?: in| from)? (?:the |my )?menu bar$|^open (.{2,30}?) (?:in|from) (?:the |my )?menu bar$/, (m) => mac("menu_icon", { app: m[1] ?? m[2], keep: true })],
+  [/^(?:now )?(?:turn|switch) (on|off) (?:the )?low power(?: mode)?(?: again| off again| there)*$|^(?:now )?(?:turn|switch) (?:the )?low power(?: mode)? (on|off)(?: again| there)*$/, (m) => mac("menu_icon", { app: "Battery", choose: "Low Power", want: lower(m[1] ?? m[2]) })],
   // Control Center.
   [/^(?:please )?(?:turn|switch|put) (on|off) (?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone)$/, (m) => cc(m[2], m[1])],
   [/^(?:please )?(?:(?:turn|switch|put) )?(?:the |my )?(wi-?fi|bluetooth|air ?drop|dark mode|stage manager|do not disturb|focus|night shift|true tone) (?:to )?(on|off)$/, (m) => cc(m[1], m[2])],
