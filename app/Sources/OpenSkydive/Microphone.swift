@@ -109,6 +109,7 @@ final class Microphone: @unchecked Sendable {
             ring.append((now, own))
             while let first = ring.first, now.timeIntervalSince(first.at) > Self.kept { ring.removeFirst() }
             for sink in sinks.values { sink(own) }
+            CheckLog.keep(own)
         }
     }
 

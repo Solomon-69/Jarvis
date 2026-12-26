@@ -20,6 +20,9 @@ import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 
+/** How long each step of an act took, for the measuring of pauses. */
+const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
+
 export class DelegateTools {
   async execute(name, args) {
     if (this.inbox.length && !this.soft) return text(`not run: the user spoke before this ${name} started.`, true);
@@ -61,7 +64,7 @@ export class DelegateTools {
     const note = result.content?.find((c) => c.type === "text")?.text ?? "";
     this.remember(name, args, note);
     const timing = this.stages.end(name, t0, result);
-    this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300), ...(timing && { timing }) });
+    this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300), ...(timing && { timing }), ...(name === "act" && { steps_ms: stepTimes(result) }) });
     if (!this.result) this.status("planning");
     return result;
   }

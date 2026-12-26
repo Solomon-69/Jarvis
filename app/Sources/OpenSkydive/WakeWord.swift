@@ -158,6 +158,7 @@ enum ListeningLog {
 
     static func note(_ line: String) {
         NSLog("Jarvis: listening: \(line)")
+        CheckLog.note("ear \(line)")
         let old = (try? Data(contentsOf: file)) ?? Data()
         let kept = old.count > most ? old.suffix(most / 2) : old
         try? (kept + Data("\(ISO8601DateFormatter().string(from: Date())) \(line)\n".utf8)).write(to: file, options: .atomic)

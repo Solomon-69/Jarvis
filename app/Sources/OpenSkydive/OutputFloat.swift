@@ -154,6 +154,7 @@ final class OutputFloat {
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
+        CheckLog.note("card \(model.activity)")
         expiry.arm()
     }
 
@@ -191,6 +192,7 @@ final class OutputFloat {
     }
 
     private func vanish() {
+        if panel.isVisible { CheckLog.note("card gone") }
         panel.orderOut(nil)
         expiry.disarm()
         panel.allowsKey = false

@@ -85,7 +85,7 @@ extension SpeechInput {
     static func logMicFile(_ began: Date) { note(String(format: "mic file %.3f", began.timeIntervalSince1970)) }
 
     /// The words so far, only into the file of a check.
-    static func logHeard(_ text: String) { if ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"] != nil { note("heard \(text)") } }
+    static func logHeard(_ text: String) { if CheckLog.on { note("heard \(text)") } }
 
     /// Scripted checks: the app itself was too busy to go on.
     static func logStall(since last: Date) { let s = Date().timeIntervalSince(last); if s > 0.3 { note(String(format: "stalled %.2f s", s)) } }
@@ -96,11 +96,7 @@ extension SpeechInput {
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
     private static func note(_ line: String) {
         log.notice("\(line, privacy: .public)")
-        guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],
-              let file = FileHandle(forWritingAtPath: path) ?? (FileManager.default.createFile(atPath: path, contents: nil) ? FileHandle(forWritingAtPath: path) : nil) else { return }
-        file.seekToEndOfFile()
-        file.write(Data(String(format: "%.3f %@\n", Date().timeIntervalSince1970, line).utf8))
-        try? file.close()
+        CheckLog.note(line)
     }
 
     /// When the speech of an utterance that came without partials ended: the last sound the microphone heard

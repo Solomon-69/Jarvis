@@ -164,6 +164,7 @@ final class SpeechOutput {
 
     private func log(_ line: String) {
         NSLog("Jarvis: speech \(line)")
+        CheckLog.note("speech \(line)")
         guard let logURL else { return }
         let entry = "\(ISO8601DateFormatter().string(from: Date())) \(line)\n"
         if let h = try? FileHandle(forWritingTo: logURL) { h.seekToEndOfFile(); h.write(Data(entry.utf8)); try? h.close() }

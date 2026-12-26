@@ -147,6 +147,7 @@ private struct OrbPodView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(.easeOut(duration: still ? 0.1 : 0.18), value: size)
             .onChange(of: size, initial: true) { state.size = size }
+            .onChange(of: face == .busy ? words : face == .buttons ? "(buttons)" : "") { _, now in CheckLog.note("pill \(now)") }
     }
 
     @ViewBuilder private var content: some View {
