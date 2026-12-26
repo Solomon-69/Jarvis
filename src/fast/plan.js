@@ -6,6 +6,7 @@ import { isBrowser } from "../agent/weblink.js";
 import { frontApp } from "../executor/pen.js";
 import { appOfAddress } from "../maps/app-links.js";
 import * as W from "../rules/words.js";
+import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
 const FILE = /^(?:~|\/)/;
@@ -93,6 +94,7 @@ export async function fastAct(run, args = {}, view) {
   const plan = segments(app, steps);
   if (plan.error) return out(`error: ${plan.error}`, true);
   if (!steps.length) return out("error: no steps", true);
+  if (plan.list.some((s) => s.steps && deletesByPlaceTwice(s.steps))) return out(ONE_DELETE, true);
   const said = [], more = [];
   let n = 0, changed = null, ok = true, unsure = false, last = null;
   for (const [i, seg] of plan.list.entries()) {

@@ -9,6 +9,7 @@ import { findNamed, namedTargets } from "../src/fast/targets.js";
 import { fastStep, keyRun, menuPath } from "../src/fast/steps.js";
 import { segments, fastAct, appFor } from "../src/fast/plan.js";
 import { fastTools, ownHelp } from "../src/fast/tools.js";
+import { deletesByPlaceTwice } from "../src/fast/one-delete.js";
 import { Stages } from "../src/agent/stages.js";
 import { View } from "../src/fast/view.js";
 import { Engine } from "../src/engine.js";
@@ -243,4 +244,23 @@ test("a run of keys goes out in rows, and one that presses what has the focus st
   const rows = [], x = { keys: async (app, l) => { rows.push(l); }, key: async (app, k) => { rows.push([k]); } };
   await fastStep({ x }, "A", { keys: "cmd+shift+a pad:60 d Return" }, { on: async () => {} });
   assert.deepEqual(rows, [["cmd+shift+a", "kp_6", "kp_0"], ["kp_enter"], ["d"], ["Return"]]);
+});
+
+test("one act never deletes a second row by a number read before the first delete", async () => {
+  const del = { menu: "Edit > Delete Note" };
+  assert.equal(deletesByPlaceTwice([{ click: 120 }, del, { click: 152 }, del]), true);
+  assert.equal(deletesByPlaceTwice([{ click: [10, 20] }, { key: "cmd+delete" }, { click: [10, 40] }, { key: "cmd+delete" }]), true);
+  assert.equal(deletesByPlaceTwice([{ click: 120 }, del, { click: "Delete" }]), false, "the question after it");
+  assert.equal(deletesByPlaceTwice([{ click: 120 }, { type: "ab" }, { key: "delete" }, { click: 7 }, { key: "delete" }]), false, "letters");
+  const calls = [], run = { execute: async (n) => { calls.push(n); return { content: [{ type: "text", text: "{}" }] }; } };
+  const r = await fastAct(run, { app: "Notes", steps: [{ press: 120 }, del, { press: 152 }, del] }, {});
+  assert.equal(r.isError, true); assert.deepEqual(calls, []);
+});
+
+test("a right click reaches the app as one, and no other button does", async () => {
+  const got = [], engine = Object.create(Engine.prototype);
+  engine.x = { name: "x", click: async (...a) => { got.push(a); return "ok"; } };
+  await engine.act("Notes", { click: 4, button: "right" }, null, { target: async () => 4 });
+  assert.deepEqual(got, [["Notes", 4, { button: "right" }]]);
+  await assert.rejects(engine.act("Notes", { click: 4, button: "middle" }, null, { target: async () => 4 }), /left or right/);
 });

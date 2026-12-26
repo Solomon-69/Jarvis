@@ -140,8 +140,8 @@ export class Engine {
       checkAbort(sig);
       if (step.hold_ms != null && !(Number.isFinite(step.hold_ms) && step.hold_ms >= 0 && step.hold_ms <= 5000)) throw new Error("hold_ms must be 0-5000");
       if (step.option != null && (typeof step.option !== "string" || Array.isArray(t))) throw new Error("option takes the title of a menu item, with an element index of a pop-up or menu button");
-      if (step.count != null && ![1, 2].includes(step.count)) throw new Error("count must be 1 or 2");
-      const opts = { ...(step.count === 2 && { count: 2 }), ...(step.hold_ms != null && { holdMs: step.hold_ms }), ...(modifiersOf(step) && { modifiers: modifiersOf(step) }), ...(step.option != null && { option: step.option }), ...(hooks.captureId && { captureId: hooks.captureId }) };
+      if (step.count != null && ![1, 2].includes(step.count)) throw new Error("count must be 1 or 2"); if (step.button != null && !["left", "right"].includes(step.button)) throw new Error("button must be left or right");
+      const opts = { ...(step.button === "right" && { button: "right" }), ...(step.count === 2 && { count: 2 }), ...(step.hold_ms != null && { holdMs: step.hold_ms }), ...(modifiersOf(step) && { modifiers: modifiersOf(step) }), ...(step.option != null && { option: step.option }), ...(hooks.captureId && { captureId: hooks.captureId }) };
       const r = await this.x.click(app, t, Object.keys(opts).length ? opts : undefined);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }

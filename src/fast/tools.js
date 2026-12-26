@@ -47,7 +47,7 @@ export const ACT = {
   description: `Do a whole job in one call: the steps run in order and stop at the first that fails. Steps:
 {open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
 {menu: "File > Export To > PDF…"} any command of the app's menus, without opening them
-{press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; option: "Title" picks from a pop-up menu
+{press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; button: "right" opens the menu of an item (then press its entry by name); option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional
 {key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row of keys, 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} several keys in a row (pad: digits on the number pad, then Enter)
