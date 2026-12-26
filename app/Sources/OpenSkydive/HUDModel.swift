@@ -141,6 +141,12 @@ final class HUDModel: ObservableObject {
         Task { _ = try? await client.post("hands", body, timeout: 2) }
     }
 
+    /// Escape twice: the bar's run, and one that Claude Code or a routine started.
+    func stopEverything() {
+        stopRun()
+        Task { await client.stop(nil) }
+    }
+
     func stopRun() {
         SpeechOutput.shared.stop()
         guard phase == .running else { return }

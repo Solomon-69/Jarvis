@@ -3,7 +3,7 @@
 const VERB = "open|close|share|send|e-?mail|text|call|move|delete|remove|put|save|copy|paste|print|tell|show|read|play|turn|set|make|create|add|rename|lock|quit|start|stop|write|draw|attach|post";
 const MORE = new RegExp(`(?:,|\\band|\\bthen)\\s+(?:then\\s+|also\\s+)?(?:${VERB})\\b(?!\\s*$)`, "i");
 /** To be thought up, not taken down: "write a poem about snow". */
-const COMPOSE = /^(?:(?:a|an|the|me an?|some)\s+)?(?:\w+\s+){0,2}(?:poem|haiku|story|song|joke|letter|essay|summary|speech|e-?mail|recipe|plan|review|description|paragraphs?|sentences?|words)\b.{0,40}\b(?:about|on|for|of|to|from)\b/i;
+const COMPOSE = /^(?:(?:a|an|the|me an?|some)\s+)?(?:\w+\s+){0,2}(?:poem|haiku|story|song|joke|letter|essay|summary|speech|e-?mail|recipe|plan|list|checklist|itinerary|agenda|outline|menu|ideas|quiz|review|description|paragraphs?|sentences?|words)\b.{0,40}\b(?:about|on|for|of|to|from)\b/i;
 const REPEATS = /\b(?:every|each)\s*(?:day|week|month|year|other|morning|evening|night|\w+day)?\s*$|\b(?:when|whenever|once|after|before|as soon as) (?:i|we|he|she|they|the|my)\b/i;
 const VAGUE_FILE = /^(?:the |my )?(?:newest|latest|last|oldest|biggest|largest|smallest|most recent)\b/i;
 /** "Search my emails for …", "google that", "search Wikipedia for Rome": not words for a search of the whole web. */

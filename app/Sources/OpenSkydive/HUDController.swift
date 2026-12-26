@@ -114,6 +114,7 @@ final class HUDController {
         // touch stops it and letting go lets it go on (Hands).
         work.onChange = { [weak self] on in self?.pointer.work(on && settings.blob) }
         work.onUnderWay = { on in on ? Hands.shared.start() : Hands.shared.stop() }
+        Hands.shared.stopTask = { [weak model] in model?.stopEverything() }
         Hands.shared.report = { [weak model] on, app in model?.handsChanged(on, app: app) }
         Hands.shared.onChange.append { [weak self] on in self?.work.hands = on }
         workSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { [weak self] on in

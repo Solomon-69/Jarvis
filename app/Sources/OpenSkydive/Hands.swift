@@ -1,7 +1,7 @@
 // The person's own hands on the mouse, trackpad and keyboard while a task runs. macOS counts the events an agent posts as input too, so
 // "seconds since the last input" cannot tell the two apart; every event does say which process posted it, and hardware is process 0.
 // At the first touch the task stops (the service holds every step, src/hands.js); shortly after the last one it goes on by itself.
-// Only that something was touched is noted, never which key or what was typed. Watching ends with the task.
+// Escape pressed twice stops the task. Of the keys only Escape is told from the others; what is typed is never noted. Watching ends with the task.
 import AppKit
 
 @MainActor
@@ -19,6 +19,10 @@ final class Hands {
     var onChange: [(Bool) -> Void] = []
     /// Tells the service; `app` is the one they left in front.
     var report: (Bool, String?) -> Void = { _, _ in }
+    /// Escape twice, one shortly after the other.
+    var stopTask: () -> Void = {}
+    private static let twice: CFTimeInterval = 0.6, escapeKey: Int64 = 53
+    private var escaped: CFTimeInterval = 0
     private var typed = false, moved: CGFloat = 0, movedAt: CFTimeInterval = 0, front: String?, told: CFTimeInterval = 0
     private var tap: CFMachPort?, source: CFRunLoopSource?, timer: Timer?
     var watching: Bool { tap != nil }
@@ -32,7 +36,8 @@ final class Hands {
                 MainActor.assumeIsolated { Hands.shared.wake() }
             } else if event.getIntegerValueField(.eventSourceUnixProcessID) == 0 {
                 let far = abs(event.getDoubleValueField(.mouseEventDeltaX)) + abs(event.getDoubleValueField(.mouseEventDeltaY))
-                MainActor.assumeIsolated { Hands.shared.saw(type, far: far) }
+                let escape = type == .keyDown && event.getIntegerValueField(.keyboardEventKeycode) == Hands.escapeKey && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
+                MainActor.assumeIsolated { if escape { Hands.shared.escape() }; Hands.shared.saw(type, far: far) }
             }
             return Unmanaged.passUnretained(event)
         }, userInfo: nil) else { return }
@@ -51,6 +56,11 @@ final class Hands {
         timer?.invalidate()
         (tap, source, timer) = (nil, nil, nil)
         if on { turn(false) }
+    }
+
+    func escape() {
+        let now = CACurrentMediaTime()
+        if now - escaped < Self.twice { escaped = 0; stopTask() } else { escaped = now }
     }
 
     /// One event of the hardware.

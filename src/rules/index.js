@@ -96,7 +96,8 @@ export function checkRead(app) {
 
 /** The end of a run's answer: what the rules left out, when the answer does not say so itself. */
 export function withSkipped(text, rules) {
-  const list = rules?.skipped ?? [];
+  // Another way was taken for this one (a new note), and the answer tells of that.
+  const list = (rules?.skipped ?? []).filter((s) => !(text && s.rule === "note"));
   if (!list.length || /\bleft out\b|\brules?\b/i.test(text ?? "")) return text;
   return `${text ? `${text.trim()}\n\n` : ""}Left out: ${list.map((s) => `${s.what} (${ruleText(s.rule)})`).join("; ")}.`;
 }
