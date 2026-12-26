@@ -148,8 +148,9 @@ export class RunManager extends RunWords {
     const quick = provider || pointed(context) ? null : startInstant(this, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after });
     if (quick) return quick;
     // No internet: nothing is sent to an agent that cannot be reached (offline.js).
-    if (!provider && this.channel.delegates(settings) && this.offline.now() && !this.offline.take(this)) {
-      const alone = startInstant(this, instruction, { context, thread, speak, settings, after, plan: ownAnswerPlan(instruction, this.rt) ?? { rounds: [], check: () => ({ ok: true, text: `NOT DONE: ${NEEDS_AI}` }) } });
+    if (!provider && (this.offline.on || this.channel.delegates(settings)) && this.offline.now()) {
+      const free = this.offline.take(this), quick = ownAnswerPlan(instruction, this.rt, { free });
+      const alone = (quick || !free) && startInstant(this, instruction, { context, thread, speak, settings, after, plan: quick ?? { rounds: [], check: () => ({ ok: true, text: `NOT DONE: ${NEEDS_AI}` }) } });
       if (alone) return alone;
     }
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings, after: after && Promise.all([after, this.active?.closed]) });

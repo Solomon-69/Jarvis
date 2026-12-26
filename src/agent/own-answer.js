@@ -14,7 +14,7 @@ export async function runOwnAnswer({ question }, { rt } = {}) {
 }
 
 /** The plan for a question that no brain can take (instant.js startInstant), or null. */
-export function ownAnswerPlan(said, rt) {
+export function ownAnswerPlan(said, rt, { free = false } = {}) { // free: a downloaded model takes what the small one does not know
   if (process.platform !== "darwin" || typeof rt?.executor?.op !== "function" || !plainQuestion(said)) return null;
-  return { rounds: [[{ name: "own_answer", args: { question: String(said) } }]], check: (t) => { const r = String(t.at(-1) ?? ""); return /^ok: /.test(r) ? { ok: true, text: `${r.slice(4)} (Answered by this Mac's own small model.)` } : { ok: true, text: `NOT DONE: ${NEEDS_AI}` }; }, alone: true };
+  return { rounds: [[{ name: "own_answer", args: { question: String(said) } }]], check: (t) => { const r = String(t.at(-1) ?? ""); return /^ok: /.test(r) ? { ok: true, text: `${r.slice(4)} (Answered by this Mac's own small model.)` } : { ok: !free, text: `NOT DONE: ${NEEDS_AI}` }; }, alone: true };
 }
