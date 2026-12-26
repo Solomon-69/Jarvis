@@ -50,7 +50,7 @@ export const ACT = {
 {press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional
 {key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row of keys, 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
-{save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel
+{save: {name: "Letter.txt", folder: "~/Desktop"}} the whole save panel; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} several keys in a row (pad: digits on the number pad, then Enter)
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}
 {draw: [[[x, y], …], …]} lines with the real pen, only when a drawing was asked for; {shift: {target, by, px_per_unit}} moves a clip or slider by an amount
 A step with app: "Other" goes on in that app. say: your final words, shown to the user by themselves if every step worked.`,

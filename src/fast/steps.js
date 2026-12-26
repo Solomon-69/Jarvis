@@ -6,7 +6,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
 import { readLine } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into"];
+export const FAST_STEPS = ["menu", "save", "choose", "into", "keys"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -117,6 +117,27 @@ async function choose(engine, app, path, signal) {
   return `chose ${basename(file)} from ${dirname(file)}`;
 }
 
+const PAD = /^pad:(\d+)$/, MAX_KEYS = 60;
+/** "shift+2 pad:4000 i" -> the keys one by one; pad: types digits on the number pad and Enter, which sets the time in a film editor. */
+export const keyRun = (v) => String(v).trim().split(/\s+/).filter(Boolean).flatMap((k) => { const d = PAD.exec(k); return d ? [...d[1]].map((n) => `kp_${n}`).concat("kp_enter") : [k]; });
+async function keys(x, app, v, signal) {
+  const all = keyRun(v);
+  if (!all.length || all.length > MAX_KEYS) throw new Error(`keys takes 1 to ${MAX_KEYS} keys with spaces between them, for example "shift+3 pad:500 cmd+k"`);
+  for (const [i, k] of all.entries()) {
+    if (signal?.aborted) throw new Error(`interrupted after ${i} of ${all.length} keys`);
+    await x.key(app, k);
+  }
+  return `pressed ${all.length} keys`;
+}
+
+const OFF_MS = 1500, AGAIN_MS = 150;
+/** A command is off for a moment after a box closed or a file came in (Premiere Pro): tried again for a while. */
+async function menuOnceOn(x, app, path, signal) {
+  for (const end = Date.now() + OFF_MS; ; await pause(AGAIN_MS)) {
+    try { return await x.menu(app, path); } catch (e) { if (signal?.aborted || Date.now() > end || !/is switched off now/.test(e.message)) throw e; }
+  }
+}
+
 /** Runs one of the steps above; returns its note. */
 export async function fastStep(engine, app, step, { signal, target, on }) {
   const { x } = engine;
@@ -125,8 +146,9 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "File > Export To > PDF…"}');
     if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
     await on("click", null, null, path.at(-1));
-    return `chose ${(await x.menu(app, path)).chose ?? path.join(" > ")}`;
+    return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`;
   }
+  if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);
   const at = await target(step.into, { field: true });

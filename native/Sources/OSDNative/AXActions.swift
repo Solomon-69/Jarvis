@@ -39,6 +39,8 @@ enum AXActions {
             if let row = enclosingRow(of: el, focusable: false) { _ = trySelectRow(row, available: Set(AXHelpers.actions(row))) }
             return false
         }
+        // The blue numbers of Adobe apps (a timecode, a scale) say they are text fields and take the focus, and only a real click opens them.
+        if AXHelpers.str(el, kAXDescriptionAttribute) == "UI_HotText" || AXHelpers.str(el, kAXDescriptionAttribute).hasSuffix("HotTextNumber") { return false }
         // A text field (or a button inside one) also takes the keyboard focus (AXActions+Field).
         let field = focusField(el)
         // A control with a field role is pressed, or gets a pointer click when it has no action (FieldRole).
@@ -56,10 +58,20 @@ enum AXActions {
         for action in ItemClick.actions(count: 1) where available.contains(action) {
             if AXUIElementPerformAction(el, action as CFString) == .success {
                 MenuGuard.opened(el, pid: pid)
-                return true
+                return !stayedOff(el)
             }
         }
         return field == .parentField
+    }
+
+    /// A tab or a choice that says yes to the press and is still off (Adobe's tabs, Premiere Pro 2027): the pointer has to click it.
+    private static func stayedOff(_ el: AXUIElement) -> Bool {
+        guard AXHelpers.str(el, kAXRoleAttribute) == "AXRadioButton" else { return false }
+        for _ in 0..<5 {
+            guard (AXHelpers.attr(el, kAXValueAttribute) as? NSNumber)?.intValue == 0 else { return false }
+            usleep(40_000)
+        }
+        return true
     }
 
     private static func enclosingRow(of el: AXUIElement, focusable: Bool) -> AXUIElement? {
@@ -256,6 +268,8 @@ enum AXActions {
 
     /// Where a person would point: the middle, but the box itself of a tick box or radio button whose words make its area a whole line wide.
     private static func spot(_ el: AXUIElement, _ rect: CGRect) -> CGPoint {
+        // The box of an Adobe number is wider than the number, which stands at its left.
+        if AXHelpers.str(el, kAXDescriptionAttribute) == "UI_HotText" { return CGPoint(x: rect.minX + min(40, rect.width / 2), y: rect.midY) }
         let isBox = rect.width > rect.height * 3 && ["AXCheckBox", "AXRadioButton"].contains(AXHelpers.str(el, kAXRoleAttribute))
         return CGPoint(x: isBox ? rect.minX + rect.height / 2 : rect.midX, y: rect.midY)
     }

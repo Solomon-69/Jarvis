@@ -179,7 +179,7 @@ enum KeyInput {
     private static let namedKeys: [String: CGKeyCode] = [
         "return": CGKeyCode(kVK_Return), "enter": CGKeyCode(kVK_Return),
         "kp_enter": CGKeyCode(kVK_ANSI_KeypadEnter), "kp_multiply": CGKeyCode(kVK_ANSI_KeypadMultiply),
-        "kp_add": CGKeyCode(kVK_ANSI_KeypadPlus), "kp_subtract": CGKeyCode(kVK_ANSI_KeypadMinus),
+        "kp_0": 82, "kp_1": 83, "kp_2": 84, "kp_3": 85, "kp_4": 86, "kp_5": 87, "kp_6": 88, "kp_7": 89, "kp_8": 91, "kp_9": 92, "kp_add": CGKeyCode(kVK_ANSI_KeypadPlus), "kp_subtract": CGKeyCode(kVK_ANSI_KeypadMinus),
         "kp_divide": CGKeyCode(kVK_ANSI_KeypadDivide), "kp_decimal": CGKeyCode(kVK_ANSI_KeypadDecimal),
         "kp_equal": CGKeyCode(kVK_ANSI_KeypadEquals), "tab": CGKeyCode(kVK_Tab),
         "space": CGKeyCode(kVK_Space), "backspace": CGKeyCode(kVK_Delete),

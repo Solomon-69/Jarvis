@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readLine, slimRows, slimText, slimChange, findRows } from "../src/fast/slim.js";
 import { findNamed, namedTargets } from "../src/fast/targets.js";
-import { fastStep, menuPath } from "../src/fast/steps.js";
+import { fastStep, keyRun, menuPath } from "../src/fast/steps.js";
 import { segments, fastAct, appFor } from "../src/fast/plan.js";
 import { fastTools, ownHelp } from "../src/fast/tools.js";
 import { Stages } from "../src/agent/stages.js";
@@ -224,4 +224,17 @@ test("choose is done at once when the app opened the file by itself", async () =
     const x = { ax: async () => `0 standard window ${name}, ID: main, Secondary Actions: Raise\n\t1 button Bold` };
     assert.equal(await fastStep({ x }, "Numbers", { choose: file }, {}), "crews.csv is open already");
   }
+});
+
+test("a run of keys: pad types a time on the number pad, and each key goes through the same guarded press", async () => {
+  assert.deepEqual(keyRun(" shift+2 pad:405  i "), ["shift+2", "kp_4", "kp_0", "kp_5", "kp_enter", "i"]);
+  const pressed = [], x = { key: async (app, k) => { pressed.push(k); } };
+  assert.equal(await fastStep({ x }, "A", { keys: "cmd+k d" }, { on: async () => {} }), "pressed 2 keys");
+  assert.deepEqual(pressed, ["cmd+k", "d"]);
+  await assert.rejects(fastStep({ x }, "A", { keys: "" }, { on: async () => {} }), /1 to 60/);
+});
+
+test("a menu command that is off for a moment is tried again", async () => {
+  let n = 0; const x = { menu: async () => { if (++n < 3) throw new Error("the menu command A is switched off now"); return { chose: "A" }; } };
+  assert.equal(await fastStep({ x }, "A", { menu: "A" }, { on: async () => {} }), "chose A");
 });
