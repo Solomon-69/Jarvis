@@ -125,7 +125,9 @@ function single(t, find, prev) {
   const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)|\s*[:,])\s*(.+)$/i.exec(t)
     ?? /^in (?:the )?notes(?: app)?,?\s+(?:write|type|add)(?:\s*[:,])?\s+(.+)$/i.exec(t) ?? (prev === "Notes" ? /^(?:write|type|add|make a (?:new )?note(?: that says| saying)?)(?:\s*[:,])?\s+(.+)$/i.exec(t) : null);
   if (note && find("Notes")) {
-    const text = note[1].replace(/^["“](.*)["”]$/, "$1");
+    // "called X with the words Y": X is its first line, Y what it says.
+    const parts = /\bnote[^,]*? (?:called|named|titled) /i.test(t) && /^(.{2,60}?),? (?:with(?: the (?:words?|text))?|(?:and )?(?:that says|saying)) (.+)$/i.exec(note[1]);
+    const text = parts ? `${parts[1]}\n${parts[2]}` : note[1].replace(/^["“](.*)["”]$/, "$1");
     return { rounds: [[call("new_note", { text })]], check: last("The note is made."), app: "Notes" };
   }
   if ((m = /^(?:remind me to|add a reminder to|create a reminder to|set a reminder to)\s+(.+?)(?:\s+(today|tomorrow))?(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))?(?:\s+(today|tomorrow))?$/i.exec(t)) && !/\b(?:on|next|every|in \d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(m[1])) {

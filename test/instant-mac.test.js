@@ -38,6 +38,8 @@ test("days and hours the way people say them", () => {
   assert.equal(clock("3"), "15:00"); assert.equal(clock("9"), "09:00"); assert.equal(clock("12", "30", "am"), "00:30"); assert.equal(clock("25"), null);
   assert.equal(dayOf("tomorrow", now), "2026-12-26"); assert.equal(dayOf("friday", now), "2027-01-01");
   assert.deepEqual(dayPlan("Add Test tomorrow at 3", now)[0].args, { action: "add", title: "Test", start: "2026-12-26 15:00" });
+  assert.deepEqual(dayPlan("Add a reminder called Buy milk for tomorrow at 9", now)[0], { name: "reminders", args: { action: "add", title: "Buy milk", due_date: "2026-12-26", due_time: "09:00" } });
+  assert.equal(dayPlan("What's on my calendar on Monday?".replace("?", ""), now)[0].args.from, "2026-12-28");
   assert.deepEqual(dayPlan("Remind me to test at 6", now)[0].args, { action: "add", title: "test", due_date: "2026-12-26", due_time: "18:00" });
   setSubject({ event: { title: "Test", day: "2026-12-26" } });
   assert.deepEqual(dayPlan("Move it to 4", now)[0].args, { action: "change", title: "Test", from: "2026-12-26", start: "2026-12-26 16:00" });

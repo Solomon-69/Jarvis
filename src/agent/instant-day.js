@@ -23,14 +23,14 @@ export function dayOf(word, now = new Date()) {
 }
 const DAY = `(today|tomorrow|(?:on )?(?:${DAYS.join("|")}))`;
 const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?) ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
-const REMIND = new RegExp(`^(?:remind me to|add a reminder to|set a reminder to) (.+?)(?: ${DAY})? at ${HOUR}(?: ${DAY})?$`, "i");
+const REMIND = new RegExp(`^(?:remind me to|(?:add|set|create|make) (?:a |an )?(?:new )?reminder (?:to|called|named|for|:)) (.+?)(?: (?:for )?${DAY})? at ${HOUR}(?: ${DAY})?$`, "i");
 const MOVE = new RegExp(`^(?:move|change) (?:it|that|the event|that event) to ${HOUR}$`, "i");
 
 /** The calls for one sentence about the day, or null. */
 export function dayPlan(t, now = new Date()) {
   const call = (name, args) => [{ name, args }];
   let m;
-  if ((m = EVENT.exec(t))) {
+  if (!/^(?:add|create|put|schedule) (?:a |an )?(?:new )?(?:reminder|alarm|timer|note|task|to-?do)\b/i.test(t) && (m = EVENT.exec(t))) {
     const day = dayOf(m[2], now), at = clock(m[3], m[4], m[5]);
     return day && at ? call("calendar", { action: "add", title: bare(m[1]), start: `${day} ${at}` }) : null;
   }
@@ -38,7 +38,7 @@ export function dayPlan(t, now = new Date()) {
   if (event && (m = MOVE.exec(t))) { const at = clock(m[1], m[2], m[3]); return at ? call("calendar", { action: "change", title: event.title, from: event.day, start: `${event.day} ${at}` }) : null; }
   if (event && (m = /^make (?:it|that) (daily|weekly|monthly|yearly)$/i.exec(t))) return call("calendar", { action: "change", title: event.title, from: event.day, repeat: { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[m[1].toLowerCase()] });
   if ((m = /^delete (?:the |my )?(.+?) events?$/i.exec(t)) && !/^(?:all|every|these|those|this|that|next|last|calendar)\b/i.test(m[1])) return call("calendar", { action: "delete", title: bare(m[1]), from: iso(now) });
-  if ((m = /^what(?:'s| is) on (?:my calendar )?(today|tomorrow)$/i.exec(t))) return call("calendar", { action: "list", from: dayOf(m[1], now) });
+  if ((m = new RegExp(`^what(?:'s| is) on (?:(?:my|the) calendar )?${DAY}$`, "i").exec(t))) { const day = dayOf(m[1], now); return call("calendar", { action: "list", from: day, to: day }); }
   if ((m = REMIND.exec(t))) {
     const at = clock(m[3], m[4], m[5]);
     if (!at) return null;

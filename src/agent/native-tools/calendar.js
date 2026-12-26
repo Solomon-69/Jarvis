@@ -43,7 +43,9 @@ async function list({ from, to }, run) {
   const out = JSON.parse(await jxa(`const a = new Date(${+a}), b = new Date(${until}), out = [];
     for (const c of Application("Calendar").calendars()) {
       const f = c.events.whose({ _and: [{ startDate: { _lessThan: b } }, { endDate: { _greaterThan: a } }] });
-      const t = f.summary(), s = f.startDate(), e = f.endDate(), d = f.alldayEvent();
+      const t = f.summary(); // each question searches the whole calendar again: an empty one is asked only once
+      if (!t.length) continue;
+      const s = f.startDate(), e = f.endDate(), d = f.alldayEvent();
       t.forEach((x, i) => out.push({ title: x, start: +s[i], end: +e[i], day: d[i], calendar: c.name() }));
     }
     JSON.stringify(out)`, 40000, run)).sort((x, y) => x.start - y.start);
