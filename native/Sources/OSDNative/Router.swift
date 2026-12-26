@@ -115,6 +115,7 @@ final class Router {
             if let choice = req["choose"] as? String { return try await ControlCentre.choose(part, choice, on: req["want"] as? Bool) }
             if let to = req["to"] as? Double { return try await ControlCentre.slide(part, to: to) }
             return try await ControlCentre.flip(part, want: req["want"] as? Bool)
+        case "webbutton": return WebButton.press(pid: try await requireApp(req).pid, names: Set((req["names"] as? [String] ?? []).map { $0.lowercased() }))
         case "controlparts": return try await ControlCentre.parts(req["part"] as? String ?? "")
         case "menubar":
             guard let name = req["name"] as? String, !name.isEmpty else { return try MenuBarIcons.list() }

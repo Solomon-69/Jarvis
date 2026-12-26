@@ -3,6 +3,7 @@
 // vision provider, request queue) is shared, so agents never fight over the same window.
 // The HUD drives the built-in agent through /agent, /agent/steer, /agent/stop and /events (SSE);
 // an MCP agent that takes over its decisions attaches through /channel/* (agent/channel.js).
+import { skipAds } from "./popups/ads.js";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -108,6 +109,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs.agents = new HiddenAgents([new HiddenClaude(own), new HiddenCodex(own), new HiddenGemini(own)]);
   runs.claude = runs.agents.get("claude");
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
+  skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
   voice.natural = runs.lines.natural = new NaturalVoice({ voices: voice, log: (m) => rt.log(m) });
