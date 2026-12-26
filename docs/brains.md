@@ -19,7 +19,7 @@ MacBook Air M3, 16 GB, other apps open, 25 December 2026. A fanless Mac slows do
 | Qwen3.5 4B | 8 of 12, then volume and weekday fixed in the app | 17.7 s | the suggestion |
 | Qwen3.5 9B | 1 of 1, stopped | 82 s | memory was full |
 
-Claude was not measured: it needs its owner's sign-in. The 35B models were not run here (`docs/work/decisions.md`).
+Claude was not measured: it needs its owner's sign-in. The 35B models were not run here.
 
 ## Faster by not asking
 
@@ -42,5 +42,5 @@ First action after 3 to 12 s. The receipts were right only some of the time unti
 (`native-tools/spend-kinds.js`). A receipt whose name says nothing, such as a restaurant's own name, still depends on the model.
 
 What is left is the writing speed of the model on this laptop, 13 to 25 tokens a second; copying ahead (llama.cpp's ngram-mod) did not
-help. Skydive's own everyday tasks take about 10 s (`docs/work/skydive-speed.md`), so this brain is two to three times slower. Not
+help. Skydive's own everyday tasks take about 10 s, so this brain is two to three times slower. Not
 tested: Claude (needs its sign-in), a real voice, Calendar and Reminders in the real apps.

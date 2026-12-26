@@ -28,7 +28,7 @@ connector id) and is marked "local computer only".
 3. 管理 → 连接器 lists `jarvis` with its switch on.
 
 STDIO fallback, if HTTP is ever unreachable: 传输类型 STDIO, 命令 `node`, 参数
-`/Volumes/MarsWork/Workspaces/Jarvis/bin/openskydive.js` and `mcp`.
+`/path/to/Jarvis/bin/openskydive.js` and `mcp`.
 
 Doubao's own Accessibility and Screen Recording permissions are not needed for the connector. They were
 not granted for this test.

@@ -1,5 +1,3 @@
-<p align="center"><img src="../design/icon/OpenSkydive-1024.png" width="128" height="128" alt="Jarvis icon"></p>
-
 # Jarvis for macOS
 
 A Dock and menu bar app that owns the macOS permissions Jarvis needs (Screen Recording, Accessibility,

@@ -43,7 +43,7 @@ with quota left; `script-guard` refuses a Claude tab on a hand-picked account. A
 development-channel prompt in that tab:
 
 ```sh
-limit-resume launch --cwd /Volumes/MarsWork/Workspaces/Jarvis --title "OSD·决策" \
+limit-resume launch --cwd ~/Jarvis --title "OSD·决策" \
   --claude-args "$(jarvis claude --args)" --prompt "You are the Jarvis command-bar decider. ..."
 ```
 
