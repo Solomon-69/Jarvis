@@ -130,6 +130,12 @@ if (( EMBED_NATIVE )) && [[ -x "$ROOT/native/build.sh" ]]; then
 elif (( EMBED_NATIVE )); then
   print -u2 "note: native/build.sh not found; JarvisHelper.app is not bundled"
 fi
+# The speech model's program for Apple's chips (ear/): plain Swift with FluidAudio, no entitlements needed.
+swift build -c release --package-path "$ROOT/ear"
+mkdir -p "$OUT/Contents/Helpers"
+cp "$(swift build -c release --package-path "$ROOT/ear" --show-bin-path)/JarvisEar" "$OUT/Contents/Helpers/JarvisEar"
+strip -x "$OUT/Contents/Helpers/JarvisEar"
+"${SIGN[@]}" "$OUT/Contents/Helpers/JarvisEar"
 if (( EMBED_NODE )); then
   "${SIGN[@]}" --entitlements "$APP_DIR/Support/node.entitlements" "$OUT/Contents/Resources/runtime/node"
 fi

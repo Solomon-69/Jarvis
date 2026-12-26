@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MainMenu.install(target: self)
         PermissionRepair.run(known: settings.onboardingDone)
         supervisor.start()
+        ChipVoice.warm()
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.
         if !scripted { LoginItem.apply() }
         // Every question macOS has about other apps, in a row, instead of one in the middle of each task.

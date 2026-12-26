@@ -112,6 +112,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  rt.voice = voice; // hears the names on the screen (agent/native-tools/press-here.js)
   voice.natural = runs.lines.natural = new NaturalVoice({ voices: voice, log: (m) => rt.log(m) });
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)

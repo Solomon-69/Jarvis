@@ -65,6 +65,8 @@ final class LocalVoiceModels: ObservableObject {
         Task { await request(nil, nil) }
     }
 
+    /// Loads it now; nobody waits for the answer.
+    func load(_ id: String) { post("load", ["id": id]) }
     func install(_ id: String) { post("install", ["id": id]) }
     func cancel(_ id: String) { post("cancel", ["id": id]) }
     func remove(_ id: String) { post("remove", ["id": id]) }
@@ -104,6 +106,7 @@ final class LocalVoiceModels: ObservableObject {
             struct Added: Decodable { var id: String? }
             let next = try JSONDecoder().decode(LocalVoiceList.self, from: data)
             if next != list { list = next }
+            ChipVoice.look(next)
             problem = nil
             schedulePoll()
             return (try? JSONDecoder().decode(Added.self, from: data))?.id ?? ""

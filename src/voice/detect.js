@@ -4,6 +4,7 @@
 //            each utterance appears once the user pauses (Whisper, SenseVoice, Parakeet, FireRedASR, Qwen3-ASR)
 // A catalog entry may name its `engine`; a folder the user added is told apart by its file and folder
 // names, as sherpa-onnx's releases name them.
+import { hasChipModel } from "./chip-model.js";
 import { readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 
@@ -43,6 +44,7 @@ function guess(dir, all) {
  * modelConfig is what sherpa-onnx's recognizer takes (tokens included).
  */
 export function detectModel(dir, engine = null) {
+  if (engine === "neural") return hasChipModel(dir) ? { kind: "neural", mode: "offline", modelConfig: { neural: dir } } : null;
   const all = files(dir);
   // Qwen3-ASR (an audio encoder and a small LLM): a tokenizer folder instead of tokens.txt; it takes hotwords.
   if (engine === "qwen3-asr" || (!engine && /qwen3-?asr/i.test(dir))) {

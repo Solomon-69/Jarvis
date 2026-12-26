@@ -41,3 +41,14 @@ test("words said and over before the app took the ones before them are not lost"
   assert.deepEqual(out.at(-1), ["w10", true, false]);
   hush(40); assert.deepEqual(out.filter((o) => o[2]), [["w10", false, true]]);
 });
+
+test("a recogniser that answers later: the words come, the last ones before the microphone counts as closed", async () => {
+  const out = [], waits = [], s = new Spoken({ decode: (a) => new Promise((r) => waits.push(() => r(`w${Math.round(a.length / 512)}`))), result: (t, f) => out.push([t, !!f.settled, !!f.final]) });
+  const next = async () => { waits.shift()?.(); await new Promise((r) => setImmediate(r)); };
+  for (let i = 0; i < 30; i++) s.feed(win(1), true);
+  assert.equal(waits.length, 1); // one reading at a time
+  s.feed(win(0), false); let over = false; const closed = s.close().then(() => { over = true; });
+  await next(); assert.equal(over, false);
+  while (waits.length) await next();
+  await closed; assert.equal(out.at(-1)[2], true); assert.match(out.at(-1)[0], /^w3\d$/);
+});

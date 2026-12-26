@@ -8,7 +8,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { MODELS, runtimeFor, detectModel } from "./catalog.js";
+import { modelsHere, runtimeFor, detectModel } from "./catalog.js";
+import { chipEar } from "./chip-model.js";
 import { downloadFrom, extract } from "./fetch.js";
 
 const WORKER = fileURLToPath(new URL("./worker.js", import.meta.url));
@@ -20,8 +21,8 @@ export function hotwordList(text) {
 }
 
 export class VoiceModels {
-  constructor({ dir, runtime = runtimeFor(), catalog = MODELS, log = () => {}, worker = WORKER, idleMs = 10 * 60_000 }) {
-    Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs });
+  constructor({ dir, runtime = runtimeFor(), catalog = modelsHere(), log = () => {}, worker = WORKER, idleMs = 12 * 3600_000, ear = chipEar() }) {
+    Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs, ear });
     this.jobs = new Map();
     this.worker = null;
   }
@@ -83,8 +84,8 @@ export class VoiceModels {
 
   async run(e, job) {
     const missing = this.runtime.packages.filter((p) => !this.hasPart(p)).map((p) => ({ ...p, runtime: true }));
-    const model = e.url ? [{ name: e.id, url: e.url, size: e.size, sha256: e.sha256 }] : [];
-    const total = [...missing, ...model].reduce((n, p) => n + (p.size || 0), 0) || 1;
+    const model = e.files ? [] : e.url ? [{ name: e.id, url: e.url, size: e.size, sha256: e.sha256 }] : [];
+    const total = [...missing, ...model, ...(e.files ?? [])].reduce((n, p) => n + (p.size || 0), 0) || 1;
     let done = 0;
     const progress = (got) => { job.progress = Math.min(0.99, (done + got) / total); };
     if (missing.length) {
@@ -95,7 +96,20 @@ export class VoiceModels {
       done += missing.reduce((n, p) => n + (p.size || 0), 0);
     }
     for (const p of model) await this.fetchPart(p, e, job.abort.signal, progress);
+    if (e.files) await this.fetchFiles(e, job.abort.signal, (size) => { done += size; }, progress);
     if (!detectModel(this.modelDir(e), e.engine)) throw new Error(`no model files in ${this.modelDir(e)}`);
+  }
+
+  /** A model that is a folder of files: each is checked, and the folder only takes its place when it is whole. What is there already is kept. */
+  async fetchFiles(e, signal, did, progress) {
+    const dest = join(this.dir, "models", `${e.id}.unpacking`);
+    for (const f of e.files) {
+      const to = join(dest, f.path);
+      if (!existsSync(to)) await downloadFrom([f.url], to, { sha256: f.sha256, signal, onProgress: progress });
+      did(f.size);
+    }
+    rmSync(this.modelDir(e), { recursive: true, force: true });
+    renameSync(dest, this.modelDir(e));
   }
 
   /** Downloads one part: a raw runtime file, an npm package (unpacked into node_modules) or the model. */
@@ -175,11 +189,11 @@ export class VoiceModels {
       if (this.worker === w) this.worker = null;
     });
     w.ready = new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error("voice model did not load within 60 s")), 60_000);
+      const t = setTimeout(() => reject(new Error("voice model did not load in time")), found.kind === "neural" ? 180_000 : 60_000);
       child.once("message", (m) => { clearTimeout(t); m.type === "ready" ? resolve() : reject(new Error(m.message)); });
     });
     child.send({ type: "load", runtime: this.runtimeDir(), mode: found.mode, modelConfig: found.modelConfig,
-      vad: join(this.runtimeDir(), "silero_vad.onnx") });
+      vad: join(this.runtimeDir(), "silero_vad.onnx"), ear: this.ear });
     try { await w.ready; } catch (err) { this.stop(); throw err; }
     this.log(`voice: model ${id} loaded (${found.kind})`);
     this.touch();
@@ -200,7 +214,10 @@ export class VoiceModels {
     };
   }
 
-  /** The worker stops after idleMs without audio; the model loads again (a second or two) on the next take. */
+  /** The names on the screen, for a model that listens for them. */
+  names(list) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "names", list }); }
+
+  /** The worker stops after idleMs without audio: half a day, so that nobody waits for it to load (over a second) when they speak again. */
   touch() {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => { if (!this.worker?.sessions.size) this.stop(); else this.touch(); }, this.idleMs);

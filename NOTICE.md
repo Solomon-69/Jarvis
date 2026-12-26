@@ -90,3 +90,9 @@ icons cropped, otherwise unchanged) and ship with the app; nothing is loaded at 
 These names and icons are trademarks of their
 respective owners; OpenSkydive is not affiliated with or endorsed by them, and the files are not covered by this
 project's license.
+
+## Speech on Apple's chips
+
+- Parakeet Ultra: [moondream/parakeet-ultra](https://huggingface.co/moondream/parakeet-ultra), after NVIDIA's parakeet-tdt-0.6b-v3, as Core ML by
+  [FluidInference](https://huggingface.co/FluidInference/parakeet-ultra-coreml), CC-BY-4.0. Downloaded when chosen, unchanged, not part of the app.
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) by Fluid Inference, Apache License 2.0, is part of the program `JarvisEar` that runs it.

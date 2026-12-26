@@ -10,23 +10,32 @@
 // is_settled at the first quiet, is_final when it lasts. {type: "taken", sid, segment}: the app acted on the settled words.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { Ear } from "./neural.js";
 import { Spoken } from "./spoken.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
-let sherpa = null, recognizer = null, mode = "online", vadConfig = null;
+let ear = null, sherpa = null, recognizer = null, mode = "online", vadConfig = null;
 const streams = new Map();
 
 function send(msg) { process.send?.(msg); }
 
-function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 }) {
+/** Resolves when words can be read. */
+async function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2, ear: bin }) {
   const require = createRequire(join(runtime, "node_modules", "jarvis-voice.cjs"));
   sherpa = require("sherpa-onnx-node");
   mode = m;
   const common = { featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 }, modelConfig: { ...modelConfig, numThreads, provider: "cpu", debug: 0 },
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
-    recognizer = new sherpa.OfflineRecognizer(common);
+    if (modelConfig.neural) {
+      const start = () => {
+        const e = (ear = new Ear({ bin, dir: modelConfig.neural }));
+        e.child.once("exit", () => { if (ear === e) setTimeout(start, 500); }); // it comes back by itself; the words of that moment are read again
+        return e.ready;
+      };
+      await start();
+    } else recognizer = new sherpa.OfflineRecognizer(common);
     // The detector lets go of a voice 0.1 s after its last sound; what that means is decided in spoken.js.
     vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.1, minSpeechDuration: 0.1, maxSpeechDuration: 60, windowSize: VAD_WINDOW },
       sampleRate: SAMPLE_RATE, numThreads: 1, provider: "cpu", debug: 0 };
@@ -60,6 +69,7 @@ function stepOnline(sid, s, eof = false) {
 // MARK: offline
 
 function decodeWhole(samples) {
+  if (ear) return ear.decode(samples);
   const stream = recognizer.createStream();
   stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
   recognizer.decode(stream);
@@ -68,7 +78,7 @@ function decodeWhole(samples) {
 
 function openOffline(sid) {
   const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0, at: 0 };
-  s.spoken = new Spoken({ decode: decodeWhole, result: (text, { final = false, settled = false, count }) => {
+  s.spoken = new Spoken({ decode: decodeWhole, ...(ear && { every: 0.12 }), result: (text, { final = false, settled = false, count }) => {
     send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled, count, at: s.at });
     if (final) s.segment += 1;
   } });
@@ -97,8 +107,10 @@ process.on("message", (m) => {
     const s = streams.get(m.sid);
     switch (m.type) {
       case "load":
-        load(m);
-        send({ type: "ready" });
+        load(m).then(() => send({ type: "ready" }), (e) => send({ type: "error", message: e.message }));
+        break;
+      case "names":
+        ear?.names(m.list);
         break;
       case "open":
         streams.set(m.sid, mode === "offline"
@@ -119,8 +131,7 @@ process.on("message", (m) => {
         streams.delete(m.sid);
         if (mode === "offline") {
           feedOffline(s, new Float32Array(VAD_WINDOW));
-          s.spoken.close();
-          return result(m.sid, s, "", true, true);
+          return void s.spoken.close().then(() => result(m.sid, s, "", true, true));
         }
         // Trailing silence lets the last chunk decode before the stream ends.
         s.stream.acceptWaveform({ samples: new Float32Array(SAMPLE_RATE / 2), sampleRate: SAMPLE_RATE });
@@ -136,4 +147,6 @@ process.on("message", (m) => {
   }
 });
 
-process.on("disconnect", () => process.exit(0));
+process.on("disconnect", () => { ear?.close(); process.exit(0); });
+process.on("exit", () => ear?.close());
+process.on("SIGTERM", () => process.exit(0));

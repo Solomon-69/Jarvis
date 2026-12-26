@@ -9,15 +9,16 @@ const OVER_S = 0.9;         // quiet that ends the utterance
 const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the latest here
 
 export class Spoken {
-  /** `decode(samples)` -> text; `result(text, { final, settled })`; `clock()` in ms. */
-  constructor({ decode, result, clock = () => performance.now() }) { Object.assign(this, { decode, result, clock }); this.count = 0; this.idle(); this.before = new Float32Array(0); }
+  /** `decode(samples)` -> text, or a promise of it (a recogniser of its own process: meanwhile the listening goes on); `result(text, { final, settled })`; `clock()` in ms. */
+  constructor({ decode, result, clock = () => performance.now(), every = EVERY_S }) { Object.assign(this, { decode, result, clock, every }); this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
 
-  idle() { this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
+  idle() { this.gen += 1; this.reading = null; this.again = null; this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
 
   audio() { const all = new Float32Array(this.length); let at = 0; for (const p of this.parts) { all.set(p, at); at += p.length; } this.parts = [all]; return all; }
 
   /** One window of audio; `voice`: the detector hears a voice (it holds on for a moment after the last sound). */
   feed(samples, voice) {
+    if (this.late) return void this.late.push([samples.slice(), voice]); // the last words of the utterance before are still being read
     if (!this.speaking) {
       if (!voice) { const joined = new Float32Array(this.before.length + samples.length); joined.set(this.before); joined.set(samples, this.before.length); this.before = joined.slice(-Math.round(PREROLL_S * RATE)); return; }
       this.idle();
@@ -30,7 +31,7 @@ export class Spoken {
       this.quiet = 0; this.settled = false;
       if (this.length > MOST_S * RATE) return this.end();
       // A slow computer reads less often: reading never takes more than half of the time.
-      if (this.unread >= EVERY_S * RATE && this.clock() >= this.busyUntil) this.read(false);
+      if (this.unread >= this.every * RATE && this.clock() >= this.busyUntil) this.read(false);
       return;
     }
     this.quiet += samples.length;
@@ -39,18 +40,45 @@ export class Spoken {
   }
 
   read(settled) {
-    const from = this.clock(), text = this.decode(this.audio()).trim(), took = this.clock() - from;
-    this.unread = 0; this.busyUntil = this.clock() + took;
+    if (this.reading) { this.again = { settled: settled || !!this.again?.settled }; return; }
+    const from = this.clock(), count = this.count, gen = this.gen, out = this.decode(this.audio(), { settled });
+    this.unread = 0;
+    if (typeof out?.then !== "function") return this.got(out, settled, count, this.clock() - from);
+    this.reading = out.then((text) => text, () => this.text).then((text) => {
+      if (gen !== this.gen) return; // that utterance is over, or its words were taken
+      this.reading = null;
+      this.got(text, settled, count, 0); // the reading takes nothing from the listening
+      const again = this.again; this.again = null;
+      if (again && this.speaking) this.read(again.settled && this.settled);
+    });
+  }
+
+  got(raw, settled, count, took) {
+    const text = String(raw ?? "").trim(), whole = settled && this.settled && count === this.count; // the voice may have gone on meanwhile
+    this.busyUntil = this.clock() + took;
     if (!text && !settled) return;
-    if (settled || text !== this.text) { this.text = text; this.result(text, { settled, ...(settled && { count: this.count }) }); }
+    if (whole || text !== this.text) { this.text = text; this.result(text, { settled: whole, ...(whole && { count }) }); }
   }
 
   /** The utterance is over: its words, whole. Nothing is said about a noise without words but that it is over. */
   end() {
-    if (!this.settled) this.read(true);
+    if (!this.settled) { this.settled = true; this.read(true); }
+    if (this.reading) return this.endLater();
     const text = this.text;
     this.idle();
     this.result(text, { final: true });
+  }
+
+  // The utterance is over, but its words are still being read: what is heard meanwhile waits its turn.
+  endLater() {
+    const late = (this.late = []), gen = this.gen;
+    const over = () => {
+      if (this.gen === gen && this.reading) return void this.reading.then(over); // the last words, after a reading that had begun before
+      this.late = null;
+      if (this.gen === gen) this.end();
+      for (const [s, v] of late) this.feed(s, v);
+    };
+    this.reading.then(over);
   }
 
   /**
@@ -67,6 +95,9 @@ export class Spoken {
     if (more) { this.quiet = quiet; this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.read(true); }
   }
 
-  /** The microphone closed. */
-  close() { if (this.speaking) this.end(); }
+  /** The microphone closed: resolves when the last words have been said. */
+  async close() {
+    if (this.speaking) this.end();
+    while (this.reading || this.late) await (this.reading ?? Promise.resolve());
+  }
 }

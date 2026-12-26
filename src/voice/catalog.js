@@ -4,6 +4,8 @@
 // 127.0.0.1 and nothing listens on the network. A model folder is recognised by its files, so a user's
 // own sherpa-onnx streaming model works too.
 
+import { CHIP_FILES, CHIP_SIZE, chipEar } from "./chip-model.js";
+
 const RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 const NPM = "https://registry.npmjs.org";
 // npm's mainland China mirror serves the same tarballs (the pinned sha512 is checked either way): the origin
@@ -40,9 +42,19 @@ export function runtimeFor(platform = process.platform, arch = process.arch) {
  * same in 1-5 steps for older apps. `badge` is the card's highlight, `detail` its line (the apps translate both); `brand` names the
  * maker's mark (app resources Brands/<brand>.png).
  */
+const EU = ["en", "fr", "es", "bg", "hr", "cs", "da", "nl", "et", "fi", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"];
+/** On a Mac with Apple's chip: it runs on the Neural Engine, so the processor stays free (measured 26 Dec 2026: half the time and an eighth of the processor work). */
+const CHIP = { id: "parakeet-ultra", engine: "neural", name: "Parakeet Ultra", badge: "Best on this Mac", recommended: true,
+  languages: EU, punctuation: true, accuracy: 5, speed: 5, words: 94, delay: 0.1, brand: "nvidia",
+  detail: "Runs on this Mac's own AI chip: the fewest mistakes, and next to no wait. 25 European languages.",
+  files: CHIP_FILES, size: CHIP_SIZE };
+
+/** The models of this computer: the one for the chip first where there is one, and then it is the one to recommend. */
+export const modelsHere = (ear = chipEar()) => (ear ? [CHIP, ...MODELS.map((m) => ({ ...m, recommended: false }))] : MODELS);
+
 export const MODELS = [
   { id: "parakeet-tdt-0.6b-v3", engine: "nemo-transducer", name: "Parakeet v3", badge: "Best for European languages", recommended: true,
-    languages: ["en", "fr", "es", "bg", "hr", "cs", "da", "nl", "et", "fi", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"], punctuation: true, accuracy: 4, speed: 5, words: 91, delay: 0.2, brand: "nvidia",
+    languages: EU, punctuation: true, accuracy: 4, speed: 5, words: 91, delay: 0.2, brand: "nvidia",
     detail: "NVIDIA's model for 25 European languages. It finds which one you speak by itself.",
     url: `${RELEASE}/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2`,
     size: 488140948, sha256: "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d" },
