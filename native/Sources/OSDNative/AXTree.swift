@@ -19,9 +19,8 @@ private struct NodeProps {
 enum AXTree {
     private static let maxNodes = 1200
     private static let maxDepth = 24
-    private static let maxListChildren = 80
     /// A list longer than this is read where it is in view: 977 notes took 4 to 16 s, and the first 80 are the wrong ones once it is scrolled.
-    private static let longList = 40
+    private static let maxListChildren = 80
     private static let primaryActions: Set<String> = [
         "AXPress", "AXConfirm", "AXShowDefaultUI", "AXShowAlternateUI", "AXPick",
     ]
@@ -147,7 +146,7 @@ enum AXTree {
 
         let isList = p.role == "AXOutline" || p.role == "AXTable" || p.role == "AXList"
         var kids = p.children
-        if isList, kids.count > longList, let shown = inView(el), shown.count < kids.count {
+        if isList, kids.count > maxListChildren, let shown = inView(el), shown.count < kids.count {
             lines[lines.count - 1] += " (\(kids.count) in all, those in view follow)"
             kids = shown
         }

@@ -97,7 +97,7 @@ export function namedTargets(x, app, { signal, waitMs = WAIT_MS, now = Date.now,
       if (last?.n !== undefined) return last.n;
       if (last?.many) throw new TargetError(`"${target}" fits ${last.many.length} things: ${last.many.join("; ")}. Give the number of the one you mean.`);
       const still = last && now() - since >= STILL_MS;
-      if (still || now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app}${still ? ", and the screen has stopped changing" : ` within ${Math.round(waitMs / 1000)} s`}.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""} Use one of these, a menu step, or observe with find.`);
+      if (still || now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app}${still ? ", and the screen has stopped changing" : ` within ${Math.round(waitMs / 1000)} s`}.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""}${/in all, those in view follow\)/.test(seen ?? "") ? " A long list there is only read where it is in view: scroll in it, or use its search." : ""} Use one of these, a menu step, or observe with find.`);
       await sleep(EVERY_MS);
     }
   };

@@ -193,6 +193,7 @@ final class Router {
         case "notification_center": return ["ok": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
         case "watch": return try await watchOp(req)
+        case "watch_stop": Watch.stop(try await requireApp(req).pid); return [:]
         case "like", "like_next": return try await likeOp(req, next: req["op"] as? String == "like_next")
         case "click":
             return try await clickOp(req)
@@ -290,7 +291,6 @@ final class Router {
         }
         return nil
     }
-
     private func fail(id: Any?, error: Error) -> [String: Any] {
         var out: [String: Any] = ["ok": false, "error": error.localizedDescription]
         if let code = (error as? NativeError)?.code { out["code"] = code }

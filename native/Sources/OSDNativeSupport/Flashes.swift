@@ -35,8 +35,15 @@ public struct Flashes: Sendable {
 
     public var count: Int { frames.count }
     public var lastChange: Int { frames.last?.at ?? 0 }
-    /// The longest time between two changes so far: the pause that belongs to the pattern.
-    public var longestPause: Int { zip(frames.dropFirst(), frames.dropFirst(2)).map { $1.at - $0.at }.max() ?? 0 }
+
+    /// How long it has to stay still before the pattern counts as over. Its own rhythm says so once two spots have been seen; while something
+    /// is still lit, longer.
+    public func patience(fresh: Bool) -> Int {
+        guard let first = frames.first?.picture, let now = frames.last?.picture, let all = spots(fresh: fresh), let largest = all.map(\.area).max() else { return 1500 }
+        if Self.islands(now.changed(from: first), width: now.width, height: now.height).contains(where: { $0.area * 10 >= largest * 6 }) { return 4000 }
+        let starts = Set(all.map(\.at)).sorted(), pauses = zip(starts, starts.dropFirst()).map { $1 - $0 }
+        return pauses.max().map { min(max(700, $0 * 8 / 5), 4000) } ?? 1500
+    }
 
     /// Takes a picture seen `at` ms after the beginning; true when it differs from the one before.
     @discardableResult public mutating func see(_ picture: ColourPicture, at: Int) -> Bool {
@@ -45,8 +52,9 @@ public struct Flashes: Sendable {
         return true
     }
 
-    /// The spots in their order, or nil when the picture as a whole became another one.
-    public func spots() -> [Spot]? {
+    /// The spots in their order, or nil when the picture as a whole became another one. `fresh`: what was lit at the very first look is left
+    /// out, because it is the answer of the page to one's own last press.
+    public func spots(fresh: Bool = false) -> [Spot]? {
         guard let rest = frames.last?.picture else { return [] }
         var lit: [(spot: Spot, last: Int)] = [], done: [Spot] = []
         for (n, frame) in frames.enumerated() {
@@ -63,6 +71,7 @@ public struct Flashes: Sendable {
             done += lit.map(\.spot); lit = still
         }
         done += lit.map(\.spot)
+        if fresh, let first = frames.first?.at { done.removeAll { $0.at == first } }
         guard let largest = done.map(\.area).max() else { return frames.count > 1 && frames[0].picture.share(from: rest) > 0.7 ? nil : [] }
         return done.filter { $0.area * 10 >= largest * 4 }.sorted { ($0.at, $0.y / max(1, $0.height), $0.x) < ($1.at, $1.y / max(1, $1.height), $1.x) }
     }

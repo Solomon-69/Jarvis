@@ -6,7 +6,12 @@ import Vision
 /// Looks at a window without a break and says what happened in it: which spots lit up, in which order, or that a place looks different now.
 /// The hands can answer a pattern or a signal at once, with no AI between seeing and pressing.
 enum Watch {
-    private static let shrink = 4, firstMs = 6000, restMs = 700
+    private static let shrink = 4, firstMs = 6000
+    /// A stop from outside: every look that is under way in that app ends at its next picture.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var stops: [pid_t: Int] = [:]
+    static func stop(_ pid: pid_t) { lock.withLock { stops[pid, default: 0] += 1 } }
+    static func stopped(_ pid: pid_t) -> Int { lock.withLock { stops[pid] ?? 0 } }
 
     /// `area` in points of the window; the pictures are a quarter of the size, in colour.
     static func look(pid: pid_t, window: WindowInfo, area: CGRect) async throws -> ColourPicture {
@@ -23,25 +28,26 @@ enum Watch {
     }
 
     /// The spots that lit up, in points of the window. Waits up to `maxMs`, and ends once all is still again for longer than the pattern's own pauses.
-    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, maxMs: Int) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
-        var flashes = Flashes(), looks = 0
-        let began = Date()
+    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, after: Bool, maxMs: Int) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
+        var flashes = Flashes(), looks = 0, rest = 1500
+        let began = Date(), stops = stopped(pid)
         func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
-        while ms() < maxMs {
-            try Task.checkCancellation()
+        while ms() < maxMs, stopped(pid) == stops {
             let picture = try await look(pid: pid, window: window, area: area)
             looks += 1
-            flashes.see(picture, at: ms())
-            let changed = flashes.count > 1
-            if !changed, ms() > min(firstMs, maxMs) { break }
-            if changed, ms() - flashes.lastChange > max(restMs, min(flashes.longestPause * 3 / 2, 2500)) { break }
+            if flashes.see(picture, at: ms()) { rest = 0 }
+            let still = ms() - flashes.lastChange
+            if flashes.count < 2 { if still > min(firstMs, maxMs) { break }; continue }
+            if rest == 0, still > 600 { rest = flashes.patience(fresh: after) } // asked once in every pause
+            guard rest > 0, still > rest else { continue }
+            if flashes.spots(fresh: after)?.isEmpty == false || still > min(firstMs, maxMs) { break }
         }
-        return (flashes.spots(), looks, ms())
+        return (flashes.spots(fresh: after), looks, ms())
     }
 
     /// Waits until the place at a point looks different from how it looks now; false when it does not within `maxMs`.
     static func signal(pid: pid_t, window: WindowInfo, at: CGPoint, maxMs: Int) async throws -> (came: Bool, ms: Int) {
-        let r = 20.0, area = CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r).intersection(CGRect(origin: .zero, size: window.frame.size)), began = Date()
+        let r = 20.0, area = CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r).intersection(CGRect(origin: .zero, size: window.frame.size)), began = Date(), stops = stopped(pid)
         guard area.width >= 8, area.height >= 8 else { throw NativeError.invalidArgs("that point is outside the window") }
         func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
         // What was pressed just before may still be changing it: its look counts once it has stayed the same for a moment.
@@ -50,8 +56,7 @@ enum Watch {
             let now = try await look(pid: pid, window: window, area: area)
             if now.share(from: was) > 0.1 { was = now; since = ms() }
         }
-        while ms() < maxMs {
-            try Task.checkCancellation()
+        while ms() < maxMs, stopped(pid) == stops {
             if try await look(pid: pid, window: window, area: area).share(from: was) > 0.4 { return (true, ms()) }
         }
         return (false, ms())
@@ -69,8 +74,8 @@ final class Shown: @unchecked Sendable {
         let began = Date(), old = next ? lock.withLock { last[pid] } : nil
         func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
         var now = try await Watch.look(pid: pid, window: window, area: area), changed = old == nil
-        while let old, !changed, ms() < maxMs {
-            try Task.checkCancellation()
+        let stops = Watch.stopped(pid)
+        while let old, !changed, ms() < maxMs, Watch.stopped(pid) == stops {
             now = try await Watch.look(pid: pid, window: window, area: area)
             changed = now.share(from: old) > 0.002
         }
@@ -110,7 +115,7 @@ extension Router {
             let r = try await Shown.shared.text(pid: app.pid, window: win, area: area, next: read == "next", maxMs: most)
             return ["text": r.text, "changed": r.changed, "ms": r.ms]
         }
-        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, maxMs: most)
+        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, after: req["after"] as? Bool ?? false, maxMs: most)
         guard let spots = r.spots else { return ["other": true, "looks": r.looks, "ms": r.ms] }
         return ["looks": r.looks, "ms": r.ms, "spots": spots.map { s in
             [((area.minX + (Double(s.x) + 0.5) * 4) / scale).rounded(), ((area.minY + (Double(s.y) + 0.5) * 4) / scale).rounded(), Double(s.at)]

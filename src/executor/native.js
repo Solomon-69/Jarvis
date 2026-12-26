@@ -218,7 +218,8 @@ export class NativeExecutor extends NativeInput {
   async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
   /** Remembers how the place at a point looks; likeNext says where that look is now (Follow.swift), or null. */
   /** What lights up in an area, in its order, or the moment a place looks different (Watch.swift). */
-  async watch(app, { area, target, read, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + 5000); }
+  async watchStop(app) { return this.op("watch_stop", { app }, 2000); }
+  async watch(app, { area, target, read, after, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(after && { after }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + 5000); }
   async like(app, target) { await this.op("like", { app, target, ...this.measured(app, target) }, 4000); }
   async likeNext(app, target, waitMs = 1500) { return (await this.op("like_next", { app, target, wait_ms: waitMs, ...this.measured(app, target) }, waitMs + 4000)).at ?? null; }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one

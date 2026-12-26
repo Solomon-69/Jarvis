@@ -147,14 +147,14 @@ export const related = (a, b) => { const x = label(a), y = label(b); return x.so
 // The page as the browser itself has it (the helper's page op: address, name, loaded), asked for every 50 ms: far cheaper than reading the
 // window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read. {file: true} when the page
 // from before simply stays, loaded, for three seconds: an address that gives a file (…/export/pdf) shows no page (26 Dec 2026: 12 s of waiting).
-const NO_PAGE_MS = 3000;
+const NO_PAGE_MS = 3000, FILE = /(?:[/?&=.])(?:export|download|dl)(?:[/?&=]|$)|\.(?:pdf|zip|dmg|pkg|csv|xlsx?|docx?|pptx?|key|numbers|pages|mp[34]|mov|wav|png|jpe?g|epub|ics)(?:[?#]|$)/i; // a slow page also leaves the old one standing for a while
 export async function awaitLoaded(app, was, target, { page, signal = null, timeoutMs = 9000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const t0 = now(), same = (u) => u.replace(/\/$/, "") === target.url.replace(/\/$/, ""), host = (u) => { try { return new URL(u).host; } catch { return ""; } }, at = (u) => host(u) === host(target.url);
   let since = null, still = null;
   while (now() - t0 < timeoutMs && !signal?.aborted) {
     const p = await page(app).catch(() => null), url = p?.url ?? "";
     const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (!at(url) && related(url, target.url) && now() - t0 > 2500)); // or sent on to where it was: amazon.com to amazon.fr
-    if (was && url === was && p.loaded && !same(url)) { still ??= now(); if (now() - still > NO_PAGE_MS) return { file: true }; } else still = null;
+    if (was && url === was && p.loaded && FILE.test(target.url)) { still ??= now(); if (now() - still > NO_PAGE_MS) return { file: true }; } else still = null;
     if (!fresh || !p.title) since = null;
     else {
       since ??= now();

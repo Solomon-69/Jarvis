@@ -3,6 +3,7 @@
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
 import { each } from "./each.js";
+import { Eyes } from "./eyes.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
@@ -167,11 +168,10 @@ async function follow(x, app, step, { signal, target, on }) {
   let at = await target(step.follow);
   if (!Array.isArray(at)) throw new Error("follow needs a point of the last picture, for example {follow: [410, 300], times: 30}");
   const times = Math.min(Math.max(1, Number(step.times) || 30), MOST_FOLLOWED);
+  const eyes = new Eyes(x, app, signal);
   await x.like(app, at);
   for (let n = 1; ; n++) {
-    if (signal?.aborted) throw new Error(`interrupted after ${n - 1} of ${times} presses`);
-    await on("click", at);
-    await x.click(app, at);
+    await eyes.press(at, on, null, `${n - 1} of ${times} presses`);
     if (n >= times) return `pressed it ${n} times`;
     const next = await x.likeNext(app, at, GONE_MS);
     if (!next) return `pressed it ${n} times, then nothing that looks like it was there any more`;
@@ -193,7 +193,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   if ("read" in step) return read(x, app, step.read, signal);
   if ("follow" in step) return follow(x, app, step, { signal, target, on });
   if ("watch" in step) return watch(x, app, step, { signal, on });
-  if ("when" in step) return when(x, app, step, { signal, on });
+  if ("when" in step) return when(x, app, step, { signal, target, on });
   if ("each" in step) return each(x, app, step, { signal, target, on });
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);

@@ -29,6 +29,15 @@ import Foundation
         expect(watch([board([:]), board([3: 1]), board([3: 0.4, 7: 0.6]), board([7: 1]), board([:])]) == [3, 7], "one goes while the next one comes")
         expect(watch([board([:]), board([:])]) == [], "nothing happened")
         expect(watch([board([:], ground: 40), board([:], ground: 220)]) == nil, "another picture altogether")
+        // one's own last press is still lit at the first look, then the new pattern comes
+        var own = Flashes(); for (i, p) in [board([5: 1]), board([5: 0.5]), board([:]), board([2: 1]), board([:]), board([5: 1]), board([:])].enumerated() { own.see(p, at: i * 100) }
+        expect(own.spots(fresh: true)?.map(square) == [2, 5], "the answer to one's own press is left out: \(String(describing: own.spots(fresh: true)?.map(square)))")
+        // how long to wait: the rhythm of the pattern, longer while something is lit, long when only one was seen
+        func patience(_ frames: [(Int, ColourPicture)]) -> Int { var f = Flashes(); for (at, p) in frames { f.see(p, at: at) }; return f.patience(fresh: false) }
+        expect(patience([(0, board([:])), (100, board([1: 1])), (400, board([:]))]) == 1500, "one flash")
+        expect(patience([(0, board([:])), (100, board([1: 1])), (400, board([:])), (1100, board([2: 1])), (1400, board([:]))]) == 1600, "a slow rhythm")
+        expect(patience([(0, board([:])), (100, board([1: 1, 2: 1]))]) == 4000, "still lit")
+        expect(patience([(0, board([:], text: 3)), (100, board([1: 1], text: 4)), (400, board([:], text: 4))]) == 1500, "a text that changed is not something lit")
         var f = Flashes(); f.see(board([:]), at: 0); expect(!f.see(board([:]), at: 33) && f.see(board([2: 1]), at: 66) && f.lastChange == 66, "only changes are kept")
         // what it costs
         let began = Date(); for _ in 0 ..< 100 { _ = film[2].share(from: film[0]) }; print("one look: \(Int(Date().timeIntervalSince(began) * 10_000)) µs")

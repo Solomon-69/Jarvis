@@ -215,7 +215,7 @@ export class Engine {
       if ("ax_contains" in cond || "ax_absent" in cond) {
         const s = await this.x.ax(app);
         this.lastDumps.set(app, s); counts = isMoving(s); if (s !== seen) { seen = s; since = Date.now(); }
-        if ("ax_contains" in cond ? isOnScreen(s, cond.ax_contains) : !isOnScreen(s, cond.ax_absent)) return `held after ${polls} poll(s)`;
+        if ("ax_contains" in cond ? isOnScreen(s, cond.ax_contains) : !isOnScreen(s, cond.ax_absent)) return `held after ${polls} poll(s)${"ax_absent" in cond && /in all, those in view follow\)/.test(s) ? "; a long list was only read where it is in view, so this does not prove that it is gone" : ""}`;
       } else if (cond.screen_changed) {
         if ((await this.x.hash(app)) !== baseline) return `screen changed after ${polls} poll(s)`;
       } else if ("vision" in cond) {

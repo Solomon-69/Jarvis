@@ -32,7 +32,8 @@ export function segments(app, steps) {
   for (const raw of steps) {
     if (!raw || typeof raw !== "object") return { error: `a step must be an object, not ${JSON.stringify(raw)}` };
     const { app: other, press, ...rest } = raw;
-    const step = press !== undefined ? { click: press, ...rest } : rest;
+    const sees = "watch" in rest || "when" in rest || "each" in rest; // there "press" says what to do with what is seen
+    const step = press === undefined ? rest : sees ? { ...rest, press } : { click: press, ...rest };
     if (other) at = other;
     if ("open" in step) {
       const v = String(step.open), own = appOfAddress(step.file ?? v);
