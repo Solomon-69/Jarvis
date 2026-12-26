@@ -145,6 +145,7 @@ final class ServiceSupervisor: ObservableObject {
             return
         }
         let p = Process()
+        p.qualityOfService = .userInteractive // it hears and acts while they wait: before the Mac's own housekeeping
         p.executableURL = node
         p.arguments = [script.path, "serve", "--port", String(port)]
         p.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()

@@ -82,7 +82,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     /// The app acts on the settled words: the service begins a new segment, and nothing more is heard of this one.
     func flushed() {
         let segment = heard.withLock { h -> (Int, Int)? in
-            if !h.settled, !h.text.isEmpty { h.given = h.text; h.givenIn = h.segment } // a service that hung: the same words come again when it wakes up
+            if !h.text.isEmpty { h.given = h.text; h.givenIn = h.segment } // a service that hung: the same words come again when it wakes up
             guard h.settled else { return nil }
             h.settled = false; h.taken = h.segment
             return (h.segment, h.count)
@@ -140,6 +140,8 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         let text = SpokenRest.after(before, in: whole)
         let behind = r.at.map { at in queue.sync { max(0, Double(sent - at) / 16000) } } ?? 0
         let late = heard.withLock { h -> Bool in
+            // The utterance was over before the service knew the app had taken its first words: what came after them is new.
+            if segment == h.taken, r.is_final == true, !text.isEmpty, !before.isEmpty, text != whole { return false }
             guard segment > h.taken else { return true }
             h.segment = segment; h.text = r.is_final == true || whole == SpeechInput.speaking ? "" : whole; h.settled = r.is_settled == true && !text.isEmpty
             if h.settled { h.count = r.count ?? 0; h.until = Date().addingTimeInterval(-behind) }
