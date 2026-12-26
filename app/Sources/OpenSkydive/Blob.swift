@@ -157,9 +157,19 @@ final class Blob {
         guard hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale else { return }
         through?.cancel()
         panel.ignoresMouseEvents = true
-        let back = DispatchWorkItem { [weak self] in self?.panel.ignoresMouseEvents = false }
-        through = back
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: back)
+        solidAgain(from: nil)
+    }
+
+    /// The orb takes the mouse again once the pointer has left the place of that click: resting there, it would open the orb over the button just pressed.
+    private func solidAgain(from rest: CGPoint?) {
+        let look = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let now = NSEvent.mouseLocation
+            guard let rest, hypot(now.x - rest.x, now.y - rest.y) > 4 || !self.panel.frame.contains(now) else { return self.solidAgain(from: rest ?? now) }
+            self.panel.ignoresMouseEvents = false
+        }
+        through = look
+        DispatchQueue.main.asyncAfter(deadline: .now() + (rest == nil ? 0.7 : 0.25), execute: look)
     }
 
     /// The screen with the menu bar: the blob stays on it.
