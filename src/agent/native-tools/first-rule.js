@@ -6,7 +6,7 @@ import { controls } from "./press-named.js";
 
 const PRESS = /^(?:(?:always|first)\s+)*(?:go|jump|switch|head|move|get|navigate|take me|bring me)(?: straight| directly)?(?: (?:to|into|onto|on))+\s+(.+)$|^(?:click|press|tap|open|show|select|choose|visit)(?: me)?(?: up| on)?\s+(.+)$/i;
 const TAIL = /\s+(?:section|page|tab|link|button|category|menu|part|view|area|folder)$/i;
-const FAST = 120, LOAD_MS = 6000, MOVED_MS = 2500, AGAIN_MS = 1500;
+const FAST = 120, LOAD_MS = 6000, MOVED_MS = 2500, AGAIN_MS = 1500, MENU_MS = 900;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -24,6 +24,9 @@ export function pickRule(ax, name) {
   return exact ?? all.filter((c) => c.said.some((n) => n.startsWith(`${want} `) && n.length < want.length + 24)).sort((a, b) => a.said[0].length - b.said[0].length)[0] ?? null;
 }
 
+/** The button that unfolds a site's own menu. */
+export const pickMenu = (ax) => controls(ax).find((c) => !c.disabled && !/^(?:link|menu item)$/.test(c.role) && c.names.some((n) => /^(?:main |site |navigation |open |open the )?(?:menu|navigation|main menu)$/i.test(plain(n)))) ?? null;
+
 export async function runFirstRule({ act, place, app, site } = {}, { rt, agent, signal } = {}) {
   const engine = rt?.engine, x = engine?.x, address = /\b(?:https?:\/\/|www\.)[^\s)]+/i.exec(String(act ?? ""))?.[0]?.replace(/[.,;]+$/, "");
   try {
@@ -37,7 +40,14 @@ export async function runFirstRule({ act, place, app, site } = {}, { rt, agent, 
     const name = pressName(act);
     if (!name || !where || typeof x?.ax !== "function") return { text: `error: the rule for ${place} is more than one press` };
     let hit = null, ax = "";
-    for (const end = Date.now() + LOAD_MS; !hit && Date.now() < end && !signal?.aborted; await wait(FAST)) { ax = await x.ax(where).catch(() => ""); hit = pickRule(ax, name); }
+    let menu = site ? Date.now() + MENU_MS : Infinity;
+    for (const end = Date.now() + LOAD_MS; !hit && Date.now() < end && !signal?.aborted; await wait(FAST)) {
+      ax = await x.ax(where).catch(() => "");
+      hit = pickRule(ax, name);
+      if (hit || Date.now() < menu) continue;
+      const fold = pickMenu(ax); // Wikipedia's Contents is folded away behind "Main menu"
+      if (fold && (await x.page?.(where).catch(() => null))?.loaded !== false) { menu = Infinity; await engine.plan({ app: where, steps: [{ click: fold.index }] }, { signal, onStep: (s) => agent?.onStep?.(s) }); }
+    }
     if (!hit) return { text: `error: nothing called “${name}” came up on ${place}` };
     const was = await x.page?.(where).catch(() => null);
     const press = async (c) => { const r = await engine.plan({ app: where, steps: [{ click: c.index }] }, { signal, onStep: (s) => agent?.onStep?.(s) }); return r?.ok === false ? `error: ${r.failed?.error ?? "the press did not go through"}` : ""; };

@@ -92,3 +92,9 @@ test("a site known by its name has its rule, spoken and typed", async () => {
   }
   assert.equal(openPlan("Open Notes and write a poem", {})?.rounds[0][0].args.app === "browser", false);
 });
+
+test("a link folded away in the site's own menu: the menu's button is found", async () => {
+  const { pickMenu } = await import("../src/agent/native-tools/first-rule.js");
+  assert.equal(pickMenu("11 container Help: Main menu\n12 pop up button Main menu\n13 link Menu of the day").index, 12);
+  assert.equal(pickMenu("1 link Menu\n2 button Go back"), null);
+});
