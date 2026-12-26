@@ -57,3 +57,16 @@ test("nothing is done while the sentence is still being said", () => {
   assert.equal(did.length, 0); assert.equal(live.settle("When I clap, open Notes and open Safari"), null);
   assert.equal(soundPlan("When I clap, open Notes").rounds[0][0].name, "sound_rule");
 });
+
+test("a film, a bookmark or a borrowed book is no permission to delete or to pay", async () => {
+  const { SAID_DELETE, SAID_PAY } = await import("../src/rules/words.js");
+  for (const w of ["pause the video", "clearly the best one", "what did I borrow", "bookmark this page", "open my books"]) { assert.ok(!SAID_DELETE.test(w), w); assert.ok(!SAID_PAY.test(w), w); }
+  for (const w of ["vide la corbeille", "vider le panier", "videz-la", "borra el archivo", "clear the list", "delete it"]) assert.ok(SAID_DELETE.test(w), w);
+  for (const w of ["book the table", "buy it"]) assert.ok(SAID_PAY.test(w), w);
+});
+
+test("a sound never submits, clears, tells or throws anything away", () => {
+  const r = new SoundRules({ run() {} });
+  for (const words of ["submit the form", "tweet it", "clear the inbox", "tell Sam I am late", "donate ten euros", "throw it away", "empty the trash", "press Allow and confirm"]) assert.match(r.add({ sound: "clap", words }), /^error/, words);
+  for (const words of ["pause the video", "next slide", "turn the volume down", "open Reminders"]) assert.match(r.add({ sound: "clap", words }), /^ok/, words);
+});

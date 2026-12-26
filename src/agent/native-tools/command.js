@@ -1,76 +1,127 @@
 // run_command: the Mac's own commands, for what they do faster or better than any app: finding files, making folders, copying, turning a
-// picture into another format, asking the Mac about itself. One program with its arguments, never a line for a shell, so nothing can be
-// chained on. Only the programs below. None of them can delete, write over, send, use the network or raise rights; files stay in the
-// person's own folders. What changes something runs only when the person's own words ask for that kind of thing: words of a page, an
-// email or a file never do.
+// picture into another format, asking the Mac about itself. One program with its arguments, never a line for a shell. Every program has its
+// exact forms below and nothing else is let through: no form deletes, writes over, sends, uses the network, raises rights or runs another
+// program, and command-paths.js keeps all of them out of keys, mail, browser data and settings. What makes or moves something runs only when
+// the person's own words ask for it and name it: the words of a page, an email or a file never count.
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, resolve } from "node:path";
-import { exec, resolveHomePath } from "./sh.js";
-import { runsCommands } from "../../rules/judge.js";
+import { basename, extname, join } from "node:path";
+import { exec } from "./sh.js";
+import { safePath } from "./command-paths.js";
 import { saidWords } from "../../rules/index.js";
 
 const MOST = 6000, LONGEST_MS = 20_000;
-const FOLDERS = /^\/(?:Applications|Volumes|tmp|private\/tmp|System\/Applications)(?:\/|$)/;
-const has = (args, re) => args.some((a) => re.test(a));
-const flags = (args) => args.filter((a) => /^-/.test(a));
-const SORT = "sort|tidy|organi[sz]e|clean|arrange|put|range|trie";
+const NUM = /^\d{1,9}$/, TEXT = /^[^\0]*$/, WORD = /^\w+$/, SORT = "sort|tidy|organi[sz]e|clean up|arrange|trie|range|ordena";
+const PATH = "path", NEW = "new"; // NEW: made by the command, so nothing may stand there
 
-/** program -> { at, no: flags that are refused, must, asked: the person's words it needs, fix(args) } */
+// at: the program. flags: options without a value. takes: options with one or more values. rest: what the other words are; min, max: how many.
+// asked: the verbs it needs in the person's words. adds: it only adds a file, so "convert this" names it well enough.
 const READS = {
-  mdfind: { at: "/usr/bin/mdfind", no: /^-(?:live|0)$/ }, mdls: { at: "/usr/bin/mdls" }, ls: { at: "/bin/ls" }, wc: { at: "/usr/bin/wc" }, grep: { at: "/usr/bin/grep" }, head: { at: "/usr/bin/head" }, tail: { at: "/usr/bin/tail", no: /^-(?:f|F|.*f$)/ },
-  sort: { at: "/usr/bin/sort", no: /^(?:-o|--output)/ }, stat: { at: "/usr/bin/stat" }, file: { at: "/usr/bin/file" }, du: { at: "/usr/bin/du" }, df: { at: "/bin/df" }, date: { at: "/bin/date", no: /^(?:-s|-f$|\d)/ }, cal: { at: "/usr/bin/cal" }, uptime: { at: "/usr/bin/uptime" },
-  find: { at: "/usr/bin/find", no: /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/ }, diff: { at: "/usr/bin/diff" }, shasum: { at: "/usr/bin/shasum" }, plutil: { at: "/usr/bin/plutil", must: (a) => /^-(?:p|lint)$/.test(a[0]) },
-  sw_vers: { at: "/usr/bin/sw_vers" }, system_profiler: { at: "/usr/sbin/system_profiler" }, pmset: { at: "/usr/bin/pmset", must: (a) => a[0] === "-g" }, sysctl: { at: "/usr/sbin/sysctl", must: (a) => a[0] === "-n" && a.length === 2 && !/=/.test(a[1]) },
-  diskutil: { at: "/usr/sbin/diskutil", must: (a) => /^(?:list|info)$/.test(a[0]) }, networksetup: { at: "/usr/sbin/networksetup", must: (a) => /^-(?:get|list)/.test(a[0]) && !/password/i.test(a[0]) }, ps: { at: "/bin/ps", no: /[eE]ww|^-?E/ }, lsappinfo: { at: "/usr/bin/lsappinfo", must: (a) => /^(?:list|info|front)$/.test(a[0]) },
+  mdfind: { at: "/usr/bin/mdfind", takes: { "-name": [TEXT], "-onlyin": [PATH] }, rest: TEXT, max: 1 },
+  mdls: { at: "/usr/bin/mdls", takes: { "-name": [WORD] }, rest: PATH, min: 1 },
+  ls: { at: "/bin/ls", flags: /^-[laht1RSrpTU]+$/, rest: PATH, min: 1 },
+  wc: { at: "/usr/bin/wc", contents: true, flags: /^-[lwcm]+$/, rest: PATH, min: 1 },
+  grep: { at: "/usr/bin/grep", contents: true, flags: /^-[rinlcwEFhH]+$/, takes: { "-m": [NUM] }, first: TEXT, rest: PATH, min: 2, before: ["--exclude-dir=.*", "--exclude-dir=Library", "--exclude=.*", "--exclude=*.pem", "--exclude=*.key", "--exclude=id_*"] },
+  head: { at: "/usr/bin/head", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 }, tail: { at: "/usr/bin/tail", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 },
+  stat: { at: "/usr/bin/stat", flags: /^-x$/, takes: { "-f": [TEXT] }, rest: PATH, min: 1 }, file: { at: "/usr/bin/file", flags: /^-[bI]+$/, rest: PATH, min: 1 },
+  du: { at: "/usr/bin/du", flags: /^-[shkmcx]+$/, takes: { "-d": [NUM] }, rest: PATH, min: 1 }, df: { at: "/bin/df", flags: /^-[hH]$/, rest: /^\/$/, max: 1 },
+  date: { at: "/bin/date", flags: /^-(?:u|v[+-]?\d+[ymwdHMS])$/, rest: /^\+/, max: 1 }, cal: { at: "/usr/bin/cal", rest: NUM, max: 2 }, uptime: { at: "/usr/bin/uptime", max: 0 },
+  find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH] }, rest: PATH, min: 1 },
+  diff: { at: "/usr/bin/diff", contents: true, flags: /^-[uqrwiB]+$/, rest: PATH, min: 2, max: 2 }, shasum: { at: "/usr/bin/shasum", takes: { "-a": [NUM] }, rest: PATH, min: 1 },
+  plutil: { at: "/usr/bin/plutil", contents: true, takes: { "-p": [PATH], "-lint": [PATH] }, max: 0, need: ["-p", "-lint"] },
+  sw_vers: { at: "/usr/bin/sw_vers", flags: /^-{1,2}(?:productName|productVersion|buildVersion)$/, max: 0 },
+  system_profiler: { at: "/usr/sbin/system_profiler", takes: { "-detailLevel": [/^(?:mini|basic)$/] }, rest: /^SP(?:Hardware|Software|Displays|Storage|Power|USB|Bluetooth|Audio|Memory|Camera|Network)DataType$/, min: 1 },
+  pmset: { at: "/usr/bin/pmset", takes: { "-g": [/^(?:batt|ps|therm|assertions|cap|custom)$/] }, max: 0, need: ["-g"] },
+  sysctl: { at: "/usr/sbin/sysctl", takes: { "-n": [/^(?:hw|vm|machdep\.cpu)\.[\w.]+$|^kern\.(?:osversion|osproductversion|boottime|hostname)$/] }, max: 0, need: ["-n"] },
+  diskutil: { at: "/usr/sbin/diskutil", first: /^(?:list|info)$/, rest: /^(?:disk[\ds]+|\/)$/, min: 1, max: 2 },
+  networksetup: { at: "/usr/sbin/networksetup", flags: /^-(?:listallhardwareports|listallnetworkservices)$/, takes: { "-getinfo": [TEXT], "-getairportnetwork": [WORD], "-getairportpower": [WORD], "-getdnsservers": [TEXT] }, max: 0 },
+  ps: { at: "/bin/ps", flags: /^-[Arm]$/, takes: { "-o": [/^(?:(?:pid|ppid|pcpu|pmem|rss|etime|user|ucomm|comm)=?,?)+$/], "-p": [NUM] }, max: 0, need: ["-o"] },
 };
 const CHANGES = {
-  mkdir: { at: "/bin/mkdir", asked: `folder|directory|dossier|carpeta|${SORT}`, no: /^-m/, fix: (a) => ["-p", ...a.filter((x) => x !== "-p")] },
-  cp: { at: "/bin/cp", asked: `cop(?:y|ies)|duplicate|back ?up|copie|copia`, no: /f/i, fix: (a) => ["-n", ...a.filter((x) => x !== "-n")] },
-  mv: { at: "/bin/mv", asked: `move|rename|déplace|renomme|mueve|${SORT}`, no: /f/i, fix: (a) => ["-n", ...a.filter((x) => x !== "-n")] },
-  touch: { at: "/usr/bin/touch", asked: "file|fichier|archivo", no: /^-[^c]/ },
-  ditto: { at: "/usr/bin/ditto", asked: "zip|compress|archive|cop(?:y|ies)|unzip|unpack|extract", fresh: true },
-  unzip: { at: "/usr/bin/unzip", asked: "unzip|unpack|extract|open|décompresse", no: /^-.*[oPp]/, fix: (a) => ["-n", ...a.filter((x) => x !== "-n")] },
-  sips: { at: "/usr/bin/sips", asked: "picture|image|photo|screenshot|convert|resize|smaller|bigger|turn|rotate|crop|png|jpe?g|heic", must: (a) => a.includes("--out") || has(a, /^-(?:g|-getProperty)$/), fresh: true },
-  textutil: { at: "/usr/bin/textutil", asked: "convert|document|text|word|html|rtf|turn", must: (a) => a[0] === "-info" || a.includes("-stdout") || a.includes("-output"), fresh: true },
-  open: { at: "/usr/bin/open", asked: "open|show|play|launch|start|look|bring|ouvre|abre", no: /^(?:--args|-n|-F|--env|--stdin|--stdout|--stderr|-i|-o)$/, file: true },
-  shortcuts: { at: "/usr/bin/shortcuts", asked: "shortcut|raccourci|atajo|run", must: (a) => /^(?:list|run|view)$/.test(a[0]) && !has(a, /^-(?:i|o)|^--(?:input|output)/) },
+  mkdir: { at: "/bin/mkdir", asked: `(?:folder|directory|dossier|carpeta)|${SORT}`, flags: /^-p$/, rest: NEW, min: 1, before: ["-p"] },
+  touch: { at: "/usr/bin/touch", asked: "(?:make|create|new|crée|crea)\\w*", rest: NEW, min: 1 },
+  cp: { at: "/bin/cp", asked: "cop(?:y|ies)|duplicat|back ?up|copie|copia|duplique", flags: /^-[RrapnX]+$/, rest: PATH, min: 2, into: true, before: ["-n"], adds: true },
+  mv: { at: "/bin/mv", asked: `move|put|rename|déplace|renomme|mueve|mets|${SORT}`, flags: /^-n$/, rest: PATH, min: 2, into: true, before: ["-n"] },
+  ditto: { at: "/usr/bin/ditto", asked: "zip|compress|archive|unzip|unpack|extract|décompresse", flags: /^(?:-[ckx]|-ck|-xk|--sequesterRsrc|--keepParent)$/, rest: PATH, min: 2, max: 2, lastNew: true, adds: true, sure: (a, l) => (a.some((x) => /^-x/.test(x)) ? /\.zip$/i.test(l.at(-2)) : a.some((x) => /^-c/.test(x)) && /\.zip$/i.test(l.at(-1))) && a.some((x) => /^-.?k$/.test(x)) },
+  unzip: { at: "/usr/bin/unzip", asked: "unzip|unpack|extract|décompresse|descomprime", flags: /^-n$/, takes: { "-d": [NEW] }, rest: PATH, min: 1, max: 1, before: ["-n"], need: ["-d"], late: true, adds: true },
+  sips: { at: "/usr/bin/sips", asked: "convert|resize|smaller|bigger|turn|rotate|crop|make|save|scale|convertis|convierte", takes: { "-s": [/^(?:format|formatOptions|dpiWidth|dpiHeight)$/, WORD], "-Z": [NUM], "-z": [NUM, NUM], "-r": [NUM], "-c": [NUM, NUM], "--out": [NEW] }, rest: PATH, min: 1, max: 1, need: ["--out"], late: ["--out"], adds: true },
+  textutil: { at: "/usr/bin/textutil", asked: "convert|turn|make|save|convertis|convierte", takes: { "-convert": [/^(?:txt|rtf|rtfd|html|doc|docx|odt)$/], "-output": [NEW] }, rest: PATH, min: 1, max: 1, need: ["-output"], adds: true },
+  open: { at: "/usr/bin/open", asked: "open|show|play|look at|reveal|ouvre|montre|abre|muestra", flags: /^-R$/, takes: { "-a": [/^(?:Preview|TextEdit|QuickTime Player|Pages|Numbers|Keynote|Finder|Music|Photos)$/] }, rest: PATH, min: 1, sure: (a, l) => a.includes("-R") || l.every(opens) },
+  shortcuts: { at: "/usr/bin/shortcuts", first: /^(?:list|run)$/, rest: TEXT, min: 1, max: 2, free: (a) => a.length === 1 && a[0] === "list", names: (a, said) => a[0] === "run" && a.length === 2 && plain(a[1]).length > 2 && said.some((s) => /shortcut|raccourci|atajo/i.test(s) && ` ${plain(s)} `.includes(` ${plain(a[1])} `)) },
 };
 export const PROGRAMS = { ...READS, ...CHANGES };
 
-export const COMMAND_HELP = `Run one of the Mac's own commands, the fastest way for files and facts: ${Object.keys(PROGRAMS).join(", ")}. program and args as a list, no shell, no pipes. It never deletes or writes over anything. Several that do not depend on each other: call them in the same turn.`;
+export const COMMAND_HELP = `Run one of the Mac's own commands, the fastest way for files and facts: ${Object.keys(PROGRAMS).join(", ")}. program and args as a list, no shell, no pipes, only plain options; paths begin with ~ or /. It never deletes or writes over anything: ditto ["-c","-k",folder,"new.zip"], unzip [file,"-d",new folder], sips ["-s","format","png",file,"--out",new file]. Several that do not depend on each other: call them in the same turn.`;
 export const COMMAND_PROPERTIES = {
   program: { type: "string", enum: Object.keys(PROGRAMS) },
   args: { type: "array", items: { type: "string" }, description: 'One entry for each argument, as in ["-name", "budget"]; paths may begin with ~' },
 };
 export const wantsCommand = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && /\b(?:files?|folders?|disks?|storage|space left|battery|zip|unzip|convert|resize|pictures?|images?|photos?|pdfs?|documents?|downloads?|macos|memory|ip address|shortcuts?|command)\b/i.test(m.content));
 
+const plain = (s) => String(s).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const isFolder = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
-const looksPath = (a) => /^(?:~|\/|\.{1,2}\/)/.test(a);
-function place(a, home) {
-  if (!looksPath(a)) return a;
-  const full = a.startsWith("~") || !isAbsolute(a) ? null : resolve(a);
-  return full && FOLDERS.test(full) ? full : resolveHomePath(a, { home });
+/** Documents, pictures, sound, film and plain folders: nothing that runs, installs or leads to the web. */
+const opens = (p) => /^\.(?:pdf|txt|md|rtfd?|docx?|xlsx?|pptx?|pages|numbers|key|csv|png|jpe?g|heic|gif|tiff?|webp|mp3|m4a|wav|aiff?|mp4|mov|m4v)$/i.test(extname(p)) || (!extname(p) && isFolder(p));
+const COMMON = new Set(["users", "volumes", "the", "and", "for", "new", "copy", "file", "folder", "jpg", "png", "txt", "pdf", "zip"]);
+const THIS = /(?<!\p{L})(?:this|that|these|those|it|them|selected|ce|cette|ces|este|esta|eso)(?!\p{L})/iu;
+
+/** Do the person's words name one of these files or the folder it lies in? */
+function named(paths, said, home, adds) {
+  const heard = new Set(said.flatMap((s) => plain(s).split(" "))), words = paths.flatMap((p) => plain(p.startsWith(home) ? p.slice(home.length) : p).split(" "));
+  if (paths.some((p) => said.some((s) => ` ${plain(s)} `.includes(` ${plain(basename(p)) || "/"} `)))) return true;
+  return words.some((w) => w.length > 2 && !COMMON.has(w) && (heard.has(w) || heard.has(w.replace(/s$/, "")))) || (adds && said.some((s) => THIS.test(s)));
+}
+
+function value(kind, v, o) {
+  if (v === undefined) throw new Error("a value is missing");
+  if (kind === PATH) return safePath(v, o);
+  if (kind === NEW) {
+    const p = safePath(v, { ...o, write: true });
+    if (o.exists(p)) throw new Error(`${basename(p)} is there already: use another name`);
+    return p;
+  }
+  if (!kind.test(v)) throw new Error(`“${v.slice(0, 40)}” is not allowed here`);
+  return v;
+}
+
+/** The words of a command, each checked against its form: { opts, list } in the order the program wants them. */
+function read(program, p, args, o) {
+  const opts = [], list = [], late = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i], kinds = p.takes && Object.hasOwn(p.takes, a) ? p.takes[a] : null;
+    if (kinds) {
+      const got = [a, ...kinds.map((k) => value(k, args[++i], o))];
+      (p.late === true || (Array.isArray(p.late) && p.late.includes(a)) || p.lead ? late : opts).push(...got);
+    } else if (a.startsWith("-")) {
+      if (!p.flags?.test(a)) throw new Error(`${program} may not be used with ${a.slice(0, 40)}`);
+      (p.lead ? late : opts).push(a);
+    } else list.push(value(p.first && !list.length ? p.first : p.rest ?? /^$/, a, o));
+  }
+  if (list.length < (p.min ?? 0) || list.length > (p.max ?? 40)) throw new Error(`${program} may not be used like this here`);
+  if (p.need && !p.need.some((n) => args.includes(n))) throw new Error(`${program} may not be used like this here (it needs ${p.need.join(" or ")})`);
+  return { opts, list, late };
 }
 
 /** { at, args } when this may run, else throws with the reason. `said`: the person's own words in this run. */
-export function commandOf({ program, args = [] } = {}, { said = [], home = homedir(), exists = existsSync } = {}) {
+export function commandOf({ program, args = [] } = {}, { said = [], home = homedir(), exists = existsSync, real } = {}) {
   const p = Object.hasOwn(PROGRAMS, program) ? PROGRAMS[program] : null;
   if (!p) throw new Error(`${program || "this"} is not one of the commands Jarvis runs`);
   if (!Array.isArray(args) || args.length > 60 || args.some((a) => typeof a !== "string" || a.length > 2000 || a.includes("\0"))) throw new Error("args is a list of words");
-  if (p.no && has(program === "find" || program === "date" ? args : flags(args), p.no)) throw new Error(`${program} may not be used with ${args.find((a) => p.no.test(a))}`);
-  if (p.must && !p.must(args)) throw new Error(`${program} may not be used like this here`);
-  if (p.asked && args[0] !== "list" && !said.some((s) => new RegExp(`(?<!\\p{L})(?:${p.asked})`, "iu").test(s))) throw Object.assign(new Error(`${program} changes something, and the user's own words did not ask for that`), { code: "words" });
-  const full = args.map((a) => place(a, home));
-  if (p.file && (has(full, /^[a-z][a-z0-9+.-]*:/i) || full.some((a) => runsCommands(a)))) throw new Error("open is for files, folders and apps here; a web address goes through open_app");
-  const last = full.at(-1);
-  if (p.fresh && looksPath(last ?? "") && exists(last) && /\.\w{2,5}$/.test(last) && full.length > 1 && !(program === "ditto" && full.includes("-x"))) throw new Error(`${last.split("/").pop()} is there already: use another name`);
-  // -n leaves a file that is there alone and says nothing: that must not read as done.
-  if (program === "cp" || program === "mv") for (const from of full.filter(looksPath).slice(0, -1)) {
-    const to = isFolder(last) ? join(last, basename(from)) : last;
-    if (exists(to)) throw new Error(`${basename(to)} is there already: use another name`);
+  const o = { home, exists, real, contents: p.contents }, { opts, list, late } = read(program, p, args, o);
+  if (p.lastNew || p.into) list[list.length - 1] = safePath(list.at(-1), { ...o, write: true });
+  if (p.lastNew && exists(list.at(-1))) throw new Error(`${basename(list.at(-1))} is there already: use another name`);
+  if (p.into) for (const from of list.slice(0, -1)) {
+    safePath(from, { ...o, write: true });
+    const to = isFolder(list.at(-1)) ? join(list.at(-1), basename(from)) : list.at(-1);
+    if (exists(to)) throw new Error(`${basename(to)} is there already: use another name`); // -n would leave it alone and say nothing
+    if (list.length > 2 && !isFolder(list.at(-1))) throw new Error("several files go into a folder that is there");
   }
-  return { at: p.at, args: p.fix ? p.fix(full) : full };
+  if (p.sure && !p.sure(args, list)) throw new Error(program === "open" ? "open is for documents, pictures, films and folders here; apps and web addresses go through open_app" : `${program} may not be used like this here`);
+  if (Object.hasOwn(CHANGES, program) && !p.free?.(args)) {
+    const asked = p.names ? p.names(args, said) : said.some((s) => new RegExp(`(?<!\\p{L})(?:${p.asked})`, "iu").test(s)) && named([...list, ...late, ...opts].filter((a) => a.startsWith("/")), said, home, p.adds);
+    if (!asked) throw Object.assign(new Error(`${program} changes something, and the user's own words did not ask for that`), { code: "words" });
+  }
+  return { at: p.at, args: [...(p.before ?? []).filter((b) => !opts.includes(b)), ...opts, ...list, ...late] };
 }
 
 export async function runCommand(asked = {}, { run = exec, said = saidWords(), home } = {}) {

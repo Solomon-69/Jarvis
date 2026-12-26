@@ -3,6 +3,9 @@
 // says so, with the stop button, when Jarvis quits, or at the first sound when it was for "next time". What sends, deletes or buys is
 // never tied to a sound: a door that slams must not do that.
 import { WEIGHTY } from "./live/weighty.js";
+import { SAID_DELETE, SAID_PAY, SAID_REPLACE, SAID_SEND } from "../rules/words.js";
+
+const ALSO = /\b(?:submit|tweet|post|publish|clear|empty|donate|throw|tell|write to|text|call|confirm|approve|accept|allow|install|shut ?down|restart|log ?out|format)\b/i;
 
 // said -> the classes of Apple's Sound Analysis that mean it, and what it is called.
 export const SOUNDS = [
@@ -57,7 +60,7 @@ export class SoundRules {
   changed() { this.tell(this.list()); }
 
   add({ sound, words, times = 1, once = false }) {
-    if (WEIGHTY.test(words)) return `error: I do not tie that to a sound: another noise could set it off. Say it when you want it done.`;
+    if ([WEIGHTY, SAID_SEND, SAID_PAY, SAID_DELETE, SAID_REPLACE, ALSO].some((re) => re.test(words))) return `error: I do not tie that to a sound: another noise could set it off. Say it when you want it done.`;
     this.rules = [...this.rules.filter((r) => r.sound !== sound), { sound, words, times, once }];
     this.changed();
     const name = SOUNDS.find((s) => s.id === sound).name;

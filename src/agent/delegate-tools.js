@@ -1,7 +1,7 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
 import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
-import { byHand } from "../fast/by-hand.js";
+import { quickest } from "../fast/quickest.js";
 import { withRules } from "../rules/index.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
@@ -68,7 +68,7 @@ export class DelegateTools {
 
   // A whole job in one call, without the screen (native-tools/).
   async direct(name, args, signal) {
-    const r = (await byHand(this, name, args)) ?? await withRules(this.rules, () => runNativeTool(name, args, nativeContext(this, signal)));
+    const r = await quickest(this, name, args, () => withRules(this.rules, () => runNativeTool(name, args, nativeContext(this, signal))));
     stageOf(this).show(name, args, r);
     return text(r.text, r.text.startsWith("error"));
   }

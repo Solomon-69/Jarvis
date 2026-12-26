@@ -14,7 +14,7 @@ struct TextShimmer: ViewModifier {
             content
                 .foregroundStyle(Color.white.opacity(0.45))
                 .overlay {
-                    TimelineView(.animation) { ctx in
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
                         let p = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
                         GeometryReader { geo in
                             let band = max(40, geo.size.width * 0.35)

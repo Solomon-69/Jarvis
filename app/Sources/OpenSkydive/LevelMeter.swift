@@ -28,7 +28,7 @@ struct LevelMeter: View {
     private static let maxHeight: CGFloat = 26
 
     var body: some View {
-        TimelineView(.animation) { ctx in
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 3) {
                 ForEach(0..<Self.bars, id: \.self) { i in

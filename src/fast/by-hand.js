@@ -1,6 +1,5 @@
 // Whole jobs done the way a hand does them: menus, buttons, typing, opening a file. A script needs the person's permission for each app
-// it talks to (macOS asks once for every one) and works where nobody can see it, so the hand goes first. A script is left for what the screen
-// cannot give exactly (reading a table, listing days, sorting) and for a hand that failed before it wrote anything.
+// it talks to (macOS asks once for every one): without it, or when the script failed, the hand does the job (quickest.js).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

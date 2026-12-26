@@ -1,5 +1,5 @@
 // Before a script talks to an app: has the person let Jarvis control that app by script? macOS asks once for each app, and until its box is
-// answered the script stands still (40 s of a task, once, and then it failed). Scripts are the second choice (fast/by-hand.js), so a task
+// answered the script stands still (40 s of a task, once, and then it failed). A task
 // never raises that box: without the permission the work is done on the screen. Settings › Permissions asks for all apps at once.
 import { newestOf, openTarget } from "../../platform/newest.js";
 import { exec } from "./sh.js";
@@ -11,6 +11,15 @@ let ask = null;
 /** `fn(app, {ask})` -> "yes" | "no" | "ask" | "off" (not running): the helper's op maycontrol. Null: nothing is checked. */
 export function setScriptGate(fn) { ask = fn; known.clear(); }
 export const targetsOf = (script) => [...new Set([...script.matchAll(TARGETS)].map((m) => newestOf(m[1] ?? m[2])?.id ?? m[1] ?? m[2]))];
+
+/** Whether a script may talk to this app now, without a question to anybody. False when it is not known. */
+export async function mayNow(app) {
+  const id = newestOf(app)?.id ?? app;
+  if (!ask || known.has(id)) return known.has(id);
+  const state = await ask(id, { ask: false }).catch(() => "no");
+  if (state === "yes") known.add(id);
+  return state === "yes";
+}
 
 export async function mayScript(script, { open = (app) => exec("/usr/bin/open", ["-g", ...openTarget(app)]), wait = 150, tries = 14 } = {}) {
   if (!ask) return;

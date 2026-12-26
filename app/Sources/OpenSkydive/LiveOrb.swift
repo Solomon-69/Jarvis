@@ -116,7 +116,12 @@ final class OrbView: NSView {
             link = l
             last = 0
         }
-        link?.preferredFrameRateRange = mood == .rest ? CAFrameRateRange(minimum: 8, maximum: 12, preferred: 10) : CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        // Only the arrow's moves need every frame; colours that flow look the same at 30.
+        link?.preferredFrameRateRange = switch mood {
+        case .rest: CAFrameRateRange(minimum: 8, maximum: 12, preferred: 10)
+        case .listening: CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
+        case .working: CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        }
     }
 
     @objc private func tick(_ l: CADisplayLink) {
