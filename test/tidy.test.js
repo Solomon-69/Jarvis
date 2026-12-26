@@ -28,9 +28,14 @@ test("two only when they work together: said so, carried over, or gone back to",
   assert.deepEqual(c({ words: "", app: "Mail", trail: ["Notes", "Safari", "Mail"], seen: ["Notes", "Safari"] }), ["Mail"]);
 });
 
+test("the first of two that belong together waits for the other", async () => {
+  const d = desk({}); await d.tidy.opened("Notes", "open Notes next to TextEdit"); assert.deepEqual(d.calls, []);
+  await d.tidy.opened("TextEdit", "open Notes next to TextEdit"); assert.deepEqual(d.calls, [["Notes", "TextEdit"]]);
+});
+
 test("no room for two: the one in use is large", async () => {
   const d = desk({}, { narrow: true }); await d.tidy.opened("Claude", ""); await d.tidy.opened("Notes", "Notes next to Claude");
-  assert.deepEqual(d.calls.at(-1), ["Claude", "Notes"]); assert.deepEqual(d.tidy.apps, ["Notes"]);
+  assert.deepEqual(d.calls.at(-1), ["Notes", "Claude"]); assert.deepEqual(d.tidy.apps, ["Notes"]);
 });
 
 test("a window that is not there yet is looked for again, for a while only", async () => {

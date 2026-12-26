@@ -9,6 +9,7 @@ const LOOK_MS = 90, COMES_MS = 5000, NO_WINDOW_MS = 900, REST_MS = 3 * 60_000, T
 const OWN = /^(?:jarvis|com\.solomon\.macpilot|browser)$/i;
 /** Two apps are to be seen at the same time. */
 const BESIDE = /\b(?:side by side|next to|beside|alongside|split ?(?:screen|view)|compare|both (?:on|at once|at the same time|visible)|together|c[ôo]te [àa] c[ôo]te|[àa] c[ôo]t[ée] de|compar\w*|al lado de|junto a)\b/i;
+const BOTH = /\b(?:both|them|these two|the two|together|les deux|los dos|ambos)\b/i;
 /** Something goes from one to the other. */
 const CARRIES = /\b(?:copy|copies|move|drag|transfer|paste|put|bring|write|note|add|type|import|sum\w*|using|based on|from|copie\w*|mets|pon|copia)\b/i;
 /** The person says where a window goes: whoever does that places it, and nobody before. */
@@ -23,7 +24,10 @@ export function chosen({ app, trail, seen, words = "", front = null }) {
   const others = [...new Set(trail.map(low))].filter((a) => a !== low(app)).map((a) => trail.find((t) => same(t, a))), before = others.at(-1) ?? null;
   if (seen.length > 1 && seen.some((s) => same(s, app))) return seen; // the pair stays as it is
   const named = others.filter((o) => low(words).includes(low(o))), back = trail.length > 2 && same(trail.at(-3), app) && !same(trail.at(-2), app);
-  const partner = BESIDE.test(words) ? named.at(-1) ?? before ?? front : named.length && CARRIES.test(words) ? named.at(-1) : HERE.test(words) && CARRIES.test(words) && front ? front : back ? trail.at(-2) : null;
+  const beside = BESIDE.test(words), spoken = (a) => low(words).indexOf(low(a));
+  if (beside && !named.length && !BOTH.test(words)) return HERE.test(words) && front && !same(front, app) ? [front, app] : []; // the one beside it is still to come: both are placed then, once
+  if (beside && named.length) return [named.at(-1), app].sort((a, b) => spoken(a) - spoken(b)); // left to right as they were named
+  const partner = beside ? before ?? front : named.length && CARRIES.test(words) ? named.at(-1) : HERE.test(words) && CARRIES.test(words) && front ? front : back ? trail.at(-2) : null;
   if (!partner || same(partner, app)) return [app];
   const at = seen.findIndex((s) => same(s, partner)); // who was there keeps its side
   return at === 1 ? [app, partner] : [partner, app];
@@ -45,6 +49,7 @@ export class Tidy {
     this.limit?.used(name);
     if (this.alone.has(key) || PLACED.test(words)) return this.last;
     const mine = this.trail.at(-1), apps = chosen({ app: mine, trail: this.trail, seen: this.apps, words, front: this.front() }).filter((a) => same(a, mine) || !this.alone.has(low(a)));
+    if (!apps.length) return this.last;
     if (apps.length === this.apps.length && apps.every((a, i) => same(a, this.apps[i]) && this.placed[this.apps[i]])) return this.last;
     this.apps = apps;
     return (this.last = this.last.then(() => this.place(mine, apps)).catch((e) => this.log(`windows: ${e.message}`)));
@@ -59,8 +64,8 @@ export class Tidy {
     let r = null, asked = false;
     for (const from = this.now(), end = this.now() + COMES_MS; this.now() < end; await this.wait(LOOK_MS)) {
       r = await this.op("tidy", { apps, placed: {}, newest: rightApp, force: true });
-      if (Object.values(r?.left ?? {}).every((w) => !/^(?:none|closed|slow)$/.test(w))) break;
-      if (!asked && this.now() - from > NO_WINDOW_MS) { asked = true; for (const [a, w] of Object.entries(r.left)) if (w === "none") await this.fill(a); } // an open app without any window gets one
+      if (Object.values(r?.left ?? {}).every((w) => !/^(?:none|closed|slow|a box)$/.test(w))) break;
+      if (!asked && this.now() - from > NO_WINDOW_MS) { asked = true; for (const [a, w] of Object.entries(r.left)) if (/^(?:none|a box)$/.test(w)) await this.fill(a); } // an open app without any window gets one
     }
     this.placed = { ...(r?.placed ?? {}) };
     this.log(`windows: ${apps.join(", ")} side by side${r?.overlap ? ", overlapping" : ""}`);
@@ -75,7 +80,7 @@ export class Tidy {
       const r = await this.op("tidy", { apps, placed: this.placed, newest }), left = r?.left ?? {};
       this.placed = { ...this.placed, ...(r?.placed ?? {}) };
       for (const a of r?.young ?? []) this.limit?.ours(a);
-      for (const [app, why] of Object.entries(left)) if (!not.test(why)) { this.alone.add(low(app)); delete this.placed[app]; }
+      for (const [app, why] of Object.entries(left)) if (!not.test(why) && why !== "a box") { this.alone.add(low(app)); delete this.placed[app]; }
       const why = left[newest] ?? "";
       if (r?.placed?.[newest] || !not.test(why)) {
         if (r?.alone || left[newest]) this.apps = left[newest] ? [] : [newest];

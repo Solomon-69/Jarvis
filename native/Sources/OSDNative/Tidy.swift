@@ -68,7 +68,7 @@ enum Tidy {
     private static func unfit(_ win: AXUIElement) -> String? {
         if AXHelpers.bool(win, "AXFullScreen") == true { return "full screen" }
         if AXHelpers.bool(win, kAXMinimizedAttribute) == true { return "minimised" }
-        if AXHelpers.bool(win, kAXModalAttribute) == true || AXHelpers.str(win, kAXSubroleAttribute) != kAXStandardWindowSubrole as String { return "a box" }
+        if AXHelpers.bool(win, kAXModalAttribute) == true || AXHelpers.str(win, kAXSubroleAttribute) != kAXStandardWindowSubrole as String || AXHelpers.str(win, kAXIdentifierAttribute).hasSuffix("-panel") { return "a box" }
         if UserDefaults(suiteName: "com.apple.WindowManager")?.bool(forKey: "GloballyEnabled") == true { return "stage manager" }
         var may = DarwinBoolean(false)
         AXUIElementIsAttributeSettable(win, kAXSizeAttribute as CFString, &may)
