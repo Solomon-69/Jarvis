@@ -7,7 +7,7 @@
 // a request never overtakes an earlier one it conflicts with. A request whose `signal` aborts while
 // it waits leaves the queue without running (its client went away, so nobody would see the result).
 // An `aside` request is a look of Jarvis's own (are there pop-ups on the page, what is in front): nobody waits for it. As soon as a real one
-// comes for its lane it gives the lane up and its context says so (`yielded`): it may finish reading, but must press nothing any more.
+// comes for its lane it goes before all looks that still wait, and one at work gives the lane up; its context says so (`yielded`): it may finish reading, but must press nothing any more.
 export class Lanes {
   constructor() {
     this.waiting = [];
@@ -32,7 +32,8 @@ export class Lanes {
         signal.addEventListener("abort", e.drop, { once: true });
         e.signal = signal;
       }
-      this.waiting.push(e);
+      const looks = aside ? -1 : this.waiting.findIndex((w) => w.aside); // real work never stands behind a mere look that has not begun
+      if (looks < 0) this.waiting.push(e); else this.waiting.splice(looks, 0, e);
       if (!aside) for (const r of [...this.active]) if (r.aside && (e.key === null || r.key === e.key)) { r.ctx.yielded = true; r.free(); }
       this.pump();
     });

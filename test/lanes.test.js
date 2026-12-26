@@ -187,3 +187,17 @@ test("a look of Jarvis's own gives its lane up at once, and is told so", async (
   assert.deepEqual(order, ["step", "look true"]); assert.deepEqual(l.snapshot(), { running: [], waiting: [] });
   const quiet = l.run("safari", async (ctx) => ctx.yielded, { aside: true }); assert.equal(await quiet, false);
 });
+
+test("real work goes before looks that have not begun, and never before other real work", async () => {
+  const l = new Lanes(), order = []; let end;
+  const first = l.run("notes", () => new Promise((r) => { end = r; })), all = [];
+  const add = (name, aside) => all.push(l.run("notes", async () => { order.push(name); }, { aside }));
+  add("look 1", true); add("step 1"); add("look 2", true); add("step 2"); all.push(l.run(null, async () => { order.push("front"); }));
+  await new Promise((r) => setTimeout(r, 5)); end(); await Promise.all([first, ...all]);
+  assert.deepEqual(order, ["step 1", "step 2", "front", "look 1", "look 2"]);
+});
+
+test("while they speak only one look at a time is under way, however slow the app", async () => {
+  const { readAhead } = await import("../src/fast/brief.js"); let n = 0, end; const rt = { engine: { x: { ax: async () => "" } }, run: () => { n++; return new Promise((r) => { end = r; }); } };
+  readAhead(rt); await rt.ahead.tree.constructor.resolve(); rt.ahead.at -= 5000; const one = rt.ahead; readAhead(rt); assert.equal(rt.ahead, one); assert.equal(rt.lookingAhead, true); end?.("");
+});

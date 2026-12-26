@@ -87,3 +87,8 @@ test("words of the user stop the row at once", async () => {
   f.app("Notes"); f.add({ press: "One" }); t.run.stopped = true; await tick(12); f.add({ press: "Two" }); f.lost(); await over;
   assert.ok(t.did.length <= 1);
 });
+
+test("what failed twice the same way is not to be tried like that again", async () => {
+  const t = task({ fail: "Two" }), once = () => fastAct(t.run, { app: "Notes", steps: [{ press: "Two" }] }, new View()).then((r) => r.content[0].text);
+  assert.doesNotMatch(await once(), /another way/); assert.match(await once(), /has failed 2 times this way.*another way/);
+});

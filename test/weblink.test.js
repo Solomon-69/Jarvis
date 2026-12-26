@@ -103,3 +103,10 @@ test("a page counts as open once the browser has it: the new address with a name
   assert.equal(await run([old], old.url, target), null);
   assert.deepEqual(await run([{ url: target.url, title: "Same", loaded: true }], target.url, target), { title: "Same" }); // opened again in a new tab
 });
+
+test("an address that gives a file shows no page: said after three seconds, not after twelve; a slow page is still waited for", async () => {
+  const old = { url: "https://docs.example.com/edit", title: "Report", loaded: true }, target = { url: "https://docs.example.com/export/pdf", host: "docs.example.com" };
+  const run = (page) => { let t = 0; return awaitLoaded("Safari", old.url, target, { page: async () => page(t), timeoutMs: 9000, now: () => t, sleep: async (ms) => { t += ms; } }).then((r) => [r, t]); };
+  const [r, at] = await run(() => old); assert.deepEqual(r, { file: true }); assert.ok(at < 3300, `${at} ms`);
+  const [slow] = await run((t) => t < 2000 ? old : t < 6000 ? { url: target.url, title: "", loaded: false } : { url: target.url, title: "PDF", loaded: true }); assert.deepEqual(slow, { title: "PDF" });
+});

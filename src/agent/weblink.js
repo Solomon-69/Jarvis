@@ -145,13 +145,16 @@ const label = (u) => { try { return new URL(u).host.replace(/^www\./, "").split(
 export const related = (a, b) => { const x = label(a), y = label(b); return x.some((w) => w.length > 1 && y.includes(w)); };
 
 // The page as the browser itself has it (the helper's page op: address, name, loaded), asked for every 50 ms: far cheaper than reading the
-// window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read.
+// window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read. {file: true} when the page
+// from before simply stays, loaded, for three seconds: an address that gives a file (…/export/pdf) shows no page (26 Dec 2026: 12 s of waiting).
+const NO_PAGE_MS = 3000;
 export async function awaitLoaded(app, was, target, { page, signal = null, timeoutMs = 9000, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const t0 = now(), same = (u) => u.replace(/\/$/, "") === target.url.replace(/\/$/, "");
-  let since = null;
+  const t0 = now(), same = (u) => u.replace(/\/$/, "") === target.url.replace(/\/$/, ""), host = (u) => { try { return new URL(u).host; } catch { return ""; } }, at = (u) => host(u) === host(target.url);
+  let since = null, still = null;
   while (now() - t0 < timeoutMs && !signal?.aborted) {
     const p = await page(app).catch(() => null), url = p?.url ?? "";
-    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (related(url, target.url) && now() - t0 > 2500)); // or sent on to where it was: amazon.com to amazon.fr
+    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (!at(url) && related(url, target.url) && now() - t0 > 2500)); // or sent on to where it was: amazon.com to amazon.fr
+    if (was && url === was && p.loaded && !same(url)) { still ??= now(); if (now() - still > NO_PAGE_MS) return { file: true }; } else still = null;
     if (!fresh || !p.title) since = null;
     else {
       since ??= now();
@@ -212,6 +215,7 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);
   const page = (quick && await awaitLoaded(app, was, target, { page: quick, signal, ...(timeoutMs && { timeoutMs }) })) || await awaitPage(app, before ?? await names, { query: target.query, host: target.host, bar, timeoutMs: timeoutMs ?? (quick ? 2500 : undefined), titles: (a) => titles(a, os) });
   const what = target.query ? `the search for "${target.query}"` : target.url;
+  if (page.file) return `error: ${target.url} opened no page in ${app}: the one from before is still there. An address that gives a file only downloads it: look for it in the Downloads folder. If it was meant to be a page, the address is wrong.`;
   if (page.title) return `ok: ${app} opened ${what} (${target.url}); its window now shows the page "${page.title}"`;
   const shown = page.titles?.length ? page.titles.map((t) => `"${t}"`).join(", ") : "no titled window";
   return `error: ${app} was asked to open ${target.url}, but no page for it appeared (its windows show ${shown}). ` +

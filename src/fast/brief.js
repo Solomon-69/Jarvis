@@ -20,13 +20,15 @@ const AHEAD_MS = 6000; // a sentence is over by then
 /** While they still speak: reads the app in front beside everything else, so that the task takes it along at once. Counts only until a step is done. */
 export function readAhead(rt) {
   const x = rt.engine?.x;
-  if (typeof x?.ax !== "function" || (rt.ahead && Date.now() - rt.ahead.at < 1500)) return;
+  if (typeof x?.ax !== "function" || (rt.ahead && Date.now() - rt.ahead.at < 1500) || rt.lookingAhead) return; // one look at a time: ten of a slow app once stood in line for 46 s
   const mine = rt.ahead = { at: Date.now(), app: null, tree: null };
   mine.tree = frontApp().then((front) => {
     mine.app = front?.bundle ?? null;
     if (!mine.app || /^com\.solomon\.macpilot/i.test(mine.app) || (knownHighRisk(mine.app)?.kind ?? "browser") !== "browser") return null;
     return rt.run(() => x.ax(mine.app), { app: mine.app, reset: false, aside: true, label: "Jarvis first look", owner: "client:claude-code-channel" });
   }).catch(() => null);
+  rt.lookingAhead = true;
+  mine.tree.finally(() => { rt.lookingAhead = false; });
 }
 async function screen(rt, view) {
   const x = rt.engine?.x;

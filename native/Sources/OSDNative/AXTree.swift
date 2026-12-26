@@ -20,6 +20,8 @@ enum AXTree {
     private static let maxNodes = 1200
     private static let maxDepth = 24
     private static let maxListChildren = 80
+    /// A list longer than this is read where it is in view: 977 notes took 4 to 16 s, and the first 80 are the wrong ones once it is scrolled.
+    private static let longList = 40
     private static let primaryActions: Set<String> = [
         "AXPress", "AXConfirm", "AXShowDefaultUI", "AXShowAlternateUI", "AXPick",
     ]
@@ -144,16 +146,29 @@ enum AXTree {
         lines.append("\(String(repeating: "\t", count: depth))\(idx) \(formatElement(p, sec: sec))")
 
         let isList = p.role == "AXOutline" || p.role == "AXTable" || p.role == "AXList"
-        let limit = isList ? min(p.children.count, maxListChildren) : p.children.count
+        var kids = p.children
+        if isList, kids.count > longList, let shown = inView(el), shown.count < kids.count {
+            lines[lines.count - 1] += " (\(kids.count) in all, those in view follow)"
+            kids = shown
+        }
+        let limit = isList ? min(kids.count, maxListChildren) : kids.count
         for i in 0..<limit {
             if nextIndex.count >= most { break }
-            walk(p.children[i], depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: nextIndex, inPage: page, most: most)
+            walk(kids[i], depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: nextIndex, inPage: page, most: most)
         }
         if p.role == "AXWebArea", !inPage, nextIndex.count >= most {
             for late in PagePopups.late(in: el, seen: Array(map.values)) {
                 walk(late, depth: depth + 1, lines: &lines, map: &map, labels: &labels, nextIndex: nextIndex, inPage: true, most: most + PagePopups.room)
             }
         }
+    }
+
+    /// The rows of a list that are on the screen, or nil when the app does not say which.
+    private static func inView(_ list: AXUIElement) -> [AXUIElement]? {
+        for name in ["AXVisibleRows", kAXVisibleChildrenAttribute as String] {
+            if let rows = AXHelpers.attr(list, name) as? [AXUIElement], !rows.isEmpty { return rows }
+        }
+        return nil
     }
 
     private static func normalizeRoleDesc(_ raw: String, role: String) -> String {

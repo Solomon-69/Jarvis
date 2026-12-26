@@ -95,6 +95,13 @@ const endsInKeys = (steps) => typeof steps.at(-1)?.key === "string" && !/\b(?:cm
 
 const NOT_ARRIVED = (n) => `all ${n} steps were sent, but it is not certain that the keys arrived: nothing on the screen changed. Do not say they were pressed. Click the page or board they are for, press them again in the same act with picture: true, and check`;
 
+/** The same thing failed before in this task: a third try the same way is lost time. */
+function failedAgain(run, app, step) {
+  const key = `${app}|${JSON.stringify(step).toLowerCase()}`, n = ((run.failed ??= new Map()).get(key) ?? 0) + 1;
+  run.failed.set(key, n);
+  return n < 2 ? null : `This has failed ${n} times this way: do not try it like that again. Take another way now: its key, its place in the menus, a press on the spot in a picture ({press: [x, y]} after observe with picture), a link, or another app.`;
+}
+
 /** What is to be done next, piece by piece: { open } or { app, step }, each with the number `raw` of the step it comes from. */
 class Row {
   constructor(feed, app) { Object.assign(this, { feed, at: app, pieces: [], read: 0, error: null, before: 0, taken: new Map() }); }
@@ -223,6 +230,8 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
       if (/no single menu item|nothing called/.test(d.failed.error)) (run.missed ??= new Set()).add(app); // its map may be old (maps/after.js)
       const rest = row.left() + Math.max(0, steps.length - d.failed.i - 1);
       said.push(`step ${n + d.failed.i + 1} (${short(steps[d.failed.i] ?? "until")}) failed: ${d.failed.error}${!feed.closed ? " No step after it ran." : rest > 0 ? ` The ${rest} step(s) after it did not run.` : ""}`);
+      const stuck = failedAgain(run, app, steps[d.failed.i] ?? { until: end.until });
+      if (stuck) said.push(stuck);
       more.push(...pictures(r));
       break;
     }
