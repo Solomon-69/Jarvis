@@ -15,6 +15,10 @@ enum ElectronBackground {
         guard let el = try TextInput.findEditableElement(pid: app.pid, isElectron: true) else { return nil }
         let before = AXHelpers.str(el, kAXValueAttribute)
         let t0 = Date()
+        _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        if ElectronText.write(el, text) {
+            return ["route": "ax", "effect": "confirmed", "evidence": "the text box reads back the same words", "focusTaken": false, "verified": true, "ms": ms(since: t0)]
+        }
         guard try withActivation(pid: app.pid, windowID: win.id, body: {
             _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
             usleep(15_000)
@@ -46,7 +50,8 @@ enum ElectronBackground {
     private static func withActivation(pid: pid_t, windowID: CGWindowID, body: () throws -> Void) throws -> Bool {
         guard SkyLight.makeKey(pid: pid, windowID: windowID) else { return false }
         usleep(50_000)
-        defer { SkyLight.postActivation(pid: pid, windowID: windowID, active: false) }
+        // The app the person sees stays active: told otherwise, it swallowed every later key.
+        defer { if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { SkyLight.postActivation(pid: pid, windowID: windowID, active: false) } }
         try body()
         return true
     }

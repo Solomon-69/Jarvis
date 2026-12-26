@@ -19,7 +19,8 @@ import { logCall } from "./carry.js";
 import { answerBox } from "./box-words.js";
 import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
-import { DelegateOutcome } from "./delegate-verdict.js";
+import { claimsDone, DelegateOutcome } from "./delegate-verdict.js";
+import { Proof } from "./proof.js";
 import { fastAct, fastObserve } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
 import { Stages } from "./stages.js";
@@ -44,6 +45,7 @@ export class DelegateRun extends DelegateTools {
     this.did = []; // the steps that worked, for the maps (src/maps/after.js)
     this.settled = new Promise((ok) => (this.settle = ok));
     this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.proof = new Proof(); // no "done" that the screen does not show
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
@@ -185,6 +187,7 @@ export class DelegateRun extends DelegateTools {
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
     if (result.said) return result;
+    this.proof.tool(name, result, name === "observe" ? [...this.latest.values()].at(-1) : "");
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     return this.stopped ? text("The user stopped this task. Do not continue it.", true) : this.withInbox(result);
@@ -209,6 +212,9 @@ export class DelegateRun extends DelegateTools {
       if (answer) this.thread?.push({ role: "assistant", content: answer }, { kind: "note", run: this.id });
       return this.withInbox(text("Not shown as final yet."));
     }
+    const against = this.proof.against(claimsDone(answer, done, this.said));
+    if (against?.ask) return text(against.ask, true);
+    if (against?.not) done = false, answer = against.not;
     // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
     const v = this.outcome.verdict(answer, done, this.said);
     if (v.code) this.code = v.code;

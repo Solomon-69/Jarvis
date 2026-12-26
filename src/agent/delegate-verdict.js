@@ -15,6 +15,9 @@ const NOTHING = /^\W*nothing\W*$/i;
 
 const textOf = (result) => result?.content?.find((c) => c.type === "text")?.text ?? "";
 
+/** Whether an answer says that the work was done. */
+export const claimsDone = (answer, done, said = []) => { const t = String(answer ?? "").trim(); return done !== false && done !== "false" && !NOTHING.test(t) && !FAILED.test(t) && !notDoneClaim(t, said) && !t.endsWith("?"); };
+
 export class DelegateOutcome {
   constructor() { this.refused = null; this.webOpened = false; }
 

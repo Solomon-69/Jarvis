@@ -2,6 +2,7 @@
 // wait and go from one app to another. They run in order and stop at the first that fails; the answer says what each did (confirmed,
 // unsure, did nothing) and only what is new on the screen. With `say`, the words for the user go out by themselves once every step is
 // known to have worked, so a finished job costs no further thought of the model.
+import { doubtLine } from "../agent/proof.js";
 import { isBrowser } from "../agent/weblink.js";
 import { frontApp } from "../executor/pen.js";
 import { appOfAddress } from "../maps/app-links.js";
@@ -140,6 +141,8 @@ export async function fastAct(run, args = {}, view) {
   const lost = unsure && changed?.same === true && !args.until && endsInKeys(plan.list.at(-1).steps ?? [{}]);
   const head = ok ? (lost ? NOT_ARRIVED(n) : unsure ? `all ${n} steps were sent, but it is not certain that the last one did anything` : `all ${n} steps done`) : "stopped";
   const screen = changed ? `${changed.whole ? `screen of ${changed.app} now:\n` : ""}${changed.text}` : "";
+  const nothing = last?.effect === "suspected_noop";
+  if (n || !ok) run.proof?.steps({ ok, unsure, app: changed?.app ?? plan.app, hard: !ok || nothing, line: doubtLine(said, head), seen: run.latest?.get(changed?.app) ?? "" });
   if (ok && !unsure && args.say && !run.inbox.length) {
     const r = run.reply(String(args.say), args.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };

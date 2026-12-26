@@ -7,6 +7,12 @@ import Foundation
 // "pressed" says how many were pressed; a helper before this field pressed once and said nothing.
 extension Router {
     func keyOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
+        guard let key = req["key"] as? String, let text = KeyReadback(pid: app.pid, spec: key) else { return try pressOp(app: app, req: req) }
+        if AppResolver.isElectron(pid: app.pid), (req["repeat"] as? NSNumber)?.intValue ?? 1 == 1, let done = try inputGate.shared({ text.direct() }) { return done }
+        return text.check(try pressOp(app: app, req: req))
+    }
+
+    private func pressOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
         guard let key = req["key"] as? String else {
             throw NativeError.invalidArgs("key requires key string")
         }

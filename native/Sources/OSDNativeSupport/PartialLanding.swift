@@ -25,7 +25,8 @@ public enum PartialLanding {
         } else {
             // Check if all non-empty lines of wanted appear anywhere in after (e.g. cursor in middle).
             let lines = wanted.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.isEmpty }
-            if !lines.isEmpty && lines.allSatisfy({ after.contains($0) }) {
+            // As often as before is not enough: the same words may have stood there already, and these come in with letters missing.
+            if !lines.isEmpty && lines.allSatisfy({ after.components(separatedBy: $0).count > before.components(separatedBy: $0).count }) {
                 return .complete
             }
             return .corrupted(inserted: after)

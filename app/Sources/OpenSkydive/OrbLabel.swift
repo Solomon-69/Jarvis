@@ -15,8 +15,8 @@ private final class LabelHost<V: View>: NSHostingView<V> {
 @MainActor
 final class OrbLabel {
     /// The pill, and the gap between it and the orb, whose edge moves a little: its words are never covered.
-    static let height: CGFloat = 24, gap: CGFloat = 4
-    private static let size = NSSize(width: 340, height: 34)
+    static let height: CGFloat = 28, gap: CGFloat = 4
+    private static let size = NSSize(width: 380, height: 38)
     private let panel: LabelPanel, scale: PanelScale
     /// The orb's centre (AppKit coordinates) and its radius now.
     private let orb: () -> (NSPoint, CGFloat)
@@ -81,16 +81,16 @@ private struct OrbLabelView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(verbatim: words).font(.system(size: 11.5, weight: .medium)).lineLimit(1).contentTransition(.opacity)
+            Text(verbatim: words).font(.system(size: 13, weight: .medium)).lineLimit(1).contentTransition(.opacity)
             Button { model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything() } label: {
                 ZStack {
                     Circle().fill(.white)
-                    RoundedRectangle(cornerRadius: 1).fill(Color.black.opacity(0.85)).frame(width: 5.5, height: 5.5)
-                }.frame(width: 15, height: 15).contentShape(Circle())
+                    RoundedRectangle(cornerRadius: 1).fill(Color.black.opacity(0.85)).frame(width: 6.5, height: 6.5)
+                }.frame(width: 18, height: 18).contentShape(Circle())
             }
             .buttonStyle(.plain).help("Stop").accessibilityLabel("Stop")
         }
-        .padding(.leading, 11).padding(.trailing, 5)
+        .padding(.leading, 13).padding(.trailing, 5)
         .frame(height: OrbLabel.height)
         .darkGlass(in: Capsule())
         .fixedSize()

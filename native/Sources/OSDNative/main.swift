@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Foundation
+import OSDNativeSupport
 
 /// ~/.local/state/jarvis, or Application Support when that cannot be created or written (a root-owned
 /// ~/.local); the same order as the service's src/platform/statedir.js, so both find one socket.
@@ -93,4 +94,5 @@ let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 let delegate = HelperDelegate()
 app.delegate = delegate
+KeyLayout.shared.follow()
 app.run()

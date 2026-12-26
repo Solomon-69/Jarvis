@@ -82,7 +82,7 @@ enum ElectronFocus {
 
     private static func pasteWithSavedClipboard(pid: pid_t, text: String) throws {
         try ScopedClipboard.withTemporaryText(text, on: .general) {
-            try KeyInput.postKey(pid: pid, keyCode: CGKeyCode(kVK_ANSI_V), flags: .maskCommand, paceUs: 6_000)
+            try KeyInput.postKey(pid: pid, keyCode: KeyInput.keyCode(for: "v", command: true)?.0 ?? CGKeyCode(kVK_ANSI_V), flags: .maskCommand, paceUs: 6_000)
             usleep(80_000)
         }
     }

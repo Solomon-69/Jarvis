@@ -30,7 +30,7 @@ enum KeyInput {
             }
         }
 
-        guard let (code, needsShift) = keyCode(for: keyToken) else {
+        guard let (code, needsShift) = keyCode(for: keyToken, command: flags.contains(.maskCommand)) else {
             throw NativeError.invalidArgs("unknown key: \(keyToken)")
         }
         if needsShift { flags.insert(.maskShift) }
@@ -149,7 +149,8 @@ enum KeyInput {
         case "space": return (" ", " ")
         case "escape", "esc": return ("\u{1b}", "\u{1b}")
         case "backspace": return ("\u{7f}", "\u{7f}")
-        case "delete": return ("\u{f728}", "\u{f728}")
+        case "delete": return ("\u{7f}", "\u{7f}")
+        case "forwarddelete", "forward_delete", "kp_delete": return ("\u{f728}", "\u{f728}")
         default: break
         }
         if let ch = KeysymAlias.character(for: token) {
@@ -160,7 +161,8 @@ enum KeyInput {
     }
 
     /// Map an xdotool key name or single ASCII character to (macOS virtual keycode, shift required).
-    static func keyCode(for token: String) -> (CGKeyCode, Bool)? {
+    /// The key for a name or a character, on the keyboard the person has chosen (KeyLayout), else at its English place.
+    static func keyCode(for token: String, command: Bool = false) -> (CGKeyCode, Bool)? {
         if let named = namedKeys[token.lowercased()] {
             return (named, false)
         }
@@ -168,6 +170,8 @@ enum KeyInput {
             return mapped
         }
         if token.count == 1, let ch = token.first {
+            if let here = KeyLayout.shared.key(for: ch, command: command) { return here }
+            if ch.isUppercase, let lower = ch.lowercased().first, let here = KeyLayout.shared.key(for: lower, command: command) { return (here.code, true) }
             if let mapped = asciiKeys[ch] { return mapped }
             if ch.isUppercase, let lower = ch.lowercased().first, let mapped = asciiKeys[lower] {
                 return (mapped.0, true)
@@ -183,7 +187,8 @@ enum KeyInput {
         "kp_divide": CGKeyCode(kVK_ANSI_KeypadDivide), "kp_decimal": CGKeyCode(kVK_ANSI_KeypadDecimal),
         "kp_equal": CGKeyCode(kVK_ANSI_KeypadEquals), "tab": CGKeyCode(kVK_Tab),
         "space": CGKeyCode(kVK_Space), "backspace": CGKeyCode(kVK_Delete),
-        "delete": CGKeyCode(kVK_ForwardDelete), "escape": CGKeyCode(kVK_Escape), "esc": CGKeyCode(kVK_Escape),
+        "delete": CGKeyCode(kVK_Delete), // the key a Mac calls delete; forwarddelete is the other one
+        "forwarddelete": CGKeyCode(kVK_ForwardDelete), "forward_delete": CGKeyCode(kVK_ForwardDelete), "kp_delete": CGKeyCode(kVK_ForwardDelete), "escape": CGKeyCode(kVK_Escape), "esc": CGKeyCode(kVK_Escape),
         "left": CGKeyCode(kVK_LeftArrow), "right": CGKeyCode(kVK_RightArrow),
         "up": CGKeyCode(kVK_UpArrow), "down": CGKeyCode(kVK_DownArrow),
         "home": CGKeyCode(kVK_Home), "end": CGKeyCode(kVK_End),
