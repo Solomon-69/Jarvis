@@ -50,8 +50,7 @@ async function goTo(engine, app, path, signal) {
     if (name) { await x.click(app, name.n); await x.key(app, "cmd+shift+g"); box = await waitFor(x, app, there, 2500, signal); }
   }
   if (!box) throw new Error("the panel did not show its box for a folder");
-  await x.key(app, "cmd+a");
-  await engine.typeText(app, path, signal);
+  await fill(engine, app, box.hit.n, path, signal);
   await x.key(app, "Return");
   await waitFor(x, app, (els) => !byId(els, /^PathTextField$/i) && fields(els) <= before, 2500, signal);
 }

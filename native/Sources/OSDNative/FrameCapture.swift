@@ -22,7 +22,7 @@ enum FrameCapture {
     /// `maxWidth` caps the frame width (ScreenCaptureKit scales the capture itself, so a smaller frame is
     /// also cheaper to take and encode); the frame size returned is the coordinate space for input.
     static func capture(pid: pid_t, window: WindowInfo, lowRes: Bool = false, maxWidth: Int? = nil, format: String = "png", quality: Double = 0.75) async throws -> CapturedFrame {
-        guard CGPreflightScreenCaptureAccess() else {
+        guard ScreenAccess.granted else {
             throw NativeError.permission("screen-recording")
         }
         return try await WindowCache.shared.with(pid: pid, window: window) { scWin in
@@ -46,7 +46,7 @@ enum FrameCapture {
 
     /// Cheap FNV-1a 32-bit hex hash of a 1x single-window screenshot.
     static func hash(pid: pid_t, window: WindowInfo) async throws -> String {
-        guard CGPreflightScreenCaptureAccess() else {
+        guard ScreenAccess.granted else {
             throw NativeError.permission("screen-recording")
         }
         return try await WindowCache.shared.with(pid: pid, window: window) { scWin in

@@ -44,6 +44,9 @@ extension AXActions {
         }
         let titles = items.map { AXHelpers.str($0, kAXTitleAttribute) }
         let shown = titles.filter { !$0.isEmpty }
+        // Clock's plus says that it is a menu button and holds a menu with nothing in it, while its press opened a panel: closing that
+        // "menu" closes the panel.
+        if shown.isEmpty, option == nil { return [:] }
         guard let option else {
             _ = AXUIElementPerformAction(menu, kAXCancelAction as CFString)
             return ["menu": shown]

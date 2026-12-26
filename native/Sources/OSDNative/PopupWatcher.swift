@@ -9,7 +9,7 @@ import Security
 final class PopupWatcher: @unchecked Sendable {
     static let shared = PopupWatcher()
     static let hosts: Set<String> = ["com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn",
-        "com.apple.loginwindow", "com.apple.ProblemReporter", "com.apple.ReportCrash", "com.apple.SoftwareUpdateNotificationManager"]
+        "com.apple.loginwindow", "com.apple.ProblemReporter", "com.apple.ReportCrash", "com.apple.SoftwareUpdateNotificationManager", "com.apple.CoreLocationAgent"]
     static let passwords: Set<String> = ["com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent"]
     /// Parts of the screen, not questions.
     private static let furniture: Set<String> = ["com.apple.dock", "com.apple.controlcenter", "com.apple.WindowManager", "com.apple.systemuiserver", "com.apple.Spotlight", "com.solomon.macpilot"]
@@ -37,14 +37,14 @@ final class PopupWatcher: @unchecked Sendable {
 
     // MARK: Reading
 
-    func list(app work: pid_t?, banners: Bool = false) -> [[String: Any]] {
+    func list(app work: pid_t?, banners: Bool = false, onlySystem: Bool = false) -> [[String: Any]] {
         let shown = Self.windowsByOwner(), work = work ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
         // Every app is asked at the same time, and the boxes of macOS decide how long to wait: an app that does not answer (it waits for the
         // very box that asks about it) once held up the list for 11 s, and the box on the screen was reported as none (2026-12-25).
         let found = Found(), system = DispatchGroup(), others = DispatchGroup()
         for (i, app) in NSWorkspace.shared.runningApplications.enumerated() {
             let pid = app.processIdentifier
-            guard let layers = shown[pid], let id = Self.name(app) else { continue }
+            guard let layers = shown[pid], let id = Self.name(app), !onlySystem || Self.hosts.contains(id) else { continue }
             if Self.passwords.contains(id) { found.put(i, [["app": id, "password": true, "kind": "password", "signer": signer(app)]]); continue }
             guard let kind = kind(app, id, layers, work), banners || kind != "banner" else { continue }
             let free = lock.withLock { seen[pid] = kind; return reading.insert(pid).inserted }
@@ -83,7 +83,7 @@ final class PopupWatcher: @unchecked Sendable {
 
     private func describe(_ p: Popup, _ app: NSRunningApplication) -> [String: Any] {
         ["id": p.id, "app": p.app, "name": p.name, "kind": p.kind, "signer": signer(app), "title": p.title, "text": p.text, "buttons": p.buttons.map(\.title),
-         "default": p.buttons.first(where: \.isDefault)?.title ?? "", "cancel": p.buttons.first(where: \.isCancel)?.title ?? ""]
+         "default": p.buttons.first(where: \.isDefault)?.title ?? "", "cancel": p.buttons.first(where: \.isCancel)?.title ?? "", "asker": p.kind == "system" ? asker(p.text) : ""]
     }
 
     /// Does the app answer at all? One that does not is left alone for a while.
@@ -163,7 +163,7 @@ final class PopupWatcher: @unchecked Sendable {
     // MARK: Who made it
 
     /// "apple", the maker's team id, or "" for a program nobody signed (or whose signature is broken).
-    private func signer(_ app: NSRunningApplication) -> String {
+    func signer(_ app: NSRunningApplication) -> String {
         let pid = app.processIdentifier
         if let s = lock.withLock({ signers[pid] }), s.launched == app.launchDate { return s.name }
         let name = Self.signer(of: pid)
@@ -221,7 +221,8 @@ final class PopupWatcher: @unchecked Sendable {
         guard let p = popups(app, bundle, kind).first(where: { $0.id == id }) else { return ["result": "changed"] }
         let fits = p.buttons.filter { $0.title == button }
         guard fits.count == 1, let b = fits.first else { return ["result": fits.isEmpty ? "changed" : "unclear"] }
-        guard bundle == Self.banners || Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
+        // A question about Jarvis itself is answered behind other windows too: who asks was checked, and only macOS can show it.
+        guard bundle == Self.banners || (Self.hosts.contains(bundle) && asker(p.text) == Self.own) || Self.reachable(b.el, pid: pid) else { return ["result": "covered"] }
         // It can answer an error although the press worked, so what counts is whether the box went away.
         let said = AXUIElementPerformAction(b.el, b.action as CFString)
         for _ in 0..<16 {

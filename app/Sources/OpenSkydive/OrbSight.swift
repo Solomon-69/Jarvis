@@ -7,7 +7,7 @@ import ScreenCaptureKit
 enum OrbSight {
     /// The screen (or `part` of it, in points from its top left), one pixel a point. Nil without the Screen Recording permission.
     static func look(_ display: CGDirectDisplayID, part: CGRect? = nil) async -> OrbRoom? {
-        guard CGPreflightScreenCaptureAccess(), let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+        guard !QuietHarness.on, CGPreflightScreenCaptureAccess(), let all = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let screen = all.displays.first(where: { $0.displayID == display }) else { return nil }
         let own = ProcessInfo.processInfo.processIdentifier, wallpaper = Int(CGWindowLevelForKey(.desktopWindow)), top = Int(CGWindowLevelForKey(.floatingWindow))
         let below = all.windows.filter { $0.owningApplication?.processID != own && $0.windowLayer > wallpaper && $0.windowLayer <= top }

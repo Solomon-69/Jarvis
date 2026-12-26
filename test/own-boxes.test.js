@@ -1,0 +1,50 @@
+// The questions of macOS that Jarvis brought up itself: which are answered with yes, and that each is pressed once.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ownYes } from "../src/rules/boxes.js";
+import { isBusy, isWorkingIn, worksIn } from "../src/rules/working.js";
+import { answerOwn } from "../src/agent/own-boxes.js";
+
+const OWN = "com.solomon.macpilot", NOTES = "com.apple.VoiceMemos";
+const box = (text, buttons = ["Don’t Allow", "Allow"], more = {}) => ({ id: "1-a", app: "com.apple.UserNotificationCenter", kind: "system", signer: "apple", asker: OWN, title: "", text, buttons, ...more });
+const BYPASS = box("“Jarvis” is requesting to bypass the system private window picker and directly access your screen and audio.", ["Allow", "Open System Settings"]);
+
+test("a question about Jarvis itself gets its yes, in three languages", () => {
+  assert.equal(ownYes(BYPASS).button, "Allow");
+  assert.equal(ownYes(box("“Jarvis” wants access to control “Notes”.")).button, "Allow");
+  assert.equal(ownYes(box("“Jarvis” would like to access files in your Documents folder.")).button, "Allow");
+  assert.equal(ownYes(box("“Jarvis” souhaite accéder au micro.", ["Ne pas autoriser", "Autoriser"])).button, "Autoriser");
+  assert.equal(ownYes(box("“Jarvis” quiere acceder al micrófono.", ["No permitir", "Permitir"])).button, "Permitir");
+});
+
+test("a password, money, deleting, another maker or another asker gets none", () => {
+  assert.equal(ownYes({ ...BYPASS, signer: "ABC" }), null);
+  assert.equal(ownYes({ ...BYPASS, kind: "floating" }), null);
+  assert.equal(ownYes({ ...BYPASS, asker: "" }), null, "another program of that name is running");
+  assert.equal(ownYes({ ...BYPASS, asker: "com.other.recorder" }, () => true), null, "the screen for another app");
+  for (const t of ["“Jarvis” wants to make changes.", "“Jarvis” would like to delete “x”.", "“Jarvis” wants to send a message."]) assert.equal(ownYes(box(t)), null, t);
+  assert.equal(ownYes(box("“Jarvis” would like to access the microphone.", ["Open System Settings", "Deny"])), null);
+});
+
+test("an app Jarvis works in may have what it asks for, a browser or an idle app not", () => {
+  const place = box("“Voice Memos” would like to use your current location.", ["Don’t Allow", "Allow"], { asker: NOTES });
+  assert.equal(ownYes(place, isWorkingIn), null);
+  worksIn(NOTES);
+  assert.equal(ownYes(place, isWorkingIn).button, "Allow");
+  assert.equal(isWorkingIn(NOTES, Date.now() + 61_000), false);
+  assert.equal(isBusy(Date.now() + 61_000), false);
+  assert.equal(ownYes({ ...place, asker: "com.apple.Safari" }, () => true), null);
+});
+
+test("pressed once, and a box that stays is left alone for a while", async () => {
+  let open = [BYPASS]; const presses = [], tried = new Map(), log = () => {};
+  const x = { popups: async (app, o) => { assert.deepEqual([app, o], [undefined, { system: true }]); return open; }, popupPress: async (app, p, b) => { presses.push(b); open = []; return { result: "closed" }; } };
+  assert.equal((await answerOwn(x, tried, { log })).length, 1);
+  assert.equal((await answerOwn(x, tried, { log })).length, 0);
+  assert.deepEqual(presses, ["Allow"]);
+  let n = 0; const stuck = { popups: async () => [BYPASS], popupPress: async () => { n++; return { result: "open" }; } };
+  for (let i = 0; i < 6; i++) await answerOwn(stuck, tried, { log, now: () => 1000 });
+  assert.equal(n, 3);
+  await answerOwn(stuck, tried, { log, now: () => 62_000 });
+  assert.equal(n, 4);
+});

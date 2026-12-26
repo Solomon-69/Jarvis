@@ -17,7 +17,7 @@ enum StreamPull {
     static let firstFrameWaitMs = 600
 
     static func pull(app: ResolvedApp, window: WindowInfo, req: [String: Any]) async throws -> [String: Any] {
-        guard CGPreflightScreenCaptureAccess() else { throw NativeError.permission("screen-recording") }
+        guard ScreenAccess.granted else { throw NativeError.permission("screen-recording") }
         let maxWidth = (req["max_width"] as? NSNumber)?.intValue ?? 1024
         let fps = (req["fps"] as? NSNumber)?.intValue ?? 1
         let after = (req["after"] as? NSNumber)?.intValue

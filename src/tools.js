@@ -9,6 +9,7 @@
 import { setScriptGate } from "./agent/native-tools/may-script.js";
 import { popupNote } from "./agent/native-tools/popup.js";
 import { keepRules } from "./rules/index.js";
+import { watchOwnBoxes } from "./agent/own-boxes.js";
 import { settlePopups } from "./agent/popups.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
@@ -112,6 +113,7 @@ export class Runtime {
     this.latest = new Map(); // app -> newest AX text, for naming element targets in MCP step events
     this.onStep = null; // optional sink wired by RunManager to publish direct MCP steps to /events
     this.claude = new ClaudeControl((ev) => this.onStep?.(ev)); // whether Claude has the Mac (the app is orange then)
+    if (!deps.executor) watchOwnBoxes(this.executor, { log: this.log });
     this.grantDeps = deps.grantDeps; // optional overrides for checkAppGrant (tests)
   }
 

@@ -43,6 +43,7 @@ enum KeyInput {
         chars: String? = nil, charsIgnoring: String? = nil, paceUs: useconds_t = 8_000,
         windowID: CGWindowID? = nil
     ) throws {
+        if pressInPanel(pid: pid, keyCode: keyCode, flags: flags, unicode: unicode, paceUs: paceUs) { return }
         if let winID = windowID {
             try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs)
             return

@@ -84,9 +84,10 @@ enum AXHelpers {
 
     /// CGWindowID of the window `el` sits in (of `el` itself when it is a window), or nil.
     static func windowID(of el: AXUIElement) -> CGWindowID? {
-        let win = str(el, kAXRoleAttribute) == (kAXWindowRole as String) ? el : attr(el, kAXWindowAttribute).map { $0 as! AXUIElement }
+        // A window of Adobe's apps calls itself a layout area and names no window: it is its own.
+        let win = str(el, kAXRoleAttribute) == (kAXWindowRole as String) ? el : attr(el, kAXWindowAttribute).map { $0 as! AXUIElement } ?? el
         var id: CGWindowID = 0
-        guard let win, axGetWindow(win, &id) == .success, id != 0 else { return nil }
+        guard axGetWindow(win, &id) == .success, id != 0 else { return nil }
         return id
     }
 
@@ -95,12 +96,21 @@ enum AXHelpers {
     static func mainWindowID(pid: pid_t) -> CGWindowID? {
         let appEl = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appEl, 0.25)
+        if let box = modalWindow(appEl) { return windowID(of: box) }
         guard let win = attr(appEl, kAXMainWindowAttribute) ?? attr(appEl, kAXFocusedWindowAttribute) else { return nil }
         return windowID(of: win as! AXUIElement)
     }
 
+    /// A box that has to be answered before the app does anything else, when it is a window of its own and the app names another
+    /// window as its main one (every question box of Adobe's apps). The front one, when there are several.
+    static func modalWindow(_ appEl: AXUIElement) -> AXUIElement? {
+        guard let wins = attr(appEl, kAXWindowsAttribute) as? [AXUIElement], wins.count > 1 else { return nil }
+        return wins.prefix(6).first { (attr($0, kAXModalAttribute) as? Bool) == true && bool($0, kAXMinimizedAttribute) != true }
+    }
+
     static func mainWindowElement(pid: pid_t) -> AXUIElement? {
         let appEl = AXUIElementCreateApplication(pid)
+        if let box = modalWindow(appEl) { return box }
         if let main = attr(appEl, kAXMainWindowAttribute) { return (main as! AXUIElement) }
         if let focused = attr(appEl, kAXFocusedWindowAttribute) { return (focused as! AXUIElement) }
         if let wins = attr(appEl, kAXWindowsAttribute) as? [AXUIElement], let first = wins.first { return first }

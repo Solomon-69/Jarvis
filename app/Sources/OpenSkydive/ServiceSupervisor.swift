@@ -150,7 +150,7 @@ final class ServiceSupervisor: ObservableObject {
         p.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
         env["OPENSKYDIVE_PORT"] = String(port)
-        if !QuietHarness.on { env["OPENSKYDIVE_FRONT"] = "1" } // tasks work where the user can see them (src/agent/stage.js)
+        env[QuietHarness.on ? "JARVIS_TEST_COPY" : "OPENSKYDIVE_FRONT"] = "1" // tasks work where the user can see them (src/agent/stage.js)
         ModelKeys.add(to: &env, config: ConfigFile.defaultURL) // keys pasted in Settings > Model (Keychain)
         p.environment = env
         let log = Self.logFile()

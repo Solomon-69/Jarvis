@@ -98,6 +98,7 @@ enum Permissions {
 final class PermissionStatus: ObservableObject {
     @Published var granted: [Permission: Bool] = [:]
     nonisolated(unsafe) private var timer: Timer?
+    private var isLooking = false
     /// A picture of the page as a new Mac shows it (--quiet --none-granted).
     private static let pictureOfNone = QuietHarness.on && CommandLine.arguments.contains("--none-granted")
 
@@ -130,6 +131,20 @@ final class PermissionStatus: ObservableObject {
             ServiceSupervisor.stopNestedHelper()
         }
         if now != granted { granted = now; PermissionRepair.note(now) }
+        if requiredGranted { takeFirstPicture() }
+    }
+
+    /// macOS has one more question for Screen Recording ("is requesting to bypass the system private window picker"), and puts it only when
+    /// the first picture is taken. So Jarvis takes it here, while the person is setting it up, and says yes to it itself (src/agent/own-boxes.js).
+    private func takeFirstPicture() {
+        let d = UserDefaults.standard, key = "firstPictureTaken"
+        guard !isLooking, !QuietHarness.on, !d.bool(forKey: key) else { return }
+        isLooking = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4)) // the helper that answers it starts again after the last switch
+            if await OrbSight.look(CGMainDisplayID(), part: CGRect(x: 0, y: 0, width: 32, height: 32)) != nil { d.set(true, forKey: key) }
+            isLooking = false
+        }
     }
 
     var requiredGranted: Bool { granted[.screen] == true && granted[.accessibility] == true }

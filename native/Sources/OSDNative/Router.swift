@@ -37,7 +37,7 @@ final class Router {
         case "ping", "health":
             return [
                 "accessibility": AXIsProcessTrusted(),
-                "screenRecording": CGPreflightScreenCaptureAccess(),
+                "screenRecording": ScreenAccess.granted,
                 "pid": ProcessInfo.processInfo.processIdentifier,
                 "cachedWindows": WindowCache.shared.count,
                 "liveVideo": await ShareIndicator.shared.videoCount,
@@ -81,7 +81,7 @@ final class Router {
             guard let path = req["path"] as? [String], !path.isEmpty else { throw NativeError.invalidArgs("menu needs a path of titles") }
             return try AppMenus.press(pid: app.pid, path: path)
         case "frame":
-            guard CGPreflightScreenCaptureAccess() else { throw NativeError.permission("screen-recording") }
+            guard ScreenAccess.granted else { throw NativeError.permission("screen-recording") }
             let app = try await requireApp(req)
             let win = try requireWindow(app)
             if (req["stream"] as? Bool) == true { return try await StreamPull.pull(app: app, window: win, req: req) }
@@ -98,7 +98,7 @@ final class Router {
             if (req["ocr"] as? Bool) == true { out["text"] = try TextRecognizer.recognize(cap.image) }
             return out
         case "hash":
-            guard CGPreflightScreenCaptureAccess() else { throw NativeError.permission("screen-recording") }
+            guard ScreenAccess.granted else { throw NativeError.permission("screen-recording") }
             let app = try await requireApp(req)
             let win = try requireWindow(app)
             let h = try await FrameCapture.hash(pid: app.pid, window: win)
@@ -171,7 +171,7 @@ final class Router {
             let app = try await AppResolver.resolve(req["app"] as? String ?? "")
             guard let p = pointVal(req["point"]) else { throw NativeError.invalidArgs("point") }
             return ["tapped": Pen.tap(p, pid: app.pid)]
-        case "popups": return ["popups": PopupWatcher.shared.list(app: AppResolver.findRunning(req["app"] as? String ?? "")?.pid, banners: req["banners"] as? Bool ?? false)]
+        case "popups": return ["popups": PopupWatcher.shared.list(app: AppResolver.findRunning(req["app"] as? String ?? "")?.pid, banners: req["banners"] as? Bool ?? false, onlySystem: req["system"] as? Bool ?? false)]
         case "page": return AppResolver.findRunning(req["app"] as? String ?? "").flatMap { PageKeys.page(pid: $0.pid) } ?? [:]
         case "notification_center": return ["ok": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
