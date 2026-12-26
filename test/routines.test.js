@@ -50,6 +50,12 @@ test("what was read and then typed, a failed step and an answer with new numbers
   assert.equal(made((r) => note(r, "act", { steps: [{ key: "cmd+n" }] }, { isError: true }, null)), null);
   assert.equal(made((r) => note(r, "act", { steps: [{ key: "cmd+n" }] }, {}, null), "count the open windows", "There are 7."), null);
   assert.equal(made((r) => note(r, "act", { steps: [{ open: "Notes" }, { click: 1 }] }, {}, TREE)), null, "a number after another app was opened");
+  const table = { action: "create_table", rows: [["Glass", "240.00"]] };
+  assert.equal(made((r) => { note(r, "files", { action: "read", path: "costs.txt" }, {}, null); note(r, "numbers", table, {}, null); }), null, "the file may say something else tomorrow");
+  assert.equal(made((r) => note(r, "act", { steps: [{ type: "The sea is wide and blue and nobody knows how deep it goes down there" }] }, {}, null), "write a poem"), null, "a poem is a new one each time");
+  assert.equal(made((r) => note(r, "act", { steps: [{ key: "cmd+n" }] }, {}, null), "click support", "There was no Support link, so I opened the help page."), null);
+  assert.equal(made((r) => { r.context = { suite: "Call it Jarvis Test." }; note(r, "act", { steps: [{ key: "cmd+n" }] }, {}, null); }), null, "a test run");
+  assert.ok(made((r) => note(r, "pages", { action: "write_document", text: "milk" }, {}, null), "new pages document saying milk"));
 });
 
 test("saved steps that fail twice are forgotten, and the agent is told what was tried", async () => {
@@ -69,7 +75,7 @@ test("saved steps that fail twice are forgotten, and the agent is told what was 
 test("a saved job runs again and answers without the agent", async () => {
   forgetRoutines();
   const first = run("make the grid blue"); first.trail = { calls: [], looked: false, spoiled: "", front: null };
-  note(first, "textedit", { action: "write", text: "x" }, {}, null);
+  note(first, "mac", { do: "sound", to: "blue" }, {}, null);
   keep(first, "The grid is blue.");
   let said = null;
   const r = run("Make the grid blue, please", { execute: async () => ({ content: [{ type: "text", text: "ok: written" }] }), finish: (ok, t) => { said = [ok, t]; } });

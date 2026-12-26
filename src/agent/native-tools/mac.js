@@ -168,7 +168,7 @@ async function keepAwake({ minutes = 60, off }, { run }) {
 }
 
 const readSetting = {
-  trackpad: async (run) => { const v = await run("/usr/bin/defaults", ["read", "-g", "com.apple.trackpad.scaling"]).catch(() => null); return v ? `Your trackpad speed is ${v} on a scale of 0 to 3.` : "Your trackpad has the standard speed, 1 on a scale of 0 to 3."; },
+  trackpad: async (run) => { const v = await run("/usr/bin/defaults", ["read", "-g", "com.apple.trackpad.scaling"]).catch(() => null); return v ? `Your trackpad speed is ${Math.round(Number(v) * 3)}, on the slider from 0 to 9 in System Settings.` : "Your trackpad has the standard speed, 3 on the slider from 0 to 9 in System Settings."; },
   browser: async (run) => `Your default browser is ${await jxa(`ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("https://apple.com")).lastPathComponent).replace(/\\.app$/, "")`, 5000, run)}.`,
   login: async (run) => { const l = await events("return name of every login item", run); return l ? `These open at login: ${l}.` : "Nothing opens at login."; },
 };

@@ -55,10 +55,16 @@ export function byName(step, tree) {
 }
 const LOOKS = new Set(["observe", "check_dates", "calculate"]);
 const typed = (steps) => steps.flatMap((s) => [s.type, s.search].filter((v) => typeof v === "string"));
+// Text that a tool writes. Unless the person said it, it was read or made up for this one time: a list of costs is another one tomorrow.
+const WRITES = ["text", "rows", "add_rows", "cells", "body", "content", "notes"];
+const leaves = (v) => (v && typeof v === "object" ? Object.values(v).flatMap(leaves) : v === undefined || typeof v === "boolean" ? [] : [String(v)]);
+const OTHER_WAY = /\b(?:there (?:was|is|were|are) (?:no|nothing)|had no|could ?n.t|was ?n.t|nothing (?:is|was)|already)\b/i; // the job was not there this time, or was done
+const LONG = 60;
 const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** Off by config (agent.routines: false), and in the unit tests, which must not write to the person's own file. */
-const off = (run) => run.rt?.cfg?.agent?.routines === false || isOff("OPENSKYDIVE_ROUTINES");
+// A test run has rules of its own ("call it Jarvis Test"): what it does is no way to do the job for the person.
+const off = (run) => !!run.context?.suite || run.rt?.cfg?.agent?.routines === false || isOff("OPENSKYDIVE_ROUTINES");
 
 /** One call that worked, kept for the routine; anything that cannot be repeated spoils it. */
 export function note(run, name, args, result, before) {
@@ -67,7 +73,12 @@ export function note(run, name, args, result, before) {
   if (LOOKS.has(name)) { t.looked = true; return; }
   if (result?.isError) { t.spoiled = "a step failed"; return; }
   const { say, ...rest } = args;
-  if (name !== "act") { t.calls.push([name, rest]); return; }
+  const known = plain(run.said.join(" ")), isNew = (w) => !known.includes(plain(w));
+  if (name === "system_popup") { t.spoiled = "another box asks something else"; return; }
+  if (name !== "act") {
+    if (WRITES.some((k) => leaves(args[k]).some(isNew))) { t.spoiled = "it writes text of this one time"; return; }
+    t.calls.push([name, rest]); return;
+  }
   let moved = false; // the numbers belong to the window that was read, not to one opened on the way
   const steps = (args.steps ?? []).map((s) => {
     const { press, ...o } = s;
@@ -76,8 +87,7 @@ export function note(run, name, args, result, before) {
   });
   if (!steps.length) return;
   if (steps.includes(null)) { t.spoiled = "a step has no name"; return; }
-  const known = plain(run.said.join(" "));
-  if (t.looked && typed(steps).some((w) => !known.includes(plain(w)))) { t.spoiled = "it types what it read"; return; }
+  if (typed(steps).some((w) => isNew(w) && (t.looked || w.length > LONG))) { t.spoiled = "it types what it read"; return; }
   t.calls.push([name, { ...rest, steps }]);
 }
 
@@ -90,7 +100,7 @@ export function keep(run, answer, now = Date.now()) {
   if (off(run) || !t || run.replayed || run.said.length > 1 || !t.calls.length) return null;
   const digits = (String(answer).match(/\d+/g) ?? []).filter((n) => !run.instruction.includes(n)); // the answer tells what was found
   const size = t.calls.reduce((n, [, a]) => n + (a.steps?.length ?? 1), 0);
-  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : "");
+  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : OTHER_WAY.test(answer) ? "it went another way" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : "");
   if (why) { run.rt?.log?.(`routine not kept: ${why}`); return null; }
   load();
   all[key] = { calls: t.calls, answer: firstPart(answer), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };

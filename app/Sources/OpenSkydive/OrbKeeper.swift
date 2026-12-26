@@ -72,7 +72,7 @@ final class OrbKeeper {
     }
 
     private func tick() {
-        guard settings.orbPin == nil, pending == nil, orb.canMove(), let front = NSWorkspace.shared.frontmostApplication else { return }
+        guard !QuietHarness.on, settings.orbPin == nil, pending == nil, orb.canMove(), let front = NSWorkspace.shared.frontmostApplication else { return }
         // Nothing comes under it by itself while nobody, and no agent, touches the Mac.
         guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < Self.every + 1 else { return }
         let due = Date().timeIntervalSince(looked) >= Self.every, pid = front.processIdentifier, at = place, r = orb.radius(), was = window
