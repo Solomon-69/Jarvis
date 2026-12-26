@@ -51,3 +51,15 @@ test("while a press is being said the recogniser gets the names on the screen", 
   assert.deepEqual(got, [["rebase", "fork"]]);
   assert.equal(pressHere("press the desktop and dock button").args.loose, true);
 });
+
+test("while a name may go on, only the whole name on the screen is pressed; two that differ by an ending are not guessed", async () => {
+  assert.deepEqual(bestName("de Unloa", ["Download", "Downloads", "Upload"]).unclear, ["Download", "Downloads"]);
+  assert.equal(bestName("downloads", ["Download", "Downloads"]).name, "Downloads");
+  const pressed = [], tree = '1 button Start Page\n2 button Styles\n3 button Save\n4 button Save As…', front = async () => ({ bundle: "com.example.half" });
+  const rt = { engine: { x: { ax: async () => tree }, plan: async ({ steps }) => { pressed.push(steps[0].click); return { ok: true }; } } };
+  assert.match((await runPressHere({ name: "start", early: true }, { rt, front })).text, /not have been said/);
+  assert.match((await runPressHere({ name: "save", early: true }, { rt, front })).text, /not have been said/, "Save As… may still come");
+  assert.match((await runPressHere({ name: "styles", early: true }, { rt, front })).text, /^ok/);
+  assert.match((await runPressHere({ name: "save" }, { rt, front })).text, /^ok/);
+  assert.deepEqual(pressed, [2, 3]);
+});

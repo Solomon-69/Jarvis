@@ -8,9 +8,10 @@ import { keyOf } from "./routines.js";
 const RETRACT = /\b(?:no wait|wait no|scratch that|never mind|cancel that|i mean|actually|not that)\b/i;
 const JOIN = /\s*,?\s*\b(?:and then|then|and)\b\s*|\s*,\s*/i;
 const RECENT_MS = 60_000, TWICE = 2;
-const MAC = new Set(["hide", "arrange", "views", "desktop", "dock", "stage_manager", "hidden_files", "keep_awake", "next_window", "brightness"]);
+const MAC = new Set(["hide", "arrange", "views", "desktop", "keep_awake", "next_window", "brightness"]);
 const FRONT = new Set(["scroll_up", "scroll_down", "top", "bottom", "zoom_in", "zoom_out", "actual_size", "play", "pause", "full_screen", "leave_full_screen", "minimise", "reload", "next_tab", "previous_tab"]);
 
+// Not among them: the Dock, Stage Manager and hidden files. They stay changed, so they wait for the whole sentence.
 /** May this call be done before the sentence is over? */
 export function harmless({ name, args }) {
   if (name === "open_app") return !args.url && !args.search && !args.file;

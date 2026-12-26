@@ -10,7 +10,7 @@ const made = () => { const did = [], c = new EarlyClauses((w) => did.push(w), { 
 test("a part is over once the next one has begun, and only harmless parts count", () => {
   assert.deepEqual(finished("turn the volume to 30", plan), []);
   assert.deepEqual(finished("turn the volume to 30 and open", plan), ["turn the volume to 30"]);
-  assert.deepEqual(finished("open Notes and hide the dock and write", plan), ["open Notes", "hide the dock"]);
+  assert.deepEqual(finished("open Notes and hide the dock and write", plan), ["open Notes"], "what stays changed waits for the whole sentence");
   for (const t of ["search for cats and dogs", "delete hello.txt and open Notes", "make a note called milk and eggs", "close this window and open Notes", "turn the volume to 30 and no wait"]) assert.deepEqual(finished(t, plan), [], t);
 });
 

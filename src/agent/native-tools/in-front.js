@@ -1,5 +1,6 @@
 // The small things people say most, done in the app in front without a look at the screen: scroll, close a tab, go back, full screen,
 // play or pause. Each is one key or one press, so it takes a fraction of a second where a planned step takes two or more.
+import { exec } from "./sh.js";
 import { frontApp } from "../../executor/pen.js";
 import { platform } from "../../platform/index.js";
 import { controls } from "./press-named.js";
@@ -30,9 +31,12 @@ export function playerButton(ax, what) {
 }
 const FULL = /^(?:enter |go )?full ?screen(?: mode)?(?: \(?f\)?| keyboard shortcut f)?$|^(?:plein écran|pantalla completa|vollbild)/i;
 const EXIT = /^exit full ?screen/i;
+/** Film players that hide their button until the pointer moves: the space bar does it, and the Mac knows whether one plays (it keeps the screen on). */
+const PLAYERS = { "com.apple.quicktimeplayerx": "QuickTime Player", "org.videolan.vlc": "VLC", "com.colliderli.iina": "IINA", "com.apple.tv": "TV" };
+const plays = async (name, run) => new RegExp(`\\(${name}\\):[^\\n]*DisplaySleep`).test(await run("/usr/bin/pmset", ["-g", "assertions"]).catch(() => ""));
 const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboard shortcut k)?$/i;
 
-export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp } = {}) {
+export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec } = {}) {
   const x = rt?.engine?.x, action = String(args.action ?? "");
   if (os !== "darwin" || typeof x?.key !== "function") return { text: "error: not available here" };
   try {
@@ -44,7 +48,17 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       return { app, text: "ok: Scrolled." };
     }
     if (action === "play" || action === "pause" || action === "full_screen" || action === "leave_full_screen") {
+      const player = /^pl|^pa/.test(action) ? PLAYERS[String(app).toLowerCase()] : null;
+      if (player) {
+        if ((await plays(player, run)) === (action === "play")) return { app, text: action === "play" ? "ok: It is playing." : "ok: It is paused." };
+        await x.key(app, "space");
+        return { app, text: "ok: Done." };
+      }
       const what = action === "full_screen" ? FULL : action === "leave_full_screen" ? EXIT : PLAY, ax = await x.ax(app), i = playerButton(ax, what);
+      // The button says what it would do: "Play" on a film that stands still. Asked to pause that, there is nothing to do.
+      const says = i !== null && what === PLAY ? controls(ax).find((c) => c.index === i)?.names.find((n) => PLAY.test(n)) ?? "" : "";
+      if (/^(?:play|lecture)(?!\/)/i.test(says) && action === "pause") return { app, text: "ok: It is paused." };
+      if (/^pause/i.test(says) && action === "play") return { app, text: "ok: It is playing." };
       if (i !== null) { await x.click(app, i); return { app, text: action === "full_screen" ? "ok: Full screen." : "ok: Done." }; }
       if (action === "leave_full_screen") { await x.key(app, "Escape"); return { app, text: "ok: Done." }; }
       if (action === "full_screen") { await x.key(app, "ctrl+cmd+f"); return { app, text: "ok: Full screen." }; }

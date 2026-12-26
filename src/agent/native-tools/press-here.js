@@ -7,6 +7,8 @@ import { controls } from "./press-named.js";
 
 const FRESH_MS = 1500, OWN = "com.solomon.macpilot", TWICE = 2;
 const SURE = 0.85; // how alike a name must be when the word for pressing was itself heard wrongly
+const WHOLE = 0.98; // while the name may still go on ("click start" … "click styles") only this one, as it is written, is pressed
+export const HALF_SAID = "the name may not have been said to its end";
 /** Words that say something on the screen is to be pressed. */
 export const PRESSING = /\b(?:click|press|tap|hit|push|select|choose|tick|check|clique|appuie|sélectionne|choisis)\b/i;
 const last = { app: "", at: 0, ax: null };
@@ -43,7 +45,7 @@ async function menuNamed(engine, app, said, kind, { signal, agent }) {
   return r?.ok === false ? null : { app, text: `ok: Chose “${best.name}” in the ${hits[0].path[0]} menu.` };
 }
 
-export async function runPressHere({ name, kind, loose } = {}, { rt, agent, signal, front = frontApp } = {}) {
+export async function runPressHere({ name, kind, loose, early } = {}, { rt, agent, signal, front = frontApp } = {}) {
   const engine = rt?.engine, x = engine?.x, said = String(name ?? "").trim();
   if (!said || typeof x?.ax !== "function") return { text: "error: name is required" };
   try {
@@ -51,10 +53,11 @@ export async function runPressHere({ name, kind, loose } = {}, { rt, agent, sign
     if (!app) return { text: "error: no app is in front" };
     const pick = async () => {
       const all = controls(await read(x, app)).filter((c) => !c.disabled), of = kind ? all.filter((c) => c.role.includes(kind)) : [];
-      for (const list of [of, all]) { const best = list.length ? bestName(said, list.flatMap((c) => c.names)) : null; if (best) return { ...best, hits: best.name ? list.filter((c) => c.names.includes(best.name)) : [] }; }
+      for (const list of [of, all]) { const names = list.flatMap((c) => c.names), best = list.length ? bestName(said, names) : null; if (best) return { ...best, goesOn: names.some((n) => n && n !== best.name && n.toLowerCase().startsWith(String(best.name).toLowerCase())), hits: best.name ? list.filter((c) => c.names.includes(best.name)) : [] }; }
       return null;
     };
     let best = await pick();
+    if (early && !(best?.score >= WHOLE && !best.goesOn)) return { text: `error: ${HALF_SAID}` };
     if (!best) { last.at = 0; best = await pick(); } // the screen has changed since it was read
     if (loose && !(best?.score >= SURE)) return { text: `error: nothing here is called “${said}”` };
     if (!best) return (await menuNamed(engine, app, said, kind, { signal, agent })) ?? { text: `error: nothing here is called “${said}”` };

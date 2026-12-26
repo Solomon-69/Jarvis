@@ -3,6 +3,7 @@
 // itself (plan.js); from the first one that needs thinking on, the connected agent works, and gets the words as they come. "No wait" takes
 // back what was just done. What sends, deletes or buys waits for the end of the sentence, which can still change who or what it is about.
 import { planPart, WEIGHTY } from "./plan.js";
+import { HALF_SAID } from "../native-tools/press-here.js";
 import { aboutSound } from "../sound-rules.js";
 import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
@@ -129,13 +130,21 @@ export class Live {
     const was = t.did[i];
     // Another address in the same tab takes the place of the first: closing that tab before would only flicker.
     const again = was && [was.calls, plan.calls].every((c) => c.length === 1 && c[0].name === "web_go");
-    const d = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: again ? [{ name: "web_go", args: { ...plan.calls[0].args, tab: "same" } }] : plan.calls };
+    const early = !p.over && !t.final && !t.quiet; // "click start" may still become "click start page" or "click styles"
+    const d = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: early && plan.calls.some((c) => c.name === "press_here") ? plan.calls.map((c) => (c.name === "press_here" ? { ...c, args: { ...c.args, early } } : c)) : again ? [{ name: "web_go", args: { ...plan.calls[0].args, tab: "same" } }] : plan.calls };
     if (was && !again) this.takeBack(t, was);
     if (again || (was && t.broken === i + 1)) t.broken = 0;
     t.did[i] = d;
     this.log(`voice live: "${p.text.slice(0, 50)}"${was ? " (put right)" : ""}`);
-    t.idle = t.idle.then(async () => { if (d.gone || t.broken) return; d.result = await this.act(d.calls, p.text).catch((e) => ({ ok: false, text: e.message })); if (!d.result.ok && !d.gone) { t.broken = i + 1; this.log(`voice live: part ${i + 1} not done: ${String(d.result.text).slice(0, 120)}`); } });
+    t.idle = t.idle.then(async () => { if (d.gone || t.broken) return; d.result = await this.act(d.calls, p.text).catch((e) => ({ ok: false, text: e.message })); if (!d.result.ok && !d.gone && d.result.text?.includes(HALF_SAID)) return void this.waits(t, i, d); if (!d.result.ok && !d.gone) { t.broken = i + 1; this.log(`voice live: part ${i + 1} not done: ${String(d.result.text).slice(0, 120)}`); } });
     return true;
+  }
+
+  // The name was perhaps not said to its end: this part counts as not begun, and is done once the voice is quiet.
+  waits(t, i, d) {
+    if (t.did[i] !== d) return;
+    t.did.length = i;
+    if (t.quiet || t.list[i]?.over) this.go(t); else this.later(t, i, SLOW_MS);
   }
 
   // From here on somebody has to think: the agent gets the words now, and what is said next as it comes.

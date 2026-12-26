@@ -42,7 +42,7 @@ export function fit(said, name) {
   const sa = sound(a), sb = sound(b), written = near(x, y), heard = sa === sb ? (sa.length > 1 ? 1 : 0.8) : near(sa, sb);
   return Math.min(0.88, written * 0.55 + heard * 0.45);
 }
-const ENOUGH = 0.66, APART = 0.07;
+const ENOUGH = 0.66, APART = 0.07, SURE = 0.88;
 
 /** The name meant, of `names`: { name, score } or { unclear: [names] } or null. The same name twice counts once. */
 export function bestName(said, names) {
@@ -50,5 +50,7 @@ export function bestName(said, names) {
   const [first, second] = all;
   if (!first || first.score < ENOUGH) return null;
   if (second && first.score < 0.93 && first.score - second.score < APART) return { unclear: [first.name, second.name] };
-  return first;
+  // "Download" and "Downloads", heard badly: which of the two cannot be told.
+  const longer = first.score < SURE && all.slice(1).find((o) => o.score > first.score - 0.2 && (plain(o.name).startsWith(plain(first.name)) || plain(first.name).startsWith(plain(o.name))));
+  return longer ? { unclear: [first.name, longer.name] } : first;
 }

@@ -10,6 +10,7 @@ import { platform } from "../../platform/index.js";
 import { frontApp } from "../../executor/pen.js";
 import { placeTime } from "./places.js";
 import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { saidWords } from "../../rules/index.js";
 
 const OWN = "com.solomon.macpilot";
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -158,7 +159,10 @@ const music = async ({ key = "play" }, { run, rt }) => {
   if (key === "play" && (await sounding(run))) return ok("It is playing.");
   if (key === "pause") key = "play"; await helper(rt)("mediakey", { key }); return ok({ play: "Done.", next: "Next one.", previous: "The one before." }[key]); };
 
-const setting = (read, write, on, off) => async ({ state }, { run, rt }) => {
+/** What stays changed on the Mac is changed only for somebody who names it: the Dock once hid itself after a task nobody remembers. */
+const setting = (read, write, on, off, names) => async ({ state }, { run, rt }) => {
+  const words = saidWords();
+  if (names && words.length && !words.some((w) => names.test(w))) return { text: "error: this changes how the user's Mac behaves, and they did not ask for that. Leave it as it is" };
   const was = (await read(run)) === true, want = state === "toggle" || !state ? !was : state === "on";
   if (was !== want) await write(run, want, rt);
   for (let i = 0; i < 10 && (await read(run)) !== want; i++) await wait(80);
@@ -166,7 +170,7 @@ const setting = (read, write, on, off) => async ({ state }, { run, rt }) => {
 };
 const pref = (domain, key) => async (run) => /^(?:1|true|yes)$/i.test(await run("/usr/bin/defaults", ["read", domain, key]).catch(() => "0"));
 const dockHides = pref("com.apple.dock", "autohide");
-const dock = setting(dockHides, (_run, _v, rt) => systemKey(2, ["cmd", "alt"], rt), "The Dock hides by itself.", "The Dock stays on the screen."); // its own shortcut
+const dock = setting(dockHides, (_run, _v, rt) => systemKey(2, ["cmd", "alt"], rt), "The Dock hides by itself.", "The Dock stays on the screen.", /\bdock\b/i); // its own shortcut
 const stageManager = setting(pref("com.apple.WindowManager", "GloballyEnabled"), (run, v) => run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "GloballyEnabled", "-bool", String(v)]), "Stage Manager is on.", "Stage Manager is off.");
 const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v, rt) => {
   if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, ["cmd", "shift"], rt);

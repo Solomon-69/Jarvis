@@ -149,3 +149,10 @@ test("\"add milk to it\" may write in the note Jarvis made just now, and in no o
   assert.equal(at("Jarvis Test\n"), null); assert.equal(at("Bank details\nJarvis Test")?.rule, "note"); assert.equal(at("")?.rule, "note");
   forgetSubject();
 });
+
+test("the Dock is hidden or shown only for somebody who says so", async () => {
+  const { judgeKey } = await import("../src/rules/judge.js");
+  assert.equal(judgeKey("cmd+alt+d", {}, ["open my downloads"], "Finder")?.rule, "mac");
+  assert.equal(judgeKey("cmd+option+d", {}, [], "Finder")?.rule, "mac");
+  assert.equal(judgeKey("cmd+alt+d", {}, ["hide the dock please"], "Finder"), null);
+});

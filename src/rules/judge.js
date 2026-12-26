@@ -39,6 +39,7 @@ const RULES = {
   security: "it only changes a setting that guards the Mac when the user's own words ask for it",
   claude: "it only works in the Claude app when the user's own words ask for it",
   ai: "it never answers an approval question of an AI tool: that would be an AI approving itself",
+  mac: "it changes the Dock only when the user's own words ask for it",
   own: "it never presses anything in its own windows",
   note: "it does not type into a note that already exists unless the user names that note; new_note makes a new one",
   blocked: "it never opens or drives password apps, terminals or scripts",
@@ -94,6 +95,7 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
   if (AI_TOOLS.test(id) && shift && last === "tab") return no("ai", `pressing ${key}, which changes how much it may do by itself`);
   const stranger = uninvited(id, said, `pressing ${key}`);
   if (stranger) return stranger;
+  if (cmd && alt && last === "d" && !W.asked(said, /\bdock\b/i)) return no("mac", `pressing ${key}, which hides or shows the Dock`);
   const del = ["backspace", "delete", "forwarddelete", "forward_delete"].includes(last);
   if (id === OWN) return no("own", `pressing ${key} in Jarvis's own window`);
   if (del && cmd && (alt || shift) && /^(?:com\.apple\.finder|finder)$/.test(id)) return asked("destroy", `pressing ${key} in Finder`, said);

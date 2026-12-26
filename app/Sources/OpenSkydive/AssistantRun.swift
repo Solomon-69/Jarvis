@@ -39,6 +39,7 @@ final class AssistantRun: @unchecked Sendable {
                     }
                 }
                 do { try process.run() } catch { process.terminationHandler = nil; done.resume(returning: Result(text: error.localizedDescription)); return }
+                if lock.withLock({ cancelled }) { end() } // the cancel came a moment before it ran
                 DispatchQueue.global().asyncAfter(deadline: .now() + limit) { [weak self] in
                     guard let self, self.lock.withLock({ if self.over { return false }; self.timedOut = true; return true }) else { return }
                     self.end()

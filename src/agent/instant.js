@@ -228,7 +228,7 @@ function join(plans) {
  */
 export function besideRun(runs, text, context) {
   if (off(runs) || pointed(context)) return false;
-  const plan = instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
+  const plan = soundPlan(text) ?? instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
   if (!plan) return false;
   const { rt } = runs;
   if (plan.app && plan.app !== "browser") setSubject({ app: plan.app });

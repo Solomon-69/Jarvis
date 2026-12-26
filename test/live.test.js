@@ -137,3 +137,15 @@ test("the second half of a sentence cut by a pause waits for the first", async (
   await new Promise((r) => setTimeout(r, 250));
   assert.deepEqual(done, ["slow", "quick"]);
 });
+
+test("a name still being said is not pressed: the press waits for the quiet, and only the whole name goes", async () => {
+  const { HALF_SAID } = await import("../src/agent/native-tools/press-here.js");
+  let now = 0; const timers = [], done = [];
+  const clock = { setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; }, clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); } };
+  const to = async (ms) => { for (;;) { const t = timers.filter((x) => x.at <= ms).sort((a, b) => a.at - b.at)[0]; if (!t) break; now = t.at; timers.splice(timers.indexOf(t), 1); t.fn(); for (let i = 0; i < 6; i++) await tick(); } now = ms; };
+  const live = new Live({ plan, now: () => now, timers: clock, act: async ([c]) => { if (c.args.early && c.args.name !== "Save") return { ok: false, text: `error: ${HALF_SAID}` }; done.push([now, c.args.name]); return { ok: true, text: "ok" }; } });
+  for (const [ms, text, quiet] of [[0, "Click on start."], [310, "Click on style."], [700, "Click on styles."], [900, "Click on styles.", true]]) { await to(ms); live.heard("t", text, { quiet }); for (let i = 0; i < 6; i++) await tick(); }
+  await to(1400);
+  assert.deepEqual(done.map(([, n]) => n), ["styles"]);
+  assert.ok(done[0][0] <= 1100, `pressed at ${done[0][0]}`);
+});

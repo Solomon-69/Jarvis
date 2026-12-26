@@ -97,7 +97,7 @@ final class AssistantLink: ObservableObject {
     private func install() async -> Bool {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-\(UUID().uuidString).sh")
         defer { try? FileManager.default.removeItem(at: file) }
-        let got = await run(URL(fileURLWithPath: "/usr/bin/curl"), ["-fsSL", "--proto", "=https,file", "--max-time", "60", "-o", file.path, ways.installer.absoluteString], limit: 70)
+        let got = await run(URL(fileURLWithPath: "/usr/bin/curl"), ["-fsSL", "--proto", ways.installer.isFileURL ? "=file" : "=https", "--max-time", "60", "-o", file.path, ways.installer.absoluteString], limit: 70)
         guard got.ok else { let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
         let done = await run(URL(fileURLWithPath: assistant == .codex ? "/bin/sh" : "/bin/bash"), [file.path], limit: 600, environment: ["CODEX_NON_INTERACTIVE": "1", "CI": "1"])
         guard done.ok, ways.program() != nil else { let online = await ways.online(); fail(.install, online ? .install : .offline); return false }

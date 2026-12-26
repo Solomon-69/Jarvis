@@ -25,3 +25,14 @@ test("the player's own button is pressed; without one the window goes full scree
   assert.deepEqual(did, [3, 2, "up", "cmd+w", "ctrl+cmd+f"]); assert.match((await go("pause")).text, /^error/);
   assert.equal(inFront("make me a full screen of ideas"), null);
 });
+
+test("a film is paused once: a player that hides its button by the space bar, a page by its button, and never the wrong way round", async () => {
+  const keys = [], clicks = [], on = "pid 7(QuickTime Player): [0x1] 00:00:01 PreventUserIdleDisplaySleep named: \"x\"";
+  const make = (ax) => ({ engine: { x: { key: async (_a, k) => keys.push(k), click: async (_a, i) => clicks.push(i), ax: async () => ax } } }), qt = async () => ({ bundle: "com.apple.QuickTimePlayerX" }), web = async () => ({ bundle: "com.apple.Safari" });
+  const go = (action, front, ax, out) => runInFront({ action }, { rt: make(ax), os: "darwin", front, run: async () => out });
+  assert.match((await go("pause", qt, "", on)).text, /^ok: Done/); assert.match((await go("pause", qt, "", "")).text, /is paused/);
+  assert.match((await go("play", qt, "", "")).text, /^ok: Done/); assert.match((await go("play", qt, "", on)).text, /is playing/);
+  assert.deepEqual(keys, ["space", "space"]);
+  assert.match((await go("pause", web, "4 button Description: Play (k)")).text, /is paused/); assert.match((await go("pause", web, "4 button Description: Pause (k)")).text, /^ok: Done/);
+  assert.deepEqual(clicks, [4]);
+});
