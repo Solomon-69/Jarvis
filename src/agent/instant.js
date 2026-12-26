@@ -4,6 +4,7 @@
 // of a model. They work with no brain connected. A request the patterns do not take whole goes to the brain as usual,
 // and so does one whose first action fails, when a built-in brain is there to take over.
 import { keepPlan, ruledPlan } from "./kept-rules.js";
+import { soundPlan } from "./sound-rules.js";
 import { webPart } from "./live/sites.js";
 import { doubtful } from "./instant-doubt.js";
 import { randomUUID } from "node:crypto";
@@ -19,6 +20,7 @@ import { setSubject, subject } from "./subject.js";
 import { evaluate, spokenSum } from "./math.js";
 import { hands } from "../hands.js";
 import { inFront } from "./native-tools/in-front.js";
+import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { isOff } from "./switches.js";
@@ -110,6 +112,8 @@ function single(t, find, prev) {
   }
   if ((m = /^(?:press|click|hit|tap|choose) (allow|don['’]?t allow)\b.{0,90}\bpop.?up$/i.exec(t))) return { rounds: [[call("system_popup", { action: "press", button: /^allow/i.test(m[1]) ? "yes" : "no" })]], check: last("Done.") };
   if ((m = /^(?:open|launch|run|allow)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app)?\s+(?:to open\s+)?anyway$/i.exec(t))) return { rounds: [[call("open_blocked_app", { app: m[1] })]], check: last("Done.") };
+  const here = pressHere(t); // "click Save": in the app in front
+  if (here) return { rounds: [[here]], check: last("Done.") };
   // The web: a search or an address, in the browser named or the usual one. "Search Safari for X" names the browser first.
   t = t.replace(/^(search|look) (?:in |on |through |up )?(safari|google chrome|chrome|firefox|arc|brave|microsoft edge|edge|google|the (?:web|internet)|online) for (.+)$/i, (_, v, where, what) => `search for ${what}${BROWSER.test(where) ? ` in ${where}` : ""}`);
   // A search that goes on ("… and open the best one") needs somebody to read the results.
@@ -163,7 +167,9 @@ export function instantPlan(instruction, options = {}) {
   const exact = planOf(instruction, options);
   if (exact) return doubtful(exact) ? null : exact;
   const plain = plainWords(instruction), found = plain && plain !== instruction ? planOf(plain, options) : null;
-  return doubtful(found) ? null : found;
+  if (found) return doubtful(found) ? null : found;
+  const heard = (options.os ?? platform.name) === "darwin" && typeof instruction === "string" ? pressHeard(plain || instruction) : null;
+  return heard ? { rounds: [[heard]], check: last("Done.") } : null;
 }
 
 function planOf(instruction, { owner, find = installed, os = platform.name } = {}) {
@@ -250,14 +256,14 @@ const off = (runs) => runs.brains.planner || runs.rt.cfg?.agent?.instant === fal
 export const pointed = (context) => !!(context?.point?.marks?.length || context?.point?.batch || context?.point?.taken);
 
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
-export const readsAsRequest = (runs, text) => !off(runs) && !!keepPlan(text) || !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
+export const readsAsRequest = (runs, text) => !off(runs) && !!(soundPlan(text) ?? keepPlan(text)) || !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
 
 export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after, plan: given }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = given ?? keepPlan(instruction) ?? ruledPlan(openPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
+  const plan = given ?? soundPlan(instruction) ?? keepPlan(instruction) ?? ruledPlan(openPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();

@@ -6,7 +6,17 @@ extension BrandMark {
 
     /// The mark with nothing round it, `d` points across, standing still.
     static func companionImage(diameter d: CGFloat) -> NSImage {
-        let isClaude = BrandTheme.shared.isClaude, plain = BrandPalette.mark.sky
+        let isClaude = BrandTheme.shared.isClaude, key = "\(d) \(isClaude)"
+        if let made = companions[key] { return made }
+        let new = companion(d, isClaude)
+        companions[key] = new
+        return new
+    }
+    /// Drawn once for each size and colour: a view that shows it is made again many times a second.
+    private static var companions = [String: NSImage]()
+
+    private static func companion(_ d: CGFloat, _ isClaude: Bool) -> NSImage {
+        let plain = BrandPalette.mark.sky
         let orb = OrbShader.shared?.still(OrbLook(warm: isClaude ? 1 : 0), px: Int(d * 2))
         return image(size: CGSize(width: d, height: d)) { ctx, r in
             if let orb { ctx.draw(orb, in: r) } else { ctx.setFillColor(rgb(plain)); ctx.fillEllipse(in: r.insetBy(dx: d * 0.04, dy: d * 0.04)) }

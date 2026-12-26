@@ -10,6 +10,10 @@ import Foundation
 enum AgentEvent {
     case status(runID: String?, state: String, message: String?)
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
+    /// What is being done now, in a few words (src/agent/doing.js): "Opening Photos".
+    case doing(runID: String?, words: String, app: String?)
+    /// The sounds to listen for now, none when it is over (SoundEar).
+    case sounds([SoundEar.Rule])
     /// Claude has the Mac, or no longer has it (src/claude-control.js): the app is orange meanwhile (BrandTheme).
     case control(on: Bool)
     case text(runID: String?, delta: String)
@@ -140,6 +144,11 @@ struct AgentClient {
             return .step(runID: run, agentID: agentID, agent: agent, app: o["app"] as? String,
                          action: (o["action"] ?? o["tool"]) as? String,
                          label: (o["label"] ?? o["description"]) as? String, point: PointerPath.target(of: o))
+        case "tool", "live":
+            return (o["doing"] as? String).map { .doing(runID: run, words: $0, app: o["app"] as? String) }
+        case "sounds":
+            guard let list = o["rules"], let raw = try? JSONSerialization.data(withJSONObject: list) else { return nil }
+            return .sounds((try? JSONDecoder().decode([SoundEar.Rule].self, from: raw)) ?? [])
         case "control":
             return (o["on"] as? Bool).map { .control(on: $0) }
         case "text", "delta":
@@ -180,9 +189,9 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .doing(let r, _, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
         case .voice(let v): return v.runID
-        case .control: return nil
+        case .control, .sounds: return nil
         }
     }
 }

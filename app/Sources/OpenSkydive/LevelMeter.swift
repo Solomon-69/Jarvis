@@ -5,6 +5,15 @@
 // only in the listening glow along the bar's bottom edge (HUDEffects).
 import SwiftUI
 
+@MainActor
+final class MicLevels: ObservableObject { @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5) }
+
+/// The meter of the microphone.
+struct MicMeter: View {
+    @ObservedObject var mic: MicLevels
+    var body: some View { LevelMeter(levels: mic.levels) }
+}
+
 struct LevelMeter: View {
     /// The last few 0...1 mic levels, oldest first (HUDModel.levels: rms × 12, floored at 0.12).
     var levels: [CGFloat]

@@ -1,0 +1,59 @@
+// "When I clap, pause the video" (src/agent/sound-rules.js).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SoundRules, aboutSound, soundPlan, soundWords } from "../src/agent/sound-rules.js";
+import { Live } from "../src/agent/live/live.js";
+
+test("a wish about a sound is understood in the ways people say it", () => {
+  const cases = [
+    ["When I clap, pause the video.", "clap", "pause the video", 1, false], ["Whenever I clap my hands pause the music", "clap", "pause the music", 1, false],
+    ["Pause the video when I clap", "clap", "Pause the video", 1, false], ["Jarvis, every time I snap my fingers, scroll down", "snap", "scroll down", 1, false],
+    ["When I clap twice, open Notes", "clap", "open Notes", 2, false], ["The next time I whistle, turn the volume down", "whistle", "turn the volume down", 1, true],
+    ["If I knock on the table, go back", "knock", "go back", 1, false], ["When I click my fingers then play the video", "snap", "play the video", 1, false],
+    ["From now on when I clap, mute the sound", "clap", "mute the sound", 1, false], ["When you hear a clap, pause it", "clap", "pause it", 1, false],
+    ["When the doorbell rings, pause the video", "doorbell", "pause the video", 1, false], ["When I hear a whistle, pause the video", "whistle", "pause the video", 1, false],
+  ];
+  for (const [said, sound, words, times, once] of cases) assert.deepEqual(soundWords(said)?.add, { sound, words, times, once }, said);
+});
+
+test("other sentences are left alone", () => {
+  for (const said of ["When I open Safari, go to YouTube", "Click Save", "Pause the video", "Play a video of people clapping", "Search for how to clap", "Tap the Save button", "Every time I go on Wikipedia, open the contents page", "When I clap"])
+    assert.equal(soundWords(said), null, said);
+});
+
+test("it can be ended, for one sound or for all, and asked about", () => {
+  for (const said of ["Stop listening for claps", "Stop reacting to my clap", "Forget the clap", "Turn off the clap thing", "Don't react to claps any more"]) assert.deepEqual(soundWords(said), { drop: "clap" }, said);
+  assert.deepEqual(soundWords("Stop listening for sounds"), { drop: "all" });
+  assert.deepEqual(soundWords("What sounds are you listening for?"), { list: true });
+  assert.equal(soundWords("Stop the video"), null);
+});
+
+test("the words are done at the sound, once per sound, and what cannot be undone never is", () => {
+  let now = 10_000; const did = [], told = [];
+  const s = new SoundRules({ run: (w) => did.push(w), tell: (r) => told.push(r.length), now: () => now });
+  assert.match(s.add({ sound: "clap", words: "pause the video" }), /^ok: Whenever I hear a clap: pause the video/);
+  assert.equal(s.heard("whistle"), null);
+  s.heard("clap"); now += 300; s.heard("clap"); assert.equal(did.length, 1, "an echo of the same clap");
+  now += 3000; s.heard("clap"); assert.equal(did.length, 2);
+  assert.match(s.add({ sound: "snap", words: "delete this email" }), /^error/);
+  assert.match(s.add({ sound: "snap", words: "send the message" }), /^error/);
+  s.drop("clap"); assert.equal(s.heard("clap"), null); assert.deepEqual(told, [1, 0]);
+});
+
+test("two claps are two, and next time is one time", () => {
+  let now = 10_000; const did = [];
+  const s = new SoundRules({ run: (w) => did.push(w), now: () => now });
+  s.add({ sound: "clap", words: "open Notes", times: 2 });
+  s.heard("clap"); assert.equal(did.length, 0); now += 500; s.heard("clap"); assert.equal(did.length, 1);
+  now += 5000; s.heard("clap"); now += 4000; s.heard("clap"); assert.equal(did.length, 1, "too far apart");
+  s.add({ sound: "whistle", words: "go back", once: true });
+  now += 5000; s.heard("whistle"); now += 5000; s.heard("whistle"); assert.equal(did.length, 2);
+});
+
+test("nothing is done while the sentence is still being said", () => {
+  assert.ok(aboutSound("Pause the video when I clap")); assert.ok(aboutSound("When I clap, pause")); assert.ok(!aboutSound("Pause the video"));
+  const did = [], live = new Live({ act: async (c) => { did.push(c); return { ok: true, text: "" }; } });
+  live.heard("t", "When I clap, open Notes and open Safari"); live.heard("t", "When I clap, open Notes and open Safari", { final: true });
+  assert.equal(did.length, 0); assert.equal(live.settle("When I clap, open Notes and open Safari"), null);
+  assert.equal(soundPlan("When I clap, open Notes").rounds[0][0].name, "sound_rule");
+});

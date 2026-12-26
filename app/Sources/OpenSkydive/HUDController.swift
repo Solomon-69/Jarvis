@@ -122,6 +122,7 @@ final class HUDController {
         workSub = model.$phase.combineLatest(model.$otherRun).map { $0 == .running || $1 != nil }.removeDuplicates().sink { [weak self] on in
             self?.work.task = on
         }
+        model.onAct = { [weak self] in if self?.settings.blob == true { self?.work.stepped() } }
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             if settings.blob {

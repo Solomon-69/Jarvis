@@ -35,6 +35,8 @@ final class SpeechInput {
     private var basePause = VoicePause.standard
     /// When the microphone last heard sound: speech that resumes holds delivery before any word is recognized.
     var sound = SoundGate()
+    /// The voice has fallen quiet and these words hold all that was said: whoever acts on them need not wait for more.
+    private(set) var isQuiet = false
     /// The live text of the segment in progress (joinsSegments), empty once it is finalized.
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
@@ -161,10 +163,10 @@ final class SpeechInput {
         if partial != segment, !partial.isEmpty { lastWords = Date(); if began == nil { began = Date() } }
         segment = partial
         let display = streamingUtterances ? partial : rest(Self.join(committed + (partial.isEmpty ? [] : [partial])))
-        guard display != latest else { return }
-        latest = display
-        lastChange = Date(); lastActivity = Date()
-        cutSent = false
+        let before = isQuiet
+        isQuiet = recognizer?.settled == true && !display.isEmpty
+        guard display != latest else { if isQuiet, !before { onPartial(display) }; return }
+        (latest, lastChange, lastActivity, cutSent) = (display, Date(), Date(), false)
         onPartial(display)
     }
 

@@ -146,7 +146,7 @@ extension HUDModel {
                 text = WakePhrase.strip(WakePhrase.spelled(Vocabulary.correct($0, extra: fixes)), first: voice.turns == 0)
                 SpeechInput.logHeard(text)
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
-                if voice.turns == 0 || !elsewhere { voice.early.first = voice.turns == 0; voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
+                if voice.turns == 0 || !elsewhere { voice.early.first = voice.turns == 0; voice.early.heard(text, quiet: voice.speech.isQuiet, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },

@@ -25,10 +25,17 @@ final class HUDModel: ObservableObject {
     var onConversationEnded: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
-    @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
+    /// How loud the microphone is. By itself, so that only the meters are drawn again twenty times a second and not every view of the model.
+    let mic = MicLevels()
+    var levels: [CGFloat] { get { mic.levels } set { mic.levels = newValue } }
     @Published var activity = ""
     /// What the task is about, in a few words, for the pill under the orb (TaskName); it stays the same until the task ends.
     @Published var taskName = ""
+    /// What it does this moment, "Opening Photos": it changes with every action (HUDModel+Events). Empty between actions.
+    @Published var doing = ""
+    var doingOver: Task<Void, Never>?
+    /// An action has begun: the orb's arrow and the pointer show it.
+    var onAct: () -> Void = {}
     /// What the run did, newest last: the output card shows it when expanded. Reset by each new run.
     @Published var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).
@@ -100,6 +107,12 @@ final class HUDModel: ObservableObject {
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
+        SoundEar.shared.busy = { SpeechOutput.shared.isSpeaking }
+        SoundEar.shared.tell = { [weak self] body in
+            guard let client = self?.client else { return }
+            // A service that has begun again knows of no wish: then there is nothing to listen for.
+            Task { if let (_, r) = try? await client.post("agent/sound", body, timeout: 3), (r["rules"] as? [Any])?.isEmpty == true { SoundEar.shared.set([]) } }
+        }
     }
 
     var client: AgentClient { AgentClient(base: supervisor.baseURL) }
@@ -158,6 +171,7 @@ final class HUDModel: ObservableObject {
         pending.removeAll()
         phase = .idle
         activity = String(ui: "Stopped")
+        doing = ""
         note(activity)
         outputOpen = false
         onRunEnded?(activeAgentID)

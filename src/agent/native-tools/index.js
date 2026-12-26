@@ -12,6 +12,9 @@ import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSet
 import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
 import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
 import { runPressNamed } from "./press-named.js";
+import { COMMAND_HELP, COMMAND_PROPERTIES, runCommand, wantsCommand } from "./command.js";
+import { runPressHere } from "./press-here.js";
+import { runSoundRule } from "../sound-rules.js";
 import { runFirstRule } from "./first-rule.js";
 import { runShowApp, runShowPlace } from "../live/show-app.js";
 import { runPickResult, runWebGo, runWebThere } from "../live/web-tools.js";
@@ -42,6 +45,7 @@ const SPECS = [
   { name: "mac_settings", os: "darwin", wants: wantsMacSettings, help: MAC_SETTINGS_HELP, props: MAC_SETTINGS_PROPERTIES, req: [], run: runMacSettings },
   { name: "system_popup", os: "darwin", wants: wantsPopup, help: POPUP_HELP, props: POPUP_PROPERTIES, req: ["action"], run: runPopup },
   { name: "open_blocked_app", os: "darwin", wants: wantsBlockedApp, help: BLOCKED_HELP, props: BLOCKED_PROPERTIES, req: ["app"], run: runBlockedApp },
+  { name: "run_command", os: "darwin", wants: wantsCommand, help: COMMAND_HELP, props: COMMAND_PROPERTIES, req: ["program"], run: (args) => runCommand(args) },
   { name: "files", os: "both", wants: wantsFiles, help: FILES_HELP, props: FILES_PROPERTIES, req: ["action", "path"], run: runFiles },
   { name: "new_note", os: "darwin", wants: wantsNotes, help: NOTES_HELP, props: NOTES_PROPERTIES, req: ["text"], run: runNotes },
   { name: "notes", os: "darwin", wants: wantsNotes, help: NOTES_FIND_HELP, props: NOTES_FIND_PROPERTIES, req: [], run: runNotesFind },
@@ -62,7 +66,7 @@ const SPECS = [
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
+const INSTANT_ONLY = [{ name: "sound_rule", os: "darwin", run: runSoundRule }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 

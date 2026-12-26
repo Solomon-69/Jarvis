@@ -5,8 +5,7 @@ import { ruleCall } from "../kept-rules.js";
 import { isBrowser } from "../weblink.js";
 import { webPart } from "./sites.js";
 
-/** Sending, deleting and buying: only once the sentence is complete. */
-export const WEIGHTY = /\b(?:delete|remove|erase|trash|bin|empty|discard|send|post|publish|reply|respond|email|e-mail|message|text|call|book|buy|order|pay|purchase|subscribe|unsubscribe|shut ?down|restart|log ?out|sign ?out|supprime|envoie|achète|borra|envía|compra|lösch\w*|kauf\w*)\b/i;
+export { WEIGHTY } from "./weighty.js";
 const OPEN = new Set(["new_note", "reminders", "calendar", "files", "mac_files", "document"]);
 
 const ONE_WORD = /^\s*\S+\s*$/; // "play" … "the first one"
@@ -28,7 +27,7 @@ function plainPart(words, at, { plan = instantPlan } = {}) {
   if (web && !named) return web;
   let p = null;
   for (const t of new Set(spelt(text))) if ((p = plan(t))?.rounds.length) break;
-  if (!p?.rounds.length || p.rounds.length > 3) return named ? web : null;
+  if (!p?.rounds.length || p.rounds.length > 3 || (named && p.rounds.flat().every((c) => c.name === "press_here"))) return named ? web : null;
   const calls = p.rounds.flat(), url = calls.length === 1 && calls[0].name === "open_app" && (calls[0].args.url ?? (calls[0].args.search ? `https://www.google.com/search?q=${encodeURIComponent(calls[0].args.search)}` : null));
   if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site && !at.old ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
   const app = calls.find((c) => c.name === "open_app")?.args.app;

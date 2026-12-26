@@ -104,7 +104,7 @@ private struct RunBadgeView: View {
     private var capsule: some View {
         HStack(alignment: .center, spacing: 8) {
             if model.isListening {
-                LevelMeter(levels: model.levels).scaleEffect(0.7).frame(width: 28, height: 20)
+                MicMeter(mic: model.mic).scaleEffect(0.7).frame(width: 28, height: 20)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(line).font(.system(size: 14, weight: .semibold))

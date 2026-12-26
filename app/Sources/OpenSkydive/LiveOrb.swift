@@ -1,5 +1,5 @@
 // The mark in the corner, alive: its colours always flow, slowly at rest and quicker while it listens or works; its size never changes.
-// The arrow floats at rest, sways while it listens, and while a task runs glides to a place, presses, and glides on,
+// The arrow floats at rest and while it listens: it moves about only while the pointer is Jarvis's too (WorkState). While a task runs it glides to a place, presses, and glides on,
 // with a ripple running round the edge.
 import AppKit
 import SwiftUI
@@ -153,9 +153,7 @@ final class OrbView: NSView {
         var tx = 9 * sin(clock * 0.7), ty = 7 * sin(clock * 0.53 + 1), tr = 0.03 * sin(clock * 0.6), ts = 1.0
         press = 0
         switch mood {
-        case .rest: step = 0.2
-        case .listening:
-            tx = 16 * sin(clock * 1.5); ty = 5 * sin(clock * 3); tr = 0.13 * sin(clock * 1.5 + 0.4); step = 0.2
+        case .rest, .listening: step = 0.2 // listening shows in the colours, which flow faster
         case .working:
             step += dt
             if step > 1.25 { step = 0; place = (place + 1) % Self.places.count }

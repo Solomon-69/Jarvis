@@ -5,8 +5,10 @@ import Foundation
 
 extension AgentClient {
     static func decodeAll(_ payload: String) -> [AgentEvent] {
-        if let event = decode(payload) ?? decodeVoice(payload) { return [event] }
-        return []
+        guard let event = decode(payload) ?? decodeVoice(payload) else { return [] }
+        // A step says what it does as well: the words come first.
+        guard case .step(let run, _, _, let app, _, _, _) = event, let o = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any], let words = o["doing"] as? String else { return [event] }
+        return [.doing(runID: run, words: words, app: app), event]
     }
 
     private static func decodeVoice(_ payload: String) -> AgentEvent? {

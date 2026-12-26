@@ -3,9 +3,13 @@
 // itself (plan.js); from the first one that needs thinking on, the connected agent works, and gets the words as they come. "No wait" takes
 // back what was just done. What sends, deletes or buys waits for the end of the sentence, which can still change who or what it is about.
 import { planPart, WEIGHTY } from "./plan.js";
+import { aboutSound } from "../sound-rules.js";
 import { asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
+// The same once the voice has fallen quiet: the words are whole. What was done too soon is put right (commit).
+const QUIET = { hold: 0, press: 140, open: 180, ends: 240, think: 240, guess: 450 };
+const PRESSES = new Set(["first_rule", "press_here", "press_named"]); // a press cannot be taken back
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
 const LAST_MS = 9000;
 const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
@@ -16,14 +20,15 @@ export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
   constructor({ act, agent = () => null, plan = planPart, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, log, now, timers }); this.takes = new Map(); }
 
-  /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. */
-  heard(take, text, { first = true, final = false } = {}) {
+  /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. `quiet`: the voice has stopped for now. */
+  heard(take, text, { first = true, final = false, quiet = false } = {}) {
     if (!take || typeof text !== "string" || !text.trim()) return null;
+    if (aboutSound(text)) { this.drop(take); return null; } // "pause the video" … "when I clap": not now
     for (const [k, t] of this.takes) if (this.now() - t.at > KEEP_MS && !t.agentRun) this.takes.delete(k);
     const t = this.takes.get(take) ?? { id: take, did: [], idle: this.afterLast(), told: 0, first };
     this.takes.set(take, t);
     this.latest = t;
-    Object.assign(t, { at: this.now(), text, final });
+    Object.assign(t, { at: this.now(), text, final, quiet });
     const { parts: heard, back } = parts(text), list = this.widen(heard);
     if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
@@ -77,7 +82,7 @@ export class Live {
     for (let i = 0; i <= last; i++) {
       const p = t.list[i], done = t.did[i];
       if (done && same(done.words, p.text)) continue;
-      if (t.agentRun && i >= t.from) { if (p.over || t.final) this.tell(t, i); else this.later(t, i, p.ended ? THINK_MS : SLOW_MS); continue; }
+      if (t.agentRun && i >= t.from) { if (p.over || t.final) this.tell(t, i); else this.later(t, i, t.quiet && !hangs(p.text) ? QUIET.think : p.ended ? THINK_MS : SLOW_MS); continue; }
       const plan = this.plan(p.text, this.place(t, i));
       if (done && plan && keyOf(plan.calls) === done.key) { done.words = p.text; continue; }
       if (done && !plan && !p.over && !t.final) return this.later(t, i, OPEN_MS); // "open Notes" … "open Notes fol"
@@ -90,7 +95,9 @@ export class Live {
   // it heard a moment ago ("open Notes and open Notes") is often the next one not heard yet.
   hold(t, i, plan) {
     const p = t.list[i], guess = p.lost || /\s\p{L}[.,]?$/u.test(p.text) || (i > 0 && same(p.text, t.list[i - 1].text));
-    if (guess || hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
+    if (hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
+    if (guess) return t.quiet ? QUIET.guess : SLOW_MS;
+    if (t.quiet) return !plan ? QUIET.think : plan.calls.some((c) => PRESSES.has(c.name)) ? QUIET.press : plan.ends ? QUIET.ends : p.ended ? QUIET.hold : QUIET.open;
     if (!p.ended) return plan && !plan.ends ? OPEN_MS : SLOW_MS;
     if (t.twice) return HOLD_MS; // heard the same way twice
     return plan ? (plan.ends ? SURE_MS : HOLD_MS) : SURE_MS; // "search for the Sharp" was the start of "piano music"

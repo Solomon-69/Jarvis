@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { hearNames } from "./native-tools/press-here.js";
 import { liveOn } from "./live/index.js";
 import { darwinApps } from "./early-apps.js";
 import { hearApp } from "./native-tools/app-web.js";
@@ -104,6 +105,11 @@ export async function agentRoute(req, res, url, runs) {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
+    if (url.pathname === "/agent/sound") { // {heard: "clap"} from the app's ear, {stop: true}, or nothing: what to listen for
+      const did = body.heard ? runs.rt.sounds?.heard(String(body.heard)) ?? null : body.stop ? runs.rt.sounds?.drop() : null;
+      if (body.heard) runs.rt.log?.(`sound ${body.heard}${did ? `: ${did.slice(0, 60)}` : ": nothing to do"}`);
+      return json(res, 200, { did, rules: runs.rt.sounds?.list() ?? [] });
+    }
     if (url.pathname === "/agent/early") {
       if (body.text && body.speak) runs.lines?.warm();
       if (body.drop) { runs.lookahead.drop(body.take); runs.clauses.drop(body.take); runs.live.drop(String(body.take ?? "")); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
@@ -111,8 +117,8 @@ export async function agentRoute(req, res, url, runs) {
       // that already started one is always passed on, so its later text can still settle or undo it.
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
       if (typeof body.text === "string" && liveOn(runs)) {
-        runs.wake(); runs.lookahead.heard(body.take, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());
-        runs.live.heard(String(body.take ?? ""), body.text, { first: body.first !== false, final: !!body.final });
+        runs.wake(); runs.lookahead.heard(body.take, body.text); hearNames(runs.rt, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());
+        runs.live.heard(String(body.take ?? ""), body.text, { first: body.first !== false, final: !!body.final, quiet: !!body.quiet });
         return json(res, 200, { app: null });
       }
       if (typeof body.text === "string") { runs.wake(); runs.lookahead.heard(body.take, body.text); runs.clauses.heard(body.take, body.text); if (process.platform === "darwin") hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps()); }

@@ -29,6 +29,11 @@ extension HUDModel {
 
     private func handle(_ event: AgentEvent) {
         if case .control(let on) = event { onControl(on); return }
+        if case .sounds(let rules) = event { return SoundEar.shared.set(rules) }
+        if case .doing(let run, let words, let app) = event {
+            if run == nil || run == runID || !ended.contains(run ?? "") { now(words.replacingOccurrences(of: "{app}", with: app.map(Self.appName) ?? String(ui: "the app"))) }
+            return
+        }
         followOther(event)
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
@@ -62,7 +67,7 @@ extension HUDModel {
             guard message != "steered" else { return }
             activity = HumanWords.step(state, message)
             note(activity)
-        case .step, .mark, .control:
+        case .step, .mark, .control, .doing, .sounds:
             break
         case .voice(let chunk):
             voiceEvent(chunk)
@@ -76,6 +81,20 @@ extension HUDModel {
             offersModel = code == "no_model" // fixed under Settings › Model
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
+        }
+    }
+
+    /// How long an action is told of when no other follows: then the pill says what the task is, or that it listens.
+    static let tellsFor = 3.5
+
+    /// The action that has just begun, for the pill at the orb.
+    private func now(_ words: String) {
+        doing = words
+        onAct()
+        doingOver?.cancel()
+        doingOver = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.tellsFor))
+            if !Task.isCancelled { self?.doing = "" }
         }
     }
 

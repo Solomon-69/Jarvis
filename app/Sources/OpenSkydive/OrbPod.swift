@@ -68,7 +68,7 @@ final class OrbPod {
         }
         panel.contentView = host
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
-            .map { $0 || $1 || $2 || $3 }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
+            .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
     }
 
@@ -108,15 +108,20 @@ private struct OrbPodView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var blob: BlobState
     @ObservedObject var state: PodState
+    @ObservedObject private var ear = SoundEar.shared
     let actions: PodActions
     @Environment(\.accessibilityReduceMotion) private var still
 
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
-        if model.isListening { return String(ui: "Listening") }
-        return model.phase == .running && !model.taskName.isEmpty ? model.taskName : String(ui: "Working")
+        if !model.doing.isEmpty { return model.doing }
+        if model.isListening, model.phase != .running { return String(ui: "Listening") }
+        if model.phase == .running, !model.taskName.isEmpty { return model.taskName }
+        return onlyEar ? ear.line ?? "" : String(ui: "Working")
     }
+    /// Nothing goes on but listening for a sound: the stop button ends that.
+    private var onlyEar: Bool { !ear.rules.isEmpty && model.phase != .running && !model.isListening && model.otherRun == nil && !work.on }
     /// Shown only when Jarvis cannot take a task: "Claude Code, connected" said nothing.
     private var trouble: String? { let m = BlobView.modelName(supervisor); return m.ready ? nil : m.detail }
 
@@ -158,7 +163,7 @@ private struct OrbPodView: View {
         case .busy:
             HStack(spacing: 7) {
                 Text(verbatim: words).font(.system(size: 13, weight: .semibold)).lineLimit(1).contentTransition(.opacity)
-                Button { model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything() } label: {
+                Button { onlyEar ? ear.stop() : model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything() } label: {
                     Image(systemName: "stop.circle.fill").font(.system(size: 18, weight: .medium)).frame(width: 20, height: 20).contentShape(Circle())
                 }
                 .buttonStyle(.plain).help("Stop").accessibilityLabel("Stop")

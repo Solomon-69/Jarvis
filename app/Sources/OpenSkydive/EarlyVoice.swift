@@ -8,8 +8,8 @@ import Foundation
 extension AgentClient {
     /// The take's text so far, or `drop`. Returns the app the service opened for it, if any.
     @discardableResult
-    func early(_ take: String, _ text: String?, drop: Bool = false, first: Bool = true, final: Bool = false, timeout: TimeInterval = 3) async -> String? {
-        var body: [String: Any] = ["take": take, "drop": drop, "first": first, "final": final, "speak": await MainActor.run { AppSettings.shared.speakReplies }]
+    func early(_ take: String, _ text: String?, drop: Bool = false, first: Bool = true, final: Bool = false, quiet: Bool = false, timeout: TimeInterval = 3) async -> String? {
+        var body: [String: Any] = ["take": take, "drop": drop, "first": first, "final": final, "quiet": quiet, "speak": await MainActor.run { AppSettings.shared.speakReplies }]
         if let text { body["text"] = text }
         guard let (status, json) = try? await post("agent/early", body, timeout: timeout), (200..<300).contains(status) else { return nil }
         return json["app"] as? String
@@ -24,8 +24,9 @@ final class EarlyVoice {
     var first = true
     private var take = UUID().uuidString
     private var segment = 0
-    private var sent = ""
-    private var pending: String?
+    private struct Words: Equatable { var text = "", quiet = false }
+    private var sent = Words()
+    private var pending: Words?
     private var posting: Task<Void, Never>?
 
     private var key: String { "\(take)-\(segment)" }
@@ -33,23 +34,23 @@ final class EarlyVoice {
     func newTake() {
         take = UUID().uuidString
         segment = 0
-        sent = ""
+        sent = Words()
         pending = nil
     }
 
-    /// A partial: posted when it changed; while a post is out, only the newest waits.
-    func heard(_ text: String, client: AgentClient) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= Self.headChars, text != sent else { return }
-        if posting != nil { pending = text; return }
-        post(text, client: client)
+    /// A partial: posted when it changed, or when the voice fell quiet after it (`quiet`); while a post is out, only the newest waits.
+    func heard(_ text: String, quiet: Bool = false, client: AgentClient) {
+        let words = Words(text: text.trimmingCharacters(in: .whitespacesAndNewlines), quiet: quiet)
+        guard !words.text.isEmpty, words.text.count <= Self.headChars, words.text != sent.text || (quiet && !sent.quiet) else { return }
+        if posting != nil { pending = words; return }
+        post(words, client: client)
     }
 
-    private func post(_ text: String, client: AgentClient) {
-        sent = text
+    private func post(_ words: Words, client: AgentClient) {
+        sent = words
         let key = key, meant = first
         posting = Task {
-            await client.early(key, text, first: meant)
+            await client.early(key, words.text, first: meant, quiet: words.quiet)
             posting = nil
             if let next = pending { pending = nil; if next != sent { post(next, client: client) } }
         }
@@ -60,7 +61,7 @@ final class EarlyVoice {
     func settle(_ text: String, client: AgentClient) -> @MainActor () async -> Void {
         let key = key, before = posting, meant = first
         segment += 1
-        sent = ""
+        sent = Words()
         pending = nil
         return { await before?.value; await client.early(key, text, first: meant, final: true) }
     }

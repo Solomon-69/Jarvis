@@ -24,6 +24,8 @@ const PRESSED = new Set(["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AX
 /** The same run's rules when `fn` is started later, from elsewhere. */
 export const keepRules = (fn) => { const rules = store.getStore(); return rules ? (...a) => store.run(rules, () => fn(...a)) : fn; };
 const said = () => store.getStore()?.said ?? [];
+/** The person's own words in this run: what a page, a file or an agent says is never among them. */
+export const saidWords = () => [...said()];
 const LAST_PRESS = new Set(["send", "pay", "destroy"]);
 /** The user is still speaking: what sends, buys or deletes is ready, and waits for the end of the sentence. */
 export async function whole(weighs) {

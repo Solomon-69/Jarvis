@@ -38,14 +38,14 @@ struct HUDView: View {
             row.padding(.leading, 18).padding(.trailing, 6).frame(width: 420, height: 48).pillGlass().underOrb(.bar)
         } else {
             row.padding(.leading, 22).padding(.trailing, 8).frame(width: 560, height: 56).darkGlass(in: Capsule())
-                .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
+                .overlay { if model.isListening { VoiceGlow(shape: Capsule(), mic: model.mic) } }
         }
     }
 
     private var row: some View {
         HStack(spacing: 12) {
             input
-            if model.isListening { LevelMeter(levels: model.levels) }
+            if model.isListening { MicMeter(mic: model.mic) }
             controls
         }
     }

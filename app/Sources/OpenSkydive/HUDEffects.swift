@@ -39,6 +39,6 @@ struct BottomGlow<S: Shape>: View {
 /// Listening: the glow follows the mic level.
 struct VoiceGlow<S: Shape>: View {
     var shape: S
-    var levels: [CGFloat]
-    var body: some View { BottomGlow(shape: shape, level: levels.last ?? 0.12) }
+    @ObservedObject var mic: MicLevels
+    var body: some View { BottomGlow(shape: shape, level: mic.levels.last ?? 0.12) }
 }

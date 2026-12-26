@@ -16,6 +16,8 @@ import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tool
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { agentName } from "../step.js";
+import { withDoing } from "./doing.js";
+import { SoundRules } from "./sound-rules.js";
 import { HeldTake } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
@@ -72,6 +74,7 @@ export class RunManager extends RunWords {
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     this.lookahead = new LookAhead({ log: (s) => rt?.log?.(s), ...brains.lookahead }); // notes, calendar and folders read meanwhile
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
+    if (rt) rt.sounds ??= new SoundRules({ tell: (rules) => this.publish({ type: "sounds", rules }), run: (words) => { if (this.active && !this.active.result) return void besideRun(this, words); try { this.start(words); } catch (e) { rt.log?.(`sound: ${e.message}`); } } });
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
     this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen) });
@@ -79,7 +82,7 @@ export class RunManager extends RunWords {
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && { text: humanFinal(e.text, e.ok) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
