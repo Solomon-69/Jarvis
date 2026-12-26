@@ -25,11 +25,13 @@ export function safeButton({ title = "", text = "", buttons = [] }) {
 }
 
 const OWN = "com.solomon.macpilot";
-const MAY = whole(["allow", "always allow", "allow for one month", "allow full access", "allow while using(?: the)? app", "ok", "autoriser", "toujours autoriser", "permitir", "permitir siempre"]);
+const MAY = whole(["allow", "always allow", "allow for one month", "allow full access", "autoriser l.accès complet", "permitir acceso total", "allow while using(?: the)? app", "ok", "autoriser", "toujours autoriser", "permitir", "permitir siempre"]);
 /** What macOS asks for an app: to see, hear, read or work in something. */
 const ASKS = /would like to|\bwants (?:access )?to\b|is requesting to|souhaite|voudrait|demande|(?:quiere|desea|solicita)\b/i;
+/** The same question put to the person: "Allow “Jarvis” to add events to your calendar?" Answered by itself only for Jarvis (founder 2026-12-26). */
+const ALLOWS = /^(?:(?:allow|autoriser|accorder à)\s+[“"«„]|¿permitir (?:que|a) )/i;
 /** Never by itself, whoever asks. */
-const GRAVE = /password|administrator|make changes|\b(?:pay|buy|purchase|delete|erase|remove|send|install)\b|mot de passe|administrateur|supprimer|effacer|envoyer|acheter|contraseña|borrar|eliminar|enviar|comprar/i;
+const GRAVE = /password|passkey|clés d.accès|llaves de acceso|administrator|make changes|\b(?:pay|buy|purchase|delete|erase|remove|send|install)\b|mot de passe|administrateur|supprimer|effacer|envoyer|acheter|contraseña|borrar|eliminar|enviar|comprar/i;
 /** Wider than what one task needs: only the person decides that for another app. */
 const WIDE = /record|bypass|control|keystrokes|accessib|full disk|administer|enregistrer|contourner|contrôler|grabar|controlar/i;
 /** The question itself, without the reason under it ("... named with the location where they are recorded"). */
@@ -44,8 +46,9 @@ const NOT_FOR = /safari|chrome|firefox|mozilla|edgemac|brave|browser|opera|vival
  * from the running, signed programs (native PopupWatcher+Asker), not from the words alone.
  */
 export function ownYes({ kind, signer, password, text = "", buttons = [], asker = "" }, working = () => false) {
-  if (kind !== "system" || signer !== "apple" || password || !asker || !ASKS.test(text) || GRAVE.test(text)) return null;
+  if (kind !== "system" || signer !== "apple" || password || !asker || GRAVE.test(text)) return null;
   const mine = asker === OWN;
+  if (!ASKS.test(text) && !(mine && ALLOWS.test(text))) return null;
   if (!mine && (WIDE.test(question(text)) || NOT_FOR.test(asker) || !(working(asker) || working(named(text))))) return null;
   const yes = buttons.filter((b) => MAY.test(b.trim()));
   return yes.length === 1 ? { button: yes[0], why: mine ? "a question about Jarvis itself" : "an app Jarvis works in asks" } : null;

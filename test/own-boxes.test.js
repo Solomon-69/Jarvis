@@ -17,6 +17,17 @@ test("a question about Jarvis itself gets its yes, in three languages", () => {
   assert.equal(ownYes(box("“Jarvis” quiere acceder al micrófono.", ["No permitir", "Permitir"])).button, "Permitir");
 });
 
+test("the calendar, asked as Allow “Jarvis” to …, gets its yes; the same for another app or for passkeys not", () => {
+  const ask = "Allow “Jarvis” to add events to your calendar?";
+  assert.equal(ownYes(box(ask)).button, "Allow");
+  assert.equal(ownYes(box("Allow “Jarvis” full access to your calendar?", ["Don’t Allow", "Allow Full Access"])).button, "Allow Full Access");
+  assert.equal(ownYes(box("Autoriser «\u00a0Jarvis\u00a0» à ajouter des évènements à votre calendrier ?", ["Ne pas autoriser", "Autoriser"])).button, "Autoriser");
+  assert.equal(ownYes(box("¿Permitir que Jarvis añada eventos a tu calendario?", ["No permitir", "Permitir"])).button, "Permitir");
+  assert.equal(ownYes(box(ask, undefined, { asker: "" })), null, "another program of that name is running");
+  assert.equal(ownYes(box("Allow “Notes” to access your calendar?", undefined, { asker: "com.apple.Notes" }), () => true), null);
+  assert.equal(ownYes(box("Allow “Jarvis” to access your accounts with saved passkeys?")), null);
+});
+
 test("a password, money, deleting, another maker or another asker gets none", () => {
   assert.equal(ownYes({ ...BYPASS, signer: "ABC" }), null);
   assert.equal(ownYes({ ...BYPASS, kind: "floating" }), null);

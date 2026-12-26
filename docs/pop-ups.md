@@ -14,6 +14,7 @@ What Jarvis does with each kind of box on macOS. The rules live in code: `src/ru
 | Save, discard, replace | a document or the Finder asks | Answered from the task's words; when it says nothing, the button that loses nothing |
 | Restart, shut down, force quit | the log-in program | Left to the task |
 | Access to the Mac or to data | "would like to access", "wants to control" | Only when the person's own words ask for it |
+| Access for Jarvis itself | "“Jarvis” would like to", "Allow “Jarvis” to add events to your calendar?" | Allowed at once; never a password, a passkey, money, sending or deleting |
 | Notification | top right, or in Notification Centre | Read and closed when the person speaks of a notification |
 | Password, Touch ID | SecurityAgent | Never: the person answers |
 

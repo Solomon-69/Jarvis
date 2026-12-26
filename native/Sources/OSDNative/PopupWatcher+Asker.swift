@@ -14,10 +14,10 @@ extension PopupWatcher {
         return "Jarvis"
     }()
 
-    /// The bundle id of the app the words begin with, or "".
+    /// The bundle id of the app the question names, or "".
     func asker(_ text: String) -> String {
-        guard let open = text.first, "“\"«„".contains(open), let end = text.dropFirst().firstIndex(where: { "”\"»".contains($0) }) else { return "" }
-        let name = text[text.index(after: text.startIndex)..<end].trimmingCharacters(in: .whitespaces)
+        let name = AskerName.find(text, own: Self.ownName)
+        guard !name.isEmpty else { return "" }
         let named = NSWorkspace.shared.runningApplications.filter { ($0.localizedName ?? "").compare(name, options: .caseInsensitive) == .orderedSame }
         if name.compare(Self.ownName, options: .caseInsensitive) == .orderedSame {
             let mine = signer(NSRunningApplication.current)
