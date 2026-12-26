@@ -181,16 +181,21 @@ export function freshPath(dir, stem, ext) {
 }
 const stamp = (d = new Date()) => { const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} at ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`; };
 
-async function screenshot({ part = "screen", to, seconds }, { run, rt }) {
+/** The window in front, from the list macOS keeps at this moment: an id remembered from a moment ago may belong to a window that has gone. */
+const frontWindow = async (run) => Number(await jxa(`ObjC.import("AppKit"); ObjC.import("CoreGraphics");
+  const pid = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier, all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(17, 0)));
+  String(all.find((w) => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0 && w.kCGWindowBounds.Width > 100 && w.kCGWindowBounds.Height > 60)?.kCGWindowNumber ?? 0)`, 5000, run));
+
+async function screenshot({ part = "screen", to, seconds }, { run }) {
   const dir = to ? resolveHomePath(to, { searchDesktop: true }) : join(homedir(), "Desktop");
   const movie = part === "movie", file = part === "clipboard" ? null : freshPath(dir, `${movie ? "Screen Recording" : "Screenshot"} ${stamp()}`, movie ? ".mov" : ".png");
   const args = ["-x"];
   if (movie) args.push("-v", `-V${Math.min(600, Math.max(1, Math.round(seconds || 5)))}`);
   if (part === "clipboard") args.push("-c");
   if (part === "window") {
-    const app = (await frontApp()), w = (await rt?.engine?.x?.op?.("window", { app: app.bundle || app.name }, 3000));
-    if (!w?.id && !w?.window_id) return { text: "error: no window in front to take a picture of" };
-    args.push("-o", `-l${w.id ?? w.window_id}`);
+    const id = await frontWindow(run);
+    if (!id) return { text: "error: no window in front to take a picture of" };
+    args.push("-o", `-l${id}`);
   }
   if (/^(?:top|bottom|left|right)$/.test(part)) {
     const [w, h] = JSON.parse(await jxa(`ObjC.import("AppKit"); const f = $.NSScreen.mainScreen.frame.size; JSON.stringify([f.width, f.height])`, 5000, run)), hw = Math.round(w / 2), hh = Math.round(h / 2);
