@@ -51,10 +51,14 @@ extension Router {
     /// Different keys in a row, for an app in front (an editor's shortcuts); behind another app each goes the careful way above.
     func keysOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
         guard let keys = req["keys"] as? [String], !keys.isEmpty else { throw NativeError.invalidArgs("keys requires a list of keys") }
+        var window: CGWindowID? // looked up once for a run, and again after a key that may have opened another window
         for (i, key) in keys.prefix(200).enumerated() {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else { _ = try keyOp(app: app, req: ["key": key]); continue }
-            try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key) } }
-            if i + 1 < keys.count { usleep(6_000) }
+            let opens = key.lowercased().contains(#/cmd|command|return|enter|escape/#)
+            if window == nil, !opens { window = AppResolver.mainWindow(pid: app.pid)?.id }
+            try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key, paceUs: opens ? 8_000 : 2_000, windowID: opens ? nil : window) } }
+            if opens { window = nil }
+            if i + 1 < keys.count { usleep(opens ? 6_000 : 2_000) }
         }
         return ["pressed": keys.count]
     }

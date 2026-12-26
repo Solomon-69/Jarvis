@@ -8,7 +8,7 @@ import OSDNativeSupport
 /// Parses xdotool-style key specifications (`Return`, `Escape`, `super+a`, `ctrl+shift+Tab`)
 /// and posts CGEvent keystrokes directly to a target process without activating it or stealing focus.
 enum KeyInput {
-    static func press(pid: pid_t, spec: String) throws {
+    static func press(pid: pid_t, spec: String, paceUs: useconds_t = 8_000, windowID: CGWindowID? = nil) throws {
         guard AXIsProcessTrusted() else {
             throw NativeError.permission("accessibility")
         }
@@ -35,7 +35,7 @@ enum KeyInput {
         }
         if needsShift { flags.insert(.maskShift) }
         let (chars, charsIgnoring) = keyCharacters(for: keyToken, flags: flags)
-        try postKey(pid: pid, keyCode: code, flags: flags, chars: chars, charsIgnoring: charsIgnoring)
+        try postKey(pid: pid, keyCode: code, flags: flags, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, windowID: windowID)
     }
 
     static func postKey(

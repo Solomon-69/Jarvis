@@ -117,7 +117,7 @@ async function choose(engine, app, path, signal) {
   return `chose ${basename(file)} from ${dirname(file)}`;
 }
 
-const PAD = /^pad:(\d+)$/, MAX_KEYS = 60, SEEK_MS = 90, FOCUS_KEY = /(?:^|\+)(?:return|enter|kp_enter|space|backspace|delete|forward_?delete)$/i;
+const PAD = /^pad:(\d+)$/, MAX_KEYS = 60, SEEK_MS = 50, FOCUS_KEY = /(?:^|\+)(?:return|enter|kp_enter|space|backspace|delete|forward_?delete)$/i;
 /** "shift+2 pad:4000 i" -> the keys one by one; pad: types digits on the number pad and Enter, which sets the time in a film editor. */
 export const keyRun = (v) => String(v).trim().split(/\s+/).filter(Boolean).flatMap((k) => { const d = PAD.exec(k); return d ? [...d[1]].map((n) => `kp_${n}`).concat("kp_enter") : [k]; });
 async function keys(x, app, v, signal) {

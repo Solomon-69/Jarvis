@@ -265,13 +265,15 @@ enum TextInput {
     /// Post CGEvent keyboard events directly to `pid` carrying UTF-16 payloads.
     /// Single ASCII characters also carry their virtual keycode so keycode-sensitive apps (e.g. Calculator) accept them.
     private static func postUnicodeEvents(pid: pid_t, text: String, windowID: CGWindowID) throws {
+        // An app in front reads its keys at once; one behind another needs time for each.
+        let pace: useconds_t = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid ? 3_000 : 8_000
         for ch in text {
             let utf16 = Array(String(ch).utf16)
             if ch.isASCII, let (code, shift) = KeyInput.keyCode(for: String(ch)) {
                 let flags: CGEventFlags = shift ? .maskShift : []
-                try KeyInput.postKey(pid: pid, keyCode: code, flags: flags, unicode: utf16, windowID: windowID)
+                try KeyInput.postKey(pid: pid, keyCode: code, flags: flags, unicode: utf16, paceUs: pace, windowID: windowID)
             } else {
-                try KeyInput.postKey(pid: pid, keyCode: 0, flags: [], unicode: utf16, windowID: windowID)
+                try KeyInput.postKey(pid: pid, keyCode: 0, flags: [], unicode: utf16, paceUs: pace, windowID: windowID)
             }
         }
     }
