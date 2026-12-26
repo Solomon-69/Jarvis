@@ -8,7 +8,7 @@ final class Microphone: @unchecked Sendable {
     static let shared = Microphone()
     typealias Sink = (AVAudioPCMBuffer) -> Void
     static let scripted = ProcessInfo.processInfo.environment["OPENSKYDIVE_MIC_FILE"].map { URL(fileURLWithPath: $0) }
-    static var available: Bool { scripted != nil || AVCaptureDevice.default(for: .audio) != nil }
+    static var available: Bool { scripted != nil || FedSound.on || AVCaptureDevice.default(for: .audio) != nil }
     /// How much is kept for a listener that joins late.
     static let kept: TimeInterval = 12
 
@@ -47,6 +47,15 @@ final class Microphone: @unchecked Sendable {
             SpeechInput.feed(file: file, tail: 3600) { [weak self] in self?.hear($0) }
             return
         }
+        if FedSound.on { // a test: the microphone stays shut
+            running = true
+            FedSound.run(into: { [weak self] in self?.hear($0) }, over: { [weak self] in
+                ListeningLog.note("the test is over, the microphone listens again")
+                self?.running = false
+                self?.restart()
+            })
+            return
+        }
         guard AVCaptureDevice.default(for: .audio) != nil else { throw Unavailable(errorDescription: String(ui: "No microphone is available on this Mac")) }
         engine = AVAudioEngine()
         try tap()
@@ -59,7 +68,7 @@ final class Microphone: @unchecked Sendable {
 
     /// Starts the sound again for the same listeners (main thread). When that fails they hear nothing, and WakeWord tries again.
     func restart() {
-        guard Self.scripted == nil, !lock.withLock({ sinks.isEmpty }) else { return }
+        guard Self.scripted == nil, !FedSound.on, !lock.withLock({ sinks.isEmpty }) else { return }
         halt()
         do { try start() } catch { ListeningLog.note("the microphone did not come back: \(error.localizedDescription)") }
     }
@@ -88,7 +97,7 @@ final class Microphone: @unchecked Sendable {
     }
 
     private func stop() {
-        guard running, Self.scripted == nil else { return }
+        guard running, Self.scripted == nil, !FedSound.on else { return }
         halt()
         lock.withLock { ring.removeAll() }
     }

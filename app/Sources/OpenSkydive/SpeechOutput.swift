@@ -57,6 +57,7 @@ final class SpeechOutput {
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
             Task { @MainActor in self?.played(epoch: mine) }
         }
+        engine.mainMixerNode.outputVolume = QuietHarness.on || FedSound.on ? 0 : 1 // a test makes no sound, and takes the same time
         if !player.isPlaying { player.play() }
         if first { log("audible \(key)") } // the e2e logs measure latency from the event to here
     }
