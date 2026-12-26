@@ -46,15 +46,15 @@ function lean(schema) {
 
 export const ACT = {
   name: "act",
-  description: `Do a whole job in one call: the steps run in order and stop at the first that fails. Steps:
+  description: `A whole job in one call: steps run in order and stop at the first that fails. Steps:
 {open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
 {menu: "File > Export To > PDF…"} any command of the app's menus
 {press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. count: 2 double-clicks; button: "right" opens an item's menu (then press the entry by name); option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional
-{key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row of keys, 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
+{key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the save panel; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} keys in a row (pad: on the number pad, then Enter)
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}; {follow: [x, y], times: 30} presses that point, then the same-looking thing wherever it is next (targets that jump, boxes alike); {watch: [x, y, w, h], press: true, times: 50} presses what lights up there, in its order, round after round; {when: [x, y]} presses it the moment it looks different; {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
-{draw: [[[x, y], …], …]} lines with the real pen, only when a drawing was asked for; {shift: {target, by, px_per_unit}} moves a clip or slider
+{draw: [[[x, y], …], …]} lines with the real pen, only for a drawing asked for; {shift: {target, by, px_per_unit}} moves a clip or slider
 A step with app: "Other" goes on in that app. say: your final words, shown if every step worked.`,
   inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),
 };
