@@ -282,24 +282,6 @@ final class Router {
         return nil
     }
 
-    func intVal(_ v: Any?) -> Int? {
-        if let i = v as? Int { return i }
-        if let n = v as? NSNumber, !(v is Bool) { return n.intValue }
-        return nil
-    }
-
-    func doubleVal(_ v: Any?) -> Double? {
-        if let d = v as? Double { return d }
-        if let n = v as? NSNumber, !(v is Bool) { return n.doubleValue }
-        return nil
-    }
-
-    func pointVal(_ v: Any?) -> CGPoint? {
-        guard let arr = v as? [Any], arr.count == 2,
-              let x = doubleVal(arr[0]), let y = doubleVal(arr[1]) else { return nil }
-        return CGPoint(x: x, y: y)
-    }
-
     private func fail(id: Any?, error: Error) -> [String: Any] {
         var out: [String: Any] = ["ok": false, "error": error.localizedDescription]
         if let code = (error as? NativeError)?.code { out["code"] = code }

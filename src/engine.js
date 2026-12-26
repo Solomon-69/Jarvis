@@ -27,7 +27,6 @@ const DREW_NOTHING = (app, n) => `posted ${n} stroke segment(s) with the real mo
 // Warm executor kernel overhead is ~3-13 ms/call; 12 code points per chunk keeps overhead
 // small while letting a voice or typed correction cut in within ~150-300 ms.
 export const DEFAULT_TYPE_CHUNK_SIZE = 12;
-
 function abortError(signal) {
   return signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason ?? "aborted"));
 }

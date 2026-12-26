@@ -41,7 +41,10 @@ export class Live {
       if (!m || names.length < 2) return [p];
       const all = names.map((n, i) => ({ ...p, text: `${m[1]}${n}`.trim(), over: p.over || i < names.length - 1 })), last = all.at(-1);
       const good = (x) => this.plan(x.text, {})?.calls.every((c) => c.name === "show_app");
-      return all.slice(0, -1).every(good) && (good(last) || !last.over) ? all : [p];
+      if (!all.slice(0, -1).every(good)) return [p];
+      if (good(last)) return all;
+      const own = { ...last, text: names.at(-1) }; // "… and send the draft": a request of its own, not one more thing to open
+      return asks(own.text) || !last.over ? [...all.slice(0, -1), own] : [p];
     });
   }
 
@@ -100,8 +103,9 @@ export class Live {
   commit(t, i, plan) {
     const p = t.list[i];
     if (i > t.did.length) return false;
-    if (WEIGHTY.test(p.text) && plan && !t.did[i] && !plan.calls.every((c) => LIGHT.has(c.name))) return false; // prepared by nothing: a plain command takes no time once the sentence is over
-    if (plan && dictates(p.text)) return false; // the words to write are still coming
+    const light = plan?.calls.every((c) => LIGHT.has(c.name));
+    if (WEIGHTY.test(p.text) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
+    if (plan && !light && dictates(p.text)) return false; // the words to write are still coming
     if (!plan) return this.think(t, i);
     const was = t.did[i];
     // Another address in the same tab takes the place of the first: closing that tab before would only flicker.

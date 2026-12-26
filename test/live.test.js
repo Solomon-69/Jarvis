@@ -101,3 +101,10 @@ test("an app with a weighty word in its name opens at once", async () => {
   assert.equal(log.length, 2);
   assert.equal(planPart("open Font Book", {}, { plan: () => ({ rounds: [[{ name: "open_app", args: { app: "Font Book" } }]] }) }).calls[0].name, "show_app");
 });
+
+test("an app opened first does not turn the next request into something to open", async () => {
+  const l = new Live({ act: async () => ({ ok: true, text: "" }), log: () => {} });
+  l.plan = (t) => (/^open (?:mail|notes)$/i.test(t) ? { calls: [{ name: "show_app", args: { app: t.slice(5) } }] } : null);
+  assert.deepEqual(l.widen([{ text: "Open Mail and send the draft to me", over: true }]).map((p) => p.text), ["Open Mail", "send the draft to me"]);
+  assert.deepEqual(l.widen([{ text: "Open Mail and Notes", over: true }]).map((p) => p.text), ["Open Mail", "Open Notes"]);
+});

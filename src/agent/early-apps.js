@@ -11,7 +11,7 @@ const TTL_MS = 60_000;
 export function darwinApps({ dirs = DIRS, now = Date.now } = {}) {
   let names = null, at = 0;
   const read = () => {
-    const m = new Map();
+    const m = new Map([["finder", "Finder"]]); // it lives in none of these folders
     for (const d of dirs) {
       let list = [];
       try { list = readdirSync(d); } catch { continue; }
