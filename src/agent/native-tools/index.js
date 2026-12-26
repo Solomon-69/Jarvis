@@ -11,6 +11,7 @@ import { KEYNOTE_HELP, KEYNOTE_PROPERTIES, runKeynote, wantsKeynote } from "./ke
 import { MAC_SETTINGS_HELP, MAC_SETTINGS_PROPERTIES, runMacSettings, wantsMacSettings } from "./macsettings.js";
 import { POPUP_HELP, POPUP_PROPERTIES, runPopup, wantsPopup } from "./popup.js";
 import { BLOCKED_HELP, BLOCKED_PROPERTIES, runBlockedApp, wantsBlockedApp } from "./blocked-app.js";
+import { ONSHAPE_HELP, ONSHAPE_PROPERTIES, runOnshape, wantsOnshape } from "../../onshape/tool.js";
 import { runPressNamed } from "./press-named.js";
 import { COMMAND_HELP, COMMAND_PROPERTIES, runCommand, wantsCommand } from "./command.js";
 import { runPressHere } from "./press-here.js";
@@ -61,6 +62,7 @@ const SPECS = [
   { name: "quicktime", os: "darwin", wants: wantsQuickTime, help: QUICKTIME_HELP, props: QUICKTIME_PROPERTIES, req: ["action"], run: runQuickTime },
   { name: "in_front", os: "darwin", wants: wantsInFront, help: IN_FRONT_HELP, props: IN_FRONT_PROPERTIES, req: ["action"], run: runInFront },
   { name: "sound_rule", os: "darwin", wants: wantsSound, help: SOUND_HELP, props: SOUND_PROPERTIES, req: [], run: runSoundRule },
+  { name: "onshape_model", os: "darwin", wants: wantsOnshape, help: ONSHAPE_HELP, props: ONSHAPE_PROPERTIES, req: [], run: (args) => runOnshape(args) },
   // Always offered: a check only the user may pass can appear in any task (handover.js).
   { name: "hand_to_user", os: "both", wants: () => true, help: HANDOVER_HELP, props: HANDOVER_PROPERTIES, req: ["reason"], run: runHandover },
   { name: "keynote", os: "darwin", wants: wantsKeynote, help: KEYNOTE_HELP, props: KEYNOTE_PROPERTIES, req: ["action"], run: runKeynote },

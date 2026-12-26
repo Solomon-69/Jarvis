@@ -46,6 +46,7 @@ const TOOLS = {
   numbers: () => "Working in Numbers", pages: () => "Writing in Pages", textedit: () => "Writing in TextEdit", keynote: () => "Working in Keynote", quicktime: () => "Working on the video",
   system_appearance: () => "Changing the look", system_popup: () => "Answering a box", open_blocked_app: () => "Opening {app}", remember: () => "Remembering that", hand_to_user: () => "Your turn",
   open_settings: () => "Opening Settings", resize_bar: () => "Changing the bar", place_bar: () => "Moving the bar", change_settings: () => "Changing a setting", product_docs: () => "Looking that up", mark_screen: () => "Showing you",
+  onshape_model: (a) => (a.change ? "Changing the model" : "Building the model"),
   sound_rule: (a) => (a.add ? "Listening for the sound" : a.drop ? "No longer listening for it" : null),
   observe: (a) => (a.app ? "Looking at {app}" : "Looking at the screen"), run_command: (a) => COMMANDS[a.program] ?? "Running a command",
 };

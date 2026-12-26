@@ -5,14 +5,13 @@
 // and so does one whose first action fails, when a built-in brain is there to take over.
 import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { parts } from "./live/split.js";
-import { soundPlan } from "./sound-rules.js";
+import { soundPlan } from "./sound-rules.js"; import { onshapeCall } from "../onshape/tool.js";
 import { siteSearch, webPart } from "./live/sites.js";
 import { doubtful } from "./instant-doubt.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
-import { plainWords } from "./plain-words.js";
-import { closesItself, manyPlan } from "./many-apps.js"; import { heardNames, plainSpeech } from "./plain-speech.js";
+import { plainWords } from "./plain-words.js"; import { closesItself, manyPlan } from "./many-apps.js"; import { heardNames, plainSpeech } from "./plain-speech.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
@@ -180,7 +179,8 @@ function planOf(instruction, { owner, find = installed, os = platform.name } = {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
   const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
   if (!t) return null;
-  if (closesItself(instruction)) return { rounds: [[call("mac", { do: "leave" })]], check: done("Goodbye.") };
+  const model = onshapeCall(instruction) ?? (closesItself(instruction) ? call("mac", { do: "leave" }) : null);
+  if (model) return { rounds: [[model]], check: model.name === "mac" ? done("Goodbye.") : last("Done.") };
   const many = manyPlan(instruction, find);
   if (many) return { rounds: [[many]], check: last("Done."), many: true };
   const apps = appsPlan(t, find, owner);

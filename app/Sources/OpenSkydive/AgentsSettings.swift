@@ -44,6 +44,7 @@ struct AgentsSettings: View {
     var body: some View {
         SettingsPage(pane: .agents) {
             ClaudeCodeSection()
+            OnshapeSection()
             Section {
                 FilterChips(selection: $filter, all: Filter.allCases, symbol: \.symbol, title: \.title)
             } header: {
