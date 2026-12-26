@@ -3,8 +3,9 @@
 // Each message is tagged so the projection can prune it later without parsing its text.
 import { imageSize } from "../vision/grounding.js";
 import { compactState } from "./compact-state.js";
+import { slimRows, slimText } from "../fast/slim.js";
 
-export const STATE_CHARS = 12000;
+export const STATE_CHARS = 12000, SHORT_CHARS = 5000;
 
 // Lines of the AX state without element indices, so a renumbered tree does not count as change.
 const lines = (s) => s.split("\n").map((l) => l.replace(/^\s*\d+ /, "").trim()).filter(Boolean);
@@ -16,6 +17,11 @@ function changes(before, after) {
   const old = new Set(lines(before));
   const fresh = lines(after).filter((l) => !old.has(l));
   return fresh.length ? `\nChanged on screen since you last looked:\n${fresh.slice(0, 15).map((l) => `  ${l}`).join("\n")}` : "\nNo visible change since you last looked.";
+}
+
+/** A model on this Mac reads a few hundred words a second: it gets the rows that can be pressed or read, with the same numbers, and no boxes. */
+function shortState(state) {
+  try { const s = slimRows(state); return s.rows.length > 2 ? slimText(s, SHORT_CHARS) : compactState(state); } catch { return compactState(state); }
 }
 
 export function record(thread, text, results, seen, run) {
@@ -30,7 +36,7 @@ export function record(thread, text, results, seen, run) {
       // still the newest one in the log, so it is not sent again. Logged as a result, not a state,
       // so the projection keeps the earlier full state as this app's newest.
       if (same) return thread.push({ role: "tool", tool_call_id: x.call.id, content: `${x.text}\nApp state unchanged: the last state of ${x.app} above is still exact, element indices included.` }, { kind: "result", run });
-      const state = compactState(x.state);
+      const state = seen.short ? shortState(x.state) : compactState(x.state);
       const body = state.length > STATE_CHARS ? `${state.slice(0, STATE_CHARS)}\n... (truncated: ${state.length - STATE_CHARS} more chars not shown)` : state;
       thread.push({ role: "tool", tool_call_id: x.call.id, content: `${head}\n\nApp state now:\n${body}` }, { kind: "state", app: x.app, head, run });
     } else {

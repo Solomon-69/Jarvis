@@ -55,3 +55,9 @@ test("unescapeNewlines turns an escaped tab or newline run at the end into Tab a
   assert.equal(unescapeNewlines("\\t"), "\\t", "a lone escape is typed as written");
   assert.deepEqual(toPlan("type_text", { app: "Reminders", text: "Call the dentist\\t" }).plan.steps, [{ type: "Call the dentist\t" }]);
 });
+
+test("a model on this Mac gets the short form of the screen, with the same numbers", async () => {
+  const { record: rec } = await import("../src/agent/record.js"), state = ["Window: \"Notes\", App: Notes.", "0 standard window Notes", "\t1 split group", "\t\t2 scroll area", "\t\t\t3 container", "\t\t\t\t4 button Save", "\t\t\t\t5 text field Title", "\t\t\t\t6 link Help", "\t\t\t\t7 button Close"].join("\n");
+  const told = (short) => { const out = [], seen = Object.assign(new Map(), { short }); rec({ push: (m) => out.push(m) }, "", [{ call: { id: "1", function: { name: "observe" } }, app: "Notes", text: "ok", state }], seen, "r"); return out.at(-1).content; };
+  assert.match(told(true), /4 .*Save/); assert.ok(!/split group|scroll area/.test(told(true))); assert.match(told(false), /split group/); assert.ok(told(true).length < told(false).length);
+});

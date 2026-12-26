@@ -3,24 +3,24 @@
 // always opens. "Automatic for this Mac" in Settings, or a number of their own (agent.appLimit).
 import { totalmem } from "node:os";
 import { hands } from "../hands.js";
-import { exec } from "./native-tools/sh.js";
+import { exec, jxa } from "./native-tools/sh.js";
 
-const GB = 1024 ** 3, UNUSED_MS = 30 * 60_000, UNUSED_CRITICAL_MS = 10 * 60_000, HIDE_MS = 60_000, FACTS_MS = 60_000, LEAST = 3, LOW_BATTERY = 20;
+const GB = 1024 ** 3, UNUSED_MS = 30 * 60_000, UNUSED_CRITICAL_MS = 10 * 60_000, HIDE_MS = 60_000, FACTS_MS = 60_000, LEAST = 3, LOW_BATTERY = 20, STRONG = 6;
 const low = (s) => String(s ?? "").toLowerCase();
 
 /** The number for a Mac: `memory` in bytes; `pressure`: 1 normal, 2 warning, 4 critical (macOS's own); `heat`: 0 to 3; `battery`: per cent, null on the mains. */
-export function limitFor({ memory, pressure = 1, heat = 0, battery = null, saving = false }) {
-  const gb = memory / GB, base = gb < 12 ? 5 : gb < 20 ? 8 : 12;
+export function limitFor({ memory, pressure = 1, heat = 0, battery = null, saving = false, screens = 1, strong = false }) {
+  const gb = memory / GB, base = gb < 12 ? 5 : gb < 20 ? 8 : 12, room = Math.min(2, Math.max(0, screens - 1)) * 2 + (strong ? 2 : 0); // more screens show more at once; a Pro, Max or Ultra chip carries more
   const cut = pressure >= 4 || heat >= 3 ? 4 : pressure >= 2 || heat >= 2 || saving || (battery !== null && battery <= LOW_BATTERY) ? 2 : 0; // only the largest counts
-  return Math.max(LEAST, base - cut);
+  return Math.max(LEAST, base + (gb < 12 ? 0 : room) - cut);
 }
 
 /** What this Mac is like now, asked at most once a minute. */
 export async function macFacts({ run = exec, memory = totalmem() } = {}) {
   const read = async (cmd, args) => String(await run(cmd, args, { timeout: 2000 }).catch(() => ""));
-  const [level, batt, power, therm] = await Promise.all([read("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]), read("/usr/bin/pmset", ["-g", "batt"]), read("/usr/bin/pmset", ["-g"]), read("/usr/bin/pmset", ["-g", "therm"])]);
+  const [cores, shown, level, batt, power, therm] = await Promise.all([read("/usr/sbin/sysctl", ["-n", "hw.perflevel0.logicalcpu"]), jxa("ObjC.import('AppKit'); $.NSScreen.screens.count", 2000, run).catch(() => 1), read("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]), read("/usr/bin/pmset", ["-g", "batt"]), read("/usr/bin/pmset", ["-g"]), read("/usr/bin/pmset", ["-g", "therm"])]);
   const speed = Number(/CPU_Speed_Limit\s*=\s*(\d+)/.exec(therm)?.[1] ?? 100);
-  return { memory, pressure: Number(level) || 1, heat: speed < 60 ? 3 : speed < 90 ? 2 : 0, battery: /AC Power/.test(batt) ? null : Number(/(\d+)%/.exec(batt)?.[1] ?? 100), saving: /lowpowermode\s+1/.test(power) };
+  return { memory, strong: Number(cores) >= STRONG, screens: Number(shown) || 1, pressure: Number(level) || 1, heat: speed < 60 ? 3 : speed < 90 ? 2 : 0, battery: /AC Power/.test(batt) ? null : Number(/(\d+)%/.exec(batt)?.[1] ?? 100), saving: /lowpowermode\s+1/.test(power) };
 }
 
 export class AppLimit {

@@ -10,6 +10,7 @@ test("the number fits the Mac, and only the largest cut counts", () => {
   assert.equal(limitFor({ memory: 16 * GB, pressure: 4 }), 4);
   assert.equal(limitFor({ memory: 8 * GB, pressure: 4, battery: 5 }), 3);
   assert.equal(limitFor({ memory: 16 * GB, battery: null }), 8);
+  assert.deepEqual([limitFor({ memory: 16 * GB, screens: 2 }), limitFor({ memory: 24 * GB, screens: 3, strong: true }), limitFor({ memory: 8 * GB, screens: 2 })], [10, 18, 5]);
 });
 
 function mac(names, { most = 3, may = () => true, touched = () => false } = {}) {
