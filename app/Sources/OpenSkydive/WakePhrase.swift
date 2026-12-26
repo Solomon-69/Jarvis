@@ -25,6 +25,11 @@ enum WakePhrase {
     static func spelled(_ text: String) -> String { end(of: misspelt, in: text).map { name + text[$0...] } ?? text }
 
     /// Somebody calls the app.
+    /// How often the name is called in a line.
+    static func callCount(in text: String) -> Int {
+        let all = NSRange(text.startIndex..., in: text)
+        return Set([opening, later].flatMap { $0.matches(in: text, range: all).map { NSMaxRange($0.range) } }).count
+    }
     static func calls(in text: String) -> Bool { end(of: opening, in: text) != nil || end(of: later, in: text) != nil }
 
     /// The line without the call in front of it. `first`: the line that opened the conversation, whose words before the call were for somebody else.

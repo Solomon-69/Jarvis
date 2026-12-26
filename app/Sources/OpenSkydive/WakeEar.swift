@@ -22,7 +22,7 @@ final class WakeEar: @unchecked Sendable {
     private var onset: Date?
     private var before: [(Date, AVAudioPCMBuffer)] = []
     /// One call per stretch of sound; in sound that never ends, once the words of the last call are gone.
-    private var called = Date.distantPast, armed = true
+    private var called = Date.distantPast
     private var lastBuffer = Date(), lastSound = Date()
     /// Stretches of sound in a row that gave no word at all.
     private var wordless = 0, words = false
@@ -54,7 +54,6 @@ final class WakeEar: @unchecked Sendable {
             if onset == nil {
                 onset = now
                 words = false
-                armed = true
                 used = true
                 for (_, b) in before { for r in recognizers { r.append(b) } }
                 before.removeAll()
@@ -100,17 +99,20 @@ final class WakeEar: @unchecked Sendable {
         generation += 1
         born = Date(); used = false; broken = false; wordless = 0
         let mine = generation
-        let check: (String) -> Void = { [weak self] in self?.check($0, mine) }
         recognizers = locales.map { locale in
             let me = Slot()
-            let r = AppleASR(locale: locale, vocabulary: ["Hey \(WakePhrase.name)", WakePhrase.name], onPartial: check, onUtterance: check, onFinished: {},
+            let check: (String) -> Void = { [weak self] in self?.check($0, mine, me, over: false) }, end: (String) -> Void = { [weak self] in self?.check($0, mine, me, over: true) }
+            let r = AppleASR(locale: locale, vocabulary: ["Hey \(WakePhrase.name)", WakePhrase.name], onPartial: check, onUtterance: end, onFinished: {},
                              onError: { [weak self] _ in self?.lost(me, locale, mine) })
             me.recognizer = r
             return r
         }
     }
 
-    private final class Slot: @unchecked Sendable { weak var recognizer: AnyObject? }
+    private final class Slot: @unchecked Sendable { weak var recognizer: AnyObject?
+        /// The calls in this line that have been answered. A recognizer says the whole line again and again, with and without the name.
+        var answered = 0
+    }
 
     /// One recognizer gave up: the others go on, and all are made anew after a while.
     private func lost(_ slot: Slot, _ locale: Locale, _ from: Int) {
@@ -123,16 +125,16 @@ final class WakeEar: @unchecked Sendable {
         ListeningLog.note("the recognizer for \(locale.identifier) stopped")
     }
 
-    private func check(_ text: String, _ from: Int) {
-        let isCall = WakePhrase.calls(in: text), now = Date()
+    private func check(_ text: String, _ from: Int, _ slot: Slot, over: Bool) {
+        let count = WakePhrase.callCount(in: text), now = Date()
         let at: Date? = lock.withLock {
             guard from == generation else { return nil }
             words = true
             failures = 0
-            if !isCall, now.timeIntervalSince(called) > 4 { armed = true }
-            guard isCall, armed else { return nil }
+            let isNew = count > slot.answered
+            slot.answered = over ? 0 : max(count, slot.answered)
+            guard isNew, now.timeIntervalSince(called) > 4 else { return nil } // the other language hears the same call a little later
             called = now
-            armed = false
             // In a room that is never quiet the sound began long before the call.
             return max((onset ?? loud).addingTimeInterval(-Self.lead), now.addingTimeInterval(-4))
         }

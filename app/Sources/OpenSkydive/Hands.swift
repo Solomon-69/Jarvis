@@ -12,6 +12,9 @@ final class Hands {
     /// Movement below this many points is a table that shook, not a hand.
     private static let nudge: CGFloat = 5
 
+    /// Only for tests, set when the app is started from a test: a press with this mark counts as the person's own hand.
+    nonisolated static let testMark = Int64(ProcessInfo.processInfo.environment["JARVIS_TEST_HAND"] ?? "") ?? 0
+
     private(set) var on = false
     /// When the person last touched anything (CACurrentMediaTime), 0 before the first time.
     private(set) var last: CFTimeInterval = 0
@@ -44,7 +47,7 @@ final class Hands {
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, _ in
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 MainActor.assumeIsolated { Hands.shared.wake() }
-            } else if event.getIntegerValueField(.eventSourceUnixProcessID) == 0 {
+            } else if event.getIntegerValueField(.eventSourceUnixProcessID) == 0 || (Hands.testMark != 0 && event.getIntegerValueField(.eventSourceUserData) == Hands.testMark) {
                 let far = abs(event.getDoubleValueField(.mouseEventDeltaX)) + abs(event.getDoubleValueField(.mouseEventDeltaY))
                 let escape = type == .keyDown && event.getIntegerValueField(.keyboardEventKeycode) == Hands.escapeKey && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
                 MainActor.assumeIsolated { if escape { Hands.shared.escape() }; Hands.shared.saw(type, far: far) }
