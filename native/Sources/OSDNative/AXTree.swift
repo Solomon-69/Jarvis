@@ -33,12 +33,21 @@ enum AXTree {
         "AXDisclosing", kAXChildrenAttribute,
     ] as CFArray
 
+    /// Does the app leave a simple question unanswered for a second and a half? An app that only has no window answers at once.
+    private static func isFrozen(_ app: AXUIElement) -> Bool {
+        let patience: Float = 1.5
+        AXUIElementSetMessagingTimeout(app, patience)
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role) == .cannotComplete
+    }
+
     /// Snapshot the main window and menu bar of `app` in the contract's AX text format.
     static func dump(app: ResolvedApp, store: AXStore) throws -> (text: String, captureId: String) {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
         let appEl = AXUIElementCreateApplication(app.pid)
         guard let winEl = AXHelpers.mainWindowElement(pid: app.pid) else {
+            if isFrozen(appEl) { throw NativeError.failed("\(app.name) is frozen: it does not answer macOS. Wait 5 seconds and look once more; if it is still frozen, stop working in it and say so") }
             throw NativeError.notFound("no accessible window for \(app.name)")
         }
 

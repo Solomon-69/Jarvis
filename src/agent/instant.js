@@ -3,6 +3,7 @@
 // run at once through the same tools, guards and events as a planned task (AgentRun), with a scripted planner in place
 // of a model. They work with no brain connected. A request the patterns do not take whole goes to the brain as usual,
 // and so does one whose first action fails, when a built-in brain is there to take over.
+import { doubtful } from "./instant-doubt.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
@@ -111,7 +112,7 @@ function single(t, find, prev) {
   t = t.replace(/^(search|look) (?:in |on |through |up )?(safari|google chrome|chrome|firefox|arc|brave|microsoft edge|edge|google|the (?:web|internet)|online) for (.+)$/i, (_, v, where, what) => `search for ${what}${BROWSER.test(where) ? ` in ${where}` : ""}`);
   // A search that goes on ("… and open the best one") needs somebody to read the results.
   if (/^(?:search|google|look up)\b/i.test(t) && /[\s,]+(?:and|then|and then)\s+(?:open|click|tell|show|find|read|choose|pick|compare|summari[sz]e|download|give|make|write|save|connect|install|let)\b|\bthen(?: \w+)?$/i.test(t)) return null;
-  if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1])) {
+  if ((m = /^(?:search|google|look up|search the web|search online)(?: for)?\s+(.+?)(?:\s+(?:in|on|with|using)\s+(safari|chrome|google chrome|firefox|arc|brave|edge|microsoft edge|the browser))?$/i.exec(t)) && !/\b(?:notes|mail|finder|files?|folders?|messages|photos|calendar|app store|youtube|amazon)\b/i.test(m[1]) && !namesApp(m[1], find)) {
     const app = m[2] ? browserNamed(m[2], find) : BROWSER.test(prev ?? "") ? prev : "browser";
     return app ? { rounds: [[call("open_app", { app, search: m[1].replace(/^the web for /i, "") })]], check: done("Here is the search."), app } : null;
   }
@@ -147,12 +148,18 @@ function single(t, find, prev) {
 }
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
+// "Look up serendipity in the Dictionary app", "search for a jazz mix on Spotify": the place is an app, so it is not a search of the web.
+const namesApp = (words, find) => {
+  const at = /\b(?:in|on|with|using)\s+(?:the\s+|my\s+)?([^,]{2,40}?)(\s+app)?$/i.exec(words);
+  return !!at && (!!at[2] || !!appNamed(at[1], find));
+};
+
 /** The plan for a whole instruction, one or several instant actions joined by "and" / "then", or null. */
 export function instantPlan(instruction, options = {}) {
   const exact = planOf(instruction, options);
-  if (exact) return exact;
-  const plain = plainWords(instruction);
-  return plain && plain !== instruction ? planOf(plain, options) : null;
+  if (exact) return doubtful(exact) ? null : exact;
+  const plain = plainWords(instruction), found = plain && plain !== instruction ? planOf(plain, options) : null;
+  return doubtful(found) ? null : found;
 }
 
 function planOf(instruction, { owner, find = installed, os = platform.name } = {}) {
