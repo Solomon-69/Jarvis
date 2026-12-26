@@ -176,7 +176,8 @@ enum TextInput {
         var pid: pid_t = 0
         AXUIElementGetPid(el, &pid)
         let kind = "\(pid) \(AXHelpers.str(el, kAXRoleAttribute)) \(AXHelpers.str(el, kAXDescriptionAttribute))"
-        if deafFields.withLock({ $0.contains(kind) }) { return false } // it ignored such a write before: keys at once
+        // Adobe's number boxes ignore such a write and go on naming the last text typed as the selected one: keys at once.
+        if kind.contains("HotText") || deafFields.withLock({ $0.contains(kind) }) { return false }
         let before = readValue(el)
         let selected = readString(el, kAXSelectedTextAttribute)
         guard setSelectedText(el, text: text) else { return false }
