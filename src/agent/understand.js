@@ -29,6 +29,7 @@ export function passes(line, text) {
   let l = line.trim().replace(/[.!]+$/, "");
   if (/^search /i.test(l)) { if (!LOOKS.test(text)) return null; l = l.replace(/^search (?:WEBSITE|the web|online|the internet) for /i, "search Google for "); if (/^search Google for /.test(l) && !/google/i.test(text) && EMPTY.test(l)) return null; }
   if (EMPTY.test(l)) return null;
+  if (/^(?:close|quit) /i.test(l) && !SHUT.test(text)) return null; // "Notes is open" closed Notes once
   if (/^close all/i.test(l)) return ALL.test(text) && SHUT.test(text) && said(l, text) ? l : null;
   if (/^hide /i.test(l)) return AWAY.test(text) && said(l, text) ? l : null;
   if (/^fill the screen/i.test(l)) return WIDE.test(text) ? "make it fill the screen" : null;

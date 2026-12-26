@@ -22,7 +22,7 @@ export function dayOf(word, now = new Date()) {
   return iso(d);
 }
 const DAY = `(today|tomorrow|(?:on )?(?:${DAYS.join("|")}))`;
-const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?) ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
+const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?)(?: (?:to|in|on) (?:my|the) calendar)?,? ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
 const REMIND = new RegExp(`^(?:remind me to|(?:add|set|create|make) (?:a |an )?(?:new )?reminder (?:to|called|named|for|:)) (.+?)(?: (?:for )?${DAY})? at ${HOUR}(?: ${DAY})?$`, "i");
 const MOVE = new RegExp(`^(?:move|change) (?:it|that|the event|that event) to ${HOUR}$`, "i");
 

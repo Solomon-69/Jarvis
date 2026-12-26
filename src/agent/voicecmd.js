@@ -58,6 +58,8 @@ export function isEcho(take, spoken, said = []) {
   const heard = new Set(lines.flatMap(units));
   const own = new Set((Array.isArray(said) ? said : [said]).flatMap(units));
   const fromVoice = t.filter((u) => heard.has(u));
+  // Its line as it begins, with the end still being guessed at: "Notes is over" for "Notes is open".
+  if (t.length > 2 && lines.some((l) => { const u = units(l); return t[0] === u[0] && t[1] === u[1] && t.length <= u.length + 3; }) && !(own.has(t[0]) && own.has(t[1]))) return true;
   if (fromVoice.length / t.length < 0.7) return false;
   // Its voice comes back in the order it spoke: "open Reminders" is no echo of "Open now: Finder, Notes, Reminders".
   const pairs = t.slice(1).map((u, i) => `${t[i]} ${u}`), said2 = lines.map((l) => ` ${units(l).join(" ")} `);
