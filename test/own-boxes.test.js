@@ -40,6 +40,14 @@ test("an app Jarvis works in may have what it asks for, a browser or an idle app
   assert.equal(ownYes({ ...place, asker: "com.apple.Safari" }, () => true), null);
 });
 
+test("a task that knows its app by name counts too", () => {
+  const place = box("“Photo Booth” would like to access the camera.", ["Don’t Allow", "Allow"], { asker: "com.apple.PhotoBooth" });
+  assert.equal(ownYes(place, isWorkingIn), null);
+  worksIn("Photo Booth");
+  assert.equal(ownYes(place, isWorkingIn).button, "Allow");
+  assert.equal(ownYes({ ...place, asker: "" }, isWorkingIn), null, "two apps of that name are running");
+});
+
 test("pressed once, and a box that stays is left alone for a while", async () => {
   let open = [BYPASS]; const presses = [], tried = new Map(), log = () => {};
   const x = { popups: async (app, o) => { assert.deepEqual([app, o], [undefined, { system: true }]); return open; }, popupPress: async (app, p, b) => { presses.push(b); open = []; return { result: "closed" }; } };
