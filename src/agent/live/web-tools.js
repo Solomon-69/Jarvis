@@ -3,6 +3,7 @@
 import { hands } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { openWeb, related, typeAddress, webTarget } from "../weblink.js";
+import { tidyOf } from "../tidy.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), LIST_MS = 9000, MOVED_MS = 5000, THERE_MS = 7000;
 const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return ""; } };
@@ -10,6 +11,7 @@ const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catc
 export async function runWebGo({ url, tab } = {}, { rt } = {}) {
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app, target = webTarget(app, { url });
   if (target.error) return { text: `error: ${target.error}` };
+  if (!hands.apart) tidyOf(rt).opened(app);
   if (typeof x?.go !== "function") return { app, text: await openWeb(app, target, { x }) };
   // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.
   if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading` };

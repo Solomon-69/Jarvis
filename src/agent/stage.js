@@ -11,6 +11,7 @@ import { existsSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
+import { tidyOf } from "./tidy.js";
 import { hands as theHands } from "../hands.js";
 
 export function worksInFront(rt, env = process.env, os = platform.name) {
@@ -56,6 +57,7 @@ export class Stage {
     this.app = name.toLowerCase();
     // The person is busy, or went to an app of their own a moment ago: the work goes on behind it.
     if (this.hands.apart) return false;
+    tidyOf(this.rt).opened(name);
     return this.raise(name);
   }
 
@@ -74,7 +76,7 @@ export class Stage {
   }
 
   /** `app` was opened in front already. */
-  is(app) { this.app = String(app ?? "").toLowerCase(); }
+  is(app) { this.app = String(app ?? "").toLowerCase(); if (this.on && !this.hands.apart) tidyOf(this.rt).opened(app); }
 
   /** After a direct tool: shows what it made or looked at. Not waited for; in the order the tools ran. */
   show(name, args, out) {

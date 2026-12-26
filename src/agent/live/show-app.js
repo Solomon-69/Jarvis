@@ -5,6 +5,7 @@ import { frontApp } from "../../executor/pen.js";
 import { hands } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { exec } from "../native-tools/sh.js";
+import { tidyOf } from "../tidy.js";
 
 const UP_MS = 6000, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const bare = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "").replace(/[^\p{L}\p{N}]/gu, "");
@@ -16,6 +17,7 @@ export async function runShowApp({ app } = {}, { rt, front = frontApp, open = op
     const before = await front().catch(() => null), is = (f) => bare(f?.name) === bare(name) || String(f?.bundle ?? "").toLowerCase() === name.toLowerCase();
     if (is(before) && await x?.raise?.(name).catch(() => false)) return { app: name, text: `ok: ${name} is open` };
     await open(name, { front: !busy.apart });
+    if (!busy.apart) tidyOf(rt).opened(name);
     if (busy.apart) return { app: name, text: `ok: ${name} is open behind what you are doing` };
     let now = null;
     for (const end = Date.now() + UP_MS; Date.now() < end; await wait(50)) { now = await front().catch(() => null); if (is(now) || (now?.bundle && now.bundle !== before?.bundle)) return { app: name, text: `ok: ${name} is open` }; }
@@ -27,7 +29,7 @@ export async function runShowApp({ app } = {}, { rt, front = frontApp, open = op
 const openChecked = async (...a) => (await import("../tools.js")).openApp(...a);
 
 /** A folder of the user in Finder, or a place on the map of Maps. */
-export async function runShowPlace({ folder, map } = {}) {
+export async function runShowPlace({ folder, map } = {}, { rt } = {}) {
   const target = folder === "Applications" ? "/Applications" : folder ? join(homedir(), folder) : `maps://?q=${encodeURIComponent(String(map ?? ""))}`;
-  try { await exec("/usr/bin/open", [target], { timeout: 6000 }); return { app: folder ? "Finder" : "Maps", text: folder ? `ok: the ${folder} folder is open` : `ok: Maps shows ${map}` }; } catch (e) { return { text: `error: ${e.message}` }; }
+  try { await exec("/usr/bin/open", [target], { timeout: 6000 }); tidyOf(rt).opened(folder ? "Finder" : "Maps"); return { app: folder ? "Finder" : "Maps", text: folder ? `ok: the ${folder} folder is open` : `ok: Maps shows ${map}` }; } catch (e) { return { text: `error: ${e.message}` }; }
 }

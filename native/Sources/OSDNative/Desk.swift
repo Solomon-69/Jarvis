@@ -107,7 +107,7 @@ enum Desk {
     }
 
     /// The part of the screen a window is on that the menu bar and the Dock leave free, counted from the top as windows are.
-    private static func visibleArea(near frame: CGRect) -> CGRect {
+    static func visibleArea(near frame: CGRect) -> CGRect {
         let top = NSScreen.screens.first?.frame.height ?? 0
         let flipped = { (r: CGRect) in CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height) }
         let mine = NSScreen.screens.max { a, b in area(flipped(a.frame).intersection(frame)) < area(flipped(b.frame).intersection(frame)) }
@@ -115,11 +115,11 @@ enum Desk {
     }
     private static func area(_ r: CGRect) -> CGFloat { r.isNull ? 0 : r.width * r.height }
 
-    private static func set(_ win: AXUIElement, _ p: CGPoint) {
+    static func set(_ win: AXUIElement, _ p: CGPoint) {
         var p = p
         if let v = AXValueCreate(.cgPoint, &p) { _ = AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, v) }
     }
-    private static func set(_ win: AXUIElement, _ s: CGSize) {
+    static func set(_ win: AXUIElement, _ s: CGSize) {
         var s = s
         if let v = AXValueCreate(.cgSize, &s) { _ = AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v) }
     }
