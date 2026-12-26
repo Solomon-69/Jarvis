@@ -7,7 +7,7 @@ for the person setting it up, and one for Grok Bot to read and act on.
 ## For the person
 
 1. In Grok Bot: Settings → Computer → Execution on this computer stays at "Ask every time".
-2. Start a chat with: `Read /Volumes/MarsWork/Workspaces/Jarvis/docs/clients/grok-bot.md on my local
+2. Start a chat with: `Read ~/Jarvis/docs/clients/grok-bot.md on my local
    computer and follow its "For Grok Bot" part. Then: <task>`.
 3. Approve each command card ("Allow once") after reading the command.
 

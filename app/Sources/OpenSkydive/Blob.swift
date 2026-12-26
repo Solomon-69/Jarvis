@@ -59,8 +59,6 @@ final class Blob {
     static let size = NSSize(width: 460, height: 96)
     /// Gap to the screen's right edge and to the menu bar: the command bar's own margin, so the bar opens in place.
     static let inset: CGFloat = 14
-    /// How far down the blob reaches: a result card shows under it (OutputFloat).
-    static let reach: CGFloat = inset + dot
 
     init(model: HUDModel, work: WorkState, settings: AppSettings, supervisor: ServiceSupervisor, talk: @escaping () -> Void, type: @escaping () -> Void,
          openSettings: @escaping () -> Void) {

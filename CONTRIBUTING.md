@@ -17,7 +17,6 @@ Thanks for helping. Outside contributions are welcome: bug reports, benchmark re
 | `src/`, `bin/`, `test/` | core service: engine, executors, vision providers, MCP over stdio and HTTP | plain JavaScript (ESM, Node >= 20), no build step |
 | `src/agent/` | built-in agent loop | plain JavaScript |
 | `native/` | macOS helper | Swift |
-| `native-win/` | Windows helper | Rust |
 | `app/` | macOS app | Swift |
 | `bench/` | benchmarks | plain JavaScript |
 

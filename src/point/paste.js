@@ -6,7 +6,6 @@
 import { jxa } from "../osa/pool.js";
 import { bringUp } from "../executor/pen.js";
 import { parseKey } from "../executor/front-input.js";
-import { pasteWin32 } from "./paste-win32.js";
 
 const MAX_IMAGES = 4;
 
@@ -75,11 +74,11 @@ export async function pasteDarwin({ app, images, text, keys = [] }, { up = bring
 }
 
 // Pastes a batch into `app` (as the user named it). keys: from point.forward.apps[app].keys.
-export async function sendToApp(b, { app, message, keys = [], os = process.platform, darwin = pasteDarwin, win32 = pasteWin32 } = {}) {
+export async function sendToApp(b, { app, message, keys = [], os = process.platform, darwin = pasteDarwin } = {}) {
   if (!app) throw new Error("no app: give `to`, the app whose input box gets the shots (ChatGPT, Claude, Antigravity, Orca)");
   if (!b.marks.length) throw new Error("the batch has no shots");
   const parts = pasteParts(b, message);
-  const paste = os === "darwin" ? darwin : os === "win32" ? win32 : null;
+  const paste = os === "darwin" ? darwin : null;
   if (!paste) throw new Error(`pasting into an app is not available on ${os}`);
   const r = await paste({ app, keys, ...parts });
   return { target: "app", to: app, reply: `pasted ${r.images} image(s)${r.text ? " and the words" : ""} into ${app}; not sent` };

@@ -209,8 +209,6 @@ The README chart shows the seven-task suite only, which is why its pass counts d
 - **Public GUI-agent benchmarks** such as [macOSWorld](https://github.com/showlab/macosworld),
   [MacArena](https://github.com/MacPaw/MacArena) and [mac-agent-bench](https://github.com/PrithviSeran/mac-agent-bench)
   score a whole agent (model plus executor). Jarvis is the executor. We have not run them yet.
-- **Windows.** The Windows helper (`native-win/`) has its own contract tests ([windows-executor.md](windows-executor.md))
-  but no comparison run.
 
 ## Limitations
 

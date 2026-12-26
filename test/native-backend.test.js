@@ -10,7 +10,6 @@ import { doctorLines, screenLines, visionDoctorLine } from "../src/executor/nati
 import { Engine } from "../src/engine.js";
 import { fakeHelper, socketPath } from "./native-fake.js";
 import { darwin, helperExecutable } from "../src/platform/darwin.js";
-import { win32Platform } from "../src/platform/win32.js";
 
 test("executor config: chatgpt by default, native from the file or OPENSKYDIVE_EXECUTOR", () => {
   assert.deepEqual(executorConfig({}), { backend: "native", app: "/Applications/ChatGPT.app" });
@@ -27,9 +26,6 @@ test("createExecutor picks the backend", () => {
   assert.ok(createExecutor({ backend: "chatgpt", app: "/Applications/ChatGPT.app" }, undefined, darwin) instanceof OpenSkydiveExecutor);
   assert.ok(createExecutor({}, undefined, darwin) instanceof OpenSkydiveExecutor);
   assert.throws(() => createExecutor({ backend: "x" }), /one of chatgpt, native/);
-  const win = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u" });
-  assert.ok(createExecutor({}, undefined, win) instanceof NativeExecutor, "Windows has only the native backend");
-  assert.throws(() => createExecutor({ backend: "chatgpt" }, undefined, win), /not available on Windows; use the native backend/);
 });
 
 test("helper lookup: explicit path only, else bundled, /Applications, repo build; spawned directly", async () => {

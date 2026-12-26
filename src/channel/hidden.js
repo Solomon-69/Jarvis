@@ -21,7 +21,7 @@ export function findBin(name, env = process.env, exists = existsSync, more = [],
   let versions = [];
   try { versions = list(nvm).sort((a, b) => b.localeCompare(a, "en", { numeric: true })); } catch { /* no nvm */ }
   // Then where Node's version managers and package installers put it, nvm's newest Node first.
-  const managed = [...versions.map((v) => join(nvm, v, "bin")), ...[".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims"].map((d) => join(home, d))];
+  const managed = [...versions.map((v) => join(nvm, v, "bin")), ...[".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims", ".local/share/mise/shims"].map((d) => join(home, d))];
   return [join(home, ".local/bin", name), join("/opt/homebrew/bin", name), join("/usr/local/bin", name), ...more, ...managed.map((d) => join(d, name))]
     .find((p) => exists(p)) ?? null;
 }

@@ -164,11 +164,3 @@ Clients connect to `/mcp` with the standard `Authorization` header:
 ```
 
 Stdio clients (`jarvis mcp`) can pass the same token via `OPENSKYDIVE_TOKEN=osd_tok_...`.
-
----
-
-## 7. Platform parity (`app/` and `app-win/`)
-
-At the service layer, `tokensPath()` and `appId()` are implemented on both `src/platform/darwin.js` and `src/platform/win32.js`, so macOS and Windows share the same store format, HTTP status codes, MCP error contract, and CLI commands.
-
-Neither the macOS app (`app/`) nor the Windows app (`app-win/`) currently exposes a UI for service tokens or app approvals. If a future Settings pane adds client-token management, both apps must implement the same list/create/grant/revoke flows against `tokens.json` (or local service endpoints) with matching `en`, `zh-Hans`, and `zh-Hant` localization keys.

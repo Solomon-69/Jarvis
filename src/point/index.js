@@ -12,7 +12,6 @@ import { orcaCli, sendToModel, sendToOrca, sendToTerminal } from "./forward.js";
 import { sendToApp } from "./paste.js";
 import { remarkDarwin, shootDarwin } from "./shoot-darwin.js";
 import { webMark } from "./web.js";
-import { remarkWin32, shootWin32 } from "./shoot-win32.js";
 
 const clip = (s, n) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
@@ -20,9 +19,9 @@ const clip = (s, n) => {
 };
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export const platformShoot = (os = process.platform) => (os === "win32" ? shootWin32 : os === "darwin" ? shootDarwin : null);
+export const platformShoot = (os = process.platform) => (os === "darwin" ? shootDarwin : null);
 const appKeysFor = (apps, name) => Object.entries(apps ?? {}).find(([k]) => k.toLowerCase() === String(name ?? "").toLowerCase())?.[1]?.keys ?? [];
-export const platformRemark = (os = process.platform) => (os === "win32" ? remarkWin32 : os === "darwin" ? remarkDarwin : null);
+export const platformRemark = (os = process.platform) => (os === "darwin" ? remarkDarwin : null);
 
 export class Points {
   // cfg: pointConfig() (config.js); vision: a Vision for model forwarding; shoot/send: test seams.

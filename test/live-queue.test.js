@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { platform, darwin } from "../src/platform/index.js";
-import { win32Platform } from "../src/platform/win32.js";
 import { HELD_ENV, HOLDER, SHARED_HELD_ENV, enterLiveQueue, holderOf, listQueue, queueCommand, startOf } from "../src/live-queue.js";
 
 // Keep the host's presence gate (src/presence.js) out of these runs.
@@ -156,26 +155,6 @@ test("queue --app refuses a high-risk app and runs nothing", async () => {
   assert.equal(code, 2);
   assert.deepEqual(launched, []);
   assert.deepEqual(listQueue(dir), []);
-});
-
-test("queue --app on Windows keys apps as trust does and leaves the start to the helper", async () => {
-  const dir = scratch();
-  const approvals = join(scratch(), "approvals.json");
-  const os = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u" });
-  const seen = join(scratch(), "seen");
-  const probe = `require("fs").writeFileSync(${JSON.stringify(seen)}, require("fs").readFileSync(${JSON.stringify(approvals)}, "utf8"))`;
-  const log = console.log;
-  const said = [];
-  console.log = (m) => said.push(m);
-  let code;
-  try {
-    code = await queueCommand(["--app", "C:\\Windows\\System32\\Notepad.EXE", "--app", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "--", process.execPath, "-e", probe], { dir, approvals, os });
-  } finally { console.log = log; }
-  assert.equal(code, 0);
-  assert.deepEqual(JSON.parse(readFileSync(seen, "utf8")).approvedBundleIdentifiers, ["notepad.exe", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"]);
-  assert.deepEqual(JSON.parse(readFileSync(approvals, "utf8")).approvedBundleIdentifiers, []);
-  assert.match(said.join("\n"), /left for the helper to start in the background/);
-  assert.equal(await queueCommand(["--app", "a/b?c", "--", process.execPath, "-e", "0"], { dir, approvals, os }), 2);
 });
 
 test("ps start time is cached across polls, trimmed, and re-verified fresh before acquiring lock", async () => {

@@ -1,6 +1,5 @@
 // Official list prices per 1M tokens, read on the vendors' own pricing pages on 2026-12-20, and how
 // the hosted Mars models bill. Change a row only with a new reading and its date.
-export const READ_ON = "2026-12-20";
 export const USD_CNY = 6.70; // Wise mid-market 6.7047 on 2026-12-20; Stripe settled 6.70 in the 2026-12-20 economics report
 
 // currency, input (cache miss), cached input (cache hit), output (reasoning bills as output), source.

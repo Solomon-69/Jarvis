@@ -7,7 +7,6 @@ import { CHANNEL_TOOLS } from "../src/agent/channel.js";
 import { ALLOWED } from "../src/channel/launch.js";
 import { instructions } from "../src/channel/instructions.js";
 import { darwin } from "../src/platform/index.js";
-import { win32Platform } from "../src/platform/win32.js";
 
 const user = (content) => [{ role: "user", content }];
 const names = (tools) => tools.map((t) => t.function.name);
@@ -61,11 +60,9 @@ test("every MCP decider is offered resize_bar and told when to call it", () => {
   assert.match(instructions("win32"), /call resize_bar/);
 });
 
-test("the link goes to the Jarvis app: open -b on macOS, the jarvis:// handler on Windows", async () => {
+test("the link goes to the Jarvis app: open -b on macOS", async () => {
   const calls = [];
   await darwin.openAppLink("jarvis://scale?change=reset", (cmd, args, _o, cb) => { calls.push([cmd, ...args]); cb(null); });
   assert.deepEqual(calls, [["/usr/bin/open", "-b", "com.solomon.macpilot", "jarvis://scale?change=reset"]]);
   await assert.rejects(darwin.openAppLink("x", (_c, _a, _o, cb) => cb(new Error("boom"))), /could not reach the Jarvis app/);
-  const noApp = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u", runSync: () => { throw new Error("no key"); } });
-  await assert.rejects(noApp.openAppLink("x"), /the Jarvis app for Windows is not installed/);
 });

@@ -1,11 +1,10 @@
-// Jarvis's native executor: talks to the macOS (native/) or Windows (native-win/) helper over
-// JSON lines (docs/native-executor.md, docs/windows-executor.md). Same methods as OpenSkydiveExecutor.
-// Both helpers serve overlapping requests per app (`concurrent`), keyed by process (`laneKey`).
+// Jarvis's native executor: talks to the macOS helper (native/) over JSON lines
+// (docs/native-executor.md). Same methods as OpenSkydiveExecutor.
+// The helper serves overlapping requests per app (`concurrent`), keyed by process (`laneKey`).
 import { NativeClient, ConnectionLost } from "./native/client.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates, launchHelper } from "./native/helper.js";
 import { drawFront } from "./pen.js";
 import { canvasClick } from "./canvas-click.js";
-import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
 import { scaleDown } from "./native/scale.js";
@@ -32,10 +31,8 @@ export class NativeExecutor extends NativeInput {
     this.log = log;
     this.timeoutMs = timeoutMs;
     this.canDraw = deps.draw ?? platform.draw;
-    this.pen = deps.pen ?? (platform.name === "win32" ? drawFrontWin : drawFront);
+    this.pen = deps.pen ?? drawFront;
     this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
-    // Windows: open_app front: true raises the running app's window (macOS activates the app itself).
-    if (platform.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
     this.windows = new Map(); // app -> window of the last frame captured ({x, y, width, height, id})

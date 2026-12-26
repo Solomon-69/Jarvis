@@ -3,27 +3,8 @@
 // still answered ok, so every later tool failed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findStartApp } from "../src/platform/win32-apps.js";
 import { appParam, agentTools } from "../src/agent/tools.js";
 import { notOpened } from "../src/agent/tools.js";
-
-const lookup = async (name) => {
-  let argv = null;
-  await findStartApp(name, { run: (cmd, args, opts, cb) => { argv = args; cb(null, ""); } });
-  return argv;
-};
-
-test("an English Store app name is also matched against AppIDs, which stay English on a localized system", async () => {
-  const argv = await lookup("Calculator");
-  const script = argv.at(-1);
-  assert.match(script, /\$_\.AppID -like "\*\$n\*"/);
-  assert.match(script, /'Calculator'$/);
-});
-
-test("a Mac bundle id is looked up by its last part", async () => {
-  assert.match((await lookup("com.apple.calculator")).at(-1), /'calculator'$/);
-  assert.match((await lookup("剪映")).at(-1), /'剪映'$/, "other names are unchanged");
-});
 
 test("on Windows the app parameter names Start menu names, not Mac bundle ids", () => {
   assert.doesNotMatch(appParam("win32").description, /com\.apple/);

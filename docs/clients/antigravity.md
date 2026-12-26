@@ -57,14 +57,6 @@ the launcher in the signed-in desktop session, like the service: a scheduled tas
 not an SSH session. agy signed in from an SSH session keeps its login in a file store instead of the
 Credential Manager; a launcher started with `SSH_CONNECTION` set uses that store.
 
-## Windows
-
-The service and the decider both run on the PC; `docs/windows-executor.md` covers the helper. Drawing on
-Windows uses Paint (画图): open it with `open_app` and `front: true` (Paint renders its window only after it has
-been in front), take a screenshot of the empty canvas, then one `{draw: ...}` step. The service draws with
-`SendInput` in the foreground (`src/executor/pen-win.js`), then puts the cursor and the previous front window
-back.
-
 ## Measured
 
 Windows 11 (Chinese display language, 2560 x 1440 at 100 %), agy 1.5.32 with `gemini-4-neon-high`, service

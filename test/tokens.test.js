@@ -17,7 +17,6 @@ import { mcpLine } from "../src/mcplog.js";
 import { Runtime } from "../src/tools.js";
 import { Engine } from "../src/engine.js";
 import { darwin } from "../src/platform/darwin.js";
-import { win32Platform } from "../src/platform/win32.js";
 import { FakeExecutor } from "./fake-llm.js";
 
 const tmpFile = () => join(mkdtempSync(join(tmpdir(), "osd-tokens-")), "tokens.json");
@@ -69,13 +68,6 @@ test("checkAppGrant: macOS bundle ids, display-name resolution, fail-closed, and
   const empty = await checkAppGrant({ id: "tok_2", name: "none", allowedApps: [] }, "com.apple.calculator", { os: darwin, resolveMacApp });
   assert.equal(empty.allowed, false);
   assert.equal(empty.code, "app_not_allowed");
-
-  const win = win32Platform({ home: "C:\\Users\\t", env: { LOCALAPPDATA: "C:\\Users\\t\\AppData\\Local", APPDATA: "C:\\Users\\t\\AppData\\Roaming" } });
-  const winGrant = { id: "tok_w", name: "win-bot", allowedApps: ["notepad.exe", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"] };
-  assert.equal((await checkAppGrant(winGrant, "Notepad", { os: win })).allowed, true);
-  assert.equal((await checkAppGrant(winGrant, "C:\\Windows\\notepad.exe", { os: win })).allowed, true);
-  assert.equal((await checkAppGrant(winGrant, "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", { os: win })).allowed, true);
-  assert.equal((await checkAppGrant(winGrant, "mspaint.exe", { os: win })).code, "app_not_allowed");
 });
 
 function startTestHttp({ masterToken = null, tokensFile }) {

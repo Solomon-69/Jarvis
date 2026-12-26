@@ -10,7 +10,6 @@ import { Points } from "../src/point/index.js";
 import { pointLine, withPointShots } from "../src/point/context.js";
 import { matchTerminal, sendToTerminal, terminalLine } from "../src/point/forward.js";
 import { pasteParts, sendToApp } from "../src/point/paste.js";
-import { winKeys } from "../src/point/paste-win32.js";
 import { forwardPoints, wantsForward, FORWARD_POINTS_PROPERTIES } from "../src/point/agent-tool.js";
 import { encodePng } from "../src/executor/native/png.js";
 
@@ -112,9 +111,6 @@ test("app: the newest images and the words go to the platform paster; nothing is
   assert.match(r.reply, /not sent/);
   await assert.rejects(sendToApp(batch, { os: "darwin", darwin }), /no app/);
   await assert.rejects(sendToApp(batch, { app: "X", os: "linux" }), /not available on linux/);
-  assert.deepEqual(winKeys("ctrl+l"), [0x11, 0x4c]);
-  assert.deepEqual(winKeys("ctrl+shift+F2"), [0x11, 0x10, 0x71]);
-  assert.throws(() => winKeys("ctrl+nope"), /unknown key/);
 });
 
 test("forward: target app and terminal route through Points with the configured keys; the result line names them", async () => {
@@ -150,13 +146,4 @@ test("planner tools: a run carrying point shots is offered forward_points whatev
   assert.equal(names(said).includes("forward_points"), false);
   assert.equal(names(said, { shots: true }).includes("forward_points"), true);
   assert.equal(names([{ role: "user", content: "把这个发到 Orca 的 build 终端" }]).includes("forward_points"), true);
-});
-
-test("Windows paste: CLIXML errors read as words; the script names variables before a colon safely", async () => {
-  const { psError, pasteScript } = await import("../src/point/paste-win32.js");
-  const err = '#< CLIXML\r\n<Objs Version="1.1.0.1"><S S="Error">no open window of ChatGPT_x000D__x000A_</S><S S="Error">At line:1</S></Objs>';
-  assert.equal(psError(err), "no open window of ChatGPT At line:1");
-  assert.equal(psError("plain error\nmore"), "plain error");
-  const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
-  assert.doesNotMatch(ps, /"[^"]*\$[A-Za-z]+:[^"]*"/); // "$name:" in a string is a drive-qualified variable in PowerShell
 });
