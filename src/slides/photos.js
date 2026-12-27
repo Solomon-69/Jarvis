@@ -56,7 +56,7 @@ async function load(p, get, signal) {
   if (!r.ok) throw new Error(`the photo ${p.name} did not come (${r.status})`);
   const data = Buffer.from(await r.arrayBuffer()), size = imageSize(data);
   if (!size || data.length > MOST_BYTES) throw new Error(`the photo ${p.name} cannot be used`);
-  return { ...p, data, type: size.mime === "image/png" ? "png" : "jpeg", width: size.width, height: size.height };
+  return { ...p, data, type: size.mime === "image/png" ? "png" : "jpg", width: size.width, height: size.height };
 }
 
 /** `wanted`: what each photo should show, best the name of a Wikipedia article ("Mount Etna"). Gives a Map words -> photo ({ data, type, width, height, credit,

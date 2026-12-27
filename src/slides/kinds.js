@@ -22,6 +22,18 @@ function words(page, text, x, y, w, h, o = {}) {
 }
 const title = (page, text, x = L, w = WIDE, y = TOP, size = 30) => words(page, text, x, y, w, 50, { font: page.look.title, size, least: 20, bold: true, title: true, anchor: "ctr" });
 
+/** A photo and a few words, nothing else: the photo as large as it goes, the words beside it, both around the same middle line. */
+function alone(page, d, shape) {
+  const { look } = page, at = page.picture(d.photo, L, TOP - 4, shape > 1.15 ? 590 : 400, END - TOP + 4, { align: "l" }), x = at.x + at.w + 40, w = R - x, text = clean(d.title), widest = text.split(" ").reduce((a, b) => (b.length > a.length ? b : a), "");
+  let size = sizeFor([{ text, w, h: 200 }], look.title, 44, 20, true);
+  while (size > 20 && heightOf(widest, w, look.title, size, true) > lineHeight(look.title, size) * 1.5) size--; // no word is cut in two
+  if (size === null) throw new TooLong(`“${text}” is too long beside a photo that stands alone: about 60 characters`);
+  const h = heightOf(text, w, look.title, size, true) + 4, cap = d.caption ? Math.min(96, heightOf(clean(d.caption), w, look.text, 14) + 4) : 0, y = at.y + (at.h - h - (cap && cap + 12)) / 2 + 12;
+  page.shape("rect", x, y - 24, 44, 4, { colour: look.accent });
+  page.text(text, x, y, w, h, { font: look.title, size, bold: true, title: true });
+  if (cap) words(page, d.caption, x, y + h + 12, w, cap, { size: 14, least: 11, colour: look.soft });
+}
+
 /** The points of one page, all at the same size, each with its number, its heading and its words. Returns nothing: it fills the height it is given. */
 function points(page, all, x, y, w, h, { numbers = true, most = 14, least = 11.5, on = page.look.block } = {}) {
   const ps = all.map(point), step = h / ps.length, left = numbers ? 32 : 0, headSize = Math.min(20, most + 2), headH = (p) => (p.head ? heightOf(p.head, w - left, page.look.title, headSize, true) + 3 : 0);
@@ -110,10 +122,11 @@ const KINDS = {
   /** One photo and what to see in it. A tall or square photo stands on the left, a very wide one lies on top. `at` of a point: where it is on the photo, [across, down] from 0 to 1. */
   photo(page, d) {
     const p = d.photo, ps = list(d.points), shape = p.width / p.height, marks = (at) => ps.forEach((q, i) => { if (Array.isArray(q?.at)) page.dot(i + 1, at.x + q.at[0] * at.w - 11.5, at.y + q.at[1] * at.h - 11.5, 23, { colour: "FFFFFF", on: "111111", line: "111111" }); });
+    if (!ps.length && !d.so && shape <= 2.1) return alone(page, d, shape);
     if (shape > 2.1) {
       title(page, d.title, L, d.caption ? 480 : WIDE, 84, 26);
       words(page, d.caption, 546, 96, 360, 36, { size: 12, colour: page.look.soft, italic: true, align: "r", anchor: "ctr" });
-      const at = page.picture(p, L, 142, WIDE, d.so ? 190 : 214), y = at.y + at.h + 16, end = d.so ? 432 : END, w = (WIDE - 32 * (ps.length - 1)) / Math.max(1, ps.length);
+      const at = page.picture(p, L, 142, WIDE, d.so ? 190 : ps.length ? 214 : END - 142), y = at.y + at.h + 16, end = d.so ? 432 : END, w = (WIDE - 32 * (ps.length - 1)) / Math.max(1, ps.length);
       marks(at);
       const all = ps.map(point), headH = Math.max(0, ...all.map((q) => (q.head ? heightOf(q.head, w - 30, page.look.title, 14, true) + 3 : 0))), size = sizeFor(all.map((q) => ({ text: q.text, w: w - 30, h: end - y - headH })), page.look.text, 13, 10.5);
       if (size === null) throw new TooLong(`the points under “${clean(d.title)}” are too long: about ${Math.floor((w - 30) / 5.6) * Math.floor((end - y - headH) / 16)} characters each at most`);
@@ -138,10 +151,10 @@ const KINDS = {
   },
   /** One to four big numbers. */
   numbers(page, d) {
-    const ns = list(d.numbers).map((q) => ({ n: clean(q.n), text: clean(q.text) })), w = (WIDE - 36 * (ns.length - 1)) / ns.length, size = sizeFor(ns.map((q) => ({ text: q.n, w, h: 100 })), page.look.title, 66, 24, true);
+    const ns = list(d.numbers).map((q) => ({ n: clean(q.n), text: clean(q.text) })), w = (WIDE - 36 * (ns.length - 1)) / ns.length, one = ns.length === 1, high = one ? 132 : 100, size = sizeFor(ns.map((q) => ({ text: q.n, w, h: high })), page.look.title, one ? 104 : 66, 24, true);
     title(page, d.title);
     if (size === null) throw new TooLong("a big number is too long: write 2,000 or 5 km");
-    ns.forEach((q, i) => { const x = L + i * (w + 36); page.rule(x, 190, w, page.look.accent, 1.5); page.text(q.n, x, 204, w, 100, { font: page.look.title, size, bold: true, colour: page.look.accent, anchor: "ctr" }); words(page, q.text, x, 312, w, 96, { size: 19 }); });
+    ns.forEach((q, i) => { const x = L + i * (w + 36); page.rule(x, 190, w, page.look.accent, 1.5); page.text(q.n, x, 204, w, high, { font: page.look.title, size, bold: true, colour: page.look.accent, anchor: "ctr" }); words(page, q.text, x, 212 + high, w, one ? 64 : 96, { size: one ? 24 : 19 }); });
     so(page, d.so, L, 424, WIDE, 60);
   },
   /** A sentence that stands alone. */

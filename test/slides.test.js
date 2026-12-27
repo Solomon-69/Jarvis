@@ -9,6 +9,7 @@ import { LOOKS, contrast, lookFor, onTop } from "../src/slides/looks.js";
 import { drawSlide } from "../src/slides/kinds.js";
 import { changed, drawAll, ready, sheet, toFile, withPhotos } from "../src/slides/talk.js";
 import { photosFor, usable } from "../src/slides/photos.js";
+import { Page, pptx } from "../src/slides/draw.js";
 import { DelegateTools } from "../src/agent/delegate-tools.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -205,4 +206,14 @@ test("a new talk that has to be put right never takes the file of the one before
     const stop = new AbortController(), get = async (...x) => { stop.abort(); return ctx.get(...x); };
     await assert.rejects(runSlides({ title: "C", slides: [{ title: "x", photo: "Honey bee", points: ["y"] }] }, { ...ctx, get, signal: stop.signal }));
   } finally { delete process.env.OPENSKYDIVE_TALK_FILE; rmSync(home, { recursive: true, force: true }); }
+});
+
+// 27 Dec 2026: the photos were called .jpeg, the list of kinds knew only .jpg. The Mac's preview showed them all the same, Google Slides left every one out.
+test("every kind of file in a presentation stands in its list of kinds", async () => {
+  const JPEG = Buffer.from("ffd8ffe000104a46494600010100000100010000ffc0000b080400060001011100ffd9", "hex");
+  const got = await photosFor(["Mount Etna"], { get: async (url) => (url.includes("api.php") ? archive({ articles: { "Mount Etna": "Etna.jpg" } }).get(url) : { ok: true, arrayBuffer: async () => JPEG }) });
+  const photo = got.get("Mount Etna"), page = new Page(lookFor("nature")); page.picture(photo, 0, 0, 100, 100);
+  const parts = pptx([page], { title: "T", look: page.look }), kinds = [...String(parts[0][1]).matchAll(/Extension="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(parts.some(([name]) => name.startsWith("ppt/media/")));
+  for (const [name] of parts.slice(1)) assert.ok(kinds.includes(name.split(".").pop()), `${name} has no kind`);
 });
