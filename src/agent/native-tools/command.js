@@ -30,7 +30,7 @@ const READS = {
   // Without -j a time given to `date` sets the clock: then only a form to show it in ("+%Y") may be there.
   date: { at: "/bin/date", flags: /^-(?:j|u|v[+-]?\d+[ymwdHMS])$/, takes: { "-f": [/^[%\w :+\-/.,]{2,40}$/] }, rest: /^(?:\+|[\w :+\-/.,]{4,40}$)/, max: 2, sure: (args, list) => args.includes("-j") || (!args.includes("-f") && list.every((a) => a.startsWith("+"))) },
   cal: { at: "/usr/bin/cal", rest: NUM, max: 2 }, uptime: { at: "/usr/bin/uptime", max: 0 },
-  find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH] }, rest: PATH, min: 1 },
+  find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-path": [TEXT], "-ipath": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH] }, rest: PATH, min: 1 },
   diff: { at: "/usr/bin/diff", contents: true, flags: /^-[uqrwiB]+$/, rest: PATH, min: 2, max: 2 }, shasum: { at: "/usr/bin/shasum", takes: { "-a": [NUM] }, rest: PATH, min: 1 },
   plutil: { at: "/usr/bin/plutil", contents: true, takes: { "-p": [PATH], "-lint": [PATH] }, max: 0, need: ["-p", "-lint"] },
   sw_vers: { at: "/usr/bin/sw_vers", flags: /^-{1,2}(?:productName|productVersion|buildVersion)$/, max: 0 },

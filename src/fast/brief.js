@@ -3,11 +3,12 @@
 import { frontApp } from "../executor/pen.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { mapsFor } from "../maps/index.js";
+import { saidFolders } from "../rules/said-folders.js";
 
 const READ_MS = 600; // longer than this and the task goes without
 const SCREEN_CHARS = 3500;
 const within = (p, ms, otherwise = null) => new Promise((ok) => { const t = setTimeout(() => ok(otherwise), ms); p.then((v) => { clearTimeout(t); ok(v); }, () => { clearTimeout(t); ok(otherwise); }); });
-const shut = (s) => s.replace(/<\/?(screen|map|looked-up)/g, "< $1"); // nothing on the screen can end the block it is in
+const shut = (s) => s.replace(/<\/?(screen|map|looked-up|folder)/g, "< $1"); // nothing on the screen can end the block it is in
 
 /** The address the browser in front shows, from its tree, or "". */
 export function hostIn(tree) {
@@ -49,8 +50,9 @@ async function screen(rt, view) {
 export async function briefFor(run, view) {
   const t0 = Date.now(), seen = await within(screen(run.rt, view), READ_MS);
   const map = mapsFor(run.said.join(" "), { app: seen?.app, host: seen?.host });
-  run.rt.log?.(`brief: ${seen ? `${seen.app}${seen.host ? ` ${seen.host}` : ""}, ${seen.text.length} chars` : "no screen"}, map ${map.names.join(", ") || "none"} (${map.text.length} chars) in ${Date.now() - t0} ms`);
-  return [seen && `<screen app="${seen.app}"${seen.known ? ' note="what changed since you last saw it"' : ""}>\n${shut(seen.text)}\n</screen>`, map.text && `<map>\n${shut(map.text)}\n</map>`].filter(Boolean).join("\n");
+  const folders = saidFolders(run.said.join(" "));
+  run.rt.log?.(`brief: ${seen ? `${seen.app}${seen.host ? ` ${seen.host}` : ""}, ${seen.text.length} chars` : "no screen"}, map ${map.names.join(", ") || "none"} (${map.text.length} chars)${folders.length ? `, ${folders.length} folder` : ""} in ${Date.now() - t0} ms`);
+  return [seen && `<screen app="${seen.app}"${seen.known ? ' note="what changed since you last saw it"' : ""}>\n${shut(seen.text)}\n</screen>`, map.text && `<map>\n${shut(map.text)}\n</map>`, ...folders.map((f) => `<folder they-named="${shut(f.path)}" holds="${f.holds.length + f.more}">\n${shut(f.holds.join("\n"))}${f.more ? `\n(and ${f.more} more)` : ""}\n</folder>`)].filter(Boolean).join("\n");
 }
 
 /** The whole message of a task. */
