@@ -80,6 +80,34 @@ test("a correction pushed while the agent was deciding stops its next call, once
   assert.equal(rt.calls.length, 1);
 });
 
+test("a done that was written together with a step that was not run is not shown; once the step had its chance it is", async () => {
+  const rt = fakeRuntime(), runs = new RunManager(rt);
+  attach(runs);
+  const run = runs.start("write to Amara and Felix"), act = (x) => runs.channel.call("act", { app: "CapCut", steps: [{ drag: { from: [x, 1], to: [2, 1] } }] });
+  await tick();
+  run.steer("and save them");
+  run.hub.send({ type: "steer", run_id: run.id, text: run.takeInbox() });
+  assert.match((await act(1)).content[0].text, /^not run/);
+  await act(5);
+  const early = await runs.channel.call("reply", { run_id: run.id, text: "Both letters are written." });
+  assert.match(early.content[0].text, /not shown: your call of act just before was NOT run/); assert.equal(run.result, undefined);
+  await act(1);
+  await runs.channel.call("reply", { run_id: run.id, text: "Both letters are written." });
+  assert.equal(run.result.text, "Both letters are written.");
+});
+
+test("an honest not-done, or an answer after a new thought, is shown at once", async () => {
+  for (const [args, later] of [[{ done: false }, false], [{}, true]]) {
+    const runs = new RunManager(fakeRuntime()); attach(runs);
+    const run = runs.start("write to Amara"); await tick();
+    run.steer("no, leave it"); run.hub.send({ type: "steer", run_id: run.id, text: run.takeInbox() });
+    await runs.channel.call("act", { app: "CapCut", steps: [] });
+    if (later) runs.channel.answeredAt -= 5000;
+    await runs.channel.call("reply", { run_id: run.id, text: "I left it.", ...args });
+    assert.match(run.result?.text ?? "", /I left it\.$/);
+  }
+});
+
 test("a reply with a pushed, unseen correction stays open; a reply to the task just pushed does not wait for itself", async () => {
   const runs = new RunManager(fakeRuntime());
   attach(runs);

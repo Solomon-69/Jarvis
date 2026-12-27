@@ -38,6 +38,8 @@ const WAIT_MS = 5000; // how long a delegated run waits for it to come back
 const note = (t, isError = false) => ({ content: [{ type: "text", text: t }], ...(isError && { isError: true }) });
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
+const TOGETHER_MS = 600; // a new thought of the agent takes longer than this
+
 export class Channel {
   constructor(rt, runs) {
     this.rt = rt;
@@ -218,15 +220,28 @@ export class Channel {
 
   // One call from the agent. Words pushed after its last tool result are queued in its session and
   // arrive with this result: a call planned without them is not run.
-  async call(name, args, signal, { fast = false } = {}) {
+  async call(name, args, signal, options) {
+    // Calls written together come one right after the other. The first of them was not run because the user spoke, the rest were, and with them a "done"
+    // that had been written before: one letter of three was missing (thanks, 27 Dec 2026).
+    if (Date.now() - (this.answeredAt ?? 0) > TOGETHER_MS) this.leftOut = null;
+    try { return await this.callOne(name, args, signal, options); } finally { this.answeredAt = Date.now(); }
+  }
+
+  async callOne(name, args, signal, { fast = false } = {}) {
     if (fast ? !isFastTool(name) : !CHANNEL_TOOLS.some((t) => t.name === name)) return note(`unknown tool ${name}`, true);
     const unseen = this.standby.unseen(args, this.runs.active?.id);
     if (unseen?.type === "steer" && !(name === "act" && this.runs.active?.live)) {
       this.standby.returned();
+      if (name !== "reply") this.leftOut = name;
       const run = this.runs.runs.get(String(unseen.run_id));
       if (name === "reply" && args.text) run?.emit?.({ type: "text", delta: String(args.text) });
       return note(`not ${name === "reply" ? "shown as final" : "run"}: the user spoke after your last tool result. Their words reach you with this result ` +
         `as a channel message (run_id ${unseen.run_id}); follow them${name === "reply" ? ", then reply again" : ""}.`, true);
+    }
+    if (name === "reply" && this.leftOut && args.done !== false) {
+      const missing = this.leftOut;
+      this.leftOut = null;
+      return note(`not shown: your call of ${missing} just before was NOT run, because the user spoke. Do it now, unless their words changed it, then reply again.`, true);
     }
     const view = fast ? this.attached()?.view ?? null : null;
     if (view && name === "reply") args = { ...args, standby: true };
