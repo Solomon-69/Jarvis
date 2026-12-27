@@ -5,7 +5,7 @@ const JOINS = new Set("and then also et puis ensuite y luego und dann".split(" "
 const POLITE = new Set("please just now can could you me also then hey jarvis ok okay so um uh well alright i want to would like let's".split(" "));
 const VERBS = new Set(("open close quit find search look google make create write draft add put move rename sort tidy clean copy set turn switch play watch pause stop start launch check read list count compare "
   + "summarise summarize translate book remind tell show give download scroll click press tap type go mute unmute minimise minimize maximise maximize resize take work calculate delete remove trash save send email "
-  + "text message reply buy order pay post publish visit bring select choose pick zoom reload refresh hide lower raise increase decrease what's what "
+  + "text message reply buy order pay post publish visit bring select choose pick zoom reload refresh reopen restore undo redo shut print export duplicate hide lower raise increase decrease what's what "
   + "ouvre ferme cherche trouve mets crée écris ajoute supprime déplace renomme range copie lis montre dis lance arrête baisse augmente va joue "
   + "abre cierra busca encuentra pon crea escribe añade borra mueve copia lee muestra dime sube baja öffne schließe suche finde erstelle schreibe spiele zeige").split(" "));
 const DICTATION = /\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named|how to|écris|dis à|rappelle|escribe|recuérdame|schreibe)\b/i;

@@ -1,6 +1,8 @@
 // Control Center: the switches, sliders and choices a person reaches from the menu bar, without System Settings. The helper opens it,
 // presses, looks and closes it (native/Sources/OSDNative/ControlCentre.swift); the state said is the one macOS shows afterwards.
+import { against } from "./direction.js";
 import { helper } from "./mac.js";
+import { runMacSettings } from "./macsettings.js";
 import { exec } from "./sh.js";
 
 const ok = (text) => ({ text: `ok: ${text}` });
@@ -54,7 +56,10 @@ export async function control({ what, state, to, choose, show }, { rt, run = exe
   if (key in SLIDERS) {
     const [part, name] = SLIDERS[key], percent = Number.parseFloat(to);
     if (!Number.isFinite(percent)) return { text: "error: give to, 0 to 100" };
+    if (key === "volume") return runMacSettings({ volume: String(Math.round(percent)) }, { run });
     const r = await op("control", { part, to: percent / 100 });
+    const no = against(name.replace(/^The /, ""), percent, r.was * 100);
+    if (no) { await op("control", { part, to: r.was }); return { text: no }; }
     return Math.abs(r.now * 100 - percent) < 4 ? ok(`${name} is ${Math.round(r.now * 100)} percent, from ${Math.round(r.was * 100)}.`) : { text: `error: ${name} is ${Math.round(r.now * 100)} percent` };
   }
   if (key in INSIDE) return inside(rt, INSIDE[key], state);

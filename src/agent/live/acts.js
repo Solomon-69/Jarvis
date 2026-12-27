@@ -24,7 +24,7 @@ async function wayBack(runs, call) {
   }
   if (call.name === "web_go") return async () => { const { app } = await whichBrowser("open_app"); await x.key(app, (went.get(a) ?? a.tab) === "same" ? "cmd+[" : "cmd+w"); };
   if (call.name === "search_tab") return () => closeSearchTab({ url: a.url, app: a.app ?? "Safari" });
-  if (call.name === "mac_settings" && a.volume !== undefined) { const was = /(\d+)/.exec((await runMacSettings({ volume: "read" }).catch(() => null))?.text ?? "")?.[1]; return was ? () => runMacSettings({ volume: was }) : null; }
+  if (call.name === "mac_settings" && a.volume !== undefined) { const was = /(\d+)/.exec((await runMacSettings({ volume: "read" }).catch(() => null))?.text ?? "")?.[1]; return was ? () => runMacSettings({ volume: was }, { said: [] }) : null; }
   if (call.name === "in_front" && OTHER_WAY[a.action]) return () => one(runs, "", [{ name: "in_front", args: { ...a, action: OTHER_WAY[a.action] } }]);
   if (call.name === "mac" && a.do === "close_all" && a.only) return () => one(runs, "", a.only.map((app) => ({ name: "show_app", args: { app } })));
   if (call.name === "quit_app") return () => one(runs, "", [{ name: "show_app", args: { app: a.app } }]);

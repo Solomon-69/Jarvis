@@ -38,6 +38,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { onlyBegun } from "./intent.js";
+import { soundsLike } from "./own-sound.js";
 import { askAhead } from "./aside.js";
 import { windDown } from "./wind-down.js";
 import { hearNames } from "./native-tools/press-here.js";
@@ -63,6 +64,8 @@ async function readJson(req) {
   const s = Buffer.concat(chunks).toString("utf8");
   return s ? JSON.parse(s) : {};
 }
+
+const NOW_MS = 600; // it is speaking, or was until a moment ago
 
 export async function agentRoute(req, res, url, runs) {
   if (req.headers.origin) return json(res, 403, { error: "browser requests are not accepted" });
@@ -125,6 +128,8 @@ export async function agentRoute(req, res, url, runs) {
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      // While it speaks, words that sound like what it is saying wait: nothing is done early for them (own-sound.js).
+      if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && runs.voicedLately(NOW_MS).some((line) => soundsLike(body.text, line, { begun: true }))) return json(res, 200, { app: null, echo: true });
       if (typeof body.text === "string" && body.first === false && runs.room.leavesOut(body.text)) { runs.live.drop(String(body.take ?? "")); return json(res, 200, { app: null }); } // what was begun of it is taken back
       if (typeof body.text === "string" && liveOn(runs)) {
         runs.wake(); runs.lookahead.heard(body.take, body.text); hearNames(runs.rt, body.text); hearApp(body.text, runs.rt.cfg?.agent?.github, darwinApps());

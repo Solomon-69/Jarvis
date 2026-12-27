@@ -12,6 +12,7 @@ import { platform } from "../../platform/index.js";
 import { frontApp } from "../../executor/pen.js";
 import { placeTime } from "./places.js";
 import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { against } from "./direction.js";
 import { saidWords } from "../../rules/index.js";
 
 const OWN = "com.solomon.macpilot";
@@ -152,6 +153,8 @@ async function bright({ to = "up" }, { rt }) {
   const percent = Number.parseFloat(to);
   if (Number.isFinite(percent)) {
     const want = Math.min(100, Math.max(0, percent)) / 100, { now: is } = await helper(rt)("brightness", { step: 0 });
+    const no = against("screen brightness", percent, is * 100);
+    if (no) return { text: no };
     const { now } = await helper(rt)("brightness", { step: want - is });
     if (Math.abs(now - want) > 0.03) return { text: `error: the brightness is ${Math.round(now * 100)} percent, not ${Math.round(want * 100)}` };
     return ok(`The screen brightness is ${Math.round(now * 100)} percent, from ${Math.round(is * 100)}.`);

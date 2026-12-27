@@ -23,6 +23,7 @@ const START = [
 
 /** The bare words of a take: lowercase, without punctuation, spaces or a trailing 吧/啊. */
 import { asks } from "./live/split.js";
+import { soundsLike } from "./own-sound.js";
 export function bare(text) {
   return String(text ?? "").toLowerCase().normalize("NFKC")
     .replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim()
@@ -103,7 +104,9 @@ const ANSWER = /^(?:yes|yeah|yep|yup|no|nope|sure|ok(?:ay)?$|stop|wait|cancel|he
  */
 export function overItsVoice(text, spoken) {
   const t = String(text ?? "").trim(), last = String(spoken?.at(-1) ?? "").trim();
-  if (!t || !last || last.endsWith("?") || ANSWER.test(t) || /\bjarvis\b/i.test(t) || asks(t)) return false;
+  if (!t || !last || last.endsWith("?") || ANSWER.test(t) || /\bjarvis\b/i.test(t)) return false;
+  if (spoken.some((line) => soundsLike(t, line))) return true; // also where it reads like an order: "Closed 4 tabs" heard as "close bore tab"
+  if (asks(t)) return false;
   return t.length <= Math.max(24, last.length * 1.6);
 }
 
