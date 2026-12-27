@@ -106,7 +106,7 @@ async function fileCame(dir, name, since) {
 }
 
 /** An open or upload panel: goes to the file and takes it. */
-async function choose(engine, app, path, signal) {
+export async function choose(engine, app, path, signal) {
   const { x } = engine, file = full(path);
   if (!existsSync(file)) throw new Error(`there is no file ${path}`);
   // The app may have opened the file by itself meanwhile (Numbers shows its Open window first): its window then has the file's name.
