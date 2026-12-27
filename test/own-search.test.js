@@ -39,3 +39,16 @@ test("a search bar without a name of its own is found by the word beside it (You
   assert.equal(searchIn(page("5 button Open quick search dialog, type / to search")).button.n, 5);
   assert.equal(searchIn(page("5 button Search with your voice")).button, null);
 });
+
+test("a search by voice or by picture is never pressed, in no language", () => {
+  const page = (name) => `0 standard window X\n1 html content X\n5 button ${name}`;
+  for (const n of ["Search by voice", "Utiliser la recherche vocale", "Rechercher par image", "Buscar por voz", "Busca por voz", "Buscar con una imagen", "Suche per Stimme, suchen", "Suchen mit der Sprache", "Cerca con la voce, ricerca vocale", "Cerca per immagini", "Zoeken met je stem", "Zoeken met spraak", "Sök med rösten", "Szukaj głosem", "Search with your microphone", "Search with Google Lens", "Search by camera"]) assert.equal(searchIn(page(n)).button, null, n);
+  for (const n of ["Search", "Rechercher", "Buscar", "Suchen", "Cerca", "Zoeken", "Open search", "Find a store"]) assert.equal(searchIn(page(n)).button?.n, 5, n);
+});
+test("Google's page in French: its own field, not the voice search and not Safari's search menu", async () => {
+  const tree = (field) => ["0 standard window tunnel - Recherche Google", "\t5 scroll area", "\t\t6 html content Description: tunnel - Recherche Google", ...(field ? ["\t\t\t18 combo box Rech., Value: tunnel"] : []), "\t\t\t24 button Utiliser la recherche vocale", "\t\t\t25 button Rechercher par image", "\t385 button Show Search Menu, ID: UnifiedField._magnifyingGlassButton", "\t386 text field Description: smart search field, ID: WEB_BROWSER_ADDRESS_AND_SEARCH_FIELD"].join("\n");
+  assert.equal(searchIn(tree(true)).field.n, 18); assert.equal(searchIn(tree(true)).button, null);
+  assert.deepEqual(searchIn(tree(false)), { field: null, button: null });
+  const did = [], x = { page: async () => ({ url: "https://www.google.com/search?q=a" }), ax: async () => tree(false), click: async (_a, n) => did.push(n), key: async () => {}, type: async () => {} };
+  assert.equal(await searchInside(x, "Safari", "https://www.google.com/search?q=b"), false); assert.deepEqual(did, []);
+});

@@ -3,7 +3,10 @@
 import { readLine } from "../../fast/slim.js";
 
 const FIELD = /^(?:text field|search field|search text field|combo box|text area|text entry area)$/;
-const SAYS = /\b(?:search|find|look for|rechercher?|recherchez|buscar|busca|suchen?|cerca|zoek(?:en)?|sök|szukaj)\b/i;
+const SAYS = /\b(?:search|find|look for|rechercher?|recherchez|rech\.|buscar|busca|suchen?|cerca|zoek(?:en)?|sök|szukaj)(?![\p{L}\p{N}])/iu;
+// A search by voice asks for the microphone, one by picture for a file. On the French page of Google "Utiliser la recherche vocale" was taken for the
+// search button, and Safari asked "Allow google.com to use your microphone?" (s1 and s3, 27 Dec 2026). Never pressed, in no language.
+const NOT_TYPED = /voice|speech|speak|dictat|microph|mikrof|micróf|microf|\bmicro?\b|vocal|voix|\bvoce\b|\bvoz\b|sprach|stimme|spraak|\bstem\b|röst|głos|audio|image|imagen|immagin|\bbild|afbeelding|obraz|photo|foto|\blens\b|camera|caméra|cámara|kamera/iu;
 const BROWSER = /address|smart search|website name|adresse|url|find on page|rechercher ou saisir|barre d.adresse/i;
 const OPEN_MS = 1200, EVERY_MS = 60;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -12,13 +15,14 @@ const words = (e) => [e.name, e.help, e.id, e.value].filter(Boolean).join(" ");
 /** The site's search field in a page's tree, and the button that would bring one up: {field, button}, null where there is none. */
 export function searchIn(tree) {
   const els = String(tree).split("\n").map(readLine).filter(Boolean), web = els.findIndex((e) => /^(?:html content|web area)$/.test(e.role));
-  const page = web < 0 ? els : els.slice(web + 1), off = (e) => e.states?.includes("disabled");
+  const after = web < 0 ? els : els.slice(web + 1), end = after[0]?.depth > els[web]?.depth ? after.findIndex((e) => e.depth <= els[web].depth) : -1; // behind the page comes Safari's own bar again
+  const page = end < 0 ? after : after.slice(0, end), off = (e) => e.states?.includes("disabled");
   const fields = page.filter((e) => FIELD.test(e.role) && !off(e) && !BROWSER.test(words(e)));
   // YouTube and Reddit give their bar no name: the word stands as a text of its own right behind it.
   const beside = (e) => { const next = page[page.indexOf(e) + 1]; return !words(e) && !!next && /^(?:text|button)$/.test(next.role) && next.name.length + next.value.length < 40 && SAYS.test(words(next)); };
   return {
     field: fields.find((e) => /search/.test(e.role)) ?? fields.find((e) => SAYS.test(words(e))) ?? fields.find(beside) ?? null,
-    button: page.find((e) => /^(?:button|link|menu button|toggle button|pop up button)$/.test(e.role) && SAYS.test(e.name) && e.name.length < 60 && !/\bvoice\b|\bimage\b/i.test(e.name) && !off(e)) ?? null,
+    button: page.find((e) => /^(?:button|link|menu button|toggle button|pop up button)$/.test(e.role) && SAYS.test(e.name) && e.name.length < 60 && !NOT_TYPED.test(words(e)) && !off(e)) ?? null,
   };
 }
 

@@ -65,7 +65,7 @@ export class Ahead {
       if (o.gone) return;
       o.result = await this.act([what], `${place ? "open" : "look up"} ${o.q}`).catch((e) => ({ ok: false, text: e.message }));
       if (!o.result.ok) this.log(`voice ahead: not opened: ${String(o.result.text).slice(0, 120)}`);
-      else if (!place) void this.says?.(o).catch((e) => this.log(`voice ahead: not read: ${e.message}`));
+      else if (!place) void this.says?.(o).then(() => this.log(`voice ahead: ${o.says ? `read ${o.says.length} characters` : "read nothing"} of "${o.q.slice(0, 40)}"`)).catch((e) => this.log(`voice ahead: not read: ${e.message}`));
     });
     return o;
   }
