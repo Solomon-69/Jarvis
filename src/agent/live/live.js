@@ -174,7 +174,7 @@ export class Live {
     const p = t.list[i];
     if (i > t.did.length) return false;
     const light = plan?.calls.every((c) => LIGHT.has(c.name));
-    if (WEIGHTY.test(p.text) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
+    if ((plan?.whole || WEIGHTY.test(p.text)) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
     if (plan && !light && dictates(p.text)) return false; // the words to write are still coming
     if (!plan) return this.think(t, i);
     if (plan.calls.length === 1 && plan.calls[0].name === "web_go" && this.ahead?.covers(t, p.text)) { t.did[i] = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: [], result: { ok: true, text: "Done." } }; return true; }
