@@ -13,7 +13,7 @@ const LIST = "cmd+shift+l", TICK = "cmd+shift+u";
 export function boxSteps(text, inList = false) {
   const out = [], put = (t) => { const l = out.at(-1); if (l?.type !== undefined) l.type += t; else out.push({ type: t }); };
   let on = inList;
-  String(text).split(/\r?\n/).forEach((line, i) => {
+  String(text).split(/\r?\n/).filter((l) => !inList || l.trim()).forEach((line, i) => {
     const m = BOX.exec(line), box = Boolean(m) || (inList && on && line.trim() !== "");
     if (i) put("\n");
     if (box !== on) out.push({ key: LIST });

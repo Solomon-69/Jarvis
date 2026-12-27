@@ -18,7 +18,7 @@ export function rememberWritten(file) {
 
 export const isOwnFile = (file) => { const was = wrote.get(oneForm(file)); return was !== undefined && was === look(file); };
 
-const NOTE_MS = 2 * 3600_000, STARTS = 120; // so much of a note the helper tells
+const PASS_MS = 12_000, NOTE_MS = 2 * 3600_000, STARTS = 120; // so much of a note the helper tells
 const notes = new Map(); // how a note begins that Jarvis made -> when
 const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -29,6 +29,8 @@ export function rememberNote(text, now = Date.now()) {
   if (notes.size > MOST) notes.delete(notes.keys().next().value);
 }
 
+/** A note of the person's own that was named for something to be added: the hand may write there for a moment, and then no longer. */
+export function passNote(text, now = Date.now()) { if (!isOwnNote(text, now)) rememberNote(text, now - NOTE_MS + PASS_MS); }
 /** `starts`: how the note on the screen begins. The same title is not enough, for the user may have a "Shopping" of their own: what follows it has to be
  *  Jarvis's too, up to where it was last changed. */
 export function isOwnNote(starts, now = Date.now()) {

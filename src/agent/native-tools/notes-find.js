@@ -2,7 +2,7 @@
 // The scoring is here, not in Notes: "whose body contains" is slow and misses a word in another form.
 import { exec, jxa } from "./sh.js";
 import { spoiltByScript } from "../../rules/checklist.js";
-import { rememberNote } from "../../rules/own-files.js";
+import { passNote } from "../../rules/own-files.js";
 
 const MAX_NOTES = 5, MAX_CHARS = 2500;
 
@@ -59,7 +59,7 @@ async function append(notes, args, run) {
   const [body, attached] = JSON.parse(await jxa(`const n = Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}); let a = 0; try { a = n.attachments.length } catch (e) {} JSON.stringify([n.body(), a])`, 20000, run));
   if (spoiltByScript(body, attached)) {
     await jxa(`Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}).show()`, 20000, run);
-    if (same.length === 1) rememberNote(pick[0].text); // this very note was named: the hand may write where the script would have
+    if (same.length === 1) passNote(pick[0].text); // this very note was named: the hand may write where the script would have, once
     return { text: `error: “${pick[0].title}” holds a list, a table or a picture, which a script would spoil. It is open in Notes: click at its end and type there`, hand: { job: "add_to_note", title: pick[0].title, text: args.text, inList: /<\/[uo]l>\s*(?:<\/div>\s*)?$/i.test(body) } };
   }
   const html = String(args.text).trim().split(/\r?\n/).map((l) => `<div>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") || "<br>"}</div>`).join("");

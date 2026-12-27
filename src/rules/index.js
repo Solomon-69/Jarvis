@@ -95,7 +95,7 @@ export const aboutNotifications = () => asked(said(), SAID_NOTICE);
 export const heardText = () => { const w = said(); return Array.isArray(w) ? w.join(" ") : String(w ?? ""); };
 export const replaceAsked = () => asked(said(), SAID_REPLACE);
 /** `old` and `next`: what the file says and what it would say; a small correction that was asked for is not writing over (small-change.js). */
-export const checkReplace = (file, old, next) => { if (!asked(said(), SAID_REPLACE) && !(typeof old === "string" && asksForChange(said()) && smallChange(old, next))) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
+export const checkReplace = (file, old, next) => { if (!asked(said(), SAID_REPLACE) && !(typeof old === "string" && asksForChange(said(), file) && smallChange(old, next, said()))) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 
 /** Checks the words a model used to point at something (locate_click), which may be all there is to go by. */
 export const checkDescription = (app, text) => settle(judgePress({ labels: [text], bundle: app }, said()));
