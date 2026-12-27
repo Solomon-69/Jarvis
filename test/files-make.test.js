@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runMore } from "../src/agent/native-tools/files-more.js";
@@ -45,4 +45,13 @@ test("lines go to the end of a text file and what stood there stays", async () =
   assert.equal(readFileSync(join(home, "hills.txt"), "utf8"), "Hills\nBen Nevis: 1,345 m\n");
   writeFileSync(join(home, ".zshrc"), "x");
   for (const path of ["~/none.txt", "~/.zshrc", "/etc/hosts"]) assert.match((await runMore("append", { path, text: "y" }, { home })).text, /^error/, path);
+});
+
+test("a folder of pictures is made smaller in one go, in a new folder beside them", mac, async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "walk-"))); mkdirSync(join(home, "Walk"));
+  writeFileSync(join(home, "p.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  for (const n of ["one.png", "two.png"]) copyFileSync(join(home, "p.png"), join(home, "Walk", n));
+  const r = await runMore("picture", { path: "~/Walk", width: 20, to: "Small/*.jpg" }, { home });
+  assert.match(r.text, /^ok: 2 of 2 pictures made/); assert.deepEqual(readdirSync(join(home, "Walk", "Small")).sort(), ["one.jpg", "two.jpg"]);
+  assert.match((await runMore("picture", { path: "~/Walk/one.png", width: 10, to: "Tiny/one.jpg" }, { home })).text, /^ok/); assert.ok(existsSync(join(home, "Walk/Tiny/one.jpg")) && !existsSync(join(home, "Tiny")));
 });

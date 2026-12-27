@@ -30,3 +30,5 @@ test("how Premiere is worked: only the lines the request is about, whatever its 
   assert.equal(about("export it as an mp4")[0], "export");
   assert.ok(about("open it").length <= 1);
 });
+
+test("Notes: what is bought is ticked, never deleted", () => { assert.match(knowOf("com.apple.Notes").always, /cmd\+shift\+u/); assert.equal(knowOf("com.apple.NotesX"), null); });

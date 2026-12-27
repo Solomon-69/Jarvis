@@ -51,7 +51,17 @@ const QUICKTIME = {
     ["trim shorten cut start end length", "trim: cmd+t, or Edit > Split Clip (cmd+y) at the playhead and delete the part; return"],
   ],
 };
-const ALL = [PREMIERE, MUSIC, QUICKTIME], MOST = 7;
+// Tried on version 4.13 (27 Dec 2026): "tick off the tulips" was heard as "take off" and "tip off", and the tulips were deleted.
+const NOTES = {
+  of: /^com\.apple\.Notes$/,
+  always: "A list with circles is a checklist: what is done or bought is ticked and stays; click its line, then cmd+shift+u (the same again unticks). \"Take off\" or \"tip off the milk, I've got it\" is a heard \"tick off\". Delete a line only when they say delete or remove.",
+  lines: [
+    ["checklist tick boxes circles list turn make into", "lines into a checklist: select them, cmd+shift+l"],
+    ["add put another more end item things list", "one more in a checklist: click its last line, cmd+right, return, type it: it gets its own circle"],
+    ["ticked checked done bottom down clear away remove delete all", "all ticked ones: Format > More > Move Checked to Bottom, Delete Checked, Uncheck All"],
+  ],
+};
+const ALL = [PREMIERE, MUSIC, QUICKTIME, NOTES], MOST = 7;
 /** The lines about what the request speaks of: a line counts by its words that were said, the ones few lines have most. */
 export function bestKnow(want, lines) {
   const sets = lines.map((l) => new Set(tokens(l[0]))), held = (w) => sets.filter((s) => s.has(w)).length;
