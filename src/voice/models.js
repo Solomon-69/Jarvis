@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { modelsHere, runtimeFor, detectModel } from "./catalog.js";
 import { PRINT_FILES, chipEar, hasPrintModel } from "./chip-model.js";
 import { downloadFrom, extract } from "./fetch.js";
+import { TaskNames } from "./task-names.js";
 
 const WORKER = fileURLToPath(new URL("./worker.js", import.meta.url));
 
@@ -22,6 +23,7 @@ export function hotwordList(text) {
 
 export class VoiceModels {
   constructor({ dir, runtime = runtimeFor(), catalog = modelsHere(), log = () => {}, worker = WORKER, idleMs = 12 * 3600_000, ear = chipEar() }) {
+    this.ofTask = new TaskNames();
     Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs, ear });
     this.jobs = new Map();
     this.worker = null;
@@ -227,7 +229,11 @@ export class VoiceModels {
   }
 
   /** The names on the screen, for a model that listens for them. */
-  names(list) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "names", list }); }
+  names(list) { this.onScreen = list; this.tellNames(); }
+
+  /** What a task does: the names of its files, folders and notes are listened for too (task-names.js). */
+  saw(ev) { if (this.ofTask.see(ev)) this.tellNames(); }
+  tellNames() { const w = this.worker; if (w?.child.connected) w.child.send({ type: "names", list: [...new Set([...this.ofTask.list, ...(this.onScreen ?? [])])] }); }
 
   /** `text` was a request that is carried out: its voice is the user's (whose.js). */
   meant(text) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "meant", text: String(text ?? "") }); }

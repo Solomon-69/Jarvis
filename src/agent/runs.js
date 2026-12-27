@@ -97,6 +97,7 @@ export class RunManager extends RunWords {
     const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) + this.short.line() }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.short.see(ev);
     this.latency.see(ev);
+    this.rt.voice?.saw?.(ev);
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);

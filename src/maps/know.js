@@ -39,7 +39,19 @@ const MUSIC = {
     + "For any other song, artist or kind of music go on at once in the browser: open https://www.youtube.com/results?search_query=WORDS and start the first long video. Say in the answer that it plays there. Music needs a few seconds after it opens.",
   lines: [],
 };
-const ALL = [PREMIERE, MUSIC], MOST = 7;
+// Tried on version 10.5 (27 Dec 2026): three clips joined, their sound taken off and exported in nine seconds.
+const QUICKTIME = {
+  of: /^com\.apple\.QuickTimePlayer/,
+  always: "Its window is a picture: work with the menu bar. Joining clips opens a bar with the clips at the bottom; while it is open, commands work on the selected clip, and return closes it.",
+  lines: [
+    ["join combine merge add put clip film movie video together behind after end", "join: open the first file, menu Edit > Add Clip to End... then the step choose with the next file (one act). From then on the clip bar is open, and the command is called Edit > Insert Clip After Selection…, again with choose; return at the end"],
+    ["remove delete swap replace exchange clip other order move", "another clip instead: View > Show Clips (cmd+e), left and right choose the clip, delete takes it out, Edit > Insert Clip After Selection… or Before Selection… with choose puts one in; return"],
+    ["sound audio mute silent noise wind remove take off out", "sound off for good: View > Show Clips (cmd+e), cmd+a, Edit > Remove Audio, return (outside the clip bar the command is off)"],
+    ["export save size small 720p 480p 1080p format", "export: File > Export As > 480p…, 720p…, 1080p… then the step save with name and folder (one act). The size is the most it can have: a wide film in 480p is 640 by 360, which is right. File > Save keeps the size it has"],
+    ["trim shorten cut start end length", "trim: cmd+t, or Edit > Split Clip (cmd+y) at the playhead and delete the part; return"],
+  ],
+};
+const ALL = [PREMIERE, MUSIC, QUICKTIME], MOST = 7;
 /** The lines about what the request speaks of: a line counts by its words that were said, the ones few lines have most. */
 export function bestKnow(want, lines) {
   const sets = lines.map((l) => new Set(tokens(l[0]))), held = (w) => sets.filter((s) => s.has(w)).length;

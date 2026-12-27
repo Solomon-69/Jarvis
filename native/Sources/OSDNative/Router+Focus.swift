@@ -32,10 +32,7 @@ extension Router {
             }
         }
         var sheets = 0
-        if AXIsProcessTrusted(), let win = AXHelpers.mainWindowElement(pid: pid),
-           let arr = AXHelpers.attr(win, "AXSheets") as? [AnyObject] {
-            sheets = arr.count
-        }
+        if AXIsProcessTrusted(), let win = AXHelpers.mainWindowElement(pid: pid) { sheets = MediaWindow.sheets(of: win).count }
         return WindowSnap(normalIDs: normalIDs, panelIDs: panelIDs, sheets: sheets)
     }
 

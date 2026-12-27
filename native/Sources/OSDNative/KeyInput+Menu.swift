@@ -97,7 +97,7 @@ extension KeyInput {
         guard let (want, axMod) = ShortcutSpec.parseCmd(spec) else { return false }
         if want == "G" && axMod == 1, let win = AXHelpers.mainWindowElement(pid: pid) {
             let winId = AXHelpers.str(win, kAXIdentifierAttribute).lowercased()
-            let hasSheet = ((AXHelpers.attr(win, "AXSheets") as? [AnyObject])?.isEmpty == false)
+            let hasSheet = !MediaWindow.sheets(of: win).isEmpty
             if hasSheet || winId.contains("panel") { return true }
         }
         guard let item = findMenuItem(pid: pid, key: want, axMod: axMod) else { return false }

@@ -82,7 +82,7 @@ extension TextInput {
         if clicked == nil && focused == nil && !clickedFocus,
            let win = AXHelpers.mainWindowElement(pid: pid), !MediaWindow.isMedia(win) {
             // A modal sheet (Save, Open, alert) blocks the document behind it: never search behind it.
-            let root = ((AXHelpers.attr(win, "AXSheets") as? [AXUIElement]) ?? []).last ?? win
+            let root = MediaWindow.sheets(of: win).last ?? win
             focused = focusedChild(root).flatMap { editable($0) ? $0 : nil }
             if focused == nil { (focused, fields) = scan(root, isElectron: isElectron, editable: editable) }
         }

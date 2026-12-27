@@ -2,7 +2,7 @@
 // Plain cases are told apart by their words; the rest the talker decides (channel/claude-talker.js), which answers or says that it is work.
 import { slimRows, slimText } from "../fast/slim.js";
 import { asks, plainText } from "./live/split.js";
-import { corrects } from "./intent.js";
+import { corrects, SO_DO } from "./intent.js";
 
 const LEAD = /^\W*(?:(?:hey |ok(?:ay)?,? )?jarvis|oh|and|so|by the way|btw|quick question|one question|also|um+|uh+|well|wait|sorry|just curious|tell me|do you know|can you tell me|could you tell me|i wonder)\b[\s,:]*/i;
 const ASKING = /^(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|am|do|does|did|has|have|had|will|would|should|could|can|may|isn't|aren't|don't|didn't|quel\w*|qui|quand|o[uù]|pourquoi|comment|combien|est-ce|qu[eé]|cu[aá]l\w*|qui[eé]n|cu[aá]ndo|d[oó]nde|c[oó]mo|cu[aá]nt\w*|was|wer|wann|wo|warum|wie|welche\w*)\b/i;
@@ -28,7 +28,7 @@ export function sort(words) {
 }
 
 const NEWS = 7; // words
-const POINTS_BACK = /\b(?:he|she|they|it|its|him|her|them|his|hers|their|this|that|these|those|there|then|one|so)\b/i;
+const POINTS_BACK = /\b(?:he|she|they|it|its|him|her|them|his|hers|their|this|that|these|those|then|one|so)\b|(?<!\b(?:is|are|was|were) )\bthere\b/i;
 /** A question and something to do, said in one breath: { question, rest }, or null. Only what ends with a question mark counts as a question here. */
 export function halves(words) {
   const parts = String(words ?? "").trim().split(/(?<=[.?!])\s+/).filter(Boolean);
@@ -40,7 +40,7 @@ export function halves(words) {
   // News for the task is often no order: "they've swapped me, the Tuesday shift is now on Wednesday. How many shifts do I have?" (27 Dec 2026:
   // answered 36 s later, with the end of the task). A question that points back at the news ("is she allowed to?") stays with it.
   const news = plainText(told).split(" ").length >= NEWS && !POINTS_BACK.test(question);
-  return news || rest.some((p) => sort(p) === "change") ? { question, rest: told } : null;
+  return news || rest.some((p) => sort(p) === "change" || SO_DO.test(p)) ? { question, rest: told } : null;
 }
 
 // What the user said earlier is asked for again ("which day did I say the rubbish goes out?", 27 Dec 2026: it stood after the 300 letters

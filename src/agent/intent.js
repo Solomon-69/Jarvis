@@ -107,6 +107,7 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
   if (/\?\s*$/.test(lastAnswer ?? "") && n <= 12) return true;
   if (n >= 2 && n <= 16 && QUESTION.test(text)) return true;
   if (running && CORRECTS.test(text) && n >= 2) return true;
+  if (SO_DO.test(text)) return true; // "my uncle can't have cow's milk, so please add pecorino as well" (left out, 27 Dec 2026)
   return n <= 4 && SHORT_REPLY.test(text) && !!running;
 }
 
@@ -114,7 +115,7 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
 // "nothing" when it held no request (delegate-verdict.js), so only talk that is plainly about or to other people is left out here.
 const TO_OTHERS = /^\W*(?:(?:and|so|yeah|no|well|oh)[\s,]+)*(?:he|she|they|we|mum|mom|dad|il|elle|ils|elles|nous|on|él|ella|ellos)\b|\b(?:love you|see you|bye|good ?night|how are you|dinner'?s)\b/i;
 // "He's already drawn Neptune, so leave that one out and put Mercury in instead" (left out, 27 Dec 2026): it is about somebody, and asks for something.
-const SO_DO = /[,.;]\s*(?:so|then)\s+(?:please\s+|just\s+|can you\s+|could you\s+)?(?:leave|put|take|swap|change|use|make|move|add|remove|delete|drop|skip|replace|write|send|open|close|give|do|keep|start|stop|turn|show|find|include|exclude|tell|check|set|cut|begin)\b/i;
+export const SO_DO = /[,.;]\s*(?:so|then)\s+(?:please\s+|just\s+|can you\s+|could you\s+)?(?:leave|put|take|swap|change|use|make|move|add|remove|delete|drop|skip|replace|write|send|open|close|give|do|keep|start|stop|turn|show|find|include|exclude|tell|check|set|cut|begin)\b/i;
 export const GOES_ON_MS = 12_000;
 export function goesOnTalking(text, { sinceLast = Infinity } = {}) {
   return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && (!TO_OTHERS.test(text) || SO_DO.test(text));

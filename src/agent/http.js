@@ -153,12 +153,13 @@ export async function agentRoute(req, res, url, runs) {
       const cut = text !== body.text.trim() ? { text } : {};
       if (body.strict !== true) runs.room.called();
       else if (runs.room.leavesOut(text)) { runs.live?.unsaid(text); runs.room.overheard(text); runs.rt.log?.("agent intent ignored by room"); return json(res, 200, { instruction: false, reason: "others are talking", by: "room", room: true }); }
+      if (body.strict !== true) runs.rt.voice?.meant?.(body.text); // called by its name: whose voice this conversation belongs to (voice/whose.js)
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
       const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, strict: body.strict === true });
       if (body.strict === true && verdict?.instruction) runs.room.taken();
-      if (verdict?.instruction && verdict.reason !== "said during a task") runs.rt.voice?.meant?.(body.text); // whose voice this conversation belongs to (voice/whose.js)
+      if (verdict?.instruction && verdict.reason !== "said during a task") runs.rt.voice?.meant?.(body.text);
       if (body.strict === true && verdict?.instruction === false) { runs.room.overheard(text); if (runs.room.over) return json(res, 200, { ...verdict, room: true }); }
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }

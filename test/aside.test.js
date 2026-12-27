@@ -24,6 +24,8 @@ test("a question and an order in one breath are told apart", () => {
   assert.deepEqual(halves("Make it blue. How many cards are in a deck?"), { question: "How many cards are in a deck?", rest: "Make it blue." });
   const swapped = "Oh, hang on, they've swapped me, the Tuesday shift is now on Wednesday, so the exercises moved round too much.";
   assert.deepEqual(halves(`${swapped} How many shifts do I have next week?`), { question: "How many shifts do I have next week?", rest: swapped });
+  const read = "She's already read Persuasion twice, so leave that one out and put Rebecca in instead.";
+  assert.deepEqual(halves(`${read} How many of us are there in the club?`), { question: "How many of us are there in the club?", rest: read }); // 27 s late
   assert.equal(halves("My sister is coming over on Tuesday evening with the baby. Is she allowed to park here?"), null);
   for (const one of ["What's the capital of Peru?", "Make it blue. Then sort it.", "Can you make it blue? And move it up.", "Which one? The blue one.", "How high is it? And how old?"]) assert.equal(halves(one), null, one);
 });

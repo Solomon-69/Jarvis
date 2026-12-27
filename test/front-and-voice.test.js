@@ -59,3 +59,8 @@ test("later in a conversation only words meant for the app go through", async ()
   assert.equal((await classifyIntent(null, "un eau chaude", {}, { strict: true })).instruction, false);
   assert.equal((await classifyIntent(null, "un eau chaude", {})).instruction, true);
 });
+
+test("a reason and an order in one sentence is a request, also without the name", () => {
+  assert.equal(plainlyMeant("My uncle can't have cow's milk, so please add pecorino romano as well, and put a star next to the ones he can eat.", {}), true);
+  assert.equal(plainlyMeant("He was late again, so we went without him.", {}), false);
+});
