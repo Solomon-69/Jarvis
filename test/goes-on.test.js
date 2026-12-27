@@ -13,6 +13,13 @@ test("a goal that was to be reached is not given up: the answer goes back every 
   assert.equal(g.against("Not done: still open", { said }), null, "nothing tried since: it may end");
 });
 
+test("an offer to do less does not end it, a question about something that is missing does", () => {
+  const less = "I haven't got 25,000: five near-perfect rounds in a row is beyond what I can reliably do. Only you can change the goal: shall I play one full game for the best score I can instead?";
+  assert.match(worked().against(less, { said: GAME }), /The goal stays as they said it/);
+  assert.equal(worked().against("Which of the two maps do you mean?", { said: GAME }), null);
+  assert.equal(worked().against("It asks for a password. Shall I wait?", { said: ["Move the photos"] }), null);
+});
+
 test("an ordinary task gets one more way, then its honest end", () => {
   const g = worked(), said = ["Move the photos into the album"];
   assert.match(g.against("Couldn't find the album.", { said }), /one more way/);

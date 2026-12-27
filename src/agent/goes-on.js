@@ -2,7 +2,8 @@
 // place it closely enough, so I've stopped there" (27 Dec 2026), and nobody had told it to stop. The answer goes back once, or, when the user
 // asked to go on until something is reached, again and again as long as something was tried in between. What only the user can do ends it at once.
 const LASTS = /\b(?:until|till|as long as|as often as|keep (?:going|trying|playing|at it)|don't (?:stop|give up)|every (?:single )?(?:round|level|one)|all (?:the )?(?:rounds|levels|points)|flawless|perfect (?:game|score)|full (?:score|marks|points)|maximum|begin a(?: fresh|nother| new)|start (?:over|again|a new|another)|\d[\d,. ]*(?:thousand)? points|jusqu'à|hasta que|bis (?:du|es|alles))\b/i;
-const THEIRS = /\b(?:password|passcode|passwort|mot de passe|contraseña|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|account|touch ?id|face ?id|permission|allow|access|switch(?:ed)? on|verification|captcha|robot|human|code|pay|payment|card|buy|paid|subscription|licen[cs]e|confirm|you (?:asked|told|said) me (?:not|to stop)|you stopped|high-risk|not allowed|never do|won't)\b|\?\s*$/i;
+const THEIRS = /\b(?:password|passcode|passwort|mot de passe|contraseña|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|account|touch ?id|face ?id|permission|allow|access|switch(?:ed)? on|verification|captcha|robot|human|code|pay|payment|card|buy|paid|subscription|licen[cs]e|confirm|you (?:asked|told|said) me (?:not|to stop)|you stopped|high-risk|not allowed|never do|won't)\b/i;
+const ASKS = /\?\s*$/, LESS = /\b(?:shall|should|may|can) I\b[^.]*\?\s*$|\b(?:do you want me|would you like|is it (?:ok|enough|fine))\b[^.]*\?\s*$|\binstead\?\s*$/i; // "shall I play one game for the best score instead?" makes the goal smaller, it asks for nothing that is needed
 const MOST = 40, BETWEEN = 3; // times it is sent back in a long job, and what must have been tried since the last time
 
 export class GoesOn {
@@ -14,11 +15,11 @@ export class GoesOn {
   /** What to send back instead of showing "not done", or null when it may end. */
   against(answer, { said = [], refused = false } = {}) {
     const text = String(answer ?? ""), lasts = LASTS.test(said.join(" \n "));
-    if (refused || !this.tried || THEIRS.test(text) || this.sent >= (lasts ? MOST : 1) || (this.sent && this.tried < BETWEEN)) return null;
+    if (refused || !this.tried || (THEIRS.test(text) && !(lasts && LESS.test(text))) || (ASKS.test(text) && !(lasts && LESS.test(text))) || this.sent >= (lasts ? MOST : 1) || (this.sent && this.tried < BETWEEN)) return null;
     this.sent += 1;
     this.tried = 0;
     return lasts
-      ? "Not shown to the user: they asked you to go on until it is reached, and nothing you wrote is something only they can do. Go on now. Stuck at this place: leave it and begin a new one, look at it another way, or come back to it later. Do not report in between."
+      ? "Not shown to the user: they asked you to go on until it is reached, and nothing you wrote is something only they can do. The goal stays as they said it: do not make it smaller and do not ask whether to. That one try fails is expected. Go on now. Stuck at this place: leave it and begin a new one, look at it another way, or come back to it later. Do not report in between."
       : "Not shown to the user yet: it is not done, and nothing you wrote is something only they can do. Try one more way that you have not tried, now, and check it. If that does not work either, reply with done: false, say in plain words what is missing and leave nothing half open.";
   }
 }
