@@ -113,9 +113,11 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
 // Said straight after the last words to the app ("the blue one, not the red one"): it goes on with them. The agent itself answers
 // "nothing" when it held no request (delegate-verdict.js), so only talk that is plainly about or to other people is left out here.
 const TO_OTHERS = /^\W*(?:(?:and|so|yeah|no|well|oh)[\s,]+)*(?:he|she|they|we|mum|mom|dad|il|elle|ils|elles|nous|on|él|ella|ellos)\b|\b(?:love you|see you|bye|good ?night|how are you|dinner'?s)\b/i;
+// "He's already drawn Neptune, so leave that one out and put Mercury in instead" (left out, 27 Dec 2026): it is about somebody, and asks for something.
+const SO_DO = /[,.;]\s*(?:so|then)\s+(?:please\s+|just\s+|can you\s+|could you\s+)?(?:leave|put|take|swap|change|use|make|move|add|remove|delete|drop|skip|replace|write|send|open|close|give|do|keep|start|stop|turn|show|find|include|exclude|tell|check|set|cut|begin)\b/i;
 export const GOES_ON_MS = 12_000;
 export function goesOnTalking(text, { sinceLast = Infinity } = {}) {
-  return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && !TO_OTHERS.test(text);
+  return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && (!TO_OTHERS.test(text) || SO_DO.test(text));
 }
 
 /** Joins two takes: a space between Latin ones, a comma between Chinese ones that have no punctuation. */

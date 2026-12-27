@@ -95,4 +95,7 @@ project's license.
 
 - Parakeet Ultra: [moondream/parakeet-ultra](https://huggingface.co/moondream/parakeet-ultra), after NVIDIA's parakeet-tdt-0.6b-v3, as Core ML by
   [FluidInference](https://huggingface.co/FluidInference/parakeet-ultra-coreml), CC-BY-4.0. Downloaded when chosen, unchanged, not part of the app.
+- CAM++, which tells one voice from another: by the 3D-Speaker team at Alibaba, from [FunASR](https://github.com/modelscope/FunASR) (its MODEL_LICENSE), as Core ML by
+  [FluidInference](https://huggingface.co/FluidInference/campplus-coreml). Downloaded with the model above, unchanged, not part of the app.
+- The average voice in `src/voice/average-voice.js` was measured on [LibriSpeech dev-clean-2](https://www.openslr.org/31/) (Panayotov, Povey, Vassil and others), CC BY 4.0.
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) by Fluid Inference, Apache License 2.0, is part of the program `JarvisEar` that runs it.

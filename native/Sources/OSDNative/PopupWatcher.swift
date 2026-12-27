@@ -124,7 +124,7 @@ final class PopupWatcher: @unchecked Sendable {
     private static func boxes(_ w: AXUIElement) -> [AXUIElement] {
         let sub = AXHelpers.str(w, kAXSubroleAttribute)
         if sub == "AXDialog" || sub == "AXSystemDialog" || (AXHelpers.attr(w, kAXModalAttribute) as? Bool) == true { return [w] }
-        return AXHelpers.children(w).filter { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole }
+        return MediaWindow.sheets(of: w)
     }
 
     private static func read(_ box: AXUIElement, pid: pid_t, app: String, name: String, kind: String) -> Popup? {

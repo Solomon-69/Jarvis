@@ -4,7 +4,7 @@
 // 127.0.0.1 and nothing listens on the network. A model folder is recognised by its files, so a user's
 // own sherpa-onnx streaming model works too.
 
-import { CHIP_FILES, CHIP_SIZE, chipEar } from "./chip-model.js";
+import { CHIP_FILES, CHIP_SIZE, chipEar, PRINT_FILES, PRINT_SIZE } from "./chip-model.js";
 
 const RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download";
 const NPM = "https://registry.npmjs.org";
@@ -47,7 +47,7 @@ const EU = ["en", "fr", "es", "bg", "hr", "cs", "da", "nl", "et", "fi", "de", "e
 const CHIP = { id: "parakeet-ultra", engine: "neural", name: "Parakeet Ultra", badge: "Best on this Mac", recommended: true,
   languages: EU, punctuation: true, accuracy: 5, speed: 5, words: 94, delay: 0.1, brand: "nvidia",
   detail: "Runs on this Mac's own AI chip: the fewest mistakes, and next to no wait. 25 European languages.",
-  files: CHIP_FILES, size: CHIP_SIZE };
+  files: [...CHIP_FILES, ...PRINT_FILES], size: CHIP_SIZE + PRINT_SIZE };
 
 /** The models of this computer: the one for the chip first where there is one, and then it is the one to recommend. */
 export const modelsHere = (ear = chipEar()) => (ear ? [CHIP, ...MODELS.map((m) => ({ ...m, recommended: false }))] : MODELS);

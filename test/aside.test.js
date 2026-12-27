@@ -22,6 +22,9 @@ test("a question, a change and what only a model can tell", () => {
 test("a question and an order in one breath are told apart", () => {
   assert.deepEqual(halves("What's the difference between a viaduct and an aqueduct? And do the Brooklyn Bridge too, please."), { question: "What's the difference between a viaduct and an aqueduct?", rest: "And do the Brooklyn Bridge too, please." });
   assert.deepEqual(halves("Make it blue. How many cards are in a deck?"), { question: "How many cards are in a deck?", rest: "Make it blue." });
+  const swapped = "Oh, hang on, they've swapped me, the Tuesday shift is now on Wednesday, so the exercises moved round too much.";
+  assert.deepEqual(halves(`${swapped} How many shifts do I have next week?`), { question: "How many shifts do I have next week?", rest: swapped });
+  assert.equal(halves("My sister is coming over on Tuesday evening with the baby. Is she allowed to park here?"), null);
   for (const one of ["What's the capital of Peru?", "Make it blue. Then sort it.", "Can you make it blue? And move it up.", "Which one? The blue one.", "How high is it? And how old?"]) assert.equal(halves(one), null, one);
 });
 
@@ -120,4 +123,10 @@ test("what one may or can do is a question; what Jarvis shall do is an order", (
   for (const q of ["Can I give them milk?", "Could it snow in May?", "Will they need a visa?", "Should I bring a coat?"]) assert.equal(sort(q), "question", q);
   for (const c of ["Can you move the title up?", "Would you make it blue?"]) assert.equal(sort(c), "change", c);
   assert.equal(sort("Can we have it a bit bigger"), "unsure");
+});
+
+test("what the user said in the request before is kept whole for a question about it", () => {
+  const long = "We let our little flat by the sea to holiday guests, and they keep ringing me with the same questions. Can you write them a guide in Pages, with these headings in this order: Welcome, Heating, Rubbish, Parking, Wifi, and Around the corner? The heating switch is by the front door, rubbish goes out on Tuesdays, and the wifi network is called Seagull.";
+  const told = record({ instruction: "Take the parking part out.", stats: {} }, { before: [{ instruction: long, answer: "The guide is written." }] });
+  assert.match(told, /rubbish goes out on Tuesdays/);
 });

@@ -62,6 +62,7 @@ enum AXTree {
             let i = nextIndex.take(winEl)
             map[i] = winEl
             lines.append("\(i) \(MediaDocument.note(title: winTitle))")
+            for sheet in MediaWindow.sheets(of: winEl) { walk(sheet, depth: 1, lines: &lines, map: &map, labels: &labels, nextIndex: nextIndex) }
         } else {
             walk(winEl, depth: 0, lines: &lines, map: &map, labels: &labels, nextIndex: nextIndex)
         }

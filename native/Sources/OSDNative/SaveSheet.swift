@@ -28,7 +28,7 @@ enum SaveSheet {
         AXUIElementSetMessagingTimeout(app, 1)
         guard let wins = AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return true } // it does not answer: then nobody knows
         return wins.contains { win in
-            if AXHelpers.children(win).contains(where: { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole as String }) || AXHelpers.bool(win, kAXModalAttribute) == true { return true }
+            if !MediaWindow.sheets(of: win).isEmpty || AXHelpers.bool(win, kAXModalAttribute) == true { return true }
             guard let button = AXHelpers.attr(win, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
             return AXHelpers.bool(button as! AXUIElement, kAXEditedAttribute) == true
         }
@@ -38,7 +38,7 @@ enum SaveSheet {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)
         for win in (AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
-            let sheets = AXHelpers.children(win).filter { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole as String }
+            let sheets = MediaWindow.sheets(of: win)
             for box in sheets.isEmpty && AXHelpers.str(win, kAXSubroleAttribute) == kAXDialogSubrole as String ? [win] : sheets { if let hit = search(box, id, 0) { return hit } }
         }
         return nil

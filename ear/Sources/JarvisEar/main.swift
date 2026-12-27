@@ -1,6 +1,7 @@
 // JarvisEar <model folder> [ultra|v3|v2|nano]: a speech model on the Neural Engine, for the voice worker (src/voice/neural.js). Nothing is
 // downloaded, kept or sent from here. In, on stdin: frames of [kind: UInt32][bytes: UInt32][payload], little-endian.
 //   1  audio of the utterance so far, Float32 at 16 kHz     -> {"id":n,"text":"…","ms":12}, n counting these frames from 1
+//   3  a piece of sound, Float32 at 16 kHz              -> {"print":[192 numbers]}, whose voice it is; empty without that model
 //   2  the names on the screen, a JSON list of strings: they are heard more easily from the next reading on (v3 and ultra)
 // Out, on stdout, a line of JSON each; the first is {"ready":true,"ms":…} or {"error":"…"}.
 import FluidAudio
@@ -40,7 +41,9 @@ do {
     // The first reading sets the chip up: it is done now, not on the first words.
     _ = try? await ear.hear([Float](repeating: 0, count: 16000))
 } catch { say(["error": "\(error)"]); exit(1) }
-say(["ready": true, "ms": since(began)])
+let prints = Prints(URL(fileURLWithPath: args[1]))
+if prints.ready { _ = await prints.of([Float](repeating: 0.01, count: 32000)) }
+say(["ready": true, "ms": since(began), "prints": prints.ready])
 
 var id = 0
 while let head = read(8) {
@@ -50,6 +53,11 @@ while let head = read(8) {
     if kind == 2 {
         let names = (try? JSONSerialization.jsonObject(with: body) as? [String]) ?? []
         await ear.names(names)
+        continue
+    }
+    if kind == 3 {
+        let v = await prints.of(body.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) })
+        say(["print": v.map { (Double($0) * 10000).rounded() / 10000 }])
         continue
     }
     guard kind == 1 else { continue }

@@ -27,16 +27,25 @@ export function sort(words) {
   return "unsure";
 }
 
+const NEWS = 7; // words
+const POINTS_BACK = /\b(?:he|she|they|it|its|him|her|them|his|hers|their|this|that|these|those|there|then|one|so)\b/i;
 /** A question and something to do, said in one breath: { question, rest }, or null. Only what ends with a question mark counts as a question here. */
 export function halves(words) {
   const parts = String(words ?? "").trim().split(/(?<=[.?!])\s+/).filter(Boolean);
   if (parts.length < 2) return null;
   const isAsked = (p) => /\?$/.test(p) && plainText(p).split(" ").length > 3 && sort(p) === "question";
   const asked = parts.filter(isAsked), rest = parts.filter((p) => !isAsked(p));
-  return asked.length && rest.some((p) => sort(p) === "change") ? { question: asked.join(" "), rest: rest.join(" ") } : null;
+  if (!asked.length || !rest.length) return null;
+  const question = asked.join(" "), told = rest.join(" ");
+  // News for the task is often no order: "they've swapped me, the Tuesday shift is now on Wednesday. How many shifts do I have?" (27 Dec 2026:
+  // answered 36 s later, with the end of the task). A question that points back at the news ("is she allowed to?") stays with it.
+  const news = plainText(told).split(" ").length >= NEWS && !POINTS_BACK.test(question);
+  return news || rest.some((p) => sort(p) === "change") ? { question, rest: told } : null;
 }
 
-const STEPS = 14, SCREEN = 1800;
+// What the user said earlier is asked for again ("which day did I say the rubbish goes out?", 27 Dec 2026: it stood after the 300 letters
+// that were kept, and the answer took half a minute): their words are kept whole, as far as anybody speaks in one go.
+const STEPS = 14, SCREEN = 1800, SAID = 1600, EARLIER = 6;
 const brief = (s) => { const v = JSON.stringify(s); return v.length > 110 ? `${v.slice(0, 107)}…` : v; };
 const cut = (s, n) => { const t = String(s ?? ""); return t.length > n ? `${t.slice(0, n)}…` : t; };
 
@@ -47,7 +56,7 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
   try { screen = last ? cut(slimText(slimRows(last[1])), SCREEN) : ""; } catch { screen = cut(last?.[1], SCREEN); }
   return [
     `It is ${new Date(now).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.`,
-    ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, 300)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
+    ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, SAID)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
     `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.told ?? run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
     steps.length ? `Steps carried out so far (${steps.length}${steps.length > most ? `, the last ${most}` : ""}):\n${steps.slice(-most).join("\n")}` : "No step was carried out yet.",
     screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
@@ -55,7 +64,7 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
 }
 
 const ROOM = "\n(The microphone hears everybody in the room, and these words do not say that they are for you. When they fit the task or change what it is about, they are: WORK, or the answer. When they have nothing to do with it: NOTHING.)";
-const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-2) }));
+const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) }));
 
 /** A question that sounds finished is thought about at once, while the app still waits whether more comes (about a second): the same words
  *  then find their answer on the way. One guess at a time; other words are asked anew. */

@@ -16,11 +16,15 @@ const WORK = /\b(?:put|write|make|add|compare|sort|save|copy|paste|tell|give|sen
 const QUESTION = /\b(?:how|what|which|who|when|where|why|whether)\b/i, MOST_WORDS = 9;
 export const isWork = (what, text) => WORK.test(what) || what.split(/\s+/).length > MOST_WORDS || (QUESTION.test(what) && !/\bfor\s+["“]?(?:how|what|which|who|when|where|why)\b/i.test(text)) || (what.match(/,/g) ?? []).length > 1;
 
+// "a note called Invitation, asking Ivo along, saying when it is and telling him the food is safe" (27 Dec 2026: these very words became the
+// note): what the note is to do, not what it says. "a note called Milk: tell Anna" has no comma before such a word and stays quick.
+const ABOUT_IT = /(?:,|\band)\s+(?:and\s+)?(?:asking|telling|inviting|thanking|reminding|explaining|describing|listing|naming|comparing|giving|showing|answering|apologi[sz]ing|mentioning|suggesting|warning|saying (?:when|where|what|who|why|how|which|that))\b/i;
+
 /** Does this quick plan leave out, or take literally, a part of the request? */
 export function doubtful(plan) {
   return (plan?.rounds ?? []).flat().some(({ name, args = {} }) => {
     if (FREE.some((k) => typeof args[k] === "string" && MORE.test(args[k]))) return true;
-    if (name === "new_note" && COMPOSE.test(args.text ?? "")) return true;
+    if (name === "new_note" && (COMPOSE.test(args.text ?? "") || ABOUT_IT.test(args.text ?? ""))) return true;
     if (name === "reminders" && REPEATS.test(args.title ?? "")) return true;
     if (name === "open_app" && args.search && (NOT_WEB.test(args.search) || isWork(args.search, `for ${args.search}`))) return true;
     if (args.action === "make_list" && /\s(?:with|containing|and add)\s/i.test(args.list ?? "")) return true;

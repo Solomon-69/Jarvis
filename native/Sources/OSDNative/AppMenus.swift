@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 import OSDNativeSupport
@@ -6,6 +7,7 @@ import OSDNativeSupport
 /// ("File", "Export To", "PDF…"). Nothing shows on the screen and the app may stay behind.
 enum AppMenus {
     private static let most = 900
+    private static let starting = 15.0, patience = 4.0 // seconds
     // Menus that hold what the person did or has, not what the app can do: their items are never listed.
     private static let personal = try? NSRegularExpression(
         pattern: "^(open recent|recent.*|recently.*|history|bookmarks|favou?rites|services|share|window|people|profiles|accounts?|ouvrir l.élément récent|historique|signets|partager|fenêtre)$", options: .caseInsensitive)
@@ -14,8 +16,14 @@ enum AppMenus {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1.0)
-        guard let bar = AXHelpers.attr(app, kAXMenuBarAttribute) else { throw NativeError.notFound("no menu bar") }
-        return bar as! AXUIElement
+        // An app that has only just been opened gets its menus a moment later (Notes, 27 Dec 2026: "File > New Note" failed).
+        let one = NSRunningApplication(processIdentifier: pid), young = one?.launchDate.map { -$0.timeIntervalSinceNow < starting } ?? false
+        let until = Date().addingTimeInterval(young || one?.isFinishedLaunching == false ? patience : 0)
+        while true {
+            if let bar = AXHelpers.attr(app, kAXMenuBarAttribute) { return bar as! AXUIElement }
+            guard Date() < until else { throw NativeError.notFound("no menu bar") }
+            usleep(60_000)
+        }
     }
 
     private static func items(of el: AXUIElement) -> [AXUIElement] {

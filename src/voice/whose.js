@@ -1,0 +1,115 @@
+// Whose voice is it? People near the Mac talk on while its user speaks to Jarvis: their words were read as the user's, and as long as they
+// talked the user's sentence was never "over" (27 Dec 2026: two requests without any reaction). The voice whose words Jarvis carried out is the
+// user's of this conversation. Two pieces of sound in a row that are plainly not that voice are somebody else: they count as quiet, and are
+// silenced before the words are read. What is uncertain or too short to tell stays in. Another person comes in by saying "Jarvis".
+// A voiceprint (192 numbers) is kept in memory only, never on disk and never sent. Measured on 26 real people: no piece of the user's own
+// voice lost, about nine of ten pieces of other people noticed (Notes/Voiceprint.md).
+import { AVERAGE } from "./average-voice.js";
+
+const RATE = 16000;
+export const PIECE = 2 * RATE, STEP = RATE / 4;
+const VOICED = 0.6;            // of a piece has to be voice, else it says nothing about whose
+const LOWEST = 0.2, HIGHEST = 0.35, SHARE = 0.4; // below this likeness it is somebody else: a share of how alike the user's own pieces are
+const ALIKE = 0.45;            // from here it is surely the same person
+const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
+const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
+const KEEP = 40 * RATE, POOL = 40, PEOPLE = 5, LATELY = 6;
+const NAMED = /\b(?:jarvis|jarviss?|jervis|charvis|travis|jarves)\b/i;
+
+const unit = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n); };
+const centred = (v) => unit(Array.from(v, (x, i) => x - AVERAGE[i]));
+export const likeness = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
+const middle = (all) => unit(all[0].map((_, i) => all.reduce((n, v) => n + v[i], 0)));
+const words = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** One person: pieces of their voice, their middle, and below which likeness a piece is not theirs. */
+export function person(pieces) {
+  const own = middle(pieces);
+  const level = pieces.length < 2 ? 0.5 : pieces.reduce((n, v, i) => n + likeness(v, middle(pieces.filter((_, j) => j !== i))), 0) / pieces.length;
+  return { pieces, own, limit: Math.min(HIGHEST, Math.max(LOWEST, SHARE * level)) };
+}
+
+/** The people of earlier conversations, newest first: known again from their first two seconds. */
+export class Known {
+  constructor() { this.people = []; }
+  find(v) { return this.people.find((p) => likeness(v, p.own) >= ALIKE) ?? null; }
+  keep(p, was) { this.people = [p, ...this.people.filter((x) => x !== was && x !== p && likeness(x.own, p.own) < ALIKE)].slice(0, PEOPLE); }
+}
+
+export class Whose {
+  /** `print(samples)` -> a promise of a voiceprint, or null; `known`: people met before. */
+  constructor({ print, known = new Known(), log = () => {} }) {
+    Object.assign(this, { print, known, log });
+    this.at = 0; this.ring = new Float32Array(0); this.voiced = []; this.since = 0; this.still = 0;
+    this.heard = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0;
+  }
+
+  /** Somebody else is speaking just now. */
+  get other() { return this.low >= 2; }
+
+  /** One window of sound, and whether it holds a voice; answers whether it holds the user's (or one not known yet). */
+  feed(window, voice) {
+    this.at += window.length;
+    const ring = new Float32Array(Math.min(PIECE, this.ring.length + window.length));
+    const old = this.ring.subarray(Math.max(0, this.ring.length + window.length - PIECE));
+    ring.set(old); ring.set(window, old.length); this.ring = ring;
+    this.voiced.push(voice); if (this.voiced.length > PIECE / window.length) this.voiced.shift();
+    this.still = voice ? 0 : this.still + window.length;
+    if (this.still >= PAUSE) { this.low = 0; this.fresh = this.at; }
+    this.since += window.length;
+    if (voice && this.since >= STEP && ring.length === PIECE && this.voiced.filter(Boolean).length >= VOICED * this.voiced.length) { this.since = 0; this.look(ring.slice(), this.at); }
+    return voice && !this.other;
+  }
+
+  look(samples, to) {
+    const p = this.print(samples).then((raw) => {
+      if (!raw?.length) return;
+      const v = centred(raw);
+      this.heard.push({ from: to - samples.length, to, v });
+      while (this.heard.length && this.heard[0].to < this.at - KEEP) this.heard.shift();
+      if (!this.user) { const one = this.known.find(v); if (one) { this.user = one; this.log("a voice known from before"); } }
+      if (this.user && to > this.fresh) this.low = likeness(v, this.user.own) < this.user.limit ? this.low + 1 : 0;
+    }, () => {}).finally(() => this.under.delete(p));
+    this.under.add(p);
+  }
+
+  /** `samples`, which began at `from`, without what somebody else said: { samples, theirs: the share of others, 0 to 1 }. */
+  async only(samples, from) {
+    if (this.under.size) await Promise.all(this.under);
+    if (!this.user) return { samples, theirs: 0 };
+    const pieces = this.heard.filter((h) => h.to > from && h.from < from + samples.length).map((h) => ({ ...h, like: likeness(h.v, this.user.own) }));
+    if (!pieces.some((h) => h.like < this.user.limit)) return { samples, theirs: 0 };
+    const out = samples.slice();
+    let theirs = 0, known = 0;
+    for (let i = 0; i < out.length; i += STEP) {
+      const mid = from + i + STEP / 2, over = pieces.filter((h) => h.from <= mid && h.to >= mid), near = over.filter((h) => Math.abs((h.from + h.to) / 2 - mid) <= NEAR), ask = near.length ? near : over;
+      if (!ask.length) continue;
+      known += 1;
+      if (ask.every((h) => h.like < this.user.limit)) { out.fill(0, i, i + STEP); theirs += 1; }
+    }
+    return { samples: theirs ? out : samples, theirs: known ? theirs / known : 0 };
+  }
+
+  /** The words of an utterance were read: kept for a moment, until it is known whether they were meant for Jarvis. */
+  read(text, from, to) { if (words(text)) this.lately = [...this.lately, { text: words(text), from, to }].slice(-LATELY); }
+
+  /** `text` was a request that Jarvis carries out: whoever said it is the user of this conversation. */
+  async meant(text) {
+    const t = words(text), one = this.lately.findLast((u) => u.text === t || (u.text.length > 8 && t.includes(u.text)) || (t.length > 8 && u.text.includes(t)));
+    if (!one) return;
+    if (this.under.size) await Promise.all(this.under);
+    const said = this.heard.filter((h) => h.from >= one.from - RATE / 2 && h.to <= one.to + RATE / 2).map((h) => h.v);
+    if (!said.length) return;
+    const was = this.user;
+    const same = was && said.some((v) => likeness(v, was.own) >= was.limit);
+    if (was && !same && !NAMED.test(one.text)) return; // not the user, and not called by name: nothing to learn from
+    const seed = same ? was.own : said[0], more = said.filter((v) => likeness(v, seed) >= ALIKE);
+    if (!more.length) return;
+    this.user = person([...(same ? was.pieces : []), ...more].slice(-POOL));
+    this.known.keep(this.user, same ? was : null);
+    if (!same) { this.low = 0; this.log(was ? "another voice, called by name" : "the voice of this conversation"); }
+  }
+
+  /** Words of somebody else count when they call Jarvis by its name. */
+  static named(text) { return NAMED.test(String(text ?? "")); }
+}

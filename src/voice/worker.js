@@ -12,11 +12,13 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { Ear } from "./neural.js";
 import { Spoken } from "./spoken.js";
+import { Known, Whose } from "./whose.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
 let ear = null, sherpa = null, recognizer = null, mode = "online", vadConfig = null;
-const streams = new Map();
+const streams = new Map(), known = new Known(); // voices of earlier conversations, in memory only
+let talking = null; // the stream opened last
 
 function send(msg) { process.send?.(msg); }
 
@@ -76,9 +78,20 @@ function decodeWhole(samples) {
   return recognizer.getResult(stream).text;
 }
 
+/** Only the user's words: what somebody else said meanwhile is silenced first. When nothing is left, theirs count if they call Jarvis by name. */
+async function decodeTheirs(whose, samples, { settled, from }) {
+  const own = await whose.only(samples, from), nothingLeft = own.theirs > 0.95;
+  if (nothingLeft && !settled) return "";
+  const text = await decodeWhole(nothingLeft ? samples : own.samples);
+  if (nothingLeft && !Whose.named(text)) { console.error(`whose voice: ${(samples.length / SAMPLE_RATE).toFixed(1)} s of somebody else left out`); return ""; }
+  if (settled) whose.read(text, from, from + samples.length);
+  return text;
+}
+
 function openOffline(sid) {
   const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0, at: 0 };
-  s.spoken = new Spoken({ decode: decodeWhole, ...(ear && { every: 0.12 }), result: (text, { final = false, settled = false, count }) => {
+  if (ear?.prints) s.whose = new Whose({ print: (x) => ear.print(x), known, log: (t) => console.error(`whose voice: ${t}`) });
+  s.spoken = new Spoken({ decode: s.whose ? (x, how) => decodeTheirs(s.whose, x, how) : decodeWhole, ...(ear && { every: 0.12 }), ...(s.whose && { runUp: () => (s.whose.other ? 2.2 : 0.9) }), result: (text, { final = false, settled = false, count }) => {
     send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled, count, at: s.at });
     if (final) s.segment += 1;
   } });
@@ -95,7 +108,8 @@ function feedOffline(s, samples) {
     s.at += window.length; // how much of the take has been listened to
     s.vad.acceptWaveform(window);
     while (!s.vad.isEmpty()) s.vad.pop(); // only whether there is a voice is asked of it; the audio is kept in s.spoken
-    s.spoken.feed(window, s.vad.isDetected());
+    const voice = s.vad.isDetected();
+    s.spoken.feed(window, s.whose ? s.whose.feed(window, voice) : voice);
   }
   s.pending = all.slice(i);
 }
@@ -113,6 +127,7 @@ process.on("message", (m) => {
         ear?.names(m.list);
         break;
       case "open":
+        talking = m.sid;
         streams.set(m.sid, mode === "offline"
           ? openOffline(m.sid)
           : { stream: recognizer.createStream(), segment: 0, last: "" });
@@ -125,6 +140,9 @@ process.on("message", (m) => {
         break;
       case "taken": // the app acted on the settled words of segment m.segment
         if (s?.spoken && m.segment === s.segment) { s.segment += 1; s.spoken.taken(m.count); }
+        break;
+      case "meant": // these words were a request that Jarvis carries out: the voice that said them is the user's
+        void streams.get(talking)?.whose?.meant(m.text);
         break;
       case "done":
         if (!s) return;

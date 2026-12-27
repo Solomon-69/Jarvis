@@ -158,6 +158,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
       const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, strict: body.strict === true });
       if (body.strict === true && verdict?.instruction) runs.room.taken();
+      if (verdict?.instruction && verdict.reason !== "said during a task") runs.rt.voice?.meant?.(body.text); // whose voice this conversation belongs to (voice/whose.js)
       if (body.strict === true && verdict?.instruction === false) { runs.room.overheard(text); if (runs.room.over) return json(res, 200, { ...verdict, room: true }); }
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }

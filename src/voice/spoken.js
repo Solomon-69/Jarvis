@@ -10,7 +10,7 @@ const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the
 
 export class Spoken {
   /** `decode(samples)` -> text, or a promise of it (a recogniser of its own process: meanwhile the listening goes on); `result(text, { final, settled })`; `clock()` in ms. */
-  constructor({ decode, result, clock = () => performance.now(), every = EVERY_S }) { Object.assign(this, { decode, result, clock, every }); this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
+  constructor({ decode, result, clock = () => performance.now(), every = EVERY_S, runUp = () => PREROLL_S }) { Object.assign(this, { decode, result, clock, every, runUp }); this.at = 0; this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
 
   idle() { this.gen += 1; this.reading = null; this.again = null; this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
 
@@ -19,8 +19,9 @@ export class Spoken {
   /** One window of audio; `voice`: the detector hears a voice (it holds on for a moment after the last sound). */
   feed(samples, voice) {
     if (this.late) return void this.late.push([samples.slice(), voice]); // the last words of the utterance before are still being read
+    this.at += samples.length;
     if (!this.speaking) {
-      if (!voice) { const joined = new Float32Array(this.before.length + samples.length); joined.set(this.before); joined.set(samples, this.before.length); this.before = joined.slice(-Math.round(PREROLL_S * RATE)); return; }
+      if (!voice) { const joined = new Float32Array(this.before.length + samples.length); joined.set(this.before); joined.set(samples, this.before.length); this.before = joined.slice(-Math.round(this.runUp() * RATE)); return; }
       this.idle();
       this.speaking = true;
       this.parts = [this.before]; this.length = this.before.length; this.before = new Float32Array(0);
@@ -41,7 +42,7 @@ export class Spoken {
 
   read(settled) {
     if (this.reading) { this.again = { settled: settled || !!this.again?.settled }; return; }
-    const from = this.clock(), count = this.count, gen = this.gen, out = this.decode(this.audio(), { settled });
+    const from = this.clock(), count = this.count, gen = this.gen, out = this.decode(this.audio(), { settled, from: this.at - this.length });
     this.unread = 0;
     if (typeof out?.then !== "function") return this.got(out, settled, count, this.clock() - from);
     this.reading = out.then((text) => text, () => this.text).then((text) => {
@@ -89,7 +90,7 @@ export class Spoken {
     if (!this.speaking) return;
     const to = this.ends.get(count) ?? this.settledTo, more = this.settled && to < this.settledTo, goesOn = !this.settled || more, rest = this.audio().slice(to), quiet = this.quiet;
     this.idle();
-    if (!goesOn) { this.before = rest.slice(-Math.round(PREROLL_S * RATE)); return; }
+    if (!goesOn) { this.before = rest.slice(-Math.round(this.runUp() * RATE)); return; }
     this.speaking = true;
     this.parts = [rest]; this.length = rest.length;
     if (more) { this.quiet = quiet; this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.read(true); }

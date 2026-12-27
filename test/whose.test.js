@@ -1,0 +1,72 @@
+// Whose voice is it (src/voice/whose.js)? Voices here are made-up prints; real ones are measured in Notes/Voiceprint.md.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Known, Whose, PIECE } from "../src/voice/whose.js";
+import { Spoken } from "../src/voice/spoken.js";
+import { AVERAGE } from "../src/voice/average-voice.js";
+
+const RATE = 16000, WINDOW = 512;
+// A sample's value says who speaks: 1 = Ann, 2 = Bob, 0 = nobody. The print of a piece mixes them by their share.
+const face = (k) => AVERAGE.map((_, i) => (i % 3 === k ? (i % 2 ? 0.1 : -0.1) : 0));
+const FACES = [null, face(1), face(2)];
+const print = async (x) => { const n = [0, 0, 0]; for (const v of x) n[v] += 1; const all = n[1] + n[2] || 1; return AVERAGE.map((a, i) => a + (n[1] * FACES[1][i] + n[2] * FACES[2][i]) / all); };
+const say = (who, s) => new Float32Array(Math.round((s * RATE) / WINDOW) * WINDOW).fill(who);
+
+/** Listens to `parts` ([who, seconds]) as the worker does; answers what was read: "ann" and "bob" where that voice was in the sound given to the reader. */
+async function listen(parts, { whose = new Whose({ print }), named = () => false } = {}) {
+  const out = [];
+  const reader = async (samples, { settled, from }) => {
+    const own = await whose.only(samples, from), alone = own.theirs > 0.95;
+    if (alone && !named()) return "";
+    const has = (k) => (alone ? samples : own.samples).filter((v) => v === k).length / RATE;
+    const text = [has(1) > 0.3 ? `ann ${has(1).toFixed(1)}` : "", has(2) > 0.3 ? `bob ${has(2).toFixed(1)}` : "", named() ? "jarvis" : ""].filter(Boolean).join(" ");
+    if (settled) whose.read(text, from, from + samples.length);
+    return text;
+  };
+  let t = 0;
+  const spoken = new Spoken({ decode: reader, clock: () => t * 1000, runUp: () => (whose.other ? 2.2 : 0.9), result: (text, how) => { if (how.final) out.push({ text, at: +t.toFixed(1) }); } });
+  spoken.at = whose.at; // one take that goes on
+  for (const [who, s] of parts) {
+    const sound = say(who, s);
+    for (let i = 0; i < sound.length; i += WINDOW) { const w = sound.subarray(i, i + WINDOW); t += WINDOW / RATE; spoken.feed(w, whose.feed(w, who !== 0)); await null; await null; if (i % (WINDOW * 8) === 0) await new Promise((r) => setImmediate(r)); }
+  }
+  await spoken.close();
+  return { out, whose };
+}
+
+test("somebody else who talks on does not keep the user's sentence open, and their words are not read", async () => {
+  const { out, whose } = await listen([[1, 5], [0, 1.2]]);
+  assert.match(out[0].text, /^ann 5/);
+  await whose.meant(out[0].text);
+  assert.ok(whose.user);
+  const again = await listen([[2, 4], [1, 6], [2, 12], [0, 1.5]], { whose });
+  const own = again.out.find((o) => /ann/.test(o.text));
+  assert.ok(own.at < 13.5, `the sentence ended at 10 s and was over at ${own.at} s`);
+  assert.ok(+/ann ([\d.]+)/.exec(own.text)[1] > 5.4, own.text); // nothing of the user's own is lost
+  assert.ok(+(/bob ([\d.]+)/.exec(own.text)?.[1] ?? 0) <= 1.8, own.text); // a moment at the seam may stay
+  assert.ok(!again.out.some((o) => /^bob/.test(o.text)), JSON.stringify(again.out));
+});
+
+test("without a known voice, and for words too short to tell, nothing changes", async () => {
+  const { out } = await listen([[2, 5], [0, 1.2], [1, 3], [0, 1.2]]);
+  assert.deepEqual(out.map((o) => o.text.slice(0, 3)), ["bob", "ann"]);
+  const { whose } = await listen([[1, 5], [0, 1.2]]).then(async (r) => { await r.whose.meant(r.out[0].text); return r; });
+  const short = await listen([[2, 5], [0, 1], [1, 0.6], [0, 1.2]], { whose });
+  assert.match(short.out.at(-1).text, /^ann 0\.6/); // "stop", straight after somebody else's words
+});
+
+test("a second person comes in by the name, and a voice from before is known again", async () => {
+  const known = new Known(), first = new Whose({ print, known });
+  const a = await listen([[1, 5], [0, 1.2]], { whose: first });
+  await first.meant(a.out[0].text);
+  const b = await listen([[2, 5], [0, 1.2]], { whose: first, named: () => true });
+  assert.match(b.out.at(-1).text, /bob.*jarvis/);
+  await first.meant(b.out.at(-1).text);
+  const c = await listen([[2, 4], [0, 1.2]], { whose: first });
+  assert.match(c.out.at(-1).text, /^bob/);
+  assert.equal(known.people.length, 2);
+  const next = new Whose({ print, known });
+  await listen([[1, 3]], { whose: next });
+  assert.ok(next.user, "known again from the first two seconds");
+  assert.equal(PIECE, 2 * RATE);
+});

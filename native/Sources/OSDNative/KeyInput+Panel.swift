@@ -25,7 +25,7 @@ extension KeyInput {
         guard let win = AXHelpers.mainWindowElement(pid: pid) else { return false }
         let isBox = { (el: AXUIElement) in ["save-panel", "open-panel"].contains(AXHelpers.str(el, kAXIdentifierAttribute).lowercased()) }
         // A window of its own, or a sheet that hangs in the app's window (Safari's upload, PowerPoint's save and export).
-        return isBox(win) || AXHelpers.children(win).contains { AXHelpers.str($0, kAXRoleAttribute) == "AXSheet" && isBox($0) }
+        return isBox(win) || MediaWindow.sheets(of: win).contains(where: isBox)
     }
 
     /// An app can stand in front without having the keyboard: its windows were brought up by another program. Then nothing in it has the focus, and a

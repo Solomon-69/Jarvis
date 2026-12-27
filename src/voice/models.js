@@ -5,11 +5,11 @@
 //   models/<id>/…                 a downloaded model, unpacked
 //   custom.json                   the models the user added
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { modelsHere, runtimeFor, detectModel } from "./catalog.js";
-import { chipEar } from "./chip-model.js";
+import { PRINT_FILES, chipEar, hasPrintModel } from "./chip-model.js";
 import { downloadFrom, extract } from "./fetch.js";
 
 const WORKER = fileURLToPath(new URL("./worker.js", import.meta.url));
@@ -98,6 +98,17 @@ export class VoiceModels {
     for (const p of model) await this.fetchPart(p, e, job.abort.signal, progress);
     if (e.files) await this.fetchFiles(e, job.abort.signal, (size) => { done += size; }, progress);
     if (!detectModel(this.modelDir(e), e.engine)) throw new Error(`no model files in ${this.modelDir(e)}`);
+  }
+
+  /** The model that tells voices apart came later than the speech model: it is fetched beside it, and used from the next conversation on. */
+  async addPrints(e) {
+    if (this.adding) return;
+    this.adding = true;
+    try {
+      for (const f of PRINT_FILES) { const to = join(this.modelDir(e), f.path); if (!existsSync(to)) { mkdirSync(dirname(to), { recursive: true }); await downloadFrom([f.url], to, { sha256: f.sha256 }); } }
+      this.log("voice: the model that tells voices apart is here");
+      if (!this.worker?.sessions.size) this.stop();
+    } catch (err) { this.log(`voice: the model that tells voices apart could not be fetched: ${err.message}`); } finally { this.adding = false; }
   }
 
   /** A model that is a folder of files: each is checked, and the folder only takes its place when it is whole. What is there already is kept. */
@@ -196,6 +207,7 @@ export class VoiceModels {
       vad: join(this.runtimeDir(), "silero_vad.onnx"), ear: this.ear });
     try { await w.ready; } catch (err) { this.stop(); throw err; }
     this.log(`voice: model ${id} loaded (${found.kind})`);
+    if (found.kind === "neural" && !hasPrintModel(this.modelDir(e))) void this.addPrints(e);
     this.touch();
     return w;
   }
@@ -216,6 +228,9 @@ export class VoiceModels {
 
   /** The names on the screen, for a model that listens for them. */
   names(list) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "names", list }); }
+
+  /** `text` was a request that is carried out: its voice is the user's (whose.js). */
+  meant(text) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "meant", text: String(text ?? "") }); }
 
   /** The worker stops after idleMs without audio: half a day, so that nobody waits for it to load (over a second) when they speak again. */
   touch() {
