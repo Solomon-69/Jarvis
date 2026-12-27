@@ -67,6 +67,17 @@ const MORE = /^(?:show more options|afficher plus d.options|mostrar más opcione
 const REPLACE = /^(?:replace|remplacer|reemplazar)$/i;
 const NAME = /^saveAsNameTextField$/i, OK = /^OKButton$/i, CANCEL = /^CancelButton$/i;
 
+/** A save panel is wider than half a screen: macOS pushes a window that stands at the edge aside for it and leaves it there, so two letters side by side
+ * overlapped after their export (invite, 27 Dec 2026). Where the window stood is noted before the panel comes, and it goes back afterwards. */
+const stood = new WeakMap(), OPENS_PANEL = /(?:…|\.\.\.)$|^(?:save|export|duplicate)\b/i, MOVED = 5;
+const frameOf = async (x, app) => (typeof x.op === "function" ? x.op("window", { app }, 800).catch(() => null) : null);
+const noteFrame = async (engine, app) => { const w = await frameOf(engine.x, app); if (w?.windowId) stood.set(engine, { app, ...w }); else stood.delete(engine); };
+async function putBack({ x }, was, app) {
+  const now = was?.app === app && await frameOf(x, app);
+  if (!now || now.windowId !== was.windowId || Math.abs(now.width - was.width) > 2 || Math.abs(now.height - was.height) > 2) return;
+  if (Math.abs(now.x - was.x) > MOVED || Math.abs(now.y - was.y) > MOVED) await x.op("place", { app, window: was.windowId, place: "at", x: was.x, y: was.y }, 2000).catch(() => {});
+}
+
 async function save(engine, app, { name, folder } = {}, signal) {
   const { x } = engine;
   if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
@@ -76,7 +87,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   if (dir && existsSync(join(dir, name)) && !over) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
   const open = (els) => byId(els, NAME);
   let panel = await waitFor(x, app, open, 0, signal);
-  if (!panel) { await x.key(app, "cmd+s"); panel = await waitFor(x, app, open, PANEL_MS, signal); }
+  if (!panel) { await noteFrame(engine, app); await x.key(app, "cmd+s"); panel = await waitFor(x, app, open, PANEL_MS, signal); }
   if (!panel) throw new Error("no save panel came up: the document may already have a file of its own (then it is saved now), or use a menu step such as File > Save As…");
   const t0 = Date.now();
   if (dir) await goTo(engine, app, dir, signal);
@@ -89,6 +100,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   const yes = gone && asks(parts(await x.ax(app)));
   if (over && yes) { await x.click(app, yes.n); gone = await waitFor(x, app, (els) => !open(els) && !asks(els), PANEL_MS, signal); }
   if (!gone) throw new Error("the save panel is still open: it may be asking something; observe it");
+  await putBack(engine, stood.get(engine), app);
   if (!dir) return `saved as ${name} in the folder the panel showed`;
   // The app may add its own ending; what counts is the file on the disk.
   const at = await fileCame(dir, name, t0);
@@ -197,6 +209,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     const path = menuPath(step.menu);
     if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "File > Export To > PDF…"}');
     if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
+    if (OPENS_PANEL.test(path.at(-1))) await noteFrame(engine, app);
     await on("click", null, null, path.at(-1));
     try { return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`; } catch (e) { const so = signal?.aborted ? null : already(path, e.message); if (so) return so; throw e; }
   }

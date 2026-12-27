@@ -7,7 +7,7 @@ import Foundation
 enum Desk {
     /// Puts the main window of an app on a part of its screen, in front of that app's other windows. Returns where it ended up.
     /// `window`: the number of one window of the app; without it the one in front is meant. "front" only brings it there.
-    static func place(pid: pid_t, where part: String, window id: Int? = nil) throws -> [String: Any] {
+    static func place(pid: pid_t, where part: String, window id: Int? = nil, at point: CGPoint? = nil) throws -> [String: Any] {
         let named = try id.map { try one($0, pid: pid) }
         guard let win = named ?? AXHelpers.mainWindowElement(pid: pid), let now = AXHelpers.frame(win) else { throw NativeError.notFound("no window to place") }
         let area = visibleArea(near: now), half = (area.width / 2).rounded(.down)
@@ -17,12 +17,13 @@ enum Desk {
         case "right": want.origin.x += half; want.size.width -= half
         case "fill": break
         case "front" where id != nil: want = now
+        case "at" where point != nil: want = CGRect(origin: point!, size: now.size) // back to where it stood
         case "centre":
             want = CGRect(x: (area.midX - now.width / 2).rounded(), y: max(area.minY, (area.midY - now.height / 2).rounded()), width: now.width, height: now.height)
         default: throw NativeError.invalidArgs("place is left, right, fill or centre")
         }
         if AXHelpers.bool(win, "AXFullScreen") == true { throw NativeError.failed("the window is full screen") }
-        if part == "centre" { set(win, want.origin) } else if part != "front" {
+        if part == "centre" || part == "at" { set(win, want.origin) } else if part != "front" {
             // Size, place, and the size again where a window near an edge refused one that would have reached past the screen.
             still(pid) {
                 set(win, want.size); set(win, want.origin)

@@ -19,7 +19,7 @@ class Desk {
     Object.assign(this, { old, home, asks, url, moves: 0, ops: 0, menus: [], box: null, panel: null, written: [] });
     this.list = windows.map(([app, title, left = 0], i) => ({ id: 100 + i, app, title, bundle: ID[app], x: left, y: 33, width: 735, height: 800, seen: true }));
     this.executor = { op: (n, a = {}) => this.op(n, a) };
-    this.engine = { x: { page: async () => ({ url: this.url }), menu: async (app, path) => this.menu(app, path), ax: async () => this.tree(), click: async (_, n) => this.click(n), key: async (_, k) => this.key(k) }, typeText: async (_, t) => this.type(t) };
+    this.engine = { x: { op: (...a) => this.op(...a), page: async () => ({ url: this.url }), menu: async (app, path) => this.menu(app, path), ax: async () => this.tree(), click: async (_, n) => this.click(n), key: async (_, k) => this.key(k) }, typeText: async (_, t) => this.type(t) };
     this.cfg = {};
   }
   toFront(app) { this.list = [...this.list.filter((w) => w.app === app), ...this.list.filter((w) => w.app !== app)]; }
@@ -30,12 +30,13 @@ class Desk {
     this.ops++;
     if (name === "opened") return { windows: [...this.list].sort((p, q) => p.id - q.id), tabs: [], asked: [], apps: [...new Set(this.list.map((w) => w.app))].map((n) => ({ name: n, id: ID[n] })), front: this.list[0].bundle };
     if (name === "windows") return { windows: this.list.map((w) => ({ app: w.app, title: w.title, frame: `${w.x},${w.y},${w.width},${w.height}` })) };
-    if (name === "window") return { windowId: this.of(a.app)?.id };
+    if (name === "window") { const w = this.of(a.app); return w ? { windowId: w.id, x: w.x, y: w.y, width: w.width, height: w.height } : {}; }
     assert.equal(name, "place");
     if (this.old && a.place === "front") throw new Error("place is left, right, fill or centre");
     const w = this.list.find((o) => o.id === a.window && o.bundle === a.app);
     this.raise(w);
     if (a.place === "front") return { window: w.id };
+    if (a.place === "at") { w.x = a.x; w.y = a.y; return { x: w.x, y: w.y, width: w.width, height: w.height, window: w.id }; }
     this.moves++; w.x = a.place === "left" ? 0 : 735;
     return { x: w.x, y: w.y, width: w.width, height: w.height, window: w.id };
   }
@@ -43,6 +44,7 @@ class Desk {
     const last = path.join(">");
     if (!["File>Export as PDF…", "File>Export To>PDF…"].includes(last) || (app === ID.Pages) !== /To/.test(last)) throw new Error(`no command ${last}`);
     this.menus.push([this.of(app).title, last]);
+    if (this.pushes) this.of(app).x += 72; // the panel is wider than the window at the edge
     if (app === ID.Pages) this.box = true; else this.panel = { name: this.of(app).title, dir: join(this.home, "Movies") };
     return { chose: path.at(-1) };
   }
@@ -128,4 +130,12 @@ test("the two letters among many pages: the two opened last, when they lie on to
   const old = [w(11, "Untitled 2"), w(12, "Untitled 3"), w(13, "Rent")], en = w(90, "Tess Birthday Party"), fr = w(95, "Untitled 12"), seen = (list) => ({ list, front: "com.apple.TextEdit" });
   assert.deepEqual(twoOf(seen([fr, en, ...old]), { both: "letters" }).map((x) => x.id).sort(), [90, 95]);
   assert.throws(() => twoOf(seen([old[0], fr, en, old[1]]), { both: "letters" }), /not clear which two letters are meant: open are “Untitled 2”, “Untitled 12”/);
+});
+
+test("a window that the save panel pushed aside goes back to where it stood", async () => {
+  const home = mkdtempSync(join(tmpdir(), "desk-")); for (const f of ["Desktop", "Movies"]) mkdirSync(join(home, f));
+  const d = new Desk(TWO, { home }); d.pushes = true;
+  await sides(d, "Put the two letters side by side for me."); const was = d.list[0].x, title = d.list[0].title;
+  const r = await runSavePdf({ name: "Letter", folder: "~/Desktop" }, { rt: d }, { home, toFront: async (app) => d.toFront(app) });
+  assert.match(r.text, /^ok/); assert.equal(d.list.find((w) => w.title === title).x, was);
 });

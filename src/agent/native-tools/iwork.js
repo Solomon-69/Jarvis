@@ -244,7 +244,16 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   }
   const parts = lines(args.text);
   await osascript(`tell application id ${asq(TEXTEDIT)}
+    if (count of documents) > 0 then
+      try
+        set d to document 1
+        if text of d is "" and (path of d is missing value) then
+          set text of d to ${parts}
+          return "on the empty page"
+        end if
+      end try
+    end if
     make new document with properties {text:${parts}}
-  end tell`, 15000, run);
+  end tell`, 15000, run); // an empty new page that is in front already is the one (invite, 27 Dec 2026: a second one was left lying empty)
   return { text: "ok: created new plain-text document in TextEdit" };
 }
