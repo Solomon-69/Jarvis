@@ -156,7 +156,7 @@ export function aboutCall(name, args = {}) {
   return { names, any: name !== "act" && name !== "open_app", slow: name !== "act" };
 }
 
-const OPENS_NOTHING = /^(?:play_game|observe|reply|own|calculate|check_dates|remember|login|hand_to_user|sound_rule|system_popup|close_opened|which_ones|product_docs|forward_points|mark_screen|change_settings|resize_bar|place_bar)$/;
+const OPENS_NOTHING = /^(?:play_game|save_pdf|two_windows|observe|reply|own|calculate|check_dates|remember|login|hand_to_user|sound_rule|system_popup|close_opened|which_ones|product_docs|forward_points|mark_screen|change_settings|resize_bar|place_bar)$/;
 /** Typing, drawing, scrolling, looking and plain keys open nothing: such steps go without a look (some 20 ms). */
 const PLAIN_KEY = /^(?:.|up|down|left|right|space|tab|escape|esc|backspace|delete|home|end|page ?(?:up|down))$/i;
 const still = (s) => ["draw", "scroll", "read", "wait"].some((k) => k in s) || ("type" in s && !/\n/.test(String(s.type)) && !s.click && !s.press) || (typeof s.key === "string" && PLAIN_KEY.test(s.key));

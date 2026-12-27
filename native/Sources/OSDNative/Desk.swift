@@ -6,20 +6,23 @@ import Foundation
 /// controlled by script for these, so macOS has nothing to ask the person.
 enum Desk {
     /// Puts the main window of an app on a part of its screen, in front of that app's other windows. Returns where it ended up.
-    static func place(pid: pid_t, where part: String) throws -> [String: Any] {
-        guard let win = AXHelpers.mainWindowElement(pid: pid), let now = AXHelpers.frame(win) else { throw NativeError.notFound("no window to place") }
+    /// `window`: the number of one window of the app; without it the one in front is meant. "front" only brings it there.
+    static func place(pid: pid_t, where part: String, window id: Int? = nil) throws -> [String: Any] {
+        let named = try id.map { try one($0, pid: pid) }
+        guard let win = named ?? AXHelpers.mainWindowElement(pid: pid), let now = AXHelpers.frame(win) else { throw NativeError.notFound("no window to place") }
         let area = visibleArea(near: now), half = (area.width / 2).rounded(.down)
         var want = area
         switch part {
         case "left": want.size.width = half
         case "right": want.origin.x += half; want.size.width -= half
         case "fill": break
+        case "front" where id != nil: want = now
         case "centre":
             want = CGRect(x: (area.midX - now.width / 2).rounded(), y: max(area.minY, (area.midY - now.height / 2).rounded()), width: now.width, height: now.height)
         default: throw NativeError.invalidArgs("place is left, right, fill or centre")
         }
         if AXHelpers.bool(win, "AXFullScreen") == true { throw NativeError.failed("the window is full screen") }
-        if part == "centre" { set(win, want.origin) } else {
+        if part == "centre" { set(win, want.origin) } else if part != "front" {
             // Size, place, and the size again where a window near an edge refused one that would have reached past the screen.
             still(pid) {
                 set(win, want.size); set(win, want.origin)
@@ -27,11 +30,20 @@ enum Desk {
             }
         }
         _ = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+        if id != nil { AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue) }
+        if part == "front" { return ["window": id ?? 0] }
         guard let got = AXHelpers.frame(win) else { throw NativeError.failed("the window is gone") }
         DockRoom.placed(win, pid: pid, frame: got, area: area)
         DockRoom.lift(pid: pid, area: area, but: part == "centre" ? nil : win)
         guard abs(got.minX - want.minX) <= 30, abs(got.minY - want.minY) <= 30 else { throw NativeError.failed("the window did not move") }
-        return ["x": Double(got.minX), "y": Double(got.minY), "width": Double(got.width), "height": Double(got.height)]
+        return ["x": Double(got.minX), "y": Double(got.minY), "width": Double(got.width), "height": Double(got.height), "window": id ?? 0]
+    }
+
+    /// One window of an app by its number, also when another one is in front.
+    private static func one(_ id: Int, pid: pid_t) throws -> AXUIElement {
+        let all = AXHelpers.attr(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] ?? []
+        guard let win = all.first(where: { AXHelpers.windowID(of: $0).map(Int.init) == id }) else { throw NativeError.notFound("that window is gone") }
+        return win
     }
 
     /// Brings the window at the back of an app to its front: called again and again, it goes through all of them.
