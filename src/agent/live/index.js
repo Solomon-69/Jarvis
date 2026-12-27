@@ -45,9 +45,18 @@ export function makeLive(runs) {
   } });
 }
 
+/** The app offers a sentence to the task before it first, and to a new one when that task is gone: two calls within milliseconds. What was done while
+ * they spoke is told to both, otherwise the second one does it all again ("… reload it, then close …" reloaded twice; e6 and e9, 27 Dec 2026). */
+const TWICE_MS = 2500, told = new WeakMap();
+function settledNow(runs, instruction) {
+  const key = String(instruction), l = runs.live?.settle(instruction), before = told.get(runs);
+  if (l) told.set(runs, { key, l, at: Date.now() });
+  return l ?? (before?.key === key && Date.now() - before.at < TWICE_MS ? before.l : null);
+}
+
 /** The whole sentence, of which some was done already: { run } that goes on with it, { instruction, context, after } for what is left, or null. */
 export function goOn(runs, instruction, options = {}) {
-  const l = runs.live?.settle(instruction);
+  const l = settledNow(runs, instruction);
   if (!l) return null;
   if (l.agentRun) return { run: l.agentRun };
   runs.rt.log?.(`voice live: ${l.did.length} parts were done while they spoke${l.rest ? `; left: ${l.rest.slice(0, 60)}` : ""}`);

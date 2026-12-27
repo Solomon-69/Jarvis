@@ -17,6 +17,14 @@ const trim = (t) => String(t).replace(/^[\s,.;:!?…]+|[\s,;:.…]+$/g, "").trim
 
 /** Begins with a word that asks for something. */
 export const asks = (t) => { const w = words(t).map(bare).find((x) => !POLITE.has(x) && !JOINS.has(x)); return VERBS.has(w); };
+/** "And for my sister, look up …", "while you're at it, find out …": a few words for whom or when, then something to look up or to open. */
+const LOOKS = new Set("look find search google check open show".split(" ")), LEAD = 5;
+export const leadsTo = (t) => {
+  const w = words(t).map(bare), i = w.findIndex((x) => !JOINS.has(x) && !POLITE.has(x)), start = w[i];
+  if (!(start === "for" || (start === "as" && w[i + 1] === "for") || (start === "while" && w.slice(i, i + LEAD).join(" ").match(/^while (?:you|we)(?: ?a|')?re at it/)) || (start === "one" && /^(?:more|last)$/.test(w[i + 1] ?? "")))) return false;
+  const k = w.findIndex((x, n) => n > i + 1 && n <= i + LEAD && LOOKS.has(x));
+  return k > 0 && asks(w.slice(k).join(" "));
+};
 /** A whole sentence that asks for nothing, and the next one has begun: "This is a form for a flat. My answers are …". What it names can be looked at. */
 export const tells = (t) => !asks(t) && /^(?:[^\s.!?]+\s+){5,}[^\s.!?]+[.!?]\s+\S+\s+\S/.test(String(t));
 export const hangs = (t) => HANGING.has(bare(words(t).at(-1)));

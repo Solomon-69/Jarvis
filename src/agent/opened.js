@@ -75,7 +75,17 @@ export class Opened {
   }
 
   /** The helper opened it with its own hands: { tab, in } or { window, tab }. */
-  made(m) { if (m?.window) this.add({ window: m.window }); if (m?.tab) this.add({ tab: m.tab, in: m.in ?? m.window }); }
+  made(m, url = null) { if (m?.window) this.add({ window: m.window }); if (m?.tab) this.add({ tab: m.tab, in: m.in ?? m.window, ...(url && { url }) }); }
+
+  /** The tab of this conversation, in the browser's front window, that Jarvis opened for an address `fits` says yes to: { key, title, active }, or null. */
+  async again(browser, fits) {
+    const mine = this.mine.filter((m) => m.tab && m.url && m.talk === this.talk() && fits(m));
+    if (!mine.length) return null;
+    const at = await this.look([browser]);
+    this.note(at);
+    const front = at.windows.find((w) => w.seen && is(w, browser)), t = front && tabsOf(at, front.id).findLast((o) => mine.some((m) => m.tab === o.key));
+    return t && !this.doubtful(t) ? t : null;
+  }
 
   /** Whether what this browser shows was opened by Jarvis. In doubt it is the user's. */
   async ownInFront(browser) {

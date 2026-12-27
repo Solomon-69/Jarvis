@@ -8,7 +8,7 @@ import { aboutSound } from "../sound-rules.js";
 import { heardNames, plainSpeech } from "../plain-speech.js";
 import { isBrowser } from "../weblink.js";
 import { widen } from "./widen.js";
-import { goesOn, tells, asks, dictates, hangs, parts, plainText, same } from "./split.js";
+import { goesOn, tells, asks, leadsTo, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
 // The same once the voice has fallen quiet: the words are whole. What was done too soon is put right (commit).
@@ -39,7 +39,7 @@ export class Live {
     this.latest = t;
     Object.assign(t, { at: this.now(), text, raw, final, quiet, first });
     const { parts: heard, back } = parts(text), list = this.widen(this.clearer(t, heard));
-    if (!first && !asks(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
+    if (!first && !asks(list[0]?.text ?? "") && !leadsTo(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
     const last = list.at(-1)?.text ?? "";
     t.twice = last !== "" && last === t.last;

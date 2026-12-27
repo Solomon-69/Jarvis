@@ -8,7 +8,7 @@
 // they open a link from outside, so the loop runs this as a foreground action, like activate_app.
 // The result says ok only once a window of that browser shows the page: a new title with the query
 // (a search), or with the site's name or the site in the address bar (a url).
-import { tabFor } from "./same-tab.js";
+import { tabFor } from "./same-tab.js"; import { openAgain } from "./open-again.js";
 import { searchInside } from "./live/own-search.js";
 import { hands } from "../hands.js";
 import { execFile } from "node:child_process";
@@ -201,6 +201,8 @@ export async function openWeb(app, target, { open = platform.openApp, os = platf
   const bg = await background(app, target.url).catch(() => null);
   if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const quick = os === "darwin" && typeof x?.page === "function" ? (a) => x.page(a) : null;
+  const there = quick ? await openAgain(x, app, target.url).catch(() => null) : null;
+  if (there) return `ok: ${target.query ? `the search for "${target.query}"` : target.url} was open already: its tab is in front again in ${app}, with the page "${there}"`;
   // An empty tab in front stays where it is: reading and closing Safari's start page took 2.5 s of every opening.
   const was = quick ? (await quick(app).catch(() => null))?.url ?? "" : "";
   const names = titles(app, os).catch(() => []), before = quick ? null : await names; // only the slower way needs them

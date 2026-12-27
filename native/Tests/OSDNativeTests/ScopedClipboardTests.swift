@@ -43,4 +43,25 @@ final class ScopedClipboardTests: XCTestCase {
 
         XCTAssertEqual(pb.string(forType: .string), "user copied this")
     }
+
+    /// Counts how often somebody wants the words: each time would be a "Pasting from iPhone" on the screen.
+    private final class Phone: NSObject, NSPasteboardItemDataProvider {
+        var asked = 0
+        func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) { asked += 1; item.setString("from the phone", forType: type) }
+    }
+
+    func testNeverFetchesWhatWasCopiedOnAnotherDevice() {
+        let pb = makeIsolatedPasteboard(), phone = Phone(), item = NSPasteboardItem()
+        defer { pb.releaseGlobally() }
+        item.setDataProvider(phone, forTypes: [.string])
+        item.setData(Data(), forType: ScopedClipboard.remoteType)
+        pb.clearContents()
+        pb.writeObjects([item])
+
+        var saw: String?
+        ScopedClipboard.withTemporaryText("ours", on: pb) { saw = pb.string(forType: .string) }
+        XCTAssertEqual(saw, "ours")
+        XCTAssertEqual(phone.asked, 0)
+        XCTAssertNil(pb.string(forType: .string), "nothing of ours stays behind")
+    }
 }

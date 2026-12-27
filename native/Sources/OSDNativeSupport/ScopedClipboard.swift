@@ -39,8 +39,14 @@ public enum ScopedClipboard {
         try body(pb)
     }
 
+    /// What was copied on an iPhone or another Mac is marked so, and is fetched from there only when somebody reads it: "Pasting from …" stood on the
+    /// screen for twelve seconds and the table could not be changed (new-1, 27 Dec 2026). Jarvis never fetches it. It stays on the other device.
+    public static let remoteType = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
+    public static func isRemote(_ pb: NSPasteboard) -> Bool { pb.types?.contains(remoteType) == true }
+
     private static func contents(_ pb: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
-        (pb.pasteboardItems ?? []).map { item in
+        if isRemote(pb) { return [] }
+        return (pb.pasteboardItems ?? []).map { item in
             var dict: [NSPasteboard.PasteboardType: Data] = [:]
             for t in item.types { if let d = item.data(forType: t) { dict[t] = d } }
             return dict
