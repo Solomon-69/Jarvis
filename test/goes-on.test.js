@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DelegateOutcome } from "../src/agent/delegate-verdict.js";
 import { GoesOn } from "../src/agent/goes-on.js";
 import { Unseen } from "../src/maps/unseen.js";
 
@@ -11,6 +12,14 @@ test("a goal that was to be reached is not given up: the answer goes back every 
   for (let i = 0; i < 5; i += 1) { assert.match(g.against("Not done: I can't place it closely enough, so I've stopped there.", { said }), /Go on now/); for (let k = 0; k < 3; k += 1) g.tool("act"); }
   assert.match(g.against("Not done: still open", { said }), /Go on now/);
   assert.equal(g.against("Not done: still open", { said }), null, "nothing tried since: it may end");
+});
+
+test("“I didn't get it, and I'm stopping here” is no success", () => {
+  const v = (t) => new DelegateOutcome().verdict(t, true, GAME).ok;
+  assert.equal(v("I didn't get you 25,000, and I'm stopping here. A hard round takes me 5 to 15 minutes."), false);
+  assert.equal(v("All set except one: I stopped there."), false);
+  assert.equal(v("The music is stopped and the timer is set."), true);
+  assert.equal(v("I didn't touch the other files. The folder is sorted."), true);
 });
 
 test("an offer to do less does not end it, a question about something that is missing does", () => {

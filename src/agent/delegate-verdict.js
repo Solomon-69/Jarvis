@@ -10,14 +10,15 @@ import { notDone, notDoneClaim } from "./verify.js";
 import { askAgain, garbled } from "../voice/garbled.js";
 
 // A reply that opens with a failure: the model meant "not done" without the prefix.
-const FAILED = /^\s*\**\s*(?:抱歉[，,]?\s*)?(?:无法|未能|没能|没有能|不能|做不到|失败|Unable to|Could not|Couldn't|Cannot|Can't|I (?:could not|couldn't|was unable|am unable|cannot|can't))/i;
+const FAILED = /^\s*\**\s*(?:抱歉[，,]?\s*)?(?:无法|未能|没能|没有能|不能|做不到|失败|Unable to|Could not|Couldn't|Cannot|Can't|I (?:could not|couldn't|was unable|am unable|cannot|can't|(?:didn't|did not|haven't|have not) (?:get|got|manage|reach|finish|find|found|succeed|complete)))/i;
+const STOPS = /\bI(?:'m| am|'ve| have)? (?:stopping|stopped|giving up|given up|gave up)(?: here| now| there)?\b/i;
 
 const NOTHING = /^\W*nothing\W*$/i;
 
 const textOf = (result) => result?.content?.find((c) => c.type === "text")?.text ?? "";
 
 /** Whether an answer says that the work was done. */
-export const claimsDone = (answer, done, said = []) => { const t = String(answer ?? "").trim(); return done !== false && done !== "false" && !NOTHING.test(t) && !FAILED.test(t) && !notDoneClaim(t, said) && !t.endsWith("?"); };
+export const claimsDone = (answer, done, said = []) => { const t = String(answer ?? "").trim(); return done !== false && done !== "false" && !NOTHING.test(t) && !FAILED.test(t) && !STOPS.test(t) && !notDoneClaim(t, said) && !t.endsWith("?"); };
 
 export class DelegateOutcome {
   constructor() { this.refused = null; this.webOpened = false; }
@@ -42,7 +43,7 @@ export class DelegateOutcome {
     const own = notDoneClaim(text, said);
     if (own) return { ok: false, text: own, why: "said not done" };
     if (done === false || done === "false") return { ok: false, text: notDone(text || "—", said), why: "said not done" };
-    if (FAILED.test(text)) return { ok: false, text: notDone(text, said), why: "said it failed" };
+    if (FAILED.test(text) || STOPS.test(text)) return { ok: false, text: notDone(text, said), why: "said it failed" };
     const r = this.refused;
     if (r && !(r.kind === "browser" && this.webOpened)) return { ok: false, text: notDone(highRiskText(r, said), said), why: "high-risk app" };
     return { ok: true, text: text || "Done.", why: null };
