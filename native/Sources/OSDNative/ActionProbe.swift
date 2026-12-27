@@ -1,36 +1,60 @@
 import AppKit
 import ApplicationServices
+import OSDNativeSupport
 
 /// `probe`: what an input would reach, read just before it is sent, for the fixed rules (src/rules/). With a target
 /// (an element index or [x, y]) the element there; without one (a key) the focused element and the window's default
 /// button, which Return presses. Reads only.
 enum ActionProbe {
+    /// The answers of one probe (AnswerBook): the same questions as ever, in about a third of the round trips.
+    struct Key: Hashable {
+        let el: AXUIElement
+        static func == (a: Key, b: Key) -> Bool { CFEqual(a.el, b.el) }
+        func hash(into h: inout Hasher) { h.combine(CFHash(el)) }
+    }
+    final class Book {
+        private static let together = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXParentAttribute, kAXWindowAttribute, kAXTitleUIElementAttribute]
+        private let answers = AnswerBook<Key>(together: together, all: { key, names in
+            var ref: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(key.el, names as CFArray, [], &ref) == .success, let got = ref as? [AnyObject] else { return nil }
+            let row = got.map { v -> AnyObject? in
+                var err = AXError.success
+                return CFGetTypeID(v) == CFNullGetTypeID() || (CFGetTypeID(v) == AXValueGetTypeID() && AXValueGetValue(v as! AXValue, .axError, &err)) ? nil : v
+            }
+            return row.first.flatMap { $0 } == nil ? nil : row // without even a role it did not answer: asked one by one
+        }, one: { AXHelpers.attr($0.el, $1) })
+        func attr(_ el: AXUIElement, _ name: String) -> AnyObject? { answers.get(Key(el: el), name) }
+        func str(_ el: AXUIElement, _ name: String) -> String { attr(el, name).map { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue ?? "" } ?? "" }
+        func children(_ el: AXUIElement) -> [AXUIElement] { (attr(el, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
+    }
+
     static func describe(pid: pid_t, element: AXUIElement?) -> [String: Any] {
+        let b = Book()
         var out: [String: Any] = [:]
         let app = AXUIElementCreateApplication(pid)
-        let window = element.flatMap { ui($0, kAXWindowAttribute) } ?? ui(app, kAXFocusedWindowAttribute) ?? ui(app, kAXMainWindowAttribute)
+        let window = element.flatMap { ui($0, kAXWindowAttribute, b) } ?? ui(app, kAXFocusedWindowAttribute, b) ?? ui(app, kAXMainWindowAttribute, b)
         if let element {
-            out["role"] = AXHelpers.str(element, kAXRoleAttribute)
-            out["subrole"] = AXHelpers.str(element, kAXSubroleAttribute)
-            let words = labels(element)
+            out["role"] = b.str(element, kAXRoleAttribute)
+            out["subrole"] = b.str(element, kAXSubroleAttribute)
+            let words = labels(element, b)
             out["labels"] = words
-            let title = window.flatMap { AXHelpers.str($0, kAXTitleAttribute) } ?? ""
-            if words.contains(where: signsIn) || signInPage(title), let s = site(element) { out["site"] = s }
+            let title = window.flatMap { b.str($0, kAXTitleAttribute) } ?? ""
+            if words.contains(where: signsIn) || signInPage(title), let s = site(element, b) { out["site"] = s }
             // A text with nothing in it yet: a new note may be written into, one with words may not (rules/judge.js).
-            if out["role"] as? String == "AXTextArea", let n = AXHelpers.attr(element, kAXNumberOfCharactersAttribute) as? Int {
+            if out["role"] as? String == "AXTextArea", let n = b.attr(element, kAXNumberOfCharactersAttribute) as? Int {
                 out["empty"] = n == 0
-                out["starts"] = String(AXHelpers.str(element, kAXValueAttribute).prefix(120)) // the first line of a note is its title
+                out["starts"] = String(b.str(element, kAXValueAttribute).prefix(120)) // the first line of a note is its title
             }
         }
         if let window {
-            out["window"] = AXHelpers.str(window, kAXTitleAttribute)
-            out["window_subrole"] = AXHelpers.str(window, kAXSubroleAttribute)
-            if let d = ui(window, kAXDefaultButtonAttribute) { out["default_button"] = labels(d).first ?? "" }
+            out["window"] = b.str(window, kAXTitleAttribute)
+            out["window_subrole"] = b.str(window, kAXSubroleAttribute)
+            if let d = ui(window, kAXDefaultButtonAttribute, b) { out["default_button"] = labels(d, b).first ?? "" }
         }
         // The words of the sheet or dialog the element sits in ("This can't be undone").
-        if let box = element.flatMap(dialog) ?? window.flatMap({ isDialog($0) ? $0 : sheet($0) }) {
-            out["dialog"] = String(texts(box).joined(separator: " ").prefix(1200))
-            if out["default_button"] == nil, let d = ui(box, kAXDefaultButtonAttribute) { out["default_button"] = labels(d).first ?? "" }
+        if let box = element.flatMap({ dialog($0, b) }) ?? window.flatMap({ isDialog($0, b) ? $0 : sheet($0, b) }) {
+            out["dialog"] = String(texts(box, b).joined(separator: " ").prefix(1200))
+            if out["default_button"] == nil, let d = ui(box, kAXDefaultButtonAttribute, b) { out["default_button"] = labels(d, b).first ?? "" }
         }
         return out
     }
@@ -46,12 +70,12 @@ enum ActionProbe {
     }
 
     /// The site of the page the element is on, as the browser itself knows it: of the outermost page, not of a frame inside it.
-    private static func site(_ element: AXUIElement) -> String? {
+    private static func site(_ element: AXUIElement, _ b: Book) -> String? {
         var at: AXUIElement? = element, found: String?
         for _ in 0..<80 {
             guard let el = at else { break }
-            if AXHelpers.str(el, kAXRoleAttribute) == "AXWebArea", let url = AXHelpers.attr(el, "AXURL") as? URL, let host = url.host { found = url.port.map { "\(host):\($0)" } ?? host }
-            at = ui(el, kAXParentAttribute)
+            if b.str(el, kAXRoleAttribute) == "AXWebArea", let url = b.attr(el, "AXURL") as? URL, let host = url.host { found = url.port.map { "\(host):\($0)" } ?? host }
+            at = ui(el, kAXParentAttribute, b)
         }
         return found?.lowercased().replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
     }
@@ -66,54 +90,54 @@ enum ActionProbe {
 
     /// The element's own words, then those of its first child text and its parents while they are buttons, links or cells
     /// (a web button answers the hit test with its inner text).
-    private static func labels(_ el: AXUIElement) -> [String] {
-        var out = own(el)
-        for c in AXHelpers.children(el).prefix(6) { out += own(c) }
+    private static func labels(_ el: AXUIElement, _ b: Book) -> [String] {
+        var out = own(el, b)
+        for c in b.children(el).prefix(6) { out += own(c, b) }
         var cur = el
         for _ in 0..<3 {
-            guard let p = ui(cur, kAXParentAttribute) else { break }
-            let role = AXHelpers.str(p, kAXRoleAttribute)
+            guard let p = ui(cur, kAXParentAttribute, b) else { break }
+            let role = b.str(p, kAXRoleAttribute)
             guard ["AXButton", "AXLink", "AXMenuItem", "AXCheckBox", "AXPopUpButton", "AXMenuButton", "AXGroup", "AXRow", "AXCell"].contains(role) else { break }
-            if role != "AXGroup" { out += own(p) }
+            if role != "AXGroup" { out += own(p, b) }
             cur = p
         }
         var seen = Set<String>()
         return out.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty && $0.count <= 200 && seen.insert($0).inserted }
     }
 
-    private static func own(_ el: AXUIElement) -> [String] {
-        var out = [AXHelpers.str(el, kAXTitleAttribute), AXHelpers.str(el, kAXDescriptionAttribute)]
-        let role = AXHelpers.str(el, kAXRoleAttribute)
-        if role == "AXStaticText" || role == "AXButton" { out.append(AXHelpers.str(el, kAXValueAttribute)) }
-        if let t = ui(el, kAXTitleUIElementAttribute) { out.append(AXHelpers.str(t, kAXValueAttribute)) }
+    private static func own(_ el: AXUIElement, _ b: Book = Book()) -> [String] {
+        var out = [b.str(el, kAXTitleAttribute), b.str(el, kAXDescriptionAttribute)]
+        let role = b.str(el, kAXRoleAttribute)
+        if role == "AXStaticText" || role == "AXButton" { out.append(b.str(el, kAXValueAttribute)) }
+        if let t = ui(el, kAXTitleUIElementAttribute, b) { out.append(b.str(t, kAXValueAttribute)) }
         return out
     }
 
-    private static func isDialog(_ el: AXUIElement) -> Bool {
-        let role = AXHelpers.str(el, kAXRoleAttribute), sub = AXHelpers.str(el, kAXSubroleAttribute)
+    private static func isDialog(_ el: AXUIElement, _ b: Book) -> Bool {
+        let role = b.str(el, kAXRoleAttribute), sub = b.str(el, kAXSubroleAttribute)
         return role == "AXSheet" || sub == "AXDialog" || sub == "AXSystemDialog" || sub == "AXApplicationDialog" || sub == "AXApplicationAlertDialog" || sub == "AXApplicationAlert"
     }
 
-    private static func dialog(_ el: AXUIElement) -> AXUIElement? {
+    private static func dialog(_ el: AXUIElement, _ b: Book) -> AXUIElement? {
         var cur: AXUIElement? = el
-        for _ in 0..<20 { guard let c = cur else { return nil }; if isDialog(c) { return c }; cur = ui(c, kAXParentAttribute) }
+        for _ in 0..<20 { guard let c = cur else { return nil }; if isDialog(c, b) { return c }; cur = ui(c, kAXParentAttribute, b) }
         return nil
     }
 
-    private static func sheet(_ window: AXUIElement) -> AXUIElement? { AXHelpers.children(window).first { isDialog($0) } }
+    private static func sheet(_ window: AXUIElement, _ b: Book) -> AXUIElement? { b.children(window).first { isDialog($0, b) } }
 
-    private static func texts(_ box: AXUIElement) -> [String] {
+    private static func texts(_ box: AXUIElement, _ b: Book) -> [String] {
         var out: [String] = [], queue = [box], n = 0
         while !queue.isEmpty, n < 120 {
             let e = queue.removeFirst(); n += 1
-            if AXHelpers.str(e, kAXRoleAttribute) == "AXStaticText" { out.append(AXHelpers.str(e, kAXValueAttribute)) }
-            queue += AXHelpers.children(e)
+            if b.str(e, kAXRoleAttribute) == "AXStaticText" { out.append(b.str(e, kAXValueAttribute)) }
+            queue += b.children(e)
         }
         return out.filter { !$0.isEmpty }
     }
 
-    private static func ui(_ el: AXUIElement, _ key: String) -> AXUIElement? {
-        guard let v = AXHelpers.attr(el, key), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+    private static func ui(_ el: AXUIElement, _ key: String, _ b: Book = Book()) -> AXUIElement? {
+        guard let v = b.attr(el, key), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
         return (v as! AXUIElement)
     }
 }
