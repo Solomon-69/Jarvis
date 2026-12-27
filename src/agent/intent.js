@@ -12,6 +12,7 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
+import { onlyWhere } from "./only-where.js";
 import { sends } from "./live/weighty.js";
 import { noteAsk, swapAsk } from "./clarify.js";
 
@@ -148,9 +149,7 @@ export function joinTakes(a, b) {
 /** Only the beginning of a request, and a breath after it: "can you?", "I want you to", "could you open the". A task was begun with these words alone and
  * asked back, while the request itself was said behind it and left out (M2, 27 Dec 2026). The next words belong to it: they count as said after the name. */
 const BEGUN = /^\W*(?:(?:jarvis|hey|ok(?:ay)?|so|um+|uh+|and|please|now)\W+)*(?:(?:can|could|would|will) you(?: please| just| maybe| now)*|i(?:'d| would)? (?:want|need|like)(?: you)?(?: to)?|(?:can|could) you(?: please| just)? (?:do|open|find|make|show|put|get|play|look|go)(?: me| up)?(?: the| a| an| my| to))\W*$/i;
-// "And put at the very end …" says where, and what is still to come (a wedding toast, 27 Dec 2026). "Paste at the end" is whole: the clipboard is meant.
-const ONLY_WHERE = /^\W*(?:(?:jarvis|hey|ok(?:ay)?|so|um+|uh+|and|then|please|now|also)\W+)*(?:(?:can|could|would) you (?:please )?)?(?:put|add|write|insert|type|place|append)(?: (?:in|at|on|to|into|under|below|above|after|before|next to|right at|down at))+ (?:the |its )?(?:very |bottom |last |first )*(?:end|bottom|top|start|beginning|foot|head|line|title|heading|middle)(?: of (?:the |my |this |that )?(?:note|page|document|text|letter|list|speech|table))?\W*$/i;
-export const onlyBegun = (text) => { const t = String(text ?? "").replace(/’/g, "'"); return BEGUN.test(t) || ONLY_WHERE.test(t); };
+export const onlyBegun = (text) => { const t = String(text ?? "").replace(/’/g, "'"); return BEGUN.test(t) || onlyWhere(t); };
 
 /** The last take left out, given to the next take once if that comes within `windowMs`. */
 export class HeldTake {

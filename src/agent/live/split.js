@@ -1,6 +1,8 @@
 // A sentence as it is being spoken, cut into the things it asks for: "Open Safari, go to YouTube, search for piano music and play the
 // first one" is four. A part is over as soon as the next one has begun with a word that asks for something. Words that are dictated or
 // looked up ("make a note saying buy milk and call mum") are never cut. "No wait, Notes instead" puts right the part before it.
+import { onlyWhere } from "../only-where.js";
+
 const JOINS = new Set("and then also et puis ensuite y luego und dann".split(" "));
 const POLITE = new Set("please just now can could you me also then hey jarvis ok okay so um uh well alright i want to would like let's".split(" "));
 const VERBS = new Set(("open close quit find search look google make create write draft add put move rename sort tidy clean copy set turn switch play watch pause stop start launch check read list count compare "
@@ -42,7 +44,7 @@ function cut(text) {
     if (n >= all.length || !VERBS.has(plain[n]) || JOINS.has(plain[n + 1])) continue;
     const part = trim(all.slice(from, i).join(" "));
     if (plain.slice(from, i).every((w) => POLITE.has(w))) { from = i; continue; } // "Hey Jarvis, open…"
-    if (dictates(part) || !asks(part) || (hangs(part) && !/\b(?:on|off|up|down)$/i.test(part))) break; // it goes on to the end
+    if (dictates(part) || onlyWhere(part.split(/[:.](?=\s|$)/)[0]) || !asks(part) || (hangs(part) && !/\b(?:on|off|up|down)$/i.test(part))) break; // it goes on to the end
     out.push(part);
     from = n; i = n;
   }
