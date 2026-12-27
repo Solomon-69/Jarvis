@@ -71,10 +71,13 @@ export class NumberSite {
 
 /** A board of lights: a row that grows by one each time. `o`: score/level (what the page counts), first, fails at row, image, start as a button or as words.
  * As memozor.com was on 27 Dec 2026: `range`, a page of so many points moves by a part of itself; `turn`, "PLAY" also says that it is the player's turn; a
- * first light that nobody watches is over. `deaf`: so many presses at the start are not taken; `ad`: an advertisement that says "Play"; `tall`: the board's height. */
+ * first light that nobody watches is over. `deaf`: so many presses at the start are not taken; `ad`: an advertisement that says "Play"; `tall`: the board's height.
+ * `home`: after so many rows the start page is there again, with an icon that pulses, as on the M2 on 27 Dec 2026; `other`: it is another page instead. */
 export class PatternSite {
   constructor(o = {}) { this.o = { first: 1, score: (n) => `Score: ${n}`, start: "PLAY", role: "text", image: true, ...o }; this.state = "start"; this.row = []; this.done = 0; this.presses = 0; this.looks = 0; this.els = new Map(); this.title = o.title ?? `Game ${ids++}`; this.zoom = 0; this.starts = 0; this.reloads = 0; }
-  add() { this.row.push([[200, 200], [400, 200], [200, 400], [400, 400]][Math.floor(Math.random() * 4)]); }
+  add() { this.row.push(Math.floor(Math.random() * 4)); }
+  /** The four lights, in the area that is watched. */
+  spot(i) { const [x, y, w, h] = this.area ?? [0, 0, 600, 600]; return [x + w * (i % 2 ? 0.7 : 0.3), y + h * (i > 1 ? 0.7 : 0.3)]; }
   begin() { this.row = []; for (let i = 0; i < this.o.first; i++) this.add(); this.at = 0; this.done = 0; this.state = "play"; this.shown = false; if (this.o.turn) setTimeout(() => { if (!this.watching) this.shown = true; }, 150); }
   press(p) {
     if (typeof p === "number") {
@@ -82,14 +85,20 @@ export class PatternSite {
       this.starts++;
       return this.state !== "start" || this.starts <= (this.o.deaf ?? 0) ? undefined : this.begin();
     }
+    if (this.state === "home") { this.stray = (this.stray ?? 0) + 1; return; }
     this.presses++;
     if (this.state !== "play") return;
-    const right = p[0] === this.row[this.at][0] && p[1] === this.row[this.at][1] && this.row.length !== this.o.fails;
+    const want = this.spot(this.row[this.at]), right = p[0] === want[0] && p[1] === want[1] && this.row.length !== this.o.fails;
     if (!right) { this.state = "lost"; return; }
-    if (++this.at === this.row.length) { this.at = 0; this.shown = false; setTimeout(() => this.done++, 40); this.add(); }
+    if (++this.at === this.row.length) { this.at = 0; this.shown = false; setTimeout(() => this.done++, 40); this.add(); if (this.row.length > this.o.home) setTimeout(() => { this.state = "home"; this.homeAt = Date.now(); }, 60); }
   }
   tree() {
     this.els = new Map(); const out = ['Window: "Game", App: Safari.', "0 standard window Game", "\t4 html content Game"], { o } = this, row = (role, name) => { const n = ids++; this.els.set(n, name); out.push(line(2, n, role, name)); };
+    if (this.state === "home") {
+      for (const t of ["Sequence Memory Test", "Memorize the pattern.", "Statistics", "About the test"]) row("text", t);
+      if (o.other) for (const t of ["Dashboard", "Sign up", "Login"]) row("link", t); else { row("text", "Play the Simon game"); row("button", "Start"); }
+      return out.join("\n");
+    }
     row("heading", "Play the Simon game"); if (o.ad) { row("html content", "Advertisement"); const n = ids++; this.els.set(n, "the advertisement"); out.push(line(3, n, "link", "Play")); }
     row("text", "In training mode mistakes are welcome! If you are wrong, the row is shown again until you get it right.");
     if (o.score) row("text", o.score(this.done)); if (o.level) row("text", o.level(this.row.length || 1)); row("text", "Your high score: 99");
@@ -114,7 +123,7 @@ export class PatternSite {
       op: async (op, a) => (op === "window" ? { x: 0, y: 0, width: 600, height: 800 } : { x: 1, y: 1, label: "", ...this.frames(a.index) }),
       watch: async (_a, ask) => {
         this.looks++; this.area = ask.area; halt = false; this.watching = true;
-        for (const end = Date.now() + (ask.firstMs ? 400 : 1500); !halt && Date.now() < end; await new Promise((r) => { stop = r; setTimeout(r, 20); })) if (this.state === "play" && !this.shown) { this.shown = true; await new Promise((r) => setTimeout(r, 420)); return { ms: 400, spots: this.row.map(([a, b], i) => [a, b, i]) }; }
+        for (const end = Date.now() + (ask.firstMs ? 400 : 1500); !halt && Date.now() < end; await new Promise((r) => { stop = r; setTimeout(r, 20); })) if (this.state === "home") { await new Promise((r) => { stop = r; setTimeout(r, 1200); }); return { ms: 1200, spots: Array.from({ length: 6 }, (_, i) => [300, 100, i]) }; } else if (this.state === "play" && !this.shown) { this.shown = true; await new Promise((r) => setTimeout(r, 420)); return { ms: 400, spots: this.row.map((s, i) => [...(this.o.outside ?? this.spot(s)), i]) }; }
         this.watching = false;
         return { ms: ask.firstMs ?? 1500, spots: [] };
       },

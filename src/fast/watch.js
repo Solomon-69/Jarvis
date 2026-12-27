@@ -15,18 +15,22 @@ export async function watch(x, app, step, { signal, on, begin = null, lightMs = 
   if (typeof x.watch !== "function") throw new Error("watch is not available here: observe again and again");
   if (!area(step.watch)) throw new Error("watch needs an area of the last picture, for example {watch: [200, 150, 400, 400], press: true}");
   const goal = step.press ? goalOf(step.until) : null, more = goal || step.until !== undefined ? MOST_ROUNDS : 1;
-  const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || more), MOST_ROUNDS) : 1, eyes = new Eyes(x, app, signal), keeper = goal && new Keeper(x, app, goal);
-  await keeper?.begin(); await begin?.();
+  const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || more), MOST_ROUNDS) : 1, eyes = new Eyes(x, app, signal), keeping = step.press && rounds > 1 && typeof x.ax === "function";
+  let keeper = keeping ? new Keeper(x, app, goal) : null; // looks beside the watching that the game is still there
+  const [left, top, width, height] = step.watch, inside = ([a, b]) => a >= left - 8 && b >= top - 8 && a <= left + width + 8 && b <= top + height + 8;
+  await keeper?.begin().catch((e) => { if (goal) throw e; keeper = null; }); await begin?.();
   let last = [], pressed = 0, at = 0;
   for (let n = 1; n <= rounds; n++) {
     const so = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long` : "", before = so && `${so}; then `;
     const look = eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n === 1 && lightMs && { firstMs: lightMs }), ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
     const { r, over } = keeper && n > 1 ? await keeper.beside(look, last.length) : { r: await (keeper ? keeper.during(look) : look) };
     if (over) { if (over === "lost") throw keeper.lost(last.length); return keeper.met(last.length); }
-    if ((keeper || lightMs) && !r.spots?.length) throw Object.assign(new Error(`${before}${r.other ? "the picture there became another one" : `nothing lit up within ${Math.round(r.ms / 1000)} s`}; ${keeper?.shows() ?? "the page is still there"}: look at it`), { dark: n === 1 });
+    if (((keeper && goal) || lightMs) && !r.spots?.length) throw Object.assign(new Error(`${before}${r.other ? "the picture there became another one" : `nothing lit up within ${Math.round(r.ms / 1000)} s`}; ${keeper?.shows() ?? "the page is still there"}: look at it`), { dark: n === 1 });
     if (r.other) return `${before}the picture there became another one: look at it`;
     if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
     last = r.spots;
+    if (n === 1 && keeper && !begin && last.length > 2 && last.every(([a, b]) => Math.hypot(a - last[0][0], b - last[0][1]) < 8) && keeper.waits()) throw new Error(`only one thing pulses there, and ${keeper.waits()}: start the game first`);
+    if (step.press && !last.every(inside)) throw new Error(`${before}something lit up outside the board: nothing was pressed there`);
     if (!step.press) return `lit up, in this order: ${say(last)}`;
     for (const [k, [px, py]] of last.entries()) {
       if (k) await new Promise((r) => setTimeout(r, Math.max(0, at + BETWEEN_MS - Date.now())));

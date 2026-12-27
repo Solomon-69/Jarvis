@@ -12,6 +12,12 @@ export function frameOf(rows, i) {
   return -1;
 }
 
+/** May `e` belong to the game? Not in a frame of its own (an advertisement), unless the game counts in that frame. */
+export function ofGame(page, e) {
+  const at = counterAt(page.rows), home = at >= 0 ? frameOf(page.rows, at) : -1;
+  return [-1, home].includes(frameOf(page.rows, page.rows.indexOf(e)));
+}
+
 /** Does another frame of the page, as an advertisement at its lower end, lie over the middle of `e`? A press there would go to the advertisement. */
 export async function covered(page, e, frame) {
   const own = frameOf(page.rows, page.rows.indexOf(e)), lids = page.rows.filter((r, i) => WEB.test(r.role) && i !== own).slice(0, 12);
