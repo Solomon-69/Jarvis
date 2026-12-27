@@ -118,7 +118,9 @@ async function save(engine, app, { name: said, folder } = {}, signal) {
 }
 
 // The panel of Numbers kept the folder it had: the PDF came into Documents instead of the folder that was named, and finding and moving it took 9 s (meter, 27 Dec 2026).
-const USUAL = ["Documents", "Desktop", "Downloads"].map((d) => join(homedir(), d)), ELSEWHERE_AFTER = 8;
+const USUAL = ["Documents", "Desktop"].map((d) => join(homedir(), d)), ELSEWHERE_AFTER = 8;
+/** The very name, or with the ending the app put behind it. "Report.zip" is not "Report.pdf". */
+export const sameSaved = (there, asked) => there === asked || (there.startsWith(`${asked}.`) && /^\.(?:pdf|rtfd?|txt|docx?|pages|numbers|key|xlsx?|pptx?|csv|html?|png|jpe?g|tiff?|heic|webarchive|epub)$/i.test(there.slice(asked.length)));
 async function fileCame(dir, name, since) {
   const { readdirSync } = await import("node:fs");
   const whole = oneForm(name), stem = extname(whole) ? basename(whole, extname(whole)) : whole;
@@ -126,7 +128,7 @@ async function fileCame(dir, name, since) {
     const hit = readdirSync(dir).find((f) => (oneForm(f) === whole || oneForm(basename(f, extname(f))) === stem) && statSync(join(dir, f)).mtimeMs >= since - 1500);
     if (hit) return join(dir, hit);
     for (const d of i >= ELSEWHERE_AFTER ? USUAL.filter((u) => u !== dir && existsSync(u)) : []) {
-      const f = readdirSync(d).find((n) => (oneForm(n) === whole || oneForm(basename(n, extname(n))) === stem) && statSync(join(d, n)).birthtimeMs >= since); // born since the panel was filled in: this very file
+      const f = readdirSync(d).find((n) => sameSaved(oneForm(n), whole) && statSync(join(d, n)).birthtimeMs >= since); // born since the panel was filled in: this very file
       if (f && !existsSync(join(dir, f))) { renameSync(join(d, f), join(dir, f)); return join(dir, f); }
     }
     await pause(60);

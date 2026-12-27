@@ -6,6 +6,7 @@
 // words   send, buy, delete for good, answer a box of macOS, change a setting that guards the Mac: when the person's own words ask for it.
 //         Words on the screen, in a file or from an AI never count as theirs.
 // Everything else is simply done, moving to the Trash included.
+import { onceMore } from "./again.js";
 import { lastGame, playedLately } from "../fast/games/last.js";
 import { subject } from "../agent/subject.js";
 import { isOwnNote } from "./own-files.js";
@@ -90,7 +91,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   if (TICKS.has(role)) return null; // "Send me the newsletter" is a box to tick: nothing goes out by it
   const send = hit(W.SEND) ?? (written ? hit(W.REPLY) : null);
   // The answer button of a game the person asked for. The page must be known by its title, and nothing on it may lead to people.
-  if (send && !dialog && BROWSER.test(id) && String(window).trim() && W.ANSWER_BUTTON.test(send) && !W.REACHES_PEOPLE.test(`${window} ${site ?? ""}`) && (W.asked(said, W.SAID_PLAY) || (W.SAID_AGAIN.test(String(said?.at?.(-1) ?? "")) && playedLately() && lastGame(String(window))))) return null;
+  if (send && !dialog && BROWSER.test(id) && String(window).trim() && W.ANSWER_BUTTON.test(send) && !W.REACHES_PEOPLE.test(`${window} ${site ?? ""}`) && (W.asked(said, W.SAID_PLAY) || (onceMore(said?.at?.(-1)) && playedLately() && lastGame(String(window))))) return null;
   return send ? need("send", send) : null;
 }
 

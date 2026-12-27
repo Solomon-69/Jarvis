@@ -2,6 +2,8 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { isAgain } from "../rules/again.js";
+import { askedSince } from "../fast/games/last.js";
 import { RoomTalk } from "./room-talk.js";
 import { Offline } from "./offline.js";
 import { NEEDS_AI, ownAnswerPlan } from "./own-answer.js";
@@ -56,7 +58,6 @@ const MODES = ["continue", "new", "same"];
 const WAKE_AFTER_MS = 10 * 60_000;
 
 /** The last request once more, in full: it runs as if it had been said again. */
-const AGAIN = /^(?:please )?(?:do|run|repeat) (?:that|it|this)(?: once)?(?: again| more)?[.!]?$|^(?:once more|same again|again)[.!]?$/i;
 
 export class RunManager extends RunWords {
   // `brains` (tests): { planner(provider) -> brain, memory() -> brain } in place of real ones.
@@ -135,7 +136,7 @@ export class RunManager extends RunWords {
     }
     // "Again": what was asked last, also when that began while it was still being said (such a request was not noted here, and "again" after a game did the
     // calendar entry from before it: mem-again, 27 Dec 2026). Right after a game it is the game (games/plan.js).
-    if (!provider && !begun) { if (!AGAIN.test(instruction.trim())) this.lastWords = instruction; else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
+    if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     const live = provider || begun ? null : goOn(this, instruction, { context, thread, speak, shortcutOnly, missingPermissions, after });

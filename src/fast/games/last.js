@@ -8,11 +8,13 @@ import { platform } from "../../platform/index.js";
 
 const KEEP = 60, LONGEST = 160;
 const FILE = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "games.json");
-let all = null, latest = 0;
+let all = null, latest = 0, since = 0;
 const load = () => { if (!all) try { all = JSON.parse(readFileSync(FILE(), "utf8")); } catch { all = {}; } return all; };
-export const forgetGames = () => { all = null; latest = 0; };
-/** Was a game played a short while ago? Then "again" may mean that one. */
-export const playedLately = (now = Date.now()) => now - latest < 60 * 60_000;
+export const forgetGames = () => { all = null; latest = 0; since = 0; };
+/** Something else was asked for: from then on "again" is no longer the game (a question about it changes nothing). */
+export const askedSince = (words, now = Date.now()) => { if (!/^\W*(?:(?:and|so)\W+)?(?:how|what|which|who|when|where|why|did|was|is|are|do|does)\b/i.test(String(words))) since = now; };
+/** Was a game played a short while ago, and nothing else asked since? Then "again" may mean that one. */
+export const playedLately = (now = Date.now()) => latest > since && now - latest < 60 * 60_000;
 
 /** {game, title, goal} of the page with this title, or null. */
 export function lastGame(title) { const r = !isOff("OPENSKYDIVE_GAMES") && title ? load()[title] : null; return r ? { game: r.game, title, goal: r.goal } : null; }
