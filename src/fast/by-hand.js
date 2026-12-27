@@ -1,5 +1,6 @@
 // Whole jobs done the way a hand does them: menus, buttons, typing, opening a file. A script needs the person's permission for each app
 // it talks to (macOS asks once for every one): without it, or when the script failed, the hand does the job (quickest.js).
+import { wordsIn } from "../rules/word-count.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,7 +45,7 @@ const HAND = {
     if (action !== "write_document" || save_path || typeof text !== "string") return null;
     await open(run, { app: "TextEdit" });
     await steps(run, "TextEdit", [{ menu: "File > New" }, { type: text }]);
-    return { text: "ok: a new TextEdit document holds the text" };
+    return { text: `ok: a new TextEdit document holds the text (${wordsIn(text)} words)` };
   },
   /** Pages opens a text file as a new document of its own. */
   async pages({ action, text }, run) {

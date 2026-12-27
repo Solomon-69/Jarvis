@@ -5,6 +5,7 @@
 // actions (typing, multi-page scrolls, strokes, draw), inside waits and in-flight vision calls;
 // `onStep({app, action, point, size, label})` fires just before each action runs, with the
 // target in frame pixels when the step has one (the HUD's cursor companion moves there); `feed`: more steps that are still being written (fast/feed.js).
+import { typedNote } from "./rules/word-count.js";
 import { countingTowards } from "./counting.js"; import { isOnScreen } from "./on-screen.js"; import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
@@ -82,7 +83,7 @@ export class Engine {
   async typeText(app, text, signal) {
     const chars = Array.from(text);
     if (chars.length === 0) return "typed";
-    if (chars.length > this.typeChunkSize && (await this.x.write?.(app, text))) return "typed"; // a chat or web box takes it whole, read back (ElectronText.swift)
+    if (chars.length > this.typeChunkSize && (await this.x.write?.(app, text))) return typedNote(text); // a chat or web box takes it whole, read back (ElectronText.swift)
     let typed = 0;
     let landed = "";
     for (let i = 0; i < chars.length; i += this.typeChunkSize) {
@@ -96,7 +97,7 @@ export class Engine {
       typed += Math.min(this.typeChunkSize, chars.length - i);
       landed += chunk;
     }
-    return "typed";
+    return typedNote(text);
   }
 
   async scrollPages(app, target, direction, pages, signal) {
