@@ -1,6 +1,7 @@
 // More requests that need no model: what the Mac does by one command (native-tools/mac.js, mac-files.js), said the way people say it.
 // Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
+import { folderWords } from "./folder-words.js";
 import { convert, zoneOf } from "./native-tools/places.js";
 
 const cc = (what, state) => mac("control", { what: String(what).toLowerCase(), state: String(state).toLowerCase() });
@@ -100,7 +101,7 @@ const ROWS = [
   [/^(?:take a )?screenshot to (?:the |my )?clipboard$/, () => mac("screenshot", { part: "clipboard" })],
   [/^record (\d+) seconds of (?:the |my )?screen$|^record (?:the |my )?screen for (\d+) seconds$/, (m) => mac("screenshot", { part: "movie", seconds: Number(m[1] ?? m[2]) })],
   // Files.
-  [/^(?:make|create) (?:a |me a )?(?:new )?folder (?:called|named) (.+?)(?: (?:in|on) (?:the |my )?(desktop|documents|downloads))?$/, (m) => file("make_folder", { name: bare(m[1]), ...(m[2] && { in: m[2] }) })],
+  [/^(.*\bfolder\b.*)$/, (m) => { const f = folderWords(m[1]); return f && file("make_folder", f); }],
   [/^(?:make|create) (?:a |me a )?(?:new )?(?:text )?file (?:called|named) (.+?)(?: (?:in|on) (.+))?$/, (m) => file("make_file", { name: bare(m[1]), ...(m[2] && { in: bare(m[2]) }) })],
   [/^rename (.+?) to (.+)$/, (m) => file("rename", { path: thing(m[1]), name: bare(m[2]) })],
   [/^copy (it|this file|that file|.+\.\w{2,4}) to (?:the |my )?(.+)$/, (m) => (/clipboard/i.test(m[2]) ? null : file("copy", { path: thing(m[1]), to: bare(m[2]) }))],
