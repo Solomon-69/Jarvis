@@ -25,7 +25,7 @@ enum WakePhrase {
     static func spelled(_ text: String) -> String { (end(of: misspelt, in: text) ?? end(of: alike, in: text)).map { name + text[$0...] } ?? text }
     /// After a clear greeting a word that begins and goes on like the name is the name ("Hey Jivus, my daughter has a school project"), and so is the name without its first
     /// sound after whatever "hey" was heard as ("Page Arvis, load this page again"): both heard aloud on 27 Dec 2026. "He carves wood" and "ask Harvey" are neither.
-    private static let alike = regex("^\\W*\(um)(?:(?:hey|hi|hello|ok|okay)\\W+(?!jeeves|jives)(?:dj|j)[aeiouy]{1,2}r?[aeiouy]?v[aeiouy]{0,2}(?:s|z|ss|ce|x)|(?:hey|hay|hi|page|paige|pay|pays|hate|they|day|ate|eight|ok|okay)\\W+(?:h?arv[iu]ss?|jarv[iu]ss?))\\b")
+    private static let alike = regex("^\\W*\(um)(?:(?:hey|hi|hello|ok|okay)\\W+(?!jeeves|jives)(?:(?:dj|j)[aeiouy]{1,2}r?[aeiouy]?v[aeiouy]{0,2}(?:s|z|ss|ce|x)|j[aeiou]r?[gbfw][aeiou]s)|(?:hey|hay|hi|page|paige|pay|pays|hate|they|day|ate|eight|ok|okay)\\W+(?:h?ar[vb][iu]ss?|jarv[iu]ss?))\\b")
 
     /// Somebody calls the app.
     /// How often the name is called in a line.

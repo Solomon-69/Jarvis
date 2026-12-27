@@ -108,12 +108,14 @@ export const corrects = (text) => CORRECTS.test(String(text ?? ""));
  */
 // "Oh, I counted wrong, there were 24 jars, not 18" (left out, 27 Dec 2026): what was asked for rests on a mistake. It gives no order, and means one.
 const MISTAKEN = /\b(?:(?:counted|said|told you|got|had|wrote|heard|read) (?:it |that |this |them )?wrong(?:ly)?|my mistake|(?:made|was) a mistake|i was wrong|that(?:'s| is| was) (?:wrong|not right)|i mixed (?:it|that|them|those|the \w+) up)\b|\b(?:is|are|was|were|it's|there's|i have|we have|i've got|we've got)\b[^.?!]{1,60}, not (?:the |a |an )?[\p{L}\p{N}' -]{2,24}[.!]?$/iu;
-export function plainlyMeant(text, { running, lastAnswer } = {}) {
+const ONCE_MORE = /^\W*(?:(?:and|now|ok(?:ay)?|please|yes)\W+)*(?:again|once more|one more time|do (?:it|that) again|(?:the )?same again)(?:\W+please)?\W*$/i, ONCE_MORE_MS = 60_000;
+export function plainlyMeant(text, { running, lastAnswer, sinceLast = Infinity } = {}) {
   if (plainRequest(text) || plainRequestElsewhere(text)) return true;
   const n = String(text).trim().split(/\s+/).length;
   if (/\?\s*$/.test(lastAnswer ?? "") && n <= 12) return true;
   if (n >= 2 && n <= 16 && QUESTION.test(text)) return true;
   if (running && CORRECTS.test(text) && n >= 2) return true;
+  if (lastAnswer && sinceLast < ONCE_MORE_MS && ONCE_MORE.test(text)) return true; // "Again." after a game, without the name
   if ((running || lastAnswer) && MISTAKEN.test(text) && !TO_OTHERS.test(text)) return true;
   if (SO_DO.test(text) && !forSomebody(text)) return true; // "my uncle can't have cow's milk, so please add pecorino as well" (left out, 27 Dec 2026)
   return n <= 4 && SHORT_REPLY.test(text) && !!running;

@@ -28,6 +28,7 @@ import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
+import { gamePlan } from "./games/plan.js";
 import { keepNames, letNames } from "./native-tools/press-here.js";
 import { goOn, makeLive } from "./live/index.js";
 import { EarlyClauses } from "./early-clauses.js";
@@ -132,6 +133,9 @@ export class RunManager extends RunWords {
       if (tests) return tests;
       this.suite?.stop("Something else was asked.");
     }
+    // "Again": what was asked last, also when that began while it was still being said (such a request was not noted here, and "again" after a game did the
+    // calendar entry from before it: mem-again, 27 Dec 2026). Right after a game it is the game (games/plan.js).
+    if (!provider && !begun) { if (!AGAIN.test(instruction.trim())) this.lastWords = instruction; else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     const live = provider || begun ? null : goOn(this, instruction, { context, thread, speak, shortcutOnly, missingPermissions, after });
@@ -140,8 +144,6 @@ export class RunManager extends RunWords {
     context = this.early.into(instruction, context);
     const early = this.clauses.left(instruction); // the parts done while they were still speaking
     if (early.did.length) { this.rt.log?.(`voice early: ${early.did.length} parts were done already`); instruction = early.rest; context = { ...context, did: early.did.join("; ") }; }
-    if (!provider && AGAIN.test(instruction.trim()) && this.lastWords) instruction = this.lastWords; // "do that again"
-    else if (!provider) this.lastWords = instruction;
     const kept = provider ? [] : rulesFor(instruction);
     if (kept.length) { context = { ...context, rules: kept }; this.rt.log?.(`rule: ${kept.map((r) => r.key).join(", ")}`); }
     const switched = provider ? null : switchRun(this, instruction);

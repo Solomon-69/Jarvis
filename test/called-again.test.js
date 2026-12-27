@@ -11,3 +11,7 @@ test("what is said in a room is not", () => {
   for (const t of ["Shut the door", "Shut the window", "Shut up", "Hide the presents from her", "Skip lunch with me", "Lower your voice", "Restart the washing machine", "Load the dishwasher", "The page was fresh", "Shut that bloody door and window", "Lower your voice, the music is too loud", "Zoom was fine",
     "Launch was delayed", "Duplicate keys are in the drawer", "Mute him", "Because my sister is having lunch"]) assert.ok(!plainlyMeant(t), t);
 });
+test("“Again.” alone is meant right after an answer, and not much later or before any", () => {
+  for (const t of ["Again.", "Once more", "And again, please", "Do that again."]) { assert.ok(plainlyMeant(t, { lastAnswer: "Level 7 passed.", sinceLast: 9000 }), t); assert.ok(!plainlyMeant(t, { lastAnswer: "Level 7 passed.", sinceLast: 300000 }), t); assert.ok(!plainlyMeant(t, {}), t); }
+  assert.ok(!plainlyMeant("Not again", { lastAnswer: "Done.", sinceLast: 9000 }));
+});
