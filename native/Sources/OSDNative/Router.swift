@@ -109,8 +109,8 @@ final class Router {
         case "place":
             let app = try await requireApp(req)
             return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "") }
-        case "tidy":
-            guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
+        case "slider": return try await Slider.move(pid: try await requireApp(req).pid, index: intVal(req["element"]) ?? -1, percent: req["percent"] as? Double, value: req["value"] as? Double, store: axStore)
+        case "tidy": guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
             let apps = req["apps"] as? [String] ?? [], placed = req["placed"] as? [String: [Double]] ?? [:]
             return await Tidy.run(apps: Array(apps.prefix(3)), placed: placed, newest: req["newest"] as? String, force: req["force"] as? Bool ?? false)
         case "showfolder": return await DockRoom.show(folder: req["path"] as? String ?? "")

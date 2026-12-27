@@ -1,5 +1,6 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { isSlider, setSlider } from "./slider.js";
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
 import { each } from "./each.js";
@@ -201,6 +202,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   if ("choose" in step) return choose(engine, app, step.choose, signal);
   const at = await target(step.into, { field: true });
   await on("click", Array.isArray(at) ? at : null, null, Array.isArray(at) ? undefined : `element ${at}`);
+  if (isSlider(at, engine.lastDumps?.get(app))) return setSlider(x, app, at, step.type);
   await x.click(app, at);
   if (step.replace) await x.key(app, "cmd+a");
   if (step.replace && step.type === "") { await x.key(app, "delete"); return "emptied"; } // the key's own readback says whether it did

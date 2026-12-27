@@ -1,8 +1,8 @@
 // A designed presentation from the words of its slides (src/slides/): made as a file in seconds, then brought into Google Slides or opened in PowerPoint
 // or Keynote. The last talk is kept, so that "make the third slide shorter" changes that slide and nothing else.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { LOOKS } from "../../slides/looks.js";
 import { changed, drawAll, lookFor, ready, sheet, toFile, withPhotos } from "../../slides/talk.js";
@@ -76,7 +76,10 @@ export async function runSlides(args = {}, deps = {}) {
     const dir = resolveHomePath(args.folder || "~/Documents", { home, searchDesktop: true });
     mkdirSync(dir, { recursive: true });
     const again = mine && existsSync(mine) && isOwnFile(mine) && !args.folder, file = again ? mine : freeName(dir, title); // what they changed in it themselves is theirs
-    writeFileSync(file, toFile(deck, pages, style));
+    // Written beside it and swapped: PowerPoint may be reading the file at this moment ("found a problem with content", 27 Dec 2026).
+    const half = join(dirname(file), `.${basename(file)}.half`);
+    writeFileSync(half, toFile(deck, pages, style));
+    renameSync(half, file);
     rememberWritten(file);
     talk.marks = pages.map((p) => p.mark());
     keep(file);

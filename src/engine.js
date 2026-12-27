@@ -213,7 +213,7 @@ export class Engine {
       checkAbort(signal);
       polls++;
       if ("ax_contains" in cond || "ax_absent" in cond) {
-        const s = await this.x.ax(app);
+        const s = await this.x.ax(app).catch((e) => { if ("ax_absent" in cond && /no accessible window/.test(e.message)) return ""; throw e; }); // its last window closed: gone with it
         this.lastDumps.set(app, s); counts = isMoving(s); if (s !== seen) { seen = s; since = Date.now(); }
         if ("ax_contains" in cond ? isOnScreen(s, cond.ax_contains) : !isOnScreen(s, cond.ax_absent)) return `held after ${polls} poll(s)${"ax_absent" in cond && /in all, those in view follow\)/.test(s) ? "; a long list was only read where it is in view, so this does not prove that it is gone" : ""}`;
       } else if (cond.screen_changed) {

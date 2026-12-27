@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { Ear } from "./neural.js";
 import { Spoken } from "./spoken.js";
 import { Known, Whose } from "./whose.js";
+import { END, LONG, withEnd } from "./tail.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -70,8 +71,13 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
-function decodeWhole(samples) {
-  if (ear) return ear.decode(samples);
+async function readLong(samples) {
+  const whole = await ear.decode(samples);
+  return withEnd(whole, await ear.decode(samples.slice(-END)));
+}
+
+function decodeWhole(samples, { settled } = {}) {
+  if (ear) return settled && samples.length >= LONG ? readLong(samples) : ear.decode(samples);
   const stream = recognizer.createStream();
   stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
   recognizer.decode(stream);
@@ -82,7 +88,7 @@ function decodeWhole(samples) {
 async function decodeTheirs(whose, samples, { settled, from }) {
   const own = await whose.only(samples, from), nothingLeft = own.theirs > 0.95;
   if (nothingLeft && !settled) return "";
-  const text = await decodeWhole(nothingLeft ? samples : own.samples);
+  const text = await decodeWhole(nothingLeft ? samples : own.samples, { settled });
   if (nothingLeft && !Whose.named(text)) { console.error(`whose voice: ${(samples.length / SAMPLE_RATE).toFixed(1)} s of somebody else left out`); return ""; }
   if (settled) whose.read(text, from, from + samples.length);
   return text;
