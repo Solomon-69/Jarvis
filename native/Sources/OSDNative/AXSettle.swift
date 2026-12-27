@@ -8,6 +8,9 @@ import Foundation
 enum AXSettle {
     static let stepMs = 40
     static let firstChangeMs = 320
+    /// Some apps take seconds to hand over their window (Maps: 2 to 9 s). Such a read has already watched the window for that long:
+    /// reading it again only to see it at rest doubled the wait, up to 30 s for one look (measured 27 Dec 2026).
+    static let slowReadMs = 900
 
     /// `before` is the mark (`mark(of:)`) of the text the caller last saw: a text unlike it has already changed.
     static func dump(app: ResolvedApp, store: AXStore, quietMs: Int, maxMs: Int, before: String?) async throws -> (text: String, captureId: String, ms: Int) {
@@ -17,12 +20,15 @@ enum AXSettle {
         guard quietMs > 0 else { return (snap.text, snap.captureId, 0) }
         var changed = before.map { $0 != mark(of: snap.text) } ?? true
         var since = passed()
+        if since >= slowReadMs, changed, !loading(pid: app.pid) { return (snap.text, snap.captureId, since) }
         while passed() < maxMs {
             try? await Task.sleep(nanoseconds: UInt64(stepMs) * 1_000_000)
+            let began = passed()
             // A window that closes under the read (a sheet, a dialog) is a change, and the next read finds the one behind it.
             guard let next = try? AXTree.dump(app: app, store: store) else { since = passed(); changed = true; continue }
             if next.text != snap.text { changed = true; since = passed() }
             snap = next
+            if changed, passed() - began >= slowReadMs, !loading(pid: app.pid) { break }
             let calm = passed() - since
             if calm >= (changed ? quietMs : max(quietMs, firstChangeMs)) && !loading(pid: app.pid) { break }
         }
