@@ -17,11 +17,11 @@ const BROWSER = /\b(safari|google chrome|chrome|firefox|edge|brave|arc)\b/i, NAM
 export function known(words, plan) {
   let t = String(words).replace(/^[\s,.;:!?"“”]+|[\s,;:.!?"“”]+$/g, "").replace(/\s+(?:instead|please|for me)$/i, "").replace(IN, "").replace(/^(?:the|my)\s+/i, "");
   const map = mapsAt(t);
-  if (map) return { it: t, url: map };
+  if (map) return { it: t, url: map, whole: true };
   const from = /^(.+?)\s+(?:from|on|at|in|by)\s+(?:the\s+)?(.+)$/i.exec(t);
   if (from && siteAddress(from[2]) && siteAddress(from[1])) t = from[1];
   const url = siteAddress(t);
-  if (url) return { it: t, url };
+  if (url) return { it: t, url, ...(/^google maps$/i.test(t) && { whole: true }) }; // "… at the Royal Mile" may follow
   const calls = /\.\p{L}{2,}$/u.test(t) ? null : plan(`open ${t}`, {})?.calls;
   return calls?.length === 1 && calls[0].name === "show_app" && calls[0].args.app !== "browser" ? { it: t, open: calls[0].args.app } : null;
 }

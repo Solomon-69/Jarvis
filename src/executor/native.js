@@ -16,7 +16,7 @@ import { platform } from "../platform/index.js";
 import { hands } from "../hands.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 import { NativeInput } from "./native/input.js";
-import { Unseen } from "../maps/unseen.js";
+import { Unseen } from "../maps/unseen.js"; import { ageOf, nameOf } from "./native/age.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
 const ACTIONS = new Set(["click", "type", "key", "keys", "drag", "scroll", "menu"]);
@@ -229,6 +229,10 @@ export class NativeExecutor extends NativeInput {
     return r.at ?? null;
   }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
+  /** How many windows of an app stand on the screen. */
+  async windowsOf(app) { const own = nameOf(app); return ((await this.op("windows", {}, 1500)).windows ?? []).filter((w) => nameOf(w.app) === own).length; }
+  /** For how many seconds an app has been running, or null when it is not. */
+  async age(app) { return ageOf(app); }
   /** All the words of the page in a browser's window, also those the tree leaves out; "" without a page (native PageText.swift). */
   async pageText(app) { try { return String((await this.op("page_text", { app }, 2500)).text ?? ""); } catch { return ""; } }
   /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */

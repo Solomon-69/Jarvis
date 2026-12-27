@@ -4,14 +4,32 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 const NEW = /^\s*file\s*>\s*new(?:\s+(?:blank\s+)?(?:document|file|note|page))?…?\s*$/i, KEY = /^(?:cmd|command|meta|super)\+n$/i;
-const STILL_MS = 20000, COMES_MS = 1500, LOOK_MS = 120;
+const STILL_MS = 20000, COMES_MS = 1500, LOOK_MS = 120, YOUNG_S = 8, OPENS_MS = 4000, QUIET_MS = 700;
 const asked = new WeakMap();
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
-/** Every step goes past here: one that makes a new page is remembered until something is typed. */
-export function pageStep(engine, app, step) {
+const isNew = (step) => {
   const path = Array.isArray(step?.menu) ? step.menu.join(" > ") : step?.menu;
-  if ((typeof path === "string" && NEW.test(path)) || (typeof step?.key === "string" && KEY.test(step.key.trim()))) asked.set(engine, { app, step, at: Date.now() });
+  return (typeof path === "string" && NEW.test(path)) || (typeof step?.key === "string" && KEY.test(step.key.trim()));
+};
+
+/** An app that has just started is still opening the pages of last time: a new page asked for now would end up behind them. Waits until no window comes any more. */
+async function settled(x, app, signal) {
+  if (typeof x.age !== "function" || typeof x.windowsOf !== "function") return;
+  const age = await x.age(app).catch(() => null);
+  if (age === null || age > YOUNG_S) return;
+  let was = -1, since = Date.now();
+  for (const end = since + OPENS_MS; Date.now() < end; await sleep(LOOK_MS, undefined, { signal })) {
+    const n = await x.windowsOf(app).catch(() => 0);
+    if (n !== was) { was = n; since = Date.now(); } else if (Date.now() - since > (n ? QUIET_MS : 2 * QUIET_MS)) return;
+  }
+}
+
+/** Every step goes past here: one that makes a new page is remembered until something is typed. */
+export async function pageStep(engine, app, step, signal) {
+  if (!isNew(step)) return;
+  await settled(engine.x, app, signal);
+  asked.set(engine, { app, step, at: Date.now() });
 }
 
 const holds = async (x, app) => (await x.probe(app).catch(() => null))?.empty === false;

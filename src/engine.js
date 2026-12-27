@@ -133,7 +133,7 @@ export class Engine {
   async act(app, step, located, hooks = {}) {
     const sig = hooks.signal;
     const on = (action, point, size, label) => hooks.onStep?.({ app, action, point, size, label });
-    pageStep(this, app, step);
+    await pageStep(this, app, step, sig);
     if (isQuitStep(step, this.x)) { checkAbort(sig); return quitStep(this.x, app, on); }
     if (isFastStep(step)) { checkAbort(sig); const note = await fastStep(this, app, step, { signal: sig, on, target: hooks.target ?? namedTargets(this.x, app, { signal: sig }) }); if (note !== null) return note; }
     if ("click" in step) {
