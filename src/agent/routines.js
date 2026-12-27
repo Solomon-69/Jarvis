@@ -109,6 +109,7 @@ export function note(run, name, args, result, before) {
   if (!steps.length) return;
   if (steps.includes(null)) { t.spoiled = "a step has no name"; return; }
   if (typed(steps).some((w) => isNew(w) && (t.looked || w.length > LONG || /[\d@€$£]/.test(w)))) { t.spoiled = "it types what it read"; return; }
+  if (steps.some((s) => s.look_up)) { t.spoiled = "it looks something up"; return; }
   if (steps.some(secret)) { t.spoiled = "it types a secret"; return; }
   if (singles(name, { steps }, run.said, before)) { t.spoiled = "it names one page or file"; return; }
   t.calls.push([name, { ...rest, steps }]);

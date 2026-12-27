@@ -108,7 +108,7 @@ final class Router {
             return ["state": await MayControl.state(app, ask: req["ask"] as? Bool ?? false)]
         case "place":
             let app = try await requireApp(req)
-            return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "") }
+            return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "", window: req["window"] as? Int) }
         case "slider": return try await Slider.move(pid: try await requireApp(req).pid, index: intVal(req["element"]) ?? -1, percent: req["percent"] as? Double, value: req["value"] as? Double, store: axStore)
         case "tidy": guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
             let apps = req["apps"] as? [String] ?? [], placed = req["placed"] as? [String: [Double]] ?? [:]

@@ -1,0 +1,70 @@
+// Where a page says what was asked for: for "year opened" the sentence with "inaugurated on 17 November 1869". It gives back the page's own words and
+// decides nothing: which figure is meant, and whether it is the right one, is for Claude. A fact that is not there is said to be missing.
+import { passages } from "../../fast/passages.js";
+
+const UNIT = String.raw`\d[\d\s.,\u00a0\u202f]*[\s\u00a0\u202f-]?(?:km|kilomet(?:re|er)s?|kilomètres?|m|met(?:re|er)s?|mètres?|cm|mm|ft|feet|miles?|mi|in(?:ches)?|au|light[- ]years?)\b`;
+const YEAR = String.raw`\b(?:ad|bc) ?\d{1,4}\b|\b(?:1\d{3}|20\d\d|[1-9]\d{0,2} (?:bc|ad|bce|ce))\b|\b\d{1,2}(?:st|nd|rd|th) century`, COUNT = String.raw`\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty)\b`;
+const MONEY = String.raw`[€$£¥]\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|billion|million)\b|\bfree\b`;
+/** [what is asked, words that say it, words that only hint at it, what has to stand there with it] */
+const KINDS = [
+  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)`],
+  [/\b(?:duration|travel time|how long (?:does|do|will) .*\btakes?\b|how long .*\btakes)\b/, "takes|take|duration|lasts|travel time|journey time", "crossing|journey|trip", String.raw`\d+(?:[.,]\d+)?\s?(?:min|minutes?|h|hours?|days?|weeks?)\b`],
+  [/\b(?:capacity|hold|seats?|seating)\b/, "capacity|hold|holds|seats|seating|seated", "spectators|visitors|people", String.raw`\d`],
+  [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d[\d.,\s\u202f]{2,}|million|billion`],
+  [/\b(?:price|cost|costs|fee|fare|ticket|rent|how much)\b/, "price|cost|costs|fee|fare|admission|ticket|prix|tarif", "from|adult|night", MONEY],
+  [/\b(?:open(?:ed|ing|s)?|inaugurat\w*)\b/, "opened|opening|inaugurated|inauguré|inaugurée|ouvert|ouverte|open to", "finished|completed|in service|mis en service|achevé|since", YEAR],
+  [/\b(?:built|complet\w+|finished|construct\w+)\b/, "built|completed|construction|constructed|finished|construit|achevé", "opened|began", YEAR],
+  [/\b(?:found(?:ed|ation|ing)|establish\w*|created)\b/, "founded|established|foundation|formed|created|fondé|fondée|créé|créée", "since", YEAR],
+  [/\b(?:born|birth|birthday)\b/, "born|birth|birthday|né|née", "", YEAR], [/\b(?:died|death|die)\b/, "died|death|dead|mort|morte", "", YEAR],
+  [/\b(?:who )?invent\w*\b/, "invented|inventor|invention|patented|inventé", "developed", ""],
+  [/\b(?:architect|design(?:ed|er)?)\b/, "architect|architects|designed|designer|architecte", "built by", ""],
+  [/\b(?:height|tall|high|elevation|altitude)\b/, "height|tall|high|elevation|altitude|hauteur|culmine|above sea level", "summit|peak|highest|tallest|mountain", UNIT],
+  [/\b(?:depth|deep)\b/, "depth|deep|profondeur|profond", "", UNIT], [/\b(?:width|wide|breadth|(?<!life )span)\b/, "width|wide|span|breadth|largeur|large de", "", UNIT],
+  [/\b(?:diameter|radius|across)\b/, "diameter|radius|across|diamètre", "", UNIT], [/\b(?:distance|far)\b/, "distance|away|far", "from", String.raw`${UNIT}|million|billion`],
+  [/\b(?:length|long|distance run)\b/, "length|long|longueur|longue de|long de|lengths", "runs|km|kilometres|kilometre|kilometers|kilometer|metres|meters|miles|mile", UNIT],
+  [/\b(?:size|dimensions?)\b/, "size|dimensions|measures|measuring|taille", "covers|area", `${UNIT}|\\d[\\d\\s.,\u202f]*(?:km2|km²|sq|square|hectares|acres|inch)`],
+  [/\b(?:area|surface)\b/, "area|superficie|covers", "square|hectares", String.raw`\d[\d\s.,\u202f]*(?:km2|km²|sq|square|m2|m²|hectares|acres)`],
+  [/\b(?:weight|weigh|weighs|heavy|mass)\b/, "weight|weighing|weighs|weigh|mass|poids|pèse", "", String.raw`\d[\d\s.,\u202f]*(?:kg|g|t|tonnes?|tons?|lbs?|pounds|mg|kilograms?|grams?)\b`],
+  [/\b(?:speed|how fast)\b/, "speed|fast|faster|rate|vitesse", "reach|grow|per hour|an hour", String.raw`\d[\d\s.,\u202f]*\s?(?:km\/h|mph|m\/s|knots|km|cm|mm|m|miles)\b`],
+  [/\b(?:life ?span|life expectancy|how old|age)\b/, "lifespan|life span|live for|lives for|live|years old|aged", "years", String.raw`\d+(?:[\s–-]+\d+)? (?:years|days|weeks|months)`],
+  [/\b(?:country|countries|location|where|located)\b/, "country|location|located|located in|lies in|pays|situé|située", "in", ""],
+  [/\b(?:phone|telephone)\b/, "phone|telephone|tel|téléphone|call", "", String.raw`\d[\d\s().+-]{6,}`], [/\baddress\b/, "address|adresse", "located at|street|road|lane", String.raw`\d`],
+];
+const FILLERS = new Set("the a an of in is are was were it its has have had does do did many much how what when who which where why there total number year date exact name for to and or per by on at with from that this he she they".split(" "));
+const EXTRA = /\b(?:toll|tax|parking)\b/; // no price of anything else
+const words = (s) => s.split("|").filter(Boolean), bounded = (list) => (list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "iu") : null);
+const plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const LONGEST = 260, BEFORE = 110;
+
+/** What to look for on a page for this fact: { strong, weak, need }. */
+export function wanted(fact) {
+  const f = plain(fact), own = f.split(" ").filter((w) => w.length > 2 && !FILLERS.has(w));
+  const count = /\b(?:how many|number of) (\w+)/.exec(f)?.[1], kind = KINDS.find(([re]) => re.test(f));
+  if (kind && !(count && !/people|inhabitants|residents|spectators|visitors|seats/.test(count)) && !EXTRA.test(f)) return { strong: words(kind[1]), weak: words(kind[2]), need: kind[3] };
+  if (count) return { strong: [count, count.replace(/s$/, "")], weak: [], need: COUNT };
+  return { strong: own.length > 1 ? [own.join(" ")] : own, weak: own.length > 1 ? own : [], need: "" };
+}
+
+// "Panama Canal … opened in 1914" on the page about the Kiel Canal: a line with only a part of the name mostly speaks of something else.
+const ofName = (share) => (share === 1 ? 3 : share > 0 ? -3 : 0);
+/** Does the line name another thing of the same kind: "Panama Canal" for the Kiel Canal? */
+const another = (line, parts) => [...line.matchAll(/(\p{Lu}[\p{L}'’.-]+) (?=(\p{Lu}[\p{L}\p{N}]+))/gu)].some(([, before, word]) => parts.includes(plain(word)) && !parts.includes(plain(before)) && !/^(?:The|A|An|This|In|Of|Both|Unlike|From|Le|La|Der|Die|Das|El)$/.test(before));
+/** The shortest place of `text` that speaks of `fact`, in the page's own words, or null. A line with the name in it comes before one without. */
+export function place(text, name, fact) {
+  const w = wanted(fact), strong = bounded(w.strong), weak = bounded(w.weak), need = w.need ? new RegExp(w.need, "iu") : null;
+  if (!strong && !weak) return null;
+  const parts = plain(name).split(" "), lines = passages(text, [...w.strong, ...w.weak], 6000).split("\n").filter(Boolean);
+  let best = null;
+  for (const line of lines) {
+    const s = strong?.exec(line), k = s ?? weak?.exec(line), at = need?.exec(line);
+    if (!k || (need && !at)) continue;
+    if (!s && !need && !w.weak.every((x) => plain(line).includes(x))) continue;
+    const here = ` ${plain(line)} `, share = parts.filter((p) => here.includes(` ${p} `)).length / parts.length;
+    if (share < 1 && another(line, parts)) continue;
+    const score = (s ? 4 : 0) + ofName(share) + (at ? 1.5 - Math.min(1.5, Math.abs(at.index - k.index) / 80) : 0) - Math.min(1, line.length / 600);
+    if (!best || score > best.score) best = { score, line, from: Math.min(k.index, at?.index ?? k.index) };
+  }
+  if (!best) return null;
+  const from = best.line.length > LONGEST ? Math.max(0, best.from - BEFORE) : 0, cut = best.line.slice(from, from + LONGEST);
+  return `${from ? "…" : ""}${cut}${from + LONGEST < best.line.length ? "…" : ""}`;
+}

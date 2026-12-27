@@ -78,6 +78,14 @@ export class Tidy {
     return { left: r?.left ?? {}, overlap: !!r?.overlap };
   }
 
+  /** Two windows were placed by their names (native-tools/two-windows.js): they stay as they are. `placed`: app -> its place. */
+  stand(placed) {
+    const apps = Object.keys(placed);
+    for (const a of apps) { this.alone.delete(low(a)); this.limit?.used(a); }
+    Object.assign(this, { at: this.now(), apps, trail: [...this.trail, ...apps].slice(-TRAIL), placed: { ...placed } });
+    if (apps.length > 1) this.sets.add(setOf(apps));
+  }
+
   async place(newest, apps) {
     const gone = /^(?:none|closed)$/, not = /^(?:none|closed|slow)$/, order = [...apps].sort((a, b) => Number(same(a, newest)) - Number(same(b, newest)));
     for (const end = this.now() + COMES_MS; ; await this.wait(LOOK_MS)) {

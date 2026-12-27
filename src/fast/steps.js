@@ -21,9 +21,10 @@ const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
 export const menuPath = (v) => (Array.isArray(v) ? v : String(v).split(/\s*(?:>|›|→|\|)\s*/)).map((s) => String(s).trim()).filter(Boolean);
 export const isFastStep = (step) => FAST_STEPS.some((k) => k in step);
 
-const parts = (tree) => String(tree).split("\n").map(readLine).filter(Boolean);
+export const partsOf = (tree) => String(tree).split("\n").map(readLine).filter(Boolean);
 const byId = (els, re) => els.find((e) => re.test(e.id));
-async function waitFor(x, app, test, ms = PANEL_MS, signal) {
+const parts = partsOf;
+export async function waitFor(x, app, test, ms = PANEL_MS, signal) {
   for (const end = Date.now() + ms; ; ) {
     if (signal?.aborted) throw signal.reason ?? new Error("aborted");
     const els = parts(await x.ax(app).catch(() => ""));

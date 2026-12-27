@@ -1,0 +1,61 @@
+// Which open window a name means. The whole name first, then without the word for its kind ("the English one", "the budget document"). A name that
+// fits nothing or several windows is an error: Claude goes on from there, and nothing has been touched.
+import { isBrowser } from "../weblink.js";
+import { fits } from "../which/pick.js";
+
+export class Unclear extends Error {}
+const low = (s) => String(s ?? "").toLowerCase();
+const KIND = "windows?|documents?|docs?|files?|notes?|letters?|pages?|versions?|texts?|sheets?|spreadsheets?|lists?|ones?|pdfs?";
+export const short = (t) => { const s = String(t).replace(/\s+[–—-]\s+(?:edited|\d+ pages?|page \d+.*)$/i, "").replace(/\.\w{2,5}$/, "").trim() || String(t); return s.length > 48 ? `${s.slice(0, 46).trim()}…` : s; };
+/** Brings an app to the front in the usual way, with its rules. Loaded late: tools.js itself knows the tools that ask for this. */
+export const bringForward = async (app) => (await import("../tools.js")).openApp(app, { front: true });
+/** The ways to look for a name, the most exact first. */
+export function ways(name) {
+  const s = String(name).trim(), of = new RegExp(`^(?:${KIND}) (?:called|named|with|about|for|of) (?:the )?(.+)$`, "i").exec(s)?.[1], bare = new RegExp(`^(.+?) (?:${KIND})$`, "i").exec(s)?.[1];
+  return [s, of, bare].filter(Boolean);
+}
+
+/** What is on the screen: { list: front first, front: the app in front, apps }. */
+export async function onScreen(x) {
+  const [at, now] = await Promise.all([x.op("opened", { tabs: [] }, 2000), x.op("windows", {}, 2000).catch(() => ({ windows: [] }))]);
+  const left = at.windows.filter((w) => w.seen && w.title), list = [];
+  for (const w of now.windows ?? []) {
+    const i = left.findIndex((o) => o.title === w.title && low(o.app) === low(w.app));
+    if (i >= 0) list.push({ ...left.splice(i, 1)[0], left: Number(String(w.frame).split(",")[0]) || 0 });
+  }
+  return { list: [...list, ...left.map((w) => ({ ...w, left: 0 }))], front: at.front, apps: at.apps };
+}
+export async function frontWindow(x, seen, app = seen.front) {
+  const id = app && (await x.op("window", { app }, 2000).catch(() => ({}))).windowId, hit = seen.list.find((w) => w.id === id);
+  if (!hit) throw new Unclear("the window in front is not known");
+  return hit;
+}
+
+/** The one window called `name` among `list`, or null when nothing is called so. */
+export function called(name, list) {
+  for (const way of ways(name)) {
+    const hits = list.map((w) => ({ w, n: Math.max(fits(way, w.title), fits(way, short(w.title))) })).filter((h) => h.n), exact = hits.filter((h) => h.n === 2);
+    if (hits.length === 1 || exact.length === 1) return (exact[0] ?? hits[0]).w;
+    if (hits.length) throw new Unclear(`${hits.length} windows are called “${name}”`);
+  }
+  return null;
+}
+export async function windowOf(x, ref, seen) {
+  if (ref.front) return frontWindow(x, seen);
+  const hit = called(ref.name, seen.list);
+  if (hit) return hit;
+  const app = seen.apps.find((a) => ways(ref.name).some((w) => fits(w, a.name) === 2)); // "next to Safari"
+  if (!app) throw new Unclear(`no window on the screen is called “${ref.name}”`);
+  return frontWindow(x, seen, app.id);
+}
+
+/** "The two letters": the two windows that can only be meant. */
+export function twoOf(seen, { both, app }) {
+  const { list } = seen, mine = list.filter((w) => low(w.bundle) === low(seen.front)), two = (l) => (l.length === 2 ? l : null);
+  if (app) { const of = list.filter((w) => fits(app, w.app)); if (of.length === 2) return of; throw new Unclear(`${app} has ${of.length} windows on the screen`); }
+  if (!both) { const hit = two(list) ?? (two(mine) && mine.every((w) => list.indexOf(w) < 2) ? mine : null); if (hit) return hit; throw new Unclear(`${list.length} windows are on the screen`); }
+  const papers = list.filter((w) => !isBrowser(w.app) && low(w.bundle) !== "com.apple.finder"), word = both.replace(/ies$/, "y").replace(/s$/, "");
+  const hit = two(papers.filter((w) => fits(word, w.title))) ?? two(papers.filter((w) => low(w.bundle) === low(seen.front))) ?? two(papers);
+  if (!hit) throw new Unclear(`it is not clear which two ${both} are meant`);
+  return hit;
+}
