@@ -4,15 +4,16 @@
 
 # Jarvis
 
-**Say what you want. Your Mac does it, on the screen, while you watch.**
-
-<a href="https://github.com/Solomon-69/Jarvis/releases/latest/download/Jarvis.zip"><img src="docs/img/download.svg" height="48" alt="Download for Mac"></a>
+<p><b>Say what you want. Your Mac does it, on the screen, while you watch.</b></p>
 
 <p>
   <a href="https://github.com/Solomon-69/Jarvis/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.0.1186-2f4fd8?style=flat-square"></a>
-  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-2f4fd8?style=flat-square&logo=apple&logoColor=white">
-  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-M1_or_later-2f4fd8?style=flat-square">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2f4fd8?style=flat-square"></a>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-1f1d1a?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-M1_or_later-1f1d1a?style=flat-square">
+</p>
+
+<p>
+  <a href="https://github.com/Solomon-69/Jarvis/releases/latest/download/Jarvis.zip"><img alt="Download for Mac" height="40" src="https://img.shields.io/badge/Download_for_Mac-1f1d1a?style=for-the-badge&logo=apple&logoColor=white"></a>
 </p>
 
 [Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#privacy) · [Questions](#questions)
