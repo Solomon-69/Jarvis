@@ -4,7 +4,7 @@ import { platform } from "../platform/index.js";
 import { exec } from "./native-tools/sh.js";
 
 const AGAIN_MS = 30 * 60_000, FRESH_MS = 20_000, SHORT = 2; // 1 is normal, 2 is a warning, 4 is critical
-const OPENS = new Set(["open_app", "activate_app", "show_app", "show_place", "web_go", "web_there"]);
+const OPENS = new Set(["open_app", "activate_app", "show_app", "show_place", "web_go", "search_tab", "web_there"]);
 
 /** The app that holds the most memory, its helpers counted with it; from `ps -Ao rss=,comm=`. */
 export function heaviest(list) {

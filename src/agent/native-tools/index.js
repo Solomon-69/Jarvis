@@ -19,6 +19,7 @@ import { runPressHere } from "./press-here.js";
 import { SOUND_HELP, SOUND_PROPERTIES, runSoundRule, wantsSound } from "../sound-rules.js";
 import { runFirstRule } from "./first-rule.js";
 import { runShowApp, runShowPlace } from "../live/show-app.js";
+import { runSearchTab } from "../live/search-tab.js";
 import { runPickResult, runWebGo, runWebThere } from "../live/web-tools.js";
 import { setSubject } from "../subject.js";
 import { runAppWeb } from "./app-web.js";
@@ -74,7 +75,7 @@ const SPECS = [
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "own_answer", os: "darwin", run: runOwnAnswer }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
+const INSTANT_ONLY = [{ name: "own_answer", os: "darwin", run: runOwnAnswer }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "search_tab", os: "darwin", run: runSearchTab }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 

@@ -6,6 +6,7 @@ import { keepPlan } from "../kept-rules.js";
 import { instantPlan, startInstant } from "../instant.js";
 import { actor } from "./acts.js";
 import { understandOf } from "../understand.js";
+import { Ahead } from "./ahead.js";
 import { Live } from "./live.js";
 
 const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
@@ -14,8 +15,12 @@ const EDIT_MS = 5 * 60_000;
 /** On a Mac, unless a test scripts the planner or it is switched off (agent.live: false, OPENSKYDIVE_LIVE=0). */
 export const liveOn = (runs, os = process.platform) => os === "darwin" && !runs.brains.planner && runs.rt.cfg?.agent?.live !== false && runs.rt.cfg?.agent?.instant !== false && !isOff("OPENSKYDIVE_LIVE") && !isOff("OPENSKYDIVE_INSTANT");
 
+/** One part of working while they speak, by its switch (the environment) or its setting. */
+export const speaks = (runs, what) => !isOff(`OPENSKYDIVE_SPEAK_${what.toUpperCase()}`) && runs.rt?.cfg?.agent?.[`speak${what[0].toUpperCase()}${what.slice(1)}`] !== false;
+
 export function makeLive(runs) {
-  return new Live({ log: (s) => runs.rt?.log?.(s), act: actor(runs), understand: runs.rt ? understandOf(runs.rt) : null, agent: (words, { live, speaking, after, first }) => {
+  const act = actor(runs), log = (s) => runs.rt?.log?.(s), ahead = speaks(runs, "search") ? new Ahead({ act, log }) : null;
+  return new Live({ log, act, ahead, understand: runs.rt ? understandOf(runs.rt) : null, agent: (words, { live, speaking, after, first }) => {
     if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;
     if (instantPlan(words) || keepPlan(words)) return null; // answered by Jarvis itself once it is whole

@@ -6,6 +6,8 @@ import { planPart, WEIGHTY } from "./plan.js";
 import { HALF_SAID } from "../native-tools/press-here.js";
 import { aboutSound } from "../sound-rules.js";
 import { heardNames, plainSpeech } from "../plain-speech.js";
+import { isBrowser } from "../weblink.js";
+import { widen } from "./widen.js";
 import { goesOn, tells, asks, dictates, hangs, parts, plainText, same } from "./split.js";
 
 const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_MS = 420, SURE_MS = 700, SLOW_MS = 900; // how long the last part has to stand: closed words, words that can go on, words for the agent
@@ -24,7 +26,7 @@ const SAYS_NOTHING = new Set("please now ok okay thanks thank you for me then an
 
 export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
-  constructor({ act, agent = () => null, plan = planPart, understand = null, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, log, now, timers }); this.takes = new Map(); }
+  constructor({ act, agent = () => null, plan = planPart, understand = null, ahead = null, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, ahead, log, now, timers }); this.takes = new Map(); }
 
   /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. `quiet`: the voice has stopped for now. */
   heard(take, raw, { first = true, final = false, quiet = false } = {}) {
@@ -46,8 +48,16 @@ export class Live {
     this.better(t);
     if (back || (t.back && list.length < t.did.length)) this.shorten(t, list.length);
     t.back = back;
+    this.lookAhead(t);
     this.go(t);
     return t;
+  }
+
+  // Searches are opened by rule, before anybody has thought about them (ahead.js).
+  lookAhead(t) {
+    if (!this.ahead) return;
+    const at = this.place(t, t.did.length), here = at.old ? {} : { site: at.site ?? null, app: at.app && !isBrowser(at.app) ? at.app : null };
+    this.ahead.heard(t, t.text, { at: here, quiet: t.quiet, final: t.final, after: t.idle, own: (words) => t.did.some((d) => d.calls.some((c) => c.name === "web_go") && plainText(d.words).includes(plainText(words))) });
   }
 
   // Words no pattern knows, read by the Mac's own language model (understand.js): "pull up my calendar and then notes" is two parts Jarvis does
@@ -89,29 +99,7 @@ export class Live {
     return Promise.race([busy, new Promise((ok) => { timer = this.timers.setTimeout(ok, LAST_MS); timer?.unref?.(); })]).then(() => this.timers.clearTimeout(timer));
   }
 
-  // "Open Font Book, then System Settings": two apps, though "open" is said once.
-  // "Open Notes calendar and Safari": the commas are not always heard. Known names in a row are names of their own.
-  apart(names, verb) {
-    return names.flatMap((n) => {
-      const w = n.split(/\s+/), out = [], good = (x) => this.plan(`${verb}${x}`, {})?.calls.every((c) => c.name === "show_app");
-      if (w.length < 2 || w.length > 6 || good(n)) return [n];
-      for (let i = 0; i < w.length;) { let k = Math.min(3, w.length - i); while (k && !good(w.slice(i, i + k).join(" "))) k--; if (!k) return [n]; out.push(w.slice(i, i + k).join(" ")); i += k; }
-      return out;
-    });
-  }
-
-  widen(list) {
-    return list.flatMap((p) => {
-      const m = /^(\W*(?:please )?(?:open|launch|start) )(.+)$/i.exec(p.text), names = m && this.apart(m[2].split(/\s*(?:,\s*(?:and then|and|then)?|\b(?:and then|and|then)\b)\s+/i).map((s) => s.trim()), m[1]);
-      if (!m || names.length < 2) return [p];
-      const all = names.map((n, i) => ({ ...p, text: `${m[1]}${n}`.trim(), over: p.over || i < names.length - 1 })), last = all.at(-1);
-      const good = (x) => this.plan(x.text, {})?.calls.every((c) => c.name === "show_app");
-      if (!all.slice(0, -1).every(good)) return [p];
-      if (good(last)) return all;
-      const own = { ...last, text: names.at(-1) }; // "… and send the draft": a request of its own, not one more thing to open
-      return asks(own.text) || !last.over ? [...all.slice(0, -1), own] : [p];
-    });
-  }
+  widen(list) { return widen(list, this.plan); }
 
   // The agent was given words that were heard wrong ("open the door"), and what they are now ("open the Downloads folder") needs no thought: as
   // long as it has done nothing, it goes, and the sentence goes on without it.
@@ -174,6 +162,7 @@ export class Live {
     if (WEIGHTY.test(p.text) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
     if (plan && !light && dictates(p.text)) return false; // the words to write are still coming
     if (!plan) return this.think(t, i);
+    if (plan.calls.length === 1 && plan.calls[0].name === "web_go" && this.ahead?.covers(t, p.text)) { t.did[i] = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: [], result: { ok: true, text: "Done." } }; return true; }
     const was = t.did[i];
     // Another address in the same tab takes the place of the first: closing that tab before would only flicker.
     const again = was && [was.calls, plan.calls].every((c) => c.length === 1 && c[0].name === "web_go");
@@ -218,7 +207,8 @@ export class Live {
     const more = had && !t.final ? goesOn(had, p.text) : null;
     if (more === "") return;
     t.toldWords[k] = more ? `${had} ${more}` : p.text;
-    t.agentRun.steer?.(more ? `The user goes on: … ${more}` : had ? `The user goes on. Not “${had}” but: ${p.text}` : `The user goes on: ${p.text}`, undefined, { soft: true });
+    const words = more ? `The user goes on: … ${more}` : had ? `The user goes on. Not “${had}” but: ${p.text}` : `The user goes on: ${p.text}`;
+    t.agentRun.steer?.([this.ahead?.note(t, { fresh: true }), words].filter(Boolean).join("\n"), undefined, { soft: true });
   }
 
   /** "No wait": what was done beyond the first `n` parts is taken back, the last one first. */
@@ -233,7 +223,8 @@ export class Live {
   }
 
   /** Some of this text was begun already. */
-  has(text) { const said = plainText(clean(text)); return [...this.takes.values()].some((t) => (t.did.length || t.agentRun) && plainText(t.text) === said); }
+  has(text) { const said = plainText(clean(text)); return [...this.takes.values()].some((t) => this.begun(t) && plainText(t.text) === said); }
+  begun(t) { return t.did.length > 0 || !!t.agentRun || !!this.ahead?.some(t); }
 
   /** The take was thrown away (Esc). */
   drop(take) {
@@ -241,6 +232,7 @@ export class Live {
     if (!t) return;
     this.timers.clearTimeout(t.timer);
     this.takes.delete(take);
+    this.ahead?.drop(t);
     this.shorten(t, 0);
   }
 
@@ -248,7 +240,7 @@ export class Live {
   unsaid(text) { const said = plainText(clean(text)); for (const [k, t] of [...this.takes]) if (!t.first && plainText(t.text) === said) this.drop(k); }
 
   // For the agent: what is done already, read when it is told, not when it is asked for.
-  noteOf(t) { return () => { const ok = t.did.filter((d) => d.result?.ok), bad = t.did.filter((d) => d.result && !d.result.ok); return [ok.length && `Done already, while the user was still speaking (do not do it again): ${ok.map((d) => d.words).join("; ")}.`, bad.length && `Tried and not done: ${bad.map((d) => `${d.words} (${d.result.text})`).join("; ")}. Do it as well, first.`].filter(Boolean).join(" "); }; }
+  noteOf(t) { return () => { const ok = t.did.filter((d) => d.result?.ok), bad = t.did.filter((d) => d.result && !d.result.ok); return [ok.length && `Done already, while the user was still speaking (do not do it again): ${ok.map((d) => d.words).join("; ")}.`, bad.length && `Tried and not done: ${bad.map((d) => `${d.words} (${d.result.text})`).join("; ")}. Do it as well, first.`, this.ahead?.note(t)].filter(Boolean).join(" "); }; }
 
   // "Open Calculator" was done, and the sentence went on with words that make no part of their own ("… and at 12 and 44"): they are still to do.
   grown(t, end) {
@@ -261,13 +253,18 @@ export class Live {
   /** The whole sentence has come: { did, rest, idle, note, verdict, agentRun } when some of it was done meanwhile, else null. */
   settle(text) {
     const said = plainText(clean(text)), start = said.split(" ").slice(0, 3).join(" ");
-    const t = [...this.takes.values()].reverse().find((x) => (x.did.length || x.agentRun) && (plainText(x.text) === said || plainText(x.text).startsWith(start)));
+    const t = [...this.takes.values()].reverse().find((x) => this.begun(x) && (plainText(x.text) === said || plainText(x.text).startsWith(start)));
     if (!t) return null;
     this.heard(t.id, text, { first: true, final: true });
     this.timers.clearTimeout(t.timer);
     this.takes.delete(t.id);
-    if (t.agentRun) { t.speaking.end(); return { agentRun: t.agentRun }; }
-    if (!t.did.length) return null;
+    if (t.agentRun) {
+      const opened = this.ahead?.note(t, { fresh: true });
+      if (opened) t.agentRun.steer?.(opened, undefined, { soft: true });
+      t.speaking.end();
+      return { agentRun: t.agentRun };
+    }
+    if (!t.did.length) return this.ahead?.some(t) ? { rest: text, did: [], idle: t.ahead.idle, note: this.noteOf(t) } : null;
     this.where = { at: this.place(t, t.did.length), time: this.now() };
     const end = t.did.at(-1), there = end.calls.length === 1 && end.calls[0].name === "web_go" ? end.calls[0].args.url : null; // the page is looked at once, at the end
     if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words) }; }).catch(() => {});

@@ -5,6 +5,7 @@ import { AgentRun } from "../loop.js";
 import { InstantBrain } from "../instant-brain.js";
 import { runMacSettings } from "../native-tools/macsettings.js";
 import { whichBrowser } from "../browser.js";
+import { closeSearchTab } from "./search-tab.js";
 import { setSubject } from "../subject.js";
 import { frontApp } from "../../executor/pen.js";
 import { hands } from "../../hands.js";
@@ -22,6 +23,7 @@ async function wayBack(runs, call) {
     };
   }
   if (call.name === "web_go") return async () => { const { app } = await whichBrowser("open_app"); await x.key(app, (went.get(a) ?? a.tab) === "same" ? "cmd+[" : "cmd+w"); };
+  if (call.name === "search_tab") return () => closeSearchTab({ url: a.url, app: a.app ?? "Safari" });
   if (call.name === "mac_settings" && a.volume !== undefined) { const was = /(\d+)/.exec((await runMacSettings({ volume: "read" }).catch(() => null))?.text ?? "")?.[1]; return was ? () => runMacSettings({ volume: was }) : null; }
   if (call.name === "in_front" && OTHER_WAY[a.action]) return () => one(runs, "", [{ name: "in_front", args: { ...a, action: OTHER_WAY[a.action] } }]);
   if (call.name === "mac" && a.do === "close_all" && a.only) return () => one(runs, "", a.only.map((app) => ({ name: "show_app", args: { app } })));
@@ -46,5 +48,5 @@ export const actor = (runs) => async (calls, words) => {
   const back = [];
   for (const c of calls) { const b = await wayBack(runs, c).catch(() => null); if (b) back.unshift(b); }
   const r = await one(runs, words, calls);
-  return { ...r, undo: async () => { for (const b of back) await b(); } };
+  return { ...r, undo: async () => { let last; for (const b of back) last = await b(); return last; } };
 };

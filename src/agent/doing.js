@@ -31,7 +31,7 @@ const TOOLS = {
   open_app: (a) => (a.url ? goes(a.url) : a.file ? `Opening ${cut(String(a.file).split("/").pop())}` : "Opening {app}"),
   show_app: (a) => (a.app === "browser" ? "Opening the browser" : "Opening {app}"),
   quit_app: () => "Closing {app}",
-  web_go: (a) => goes(a.url), app_web: (a) => (a.name ? `Opening ${cut(a.name)}` : "Opening a page"),
+  web_go: (a) => goes(a.url), search_tab: (a) => goes(a.url), app_web: (a) => (a.name ? `Opening ${cut(a.name)}` : "Opening a page"),
   show_place: (a) => (a.map ? `Finding ${cut(a.map)}` : a.folder ? `Opening ${folder(a.folder)}` : "Opening it"),
   pick_result: (a) => `Opening the ${NTH[a.n] ?? `${a.n}th`} result`,
   first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m ? `${/^(?:open|go to)/i.test(a.act) ? "Opening" : "Clicking"} ${cut(m[1], 24)}` : "Clicking"; },
