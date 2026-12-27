@@ -9,6 +9,7 @@ enum MainMenu {
 
         let app = NSMenu(title: "Jarvis")
         app.addItem(withTitle: String(ui: "About Jarvis"), action: #selector(AppDelegate.showAbout), keyEquivalent: "").target = target
+        app.addItem(withTitle: String(ui: "Check for Updates…"), action: #selector(AppDelegate.checkForUpdates), keyEquivalent: "").target = target
         app.addItem(.separator())
         let settings = app.addItem(withTitle: String(ui: "Settings…"), action: #selector(AppDelegate.openSettings), keyEquivalent: ",")
         settings.target = target

@@ -53,7 +53,7 @@ struct GeneralSettings: View {
                               "Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.", isOn: $settings.resultsAtBar)
             }
             Section("About") {
-                LabeledContent("Version", value: AppVersion.current)
+                UpdateRow()
                 LabeledContent {
                     Link("The original project", destination: AppVersion.original).foregroundStyle(Color.sky)
                 } label: {

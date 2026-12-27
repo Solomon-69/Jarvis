@@ -22,6 +22,8 @@ You can also just say what to change:
 - **Language** (English, 简体中文, 繁體中文): "把 Jarvis 的语言换成中文" or "follow system language".
 - **Command bar:** "make the bar smaller", "lock your position", "move to the top left", "reset to center".
 - **Dock icon:** Settings → General → Show Jarvis in the Dock.
+- **Update Jarvis:** Settings → General → About → Check for updates, or the same line in the menu bar menu. Jarvis downloads the new
+  version, checks it, closes and opens again. A downloaded version that is opened moves into Applications and replaces an older one.
 
 ## What Jarvis never does
 <!-- keywords: 安全,隐私,隱私,浏览器,瀏覽器,终端,終端,密码,密碼,safety,security,privacy,blocked,never,browser,terminal,password,password manager -->

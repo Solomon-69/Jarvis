@@ -1,84 +1,76 @@
 <div align="center">
 
-<img src="docs/img/icon.png" width="128" height="128" alt="Jarvis app icon: a wavy ring with a curved arrow">
+<img src="docs/img/icon.png" width="136" height="136" alt="Jarvis app icon: a white arrow on deep blue">
 
 # Jarvis
 
-<p><b>Say what you want. Your Mac does it, on the screen, while you watch.</b></p>
+**Say what you want. Your Mac does it, on the screen, while you watch.**
+
+<a href="https://github.com/Solomon-69/Jarvis/releases/latest/download/Jarvis.zip"><img src="docs/img/download.svg" height="48" alt="Download for Mac"></a>
 
 <p>
   <a href="https://github.com/Solomon-69/Jarvis/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.0.1186-2f4fd8?style=flat-square"></a>
-  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-1f1d1a?style=flat-square&logo=apple&logoColor=white">
-  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-M1_or_later-1f1d1a?style=flat-square">
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-2f4fd8?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-M1_or_later-2f4fd8?style=flat-square">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2f4fd8?style=flat-square"></a>
 </p>
 
-<p>
-  <a href="https://github.com/Solomon-69/Jarvis/releases/latest/download/Jarvis.zip"><img alt="Download for Mac" height="40" src="https://img.shields.io/badge/Download_for_Mac-1f1d1a?style=for-the-badge&logo=apple&logoColor=white"></a>
-</p>
+[Features](#features) · [Install](#install) · [How to use it](#how-to-use-it) · [Privacy](#privacy) · [Questions](#questions)
 
-<img src="docs/img/poster.png" width="880" alt="A poster of Mount Fuji with a red gate, a lake and a cherry tree in Excalidraw, drawn by Jarvis; the orb sits at the top of the screen">
+<br>
 
-<sub>Drawn by Jarvis with the mouse, in Safari, from two spoken sentences.</sub>
+<img src="docs/img/demo.webp" width="100%" alt="Jarvis at work: it reads travel pages in Safari, finds a train in Maps, puts three windows side by side, makes a poster and writes a tune">
+
+<sub>One real session, sped up: looking things up, a route in Maps, three windows in place, a poster and a tune. The blue orb and the blue pointer are Jarvis.</sub>
 
 </div>
 
-## Contents
+<br>
 
-- [What it does](#what-it-does)
-- [Install](#install)
-- [How to use it](#how-to-use-it)
-- [Settings](#settings)
-- [Permissions](#permissions)
-- [Privacy](#privacy)
-- [Requirements](#requirements)
-- [Questions](#questions)
-- [Build it yourself](#build-it-yourself)
-- [Credits](#credits)
-- [Licence](#licence)
+## Features
 
-## What it does
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/img/windows.webp" alt="Safari on the left, Maps at the top right and a TextEdit table at the bottom right">
+<h3>Works in your own apps</h3>
+Safari, Mail, Notes, Numbers, Finder, Maps and more. Jarvis moves a pointer, clicks and types, and you see every step. "Safari on the left, Maps top right, the document below" is one sentence.
+</td>
+<td width="50%" valign="top">
+<img src="docs/img/table.webp" alt="A three-day plan for Japan as a table in TextEdit, with opening hours and prices in yen and euros">
+<h3>Looks things up and writes them down</h3>
+Prices, opening hours and the exchange rate from the web, then a real table with the sums done and what is left of your money.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/img/poster.webp" alt="A poster of Mount Fuji with a red gate, a lake and a cherry tree in Excalidraw">
+<h3>Makes things</h3>
+A poster in Excalidraw, slides with real photos for Google Slides, PowerPoint or Keynote, forms with sixty entries. It checks the result before it says that it is done.
+</td>
+<td width="50%" valign="top">
+<img src="docs/img/tune.webp" alt="A tune in Song Maker, written by Jarvis">
+<h3>Finds its way on new pages</h3>
+It reads what is on the screen, so it also works where there is no connection to set up, such as this music page. When something was not possible, it says so.
+</td>
+</tr>
+</table>
 
-### It works in your own apps
+**It listens while it works.** Ask something in the middle of a task and the work goes on. Say "no wait, on Tuesday" and it changes what it is doing. It follows the voice of the person who called it.
 
-Jarvis moves a blue pointer, clicks and types in the apps you have: Safari, Mail, Notes, Numbers, Finder, PowerPoint and more. You see every step. Touch the mouse or the keyboard and it stops; let go and it carries on.
+**It knows your files and your calendar.** PDFs, also scanned ones, are read, joined and put in order. Pictures are turned the right way up and named after what they show. One day of a repeating appointment can be moved or left out.
 
-<img src="docs/img/table.png" width="880" alt="A travel plan as a table in TextEdit, with prices in yen and euros">
+**It signs in the way you do.** Show Jarvis once how you sign in to a site. Next time it takes the same way. It never sees, stores, types or says a password or a code.
 
-<sub>Prices and hours looked up in Safari, then written as a real table in TextEdit.</sub>
-
-### It listens while it works
-
-Ask something in the middle of a task and you get your answer while the work goes on. Say "no wait, on Tuesday" and it changes what it is doing. Words that are not meant for it are left alone, and it follows the voice of the person who called it. When a sentence arrives garbled, it asks you to say it again.
-
-### It takes on long jobs
-
-A form with sixty entries, a folder full of receipts, a page of drawing: Jarvis plans the row of steps, does them quickly and checks the result before it says that it is done. When something was not possible, it says so.
-
-### It knows your files, your calendar and your tables
-
-Ask what stands in a PDF, even a scanned one, have pages taken out, put in order or joined, turn pictures the right way up and name them after what they show. Repeating calendar entries can be moved or left out for one single day. Tables in Numbers and on a TextEdit page are read, changed and sorted as real tables.
-
-### It makes presentations
-
-Say what the talk is about. You get slides with a look that suits the subject, real photos with the names of the photographers, and one idea on each slide, for Google Slides, PowerPoint or Keynote.
-
-<img src="docs/img/slides.jpg" width="880" alt="Slides about lighthouses in PowerPoint, made by Jarvis, with the photographer named under the photo">
-
-### It signs in the way you do
-
-Show Jarvis once how you sign in to a site, for example with Google or with your saved passwords. Next time it takes the same way. It never sees, stores, types or says a password or a code.
-
-### It keeps your windows tidy
-
-Windows go from the top of the Dock to the menu bar, one, two or three beside each other, and follow when the Dock hides or comes back.
+**You stay in charge.** Touch the mouse or the keyboard and it stops; let go and it carries on.
 
 ## Install
 
 1. [Download Jarvis](https://github.com/Solomon-69/Jarvis/releases/latest/download/Jarvis.zip) and open the file.
-2. Move Jarvis into your Applications folder and open it.
+2. Open Jarvis. It moves into your Applications folder by itself and takes the place of an older version there.
 3. The welcome screens show you the switches that macOS wants you to turn on. Only you can do that.
 
-Each version is checked by Apple. Your settings stay when you put a new version over the old one.
+**Updates:** open Settings, General and click **Check for updates**, or choose it in the menu bar menu. Jarvis downloads the new version, checks that it is genuine and opens again. Your settings stay. Each version is checked by Apple.
 
 ## How to use it
 
@@ -104,7 +96,7 @@ More in the [guide](docs/product/jarvis-guide.md).
 
 | Page | What you set there |
 |---|---|
-| General | How Jarvis looks on your Mac, the orb, the Dock icon |
+| General | How Jarvis looks on your Mac, the orb, the Dock icon, updates |
 | Shortcuts | The keys to talk, type and stop |
 | Voice | The language it listens for, its voice and how loud it is |
 | Skills | What it can do in single apps |
@@ -112,10 +104,12 @@ More in the [guide](docs/product/jarvis-guide.md).
 | Browsers | Which browsers it may work in |
 | Permissions | What macOS allows, and what is missing |
 
+<div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/settings-dark.png">
-  <img src="docs/img/settings-light.png" width="720" alt="The settings window of Jarvis">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/settings-dark.webp">
+  <img src="docs/img/settings-light.webp" width="640" alt="The settings window of Jarvis, with the button that checks for updates">
 </picture>
+</div>
 
 ## Permissions
 
@@ -131,6 +125,7 @@ Jarvis never clicks or types in password managers or terminals. The fixed rules 
 
 - What you say is turned into words on your Mac.
 - For work that needs thinking, the words and what the window shows go to the brain you chose, for example Claude with your own sign-in. A brain that runs on the Mac sends nothing.
+- Jarvis asks GitHub for a newer version only when you click the button for it.
 - There is no Jarvis account, no advertising and nothing to buy.
 - What Jarvis remembers for you is kept in files on your Mac.
 
@@ -162,7 +157,7 @@ It pauses when you touch the mouse or the keyboard. Let go for a moment, or say 
 <details>
 <summary>How do I get a new version?</summary>
 
-Download it here again and put it over the old one. The number is in the menu and at the top of this page.
+Settings, General, **Check for updates**. In a version without that button, download Jarvis here again and open it: it takes the place of the old one by itself.
 </details>
 
 <details>

@@ -944,3 +944,16 @@
 "Listening for its name needs macOS 26 or later." = "聆聽名字需要 macOS 26 或更新版本。";
 "It cannot understand you yet: the Mac still has to download its speech model." = "還聽不懂你說的話：這台 Mac 還需要下載語音模型。";
 "Working" = "正在工作";
+"Check for updates" = "檢查更新";
+"Update now" = "立即更新";
+"Looks on GitHub for a newer version. Your settings stay." = "在 GitHub 上尋找新版本。你的設定會保留。";
+"Looking for a newer version…" = "正在尋找新版本…";
+"You have the newest version." = "已是最新版本。";
+"Version %@ is ready. Jarvis closes and opens again by itself." = "版本 %@ 已可安裝。Jarvis 會自動關閉並重新開啟。";
+"Downloading the new version…" = "正在下載新版本…";
+"Installing. Jarvis opens again in a moment." = "正在安裝。Jarvis 稍後會重新開啟。";
+"Jarvis is working on a task. Update when it is done." = "Jarvis 正在執行任務。請在完成後更新。";
+"Move Jarvis to your Applications folder first, then update." = "請先將 Jarvis 移到「應用程式」檔案夾，再更新。";
+"The download was damaged. Nothing was changed. Try again." = "下載已損毀。未做任何更改。請重試。";
+"The download could not be verified. Nothing was changed." = "無法驗證下載內容。未做任何更改。";
+"GitHub could not be reached. Try again later." = "無法連接 GitHub。請稍後重試。";
