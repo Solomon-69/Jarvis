@@ -18,3 +18,10 @@ test("a folder that is only pointed at has no name: Claude knows which one", () 
   assert.deepEqual(pdfWords("Save it as a PDF in the folder Letters"), { folder: { named: "Letters" } });
   assert.deepEqual(pdfWords("Save it as a PDF in the holiday folder on my desktop"), { folder: { named: "holiday", in: "~/Desktop" } });
 });
+
+test("a reason at the end changes nothing", async () => {
+  const { sideWords } = await import("../src/agent/desk/side-words.js");
+  assert.deepEqual(sideWords("And put the page on the left and Safari on the right, so she can check it."), { left: { name: "page" }, right: { name: "Safari" } });
+  assert.deepEqual(pdfWords("Save this as a PDF called Rent so that I can print it"), { name: "Rent" });
+  assert.equal(pdfWords("Save this as a PDF, and send it to Ivo so he can print it"), null);
+});

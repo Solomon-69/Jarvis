@@ -12,7 +12,7 @@ import { keyboardRefusal } from "../keyguard.js";
 import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
 import { unfold } from "./forms.js";
-import { refusal } from "./refusal.js"; import { lookStep } from "./look-step.js";
+import { refusal } from "./refusal.js"; import { lookStep, OWN_STEPS } from "./look-step.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js"; import { undoesTooMuch } from "./undo.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -63,7 +63,8 @@ export function segments(app, written, forms = new Map()) {
       continue;
     }
     if (!Object.keys(step).length) continue;
-    if ("look_up" in step) { list.push({ look: step.look_up ?? {} }); continue; }
+    const own = OWN_STEPS.find((k) => k in step);
+    if (own) { list.push({ look: { tool: own, args: step[own] ?? {} } }); continue; }
     if (Array.isArray(step.keys)) { // a row of keys, so many times over
       const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ({ key: String(key) }));
       if (!at) return { error: "name the app the steps are for" };

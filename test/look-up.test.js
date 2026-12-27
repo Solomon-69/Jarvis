@@ -77,3 +77,9 @@ test("measured: calls and waiting, against one page after another", () => new Pr
     ok();
   })().catch((e) => { throw e; });
 }));
+
+test("save_pdf is a step of an act too, one for each window", async () => {
+  const calls = [], run = { said: [], rt, execute: async (name, args) => { calls.push([name, args]); return { content: [{ type: "text", text: name === "save_pdf" ? `ok: Saved as ${args.name}.pdf in Party.` : "{}" }] }; } };
+  const r = await fastAct(run, { app: "TextEdit", steps: [{ save_pdf: { doc: "Invitation", name: "English", folder: "~/Documents/Party" } }, { save_pdf: { doc: "Untitled 13", name: "French", folder: "~/Documents/Party" } }] }, new View());
+  assert.deepEqual(calls.filter(([n]) => n === "save_pdf").map(([, a]) => a.name), ["English", "French"]); assert.match(r.content[0].text, /step 2 done: Saved as French\.pdf/);
+});
