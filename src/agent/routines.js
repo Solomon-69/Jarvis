@@ -11,6 +11,7 @@ import { fastAct } from "../fast/plan.js";
 import { readLine } from "../fast/slim.js";
 import { View } from "../fast/view.js";
 import { platform } from "../platform/index.js";
+import { SAID_PLAY } from "../rules/words.js";
 import { isOff } from "./switches.js";
 
 const KEEP = 400, MAX_STEPS = 40, FAILS = 2;
@@ -37,7 +38,10 @@ const QUESTION = /^(?:what|which|who|whose|when|where|why|how|is|are|do|does|did
 const CHANGING = /\b(?:today|tonight|tomorrow|yesterday|now|current|currently|latest|newest|last|recent|recently|next|top|trending|weather|forecast|price|prices|news|headline|headlines|unread|new (?:mail|messages?|emails?)|aujourd hui|demain|hier|dernier|derniere)\b/;
 const ONCE = /\b(?:send|reply|post|publish|submit|share|text|message|email|call|facetime|buy|order|pay|purchase|checkout|book|delete|remove|erase|bin|trash|empty|cancel|unsubscribe|envoie|envoyer|supprime|supprimer|achete|payer)\b/;
 const POINTS = /\b(?:this|that|it|these|those|them|here|ce|cette|ceci|cela)\b/;
-export const mayKeep = (key) => key.split(" ").length > 1 && key.length < 300 && !QUESTION.test(key) && !CHANGING.test(key) && !ONCE.test(key);
+// "Start the aim trainer again" was kept as one press on "Try again" (27 Dec 2026), and from then on nobody played: a game goes another way every
+// time, and "once more" means whatever was done just before.
+const BEFORE = /\b(?:again|once more|one more time|another (?:one|go|round|time)|the same(?: thing)?|continue|carry on|keep going|encore|otra vez|de nuevo)\b/;
+export const mayKeep = (key) => key.split(" ").length > 1 && key.length < 300 && !QUESTION.test(key) && !CHANGING.test(key) && !ONCE.test(key) && !SAID_PLAY.test(key) && !BEFORE.test(key);
 
 /** Numbers of elements change with every window; the name is what stays. Null when a step cannot be said by name. */
 export function byName(step, tree) {
@@ -111,7 +115,7 @@ export function keep(run, answer, now = Date.now()) {
 
 /** Does a saved routine take these words now? */
 export function routineFor(words, front) {
-  const key = keyOf(words), r = load()[key];
+  const key = keyOf(words), r = mayKeep(key) ? load()[key] : null; // a row from before a rule was made stricter is not used either
   return r && (!r.front || r.front === front) ? { key, ...r } : null;
 }
 

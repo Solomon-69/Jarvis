@@ -280,6 +280,8 @@ export class DelegateRun extends DelegateTools {
     const v = this.outcome.verdict(answer, done, this.said, this.thread ? userWords(this.thread.log) : []);
     const more = v.ok ? null : this.goesOn.against(answer, { said: this.said, refused: Boolean(this.outcome.refused) });
     if (more) return text(more, true);
+    const rest = v.ok ? this.goesOn.offers(answer, { said: this.said }) : null;
+    if (rest) return text(rest, true);
     if (v.code) this.code = v.code;
     this.finish(v.ok, withSkipped(v.text, this.rules), v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");

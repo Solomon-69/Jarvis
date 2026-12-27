@@ -87,6 +87,8 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   if (id === SETTINGS && W.SECURITY_PAGE.test(window) && !CONTENT.has(role) && words.length && !W.SAFE_IN_SETTINGS.test(first)) return asked("security", `changing ${named} in ${window}`, said);
   if (TICKS.has(role)) return null; // "Send me the newsletter" is a box to tick: nothing goes out by it
   const send = hit(W.SEND) ?? (written ? hit(W.REPLY) : null);
+  // The answer button of a game the person asked for. The page must be known by its title, and nothing on it may lead to people.
+  if (send && !dialog && BROWSER.test(id) && String(window).trim() && W.ANSWER_BUTTON.test(send) && !W.REACHES_PEOPLE.test(`${window} ${site ?? ""}`) && W.asked(said, W.SAID_PLAY)) return null;
   return send ? need("send", send) : null;
 }
 
