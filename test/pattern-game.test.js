@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fastStep } from "../src/fast/steps.js";
-import { findBoard } from "../src/fast/games/pattern.js";
+import { begins, findBoard } from "../src/fast/games/pattern.js";
 import { gamePage } from "../src/fast/games/page.js";
 import { PatternSite } from "./game-pages.js";
 
@@ -44,10 +44,38 @@ test("from the start button on: the board is found by what it is, in pixels of t
 test("a board that goes on below the window is scrolled into view first", async () => {
   const site = new PatternSite({ low: 240 });
   assert.match(await fastStep(site.engine(), "Safari", { play: "simon", until: "row 2" }, opts), /^reached a row of 2/);
-  assert.equal(Math.round(site.scrolled), 96); assert.deepEqual(site.area, [120, 608, 1000, 960]); // 80 points were hidden
+  assert.equal(Math.round(site.scrolled), 290); assert.deepEqual(site.area, [120, 220, 1000, 960]); // close under the bars, clear of a banner at the bottom
 });
 test("a board that is cut off, or no place for one, goes to Claude before anything is pressed", async () => {
   const cut = new PatternSite({ cut: true }); const e = cut.engine(); cut.begin = () => { cut.state = "play"; cut.shown = true; };
   await assert.rejects(() => fastStep(e, "Safari", { play: "pattern", until: "row 3" }, opts), /board of the game is not certain: take a picture, scroll/); assert.equal(cut.presses, 0);
   assert.equal(await findBoard(gamePage("0 standard window A\n\t1 html content A\n\t\t2 text Hello"), { x: 0, y: 0, width: 600, height: 800 }, async () => null), null);
+});
+const plays = (site, until = "row 2") => fastStep(site.engine(), "Safari", { play: "simon", until }, opts);
+test("memozor.com, 27 Dec 2026: the page moves by a part of itself, and the board still comes into view before the start is pressed", async () => {
+  for (const low of [240, 620]) {
+    const site = new PatternSite({ low, range: 6500, turn: true });
+    assert.match(await plays(site), /^reached a row of 2/); assert.equal(site.starts, 1); assert.equal(site.reloads, 0);
+    const top = site.area[1] / 2; assert.ok(top >= 52 && top + 480 <= 800, `the board is at ${top}`);
+  }
+});
+test("begun before and waiting for its player, or a press that was not taken: started again by itself", async () => {
+  const waits = new PatternSite({ turn: true }); waits.begin(); waits.shown = true;
+  assert.match(await plays(waits), /^reached a row of 2/); assert.equal(waits.reloads, 1); assert.equal(waits.starts, 3); // pressed, once more, and on the new page
+  const deaf = new PatternSite({ deaf: 1 }); assert.match(await plays(deaf), /^reached a row of 2/); assert.equal(deaf.starts, 2); assert.equal(deaf.reloads, 0);
+  const never = new PatternSite({ deaf: 99, title: "Lights" }); await assert.rejects(() => plays(never), /nothing lit up within 3 s; the page shows score 0: look at it \(started again, also after loading the page anew\)/); assert.equal(never.starts, 3); assert.equal(never.reloads, 1);
+  const after = new PatternSite({ turn: true, title: "Lights" }); assert.match(await plays(after), /^reached/); assert.equal(after.reloads, 1); // the one before was left waiting: a new page at once
+  assert.equal(after.starts, 1);
+});
+test("a board higher than the window: the page is made smaller, and has its size again afterwards, also when the game is lost", async () => {
+  for (const [o, ends] of [[{}, /^reached/], [{ fails: 1 }, /lost before/]]) {
+    const site = new PatternSite({ tall: 1000, ...o }); let least = 0; const e = site.engine(), key = e.x.key; e.x.key = async (a, k) => { await key(a, k); least = Math.max(least, site.zoom); };
+    assert.match(await fastStep(e, "Safari", { play: "simon", until: "row 2" }, opts).catch((x) => x.message), ends); assert.equal(least, 3); assert.equal(site.zoom, 0);
+  }
+});
+test("an advertisement that says Play is never pressed, nor Continue under a question about cookies", async () => {
+  const site = new PatternSite({ ad: true }); assert.match(await plays(site), /^reached a row of 2/); assert.equal(site.starts, 1);
+  const over = new PatternSite({ ad: "over" }); await assert.rejects(() => plays(over), /an advertisement lies over the start button/); assert.equal(over.starts, 0);
+  const page = gamePage(["0 standard window A", "\t1 html content A", "\t\t2 text We and our partners use cookies to store and read personal data", "\t\t3 button Continue", "\t\t4 text Score: 0", "\t\t5 button Start"].join("\n"));
+  assert.equal(begins(page).text, "Start");
 });

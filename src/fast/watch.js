@@ -9,8 +9,9 @@ const point = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFini
 const say = (spots) => spots.map(([x, y]) => `[${x}, ${y}]`).join(" ");
 
 /** {watch: [x, y, width, height]}: what lights up there, in its order. With press: the same spots are pressed at once; with times: round after round, until nothing lights up any more.
- * With until ("row 8", "level 8", "score 15"): until the page says that this is reached; a lost game is an error. `begin`: starts the game once the watching is ready. */
-export async function watch(x, app, step, { signal, on, begin = null }) {
+ * With until ("row 8", "level 8", "score 15"): until the page says that this is reached; a lost game is an error. `begin`: starts the game once the watching is ready;
+ * `lightMs`: the first light has to come so soon, else the error is `dark`: nothing was pressed yet, and the game can be started again. */
+export async function watch(x, app, step, { signal, on, begin = null, lightMs = 0 }) {
   if (typeof x.watch !== "function") throw new Error("watch is not available here: observe again and again");
   if (!area(step.watch)) throw new Error("watch needs an area of the last picture, for example {watch: [200, 150, 400, 400], press: true}");
   const goal = step.press ? goalOf(step.until) : null, more = goal || step.until !== undefined ? MOST_ROUNDS : 1;
@@ -19,10 +20,10 @@ export async function watch(x, app, step, { signal, on, begin = null }) {
   let last = [], pressed = 0, at = 0;
   for (let n = 1; n <= rounds; n++) {
     const so = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long` : "", before = so && `${so}; then `;
-    const look = eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
+    const look = eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n === 1 && lightMs && { firstMs: lightMs }), ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
     const { r, over } = keeper && n > 1 ? await keeper.beside(look, last.length) : { r: await (keeper ? keeper.during(look) : look) };
     if (over) { if (over === "lost") throw keeper.lost(last.length); return keeper.met(last.length); }
-    if (keeper && !r.spots?.length) throw new Error(`${before}${r.other ? "the picture there became another one" : `nothing lit up within ${Math.round(r.ms / 1000)} s`}; ${keeper.shows()}: look at it`);
+    if ((keeper || lightMs) && !r.spots?.length) throw Object.assign(new Error(`${before}${r.other ? "the picture there became another one" : `nothing lit up within ${Math.round(r.ms / 1000)} s`}; ${keeper?.shows() ?? "the page is still there"}: look at it`), { dark: n === 1 });
     if (r.other) return `${before}the picture there became another one: look at it`;
     if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
     last = r.spots;
