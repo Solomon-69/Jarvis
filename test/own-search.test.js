@@ -30,3 +30,12 @@ test("an address that sends or shares words is no search", () => {
   assert.equal(searchedFor("https://x.com/intent/tweet?text=hello+all"), null); assert.equal(searchedFor("https://web.whatsapp.com/send?text=hi"), null); assert.equal(searchedFor("https://x.com/share?q=hi"), null);
   assert.equal(searchedFor("https://www.youtube.com/results?search_query=piano+music"), "piano music");
 });
+
+test("a search bar without a name of its own is found by the word beside it (YouTube, Reddit), and a long button too (GitHub)", () => {
+  const page = (...l) => ["0 standard window X", "1 html content X", ...l].join("\n");
+  assert.equal(searchIn(page("5 combo box", "6 text Value: Search", "7 button Search, Help: Search")).field.n, 5);
+  assert.equal(searchIn(page("5 link Home", "6 text entry area", "7 text Value: Search Reddit", "8 link Sign Up")).field.n, 6);
+  assert.equal(searchIn(page("5 text entry area", "6 text Value: Write a comment", "7 button Search")).field, null);
+  assert.equal(searchIn(page("5 button Open quick search dialog, type / to search")).button.n, 5);
+  assert.equal(searchIn(page("5 button Search with your voice")).button, null);
+});

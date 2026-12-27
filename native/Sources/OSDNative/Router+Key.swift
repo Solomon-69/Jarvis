@@ -17,6 +17,12 @@ extension Router {
             throw NativeError.invalidArgs("key requires key string")
         }
         let times = max(1, min(200, (req["repeat"] as? NSNumber)?.intValue ?? 1))
+        if TabClose.means(key), let first = TabClose.closeCurrent(pid: app.pid) {
+            guard first else { throw NativeError.failed("the tab did not close; nothing else was closed") }
+            var closed = 1
+            while closed < times, TabClose.closeCurrent(pid: app.pid) == true { closed += 1 }
+            return ["pressed": closed, "route": "tab", "effect": "confirmed", "evidence": "closed the tab in front; the other tabs stay"]
+        }
         let inactive = NSWorkspace.shared.frontmostApplication?.processIdentifier != app.pid
         if inactive && (AppResolver.isElectron(pid: app.pid) || KeyInput.needsBriefFocusForMenuShortcut(pid: app.pid, spec: key) || KeyInput.isDeleteChordOutsideText(pid: app.pid, spec: key)) {
             // One press per brief focus take: the caller presses the rest one by one.
@@ -59,7 +65,7 @@ extension Router {
         guard let keys = req["keys"] as? [String], !keys.isEmpty else { throw NativeError.invalidArgs("keys requires a list of keys") }
         var window: CGWindowID? // looked up once for a run, and again after a key that may have opened another window
         for (i, key) in keys.prefix(200).enumerated() {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else { _ = try keyOp(app: app, req: ["key": key]); continue }
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid, !TabClose.means(key) else { _ = try keyOp(app: app, req: ["key": key]); continue }
             let opens = key.lowercased().contains(#/cmd|command|return|enter|escape/#)
             if window == nil, !opens { window = AppResolver.mainWindow(pid: app.pid)?.id }
             try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key, paceUs: opens ? 8_000 : 2_000, windowID: opens ? nil : window) } }

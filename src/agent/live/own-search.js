@@ -14,9 +14,11 @@ export function searchIn(tree) {
   const els = String(tree).split("\n").map(readLine).filter(Boolean), web = els.findIndex((e) => /^(?:html content|web area)$/.test(e.role));
   const page = web < 0 ? els : els.slice(web + 1), off = (e) => e.states?.includes("disabled");
   const fields = page.filter((e) => FIELD.test(e.role) && !off(e) && !BROWSER.test(words(e)));
+  // YouTube and Reddit give their bar no name: the word stands as a text of its own right behind it.
+  const beside = (e) => { const next = page[page.indexOf(e) + 1]; return !words(e) && !!next && /^(?:text|button)$/.test(next.role) && next.name.length + next.value.length < 40 && SAYS.test(words(next)); };
   return {
-    field: fields.find((e) => /search/.test(e.role)) ?? fields.find((e) => SAYS.test(words(e))) ?? null,
-    button: page.find((e) => /^(?:button|link|menu button|toggle button|pop up button)$/.test(e.role) && SAYS.test(e.name) && e.name.length < 40 && !off(e)) ?? null,
+    field: fields.find((e) => /search/.test(e.role)) ?? fields.find((e) => SAYS.test(words(e))) ?? fields.find(beside) ?? null,
+    button: page.find((e) => /^(?:button|link|menu button|toggle button|pop up button)$/.test(e.role) && SAYS.test(e.name) && e.name.length < 60 && !/\bvoice\b|\bimage\b/i.test(e.name) && !off(e)) ?? null,
   };
 }
 
