@@ -22,6 +22,7 @@ const SITES = [
   ["the level in two parts", { level: (n) => ["Level", String(n)] }, "level 3", 3, /level 3 passed/],
   ["no level on the page: right numbers count", { level: null }, "level 4", 4, /^4 numbers right.*shows no level$/],
   ["it is lost already: Try again, then a start page", { state: "lost", home: true }, "level 2", 2, /level 2 passed/],
+  ["another form and a banner with buttons of the same names above the game", { others: true }, "level 3", 3, /level 3 passed/],
   ["French words", { start: "Commencer", next: "Niveau suivant", right: "Juste !", wrong: "Faux !", again: "Réessayer", level: (n) => `Niveau ${n}` }, "level 3", 3, /level 3 passed/],
 ];
 for (const [what, o, until, level, answer] of SITES) test(`played to the goal: ${what}`, { timeout: 20_000 }, async () => {
@@ -29,7 +30,7 @@ for (const [what, o, until, level, answer] of SITES) test(`played to the goal: $
   if (o.state) site.number = "5";
   assert.match(await play(site, until), answer);
   assert.equal(site.level, level); assert.equal(site.state, "right", "nothing is pressed any more once the goal is reached"); assert.equal(site.lost, 0);
-  assert.ok(!site.presses.includes("Start Free Trial") && !site.presses.includes("Save score"));
+  assert.ok(!site.presses.some((p) => /^#(?:cookies|newsletter|share)/.test(p)), site.presses.join()); assert.ok(!site.presses.includes("Start Free Trial") && !site.presses.includes("Save score"));
 });
 
 test("a lost level is an error with a goal, and the end without one", async () => {
@@ -49,12 +50,13 @@ test("a number that is asked for already, and was not seen, is not guessed: the 
   assert.match(await play(site, "level 2"), /^2 numbers right/); assert.ok(site.did.includes("cmd+r")); assert.equal(site.answers, 2);
 });
 
-test("what is not understood goes to Claude with the reason", { timeout: 30_000 }, async () => {
+test("what is not understood goes to Claude with the reason", { timeout: 40_000 }, async () => {
   const picture = new NumberSite(); const tree = picture.tree.bind(picture); picture.tree = () => tree().replace(new RegExp(`\\n[^\\n]*text ${picture.number}(?=\\n)`), "");
   await assert.rejects(() => play(picture, "level 3"), /none could be read in the words of the page: look at the page/);
   await assert.rejects(() => play(new NumberSite({ start: "Let us see" }), "level 3"), /nothing there says start/);
   const mute = new NumberSite({ right: "…", next: null }); mute.submit = function () { this.go("silent"); };
   await assert.rejects(() => play(mute, "level 3"), /does not say whether it was right/);
+  await assert.rejects(() => play(new NumberSite({ visitors: 480_211_309 }), "level 3"), /not certain which of the numbers/);
   const deaf = new NumberSite(); const e = deaf.engine(); e.typeText = async () => {};
   await assert.rejects(() => fastStep(e, "Safari", { play: "number", until: "level 2" }, opts()), /the field took no typing/);
 });

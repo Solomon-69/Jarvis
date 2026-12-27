@@ -39,8 +39,10 @@ export class NumberSite {
     const row = (role, name, more, key = name) => { const n = ids++; this.els.set(n, key); out.push(line(2, n, role, name, more)); };
     row("heading", "Number Memory Test 2026"); row("text", "A number will appear. If you are wrong, the game is over. The average person reaches level 8.");
     row("link", "Start Free Trial"); row("link", "Next article: sleep");
+    if (o.others) { row("button", "Continue", "", "#cookies"); row("button", "Submit", "", "#newsletter"); }
     if (state === "start") row("button", o.start);
     if (state !== "start") { if (o.level) for (const t of [o.level(this.level)].flat()) row("text", t); row("text", "Best: 12 digits"); }
+    if (o.visitors && state !== "start") row("text", String(o.visitors + Math.floor(Date.now() / 1e6) % 2));
     if (state === "count") row("text", String(this.count));
     if (state === "show") { if (o.boxes) for (const d of this.number) row("text", d); else row("text", o.group ? this.number.replace(/\B(?=(\d{3})+$)/g, " ") : this.number); if (o.beside) row("text", String(Math.max(1, 4 - Math.floor(Date.now() / 60) % 3))); }
     if (state === "ask" || (o.always && state !== "start")) {

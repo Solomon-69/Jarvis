@@ -3,16 +3,16 @@
 // them: 2.4 s of the 6 s a level took. Works with a field or with a number pad. Nothing of it is kept: no number, no score, no place.
 import { Eyes } from "../eyes.js";
 import { goalOf } from "./goal.js";
-import { fresh, gamePage, LOST, RIGHT } from "./page.js";
+import { fresh, gamePage, LOST, plain, RIGHT } from "./page.js";
 
-const EVERY_MS = 50, BEGINS_MS = 6000, SHOWN_MS = 60_000, STILL_MS = 180, TOLD_MS = 7000, TYPED_MS = 900, MOST = 60, PAGE_MS = 5000;
+const EVERY_MS = 50, BEGINS_MS = 6000, SHOWN_MS = 60_000, STILL_MS = 180, TOLD_MS = 7000, TYPED_MS = 900, MOST = 60, PAGE_MS = 5000, OTHERS_MS = 6000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 class NotUnderstood extends Error {}
 const handsOver = (why) => new NotUnderstood(`${why}: look at the page (observe with picture) and go on by hand from there`);
 
 /** The number that was shown and is gone again: the one that went last, then the one seen longest, then the longest. */
 export class Seen {
-  constructor() { this.all = new Map(); this.newAt = 0; this.at = 0; }
+  constructor() { this.all = new Map(); this.newAt = 0; this.at = 0; this.hidden = 0; }
   look(numbers, at) {
     this.at = at;
     for (const d of numbers) { const s = this.all.get(d); if (s) { s.last = at; s.times++; } else { this.all.set(d, { first: at, last: at, times: 1 }); this.newAt = at; } }
@@ -24,7 +24,9 @@ export class Seen {
     if (!gone.length) return null;
     const last = Math.max(...gone.map(([, s]) => s.last));
     const [digits, s] = gone.filter(([, g]) => g.last === last).sort((a, b) => b[1].times - a[1].times || b[0].length - a[0].length)[0];
-    if (this.at - Math.max(s.last, this.newAt) < STILL_MS || this.now.some((d) => d.length > digits.length)) return null;
+    const longer = this.now.some((d) => d.length > digits.length);
+    this.hidden = longer ? this.at - s.last : 0;
+    if (longer || this.at - Math.max(s.last, this.newAt) < STILL_MS) return null;
     return digits;
   }
 }
@@ -41,7 +43,8 @@ export async function playNumber(engine, app, step, { signal, on }) {
     const until = Date.now() + SHOWN_MS;
     let seen = new Seen(), begins = Date.now() + (page.stale ? BEGINS_MS : 0), pressed = 0, last = "", before = page;
     for (let p = page; ; p = await look()) {
-      const now = Date.now(), way = page.anew ? p.start[0] ?? p.again[0] : p.next[0] ?? p.start[0] ?? (p.pad || p.fields.length ? null : p.again[0]);
+      const now = Date.now(), idle = p.pad || p.fields.length ? null : p.again[0];
+      const way = page.anew ? p.start[0] ?? p.again[0] : right ? p.next[0] ?? p.start[0] ?? idle : p.start[0] ?? p.next[0] ?? idle; // "Continue" may belong to something else: in the beginning Start comes first
       const old = pressed || page.stale ? before.numbers : []; // what stood there before the press is no number to remember
       const first = !pressed && !page.stale, comes = !!way && (p.next.includes(way) ? !before.next.length : pressed > 0 && way.text !== last && now > begins - 1200);
       seen.look(p.numbers.filter((d) => !old.includes(d) || seen.all.has(d)), now);
@@ -55,7 +58,7 @@ export async function playNumber(engine, app, step, { signal, on }) {
       const asked = pressed && asks && !before.pad && !before.fields.length; // it asks already, and nothing was read
       if (!seen.all.size && now > begins + (asked ? 0 : BEGINS_MS)) throw handsOver(asks ? "a number is asked for, and none could be read in the words of the page" : "no number was shown, and nothing there says start");
       if (digits && now - seen.all.get(digits).last > BEGINS_MS) throw handsOver("the number is gone, and there is neither a field nor a number pad for it");
-      if (now > until) throw handsOver("the number does not go away");
+      if (now > until || (asks && seen.hidden > OTHERS_MS)) throw handsOver("it is not certain which of the numbers there was to be remembered");
       await pause(EVERY_MS);
     }
   }
@@ -82,7 +85,8 @@ export async function playNumber(engine, app, step, { signal, on }) {
     const byPad = !!page.pad;
     if (byPad) for (const d of digits) await press({ n: page.pad[d] }, `the number pad`); else await type(digits, page);
     const p = await look();
-    if (p.submit.length) return void await press(p.submit[0]);
+    const place = p.rows.findIndex((e) => (byPad ? e.n === p.pad?.["1"] : p.fields.includes(e))), submit = p.submit.find((e) => p.rows.indexOf(e) > place) ?? p.submit[0]; // a page has other forms too
+    if (submit) return void await press(submit);
     if (!byPad) { await on("key", null, null, "Return"); return void await x.key(app, "Return"); }
     // What stands beside the digits without a name: mostly the last one hands in. One that takes a digit away was the other one.
     for (const list = p.unnamed.toReversed(); enter < list.length; enter++) {
@@ -102,7 +106,7 @@ export async function playNumber(engine, app, step, { signal, on }) {
     for (const end = Date.now() + TOLD_MS; ; await pause(EVERY_MS)) {
       const p = await look(), news = fresh(p, ask), up = (p.counters.level ?? 0) > (level ?? Infinity) || (p.counters.score ?? 0) > (ask.counters.score ?? Infinity);
       if (news.some((t) => t.length < 60 && LOST.test(t))) return { lost: true, page: p };
-      if (p.next.length && !ask.next.length) return { page: p };
+      if (p.next.some((e) => !ask.texts.has(plain(e.text)))) return { page: { ...p, next: p.next.filter((e) => !ask.texts.has(plain(e.text))) } };
       if (up || news.some((t) => t.length < 40 && RIGHT.test(t))) return { page: p, auto: true };
       if (Date.now() > end) throw handsOver("the number was handed in, and the page does not say whether it was right");
     }
