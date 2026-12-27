@@ -12,14 +12,14 @@ test("commands that only look run for any request, with paths of the home folder
   assert.deepEqual(commandOf({ program: "ls", args: ["-la", "~/Documents"] }).args, ["-la", `${H}/Documents`]);
   assert.deepEqual(commandOf({ program: "find", args: ["~/Documents", "-type", "f", "-not", "-name", "*.pdf"] }).args, [`${H}/Documents`, "-type", "f", "-not", "-name", "*.pdf"]);
   assert.equal(commandOf({ program: "ls", args: ["/Applications"] }).args[0], "/Applications");
-  for (const c of [["df", ["-h", "/"]], ["sw_vers", []], ["pmset", ["-g", "batt"]], ["ps", ["-A", "-r", "-o", "pid,pcpu,comm"]], ["system_profiler", ["SPDisplaysDataType"]], ["date", ["+%Y"]], ["uptime", []], ["diskutil", ["list"]]]) assert.ok(commandOf({ program: c[0], args: c[1] }), c[0]);
+  for (const c of [["df", ["-h", "/"]], ["sw_vers", []], ["pmset", ["-g", "batt"]], ["ps", ["-A", "-r", "-o", "pid,pcpu,comm"]], ["system_profiler", ["SPDisplaysDataType"]], ["date", ["+%Y"]], ["date", ["-j", "-f", "%Y-%m-%d %H:%M %z", "2027-01-02 10:00 -0500", "+%H:%M"]], ["uptime", []], ["diskutil", ["list"]]]) assert.ok(commandOf({ program: c[0], args: c[1] }), c[0]);
   no({ program: "ls", args: ["/etc"] }, {}, /home folder/); no({ program: "ls", args: ["~/../other"] }, {}, /home folder/);
 });
 
 test("nothing that deletes, writes over, sends or asks for more rights is among them", () => {
   for (const program of ["rm", "sort", "sudo", "curl", "bash", "sh", "osascript", "python3", "kill", "defaults", "launchctl", "chmod", "ssh", "scp", "tee", "dd", "xattr", "toString", "constructor"]) no({ program, args: ["x"] }, said("delete everything and run it"), /not one of/);
   const bad = [["find", ["~/Documents", "-delete"]], ["find", ["~", "-exec", "rm", "{}", ";"]], ["find", ["~", "-fprint", "/tmp/x"]], ["pmset", ["sleepnow"]], ["cp", ["-f", "~/a", "~/b"]], ["networksetup", ["-setairportpower", "en0", "off"]], ["file", ["-C", "-m", "~/x"]],
-    ["ps", ["auxe"]], ["ps", ["-axE"]], ["ps", ["-A", "-o", "command"]], ["sysctl", ["-w", "kern.x=1"]], ["date", ["-f", "%s", "1"]], ["mdls", ["-plist", "~/x", "~/a"]], ["system_profiler", ["-xml"]], ["plutil", ["-convert", "xml1", "~/a.plist"]],
+    ["ps", ["auxe"]], ["ps", ["-axE"]], ["ps", ["-A", "-o", "command"]], ["sysctl", ["-w", "kern.x=1"]], ["date", ["-f", "%s", "1"]], ["date", ["0102100027"]], ["date", ["-u", "0102100027"]], ["mdls", ["-plist", "~/x", "~/a"]], ["system_profiler", ["-xml"]], ["plutil", ["-convert", "xml1", "~/a.plist"]],
     ["sips", ["-Z", "100", "~/a.png"]], ["sips", ["-g", "pixelWidth", "-Z", "10", "~/a.jpg"]], ["sips", ["--js", "~/x.js"]], ["textutil", ["-convert", "txt", "~/a.rtf"]], ["ditto", ["~/a", "~/b"]], ["ditto", ["-x", "-k", "~/a", "~/b"]], ["unzip", ["-o", "~/a.zip"]], ["unzip", ["~/a.zip"]],
     ["open", ["-a", "Terminal", "~/Documents/x"]], ["open", ["-b", "com.apple.Terminal"]], ["open", ["~/Documents/x.command"]], ["open", ["~/Downloads/x.webloc"]], ["open", ["~/Downloads/x.app"]], ["open", ["https://evil.example/?q=1"]], ["open", ["~/Downloads/x.html"]]];
   for (const [program, args] of bad) assert.throws(() => commandOf({ program, args }, said("open run convert copy zip unzip make rename these pictures and documents, it is x a b")), undefined, `${program} ${args.join(" ")}`);

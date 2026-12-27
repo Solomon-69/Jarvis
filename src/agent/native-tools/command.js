@@ -26,7 +26,10 @@ const READS = {
   head: { at: "/usr/bin/head", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 }, tail: { at: "/usr/bin/tail", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 },
   stat: { at: "/usr/bin/stat", flags: /^-x$/, takes: { "-f": [TEXT] }, rest: PATH, min: 1 }, file: { at: "/usr/bin/file", flags: /^-[bI]+$/, rest: PATH, min: 1 },
   du: { at: "/usr/bin/du", flags: /^-[shkmcx]+$/, takes: { "-d": [NUM] }, rest: PATH, min: 1 }, df: { at: "/bin/df", flags: /^-[hH]$/, rest: /^\/$/, max: 1 },
-  date: { at: "/bin/date", flags: /^-(?:u|v[+-]?\d+[ymwdHMS])$/, rest: /^\+/, max: 1 }, cal: { at: "/usr/bin/cal", rest: NUM, max: 2 }, uptime: { at: "/usr/bin/uptime", max: 0 },
+  
+  // Without -j a time given to `date` sets the clock: then only a form to show it in ("+%Y") may be there.
+  date: { at: "/bin/date", flags: /^-(?:j|u|v[+-]?\d+[ymwdHMS])$/, takes: { "-f": [/^[%\w :+\-/.,]{2,40}$/] }, rest: /^(?:\+|[\w :+\-/.,]{4,40}$)/, max: 2, sure: (args, list) => args.includes("-j") || (!args.includes("-f") && list.every((a) => a.startsWith("+"))) },
+  cal: { at: "/usr/bin/cal", rest: NUM, max: 2 }, uptime: { at: "/usr/bin/uptime", max: 0 },
   find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH] }, rest: PATH, min: 1 },
   diff: { at: "/usr/bin/diff", contents: true, flags: /^-[uqrwiB]+$/, rest: PATH, min: 2, max: 2 }, shasum: { at: "/usr/bin/shasum", takes: { "-a": [NUM] }, rest: PATH, min: 1 },
   plutil: { at: "/usr/bin/plutil", contents: true, takes: { "-p": [PATH], "-lint": [PATH] }, max: 0, need: ["-p", "-lint"] },
