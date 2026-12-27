@@ -4,7 +4,7 @@
 import { bare, wordsOf } from "./certain.js";
 import { turnsIn } from "./corrections.js";
 import { begins, ends, later } from "./searches.js";
-import { siteAddress } from "./sites.js";
+import { mapsAt, siteAddress } from "./sites.js";
 
 const VERBS = [["open", "up"], ["open"], ["launch"], ["go", "on", "to"], ["go", "to"], ["go", "on"], ["head", "to"], ["visit"], ["pull", "up"], ["bring", "up"], ["load"]];
 const MOST_WORDS = 7;
@@ -16,6 +16,8 @@ const BROWSER = /\b(safari|google chrome|chrome|firefox|edge|brave|arc)\b/i, NAM
 /** "songmaker from Chrome Music Lab", "excaladraw.com in a new tab" -> { url } or { app }, or null when it is nothing known. */
 export function known(words, plan) {
   let t = String(words).replace(/^[\s,.;:!?"“”]+|[\s,;:.!?"“”]+$/g, "").replace(/\s+(?:instead|please|for me)$/i, "").replace(IN, "").replace(/^(?:the|my)\s+/i, "");
+  const map = mapsAt(t);
+  if (map) return { it: t, url: map };
   const from = /^(.+?)\s+(?:from|on|at|in|by)\s+(?:the\s+)?(.+)$/i.exec(t);
   if (from && siteAddress(from[2]) && siteAddress(from[1])) t = from[1];
   const url = siteAddress(t);

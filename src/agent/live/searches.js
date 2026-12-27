@@ -4,6 +4,7 @@
 import { siteNamed } from "./sites.js";
 import { bare, wordsOf } from "./certain.js";
 import { ask, righted } from "./corrections.js";
+import { askedAt } from "./asked.js";
 
 const MOST_WORDS = 14, MOST = 8;
 const JOIN = new Set(["and", "then", "also", "plus"]);
@@ -103,6 +104,14 @@ function plainSearches(text, { site = null, app = null } = {}) {
     if (!long || !begins(all, plain, i)) continue;
     const before = all.slice(0, i).join(" "), clause = before.split(/[.!?]\s+/).at(-1);
     if (DICTATES.test(before.replace(/\btext ?edit\b/gi, " ")) || ELSEWHERE.test(clause) || later(clause) || (QUESTION.test(plain[0]) && !/[.!]\s/.test(before))) break;
+    const out = plain[i] === "find" && plain[i + long] === "out" ? 1 : 0, loosely = out > 0 || !["look", "search", "google"].includes(plain[i]);
+    const question = askedAt(all, plain, i + long + out, { web: !loosely, next: (k) => OTHER.has(plain[k]) || verbAt(plain, k) > 0 });
+    if (question) {
+      const { it, words, from, to, closed, good } = question;
+      if (good) items.push({ q: it, it, about: null, from, to, closed, words });
+      i = Math.max(i, to - 1);
+      continue;
+    }
     const { list, over } = pieces(all, plain, i + long), commas = list.some((x) => x.after === "comma"), strict = NEEDS_THING.has(plain[i]), loose = /^(?:find|look for)$/.test(plain.slice(i, i + long).join(" ").replace(/ me$/, ""));
     browser = [...before.matchAll(NAMED)].at(-1)?.[1] ?? browser;
     let about = null, was = null, seen = 0;

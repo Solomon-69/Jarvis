@@ -7,12 +7,15 @@ import { tabFor, went } from "../same-tab.js";
 import { searchInside } from "./own-search.js";
 import { tidyOf } from "../tidy.js";
 import { openedOf } from "../opened.js";
+import { siteThere } from "./no-such-site.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), LIST_MS = 9000, MOVED_MS = 5000, THERE_MS = 7000;
 const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return ""; } };
 
 export async function runWebGo(args = {}, { rt } = {}) {
-  const { url } = args;
+  const there = await siteThere(args.url, rt?.siteFind ? { find: rt.siteFind } : {});
+  if (there.none) return { text: `error: there is no website at ${there.none}, so nothing was opened. It was probably heard wrong: search the web for the words of the name and open the site they mean` };
+  const url = there.url ?? args.url, heard = there.was ? ` (heard as ${there.was}, which does not exist)` : "";
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app, target = webTarget(app, { url });
   if (target.error) return { text: `error: ${target.error}` };
   if (!hands.apart) tidyOf(rt).opened(app);
@@ -22,14 +25,16 @@ export async function runWebGo(args = {}, { rt } = {}) {
   went.set(args, tab);
   // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.
   if (tab === "same" && !hands.apart && await searchInside(x, app, url)) return { app, text: `ok: ${host(url)} is searching` };
-  if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading` };
+  if (await x.go(app, url, { newTab: tab !== "same", show: !hands.apart })) return { app, text: `ok: ${host(url)} is loading${heard}` };
   if (!(await x.page?.(app).catch(() => null))?.title) return { app, text: await openWeb(app, target, { x }) };
   await typeAddress(x, app, url, { newTab: tab !== "same" });
-  return { app, text: `ok: ${host(url)} is loading` };
+  return { app, text: `ok: ${host(url)} is loading${heard}` };
 }
 
 /** At the end of the sentence: did the page they asked for come? If not, it is opened the other way. */
-export async function runWebThere({ url } = {}, { rt } = {}) {
+export async function runWebThere({ url: said } = {}, { rt } = {}) {
+  const there = await siteThere(said, rt?.siteFind ? { find: rt.siteFind } : {}), url = there.url ?? said;
+  if (there.none) return { text: `error: there is no website at ${there.none}` };
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app;
   const from = Date.now();
   for (const end = from + THERE_MS; Date.now() < end; await wait(80)) {

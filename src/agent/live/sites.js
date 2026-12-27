@@ -41,6 +41,11 @@ export const siteNamed = (s) => {
 };
 /** The address of a site by its name: "Hacker News" -> "https://news.ycombinator.com/". */
 export const siteAddress = (name) => { const n = siteNamed(name); return n ? SITES[n][0] : null; };
+/** "Google Maps at the Royal Mile" -> that place on the map; null for a place only the person knows ("at my house", "there"). */
+export const mapsAt = (words) => {
+  const m = /^google maps\s+(?:at|on|for|showing|to show)\s+(.{3,60})$/i.exec(String(words).trim());
+  return m && !/\b(?:my|our|your|his|her|their|it|that|this|there|here|same|home|work)\b/i.test(m[1]) ? SITES["google maps"][1](m[1].replace(/^the\s+/i, "")) : null;
+};
 export const isKnownAddress = (url) => Object.values(SITES).some(([u]) => u === url);
 const call = (name, args) => ({ name, args });
 
