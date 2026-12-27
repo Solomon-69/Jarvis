@@ -7,16 +7,19 @@ import { platform } from "../../platform/index.js";
 import { LOOKS } from "../../slides/looks.js";
 import { changed, drawAll, lookFor, ready, sheet, toFile, withPhotos } from "../../slides/talk.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
+import { changeGoogle, intoGoogle } from "../../slides/google.js";
+import { whichBrowser } from "../browser.js";
 import { exec, openFileArgs, resolveHomePath } from "./sh.js";
 
 export const SLIDES_HELP = `Makes a whole designed presentation with real photos in a few seconds, as a file: the look, places, sizes and photo credits are done for you. You write the content: one idea a slide, the title says the message ("Vesuvius buried a whole town", not "Vesuvius"), short sentences, different kinds one after the other, a photo on most slides, 6 to 12 slides unless they said how many.
 Kinds: cover {photo}; grid {title, points: 2 to 6 of {head, text, photo}, so}; photo {title, photo, caption, points: 1 to 4 of {head, text, at}, so}; photos {title, photos: [{photo, caption}]}; facts {title, rows: [[name, value]], photo}; numbers {title, numbers: 1 to 4 of {n, text}, so}; points {title, points, so}; quote {text, by}; sources {lines}, last, with where the facts are from.
 photo: the name of the English Wikipedia article that shows it ("Mount Etna"). so: what the slide means, in one sentence. at: [across, down] from 0 to 1, puts the point's number on the photo; only after you have seen it, with change. section, label: small words at the top.
-The answer has a picture of all slides: look whether each photo shows the right thing and nothing is empty, and put it right with change: [{slide: 3, set: {…}}, {slide: 4, remove: true}, {after: 2, add: {…}}, {slide: 5, to: 2}]. for: google when they want Google Slides, else powerpoint or keynote.`;
+The answer has a picture of all slides: look whether each photo shows the right thing and nothing is empty, and put it right with change: [{slide: 3, set: {…}}, {slide: 4, remove: true}, {after: 2, add: {…}}, {slide: 5, to: 2}]. for: google when they want Google Slides, else powerpoint or keynote. For Google Slides, first the slides and what has to be put right, then once show: true: it brings them in and checks the end by itself, so there is nothing to click and nothing to check in the page (its photos take a few seconds to appear there). After that every change goes into the same presentation at once.`;
 export const SLIDES_PROPERTIES = {
   title: { type: "string" }, subtitle: { type: "string" }, by: { type: "string", description: "who gives the talk, or for whom" },
   look: { type: "string", enum: Object.keys(LOOKS), description: Object.entries(LOOKS).map(([k, l]) => `${k}: ${l.about}`).join("; ") },
   slides: { type: "array", items: { type: "object" } }, change: { type: "array", items: { type: "object" }, description: "changes to the talk made last" },
+  show: { type: "boolean", description: "true: puts the talk made last into Google Slides in the browser, in the right account and with its name, all by itself (about 20 seconds)" },
   for: { type: "string", enum: ["google", "powerpoint", "keynote"] }, folder: { type: "string", description: "Documents when left out" },
 };
 const APPS = { powerpoint: "com.microsoft.Powerpoint", keynote: "com.apple.Keynote" };
@@ -35,14 +38,32 @@ async function look(pages, style, run) {
   } catch { return null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-export async function runSlides(args = {}, { run = exec, home = homedir(), signal, get } = {}) {
-  const before = last(), changing = args.change && !args.slides;
+/** Into Google Slides: a new presentation the first time, later only the slides that changed. */
+async function put(talk, { rt, agent: job, signal, google = { intoGoogle, changeGoogle } }) {
+  if (!rt?.engine) return { ok: false, text: "error: the browser cannot be used here" };
+  const app = (await whichBrowser("open_app")).app, there = talk.google;
+  job?.status?.("acting", "slides");
+  try {
+    const done = there ? await google.changeGoogle(rt.engine, app, there.url, talk.file, there.marks, talk.marks, { signal }) : await google.intoGoogle(rt.engine, app, talk.file, talk.deck.title, { signal, log: rt.log });
+    writeFileSync(kept(), JSON.stringify({ ...talk, google: { url: done.url, marks: talk.marks } }), { mode: 0o600 });
+    return { ok: true, text: `It is in Google Slides now, in front in the browser, with the name “${talk.deck.title}”: ${done.url}. All ${talk.marks.length} slides are in: nothing more to check there.` };
+  } catch (e) {
+    if (e.name === "AbortError" || signal?.aborted) throw e;
+    const how = e.login ? "Call login for the browser, then slides with show: true again." : "Look at the page. When nothing of it is there, call slides with show: true once more; else finish it there by hand with File > Import slides > Upload.";
+    return { ok: false, text: `error: ${e.message}. The file is ready: ${talk.file}. ${how}` };
+  }
+}
+
+export async function runSlides(args = {}, deps = {}) {
+  const { run = exec, home = homedir(), signal, get } = deps, before = last(), changing = args.change && !args.slides;
+  if (args.show && !args.slides && !args.change) return before?.file && existsSync(before.file) ? { text: (await put(before, deps)).text.replace(/^It/, "ok: It") } : { text: "error: there is no finished talk yet: give title and slides first" };
   if (changing && !before) return { text: "error: there is no talk yet: give title and slides" };
   if (!changing && !(Array.isArray(args.slides) && args.slides.length)) return { text: "error: slides are needed: a list of slides, each with its kind" };
   const { title, subtitle, by, look: named, for: target } = { ...(changing && { ...before.deck, for: before.for }), ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) };
   if (!String(title ?? "").trim()) return { text: "error: title is required" };
   const deck = { title, subtitle, by, look: named }, to = Object.hasOwn(APPS, target) ? target : "google", mine = changing ? before.file : undefined; // a new talk never takes the file of the one before
-  const keep = (file) => writeFileSync(kept(), JSON.stringify({ deck, slides, for: to, file }), { mode: 0o600 });
+  const talk = { deck, for: to, ...(changing && before.google && { google: before.google }) };
+  const keep = (file) => writeFileSync(kept(), JSON.stringify({ ...talk, slides, file }), { mode: 0o600 });
   let slides;
   const style = lookFor(named, { own: to !== "google" }), seen = lookFor(named, { own: true });
   try {
@@ -53,11 +74,13 @@ export async function runSlides(args = {}, { run = exec, home = homedir(), signa
     const again = mine && existsSync(mine) && isOwnFile(mine) && !args.folder, file = again ? mine : freeName(dir, title); // what they changed in it themselves is theirs
     writeFileSync(file, toFile(deck, pages, style));
     rememberWritten(file);
+    talk.marks = pages.map((p) => p.mark());
     keep(file);
+    const online = to === "google" && (args.show || talk.google) ? await put({ ...talk, slides, file }, deps) : null;
     const image = await look(drawAll(seen, deck, full), seen, run);
     let shut = image ? "" : " There is no picture of it this time: open it to look at it.";
     if (to !== "google" && !again && !process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).catch((e) => { shut += ` It could not be opened: ${e.message}`; });
-    const next = again && to !== "google" ? " Its window still shows the slides from before: close it there without saving and open the file again." : to === "google" ? " It is not in Google Slides yet: when the picture is right, open https://slides.new and bring it in with File > Import slides > Upload." : "";
+    const next = again && to !== "google" ? " Its window still shows the slides from before: close it there without saving and open the file again." : online ? `\n${online.text}` : to === "google" ? " It is not in Google Slides yet: when the picture is right, call slides once more with show: true and nothing else." : "";
     return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}${shut}`, image, file };
   } catch (e) {
     if (e.name === "AbortError" || signal?.aborted) throw e;

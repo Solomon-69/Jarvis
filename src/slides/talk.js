@@ -78,7 +78,7 @@ export function sheet(pages, look) {
     const x = GAP + (i % across) * (960 + GAP), y = GAP + Math.floor(i / across) * (540 + GAP), first = page.pictures.length;
     page.shape("rect", x, y, 960, 540, { colour: p.look.paper });
     page.pictures.push(...p.pictures);
-    page.group(x, y, p.xml.map((one) => one.replace(/rIdP(\d+)/g, (_, n) => `rIdP${first + Number(n)}`)));
+    page.group(x, y, p.xml.map((one) => one.replace(/rIdP(\d+)/g, (_, n) => `rIdP${first + Number(n)}`).replace(/<a:fld [^>]*>/g, "<a:r>").replaceAll("</a:fld>", "</a:r>")));
   });
   return zip(pptx([page], { title: "All slides", look: page.look, size }));
 }

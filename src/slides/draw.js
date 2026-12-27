@@ -1,10 +1,12 @@
 // The things a slide is drawn with, in points on a page of 960 by 540, as the XML of a presentation file. Text stands exactly at the edge of its box.
+import { createHash } from "node:crypto";
 const E = (pt) => Math.round(pt * 12700);
 const esc = (s) => String(s ?? "").toWellFormed().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fill = (c) => (c ? `<a:solidFill><a:srgbClr val="${c}"/></a:solidFill>` : "<a:noFill/>");
 const box = (x, y, w, h) => `<a:xfrm><a:off x="${E(x)}" y="${E(y)}"/><a:ext cx="${E(w)}" cy="${E(h)}"/></a:xfrm>`;
 
 /** One slide being drawn. `items` says where everything stands, for the check that nothing overlaps or leaves the page. */
+const FIELD = "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"; // the number of a page counts by itself, so that it stays right when pages come and go
 export class Page {
   constructor(look) { Object.assign(this, { look, xml: [], items: [], pictures: [], id: 1 }); }
   next() { return ++this.id; }
@@ -17,7 +19,7 @@ export class Page {
 
   /** `text`: words, or [{ text, bold, italic, colour }, …] in one line. `title`: the name of the slide, for the outline and for screen readers. */
   text(text, x, y, w, h, { font = this.look.text, size = 12, bold = false, italic = false, colour = this.look.ink, align = "l", anchor = "t", title = false, gap = 0, name = "Text", shape = null } = {}) {
-    const id = this.next(), run = (r) => `<a:r><a:rPr lang="en-GB" sz="${Math.round(size * 100)}" b="${r.bold ?? bold ? 1 : 0}" i="${r.italic ?? italic ? 1 : 0}" dirty="0">${fill(r.colour ?? colour)}<a:latin typeface="${esc(font)}"/><a:ea typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/></a:rPr><a:t>${esc(r.text)}</a:t></a:r>`;
+    const id = this.next(), tag = name === "Page number" ? [`a:fld id="${FIELD}" type="slidenum"`, "a:fld"] : ["a:r", "a:r"], run = (r) => `<${tag[0]}><a:rPr lang="en-GB" sz="${Math.round(size * 100)}" b="${r.bold ?? bold ? 1 : 0}" i="${r.italic ?? italic ? 1 : 0}" dirty="0">${fill(r.colour ?? colour)}<a:latin typeface="${esc(font)}"/><a:ea typeface="${esc(font)}"/><a:cs typeface="${esc(font)}"/></a:rPr><a:t>${esc(r.text)}</a:t></${tag[1]}>`;
     const paras = Array.isArray(text) ? [text] : String(text ?? "").split("\n").map((t) => [{ text: t }]);
     this.xml.push(`<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${title ? "Title" : name} ${id}"/><p:cNvSpPr${title || shape ? "" : ' txBox="1"'}/><p:nvPr>${title ? '<p:ph type="title"/>' : ""}</p:nvPr></p:nvSpPr><p:spPr>${box(x, y, w, h)}<a:prstGeom prst="${shape?.kind ?? "rect"}"><a:avLst/></a:prstGeom>${fill(shape?.colour)}${shape?.line ? `<a:ln w="${E(1.5)}">${fill(shape.line)}</a:ln>` : ""}</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras.map((p, i) => `<a:p><a:pPr algn="${align}" marL="0" indent="0"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="${i ? gap * 100 : 0}"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>${p.map(run).join("")}</a:p>`).join("")}</p:txBody></p:sp>`);
     this.items.push({ what: title ? "title" : shape ? "number" : "text", text: Array.isArray(text) ? text.map((r) => r.text).join("") : String(text ?? ""), x, y, w, h, size, font });
@@ -56,6 +58,12 @@ export class Page {
   /** A filled circle with a number in it. */
   dot(n, x, y, d, { colour = this.look.accent, on = "FFFFFF", line = null } = {}) {
     this.text(String(n), x, y, d, d, { font: this.look.text, size: Math.round(d * 0.52), bold: true, colour: on, align: "ctr", anchor: "ctr", name: "Number", shape: { kind: "ellipse", colour, line } });
+  }
+
+  /** A mark of all that is on the page but its number: the same for two pages that look the same. */
+  mark() {
+    const sha = (v) => createHash("sha1").update(v).digest("hex");
+    return sha(this.xml.join("").replace(/<a:t>\d+<\/a:t><\/a:fld>/g, "") + this.pictures.map((p) => sha(p.data)).join()).slice(0, 16);
   }
 
   toXml() {
