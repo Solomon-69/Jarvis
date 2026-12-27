@@ -6,7 +6,17 @@ import OSDNativeSupport
 /// Gives a browser an address the way a hand does, in one go: a new tab or the address field, the address, Return. Four separate keys took
 /// 1.2 s with their checks; this takes about 0.15 s. Nothing is waited for after Return: the page is looked at by whoever needs it.
 enum BrowserGo {
+    /// `made`: the tab or window that this opened, so that it can be closed again and no other (Opened.swift).
     static func go(pid: pid_t, url: String, newTab: Bool, show: Bool) -> [String: Any] {
+        let was = newTab ? Opened.made(pid: pid, window: false)?["tab"] as? String : nil
+        var opens = Opens.nothing, r = send(pid: pid, url: url, newTab: newTab, show: show, opens: &opens)
+        // The tab that was in front before is the person's, also when the new one did not come and the address went into theirs.
+        if opens != .nothing, let made = Opened.made(pid: pid, window: opens == .window), opens == .window || made["tab"] as? String != was { r["made"] = made }
+        return r
+    }
+    private enum Opens { case nothing, tab, window }
+
+    private static func send(pid: pid_t, url: String, newTab: Bool, show: Bool, opens: inout Opens) -> [String: Any] {
         let ax = AXUIElementCreateApplication(pid)
         var newTab = newTab
         var front = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
@@ -17,6 +27,7 @@ enum BrowserGo {
             guard KeyInput.pressMenuKey(pid: pid, spec: "cmd+n") != nil || (front && (try? KeyInput.press(pid: pid, spec: "cmd+n")) != nil) else { return ["ok": false, "why": "no window"] }
             for _ in 0..<60 { usleep(20_000); if (AXHelpers.attr(ax, kAXWindowsAttribute) as? [AXUIElement])?.isEmpty == false { break } }
             newTab = false
+            opens = .window
         }
         // The very page is in front already: a second tab of it would only cost memory (forty of them once slowed the whole Mac down).
         if newTab, let there = PageKeys.page(pid: pid)?["url"] as? String, AddressField.same(there, url) { return ["ok": true, "how": "there"] }
@@ -24,6 +35,7 @@ enum BrowserGo {
         let key = newTab ? "cmd+t" : "cmd+l"
         if front { guard (try? KeyInput.press(pid: pid, spec: key)) != nil else { return ["ok": false, "why": "key"] } }
         else if KeyInput.pressMenuKey(pid: pid, spec: key) == nil { return ["ok": false, "why": "menu"] }
+        if newTab { opens = .tab }
         // The address field has the keyboard once the tab is there; a new tab shows it empty.
         var at: AXUIElement?
         for n in 0..<40 {

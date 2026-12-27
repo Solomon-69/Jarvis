@@ -23,6 +23,9 @@ extension Router {
         case "may_close": // nothing unsaved, no box open, no sound coming out of it
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["ok": false] }
             return ["ok": !SaveSheet.unsaved(pid: app.pid) && !Playing.sound(pid: app.pid)]
+        case "opened": return await Opened.look(tabsOf: req["tabs"] as? [String] ?? [])
+        case "close_these": return await Opened.close(windows: req["windows"] as? [Int] ?? [], tabs: req["tabs"] as? [String] ?? [])
+        case "only_these": return ["ok": AppResolver.findRunning(req["app"] as? String ?? "").map { Opened.only(pid: $0.pid, req["windows"] as? [Int] ?? []) } ?? false]
         default: return nil
         }
     }

@@ -13,7 +13,7 @@ import { fillStep } from "./sheet.js";
 import { isSheetStep, sheetStep } from "./sheetwrite.js"; import { isQuitStep, quitStep } from "./quit.js";
 import { isJianyingStep, jianyingStep } from "./jianying/step.js";
 import { elementTargets, modifiersOf, penLines } from "./stepargs.js";
-import { smoothLines } from "./smooth.js"; import { canvasOf, fitLines } from "./canvas.js";
+import { drawLines } from "./draw-step.js";
 import { pressKey } from "./keyrepeat.js";
 import { resultForStep, resultForError, summarizeEffects, onlyRead } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
@@ -23,13 +23,14 @@ import { inOrder } from "./fast/feed.js"; import { fastStep, isFastStep } from "
 
 export { penLines };
 const q = (v) => JSON.stringify(v); const STILL_MS = 3000; // words do not come any more on a screen that stood still so long (until(); patient: the plan gave its own time)
-const DREW_NOTHING = (app, n) => `posted ${n} stroke segment(s) with the real mouse, but nothing changed in ${app}'s window: no drawing tool was active. Choose the pen first and check it on a screenshot; when the drawing or markup button is not in the toolbar, the window is too narrow for it: open the toolbar's overflow pop-up at its right end, or use the app's menu bar`;
 // Warm executor kernel overhead is ~3-13 ms/call; 12 code points per chunk keeps overhead
 // small while letting a voice or typed correction cut in within ~150-300 ms.
 export const DEFAULT_TYPE_CHUNK_SIZE = 40;
 function abortError(signal) {
   return signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason ?? "aborted"));
 }
+
+const ROW_MS = 110; // from one press of a row to the next: what a page shows after a press is there by then
 
 function sleep(ms, signal) {
   return new Promise((ok, fail) => {
@@ -142,7 +143,9 @@ export class Engine {
       if (step.option != null && (typeof step.option !== "string" || Array.isArray(t))) throw new Error("option takes the title of a menu item, with an element index of a pop-up or menu button");
       if (step.count != null && ![1, 2].includes(step.count)) throw new Error("count must be 1 or 2"); if (step.button != null && !["left", "right"].includes(step.button)) throw new Error("button must be left or right");
       const opts = { ...(step.button === "right" && { button: "right" }), ...(step.count === 2 && { count: 2 }), ...(step.hold_ms != null && { holdMs: step.hold_ms }), ...(modifiersOf(step) && { modifiers: modifiersOf(step) }), ...(step.option != null && { option: step.option }), ...(hooks.captureId && { captureId: hooks.captureId }) };
-      const r = await this.x.click(app, t, Object.keys(opts).length ? opts : undefined);
+      const begun = Date.now(), quick = step.row === true && Array.isArray(t); // one of a row of points given at once (fast/plan.js)
+      const r = await this.x.click(app, t, Object.keys(opts).length || quick ? { ...opts, ...(quick && { seen: true }) } : undefined);
+      if (quick) await sleep(Math.max(0, ROW_MS - (Date.now() - begun)), sig);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
     if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
@@ -171,14 +174,7 @@ export class Engine {
       const lines = penLines(step.draw);
       await on("draw", lines[0][0], this.x.lastSize?.(app), `${lines.length} stroke(s)`);
       checkAbort(sig);
-      if (!this.x.drawFront) throw new Error("drawing is not available in this Jarvis service; nothing was drawn");
-      const fit = fitLines(lines, await canvasOf(this.x, app)); // a figure past the canvas edge moves inside (canvas.js)
-      const before = await this.x.hash?.(app).catch(() => null);
-      const r = await this.x.drawFront(app, smoothLines(fit.lines), sig); // round curves (smooth.js)
-      const n = typeof r === "number" ? r : r.segments;
-      // Strokes with no drawing tool active (the pen not chosen, or its button hidden) change nothing.
-      if (before != null && n > 0 && (await this.x.hash(app).catch(() => null)) === before) throw new Error(DREW_NOTHING(app, n));
-      return `drew ${n} segment(s) with the real mouse${r.where ? ` (${r.where})` : ""}; ${app} was in front while drawing${fit.note ? `; ${fit.note}` : ""}`;
+      return drawLines(this.x, app, lines, { signal: sig, once: hooks.once });
     }
     if ("shift" in step) { checkAbort(sig); return shiftStep(this.x, app, { ...step.shift, ...(step.modifiers && { modifiers: modifiersOf(step) }) }, { signal: sig, onStep: hooks.onStep, maxWidth: hooks.maxWidth }); }
     if ("locate_click" in step) {
@@ -252,7 +248,7 @@ export class Engine {
     this.lastDumps.delete(app);
     const all = [...steps, ...(until ? [{ wait: until }] : [])];
     const needHash = all.some((s) => s.wait?.screen_changed);
-    const events = []; let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
+    const events = [], once = {}; let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = stateMode === "settled" ? namedTargets(this.x, app, { signal: hooks.signal }) : elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
     const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
@@ -271,7 +267,7 @@ export class Engine {
         } else {
           if (needHash) baseline = await this.x.hash(app);
           if (static_layout && "locate_click" in step && pre.length === 0) pre = await this.prelocate(app, all, i, hooks.signal);
-          note = await this.act(app, step, "locate_click" in step ? pre.shift() : undefined, { ...hooks, maxWidth: max_width, target, captureId: args.capture_id ?? null });
+          note = await this.act(app, step, "locate_click" in step ? pre.shift() : undefined, { ...hooks, once, maxWidth: max_width, target, captureId: args.capture_id ?? null });
         }
         const ar = resultForStep(step, note, step.wait ? null : this.x.takeLastAction?.(app));
         events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); hooks.onDone?.(i); if (step.wait) waitMs += Date.now() - s0;

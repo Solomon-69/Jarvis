@@ -157,7 +157,7 @@ export class DelegateRun extends DelegateTools {
   // The user's newer words, appended to a tool result so the agent sees them this turn.
   withInbox(result) {
     if (!this.inbox.length) return result;
-    const note = `\n\n${this.soft ? "The user went on speaking (the same request goes on)" : "The user said while you were working (follow this; it may change the task)"}:\n${this.takeInbox()}`;
+    const note = `\n\n${this.soft ? "The user went on speaking (the same request goes on)" : "The user said while you were working (follow this; it may change the task. What is done and still fits stays: alter only what these words are about)"}:\n${this.takeInbox()}`;
     const content = [...(result.content ?? [])];
     const i = content.findIndex((c) => c.type === "text");
     if (i >= 0) content[i] = { ...content[i], text: content[i].text + note };

@@ -69,7 +69,7 @@ export class RunManager extends RunWords {
     this.runs = new Map();
     this.active = null;
     this.memory = new AgentMemory(rt.cfg.logDir);
-    this.threads = new Threads(this.memory);
+    this.threads = new Threads(this.memory); rt.talk = () => this.threads.current?.id ?? null; // which conversation this is (opened.js)
     this.channel = new Channel(rt, this);
     this.line = []; // requests said during a task that ask for something else (next.js), done one after the other
     this.heldTake = new HeldTake(); // a voice take left out, which the next one may continue (intent.js)

@@ -36,6 +36,7 @@ const TOOLS = {
   pick_result: (a) => `Opening the ${NTH[a.n] ?? `${a.n}th`} result`,
   first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m ? `${/^(?:open|go to)/i.test(a.act) ? "Opening" : "Clicking"} ${cut(m[1], 24)}` : "Clicking"; },
   press_here: (a) => `Clicking ${cut(a.name, 24)}`, press_named: (a) => (a.on === undefined ? `Clicking ${cut(a.name, 24)}` : `Turning ${cut(a.name, 20)} ${a.on ? "on" : "off"}`),
+  close_opened: () => "Closing what I opened",
   in_front: (a) => IN_FRONT[a.action] ?? big(String(a.action ?? "Working").replace(/_/g, " ")),
   mac_settings: (a) => (a.page ? `Opening ${cut(big(a.page))} settings` : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),
   mac: (a) => (a.do === "close_all" && a.only ? `Closing ${cut(a.only.join(" and "))}` : /^(?:hide|quit)$/.test(a.do) && a.app ? `${MAC[a.do]} {app}` : MAC[a.do] ?? "Changing a setting"),

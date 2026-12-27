@@ -2,7 +2,7 @@
 import { fileShown, shownWords } from "./file-shown.js";
 import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
-import { quickest } from "../fast/quickest.js";
+import { quickest } from "../fast/quickest.js"; import { watched } from "./opened.js";
 import { withRules } from "../rules/index.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
@@ -48,14 +48,15 @@ export class DelegateTools {
     let result;
     try {
       if (name === "act" && args.app && !draws) await stageOf(this).enter(args.app); // the user sees the app that is worked in (stage.js)
-      result = name === "open_app" ? await this.open(args, signal) : name === "open_settings" ? await this.settings()
+      const job = async () => (name === "open_app" ? await this.open(args, signal) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : isNativeTool(name) ? await this.direct(name, args, signal)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.stepped(s, cursor) })))
-          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s), ...growing }));
+          : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s), ...growing })));
+      result = await watched(this.rt, name, args, job, !!growing?.feed);
       // A cookie question over the page is answered here, so no step of the agent is spent on it (src/popups/).
       if ((name === "observe" || name === "act") && args.app && !signal.aborted && await clearInResult(this.rt, String(args.app), result.content?.map((c) => c.text ?? "").join("\n"))) {
         result = name === "observe" ? await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal }))

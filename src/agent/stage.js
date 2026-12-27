@@ -11,7 +11,7 @@ import { existsSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
-import { tidyOf } from "./tidy.js";
+import { tidyOf } from "./tidy.js"; import { openedOf, watched } from "./opened.js";
 import { hands as theHands } from "../hands.js";
 
 export function worksInFront(rt, env = process.env, os = platform.name) {
@@ -89,7 +89,8 @@ export class Stage {
       if (at.folder) {
         const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;
         const r = typeof this.rt?.executor?.op === "function" ? await this.rt.executor.op("showfolder", { path: dir }, 4000).catch(() => null) : null; // one window for all its folders
-        return (r && !r.error) || quiet("open", [dir], this.run);
+        if (r?.window) openedOf(this.rt).made({ window: r.window });
+        return (r && !r.error) || watched(this.rt, "show", { app: "Finder" }, () => quiet("open", [dir], this.run));
       }
       return this.raise(at.app);
     }).catch(() => false);

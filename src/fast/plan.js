@@ -13,7 +13,7 @@ import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
 import { unfold } from "./forms.js";
 import { refusal } from "./refusal.js";
-import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
+import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js"; import { undoesTooMuch } from "./undo.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
 /** An app by its id, com.apple.Notes: not an address. */
@@ -35,7 +35,9 @@ function presses(step) {
   if (!many && n <= 1) return null;
   if (rest.count > 2) delete rest.count;
   const spots = many ? click.map((c) => (Array.isArray(c) && c.length === 1 ? c[0] : c)) : [click];
-  return Array.from({ length: Math.max(1, n) }, () => spots.map((c) => ({ click: c, ...rest }))).flat();
+  const all = Array.from({ length: Math.max(1, n) }, () => spots.map((c) => ({ click: c, ...rest }))).flat();
+  // Points named in one step are pressed one after the other: those between the first and the last need no look at the app of their own.
+  return all.map((s, i) => (i && i < all.length - 1 && Array.isArray(s.click) && !Object.keys(rest).length ? { ...s, row: true } : s));
 }
 
 /** The steps in runs of one app: [{open: {app, url}} | {app, steps}]. */
@@ -155,7 +157,10 @@ class Group {
   against(step) {
     const again = twice(this.run, this.app, [step]);
     if (again) return `not run: "${again}" was already pressed in this task, and pressing it again could do it twice. Look whether it worked; add again: true to the step only if the screen shows it did not.`;
-    if (deletesByPlaceTwice([...(this.row.taken.get(this.app) ?? []), step])) return ONE_DELETE;
+    const taken = this.row.taken.get(this.app) ?? [];
+    if (deletesByPlaceTwice([...taken, step])) return ONE_DELETE;
+    const back = undoesTooMuch(step, [...(this.run.did ?? []).filter((d) => d.app === this.app).flatMap((d) => d.steps), ...taken], this.run.said);
+    if (back) return back;
     const no = keyboardRefusal(this.app, [step], { front: true }), made = guessed({ steps: [step] });
     return no ? `not run: ${no.error}` : made.length ? GUESSED(made) : null;
   }

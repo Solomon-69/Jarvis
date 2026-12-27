@@ -79,7 +79,7 @@ enum DockRoom {
             _ = AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString)
         }
         if let now = AXHelpers.frame(win) { let area = await MainActor.run { Desk.visibleArea(near: now) }; lift(pid: pid, area: area) }
-        return ["opened": true]
+        return ["opened": true, "window": AXHelpers.windowID(of: win).map { Int($0) } ?? 0]
     }
 
     private static func forget(_ win: AXUIElement) { lock.withLock { puts.removeAll { CFEqual($0.win, win) } } }
