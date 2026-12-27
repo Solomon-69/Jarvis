@@ -12,6 +12,7 @@ import { keyboardRefusal } from "../keyguard.js";
 import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
 import { unfold } from "./forms.js";
+import { refusal } from "./refusal.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -266,7 +267,9 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
   const nothing = last?.effect === "suspected_noop";
   if (n || !ok) run.proof?.steps({ ok, unsure, app: changed?.app ?? row.at, hard: !ok || nothing, line: doubtLine(said, head), seen: run.latest?.get(changed?.app) ?? "" });
   if (live && end.say && run.rules?.speaking?.open) await run.rules.speaking.over; // the words for the user come after their sentence
-  if (ok && n && !unsure && end.say && !run.inbox.length) {
+  const no = ok && end.say ? refusal(ended ?? [], changed) : null;
+  if (no) said.push(`The screen answers: “${no}”. Do what it asks for, or tell them.`);
+  if (ok && n && !unsure && !no && end.say && !run.inbox.length) {
     const r = run.reply(String(end.say), end.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
   }

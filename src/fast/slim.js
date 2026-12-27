@@ -47,12 +47,19 @@ export function readLine(line) {
 
 const shortRole = (r) => r.replace("pop-up", "pop up").replace("text entry area", "text area").replace("search text field", "search field").replace("outline row", "row").replace("table row", "row").replace("checkbox", "check box");
 
+const TEXT_LINE = 400;
 /** The tree as rows {key, text}: key is the element's number, or null for text that is only read. */
 export function slimRows(tree) {
   const lines = String(tree ?? "").split("\n"), head = lines[0] ?? "", rows = [], menus = [], tail = [];
   let row = null; // the list row that is being gathered: its texts become its name
   let words = [];
-  const flush = () => { if (words.length) rows.push({ key: null, text: cut(words.join(" · "), 400) }); words = []; };
+  // Text in a row, 400 characters to a line. All of it: cut off after the first line, a handbook of 150 rules ended at rule 5 (27 Dec 2026).
+  const flush = () => {
+    let line = "";
+    for (const w of words) { if (line && line.length + w.length + 3 > TEXT_LINE) { rows.push({ key: null, text: line }); line = ""; } line = line ? `${line} · ${w}` : cut(w, TEXT_LINE); }
+    if (line) rows.push({ key: null, text: line });
+    words = [];
+  };
   const endRow = () => {
     if (!row) return;
     const name = cut([row.name, ...row.texts].filter((t, i, a) => t && a.indexOf(t) === i).join(" · "), 160);

@@ -287,10 +287,10 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
     id: randomUUID(), instruction, brain, rt, emit: (e) => { if (!brain.left || !["final", "text"].includes(e.type) && !(e.type === "status" && e.state !== "planning")) runs.publish(e); }, thread: t, context,
     agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,
   });
-  Object.assign(run, { provider: "instant", speak: !!speak, instant: true });
-  run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
+  Object.assign(run, { provider: "instant", speak: !!speak, instant: true }); run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
     if (brain.left && !run.stopped && runs.active === run) return void runs.delegate(instruction, { id: run.id, context: { ...context, tried: brain.left }, thread: "same", settings, after: Promise.resolve() });
-    try { runs.memory.remember(run); t.save(t); } catch { /* best effort */ }
+    if (run.result?.text && !run.stopped) t.localNotes = [...(t.localNotes ?? []), `“${instruction}”: ${run.result.text}`].slice(-8); // "Which app did you just open?"
+    try { runs.memory.remember(run); t.save(t); } catch { }
     run.release();
   });
   runs.runs.set(run.id, run);
