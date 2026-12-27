@@ -19,7 +19,9 @@ const NOTES_PDF = [...TO_PDF, ...AS_PDF]; // Notes of macOS 27 says "Export To",
 const APPS = { "com.apple.textedit": AS_PDF, "com.apple.preview": AS_PDF, "com.apple.safari": AS_PDF, "com.apple.notes": NOTES_PDF, "com.apple.mail": AS_PDF, "com.apple.iwork.pages": TO_PDF, "com.apple.iwork.numbers": TO_PDF, "com.apple.iwork.keynote": TO_PDF };
 /** Editors in the browser: a print of their page is not the document. */
 const EDITOR = /(?:^|\.)(?:google\.com|office\.com|live\.com|sharepoint\.com|microsoft\.com|icloud\.com|canva\.com|figma\.com|notion\.so|onshape\.com|overleaf\.com|dropbox\.com)$/i;
-const IT = /\b(?:it|that)\b.*\bpdf\b|\bpdf (?:of|from|out of) (?:it|that)\b/i;
+const PAPER = "(?:page|letter|note|document|doc|file|table|text|list|sheet|paper|one)\\b";
+/** A bare "it": what was made last, perhaps in another app. "That page" is the page in front, unless a browser is there (lakes, 27 Dec 2026: held up by an app opened long before). */
+const IT = new RegExp(`\\b(?:it|that)\\b(?! ${PAPER}).*\\bpdf\\b|\\bpdf (?:of|from|out of) (?:it|that)\\b(?! ${PAPER})`, "i"), THAT = new RegExp(`\\bthat ${PAPER}`, "i");
 const NAME = /^saveAsNameTextField$/i, CANCEL = /^CancelButton$/i, ON = /^(?:save|next|continue|export)(?:…|\.\.\.)?$/i, PANEL_MS = 4000;
 const low = (s) => String(s ?? "").toLowerCase(), wayOf = (w) => APPS[low(w.bundle)];
 const isDir = (dir) => { try { return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name); } catch { return []; } };
@@ -72,7 +74,7 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
     if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”` : "the window in front is not known");
     if (!wayOf(w)) throw new Unclear(`${w.app} has no fixed way to a PDF`);
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");
-    if (!doc && last && IT.test(words) && !fits(last, w.app)) throw new Unclear(`“it” may be what was made in ${last}`);
+    if (!doc && last && (IT.test(words) || (THAT.test(words) && isBrowser(w.app))) && !fits(last, w.app)) throw new Unclear(`“it” may be what was made in ${last}`);
     if (isBrowser(w.app)) { const host = hostOf((await engine.x.page?.(w.bundle).catch(() => null))?.url); if (!host || EDITOR.test(host)) throw new Unclear("a document in the browser is exported by its own menu"); }
     const file = fileFor(name, !name && low(w.bundle) === "com.apple.notes" && /^(?:|notes?)$/i.test(doc ?? "") ? { ...w, title: (await noteTitle(run)) || w.title } : w, dir);
     if (w.bundle !== seen.front) await toFront(w.app);

@@ -116,6 +116,8 @@ test("another app, no such folder, a panel that does not close: an error, and no
 test("“it”, made in another app a moment ago, is not the window in front", async () => {
   setSubject({ app: "Notes" });
   const r = await pdf(TWO, "Save it as a PDF"); assert.match(r.text, /^error: “it” may be what was made in Notes/); assert.equal(r.d.menus.length, 0);
+  assert.match((await pdf(TWO, "Now save that page as a PDF called Lakes")).text, /^ok: Saved as Lakes.pdf/); // the page in front is a page
+  assert.match((await pdf([["Safari", "Lake Baikal"]], "Save that page as a PDF")).text, /^error: “it” may be/);
   assert.equal((await pdf(TWO, "Save this as a PDF")).wrote.length, 1); forgetSubject();
 });
 

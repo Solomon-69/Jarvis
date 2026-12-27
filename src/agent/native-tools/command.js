@@ -78,7 +78,7 @@ function value(kind, v, o) {
   if (kind === PATH) return safePath(v, o);
   if (kind === NEW) {
     const p = safePath(v, { ...o, write: true });
-    if (o.exists(p)) throw new Error(`${basename(p)} is there already: use another name`);
+    if (o.exists(p)) throw new Error(`${basename(p)} is there already: ${o.program === "mkdir" ? "it does not have to be made, go on" : "use another name"}`);
     return p;
   }
   if (!kind.test(v)) throw new Error(`“${v.slice(0, 40)}” is not allowed here`);
@@ -86,7 +86,8 @@ function value(kind, v, o) {
 }
 
 /** The words of a command, each checked against its form: { opts, list } in the order the program wants them. */
-function read(program, p, args, o) {
+function read(program, p, args, given) {
+  const o = { ...given, program };
   const opts = [], list = [], late = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i], kinds = p.takes && Object.hasOwn(p.takes, a) ? p.takes[a] : null;
