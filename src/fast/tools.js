@@ -51,7 +51,7 @@ export const ACT = {
   name: "act",
   description: `A whole job in one call: steps run in order and stop at the first that fails. Steps:
 {open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
-{menu: "File > Export To > PDF…"} any command of the app's menus
+{menu: "Edit > Find > Find…"} any command of the app's menus
 {press: 12} or {press: "Send"} an element by its number or its name; a name is waited for up to 4 s, so later screens can be planned now. times: 6 presses it six times, {press: [14, 14, 19]} one after another; count: 2 double-clicks; button: "right" opens an item's menu (then press the entry by name); option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional; {type: "70%", into: "Dock Size"} sets a slider
 {key: "cmd+shift+n"}, with repeat; {keys: ["up", "left"], repeat: 5} the row 5 times over; {scroll: {target: 5, direction: "down", pages: 1}}; {drag: {from: [x, y], to: [x, y]}}; {press: [x, y]} pixels of the last picture

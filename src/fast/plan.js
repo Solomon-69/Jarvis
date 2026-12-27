@@ -2,6 +2,7 @@
 // wait and go from one app to another. They run in order and stop at the first that fails; the answer says what each did (confirmed,
 // unsure, did nothing) and only what is new on the screen. With `say`, the words for the user go out by themselves once every step is
 // known to have worked, so a finished job costs no further thought of the model.
+import { pdfHint } from "./pdf-hint.js";
 import { doubtLine } from "../agent/proof.js";
 import { isBrowser } from "../agent/weblink.js";
 import { frontApp } from "../executor/pen.js";
@@ -63,7 +64,8 @@ export function segments(app, written, forms = new Map()) {
       continue;
     }
     if (!Object.keys(step).length) continue;
-    const own = OWN_STEPS.find((k) => k in step);
+    const own = OWN_STEPS.find((k) => k in step), hint = own ? null : pdfHint(step, at);
+    if (hint) return { error: hint };
     if (own) { list.push({ look: { tool: own, args: step[own] ?? {} } }); continue; }
     if (Array.isArray(step.keys)) { // a row of keys, so many times over
       const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ({ key: String(key) }));

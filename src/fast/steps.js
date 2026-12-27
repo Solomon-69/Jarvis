@@ -117,12 +117,18 @@ async function save(engine, app, { name: said, folder } = {}, signal) {
   }
 }
 
+// The panel of Numbers kept the folder it had: the PDF came into Documents instead of the folder that was named, and finding and moving it took 9 s (meter, 27 Dec 2026).
+const USUAL = ["Documents", "Desktop", "Downloads"].map((d) => join(homedir(), d)), ELSEWHERE_AFTER = 8;
 async function fileCame(dir, name, since) {
   const { readdirSync } = await import("node:fs");
   const whole = oneForm(name), stem = extname(whole) ? basename(whole, extname(whole)) : whole;
   for (let i = 0; i < 50; i++) {
     const hit = readdirSync(dir).find((f) => (oneForm(f) === whole || oneForm(basename(f, extname(f))) === stem) && statSync(join(dir, f)).mtimeMs >= since - 1500);
     if (hit) return join(dir, hit);
+    for (const d of i >= ELSEWHERE_AFTER ? USUAL.filter((u) => u !== dir && existsSync(u)) : []) {
+      const f = readdirSync(d).find((n) => (oneForm(n) === whole || oneForm(basename(n, extname(n))) === stem) && statSync(join(d, n)).birthtimeMs >= since); // born since the panel was filled in: this very file
+      if (f && !existsSync(join(dir, f))) { renameSync(join(d, f), join(dir, f)); return join(dir, f); }
+    }
     await pause(60);
   }
   return null;
@@ -215,7 +221,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   const { x } = engine;
   if ("menu" in step) {
     const path = menuPath(step.menu);
-    if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "File > Export To > PDF…"}');
+    if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "Edit > Find > Find…"}');
     if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
     if (OPENS_PANEL.test(path.at(-1))) await noteFrame(engine, app);
     await on("click", null, null, path.at(-1));
