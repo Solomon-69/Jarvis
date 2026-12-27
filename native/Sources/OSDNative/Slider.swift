@@ -21,11 +21,13 @@ enum Slider {
             try? await Task.sleep(nanoseconds: pause)
         }
         // Where the app lets no value be set, the knob is pushed on step by step, as the arrow keys do.
-        var last = number(kAXValueAttribute) ?? was
+        // The app tells the new value a moment late: read at once, one push too many followed (75% asked for, 85% came).
         let near = (high - low) / 40
+        for _ in 0..<16 where abs((number(kAXValueAttribute) ?? was) - goal) > near { try? await Task.sleep(nanoseconds: pause * 2) }
+        var last = number(kAXValueAttribute) ?? was
         for _ in 0..<60 where abs(last - goal) > near {
             guard AXUIElementPerformAction(bar, (goal > last ? kAXIncrementAction : kAXDecrementAction) as CFString) == .success else { break }
-            try? await Task.sleep(nanoseconds: pause)
+            try? await Task.sleep(nanoseconds: pause * 6)
             let now = number(kAXValueAttribute) ?? last
             if abs(now - goal) >= abs(last - goal) { last = now; break }
             last = now
