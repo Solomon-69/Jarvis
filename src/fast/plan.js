@@ -12,7 +12,7 @@ import { keyboardRefusal } from "../keyguard.js";
 import { laneOf } from "../lane-of.js";
 import { Feed } from "./feed.js";
 import { unfold } from "./forms.js";
-import { refusal } from "./refusal.js";
+import { refusal } from "./refusal.js"; import { lookStep } from "./look-step.js";
 import { deletesByPlaceTwice, ONE_DELETE } from "./one-delete.js"; import { undoesTooMuch } from "./undo.js";
 
 const OUT = /^(?:https?:\/\/|[\w-]+(?:\.[\w-]+)+(?:\/|$))/i;
@@ -63,6 +63,7 @@ export function segments(app, written, forms = new Map()) {
       continue;
     }
     if (!Object.keys(step).length) continue;
+    if ("look_up" in step) { list.push({ look: step.look_up ?? {} }); continue; }
     if (Array.isArray(step.keys)) { // a row of keys, so many times over
       const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ({ key: String(key) }));
       if (!at) return { error: "name the app the steps are for" };
@@ -140,7 +141,7 @@ class Row {
       const r = segments(this.at, [this.feed.steps[raw]], this.forms);
       if (this.feed.before(raw)) { this.before++; this.at = r.app ?? this.at; continue; } // done by an answer that got lost on the way
       if (r.error) this.error = r.error;
-      else { this.at = r.app; this.pieces = r.list.flatMap((x) => (x.open ? [{ ...x, raw }] : x.steps.map((step) => ({ app: x.app, step, raw })))); }
+      else { this.at = r.app; this.pieces = r.list.flatMap((x) => (x.open || x.look ? [{ ...x, raw }] : x.steps.map((step) => ({ app: x.app, step, raw })))); }
     }
     return this.pieces[0] ?? null;
   }
@@ -172,7 +173,7 @@ class Group {
 
   /** Everything for this app that is there already. */
   fill() {
-    for (let p = this.row.now(); p && !p.open && p.app === this.app && !(this.veto = this.against(p.step)); p = this.row.now()) this.take();
+    for (let p = this.row.now(); p && !p.open && !p.look && p.app === this.app && !(this.veto = this.against(p.step)); p = this.row.now()) this.take();
     this.lane = laneOf("act", { app: this.app, steps: this.steps });
     return this.steps.length > 0;
   }
@@ -185,7 +186,7 @@ class Group {
 
   feed() {
     return {
-      peek: async (signal) => { const p = await this.row.peek(signal); return p && !p.open && p.app === this.app && !this.apart(p.step) && !(this.veto = this.against(p.step)) ? p.step : null; },
+      peek: async (signal) => { const p = await this.row.peek(signal); return p && !p.open && !p.look && p.app === this.app && !this.apart(p.step) && !(this.veto = this.against(p.step)) ? p.step : null; },
       take: () => this.take(),
       tail: () => (this.last() ? { until: this.all.args?.until, ...(this.all.args?.picture && { screenshot: true, max_width: 1280 }) } : {}),
     };
@@ -206,7 +207,7 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
   const feed = run.plan = live ?? Feed.of(args, done), first = feed.steps[0];
   const row = new Row(feed, feed.name ?? (first?.open || first?.app || feed.steps.some((s) => s?.open || s?.app) ? null : (await frontApp().catch(() => null))?.bundle), (run.forms ??= new Map()));
   const said = [], more = [];
-  let n = 0, changed = null, ok = true, unsure = false, last = null, ended = null;
+  let looked = false, n = 0, changed = null, ok = true, unsure = false, last = null, ended = null;
   for (let next; ok && !run.stopped && (next = await row.peek());) {
     if (next.open) {
       row.take();
@@ -225,6 +226,9 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
       }
       continue;
     }
+    if (next.look) {
+      const r = await lookStep(run, row.take().look, ++n); said.push(r.said); ended = null; looked = true; ok = r.ok; if (ok) feed.ran = next.raw + 1; continue;
+    }
     const app = next.app, g = new Group(run, row, app, feed);
     if (!g.fill()) { ok = false; said.push(g.veto); break; }
     const steps = (ended = g.steps), growing = !feed.closed, whole = g.last(), end = feed.args ?? {};
@@ -233,7 +237,7 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
     if (feed.halted) break;
     let over = 0; // steps that are over, whatever became of the plan after them
     const r = await run.execute("act", { app, steps: [...steps], state: "settled", ...(whole && end.until && { until: end.until }), ...(end.picture && whole && { screenshot: true, max_width: 1280 }) },
-      { onDone: (i) => { over = Math.min(i + 1, steps.length); }, ...(growing && { feed: g.feed(), skipState: () => { const p = row.now(); return !!p && !p.open && p.app === app && !g.veto; } }) });
+      { onDone: (i) => { over = Math.min(i + 1, steps.length); }, ...(growing && { feed: g.feed(), skipState: () => { const p = row.now(); return !!p && !p.open && !p.look && p.app === app && !g.veto; } }) });
     const d = dataOf(r), whatItSaid = Array.isArray(d?.events);
     if (whatItSaid) over = Math.min(d.failed ? d.failed.i : steps.length, steps.length);
     if (over) {
@@ -274,7 +278,7 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
   if (live && end.say && run.rules?.speaking?.open) await run.rules.speaking.over; // the words for the user come after their sentence
   const no = ok && end.say ? refusal(ended ?? [], changed) : null;
   if (no) said.push(`The screen answers: “${no}”. Do what it asks for, or tell them.`);
-  if (ok && n && !unsure && !no && end.say && !run.inbox.length) {
+  if (ok && n && !unsure && !no && end.say && !looked /* what the pages say is news: words written before that are no answer */ && !run.inbox.length) {
     const r = run.reply(String(end.say), end.done ?? true);
     if (r.content[0].text === "Shown to the user.") return { ...out(`${head}. Shown to the user.`), said: true };
   }

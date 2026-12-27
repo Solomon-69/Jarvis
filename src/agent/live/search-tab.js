@@ -11,16 +11,22 @@ import { isKnownAddress, isMapsPlace } from "./sites.js";
 const EMPTY = /^(?:|about:blank|favorites:.*|topsites:.*|chrome:\/\/(?:newtab|new-tab-page).*|edge:\/\/newtab.*)$/i;
 const asked = (url) => { try { return new URL(url).searchParams.get("q") ?? ""; } catch { return ""; } };
 
+/** Opens `url` in a tab of its own; only an empty tab is used up, by the `first` one. True when it was sent. */
+export async function openTab({ x, rt, app, url, first = false, run = exec }) {
+  const show = !hands.apart, at = await x?.page?.(app).catch(() => null);
+  if (show) tidyOf(rt).opened(app);
+  const newTab = !(first && at && !at.none && EMPTY.test(String(at.url ?? "")));
+  if (typeof x?.go === "function" && await x.go(app, url, { newTab, show })) return true;
+  if (at?.title) { await typeAddress(x, app, url, { newTab: true }); return true; }
+  await run("/usr/bin/open", [...(show ? [] : ["-g"]), "-a", app, url], { timeout: 6000 });
+  return true;
+}
+
 export async function runSearchTab({ url, app: named, first = false } = {}, { rt, run = exec } = {}) {
   const place = isKnownAddress(url) || isMapsPlace(url), q = asked(url);
   if (!place && (!q || !/^https:\/\/www\.google\.com\/search\?/.test(url))) return { text: "error: not a search" };
-  const x = rt?.engine?.x, app = named ?? (await whichBrowser("open_app")).app, show = !hands.apart, ok = { app, text: place ? `ok: ${new URL(url).host} is open in a new tab` : `ok: Google is searching for ${q}` };
-  const at = await x?.page?.(app).catch(() => null);
-  if (show) tidyOf(rt).opened(app);
-  const newTab = !(first && at && !at.none && EMPTY.test(String(at.url ?? ""))); // an empty tab is used up, by the first one only
-  if (typeof x?.go === "function" && await x.go(app, url, { newTab, show })) return ok;
-  if (at?.title) { await typeAddress(x, app, url, { newTab: true }); return ok; }
-  try { await run("/usr/bin/open", [...(show ? [] : ["-g"]), "-a", app, url], { timeout: 6000 }); return ok; } catch (e) { return { text: `error: ${e.message}` }; }
+  const x = rt?.engine?.x, app = named ?? (await whichBrowser("open_app")).app, ok = { app, text: place ? `ok: ${new URL(url).host} is open in a new tab` : `ok: Google is searching for ${q}` };
+  try { await openTab({ x, rt, app, url, first, run }); return ok; } catch (e) { return { text: `error: ${e.message}` }; }
 }
 
 const quoted = (s) => `"${String(s).replace(/["\\]/g, "")}"`;

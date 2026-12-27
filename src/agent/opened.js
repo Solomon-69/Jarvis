@@ -152,7 +152,7 @@ async function cancelBox(x, app) {
 /** The apps a call is about, and whether it may open others. */
 export function aboutCall(name, args = {}) {
   const steps = Array.isArray(args.steps) ? args.steps : [];
-  const names = [args.app, ...steps.map((s) => s?.app), ...(args.url || args.search ? ["Safari"] : [])].filter((n) => typeof n === "string" && n);
+  const names = [args.app, ...steps.map((s) => s?.app), ...(args.url || args.search || name === "look_up" ? ["Safari"] : [])].filter((n) => typeof n === "string" && n);
   return { names, any: name !== "act" && name !== "open_app", slow: name !== "act" };
 }
 
