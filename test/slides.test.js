@@ -10,6 +10,7 @@ import { drawSlide } from "../src/slides/kinds.js";
 import { changed, drawAll, ready, sheet, toFile, withPhotos } from "../src/slides/talk.js";
 import { photosFor, usable } from "../src/slides/photos.js";
 import { Page, pptx } from "../src/slides/draw.js";
+import { arrange } from "../src/slides/gallery.js";
 import { DelegateTools } from "../src/agent/delegate-tools.js";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -93,16 +94,18 @@ test("without an article it is searched for; a map is no photo, and no photo com
 });
 
 test("an article whose top picture is too small gives another of its own, by its name; the search that is too busy is not needed", async () => {
+  const asked = [];
   const get = async (url) => {
     if (!url.includes("api.php")) return { ok: true, arrayBuffer: async () => PNG };
     const q = new URL(url).searchParams, wiki = url.includes("en.wikipedia"), say = (pages) => ({ ok: true, headers: new Headers({ "retry-after": "0.01" }), json: async () => ({ query: { pages } }) });
-    if (wiki && q.get("generator") === "images") return say([file("Other tower.jpg"), file("Bell Rock Lighthouse painting.jpg"), file("Lighthouse on Bell Rock 2019.jpg")]);
-    if (wiki) return say([{ title: "Bell Rock Lighthouse", pageimage: "Tiny.jpg" }, { title: "No such thing", missing: true }]);
+    if (wiki) return say([{ title: "Bell Rock Lighthouse", pageimage: "Tiny.jpg", images: ["Other tower.jpg", "Bell Rock Lighthouse painting.jpg", "Bell Rock map.png", "Lighthouse on Bell Rock 2019.jpg"].map((t) => ({ title: `File:${t}` })) }, { title: "No such thing", missing: true }]);
     if (q.get("generator")) return { ...say([]), json: async () => ({ error: { code: "cirrussearch-too-busy-error" } }) };
-    return say([file("Tiny.jpg", { width: 500, height: 400 })]);
+    asked.push(q.get("titles"));
+    return say([file("Tiny.jpg", { width: 500, height: 400 }), file("Lighthouse on Bell Rock 2019.jpg")]);
   };
   const got = await photosFor(["Bell Rock Lighthouse", "No such thing"], { get });
   assert.equal(got.get("Bell Rock Lighthouse").name, "Lighthouse on Bell Rock 2019.jpg");
+  assert.deepEqual(asked, ["File:Tiny.jpg|File:Lighthouse on Bell Rock 2019.jpg"], "one question for all of them, without maps and paintings");
   assert.match(got.get("No such thing").message, /“No such thing”: the photo search is too busy now/);
 });
 
@@ -216,4 +219,25 @@ test("every kind of file in a presentation stands in its list of kinds", async (
   const parts = pptx([page], { title: "T", look: page.look }), kinds = [...String(parts[0][1]).matchAll(/Extension="(\w+)"/g)].map((m) => m[1]);
   assert.ok(parts.some(([name]) => name.startsWith("ppt/media/")));
   for (const [name] of parts.slice(1)) assert.ok(kinds.includes(name.split(".").pop()), `${name} has no kind`);
+});
+
+test("several photos: whole rows of one height, inside the slide, no words over a photo, a quarter cut off at most", () => {
+  for (const as of [[1.5], [1.5, 1.5], [0.7, 1.5], [1.5, 1.5, 1.5], [0.75, 0.75, 1.5], [1.3, 0.8, 1.3, 1.5], [0.7, 0.75, 0.8, 0.75], [1.5, 1.4, 0.7, 1.8, 1], [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]]) {
+    const { cells, c } = arrange(as, as.map(() => "The old roofs of the town, seen today"), 852, 334, "Lora");
+    assert.equal(cells.length, as.length);
+    cells.forEach((q, i) => {
+      assert.ok(q.x >= 0 && q.x + q.w <= 852.5 && q.y >= 0 && q.y + q.h + c <= 334.5, `${as}: ${JSON.stringify(q)}`);
+      const have = as[i], want = q.w / q.h; assert.ok(Math.min(have, want) / Math.max(have, want) >= 0.745, `${as}: photo ${i + 1} loses more than a quarter`);
+      cells.slice(i + 1).forEach((o) => assert.ok(o.x >= q.x + q.w - 0.5 || q.x >= o.x + o.w - 0.5 || o.y >= q.y + q.h + c - 0.5 || q.y >= o.y + o.h + c - 0.5, `${as}: photos over each other`));
+    });
+  }
+});
+
+test("a change that means well is understood: another kind, photos sent as points, a place whose slide went away", () => {
+  const all = [{ kind: "cover" }, { kind: "grid", title: "World", points: [{ head: "a" }, { head: "b" }], so: "s" }, { kind: "points", title: "End", points: ["x"] }];
+  const [, turned] = ready(changed(all, [{ slide: 2, set: { kind: "photos", points: [{ photo: "ENIAC", head: "February", text: "a computer" }, { photo: "Vespa", text: "new" }] } }]));
+  assert.deepEqual(turned.photos, [{ photo: "ENIAC", caption: "February: a computer" }, { photo: "Vespa", caption: "new" }]);
+  assert.equal(turned.so, undefined);
+  assert.deepEqual(changed(all, [{ slide: 2, remove: true }, { after: 2, add: { title: "New" } }]).map((s) => s.title ?? s.kind), ["cover", "New", "End"]);
+  assert.throws(() => changed(all, [{ slide: 2, remove: true }, { slide: 2, remove: true }]), /no slide 2/);
 });

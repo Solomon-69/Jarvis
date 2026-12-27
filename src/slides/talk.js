@@ -1,5 +1,5 @@
 // A whole presentation: from the words of each slide to a file, with photos found on the way, and one picture of all slides to look at.
-import { tidy } from "./check.js";
+import { tidy, turned } from "./check.js";
 import { drawSlide, TooLong } from "./kinds.js";
 import { Page, pptx } from "./draw.js";
 import { lookFor } from "./looks.js";
@@ -31,17 +31,17 @@ export async function withPhotos(slides, album = new Map(), deps = {}) {
 
 /** Changes asked for later: { slide: 3, set: {…} }, { slide: 4, remove: true }, { after: 2, add: {…} }, { slide: 5, to: 2 }. Numbers are those before the changes. */
 export function changed(slides, changes) {
-  const row = slides.map((s, i) => ({ n: i + 1, s }));
+  const row = slides.map((s, i) => ({ n: i + 1, s })); // a slide that is taken away keeps its number to the end: "after 3" still means that place
   for (const c of list(changes)) {
     const at = row.findIndex((r) => r.n === Number(c.slide));
     if (!c || !(c.add || c.set || c.remove || c.to)) throw new Error(`a change needs set, add, remove or to: ${JSON.stringify(c).slice(0, 80)}`);
     if (c.add) { const after = Number(c.after ?? slides.length), i = after === 0 ? 0 : row.findIndex((r) => r.n === after) + 1; if (after && !i) throw new Error(`there is no slide ${c.after}`); row.splice(i, 0, { n: null, s: c.add }); continue; }
-    if (at < 0) throw new Error(`there is no slide ${c.slide}: the talk has ${slides.length}`);
-    if (c.remove) row.splice(at, 1);
+    if (at < 0 || (row[at].gone && !c.set)) throw new Error(`there is no slide ${c.slide}: the talk has ${slides.length}`);
+    if (c.remove) row[at] = { ...row[at], gone: true };
     else if (c.to) { const [r] = row.splice(at, 1), i = row.findIndex((x) => x.n === Number(c.to)); row.splice(i < 0 ? row.length : Number(c.to) > Number(c.slide) ? i + 1 : i, 0, r); }
-    else row[at] = { ...row[at], s: { ...row[at].s, ...c.set } };
+    else row[at] = { ...row[at], gone: false, s: turned(row[at].s, c.set) };
   }
-  return row.map((r) => r.s);
+  return row.filter((r) => !r.gone).map((r) => r.s);
 }
 
 /** The slides in the form the drawing knows; what is wrong is said for all of them at once. */

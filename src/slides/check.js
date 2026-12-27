@@ -17,9 +17,18 @@ function kindOf(s) {
   return kind || (s.photos ? "photos" : s.rows ? "facts" : s.numbers ? "numbers" : s.lines ? "sources" : s.quote ? "quote" : s.photo ? "photo" : "points");
 }
 
+/** A slide that becomes another kind keeps what the new kind can show. */
+export function turned(slide, set) {
+  const kind = str(set?.kind).toLowerCase();
+  if (!kind || kind === kindOf(slide) || !Object.hasOwn(KNOWS, kind)) return { ...slide, ...set };
+  return { ...Object.fromEntries(Object.entries(slide).filter(([k]) => [...COMMON, ...KNOWS[kind]].includes(k))), ...set };
+}
+/** Photos sent as points ({ photo, head, text }) are photos with words under them. */
+const asPhotos = (s) => (list(s.photos).length || !list(s.points).some((p) => p?.photo) ? s : { ...s, points: undefined, photos: s.points.map((p) => ({ photo: p?.photo, caption: str(p?.caption) || [first(p, ...KEYS.head), first(p, ...KEYS.text)].filter(Boolean).join(": ") || str(p) })) });
+
 /** One slide: { slide, wrong: ["…"] }. */
 export function tidy(raw) {
-  const wrong = [], s = raw && typeof raw === "object" ? raw : { title: str(raw) }, kind = kindOf(s);
+  const wrong = [], sent = raw && typeof raw === "object" ? raw : { title: str(raw) }, kind = kindOf(sent), s = kind === "photos" ? asPhotos(sent) : sent;
   if (!Object.hasOwn(KNOWS, kind)) return { slide: s, wrong: [`there is no kind ${kind} (${Object.keys(KNOWS).join(", ")})`] };
   const at = (v) => { if (v === undefined || v === null) return undefined; if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)) return v; wrong.push(`at has to be [across, down], both from 0 to 1, not ${JSON.stringify(v)}`); return undefined; };
   const photo = (v) => { if (v === undefined || v === null || v === "") return undefined; if (typeof v === "string") return v.trim() || undefined; if (v.data) return v; wrong.push("photo has to be words, best the name of a Wikipedia article"); return undefined; };

@@ -1,12 +1,12 @@
 // Photos for a presentation, from Wikipedia and Wikimedia Commons: free to use, with the name of whoever took them. The archive lets a visitor who
 // leaves no address ask ten questions a minute (mediawiki.org, Wikimedia APIs/Rate limits), so all photos of a talk are asked for at once: one
-// question for the pictures at the top of the Wikipedia articles, one for who took them. An article whose top picture is no use gives another of its own
-// pictures. Only what has no article is searched for: the search is the one part that is often "too busy" (27 Dec 2026).
+// question for the pictures in the Wikipedia articles, one for who took them. An article whose top picture is no use gives another of its own. Only what
+// has no article is searched for: the search is the one part that is often "too busy" (27 Dec 2026).
 import { imageSize } from "../vision/grounding.js";
 
 const WIKI = "https://en.wikipedia.org/w/api.php", COMMONS = "https://commons.wikimedia.org/w/api.php", HEADERS = { "user-agent": "Jarvis/1.0 (presentation maker)" };
-const LONG = 900, SHORT = 600, WIDTH = 1280, MOST_BYTES = 6_000_000, SEARCHES = 6, WAIT_MS = 45_000, AGAIN_MS = 5000;
-const NOT_A_PHOTO = /\b(?:map|flag|logo|icon|diagram|chart|graph|coat of arms|seal|locator|scheme|plan|stamp|poster|cover|screenshot|signature|banner|collage|montage)\b/i;
+const LONG = 900, SHORT = 600, WIDTH = 1280, MOST_BYTES = 6_000_000, SEARCHES = 6, OTHERS = 4, WAIT_MS = 45_000, AGAIN_MS = 5000;
+const NOT_A_PHOTO = /\b(?:map|flag|logo|icon|diagram|chart|graph|coat of arms|emblem|insignia|seal|locator|scheme|plan|stamp|poster|cover|screenshot|signature|banner|collage|montage)\b/i;
 const DRAWN = /\b(?:painting|drawing|engraving|lithograph|etching|watercolou?r|woodcut|art project|illustration|model|replica)\b/i;
 const INFO = { prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDTH), iiextmetadatafilter: "Artist|LicenseShortName|ImageDescription" };
 const plain = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&(?:quot|#34);/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -34,21 +34,26 @@ export function usable(pages = []) {
   });
 }
 
-/** The picture at the top of each article: words -> name of the file. People chose it to show the thing. */
-async function leads(all, get, signal) {
-  const q = await ask(WIKI, { titles: all.join("|"), redirects: "1", prop: "pageimages", piprop: "name", pilicense: "free", pilimit: "50" }, get, signal);
-  const to = new Map([...(q.normalized ?? []), ...(q.redirects ?? [])].map((x) => [same(x.from), x.to])), file = new Map((q.pages ?? []).filter((p) => p.pageimage).map((p) => [same(p.title), nameOf(p.pageimage)]));
-  const real = new Set((q.pages ?? []).filter((p) => !p.missing).map((p) => same(p.title)));
-  const last = (w) => { let t = w; for (let n = 0; n < 3 && to.has(same(t)); n++) t = to.get(same(t)); return t; }, follow = (w) => file.get(same(last(w)));
-  return { top: new Map(all.map((w) => [w, follow(w)]).filter(([, f]) => f)), article: new Map(all.map((w) => [w, last(w)]).filter(([, t]) => real.has(same(t)))) };
+const namesOf = (title) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+/** The names of pictures that can be photos of `title`, those with most of its words first. */
+function likely(title, names) {
+  const ws = namesOf(title), hits = (n) => ws.filter((w) => n.toLowerCase().includes(w)).length;
+  return names.map(nameOf).filter((n) => /\.(?:jpe?g|png)$/i.test(n) && !NOT_A_PHOTO.test(n) && !DRAWN.test(n)).map((n) => ({ n, hits: hits(n) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).map((x) => ({ name: x.n, sure: x.hits === ws.length }));
 }
 
-/** Other pictures of the same article: { sure: its name has every word of the title, maybe: some of them }. No paintings: they show it as it once was. */
-async function within(title, used, get, signal) {
-  const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2), hits = (p) => words.filter((w) => p.name.toLowerCase().includes(w)).length;
-  const all = usable((await ask(WIKI, { titles: title, redirects: "1", generator: "images", gimlimit: "50", ...INFO }, get, signal)).pages).filter((p) => !used.has(p.name) && !DRAWN.test(p.name));
-  const best = all.map((p) => ({ p, n: hits(p) })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0];
-  return { sure: best?.n === words.length ? best.p : null, maybe: best?.p ?? null };
+/** One question for all articles: words -> { title, lead: the picture at its top, which people chose to show the thing, more: others in it }. */
+async function articles(all, get, signal) {
+  const q = await ask(WIKI, { titles: all.join("|"), redirects: "1", prop: "pageimages|images", piprop: "name", pilicense: "free", pilimit: "50", imlimit: "500" }, get, signal);
+  const to = new Map([...(q.normalized ?? []), ...(q.redirects ?? [])].map((x) => [same(x.from), x.to])), pages = new Map((q.pages ?? []).filter((p) => !p.missing).map((p) => [same(p.title), p]));
+  const page = (w) => { let t = w; for (let n = 0; n < 3 && to.has(same(t)); n++) t = to.get(same(t)); return pages.get(same(t)); };
+  return new Map(all.map((w) => [w, page(w)]).filter(([, p]) => p).map(([w, p]) => [w, { title: p.title, lead: p.pageimage ? nameOf(p.pageimage) : null, more: likely(p.title, (p.images ?? []).map((x) => x.title)).slice(0, OTHERS) }]));
+}
+
+/** What the archive knows of these pictures, fifty at a time: name -> photo. */
+async function about(names, get, signal) {
+  const out = new Map(), all = [...new Set(names)];
+  for (let i = 0; i < all.length; i += 50) for (const p of usable((await ask(COMMONS, { titles: all.slice(i, i + 50).map((f) => `File:${f}`).join("|"), ...INFO }, get, signal)).pages)) out.set(same(p.name), p);
+  return out;
 }
 
 async function load(p, get, signal) {
@@ -65,26 +70,21 @@ export async function photosFor(wanted, { used = new Set(), get = fetch, signal 
   const all = [...new Set(wanted.map((w) => String(w).trim()).filter(Boolean))], out = new Map(), until = AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]);
   if (!all.length) return out;
   const failed = (w, e) => new Error(`“${w}”: ${until.aborted && !signal?.aborted ? "the photo archive took too long" : e.message}`), found = new Map();
-  let article = new Map();
+  const maybe = new Map(), take = (w, p) => { used.add(p.name); found.set(w, p); };
   try {
-    const lead = await leads(all.slice(0, 50), get, until), top = lead.top;
-    article = lead.article;
-    if (top.size) {
-      const info = new Map(usable((await ask(COMMONS, { titles: [...new Set(top.values())].map((f) => `File:${f}`).join("|"), ...INFO }, get, until)).pages).map((p) => [same(p.name), p]));
-      for (const [w, f] of top) { const p = info.get(same(f)); if (p && !used.has(p.name)) { used.add(p.name); found.set(w, p); } }
-    }
+    const known = await articles(all.slice(0, 50), get, until), info = known.size ? await about([...known.values()].flatMap((a) => [a.lead, ...a.more.map((m) => m.name)]).filter(Boolean), get, until) : new Map();
+    const free = (name) => { const p = name && info.get(same(name)); return p && !used.has(p.name) ? p : null; };
+    for (const [w, a] of known) { const p = free(a.lead); if (p) take(w, p); }
+    for (const [w, a] of known) if (!found.has(w)) { const p = a.more.filter((m) => m.sure).map((m) => free(m.name)).find(Boolean), q = a.more.map((m) => free(m.name)).find(Boolean); if (p) take(w, p); else if (q) maybe.set(w, q); }
   } catch (e) { for (const w of all) out.set(w, failed(w, e)); return out; }
   let left = SEARCHES;
   for (const w of all.filter((x) => !found.has(x))) {
     if (left-- <= 0) { out.set(w, new Error(`too many photos without a Wikipedia article: name the article, for example “${w.split(" ").slice(0, 2).join(" ")}”`)); continue; }
-    const take = (p) => { used.add(p.name); found.set(w, p); };
-    let own = null;
+    const other = () => { const p = maybe.get(w); return p && !used.has(p.name) ? p : null; };
     try {
-      own = article.has(w) ? await within(article.get(w), used, get, until) : null;
-      if (own?.sure) { take(own.sure); continue; }
-      const p = usable((await ask(COMMONS, { generator: "search", gsrnamespace: "6", gsrlimit: "12", gsrsearch: `${w} filetype:bitmap`, ...INFO }, get, until)).pages).filter((x) => !used.has(x.name)).sort((a, b) => DRAWN.test(a.name) - DRAWN.test(b.name))[0];
-      if (p ?? own?.maybe) take(p ?? own.maybe); else out.set(w, new Error(`no free photo of “${w}”: use the name of a Wikipedia article, or leave the photo out`));
-    } catch (e) { if (own?.maybe) take(own.maybe); else out.set(w, failed(w, e)); }
+      const p = usable((await ask(COMMONS, { generator: "search", gsrnamespace: "6", gsrlimit: "12", gsrsearch: `${w} filetype:bitmap`, ...INFO }, get, until)).pages).filter((x) => !used.has(x.name)).sort((a, b) => DRAWN.test(a.name) - DRAWN.test(b.name))[0] ?? other();
+      if (p) take(w, p); else out.set(w, new Error(`no free photo of “${w}”: use the name of a Wikipedia article, or leave the photo out`));
+    } catch (e) { const p = other(); if (p) take(w, p); else out.set(w, failed(w, e)); }
   }
   await Promise.all([...found].map(async ([w, p]) => out.set(w, await load(p, get, until).catch((e) => failed(w, e)))));
   return out;

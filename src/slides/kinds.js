@@ -1,6 +1,7 @@
 // The kinds of slide, each one drawn for its own content. What they share is what makes a presentation look finished: the same margins and the same
 // frame on every page, one idea per page, columns that line up, whole photos and never stretched ones, numbers on a photo that lead to the
 // points beside it, and one grey box that says what it means. Points on a page of 960 by 540.
+import { gallery } from "./gallery.js";
 import { Page } from "./draw.js";
 import { heightOf, lineHeight, sizeFor, widthOf } from "./fit.js";
 import { onTop } from "./looks.js";
@@ -145,9 +146,8 @@ const KINDS = {
   },
   /** Several photos, each with a line under it. */
   photos(page, d) {
-    const ps = list(d.photos), n = ps.length, columns = n <= 3 ? n : n === 4 ? 2 : Math.ceil(n / 2), rows = Math.ceil(n / columns), gap = 24, w = (WIDE - gap * (columns - 1)) / columns, y = TOP + 60, h = (END - y - 16 * (rows - 1)) / rows;
     title(page, d.title);
-    ps.forEach((p, i) => { const x = L + (i % columns) * (w + gap), at = y + Math.floor(i / columns) * (h + 16), text = clean(p.caption), c = text ? Math.min(40, heightOf(text, w, page.look.text, 12)) + 2 : 0; if (p.photo) page.picture(p.photo, x, at, w, h - c - 6); else page.shape("rect", x, at, w, h - c - 6, { colour: page.look.block }); words(page, text, x, at + h - c, w, c, { size: 12, least: 10, align: "ctr", colour: page.look.soft }); });
+    gallery(page, list(d.photos).map((p) => ({ photo: p.photo, caption: clean(p.caption) })), L, TOP + 62, WIDE, END - TOP - 62, words);
   },
   /** One to four big numbers. */
   numbers(page, d) {
