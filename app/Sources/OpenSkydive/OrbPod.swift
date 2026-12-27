@@ -120,6 +120,9 @@ private struct OrbPodView: View {
     @State private var closed = Date.distantPast
 
     private static let widest: CGFloat = 280
+    /// Corner within corner: the round light of a button lies as far from the end of the pill as from its top and bottom, so both curves share one centre.
+    private static let gap: CGFloat = 4, between: CGFloat = 6
+    private static let buttonsWide = 4 * PodButton.size + 3 * between + 2 * gap
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
@@ -136,7 +139,7 @@ private struct OrbPodView: View {
     private var body_: CGSize {
         switch shown {
         case .none: return .zero
-        case .buttons: return CGSize(width: max(164, trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: 38 + (trouble == nil ? 0 : 16))
+        case .buttons: return CGSize(width: max(Self.buttonsWide, trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: PodButton.size + 2 * Self.gap + (trouble == nil ? 0 : 16))
         case .busy: return CGSize(width: min(Self.measure(words, 13) + 50, Self.widest), height: UnderOrb.height)
         }
     }
@@ -174,7 +177,7 @@ private struct OrbPodView: View {
         case .none: EmptyView()
         case .buttons:
             VStack(spacing: 2) {
-                HStack(spacing: 6) {
+                HStack(spacing: Self.between) {
                     PodButton(symbol: "waveform", help: "Talk to Jarvis", action: actions.talk)
                     PodButton(symbol: "keyboard", help: "Type to Jarvis", action: actions.type)
                     PodButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { settings.speakReplies.toggle() }
@@ -203,12 +206,13 @@ private struct OrbPodView: View {
 }
 
 private struct PodButton: View {
+    static let size: CGFloat = 30
     let symbol: String, help: LocalizedStringKey, action: () -> Void
     @State private var over = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 13.5, weight: .semibold)).frame(width: 30, height: 30)
+            Image(systemName: symbol).font(.system(size: 13.5, weight: .semibold)).frame(width: Self.size, height: Self.size)
                 .background(Circle().fill(Color.primary.opacity(over ? 0.16 : 0))).contentShape(Circle())
         }
         .buttonStyle(.plain)
