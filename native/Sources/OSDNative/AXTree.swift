@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 import OSDNativeSupport
@@ -42,12 +43,26 @@ enum AXTree {
         return AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role) == .cannotComplete
     }
 
+    /// An app that started a moment ago does not answer yet. It is starting, not frozen: TextEdit was called frozen a tenth of a second after it was
+    /// opened (r7 reunion, 27 Dec 2026). Waits for its window, five seconds at most.
+    private static func windowOfStarting(_ pid: pid_t) -> AXUIElement? {
+        guard let born = NSRunningApplication(processIdentifier: pid)?.launchDate, -born.timeIntervalSinceNow < 12 else { return nil }
+        let begun = Date()
+        while -begun.timeIntervalSinceNow < 5 {
+            Thread.sleep(forTimeInterval: 0.12)
+            guard Answering.answers(pid) else { continue }
+            if let window = AXHelpers.mainWindowElement(pid: pid) { return window }
+            if -begun.timeIntervalSinceNow > 1.5 { return nil } // answers, and has no window
+        }
+        return nil
+    }
+
     /// Snapshot the main window and menu bar of `app` in the contract's AX text format.
     static func dump(app: ResolvedApp, store: AXStore) throws -> (text: String, captureId: String) {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
         let appEl = AXUIElementCreateApplication(app.pid)
-        guard let winEl = AXHelpers.mainWindowElement(pid: app.pid) else {
+        guard let winEl = AXHelpers.mainWindowElement(pid: app.pid) ?? windowOfStarting(app.pid) else {
             if isFrozen(appEl) { throw NativeError.failed("\(app.name) is frozen: it does not answer macOS. Wait 5 seconds and look once more; if it is still frozen, stop working in it and say so") }
             throw NativeError.notFound("no accessible window for \(app.name)")
         }
