@@ -15,8 +15,8 @@ export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_plac
 const JOBS = {
   files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
   run_command: "One of the Mac's own commands (program, args as a list; no shell): the fastest way to find files, make folders, copy, move, zip, convert pictures or documents, and ask the Mac about itself.",
-  new_note: "A new note in Notes; its first line is the title.",
-  notes: "Find notes by words and read them; add_to appends text to the note with that title.",
+  new_note: "A new note in Notes; its first line is the title. ☐/☑ lines: a real checklist.",
+  notes: "Find and read notes by words; add_to appends text to that note.",
   calendar: "List events from one day to another, or add one (alert, place and notes too).",
   reminders: "Add, list or complete reminders.",
   document: "A new document file with a title, text and optional table, saved and opened.",

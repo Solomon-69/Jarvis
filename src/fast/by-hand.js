@@ -8,6 +8,7 @@ import { icsEvent } from "../agent/native-tools/calendar.js";
 import { decimalMark, localRows } from "../platform/number-format.js";
 import { dataOf } from "./plan.js";
 import { rememberNote } from "../rules/own-files.js";
+import { boxSteps, hasBoxes, unboxed } from "../rules/checklist.js";
 import { madeTable } from "../agent/native-tools/which-table.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,10 +37,16 @@ const HAND = {
     if (!said) return null;
     await open(run, { app: "Notes" });
     await steps(run, "Notes", [{ menu: "File > New Note" }]);
-    const tree = await steps(run, "Notes", [{ type: said }]);
-    rememberNote(said);
+    const tree = await steps(run, "Notes", hasBoxes(said) ? boxSteps(said) : [{ type: said }]);
+    rememberNote(said.split("\n").map(unboxed).join("\n"));
     const first = said.split("\n")[0].slice(0, 40);
     return tree.includes(first) ? { text: `ok: a new note says “${said.length > 120 ? `${said.slice(0, 120)}…` : said}”` } : { text: `ok: typed a new note that starts “${first}”; look at it to be sure` };
+  },
+  /** At the end of a note that a script would spoil; the script has shown it (notes-find.js). */
+  async add_to_note({ text, title, inList }, run) {
+    await open(run, { app: "Notes" });
+    await steps(run, "Notes", [{ click: "text area" }, { key: "cmd+down" }, { type: "\n" }, ...boxSteps(String(text).trim(), inList)]);
+    return { text: `ok: added at the end of the note “${title}”, where its list goes on` };
   },
   async textedit({ action, text, save_path }, run) {
     if (action !== "write_document" || save_path || typeof text !== "string") return null;

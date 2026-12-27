@@ -1,6 +1,8 @@
 // macOS Notes tool: find the notes that match some words and read them whole, in one call, without opening Notes on screen.
 // The scoring is here, not in Notes: "whose body contains" is slow and misses a word in another form.
 import { exec, jxa } from "./sh.js";
+import { spoiltByScript } from "../../rules/checklist.js";
+import { rememberNote } from "../../rules/own-files.js";
 
 const MAX_NOTES = 5, MAX_CHARS = 2500;
 
@@ -54,6 +56,12 @@ async function append(notes, args, run) {
   const pick = same.length === 1 ? same : rankNotes(notes, args.add_to).slice(0, 1);
   if (!pick.length) return { text: `error: no note is called “${args.add_to}”` };
   if (!String(args.text ?? "").trim()) return { text: "error: text is required with add_to" };
+  const [body, attached] = JSON.parse(await jxa(`const n = Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}); let a = 0; try { a = n.attachments.length } catch (e) {} JSON.stringify([n.body(), a])`, 20000, run));
+  if (spoiltByScript(body, attached)) {
+    await jxa(`Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}).show()`, 20000, run);
+    if (same.length === 1) rememberNote(pick[0].text); // this very note was named: the hand may write where the script would have
+    return { text: `error: “${pick[0].title}” holds a list, a table or a picture, which a script would spoil. It is open in Notes: click at its end and type there`, hand: { job: "add_to_note", title: pick[0].title, text: args.text, inList: /<\/[uo]l>\s*(?:<\/div>\s*)?$/i.test(body) } };
+  }
   const html = String(args.text).trim().split(/\r?\n/).map((l) => `<div>${l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") || "<br>"}</div>`).join("");
   const now = await jxa(`const n = Application("Notes").notes.byId(${JSON.stringify(pick[0].id)}); n.body = n.body() + ${JSON.stringify(html)}; n.plaintext()`, 20000, run);
   const last = String(args.text).trim().split(/\r?\n/).pop().trim();
