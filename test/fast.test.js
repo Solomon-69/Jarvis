@@ -165,7 +165,7 @@ test("what sends or deletes is not pressed twice in one task", async () => {
 });
 
 test("the short tools are short, and the rare ones explain themselves", () => {
-  assert.ok(JSON.stringify(fastTools()).length < 19500); // making one PDF out of others is 330 of it, the name of the table that is meant is 120 of it, run_command is 780 of it, the steps that answer what they see without asking 520, a row of steps under a name 360, login 700 (26 Dec 2026)
+  assert.ok(JSON.stringify(fastTools()).length < 20200); // making one PDF out of others is 330 of it, the name of the table that is meant is 120 of it, run_command is 780 of it, the steps that answer what they see without asking 520, a row of steps under a name 360, login 700 (26 Dec 2026)
   assert.match(ownHelp("options"), /args: \{/);
   assert.match(ownHelp("x"), /no topic/);
 });

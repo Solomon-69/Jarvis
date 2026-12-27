@@ -34,7 +34,7 @@ export const REPEAT_PUSH = "This run has not done it again yet. The user sent th
 const UNFINISHED = { zh: "这次任务没能完成。", en: "This task could not be finished." };
 
 // Native tool actions that create something; every other native call reads, or sets a state that is already set when asked again.
-const MAKE_ACTIONS = { reminders: ["add"], shortcuts: ["create"], numbers: ["create_table"], pages: ["write_document"], textedit: ["write_document"] };
+const MAKE_ACTIONS = { reminders: ["add"], shortcuts: ["create"], numbers: ["create_table"], pages: ["write_document"], textedit: ["write_document", "create_table"] };
 
 /** Does a call (tool name, parsed arguments) make content? */
 export const makes = (name, args) => name === "draw" || name === "type_text" || !!MAKE_ACTIONS[name]?.includes(args?.action);

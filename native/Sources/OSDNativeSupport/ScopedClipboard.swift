@@ -24,31 +24,46 @@ public enum ScopedClipboard {
         try hold(temp, on: pb, body: body)
     }
 
-    private static func hold(_ temp: NSPasteboardItem, on pb: NSPasteboard, body: () throws -> Void) rethrows {
-        let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
+    /// Something of ours on the clipboard, marked so that clipboard managers leave it alone.
+    public static func put(_ item: NSPasteboardItem, on pb: NSPasteboard = .general) {
+        pb.clearContents()
+        item.setData(Data(), forType: transientType)
+        item.setData(Data(), forType: concealedType)
+        pb.writeObjects([item])
+    }
+
+    /// Lets `body` copy and paste, then puts back what was on the clipboard.
+    public static func keeping(on pb: NSPasteboard = .general, body: (NSPasteboard) throws -> Void) rethrows {
+        let saved = contents(pb)
+        defer { restore(saved, on: pb) }
+        try body(pb)
+    }
+
+    private static func contents(_ pb: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
+        (pb.pasteboardItems ?? []).map { item in
             var dict: [NSPasteboard.PasteboardType: Data] = [:]
             for t in item.types { if let d = item.data(forType: t) { dict[t] = d } }
             return dict
         }
+    }
 
+    private static func restore(_ saved: [[NSPasteboard.PasteboardType: Data]], on pb: NSPasteboard) {
         pb.clearContents()
-        temp.setData(Data(), forType: transientType)
-        temp.setData(Data(), forType: concealedType)
-        pb.writeObjects([temp])
+        guard !saved.isEmpty else { return }
+        pb.writeObjects(saved.map { dict in
+            let item = NSPasteboardItem()
+            for (t, d) in dict { item.setData(d, forType: t) }
+            return item
+        })
+    }
+
+    private static func hold(_ temp: NSPasteboardItem, on pb: NSPasteboard, body: () throws -> Void) rethrows {
+        let saved = contents(pb)
+        put(temp, on: pb)
         let expectedChangeCount = pb.changeCount
 
         defer {
-            if pb.changeCount == expectedChangeCount {
-                pb.clearContents()
-                if !saved.isEmpty {
-                    let items: [NSPasteboardItem] = saved.map { dict in
-                        let item = NSPasteboardItem()
-                        for (t, d) in dict { item.setData(d, forType: t) }
-                        return item
-                    }
-                    pb.writeObjects(items)
-                }
-            }
+            if pb.changeCount == expectedChangeCount { restore(saved, on: pb) }
         }
 
         try body()

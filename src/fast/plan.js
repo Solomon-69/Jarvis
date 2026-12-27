@@ -26,6 +26,17 @@ const KINDS = [["Preview", /\.(?:pdf|png|jpe?g|heic|gif|tiff?|webp)$/i], ["TextE
 /** The app a file is opened with when none is named. */
 export const appFor = (file) => KINDS.find(([, re]) => re.test(String(file)))?.[0] ?? "Finder";
 
+/** One press as so many: {press: 12, times: 6}, {press: 12, count: 6}, {press: [[14], [14], [19]]}, {press: [14, 14, 19]}. Null for a plain press. */
+function presses(step) {
+  if (!("click" in step) || "follow" in step || "drag" in step) return null;
+  const { click, times, ...rest } = step, many = Array.isArray(click) && click.length > 0 && (click.every(Array.isArray) || click.length > 2 || click.some((c) => typeof c === "string"));
+  const n = Math.round(Number(times ?? (rest.count > 2 ? rest.count : 1)) || 1);
+  if (!many && n <= 1) return null;
+  if (rest.count > 2) delete rest.count;
+  const spots = many ? click.map((c) => (Array.isArray(c) && c.length === 1 ? c[0] : c)) : [click];
+  return Array.from({ length: Math.max(1, n) }, () => spots.map((c) => ({ click: c, ...rest }))).flat();
+}
+
 /** The steps in runs of one app: [{open: {app, url}} | {app, steps}]. */
 export function segments(app, written, forms = new Map()) {
   const list = [], steps = [];
@@ -58,8 +69,9 @@ export function segments(app, written, forms = new Map()) {
       continue;
     }
     if (!at) return { error: "name the app the steps are for" };
-    const last = list.at(-1);
-    if (last?.steps && last.app === at) last.steps.push(step); else list.push({ app: at, steps: [step] });
+    const last = list.at(-1), all = presses(step) ?? [step];
+    if (all.length > 300) return { error: "more than 300 presses in one step" };
+    if (last?.steps && last.app === at) last.steps.push(...all); else list.push({ app: at, steps: all });
   }
   return { list, app: at };
 }

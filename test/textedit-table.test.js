@@ -1,0 +1,41 @@
+// Round r12, 27 Dec 2026: a table in TextEdit was changed by clicks at guessed places and came out wrong; a button to be pressed six times was refused twice.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runTextEdit } from "../src/agent/native-tools/iwork.js";
+import { segments } from "../src/fast/plan.js";
+
+const rows = [["Name", "Plot"], ["Oliver", "12"]];
+const deps = (page, over = {}) => { const seen = []; return { seen, run: async (bin, a) => { seen.push([bin, ...a].join(" ")); return page ? JSON.stringify(page) : ""; }, rt: { executor: { op: async (op, a) => { seen.push({ op, ...a }); return { rows: a.rows ?? [["Name", "Plot"], ["Yusuf", "12"]], tables: 1, ...over }; } } } }; };
+
+test("a table is made on a new page or saved as a rich text file", async (t) => {
+  const d = deps();
+  assert.match((await runTextEdit({ action: "create_table", rows, title: "Plots" }, d)).text, /^ok: .*not saved yet.*\n1\tName\tPlot\n2\tOliver\t12$/s);
+  assert.deepEqual(d.seen.find((s) => s.op), { op: "texttable", do: "add", rows, title: "Plots", app: "com.apple.TextEdit" });
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-table-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const f = deps(); f.home = dir; await runTextEdit({ action: "create_table", rows, save_path: "~/Plots" }, f);
+  assert.equal(f.seen[0].path, join(dir, "Plots.rtf")); assert.equal(existsSync(join(dir, "Plots.rtf")), false);
+});
+
+test("a change goes to the page's own table, and a saved page is saved again", async () => {
+  const d = deps({ name: "Plots.rtf", path: "/Users/x/Plots.rtf" });
+  const r = await runTextEdit({ action: "edit_table", document: "Plots", cells: { A2: "Yusuf" }, add_rows: [["Dylan", 9]], remove_rows: [3], sort_by: "Name" }, d);
+  assert.match(r.text, /“Plots\.rtf” is now, saved:\n1\tName\tPlot\n2\tYusuf\t12/);
+  assert.deepEqual(d.seen.find((s) => s.op), { op: "texttable", do: "change", cells: { A2: "Yusuf" }, add: [["Dylan", "9"]], remove: ["3"], sort_by: "Name", descending: false, app: "com.apple.TextEdit" });
+  assert.ok(d.seen.some((s) => /save document/.test(s)));
+  assert.match((await runTextEdit({ action: "edit_table" }, d)).text, /^error: edit_table needs/);
+});
+
+test("one press as many", () => {
+  const clicks = (s) => segments("Safari", [s]).list[0].steps.map((x) => x.click);
+  assert.deepEqual(clicks({ press: 14, times: 3 }), [14, 14, 14]);
+  assert.deepEqual(clicks({ press: 14, count: 4 }), [14, 14, 14, 14]);
+  assert.deepEqual(clicks({ press: [[14], [14], [19]] }), [14, 14, 19]);
+  assert.deepEqual(clicks({ press: [14, 14, 19] }), [14, 14, 19]);
+  assert.deepEqual(clicks({ press: [120, 300] }), [[120, 300]]);
+  assert.deepEqual(clicks({ press: [[120, 300], [140, 300]] }), [[120, 300], [140, 300]]);
+  assert.deepEqual(segments("Safari", [{ press: 14, count: 2 }]).list[0].steps, [{ click: 14, count: 2 }]);
+  assert.match(segments("Safari", [{ press: 14, times: 900 }]).error, /more than 300/);
+});

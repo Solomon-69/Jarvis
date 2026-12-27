@@ -62,7 +62,7 @@ const SPECS = [
   { name: "shortcuts", os: "darwin", wants: wantsShortcuts, help: SHORTCUTS_HELP, props: SHORTCUTS_PROPERTIES, req: ["action"], run: runShortcuts },
   { name: "numbers", os: "darwin", wants: wantsNumbers, help: NUMBERS_HELP, props: NUMBERS_PROPERTIES, req: ["action"], run: runNumbers },
   { name: "pages", os: "darwin", wants: wantsPages, help: PAGES_HELP, props: PAGES_PROPERTIES, req: ["action", "text"], run: runPages },
-  { name: "textedit", os: "darwin", wants: wantsTextEdit, help: TEXTEDIT_HELP, props: TEXTEDIT_PROPERTIES, req: ["action", "text"], run: runTextEdit },
+  { name: "textedit", os: "darwin", wants: wantsTextEdit, help: TEXTEDIT_HELP, props: TEXTEDIT_PROPERTIES, req: ["action"], run: runTextEdit },
   { name: "quicktime", os: "darwin", wants: wantsQuickTime, help: QUICKTIME_HELP, props: QUICKTIME_PROPERTIES, req: ["action"], run: runQuickTime },
   { name: "in_front", os: "darwin", wants: wantsInFront, help: IN_FRONT_HELP, props: IN_FRONT_PROPERTIES, req: ["action"], run: runInFront },
   { name: "sound_rule", os: "darwin", wants: wantsSound, help: SOUND_HELP, props: SOUND_PROPERTIES, req: [], run: runSoundRule },

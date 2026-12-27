@@ -6,6 +6,7 @@ import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
 import { chooseTable, madeTable } from "./which-table.js";
+import { TABLE_ACTIONS, runTextTable } from "./textedit-table.js";
 import { decimalMark, localCell, localRows } from "../../platform/number-format.js";
 
 const NUMBERS = "com.apple.Numbers";
@@ -48,8 +49,16 @@ export const PAGES_PROPERTIES = {
 
 export const TEXTEDIT_HELP = "Write plain text or code (such as HTML) in TextEdit and optionally save it to a file inside the user's home folder, without rich-text escaping or Save dialogs.";
 export const TEXTEDIT_PROPERTIES = {
-  action: { type: "string", enum: ["write_document"], description: "Write plain text in TextEdit (and save to save_path if provided)" },
-  text: { type: "string", description: "Plain text / HTML content to write" },
+  action: { type: "string", enum: ["write_document", ...TABLE_ACTIONS], description: "edit_table does cells, remove_rows, add_rows (above a total), sort_by, in this order" },
+  text: { type: "string", description: "write_document: plain text or HTML" },
+  rows: { type: "array", description: "create_table: rows, the headings first", items: { type: "array", items: { type: "string" } } },
+  title: { type: "string", description: "create_table: a heading over it" },
+  document: { type: "string", description: "The open page meant, when not the front one" },
+  cells: { type: "object", description: "{\"A4\": \"Yusuf\"}" },
+  remove_rows: { type: "array", description: "By first cell or number", items: { type: "string" } },
+  add_rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+  sort_by: { type: "string", description: "A heading" },
+  descending: { type: "boolean" },
   save_path: { type: "string", description: "Optional path inside the home folder to save the file (e.g. ~/Desktop/osd-compare/fish.html)" },
 };
 
@@ -183,8 +192,9 @@ export async function runPages(args = {}, { run = exec } = {}) {
   return { text: `ok: wrote text into Pages document "${docName}"` };
 }
 
-export async function runTextEdit(args = {}, { run = exec, home } = {}) {
+export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   const action = String(args.action ?? "").toLowerCase();
+  if (TABLE_ACTIONS.includes(action)) return runTextTable({ ...args, action }, { run, rt, home });
   if (action !== "write_document") return { text: "error: action must be write_document" };
   if (typeof args.text !== "string") return { text: "error: text is required" };
   if (args.save_path) {

@@ -1,0 +1,72 @@
+// A table on a TextEdit page: made, read and changed as rows (native/Sources/OSDNative/TextTable.swift does the page itself). By hand it took
+// guessed clicks between cells and came out wrong (round r12, 27 Dec 2026).
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, extname } from "node:path";
+import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
+import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
+import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
+
+const APP = "com.apple.TextEdit", OP_MS = 12_000;
+export const TABLE_ACTIONS = ["create_table", "read_table", "edit_table"];
+const isRows = (r) => Array.isArray(r) && r.length > 0 && r.every((l) => Array.isArray(l) && l.length > 0);
+const words = (rows) => rows.map((l) => l.map((v) => String(v ?? "")));
+/** The rows with their numbers, as cells are named by them: "4  Oliver  12  £15". */
+const shown = (rows) => rows.map((l, i) => `${i + 1}\t${l.join("\t")}`).join("\n");
+
+const op = (rt, args) => {
+  if (typeof rt?.executor?.op !== "function") throw new Error("Jarvis's helper is not running");
+  return rt.executor.op("texttable", { ...args, ...(!args.path && { app: APP }) }, OP_MS);
+};
+
+/** Brings the named page forward; the path of the page in front, or null for one that was never saved. */
+const page = (document, run) => jxa(`const t = Application(${JSON.stringify(APP)}); if (!t.running()) throw new Error("no page is open in TextEdit");
+  const want = ${JSON.stringify(String(document ?? "").replace(/\.(?:rtf|txt)$/i, "").toLowerCase())}, bare = (d) => d.name().replace(/\\.(?:rtfd?|txt)$/i, "").toLowerCase();
+  const all = t.documents(); if (!all.length) throw new Error("no page is open in TextEdit");
+  const d = want ? all.find((x) => bare(x) === want) || all.find((x) => bare(x).includes(want)) : all[0];
+  if (!d) throw new Error("no open page is called that: " + all.slice(0, 8).map((x) => x.name()).join(", "));
+  if (want) { const w = t.windows().find((x) => { try { return x.document().name() === d.name(); } catch (e) { return false; } }); if (w) w.index = 1; }
+  let p = null; try { p = d.path(); } catch (e) {} JSON.stringify({ name: d.name(), path: p || null })`, 8000, run).then(JSON.parse);
+
+const save = (name, run) => osascript(`tell application id ${asq(APP)} to save document ${asq(name)}`, 8000, run);
+
+async function create({ rows, title, save_path, document }, { run, rt, home }) {
+  if (!isRows(rows)) return { text: "error: rows must be a list of rows, the headings first" };
+  const values = words(rows);
+  if (!save_path) {
+    if (document) await page(document, run); else await osascript(`tell application id ${asq(APP)} to make new document`, 10_000, run);
+    await op(rt, { do: "add", rows: values, ...(title && { title }) });
+    return { text: `ok: the table is on ${document ? `“${document}”` : "a new TextEdit page, not saved yet"}:\n${shown(values)}` };
+  }
+  const asked = resolveHomePath(save_path, { ...(home && { home }), searchDesktop: true }), target = extname(asked).toLowerCase() === ".rtf" ? asked : `${asked.replace(/\.(?:txt|docx?|rtfd)$/i, "")}.rtf`;
+  checkWrite(target);
+  const there = existsSync(target), own = there && isOwnFile(target);
+  if (there && !own) checkReplace(target);
+  mkdirSync(dirname(target), { recursive: true });
+  await op(rt, { do: "make", path: target, rows: values, ...(title && { title }) });
+  if (!there || own) rememberWritten(target);
+  await run("/usr/bin/open", ["-g", "-b", APP, target], { timeout: 15_000 });
+  return { text: `ok: saved ${target} and opened it in TextEdit; its table:\n${shown(values)}` };
+}
+
+async function edit(args, { run, rt }) {
+  const { cells, add_rows, remove_rows, sort_by, descending, table } = args;
+  if (add_rows !== undefined && !isRows(add_rows)) return { text: "error: add_rows must be a list of rows" };
+  if (!cells && !add_rows && !remove_rows?.length && !sort_by) return { text: "error: edit_table needs cells, add_rows, remove_rows or sort_by" };
+  const at = await page(args.document, run), own = at.path && isOwnFile(at.path);
+  const r = await op(rt, { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
+    ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(table && { table }) });
+  if (at.path) { await save(at.name, run); if (own) rememberWritten(at.path); }
+  return { text: `ok: the table on “${at.name}” is now${at.path ? ", saved" : " (the page was never saved)"}:\n${shown(r.rows)}` };
+}
+
+export async function runTextTable(args = {}, { run = exec, rt, home } = {}) {
+  try {
+    if (args.action === "create_table") return await create(args, { run, rt, home });
+    if (args.action === "edit_table") return await edit(args, { run, rt });
+    const at = await page(args.document, run), r = await op(rt, { do: "read", ...(args.table && { table: args.table }) });
+    return { text: `ok: the table on “${at.name}”${r.tables > 1 ? ` (${r.tables} tables on it)` : ""}:\n${shown(r.rows)}` };
+  } catch (e) {
+    if (e instanceof RuleError) throw e;
+    return { text: `error: ${e.message}` };
+  }
+}
