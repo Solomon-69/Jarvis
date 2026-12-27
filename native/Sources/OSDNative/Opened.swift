@@ -70,10 +70,11 @@ enum Opened {
     private static func closeTab(_ key: String) -> String {
         guard let tab = lock.withLock({ names.first { $0.value == key }?.key.el }), let win = window(tab), tabs(win).contains(where: { CFEqual($0, tab) }) else { return "gone" }
         if !MediaWindow.sheets(of: win).isEmpty { return "asks" }
+        let row = tabs(win).count // a browser may give the place of the closed tab to the next one: then it is the row that got shorter
         if let close = AXHelpers.actions(tab).first(where: { $0.hasPrefix("Name:") }) { guard AXUIElementPerformAction(tab, close as CFString) == .success else { return "stays" } } // Safari
         else if let button = AXHelpers.children(tab).first(where: { AXHelpers.str($0, kAXRoleAttribute) == kAXButtonRole }) { guard AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else { return "stays" } }
         else { return "stays" }
-        return over { !tabs(win).contains { CFEqual($0, tab) } } ? "closed" : MediaWindow.sheets(of: win).isEmpty ? "stays" : "asks"
+        return over { let now = tabs(win); return now.count < row || !now.contains { CFEqual($0, tab) } } ? "closed" : MediaWindow.sheets(of: win).isEmpty ? "stays" : "asks"
     }
 
     private static func closeWindow(_ id: Int) -> String {
