@@ -4,7 +4,7 @@ import { plainRequest } from "../intent.js";
 import { agentSettings } from "../settings.js";
 import { keepPlan } from "../kept-rules.js";
 import { instantPlan, startInstant } from "../instant.js";
-import { whichBegun, whichOn } from "../which/plan.js";
+import { whichBegun, whichOn } from "../which/plan.js"; import { gamePlan, gamesOn } from "../games/plan.js";
 import { actor } from "./acts.js";
 import { understandOf } from "../understand.js";
 import { Ahead } from "./ahead.js";
@@ -35,7 +35,7 @@ export function makeLive(runs) {
   return new Live({ log, act, ahead, understand: runs.rt ? notWhich(runs, understandOf(runs.rt)) : null, agent: (words, { live, speaking, after, first }) => {
     if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;
-    if (instantPlan(words) || keepPlan(words) || (whichOn(runs) && whichBegun(words))) return null; // answered by Jarvis itself once it is whole
+    if (instantPlan(words) || keepPlan(words) || (whichOn(runs) && whichBegun(words)) || (gamesOn(runs) && gamePlan(words))) return null; // answered by Jarvis itself once it is whole
     if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;
     try {
       const settings = agentSettings(runs.rt), context = { live, speaking };

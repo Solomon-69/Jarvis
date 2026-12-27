@@ -167,7 +167,8 @@ final class Router {
             let app = try await requireApp(req)
             if let idx = try resolveIndex(req["index"], pid: app.pid, reqCaptureId: req["capture_id"] as? String) {
                 let pt = try AXActions.centre(pid: app.pid, index: idx, store: axStore)
-                return ["x": pt.x, "y": pt.y, "label": pt.label]
+                guard let f = axStore.element(pid: app.pid, index: idx).flatMap(AXHelpers.frame) else { return ["x": pt.x, "y": pt.y, "label": pt.label] }
+                return ["x": pt.x, "y": pt.y, "label": pt.label, "left": Double(f.minX), "top": Double(f.minY), "width": Double(f.width), "height": Double(f.height)]
             }
             if let want = req["want"] as? [String: Any] {
                 let pt = try AXActions.centre(pid: app.pid, wantID: want["id"] as? String, wantText: want["text"] as? String, store: axStore)

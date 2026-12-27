@@ -25,7 +25,7 @@ import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { isOff } from "./switches.js";
-import { InstantBrain } from "./instant-brain.js"; import { whichOn, whichPlan } from "./which/plan.js";
+import { InstantBrain } from "./instant-brain.js"; import { whichOn, whichPlan } from "./which/plan.js"; import { gamePlan, gamesOn } from "./games/plan.js";
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
@@ -278,7 +278,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction, { can: alone(runs) }) ?? keepPlan(instruction) ?? ruledPlan(withWhich(runs, instruction, openPlan(instruction, { owner: rt.cfg?.agent?.github })) ?? visitPlan(context?.rules, instruction), context?.rules);
+  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction, { can: alone(runs) }) ?? keepPlan(instruction) ?? (gamesOn(runs) ? gamePlan(instruction) : null) ?? ruledPlan(withWhich(runs, instruction, openPlan(instruction, { owner: rt.cfg?.agent?.github })) ?? visitPlan(context?.rules, instruction), context?.rules);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();
