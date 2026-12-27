@@ -8,6 +8,8 @@ import { RunManager } from "../src/agent/runs.js";
 import { Engine } from "../src/engine.js";
 import { FakeExecutor } from "./fake-llm.js";
 
+for (const k of ["INSTANT", "LIVE", "WHICH"]) process.env[`OPENSKYDIVE_${k}`] = "1"; // off in tests unless asked for
+
 function service() {
   const x = new FakeExecutor(), rt = { cfg: { providers: [], agent: {}, logDir: mkdtempSync(join(tmpdir(), "osd-")) }, run: (fn) => fn(), engine: new Engine(x, null, { pollMs: 20 }), executor: x, log() {} };
   const runs = new RunManager(rt), did = [];
