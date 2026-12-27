@@ -6,7 +6,8 @@ import Vision
 /// Looks at a window without a break and says what happened in it: which spots lit up, in which order, or that a place looks different now.
 /// The hands can answer a pattern or a signal at once, with no AI between seeing and pressing.
 enum Watch {
-    private static let shrink = 4, firstMs = 6000
+    private static let shrink = 4
+    static let firstMs = 6000
     /// A stop from outside: every look that is under way in that app ends at its next picture.
     private static let lock = NSLock()
     nonisolated(unsafe) private static var stops: [pid_t: Int] = [:]
@@ -27,8 +28,9 @@ enum Watch {
         return ColourPicture(width: w, height: h, pixels: out)
     }
 
+    /// `firstMs`: so long it waits for a first light.
     /// The spots that lit up, in points of the window. Waits up to `maxMs`, and ends once all is still again for longer than the pattern's own pauses.
-    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, after: Bool, own: [CGPoint], maxMs: Int) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
+    static func pattern(pid: pid_t, window: WindowInfo, area: CGRect, after: Bool, own: [CGPoint], maxMs: Int, firstMs: Int = Watch.firstMs) async throws -> (spots: [Flashes.Spot]?, looks: Int, ms: Int) {
         var flashes = Flashes(own: own.map { (Int($0.x - area.minX) / shrink, Int($0.y - area.minY) / shrink) }), looks = 0, rest = 1500
         let began = Date(), stops = stopped(pid)
         func ms() -> Int { Int(Date().timeIntervalSince(began) * 1000) }
@@ -116,7 +118,8 @@ extension Router {
             return ["text": r.text, "changed": r.changed, "ms": r.ms]
         }
         let own = (req["own"] as? [[Any]] ?? []).compactMap { p in p.count == 2 ? doubleVal(p[0]).flatMap { x in doubleVal(p[1]).map { CGPoint(x: x * scale, y: $0 * scale) } } : nil }
-        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, after: req["after"] as? Bool ?? false, own: own, maxMs: most)
+        let first = intVal(req["first_ms"]) ?? Watch.firstMs
+        let r = try await Watch.pattern(pid: app.pid, window: win, area: area, after: req["after"] as? Bool ?? false, own: own, maxMs: most, firstMs: first)
         guard let spots = r.spots else { return ["other": true, "looks": r.looks, "ms": r.ms] }
         return ["looks": r.looks, "ms": r.ms, "spots": spots.map { s in
             [((area.minX + (Double(s.x) + 0.5) * 4) / scale).rounded(), ((area.minY + (Double(s.y) + 0.5) * 4) / scale).rounded(), Double(s.at)]

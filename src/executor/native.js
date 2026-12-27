@@ -221,7 +221,7 @@ export class NativeExecutor extends NativeInput {
   /** Remembers how the place at a point looks; likeNext says where that look is now (Follow.swift), or null. */
   /** What lights up in an area, in its order, or the moment a place looks different (Watch.swift). */
   async watchStop(app) { return this.op("watch_stop", { app }, 2000); }
-  async watch(app, { area, target, read, after, own, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(after && { after }), ...(own?.length && { own }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + (read ? 15000 : 5000)); } // the first reading loads macOS's own reader
+  async watch(app, { area, target, read, after, own, firstMs, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(after && { after }), ...(own?.length && { own }), ...(firstMs && { first_ms: firstMs }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + (read ? 15000 : 5000)); } // the first reading loads macOS's own reader
   async like(app, target) { await this.op("like", { app, target, known: true, ...this.measured(app, target) }, 4000); }
   async likeNext(app, target, waitMs = 1500) {
     const r = await this.op("like_next", { app, target, wait_ms: waitMs, known: true, ...(TIMED && { timed: true }), ...this.measured(app, target) }, waitMs + 4000);

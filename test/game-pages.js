@@ -69,13 +69,19 @@ export class NumberSite {
   }
 }
 
-/** A board of lights: a row that grows by one each time. `o`: score/level (what the page counts), first, fails at row, image, start as a button or as words. */
+/** A board of lights: a row that grows by one each time. `o`: score/level (what the page counts), first, fails at row, image, start as a button or as words.
+ * As memozor.com was on 27 Dec 2026: `range`, a page of so many points moves by a part of itself; `turn`, "PLAY" also says that it is the player's turn; a
+ * first light that nobody watches is over. `deaf`: so many presses at the start are not taken; `ad`: an advertisement that says "Play"; `tall`: the board's height. */
 export class PatternSite {
-  constructor(o = {}) { this.o = { first: 1, score: (n) => `Score: ${n}`, start: "PLAY", role: "text", image: true, ...o }; this.state = "start"; this.row = []; this.done = 0; this.presses = 0; this.looks = 0; this.els = new Map(); }
+  constructor(o = {}) { this.o = { first: 1, score: (n) => `Score: ${n}`, start: "PLAY", role: "text", image: true, ...o }; this.state = "start"; this.row = []; this.done = 0; this.presses = 0; this.looks = 0; this.els = new Map(); this.title = o.title ?? `Game ${ids++}`; this.zoom = 0; this.starts = 0; this.reloads = 0; }
   add() { this.row.push([[200, 200], [400, 200], [200, 400], [400, 400]][Math.floor(Math.random() * 4)]); }
-  begin() { this.row = []; for (let i = 0; i < this.o.first; i++) this.add(); this.at = 0; this.done = 0; this.state = "play"; this.shown = false; }
+  begin() { this.row = []; for (let i = 0; i < this.o.first; i++) this.add(); this.at = 0; this.done = 0; this.state = "play"; this.shown = false; if (this.o.turn) setTimeout(() => { if (!this.watching) this.shown = true; }, 150); }
   press(p) {
-    if (typeof p === "number") { if (this.els.get(p) !== this.o.start) throw new Error("pressed something else"); return this.begin(); }
+    if (typeof p === "number") {
+      if (this.els.get(p) !== this.o.start) throw new Error(`pressed something else: ${this.els.get(p)}`);
+      this.starts++;
+      return this.state !== "start" || this.starts <= (this.o.deaf ?? 0) ? undefined : this.begin();
+    }
     this.presses++;
     if (this.state !== "play") return;
     const right = p[0] === this.row[this.at][0] && p[1] === this.row[this.at][1] && this.row.length !== this.o.fails;
@@ -84,15 +90,18 @@ export class PatternSite {
   }
   tree() {
     this.els = new Map(); const out = ['Window: "Game", App: Safari.', "0 standard window Game", "\t4 html content Game"], { o } = this, row = (role, name) => { const n = ids++; this.els.set(n, name); out.push(line(2, n, role, name)); };
-    row("heading", "Play the Simon game"); row("text", "In training mode mistakes are welcome! If you are wrong, the row is shown again until you get it right.");
+    row("heading", "Play the Simon game"); if (o.ad) { row("html content", "Advertisement"); const n = ids++; this.els.set(n, "the advertisement"); out.push(line(3, n, "link", "Play")); }
+    row("text", "In training mode mistakes are welcome! If you are wrong, the row is shown again until you get it right.");
     if (o.score) row("text", o.score(this.done)); if (o.level) row("text", o.level(this.row.length || 1)); row("text", "Your high score: 99");
-    if (o.image) row("image", "board"); if (this.state === "start") row(o.role, o.start); else row("text", "One mistake and it is over");
+    if (o.image) row("image", "board"); if (this.state === "start") row(o.role, o.start); else row("text", o.turn ? (this.shown ? "PLAY" : "WATCH") : "One mistake and it is over");
     if (this.state === "lost") { row("text", "Game over"); row("text", "PLAY AGAIN"); }
     row("text", "How to play");
     return out.join("\n");
   }
   frames(n) {
     const name = String(this.els.get(n)); if (name === "undefined") throw new Error("no such element");
+    if (name === "Advertisement") return this.o.ad === "over" ? { left: 0, top: 80, width: 600, height: 60 } : { left: 0, top: 700, width: 600, height: 100 };
+    if (name === "board" && this.o.tall) { const k = [1, 0.85, 0.75, 0.5][this.zoom]; return { left: 60, top: 160 * k - (this.scrolled ?? 0), width: 500 * k, height: this.o.tall * k }; }
     if (name === "board") return { left: 60, top: 160 + (this.o.low ?? 0) - (this.scrolled ?? 0), width: 500, height: this.o.cut ? 900 : 480 };
     if (/^(?:Score|Level)/.test(name)) return { left: 60, top: 130, width: 100, height: 20 };
     return name === "How to play" ? { left: 60, top: 700, width: 200, height: 20 } : { left: 60, top: 100, width: 300, height: 20 };
@@ -100,13 +109,14 @@ export class PatternSite {
   engine() {
     let stop = null, halt = false;
     const x = {
-      ax: async () => this.tree(), click: async (_a, p) => this.press(p), key: async (_a, k) => { if (k === "cmd+r") this.state = "start"; }, lastSize: () => ({ width: 1200, height: 1600 }), watchStop: async () => { halt = true; stop?.(); }, probe: async () => null,
-      scroll: async (_a, _t, way, pages) => { this.scrolled = (this.scrolled ?? 0) + (way === "down" ? 800 * pages : -800 * pages); },
+      ax: async () => this.tree(), click: async (_a, p) => this.press(p), key: async (_a, k) => { if (k === "cmd+r") { this.state = "start"; this.reloads++; } if (k === "cmd+-") this.zoom = Math.min(3, this.zoom + 1); if (k === "cmd+=") this.zoom--; }, lastSize: () => ({ width: 1200, height: 1600 }), watchStop: async () => { halt = true; stop?.(); }, probe: async () => null, page: async () => ({ title: this.title }),
+      scroll: async (_a, _t, way, pages) => { const far = (this.o.range ? this.o.range / 4 : 800) * pages; this.scrolled = (this.scrolled ?? 0) + (way === "down" ? far : -far); },
       op: async (op, a) => (op === "window" ? { x: 0, y: 0, width: 600, height: 800 } : { x: 1, y: 1, label: "", ...this.frames(a.index) }),
       watch: async (_a, ask) => {
-        this.looks++; this.area = ask.area; halt = false;
-        for (const end = Date.now() + 1500; !halt && Date.now() < end; await new Promise((r) => { stop = r; setTimeout(r, 20); })) if (this.state === "play" && !this.shown) { this.shown = true; await new Promise((r) => setTimeout(r, 420)); return { ms: 400, spots: this.row.map(([a, b], i) => [a, b, i]) }; }
-        return { ms: 1500, spots: [] };
+        this.looks++; this.area = ask.area; halt = false; this.watching = true;
+        for (const end = Date.now() + (ask.firstMs ? 400 : 1500); !halt && Date.now() < end; await new Promise((r) => { stop = r; setTimeout(r, 20); })) if (this.state === "play" && !this.shown) { this.shown = true; await new Promise((r) => setTimeout(r, 420)); return { ms: 400, spots: this.row.map(([a, b], i) => [a, b, i]) }; }
+        this.watching = false;
+        return { ms: ask.firstMs ?? 1500, spots: [] };
       },
     };
     return { x, act: async (app, step, _l, hooks) => { const { direction, pages } = step.scroll; await x.scroll(app, await hooks.target(step.scroll.target), direction, pages); } };
