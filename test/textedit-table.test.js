@@ -28,6 +28,14 @@ test("a change goes to the page's own table, and a saved page is saved again", a
   assert.match((await runTextEdit({ action: "edit_table" }, d)).text, /^error: edit_table needs/);
 });
 
+test("a row is made bold and coloured by the tool, not by dragging over it", async () => {
+  const d = deps({ name: "Plots.rtf", path: "/Users/x/Plots.rtf" });
+  const r = await runTextEdit({ action: "edit_table", style: { 2: { bold: true, colour: "red", size: 40 } } }, d);
+  assert.deepEqual(d.seen.find((s) => s.op).style, { 2: { bold: true, color: "red" } });
+  assert.match(r.text, /look changed: row 2 bold and red$/);
+  assert.match((await runTextEdit({ action: "edit_table", style: ["red"] }, d)).text, /^error: style names rows/);
+});
+
 test("one press as many", () => {
   const clicks = (s) => segments("Safari", [s]).list[0].steps.map((x) => x.click);
   assert.deepEqual(clicks({ press: 14, times: 3 }), [14, 14, 14]);

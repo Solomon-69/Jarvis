@@ -49,7 +49,7 @@ export const PAGES_PROPERTIES = {
 
 export const TEXTEDIT_HELP = "Write plain text or code (such as HTML) in TextEdit and optionally save it to a file inside the user's home folder, without rich-text escaping or Save dialogs.";
 export const TEXTEDIT_PROPERTIES = {
-  action: { type: "string", enum: ["write_document", ...TABLE_ACTIONS], description: "edit_table does cells, remove_rows, add_rows (above a total), sort_by, in this order" },
+  action: { type: "string", enum: ["write_document", ...TABLE_ACTIONS], description: "edit_table does cells, remove_rows, add_rows (above a total), sort_by, style, in this order" },
   text: { type: "string", description: "write_document: plain text or HTML" },
   rows: { type: "array", description: "create_table: rows, the headings first", items: { type: "array", items: { type: "string" } } },
   title: { type: "string", description: "create_table: a heading over it" },
@@ -58,6 +58,7 @@ export const TEXTEDIT_PROPERTIES = {
   remove_rows: { type: "array", description: "By first cell or number", items: { type: "string" } },
   add_rows: { type: "array", items: { type: "array", items: { type: "string" } } },
   sort_by: { type: "string", description: "A heading" },
+  style: { type: "object", description: 'How rows look, by number or by words only that row has: {"4": {"bold": true, "color": "red"}}' },
   descending: { type: "boolean" },
   save_path: { type: "string", description: "Optional path inside the home folder to save the file (e.g. ~/Desktop/osd-compare/fish.html)" },
 };

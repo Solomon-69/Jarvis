@@ -23,6 +23,7 @@ extension AppDelegate {
         menu.addItem(item(String(ui: "Permissions…"), #selector(openOnboarding)))
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
+        menu.addItem(item(String(ui: "Check for Updates…"), #selector(checkForUpdates)))
         menu.addItem(item(String(ui: "About Jarvis"), #selector(showAbout)))
         menu.addItem(.separator())
         menu.addItem(item(String(ui: "Quit Jarvis"), #selector(quit), key: "q"))

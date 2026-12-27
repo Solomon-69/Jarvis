@@ -48,15 +48,23 @@ async function create({ rows, title, save_path, document }, { run, rt, home }) {
   return { text: `ok: saved ${target} and opened it in TextEdit; its table:\n${shown(values)}` };
 }
 
+/** How rows are to look, {"4": {bold, color}}, or null when nothing in it can be used. */
+function looks(style) {
+  if (!style || typeof style !== "object" || Array.isArray(style)) return null;
+  const rows = Object.entries(style).map(([row, v]) => [row, { ...(typeof v?.bold === "boolean" && { bold: v.bold }), ...((v?.color ?? v?.colour) && { color: String(v.color ?? v.colour) }) }]).filter(([, v]) => Object.keys(v).length);
+  return rows.length ? Object.fromEntries(rows) : null;
+}
+
 async function edit(args, { run, rt }) {
-  const { cells, add_rows, remove_rows, sort_by, descending, table } = args;
+  const { cells, add_rows, remove_rows, sort_by, descending, table } = args, style = looks(args.style);
   if (add_rows !== undefined && !isRows(add_rows)) return { text: "error: add_rows must be a list of rows" };
-  if (!cells && !add_rows && !remove_rows?.length && !sort_by) return { text: "error: edit_table needs cells, add_rows, remove_rows or sort_by" };
+  if (args.style && !style) return { text: 'error: style names rows, as {"4": {"bold": true, "color": "red"}}' };
+  if (!cells && !add_rows && !remove_rows?.length && !sort_by && !style) return { text: "error: edit_table needs cells, add_rows, remove_rows, sort_by or style" };
   const at = await page(args.document, run), own = at.path && isOwnFile(at.path);
   const r = await op(rt, { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
-    ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(table && { table }) });
+    ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(style && { style }), ...(table && { table }) });
   if (at.path) { await save(at.name, run); if (own) rememberWritten(at.path); }
-  return { text: `ok: the table on “${at.name}” is now${at.path ? ", saved" : " (the page was never saved)"}:\n${shown(r.rows)}` };
+  return { text: `ok: the table on “${at.name}” is now${at.path ? ", saved" : " (the page was never saved)"}:\n${shown(r.rows)}${style ? `\nlook changed: ${Object.entries(style).map(([k, v]) => `row ${k} ${[v.bold === true && "bold", v.bold === false && "not bold", v.color].filter(Boolean).join(" and ")}`).join("; ")}` : ""}` };
 }
 
 export async function runTextTable(args = {}, { run = exec, rt, home } = {}) {
