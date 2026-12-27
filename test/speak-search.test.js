@@ -63,7 +63,7 @@ test("the real sentence: the first search within 1.5 s of its words, five in all
   assert.deepEqual(left(r), opened(r));
   assert.ok(r.did.filter((d) => d.calls).every((d) => d.calls[0].args.app === "Safari"));
   assert.ok(r.did.filter((d) => d.calls).at(-1).at < r.last - 10_000, "all of them long before the sentence is over");
-  assert.match(r.note, /Never search for them again.*tabs/);
+  assert.match(r.note, /Never search for the same words again.*look_up.*tabs/);
 });
 test("no search is made twice: not by rule and by Jarvis's own way of searching, not when the reading flips", async () => {
   const one = await replay([...spoken("look up the height of the Eiffel Tower"), [1900, "look up the height of the Eiffel Tower.", { quiet: true }]], { endAfter: 900 });
