@@ -1,6 +1,7 @@
 // Ten websites, two searches each way: the address of the search in the address bar, and the site's own search bar. Same tab, in Safari.
 // Counts from the first press until the page of the results is there. Needs the installed helper; not while the user is at the Mac.
 import { NativeExecutor } from "../../src/executor/native.js";
+import { execFileSync } from "node:child_process";
 import { searchHere } from "../../src/agent/live/own-search.js";
 const q = encodeURIComponent, APP = "com.apple.Safari", x = new NativeExecutor({}, () => {}), nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const SITES = [
@@ -24,7 +25,7 @@ async function results(was, words, ms = 9000) {
 }
 const start = async (url) => { await x.go(APP, url, { newTab: false }); for (let i = 0; i < 160; i++) { const p = await page(); if (p.loaded && p.url?.includes(new URL(url).host.replace("www.", ""))) break; await nap(50); } await nap(700); };
 const only = process.argv.slice(2);
-await x.go(APP, "https://example.com/", { newTab: true }); await nap(1500);
+execFileSync("osascript", ["-e", 'tell application "Safari" to make new document with properties {URL:"https://example.com/"}', "-e", 'tell application "Safari" to activate']); await nap(1800); // a window of its own: the user's tabs stay out of it
 for (const [name, home, search, [one, two]] of SITES.filter(([n]) => !only.length || only.includes(n))) {
   const row = { name };
   for (const [way, words] of [["address", one], ["own bar", two]]) {
