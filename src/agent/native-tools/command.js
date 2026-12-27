@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { exec } from "./sh.js";
 import { safePath } from "./command-paths.js";
+import { appOfAddress, throughApp } from "../../maps/app-links.js";
 import { saidWords } from "../../rules/index.js";
 
 const MOST = 6000, LONGEST_MS = 20_000;
@@ -126,6 +127,8 @@ export function commandOf({ program, args = [] } = {}, { said = [], home = homed
 
 export async function runCommand(asked = {}, { run = exec, said = saidWords(), home } = {}) {
   try {
+    const link = asked.program === "open" && asked.args?.length === 1 && appOfAddress(asked.args[0]) ? throughApp({ url: asked.args[0] }) : null;
+    if (link) { await run("/usr/bin/open", ["-a", link.app, link.file], { timeout: LONGEST_MS }); return { text: `ok: ${link.app} shows it: look at ${link.app} next` }; }
     const { at, args } = commandOf(asked, { said, ...(home && { home }) });
     const out = await run(at, args, { timeout: LONGEST_MS });
     const text = String(out ?? "").trim();

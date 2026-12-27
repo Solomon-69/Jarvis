@@ -7,6 +7,7 @@ import { withRules } from "../rules/index.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
+import { appOfAddress, throughApp } from "../maps/app-links.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js";
 import { placeBar } from "./barplace.js";
@@ -84,6 +85,7 @@ export class DelegateTools {
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
   async open({ app, front = false, url, search, file }, signal = null) {
+    ({ app, url, file } = throughApp({ app, url, file }));
     // A mail address with its subject and text opens as a finished draft in Mail; nothing is sent.
     const mail = [url, app].find((s) => /^mailto:/i.test(String(s ?? "")));
     if (mail) {
@@ -97,6 +99,7 @@ export class DelegateTools {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+      if (appOfAddress(file)) return text(`ok: ${by} was given the address and shows it: look at ${by} next for what it says`); // no window carries an address as its title
       const said = shownWords(by, file, await fileShown(this.rt.engine?.x, by, file));
       return text(said, said.startsWith("error"));
     }

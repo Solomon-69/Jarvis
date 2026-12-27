@@ -8,7 +8,12 @@ export const APP_LINKS = {
   "com.apple.AppStore": [["search", "macappstore://apps.apple.com/search?term=WORDS"]],
   "com.spotify.client": [["search", "spotify:search:WORDS"]],
 };
-const BY_ADDRESS = [[/^https:\/\/maps\.apple\.com\//i, "Maps"], [/^dict:\/\//i, "Dictionary"], [/^musics?:\/\//i, "Music"], [/^podcasts:\/\//i, "Podcasts"], [/^macappstores?:\/\//i, "App Store"], [/^spotify:search:/i, "Spotify"]];
+const BY_ADDRESS = [[/^(?:https:\/\/maps\.apple\.com\/|maps:\/\/)/i, "Maps"], [/^dict:\/\//i, "Dictionary"], [/^musics?:\/\//i, "Music"], [/^podcasts:\/\//i, "Podcasts"], [/^macappstores?:\/\//i, "App Store"], [/^spotify:search:/i, "Spotify"]];
 /** The app an address belongs to, when it is not a page for the browser. */
 export const appOfAddress = (url) => BY_ADDRESS.find(([re]) => re.test(String(url)))?.[1] ?? null;
+/** What was given to open_app, put right when it is an address of the Mac's own app, whichever word it came in: Claude gave a route as the app's name and as a command, both were refused, and it typed for 150 s. */
+export function throughApp({ app, url, file } = {}) {
+  const at = [url, file, app].find((v) => v && appOfAddress(v));
+  return at ? { app: appOfAddress(at), url: undefined, file: String(at).replace(/^maps:\/\/\/?(?=\?)/i, "https://maps.apple.com/") } : { app, url, file };
+}
 export const linksText = (id) => (APP_LINKS[id] ? `ready addresses, given to open: ${APP_LINKS[id].map(([t, u]) => `${t} ${u}`).join("; ")}` : "");
