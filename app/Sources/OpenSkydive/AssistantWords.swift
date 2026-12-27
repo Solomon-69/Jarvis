@@ -47,6 +47,11 @@ extension AssistantLink {
     /// What went wrong and what helps, or nil.
     var trouble: String? {
         guard case .failed(_, let why) = state else { return nil }
+        guard let said, why == .test || why == .install else { return advice(why) }
+        return "\(advice(why)) (\(assistant.program): \(said))"
+    }
+
+    private func advice(_ why: Trouble) -> String {
         let a = assistant
         switch why {
         case .offline: return String(ui: "This Mac has no internet. Connect to Wi-Fi, then try again.")

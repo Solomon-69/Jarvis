@@ -29,6 +29,8 @@ final class AssistantLink: ObservableObject {
     @Published private(set) var page: URL?
     /// The program waits for a code from that page.
     @Published private(set) var wantsCode = false
+    /// What the program itself said when a step went wrong: its last line, shown and not kept.
+    @Published private(set) var said: String?
     private let ways: Ways
     private var work: Task<Void, Never>?, current: AssistantRun?
 
@@ -43,7 +45,7 @@ final class AssistantLink: ObservableObject {
     /// Begins, or begins again where it stopped: what is there already is found at once.
     func connect() {
         guard !isBusy else { return }
-        (installed, page, wantsCode, state) = (false, nil, false, .at(.find))
+        (installed, page, wantsCode, said, state) = (false, nil, false, nil, .at(.find))
         work = Task { await go() }
     }
 
@@ -61,7 +63,11 @@ final class AssistantLink: ObservableObject {
     // MARK: the steps
 
     private func go() async {
-        if ways.program() == nil {
+        // One that is too old for Jarvis, or that does not even run, is as good as none: its maker's newest is put beside it and found first.
+        var fits = false
+        if let there = ways.program() { fits = await usable(there) }
+        guard !Task.isCancelled else { return }
+        if !fits {
             guard await ways.online() else { return fail(.find, .offline) }
             state = .at(.install)
             guard await install() else { return }
@@ -87,8 +93,8 @@ final class AssistantLink: ObservableObject {
         (current, page, wantsCode, state) = (nil, nil, false, .failed(step, why))
     }
 
-    private func run(_ program: URL, _ arguments: [String], limit: TimeInterval, environment: [String: String] = [:], terminal: Bool = false, heard: @escaping @MainActor (String) -> Void = { _ in }) async -> AssistantRun.Result {
-        let r = AssistantRun(program, arguments, environment: environment, terminal: terminal)
+    private func run(_ program: URL, _ arguments: [String], limit: TimeInterval, environment: [String: String] = [:], terminal: Bool = false, asks: Bool = false, heard: @escaping @MainActor (String) -> Void = { _ in }) async -> AssistantRun.Result {
+        let r = AssistantRun(program, arguments, environment: environment, terminal: terminal, asks: asks)
         current = r
         return await r.run(limit: limit) { text in Task { @MainActor in heard(text) } }
     }
@@ -100,8 +106,20 @@ final class AssistantLink: ObservableObject {
         let got = await run(URL(fileURLWithPath: "/usr/bin/curl"), ["-fsSL", "--proto", ways.installer.isFileURL ? "=file" : "=https", "--max-time", "60", "-o", file.path, ways.installer.absoluteString], limit: 70)
         guard got.ok else { let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
         let done = await run(URL(fileURLWithPath: assistant == .codex ? "/bin/sh" : "/bin/bash"), [file.path], limit: 600, environment: ["CODEX_NON_INTERACTIVE": "1", "CI": "1"])
-        guard done.ok, ways.program() != nil else { let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
+        guard done.ok, ways.program() != nil else { said = Self.lastLine(done.text); let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
         return true
+    }
+
+    /// Whether this copy of the program runs and knows what Jarvis asks of it.
+    private func usable(_ program: URL) async -> Bool {
+        let r = await run(program, assistant.fitCommand, limit: 45)
+        return r.timedOut || (r.ok && assistant.fits(r.text)) // a slow Mac is no reason to install anything
+    }
+
+    /// The last line of what it printed, for the person to read; without addresses.
+    static func lastLine(_ text: String) -> String? {
+        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.last { $0.count > 3 && !$0.contains("://") }
+        return line.map { String($0.prefix(160)) }
     }
 
     /// nil: the program does not say.
@@ -113,7 +131,7 @@ final class AssistantLink: ObservableObject {
     }
 
     private func signIn(_ program: URL) async -> Bool {
-        let r = await run(program, assistant.loginCommand, limit: 600, terminal: assistant == .gemini) { [weak self] text in self?.read(text) }
+        let r = await run(program, assistant.loginCommand, limit: 600, terminal: assistant == .gemini, asks: true) { [weak self] text in self?.read(text) }
         guard !Task.isCancelled else { return false }
         if let why = Self.trouble(in: r.text) { fail(.signIn, why); return false }
         if r.timedOut { fail(.signIn, .late); return false }
@@ -135,6 +153,7 @@ final class AssistantLink: ObservableObject {
         let r = await run(program, assistant.testCommand, limit: 90)
         guard !Task.isCancelled else { return }
         if r.ok, r.text.range(of: "ready", options: .caseInsensitive) != nil { current = nil; state = .connected; return }
+        said = Self.lastLine(r.text)
         let online = await ways.online()
         fail(.test, online ? Self.trouble(in: r.text) ?? .test : .offline)
     }
@@ -151,6 +170,14 @@ final class AssistantLink: ObservableObject {
 
 extension Assistant {
     var statusCommand: [String] { self == .claude ? ["auth", "status"] : self == .codex ? ["login", "status"] : ["login", "--status"] }
+    /// Shows whether the installed copy is new enough. Codex has to know the way in which Jarvis talks to it.
+    var fitCommand: [String] { self == .codex ? ["app-server", "--help"] : ["--version"] }
+    /// Claude Code before 2.1.200 lacks its sign-in check, its effort setting or the newest models.
+    func fits(_ text: String) -> Bool {
+        guard self == .claude else { return true }
+        guard let r = text.range(of: #"\d+\.\d+\.\d+"#, options: .regularExpression) else { return true }
+        return String(text[r]).compare("2.1.200", options: .numeric) != .orderedAscending
+    }
     var loginCommand: [String] { self == .claude ? ["auth", "login"] : ["login"] }
     var testCommand: [String] {
         let ask = "Answer with the one word: ready"
