@@ -122,3 +122,10 @@ test("a thing that is no name: the table, the note, the page, the web page; two 
   const table = w("Numbers", "com.apple.Numbers", "Highest mountains"), cal = w("Calendar", "com.apple.iCal", "Calendar"), page = w("TextEdit", "com.apple.TextEdit", "Deep Lakes"), web = w("Safari", "com.apple.Safari", "Lake Baikal - Wikipedia"), note = w("Notes", "com.apple.Notes", "Notes"), word = w("Pages", "com.apple.iWork.Pages", "Rent");
   for (const [said, list, want] of [["table", [cal, table], table], ["the calendar", [table, cal], cal], ["page", [web, page], page], ["web page", [page, web], web], ["page", [web, note], web], ["note", [note, web], note], ["spreadsheet", [page, web], null], ["document", [page, word], null], ["kettle", [page], null]]) assert.equal(thing(said, list), want, said);
 });
+
+test("the two letters among many pages: the two opened last, when they lie on top; else the open ones are named", async () => {
+  const { twoOf } = await import("../src/agent/desk/find.js"), w = (id, title) => ({ id, title, app: "TextEdit", bundle: "com.apple.TextEdit" });
+  const old = [w(11, "Untitled 2"), w(12, "Untitled 3"), w(13, "Rent")], en = w(90, "Tess Birthday Party"), fr = w(95, "Untitled 12"), seen = (list) => ({ list, front: "com.apple.TextEdit" });
+  assert.deepEqual(twoOf(seen([fr, en, ...old]), { both: "letters" }).map((x) => x.id).sort(), [90, 95]);
+  assert.throws(() => twoOf(seen([old[0], fr, en, old[1]]), { both: "letters" }), /not clear which two letters are meant: open are “Untitled 2”, “Untitled 12”/);
+});

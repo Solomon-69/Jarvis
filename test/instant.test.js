@@ -67,6 +67,12 @@ test("mac_settings: page names and volume", async () => {
   assert.match((await runMacSettings({ volume: "300" }, { run: async () => "" })).text, /^error/);
 });
 
+test("a note that is described is written by Claude, one that is dictated is taken down", () => {
+  for (const said of ["Make a note called Yorkshire Trains with the three journeys and what they cost altogether.", "Make a note with all the names from the table", "Create a note called Rome with what we need for the trip", "Make a new note with my flight times"]) assert.equal(instantPlan(said, { find: (n) => n }), null, said);
+  assert.equal(calls("Make a note saying the plumber comes at nine")[0][1].text, "the plumber comes at nine");
+  assert.equal(calls("Make a note called Milk with the words two litres, not one")[0][1].text, "Milk\ntwo litres, not one");
+});
+
 test("new_note makes its own note, escapes the text and reads it back", async () => {
   let script = "";
   const run = async (_cmd, args) => { script = args.join(" "); return "x-coredata://1\na < b & c"; };

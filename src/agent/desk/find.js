@@ -66,13 +66,15 @@ export async function windowOf(x, ref, seen) {
   return frontWindow(x, seen, app.id);
 }
 
+/** The two that were opened last, when they also lie on top: a letter and its translation, just written, above seven older pages (invite, 27 Dec 2026). */
+const justMade = (own) => { const last = [...own].sort((a, b) => b.id - a.id).slice(0, 2); return last.length === 2 && last.every((w) => own.indexOf(w) < 2) ? last : null; };
 /** "The two letters": the two windows that can only be meant. */
 export function twoOf(seen, { both, app }) {
   const { list } = seen, mine = list.filter((w) => low(w.bundle) === low(seen.front)), two = (l) => (l.length === 2 ? l : null);
   if (app) { const of = list.filter((w) => fits(app, w.app)); if (of.length === 2) return of; throw new Unclear(`${app} has ${of.length} windows on the screen`); }
   if (!both) { const hit = two(list) ?? (two(mine) && mine.every((w) => list.indexOf(w) < 2) ? mine : null); if (hit) return hit; throw new Unclear(`${list.length} windows are on the screen`); }
   const papers = list.filter((w) => !isBrowser(w.app) && low(w.bundle) !== "com.apple.finder"), word = both.replace(/ies$/, "y").replace(/s$/, "");
-  const hit = two(papers.filter((w) => fits(word, w.title))) ?? two(papers.filter((w) => low(w.bundle) === low(seen.front))) ?? two(papers);
-  if (!hit) throw new Unclear(`it is not clear which two ${both} are meant`);
+  const own = papers.filter((w) => low(w.bundle) === low(seen.front)), hit = two(papers.filter((w) => fits(word, w.title))) ?? two(own) ?? two(papers) ?? justMade(own);
+  if (!hit) throw new Unclear(`it is not clear which two ${both} are meant: open are ${papers.slice(0, 8).map((w) => `“${short(w.title)}”`).join(", ")}`);
   return hit;
 }

@@ -42,6 +42,8 @@ const call = (name, args) => ({ name, args });
 const lowerCase = (s) => String(s).toLowerCase();
 const appNamed = (words, find) => { const m = APP_WORDS.exec(words.trim()); return m ? find(m[1]) ?? find(words.trim()) : null; };
 const browserNamed = (w, find) => (/^(?:the |my )?browser$/i.test(w) ? "browser" : /^chrome$/i.test(w) ? find("Google Chrome") : /^edge$/i.test(w) ? find("Microsoft Edge") : /^brave$/i.test(w) ? find("Brave Browser") : find(w));
+// "A note with the three journeys and what they cost" (trains, 27 Dec 2026: these very words became the note) says what belongs in it; "saying" and "with the words" give the words.
+const TOLD_OF = /\bnote\b.*?,? with (?!(?:the|these|this) (?:words?|text|sentence|line|title|name|heading)s?\b)(?:the|these|those|this|that|all|both|each|every|everything|our|my|your|his|her|their|its|it|them|what|how|when|where|who|which)\b/i;
 const DOMAIN = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i;
 
 const calculator = (expr) => ({
@@ -133,6 +135,7 @@ function single(t, find, prev) {
   const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)|\s*[:,])\s*(.+)$/i.exec(t)
     ?? /^in (?:the )?notes(?: app)?,?\s+(?:write|type|add)(?:\s*[:,])?\s+(.+)$/i.exec(t) ?? (prev === "Notes" ? /^(?:write|type|add|make a (?:new )?note(?: that says| saying)?)(?:\s*[:,])?\s+(.+)$/i.exec(t) : null);
   if (note && find("Notes")) {
+    if (TOLD_OF.test(t)) return null;
     // "called X with the words Y": X is its first line, Y what it says.
     const parts = /\bnote[^,]*? (?:called|named|titled) /i.test(t) && /^(.{2,60}?),? (?:with(?: the (?:words?|text))?|(?:and )?(?:that says|saying)) (.+)$/i.exec(note[1]);
     const text = parts ? `${parts[1]}\n${parts[2]}` : note[1].replace(/^["“](.*)["”]$/, "$1");

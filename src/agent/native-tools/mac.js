@@ -13,6 +13,7 @@ import { frontApp } from "../../executor/pen.js";
 import { placeTime } from "./places.js";
 import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { against } from "./direction.js";
+import { runTwoWindows } from "./two-windows.js";
 import { saidWords } from "../../rules/index.js";
 
 const OWN = "com.solomon.macpilot";
@@ -88,6 +89,8 @@ async function arrange({ left, middle, right, app, place }, { rt }) {
   const tidy = tidyOf(rt); // one part of Jarvis places windows, once
   if (left && right && tidy.pair) {
     const r = await tidy.pair(...[left, middle, right].filter(Boolean)), bad = Object.entries(r.left)[0];
+    const named = bad && !middle ? await runTwoWindows({ left: { name: left }, right: { name: right } }, { rt }) : null; // two windows of one app, by their names
+    if (named?.text.startsWith("ok")) return { text: named.text };
     if (bad) return { text: `error: ${bad[0]} could not be placed: ${/none|closed/.test(bad[1]) ? "it has no window" : bad[1]}` };
     return ok(`${left} is on the left${middle ? `, ${middle} in the middle` : ""} and ${right} on the right${r.overlap ? "; they overlap a little, because they do not get narrower" : ""}.`);
   }
@@ -279,7 +282,7 @@ const DO = { open_now: openNow, close_all: closeAll, leave: async (_a, { rt }) =
   keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. close_all or hide_all {keep?: [apps to leave], front?: true (leave the one in front too)}: every app at once, unsaved work is saved; hide {app} or {others: true}; force_quit {app};
-arrange {left: app, middle?: app, right: app} or {place: left|right|fill|centre, app?}; menu_icon {app?, choose?: a line or "Theme > Dark", keep?: true, want?: on|off}: the icons at the right of the menu bar: none given lists them, app reads its menu, choose presses a line there, keep leaves it open to see, want turns it on or off; next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
+arrange {left: app, middle?: app, right: app}, for two windows of one app {left: a window's name, right: a window's name}, or {place: left|right|fill|centre, app?}; menu_icon {app?, choose?: a line or "Theme > Dark", keep?: true, want?: on|off}: the icons at the right of the menu bar: none given lists them, app reads its menu, choose presses a line there, keep leaves it open to see, want turns it on or off; next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};
 dock, stage_manager, hidden_files {state: on|off} (dock on = it hides); control {what: wi-fi|bluetooth|airdrop|dark mode|stage manager|do not disturb|night shift|true tone|screen mirroring, state: on|off|toggle|look, show: true (its networks, devices, choices), choose: one of those (Contacts Only, a network)} or {what: brightness|keyboard light, to: 0-100}: Control Center, always instead of System Settings; brightness {to: up|down|0-100}; music {key: play|pause|next|previous}; keep_awake {minutes} or {off: true}; setup {what: trackpad|browser|login};
 screenshot {part: screen|window|top|bottom|left|right|clipboard|movie, seconds?, to?: folder}; sleep {what: saver|display|lock|mac}; time {place}; lookup {word}; route {from, to, by?}; font {name}; emoji.`;
 
