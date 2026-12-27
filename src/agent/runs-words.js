@@ -5,7 +5,7 @@ import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
 import { goOn } from "./live/index.js";
 import { apart, going } from "./next.js";
 import { besideRun, instantPlan, pointed, readsAsRequest, startInstant } from "./instant.js";
-import { answerTo, halves, mayBeMeant, onlySays, tellAside } from "./aside.js";
+import { answerTo, halves, mayBeMeant, onlySays, tellAside, addsToIt } from "./aside.js";
 import { RunBrains } from "./runs-brains.js";
 import { plainText } from "./live/split.js";
 
@@ -47,6 +47,7 @@ export class RunWords extends RunBrains {
     const before = this.heldTake.take();
     const verdict = await classifyIntent(brain, text, { running, lastAnswer, before, sinceLast: this.room?.some ? Infinity : Date.now() - (this.talkedAt ?? 0) }, options).then((v) => (early ? { ...v, instruction: true } : v));
     if (verdict.instruction === false && verdict.by === "words" && mayBeMeant(this, a, text)) { this.rt.log?.("agent intent: a task runs, so the one who talks decides"); return { instruction: true, reason: "said during a task", by: "talker" }; }
+    if (options.strict && verdict.instruction === false && verdict.by === "words" && verdict.reason === "no request in it" && await addsToIt(this, a, text)) { this.rt.log?.("agent intent: adds to what was just done, says the one who talks"); return { instruction: true, reason: "adds to what was just done", by: "talker" }; }
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;

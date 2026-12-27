@@ -228,6 +228,19 @@ export class VoiceModels {
     };
   }
 
+  /** What a short piece of sound says, "" while no model is loaded: nobody waits for one to load. */
+  async hearOnce(samples) {
+    const w = this.worker;
+    if (!w?.child.connected || !samples.length) return "";
+    this.onces = (this.onces ?? 0) + 1;
+    const id = this.onces;
+    return new Promise((resolve) => {
+      const over = (text) => { clearTimeout(t); w.child.off("message", got); resolve(text); }, got = (m) => { if (m.type === "once" && m.id === id) over(m.text); }, t = setTimeout(() => over(""), 3000);
+      w.child.on("message", got);
+      w.child.send({ type: "once", id, samples });
+    });
+  }
+
   /** The names on the screen, for a model that listens for them. */
   names(list) { this.onScreen = list; this.tellNames(); }
 

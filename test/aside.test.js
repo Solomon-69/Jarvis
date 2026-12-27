@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { askAhead, answerTo, halves, mayBeMeant, onlySays, record, sort } from "../src/agent/aside.js";
+import { askAhead, answerTo, halves, mayBeMeant, onlySays, record, sort, addsToIt } from "../src/agent/aside.js";
 import { Talker, TALK_PROMPT } from "../src/channel/claude-talker.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { AgentRun } from "../src/agent/loop.js";
@@ -131,4 +131,16 @@ test("what the user said in the request before is kept whole for a question abou
   const long = "We let our little flat by the sea to holiday guests, and they keep ringing me with the same questions. Can you write them a guide in Pages, with these headings in this order: Welcome, Heating, Rubbish, Parking, Wifi, and Around the corner? The heating switch is by the front door, rubbish goes out on Tuesdays, and the wifi network is called Seagull.";
   const told = record({ instruction: "Take the parking part out.", stats: {} }, { before: [{ instruction: long, answer: "The guide is written." }] });
   assert.match(told, /rubbish goes out on Tuesdays/);
+});
+
+test("words without an order, said soon after a task, are judged by the one who talks", async () => {
+  const asked = [], runs = { talkedAt: Date.now(), talker: { ask: async (w, r) => { asked.push([w, r]); return /practice/.test(w) ? "WORK" : "NOTHING"; } } }, run = { instruction: "Plan my week", result: { text: "The mock test is on Saturday at ten." } };
+  assert.equal(await addsToIt(runs, run, "And Dad says he'll take me out for a practice drive on Sunday at two."), true);
+  assert.match(asked[0][1], /The last task, which is finished: “Plan my week”/);
+  assert.match(asked[0][1], /The mock test is on Saturday/);
+  assert.equal(await addsToIt(runs, run, "The weather is nicer than it was yesterday."), false);
+  asked.length = 0;
+  assert.equal(await addsToIt({ ...runs, talkedAt: Date.now() - 200_000 }, run, "And Dad wants a practice drive too."), false, "long ago");
+  assert.equal(await addsToIt(runs, { instruction: "Plan my week" }, "And Dad wants a practice drive too."), false, "still at work: mayBeMeant");
+  assert.equal(asked.length, 0);
 });

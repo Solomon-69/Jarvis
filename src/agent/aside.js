@@ -57,7 +57,8 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
   return [
     `It is ${new Date(now).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}.`,
     ...before.map((b) => `Before this task the user asked: “${cut(b.instruction, SAID)}”. Jarvis answered: “${cut(b.answer, 300)}”.`),
-    `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished: ${(run.told ?? run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
+    `${run.result ? "The last task, which is finished" : `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished`}: ${(run.told ?? run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
+    run.result?.text ? `What Jarvis said at its end: “${cut(run.result.text, 400)}”` : "",
     steps.length ? `Steps carried out so far (${steps.length}${steps.length > most ? `, the last ${most}` : ""}):\n${steps.slice(-most).join("\n")}` : "No step was carried out yet.",
     screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
   ].filter(Boolean).join("\n");
@@ -85,6 +86,17 @@ export function mayBeMeant(runs, run, words) {
   runs.unsure = plainText(words); // whatever becomes of them, they give no leave for anything (delegate.js steer)
   if (sort(words) !== "change") runs.doubted = plainText(words); // "swap the sink and the cooker": an order, which needs nobody to ask
   return true;
+}
+
+const AFTER = "\n(The task is over, and the microphone hears everybody in the room. When these words add something to it, change it, or want the next thing done: WORK. When they are only talk, or for somebody else: NOTHING. One of the two words, no answer.)";
+const SOON_MS = 120_000;
+
+/** Words that no rule takes as meant for Jarvis, said soon after a task was done ("And Dad says he'll take me out for a practice drive on Sunday at
+ *  two", 27 Dec 2026: left out while the week was being planned): the one who talks decides. */
+export async function addsToIt(runs, run, words, now = Date.now()) {
+  if (!runs.talker || !run?.result || run.instant || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 4) return false;
+  if (now - (runs.talkedAt ?? 0) > SOON_MS) return false;
+  return /^WORK\b/.test((await runs.talker.ask(words + AFTER, record(run)).catch(() => null)) ?? "");
 }
 
 /** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */

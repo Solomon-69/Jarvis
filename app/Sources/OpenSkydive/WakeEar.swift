@@ -9,6 +9,9 @@ final class WakeEar: @unchecked Sendable {
     private static let slowest: TimeInterval = 300
     private static let usedLife: TimeInterval = 600, life: TimeInterval = 1800
     private let heard: (Date) -> Void
+    /// The first moments of a stretch of sound, for the second pair of ears, and when it began.
+    private let first: (Data, Date) -> Void
+    private let second = SecondEar()
     private let locales: [Locale]
     private let lock = NSLock()
     private var recognizers: [StreamingRecognizer] = []
@@ -27,9 +30,10 @@ final class WakeEar: @unchecked Sendable {
     /// Stretches of sound in a row that gave no word at all.
     private var wordless = 0, words = false
 
-    init(_ locales: [Locale], heard: @escaping (Date) -> Void) {
+    init(_ locales: [Locale], heard: @escaping (Date) -> Void, first: @escaping (Data, Date) -> Void = { _, _ in }) {
         self.locales = locales
         self.heard = heard
+        self.first = first
         lock.withLock { renew() }
     }
 
@@ -56,18 +60,26 @@ final class WakeEar: @unchecked Sendable {
                 words = false
                 used = true
                 for (_, b) in before { for r in recognizers { r.append(b) } }
+                second.begin(before.map(\.1))
                 before.removeAll()
             }
             for r in recognizers { r.append(buffer) }
+            if let sound = second.hear(buffer), let onset { tell(sound, onset) }
         } else {
             if let began = onset {
                 onset = nil
                 for r in recognizers { r.cut() }
+                if let sound = second.end() { tell(sound, began) }
                 if words { wordless = 0 } else if loud.timeIntervalSince(began) > 0.8 { wordless += 1 }
             }
             before.append((now, buffer))
             while let first = before.first, now.timeIntervalSince(first.0) > Self.lead { before.removeFirst() }
         }
+    }
+
+    /// Under the lock. Not when the name was just heard anyway.
+    private func tell(_ sound: Data, _ began: Date) {
+        if called < began { first(sound, began.addingTimeInterval(-Self.lead)) }
     }
 
     /// Called every two seconds: replaces the recognizers in a quiet moment, or in the middle of sound that never ends.

@@ -9,6 +9,7 @@
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
 //                                           ends the audio. Text frames back: {text, segment, is_final,
 //                                           is_eof, is_settled?} as sherpa-onnx's server sends, or {error}.
+import { isCalled, samplesOf } from "./called.js";
 import { acceptWebSocket } from "./ws.js";
 import { level } from "./gate.js";
 import { phrasesWithNames } from "./names.js";
@@ -36,6 +37,7 @@ export async function voiceRoute(req, res, url, voice) {
     const act = /^\/voice\/natural\/(install|cancel|remove)$/.exec(url.pathname)?.[1];
     if (act) { voice.natural[act](); return json(res, 200, voice.natural.state()); }
     const b = await body(req);
+    if (url.pathname === "/voice/called") { const text = await voice.hearOnce(samplesOf(b.pcm)); return json(res, 200, { called: isCalled(text) }); }
     switch (url.pathname) {
       case "/voice/models/install": voice.install(b.id); break;
       case "/voice/models/cancel": voice.cancel(b.id); break;

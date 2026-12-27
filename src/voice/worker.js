@@ -129,6 +129,9 @@ process.on("message", (m) => {
       case "load":
         load(m).then(() => send({ type: "ready" }), (e) => send({ type: "error", message: e.message }));
         break;
+      case "once": // a piece of sound by itself (called.js)
+        Promise.resolve(ear ? ear.decode(m.samples) : "").catch(() => "").then((text) => send({ type: "once", id: m.id, text }));
+        break;
       case "names":
         ear?.names(m.list);
         break;

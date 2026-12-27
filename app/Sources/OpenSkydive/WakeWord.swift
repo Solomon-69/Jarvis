@@ -76,7 +76,8 @@ final class WakeWord: ObservableObject {
 
     private func open() {
         guard let locales else { return }
-        let ear = WakeEar(locales, heard: { [weak self] at in Task { @MainActor in self?.woke(at) } })
+        let ear = WakeEar(locales, heard: { [weak self] at in Task { @MainActor in self?.woke(at) } },
+                          first: { [weak self] sound, at in Task { @MainActor in await self?.look(sound, at) } })
         do {
             id = try Microphone.shared.add { ear.hear($0) }
             self.ear = ear
@@ -104,6 +105,13 @@ final class WakeWord: ObservableObject {
         close()
         Microphone.shared.restart()
         open()
+    }
+
+    /// The voice model reads the first moments too (SecondEar): the Mac's dictation misses a call said very fast.
+    private func look(_ sound: Data, _ at: Date) async {
+        guard wanted, !busy(), await AgentClient(base: URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)")!).called(sound), !busy() else { return }
+        ListeningLog.note("the second ear heard the name")
+        woke(at)
     }
 
     private func woke(_ at: Date) {

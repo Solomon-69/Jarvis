@@ -98,6 +98,9 @@ struct AgentClient {
     /// "Stop listening": what is small ends, what is important is finished.
     func windDown() async { _ = try? await post("agent/wind-down", [:]) }
 
+    /// Whether these first moments of sound (16 bit, 16 kHz) hold the call "Hey Jarvis".
+    func called(_ sound: Data) async -> Bool { (try? await post("voice/called", ["pcm": sound.base64EncodedString()], timeout: 3))?.1["called"] as? Bool ?? false }
+
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
         var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
         req.httpMethod = "POST"
