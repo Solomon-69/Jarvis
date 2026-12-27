@@ -40,12 +40,16 @@ enum VoicePause {
     /// "… and the sea they flow into.": the last word looks like the middle of a sentence, and is its end.
     private static let ends = #"(?:\S+ ){4,}(?:they|it|he|she|we|you|i)(?:'\w+)?(?: \w+){1,2} (?:into|from|with|for|to|about|of|in|on)$"#
 
+    /// "Which town are we moving to?" (27 Dec 2026: held for 4.5 s): a question that asks for the thing after its last little word is whole.
+    private static let asked = #"^(?:(?:and|so|ok|okay|jarvis) )*(?:what|which|who|whose|where)\b(?: \S+){2,} (?:to|for|with|from|about|of|in|on|into|at|by|like)$"#
+
     /// The pause for these words: short once they can stand as a request, the user's own choice otherwise and when it was set longer.
     /// `goesOn`: the words follow, within a breath, a request that was sent already.
     static func wait(for text: String, chosen: Double, goesOn: Bool = false) -> Double {
         guard chosen <= standard else { return chosen }
         let words = text.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
         if text.last == "." || text.last == "?", words.joined(separator: " ").range(of: ends, options: .regularExpression) != nil { return min(chosen, careful) }
+        if text.last == "?", words.joined(separator: " ").range(of: asked, options: .regularExpression) != nil { return min(chosen, careful) }
         if words.count >= 2, let last = words.last, open.contains(last) || words.joined(separator: " ").range(of: leadIn, options: .regularExpression) != nil { return thinking }
         guard let last = words.last, !text.hasSuffix(",") else { return chosen }
         // Words to be written down come with pauses of their own.

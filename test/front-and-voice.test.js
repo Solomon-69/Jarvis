@@ -62,5 +62,18 @@ test("later in a conversation only words meant for the app go through", async ()
 
 test("a reason and an order in one sentence is a request, also without the name", () => {
   assert.equal(plainlyMeant("My uncle can't have cow's milk, so please add pecorino romano as well, and put a star next to the ones he can eat.", {}), true);
-  assert.equal(plainlyMeant("He was late again, so we went without him.", {}), false);
+  assert.equal(plainlyMeant("Wait, they want the blue diamond too, so pick that up before you go out.", {}), true);
+  for (const talk of ["He was late again, so we went without him.", "It was raining, so nobody came to the party.", "The shop was shut, so much for that idea.", "I was tired, so I went to bed.", "It's cold, so wearing a scarf helps."]) assert.equal(plainlyMeant(talk, {}), false, talk);
+});
+
+test("a question that begins with a little word is a question", () => {
+  for (const q of ["On which day did I say my talk is?", "In what year was it built?", "For how many people is the table?"]) assert.equal(plainlyMeant(q, {}), true, q);
+  assert.equal(plainlyMeant("On the way home we stopped for bread.", {}), false);
+});
+
+test("what puts a mistake right is meant for Jarvis, once it did something", () => {
+  const after = { lastAnswer: "The article is written." };
+  for (const t of ["Oh, I counted wrong, there were 24 jars, not 18.", "My mistake, the meeting is on Tuesday.", "The parcel was for my neighbour, not my sister."]) assert.equal(plainlyMeant(t, after), true, t);
+  assert.equal(plainlyMeant("Oh, I counted wrong, there were 24 jars, not 18.", {}), false);
+  for (const t of ["She said it was cheaper there, not here.", "The weather is lovely today."]) assert.equal(plainlyMeant(t, after), false, t);
 });

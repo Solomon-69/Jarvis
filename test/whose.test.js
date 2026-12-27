@@ -73,7 +73,26 @@ test("a second person comes in by the name, and a voice from before is known aga
 
 test("two pieces that are plainly somebody else, or three that hardly are the user, and one that is ends it", () => {
   const w = new Whose({ print });
-  w.user = { limit: 0.3, own: [], pieces: [] };
+  w.user = { limit: 0.3, own: [], pieces: [] }; w.sure = true;
   const after = (...likes) => { w.low = 0; for (const l of likes) w.low = w.count(l); return w.other; };
   assert.deepEqual([after(0.1), after(0.1, 0.2), after(0.35, 0.36), after(0.35, 0.36, 0.34), after(0.1, 0.5, 0.1), after(0.39, 0.39, 0.39)], [false, true, false, true, false, false]);
+});
+
+test("a short question of the user in the middle of somebody else's talk is read, and only that", async () => {
+  const { out, whose } = await listen([[1, 5], [0, 1.2]]);
+  await whose.meant(out[0].text);
+  const again = await listen([[2, 6], [1, 1.5], [2, 8], [0, 1.5]], { whose });
+  const own = again.out.find((o) => /ann/.test(o.text));
+  assert.ok(+/ann ([\d.]+)/.exec(own.text)[1] >= 1.2, JSON.stringify(again.out));
+  assert.ok(+(/bob ([\d.]+)/.exec(own.text)?.[1] ?? 0) < 2.6, own.text);
+});
+
+test("a new voice that is a little like the last conversation's is not taken for it, and nothing of it is cut out", async () => {
+  // Cat is as like Ann as two voices through one loudspeaker are (0.55).
+  const cat = AVERAGE.map((_, i) => 0.55 * FACES[1][i] + 0.84 * FACES[2][i]), mixed = async (x) => { const n = x.filter((v) => v === 1).length / x.length; return AVERAGE.map((a, i) => a + n * FACES[1][i] + (1 - n) * cat[i]); };
+  const known = new Known(), a = await listen([[1, 5], [0, 1.2]], { whose: new Whose({ print: mixed, known }) });
+  await a.whose.meant(a.out[0].text);
+  const next = new Whose({ print: mixed, known }), b = await listen([[2, 9], [0, 1.2]], { whose: next });
+  assert.ok(+/bob ([\d.]+)/.exec(b.out[0].text)[1] > 8.8, JSON.stringify(b.out));
+  assert.equal(next.user, null);
 });

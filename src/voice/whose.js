@@ -11,6 +11,13 @@ export const PIECE = 2 * RATE, STEP = RATE / 4;
 const VOICED = 0.6;            // of a piece has to be voice, else it says nothing about whose
 const LOWEST = 0.2, HIGHEST = 0.35, SHARE = 0.4; // below this likeness it is somebody else: a share of how alike the user's own pieces are
 const HARDLY = 0.08;
+// A short question in the middle of somebody else's talk never fills two seconds. While others talk, the last second is looked at too: 87 % of the
+// user's own seconds are this alike, 1 % of other people's.
+const SECOND = RATE, SURE = 0.3, HOLDS = 0.75 * RATE;
+// A voice is only taken for one of an earlier conversation when it is far more alike than two people ever were (0.41), twice in a row; and until this
+// conversation has shown whose it is, only what is plainly a stranger is silenced. 27 Dec 2026: another voice was taken for the last one, and
+// whole pieces of its sentences were cut out.
+const KNOWN = 0.62;
 const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
@@ -33,7 +40,7 @@ export function person(pieces) {
 /** The people of earlier conversations, newest first: known again from their first two seconds. */
 export class Known {
   constructor() { this.people = []; }
-  find(v) { return this.people.find((p) => likeness(v, p.own) >= ALIKE) ?? null; }
+  find(...pieces) { return this.people.find((p) => pieces.every((v) => likeness(v, p.own) >= KNOWN)) ?? null; }
   keep(p, was) { this.people = [p, ...this.people.filter((x) => x !== was && x !== p && likeness(x.own, p.own) < ALIKE)].slice(0, PEOPLE); }
 }
 
@@ -42,11 +49,14 @@ export class Whose {
   constructor({ print, known = new Known(), log = () => {} }) {
     Object.assign(this, { print, known, log });
     this.at = 0; this.ring = new Float32Array(0); this.voiced = []; this.since = 0; this.still = 0;
-    this.heard = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0;
+    this.heard = []; this.own = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0; this.mine = -Infinity;
+    this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
   }
 
+  get limit() { return this.sure ? this.user.limit : LOWEST; }
+
   /** Somebody else is speaking just now. */
-  get other() { return this.low >= 2; }
+  get other() { return this.low >= 2 && this.at - this.mine > HOLDS; }
 
   /** One window of sound, and whether it holds a voice; answers whether it holds the user's (or one not known yet). */
   feed(window, voice) {
@@ -58,38 +68,47 @@ export class Whose {
     this.still = voice ? 0 : this.still + window.length;
     if (this.still >= PAUSE) { this.low = 0; this.fresh = this.at; }
     this.since += window.length;
-    if (voice && this.since >= STEP && ring.length === PIECE && this.voiced.filter(Boolean).length >= VOICED * this.voiced.length) { this.since = 0; this.look(ring.slice(), this.at); }
+    if (voice && this.since >= STEP && ring.length === PIECE && this.voiced.filter(Boolean).length >= VOICED * this.voiced.length) {
+      this.since = 0;
+      this.look(ring.slice(), this.at);
+      if (this.low >= 1) this.look(ring.slice(-SECOND), this.at, true);
+    }
     return voice && !this.other;
   }
 
-  look(samples, to) {
+  look(samples, to, short = false) {
     const p = this.print(samples).then((raw) => {
       if (!raw?.length) return;
       const v = centred(raw);
+      if (short) {
+        if (this.user && likeness(v, this.user.own) >= Math.max(SURE, this.limit + HARDLY)) { this.mine = Math.max(this.mine, to); this.own.push({ from: to - samples.length, to }); if (this.own.length > 160) this.own.shift(); }
+        return;
+      }
       this.heard.push({ from: to - samples.length, to, v });
       while (this.heard.length && this.heard[0].to < this.at - KEEP) this.heard.shift();
-      if (!this.user) { const one = this.known.find(v); if (one) { this.user = one; this.log("a voice known from before"); } }
+      if (!this.user && this.heard.length > 1) { const one = this.known.find(v, this.heard.at(-2).v); if (one) { this.user = one; this.log("a voice known from before"); } }
       if (this.user && to > this.fresh) this.low = this.count(likeness(v, this.user.own));
     }, () => {}).finally(() => this.under.delete(p));
     this.under.add(p);
   }
 
   /** Two pieces in a row that are plainly not the user, or three that hardly are. */
-  count(like) { return like < this.user.limit ? this.low + 1 : like < this.user.limit + HARDLY ? this.low + 0.67 : 0; }
+  count(like) { return like < this.limit ? this.low + 1 : like < this.limit + HARDLY ? this.low + 0.67 : 0; }
 
   /** `samples`, which began at `from`, without what somebody else said: { samples, theirs: the share of others, 0 to 1 }. */
   async only(samples, from) {
     if (this.under.size) await Promise.all(this.under);
     if (!this.user) return { samples, theirs: 0 };
     const pieces = this.heard.filter((h) => h.to > from && h.from < from + samples.length).map((h) => ({ ...h, like: likeness(h.v, this.user.own) }));
-    if (!pieces.some((h) => h.like < this.user.limit)) return { samples, theirs: 0 };
+    if (!pieces.some((h) => h.like < this.limit)) return { samples, theirs: 0 };
     const out = samples.slice();
     let theirs = 0, known = 0;
     for (let i = 0; i < out.length; i += STEP) {
       const mid = from + i + STEP / 2, over = pieces.filter((h) => h.from <= mid && h.to >= mid), near = over.filter((h) => Math.abs((h.from + h.to) / 2 - mid) <= NEAR), ask = near.length ? near : over;
       if (!ask.length) continue;
+      if (this.own.some((h) => h.from <= mid && h.to >= mid)) { known += 1; continue; }
       known += 1;
-      if (ask.every((h) => h.like < this.user.limit)) { out.fill(0, i, i + STEP); theirs += 1; }
+      if (ask.every((h) => h.like < this.limit)) { out.fill(0, i, i + STEP); theirs += 1; }
     }
     return { samples: theirs ? out : samples, theirs: known ? theirs / known : 0 };
   }
@@ -105,12 +124,13 @@ export class Whose {
     const said = this.heard.filter((h) => h.from >= one.from - RATE / 2 && h.to <= one.to + RATE / 2).map((h) => h.v);
     if (!said.length) return;
     const was = this.user;
-    const same = was && said.some((v) => likeness(v, was.own) >= was.limit);
-    if (was && !same && !NAMED.test(one.text)) return; // not the user, and not called by name: nothing to learn from
+    const like = was ? said.map((v) => likeness(v, was.own)).sort((a, b) => a - b)[said.length >> 1] : 0, same = was && like >= ALIKE;
+    if (was && this.sure && !same && !NAMED.test(one.text)) return; // not the user, and not called by name: nothing to learn from
     const seed = same ? was.own : said[0], more = said.filter((v) => likeness(v, seed) >= ALIKE);
     if (!more.length) return;
     this.user = person([...(same ? was.pieces : []), ...more].slice(-POOL));
     this.known.keep(this.user, same ? was : null);
+    this.sure = true;
     if (!same) { this.low = 0; this.log(was ? "another voice, called by name" : "the voice of this conversation"); }
   }
 

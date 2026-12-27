@@ -91,7 +91,7 @@ export function plainRequestElsewhere(text) {
 }
 
 // A question in the middle of a conversation is for the app; one about "he", "she" or "we" is people talking.
-const QUESTION = /^\W*(?:(?:and|so|ok(?:ay)?|et|y)[\s,]+)?(?:open|close|what(?:'s|’s)?|who(?:'s|’s)?|when|where(?:'s|’s)?|which|how|why|quel(?:le)?s?|qui|quand|combien|comment|pourquoi|qu'est-ce|que|qué|quién|cuándo|cuánto|cómo|dónde)\s+(?!.*\b(?:he|she|we|they|him|her|did you)\b)\S+/i;
+const QUESTION = /^\W*(?:(?:and|so|ok(?:ay)?|et|y)[\s,]+)?(?:(?:on|in|at|by|for|from|to|until|since|with) (?=(?:what|which|whose|who|how)\b))?(?:open|close|what(?:'s|’s)?|who(?:'s|’s)?|when|where(?:'s|’s)?|which|how|why|quel(?:le)?s?|qui|quand|combien|comment|pourquoi|qu'est-ce|que|qué|quién|cuándo|cuánto|cómo|dónde)\s+(?!.*\b(?:he|she|we|they|him|her|did you)\b)\S+/i;
 const SHORT_REPLY = /^\W*(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|do it|go on|go ahead|both|all of them|(?:the )?(?:first|second|third|last|other)(?: one)?|oui|non|d'accord|vas-y|si|vale)\b/i;
 const CORRECTS = /^\W*(?:no\b|not (?:that|the|this)\b|actually\b|wait\b|instead\b|i meant?\b|sorry\b|also\b|and (?:then|also)\b|undo\b|again\b|never ?mind\b|non\b|plutot\b|en fait\b)/i;
 /** Words that put right what was just asked ("no, the other one"). */
@@ -101,12 +101,15 @@ export const corrects = (text) => CORRECTS.test(String(text ?? ""));
  * A take after the first one of a conversation, with no model to judge it: the microphone also hears talk that is meant for somebody
  * else, so only words that ask for something, answer the question just asked or correct the task in progress go through.
  */
+// "Oh, I counted wrong, there were 24 jars, not 18" (left out, 27 Dec 2026): what was asked for rests on a mistake. It gives no order, and means one.
+const MISTAKEN = /\b(?:(?:counted|said|told you|got|had|wrote|heard|read) (?:it |that |this |them )?wrong(?:ly)?|my mistake|(?:made|was) a mistake|i was wrong|that(?:'s| is| was) (?:wrong|not right)|i mixed (?:it|that|them|those|the \w+) up)\b|\b(?:is|are|was|were|it's|there's|i have|we have|i've got|we've got)\b[^.?!]{1,60}, not (?:the |a |an )?[\p{L}\p{N}' -]{2,24}[.!]?$/iu;
 export function plainlyMeant(text, { running, lastAnswer } = {}) {
   if (plainRequest(text) || plainRequestElsewhere(text)) return true;
   const n = String(text).trim().split(/\s+/).length;
   if (/\?\s*$/.test(lastAnswer ?? "") && n <= 12) return true;
   if (n >= 2 && n <= 16 && QUESTION.test(text)) return true;
   if (running && CORRECTS.test(text) && n >= 2) return true;
+  if ((running || lastAnswer) && MISTAKEN.test(text) && !TO_OTHERS.test(text)) return true;
   if (SO_DO.test(text)) return true; // "my uncle can't have cow's milk, so please add pecorino as well" (left out, 27 Dec 2026)
   return n <= 4 && SHORT_REPLY.test(text) && !!running;
 }
@@ -115,7 +118,9 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
 // "nothing" when it held no request (delegate-verdict.js), so only talk that is plainly about or to other people is left out here.
 const TO_OTHERS = /^\W*(?:(?:and|so|yeah|no|well|oh)[\s,]+)*(?:he|she|they|we|mum|mom|dad|il|elle|ils|elles|nous|on|él|ella|ellos)\b|\b(?:love you|see you|bye|good ?night|how are you|dinner'?s)\b/i;
 // "He's already drawn Neptune, so leave that one out and put Mercury in instead" (left out, 27 Dec 2026): it is about somebody, and asks for something.
-export const SO_DO = /[,.;]\s*(?:so|then)\s+(?:please\s+|just\s+|can you\s+|could you\s+)?(?:leave|put|take|swap|change|use|make|move|add|remove|delete|drop|skip|replace|write|send|open|close|give|do|keep|start|stop|turn|show|find|include|exclude|tell|check|set|cut|begin)\b/i;
+// Any verb may stand there ("so pick that up before you go out", left out as well), so what is listed is what begins no order.
+const NO_ORDER = "i|we|he|she|they|it|you|one|that|this|these|those|there|here|the|an?|my|our|his|her|their|your|its|much|many|far|long|few|little|on|what|who|which|why|how|when|where|is|are|was|were|am|did|does|has|have|had|will|would|should|may|might|must|no|not|nobody|everybody|everyone|somebody|someone|some|all|both|only|now|today|tonight|tomorrow|yesterday|yeah|yes|yep|ok|okay|well|anyway|sorry|basically|actually|maybe|perhaps|probably|obviously|of|in|at|to|for|as|if|because|even|good|nice|bad|sad|cute|funny|tired|hungry|happy|glad|sure|very|really|just (?:the|a|i|we|he|she|they|it)|\\w+ing|\\w+ed|\\w+ly|mum|mom|dad|people|nothing|everything|something|can't|couldn't|won't|wouldn't|let's (?:eat|go home)";
+export const SO_DO = new RegExp(`[,.;]\\s*(?:so|then)\\s+(?:please\\s+|can you\\s+|could you\\s+|just\\s+)?(?!(?:${NO_ORDER})\\b)[a-z]+\\s+\\S+`, "i");
 export const GOES_ON_MS = 12_000;
 export function goesOnTalking(text, { sinceLast = Infinity } = {}) {
   return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && (!TO_OTHERS.test(text) || SO_DO.test(text));
