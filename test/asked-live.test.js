@@ -4,6 +4,8 @@ import { searchesIn } from "../src/agent/live/searches.js";
 import { placesIn } from "../src/agent/live/places.js";
 import { planPart } from "../src/agent/live/plan.js";
 import { single, siteThere } from "../src/agent/live/no-such-site.js";
+import { runSearchTab } from "../src/agent/live/search-tab.js";
+import { tabFor } from "../src/agent/same-tab.js";
 import { runWebGo, runWebThere } from "../src/agent/live/web-tools.js";
 
 const looks = (t) => searchesIn(t).items.map((x) => (x.closed ? x.q : `${x.q} …`)), goes = (t) => placesIn(t, planPart).map((x) => x.url ?? x.open);
@@ -15,6 +17,23 @@ test("a thing to look up can be said as a question, and several in one sentence"
   assert.deepEqual(looks("Can you look up who wrote Middlemarch, and find out how old the Sphinx is."), ["who wrote Middlemarch", "how old the Sphinx is"]);
   assert.deepEqual(looks("Google where the Bayeux Tapestry is kept and open Google Maps at Covent Garden."), ["where the Bayeux Tapestry is kept"]);
   assert.deepEqual(looks("Search for how to fold a fitted sheet, then open YouTube."), ["how to fold a fitted sheet"]);
+});
+test("a question is for the web wherever one is, a plain search is for the site that is open", () => {
+  const q = "and for my sister look up how many islands the Faroe Islands have, and find";
+  for (const at of [{}, { site: "google maps" }, { app: "Notes" }]) assert.deepEqual(searchesIn(q, at).items.map((x) => x.q), ["how many islands the Faroe Islands have"]);
+  assert.deepEqual(searchesIn("search for how to fold a fitted sheet, then", { site: "youtube" }).items, []);
+  assert.deepEqual(searchesIn("look up the height of Ben Nevis, then", { site: "youtube" }).items, []);
+  assert.deepEqual(looks("look up how tall is, and find"), []);
+  assert.deepEqual(looks("I made this for my sister look up how tall Ben Nevis is, and"), []);
+});
+test("a place on the map opens in a tab of its own and is not written over", async () => {
+  const went = [], url = "https://www.google.com/maps/search/Rossio%20Square", x = { page: async () => ({ url: "https://www.google.com/search?q=a", title: "t" }), go: async (a, u, o) => { went.push([u, o.newTab]); return true; } };
+  assert.match((await runSearchTab({ url, app: "Safari" }, { rt: { engine: { x } } })).text, /^ok/);
+  assert.deepEqual(went, [[url, true]]);
+const own = { page: async () => ({ url, title: "Rossio" }), opened: { ownInFront: async () => true } };
+  assert.equal(await tabFor(own, "Safari", "https://www.google.com/search?q=a", { words: "" }), "new");
+  assert.equal(await tabFor(own, "Safari", "https://www.google.com/maps/search/Galata%20Bridge", { words: "" }), "new");
+  assert.equal(await tabFor(own, "Safari", "https://www.google.com/maps/dir/Rossio/Belem", { words: "" }), "same");
 });
 test("the question is taken once something else has begun after it", () => {
   assert.deepEqual(looks("please look up how tall Arthur's"), []);

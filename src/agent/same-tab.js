@@ -17,6 +17,10 @@ const FRONT = /^\/(?:(?:wiki\/)?Main_Page|home|index\.\w+|[a-z]{2}(?:-[a-z]{2})?
 const PLAYS = /(?:^|\.)(?:youtube|vimeo|dailymotion|twitch|netflix|spotify|soundcloud|deezer|bandcamp|tiktok)\.\w+$/i;
 export const passing = (u) => { try { const { pathname, searchParams, host } = new URL(u); return FRONT.test(pathname) || LIST.test(pathname) || ASKS.some((k) => searchParams.has(k)) || PLAYS.test(host); } catch { return false; } };
 
+/** A map that was opened is what was asked for, not a list one passes through: the next search wrote over Rossio Square (speak-more, 27 Dec 2026). The way there goes on in it. */
+const path = (u) => { try { return new URL(u).pathname; } catch { return ""; } };
+const leavesMap = (at, url) => /^\/maps\/(?:place|search|@)/.test(path(at)) && !/^\/maps\/dir\b/.test(path(url));
+
 const decoded = (u) => { try { return decodeURIComponent(u.replace(/\+/g, " ")); } catch { return u; } }, bare = (s) => String(s).toLowerCase().replace(/[\s\p{P}]+/gu, " ");
 
 /** "same" or "new". `asked`: the tab the plan itself named ("same" when its words went on in the page they had just opened). */
@@ -27,7 +31,7 @@ export async function tabFor(x, app, url, { asked = null, words = heardText() } 
   if (page && !page.none && EMPTY.test(at)) return "same";
   if (!/^https?:/.test(at)) return asked ?? "new";
   const here = asked === "same" || HERE.test(words);
-  if (!here && (!related(at, url) || !passing(at))) return "new";
+  if (!here && (!related(at, url) || !passing(at) || leavesMap(at, url))) return "new";
   if (WORK.test(at)) return "new";
   if (!here && !(await x.opened?.ownInFront?.(app).catch(() => false))) return "new"; // the user's, or nobody knows whose
   const draft = await x.draft?.(app).catch(() => null);

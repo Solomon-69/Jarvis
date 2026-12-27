@@ -17,7 +17,7 @@ import { drawLines } from "./draw-step.js";
 import { pressKey } from "./keyrepeat.js";
 import { resultForStep, resultForError, summarizeEffects, onlyRead } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
-import { checkSecureTyping } from "./secrets/field.js";
+import { checkSecureTyping } from "./secrets/field.js"; import { onNewPage, pageStep } from "./new-page.js";
 import { checkDescription } from "./rules/index.js";
 import { inOrder } from "./fast/feed.js"; import { fastStep, isFastStep } from "./fast/steps.js"; import { namedTargets } from "./fast/targets.js";
 
@@ -133,6 +133,7 @@ export class Engine {
   async act(app, step, located, hooks = {}) {
     const sig = hooks.signal;
     const on = (action, point, size, label) => hooks.onStep?.({ app, action, point, size, label });
+    pageStep(this, app, step);
     if (isQuitStep(step, this.x)) { checkAbort(sig); return quitStep(this.x, app, on); }
     if (isFastStep(step)) { checkAbort(sig); const note = await fastStep(this, app, step, { signal: sig, on, target: hooks.target ?? namedTargets(this.x, app, { signal: sig }) }); if (note !== null) return note; }
     if ("click" in step) {
@@ -148,7 +149,7 @@ export class Engine {
       if (quick) await sleep(Math.max(0, ROW_MS - (Date.now() - begun)), sig);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
-    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
+    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); await onNewPage(this, app, sig); return this.typeText(app, step.type, sig); }
     if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
     if ("scroll" in step) {
       const { direction, pages } = step.scroll;

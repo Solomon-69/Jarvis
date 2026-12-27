@@ -47,6 +47,8 @@ export const mapsAt = (words) => {
   return m && !/\b(?:my|our|your|his|her|their|it|that|this|there|here|same|home|work)\b/i.test(m[1]) ? SITES["google maps"][1](m[1].replace(/^the\s+/i, "")) : null;
 };
 export const isKnownAddress = (url) => Object.values(SITES).some(([u]) => u === url);
+/** A place on Google Maps: `mapsAt` made it. */
+export const isMapsPlace = (url) => String(url).startsWith(SITES["google maps"][1](""));
 const call = (name, args) => ({ name, args });
 
 /** What a part of a sentence asks of the web, with `at`: { site, browser } where the sentence has got to. { calls, at, ends } or null. */

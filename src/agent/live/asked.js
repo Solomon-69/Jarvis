@@ -7,6 +7,8 @@ const ASKS = /^(?:how|what|when|where|who|which)$/, FEWEST = 3, MOST = 14;
 const OWN = /\b(?:i|i'm|i've|we|you|he|she|they|my|mine|our|your|his|their|it|its|it's|this|that|these|those|them|him|there|here|files?|folders?|notes?|e-?mails?|messages?|tabs?|windows?|desktop|calendar|mac|computer|jarvis)\b/i;
 // Said so far, and more is coming: "how tall Arthur's …", "how old the …".
 const HANGS = /(?:'s|\b(?:and|or|but|so|then|of|the|a|an|in|at|to|for|from|by|on|with|many|much|how|what|when|where|who|which))$/i;
+// "how tall is, …": the recogniser put a stop where the name was still to come.
+const HALF = /^\S+(?:\s+\S+)?\s+(?:is|are|was|were|does|do|did|has|have|had|can|will)$/i;
 const JOIN = new Set(["and", "then", "but", "so"]);
 const ends = (w) => /[,.;:!?…]["”’)]*$/.test(w), stops = (w) => /[.!?;…]["”’)]*$/.test(w);
 
@@ -21,5 +23,5 @@ export function askedAt(all, plain, i, { web = true, next = () => false } = {}) 
   }
   const said = all.slice(i, to).join(" "), it = said.replace(/[\s,.;:!?…"“”]+$/g, ""), n = to - i;
   const named = all.slice(i + 1, to).some((w) => /^["“(]?\p{Lu}/u.test(w) && bare(w) !== "i");
-  return { it, words: said, from: i, to, closed, good: n >= FEWEST && n <= MOST && (closed || !HANGS.test(it.replace(/’/g, "'"))) && !OWN.test(it) && (web || named) };
+  return { it, words: said, from: i, to, closed, good: n >= FEWEST && n <= MOST && !HANGS.test(it.replace(/’/g, "'")) && !HALF.test(it) && !OWN.test(it) && (web || named) };
 }

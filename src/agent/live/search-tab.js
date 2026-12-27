@@ -6,13 +6,13 @@ import { whichBrowser } from "../browser.js";
 import { exec } from "../native-tools/sh.js";
 import { tidyOf } from "../tidy.js";
 import { typeAddress } from "../weblink.js";
-import { isKnownAddress } from "./sites.js";
+import { isKnownAddress, isMapsPlace } from "./sites.js";
 
 const EMPTY = /^(?:|about:blank|favorites:.*|topsites:.*|chrome:\/\/(?:newtab|new-tab-page).*|edge:\/\/newtab.*)$/i;
 const asked = (url) => { try { return new URL(url).searchParams.get("q") ?? ""; } catch { return ""; } };
 
 export async function runSearchTab({ url, app: named, first = false } = {}, { rt, run = exec } = {}) {
-  const place = isKnownAddress(url), q = asked(url);
+  const place = isKnownAddress(url) || isMapsPlace(url), q = asked(url);
   if (!place && (!q || !/^https:\/\/www\.google\.com\/search\?/.test(url))) return { text: "error: not a search" };
   const x = rt?.engine?.x, app = named ?? (await whichBrowser("open_app")).app, show = !hands.apart, ok = { app, text: place ? `ok: ${new URL(url).host} is open in a new tab` : `ok: Google is searching for ${q}` };
   const at = await x?.page?.(app).catch(() => null);
@@ -26,6 +26,7 @@ export async function runSearchTab({ url, app: named, first = false } = {}, { rt
 const quoted = (s) => `"${String(s).replace(/["\\]/g, "")}"`;
 /** Closes the tab of this one search, wherever it is; every other tab stays. Only Safari lets that be done without a question. */
 export async function closeSearchTab({ url, app = "Safari" }, { script = applescript } = {}) {
+  if (isMapsPlace(url)) return { ok: false, text: "the map is still open" }; // its address changes as soon as it has loaded, so which tab it was is not sure
   const place = isKnownAddress(url), q = place ? new URL(url).host : asked(url), one = encodeURIComponent(q);
   if (!q || app !== "Safari") return { ok: false, text: `the tab of the search for ${q || "nothing"} is still open in ${app}` };
   const ways = [...new Set([`q=${one}`, `q=${one.replace(/%20/g, "+")}`, encodeURIComponent(`q=${one}`), encodeURIComponent(`q=${one.replace(/%20/g, "+")}`)])];

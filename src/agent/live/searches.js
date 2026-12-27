@@ -47,13 +47,21 @@ function verbAt(plain, i) { return VERBS.find((v) => v.every((w, k) => plain[i +
 /** "When I clap, open Notes": not now. */
 export const later = (clause) => /^\W*(?:(?:and|then|but|so)\s+)*(?:when|whenever|if|once|as soon as|after|before|unless|until|every|each time|tomorrow|tonight|later|at \d|in (?:\d+|an?|five|ten) (?:min|hour|sec|moment))/i.test(clause);
 
+/** "And for my sister look up …": whom it is for, said first and without a comma. */
+const FOR = /^(?:(?:and|also|so|then|now)\s+)*for\s+(?:(?:my|our|the|a|his|her|their)\s+)?\S+(?:\s+\S+)?(?:\s+(?:please|can you|could you))?$/;
+function forWhom(all, plain, i) {
+  let from = i;
+  while (from > 0 && !stops(all[from - 1])) from--;
+  return FOR.test(plain.slice(from, i).join(" "));
+}
+
 /** Is word i where a request can begin, with only words of politeness since the last stop? */
 export function begins(all, plain, i) {
   for (let k = i - 1; k >= 0; k--) {
     if (ends(all[k])) return !(k === i - 1 && /^(?:i|we|you|they)$/.test(plain[k]));
     if (k in BROWSERS || Object.hasOwn(BROWSERS, plain[k])) continue;
     if (JOIN.has(plain[k]) && k === i - 1) return !QUESTION.test(plain[0]); // "… and find"
-    if (!POLITE.has(plain[k])) return false;
+    if (!POLITE.has(plain[k])) return forWhom(all, plain, i);
     if (k === i - 1 && (plain[k] === "i" || (plain[k] === "you" && !/^(?:can|could|would|will)$/.test(plain[k - 1] ?? "")))) return false; // "I find it nice"
   }
   return true;
@@ -97,7 +105,9 @@ export const searchesIn = (text, at) => righted(text, (t) => plainSearches(t, at
 /** The same of words that do not turn round: { app, items: [{ q, it, about, from, to, closed }] }, each `closed` once something else has begun. */
 function plainSearches(text, { site = null, app = null } = {}) {
   const all = wordsOf(text), plain = all.map(bare), items = [];
-  if (all.length < 2 || (site && site !== "google" && site !== "web") || app) return { app: null, items };
+  // On another site or in an app a search is for that place; "look up how many …" is a question for the web wherever one is.
+  const elsewhere = (site && site !== "google" && site !== "web") || app;
+  if (all.length < 2) return { app: null, items };
   let browser = null;
   for (let i = 0; i < all.length && items.length < MOST; i++) {
     const long = verbAt(plain, i);
@@ -108,10 +118,11 @@ function plainSearches(text, { site = null, app = null } = {}) {
     const question = askedAt(all, plain, i + long + out, { web: !loosely, next: (k) => OTHER.has(plain[k]) || verbAt(plain, k) > 0 });
     if (question) {
       const { it, words, from, to, closed, good } = question;
-      if (good) items.push({ q: it, it, about: null, from, to, closed, words });
+      if (good && !(elsewhere && plain[i] === "search")) items.push({ q: it, it, about: null, from, to, closed, words });
       i = Math.max(i, to - 1);
       continue;
     }
+    if (elsewhere) break;
     const { list, over } = pieces(all, plain, i + long), commas = list.some((x) => x.after === "comma"), strict = NEEDS_THING.has(plain[i]), loose = /^(?:find|look for)$/.test(plain.slice(i, i + long).join(" ").replace(/ me$/, ""));
     browser = [...before.matchAll(NAMED)].at(-1)?.[1] ?? browser;
     let about = null, was = null, seen = 0;
