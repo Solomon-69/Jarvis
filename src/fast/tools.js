@@ -33,6 +33,7 @@ const JOBS = {
   system_popup: "Read a pop-up in front of everything, or answer one of an app.",
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
+  close_opened: "Closes all you opened in this conversation (windows, tabs, Finder, apps) and nothing of the user's; for that always this, never one by one.",
   login: "A page or app the task needs wants the user signed in: says how this site is signed in to, or asks them once and remembers it.",
   sound_rule: "Do one thing whenever a sound is heard: \"when I clap, stop the music\". words: one plain command without thinking (press the space key, pause, press <exact button name>). Set it as soon as the thing it acts on is there.",
   hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",
@@ -71,7 +72,7 @@ const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. to
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
 // These do something: the final words can come with the call (agent/delegate.js withSay), which saves a round.
-const DOES = new Set(["new_note", "calendar", "reminders", "document", "textedit", "pages", "numbers", "files", "notes", "keynote", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front", "remember"]);
+const DOES = new Set(["new_note", "calendar", "reminders", "document", "textedit", "pages", "numbers", "files", "notes", "keynote", "mac_settings", "system_appearance", "system_popup", "shortcuts", "in_front", "remember", "close_opened"]);
 const withSay = (name, schema) => (DOES.has(name) ? { ...schema, properties: { ...schema.properties, say: { type: "string" } } } : schema);
 
 let made = null;

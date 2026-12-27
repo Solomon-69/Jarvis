@@ -37,6 +37,7 @@ import { REMEMBER_HELP, REMEMBER_PROPERTIES, runRemember, wantsRemember } from "
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
 import { SLIDES_HELP, SLIDES_PROPERTIES, runSlides } from "./slides.js";
 import { SHORTCUTS_HELP, SHORTCUTS_PROPERTIES, runShortcuts, wantsShortcuts } from "./shortcuts.js";
+import { CLOSE_OPENED_HELP, CLOSE_OPENED_PROPERTIES, runCloseOpened, wantsClosed } from "../opened.js";
 import { IN_FRONT_HELP, IN_FRONT_PROPERTIES, runInFront, wantsInFront } from "./in-front.js";
 import { LOGIN_HELP, LOGIN_PROPERTIES, runLogin } from "./login.js";
 import { HANDOVER_HELP, HANDOVER_PROPERTIES, runHandover } from "./handover.js";
@@ -65,6 +66,7 @@ const SPECS = [
   { name: "pages", os: "darwin", wants: wantsPages, help: PAGES_HELP, props: PAGES_PROPERTIES, req: ["action", "text"], run: runPages },
   { name: "textedit", os: "darwin", wants: wantsTextEdit, help: TEXTEDIT_HELP, props: TEXTEDIT_PROPERTIES, req: ["action"], run: runTextEdit },
   { name: "quicktime", os: "darwin", wants: wantsQuickTime, help: QUICKTIME_HELP, props: QUICKTIME_PROPERTIES, req: ["action"], run: runQuickTime },
+  { name: "close_opened", os: "darwin", wants: wantsClosed, help: CLOSE_OPENED_HELP, props: CLOSE_OPENED_PROPERTIES, req: [], run: runCloseOpened },
   { name: "in_front", os: "darwin", wants: wantsInFront, help: IN_FRONT_HELP, props: IN_FRONT_PROPERTIES, req: ["action"], run: runInFront },
   { name: "sound_rule", os: "darwin", wants: wantsSound, help: SOUND_HELP, props: SOUND_PROPERTIES, req: [], run: runSoundRule },
   { name: "onshape_model", os: "darwin", wants: wantsOnshape, help: ONSHAPE_HELP, props: ONSHAPE_PROPERTIES, req: [], run: (args) => runOnshape(args) },

@@ -17,7 +17,7 @@ import { quotesPixels } from "./shots.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../lane-of.js";
 import { canvasNote } from "../canvas.js";
-import { stageOf } from "./stage.js";
+import { stageOf } from "./stage.js"; import { watched } from "./opened.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "jarvis:agent";
@@ -59,10 +59,10 @@ export class LoopExec {
       if (p.open && !p.web && stage.on) { p.front = await stage.bring(p.front); stage.is(p.open); }
       if (p.plan?.app && !p.error && !denied && name !== "draw" && name !== "quit_app") await stage.enter(p.plan.app);
       if (p.error || denied) out = { text: `error: ${p.error || denied}` };
-      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { signal, x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` }) }, out.text += await this.clearPage(p.open, out.text); // weblink.js
+      else if (p.web) out = { app: p.open, text: await watched(this.rt, "open_app", { app: p.open }, () => this.rt.run(() => openWeb(p.open, p.web, { signal, x: this.rt.engine?.x, ...stage.web(p.open) }), { ...KEEP, exclusive: true, label: `Jarvis open_app ${p.open} ${p.web.url} (foreground)` })) }, out.text += await this.clearPage(p.open, out.text); // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Jarvis ${name} ${p.open}` });
+        const opened = await watched(this.rt, "open_app", { app: p.open }, () => this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `Jarvis ${name} ${p.open}` }));
         // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
         const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
         const appName = typeof opened === "string" ? opened : p.open;
@@ -75,9 +75,9 @@ export class LoopExec {
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };
-      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal)), stage.show(p.native.name, p.native.args, out);
+      else if (p.native) out = await watched(this.rt, p.native.name, p.native.args, () => runNativeTool(p.native.name, p.native.args, nativeContext(this, signal))), stage.show(p.native.name, p.native.args, out);
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `Jarvis observe ${p.observe.app}` });
-      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `Jarvis ${name} ${p.plan.app}` });
+      else out = await watched(this.rt, "act", p.plan, () => this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `Jarvis ${name} ${p.plan.app}` }));
     } catch (e) {
       out = { text: `error: ${e.message}` };
     }

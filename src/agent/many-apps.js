@@ -54,8 +54,18 @@ export function manyApps(text, find = darwinApps()) {
 }
 
 const call = (args) => ({ name: "mac", args });
+/** "Close everything you opened (except Preview)": only what Jarvis opened itself (opened.js). */
+const OPENED = /^(?:please )?(?:close|quit|shut|exit)(?: down)? (?:everything|(?:all |each |every )?(?:of )?(?:the |those )?(?:(?:other )?(?:apps?|windows?|tabs?|things?|pages?|ones?)(?:,? and |, )?)*|all|whatever|what)(?: that| which)? (?:you|jarvis)(?:'ve| have| had|'d)?(?: just)? open(?:ed)?(?: up)?(?: (?:yourself|for me|for (?:this|that|it)|today|before|during (?:this|the) (?:task|job)))?$/i;
+export function ownPlan(text, find = darwinApps()) {
+  const t = heardNames(plainSpeech(text)).trim().replace(/[.!?]+$/, "").replace(/\s+/g, " ").replace(/’/g, "'"), [head, but] = t.split(/,?\s+(?:except(?: for)?|but(?: not)?|apart from|other than|besides?)\s+/i);
+  if (!OPENED.test(head)) return null;
+  const n = but ? namesIn(but, find) : { apps: [], lost: [] };
+  return n.lost.length || n.front ? null : { name: "close_opened", args: n.apps.length ? { keep: n.apps } : {} };
+}
 /** The step for it, as instant.js runs it. */
 export function manyPlan(text, find) {
+  const own = ownPlan(text, find);
+  if (own) return own;
   const p = manyApps(text, find);
   return p ? call({ do: p.do === "close" ? "close_all" : "hide_all", ...(p.keep.length && { keep: p.keep }), ...(p.front && { front: true }), ...(p.self && { self: true }) }) : null;
 }
