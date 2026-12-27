@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgePress } from "../src/rules/judge.js";
 import { GoesOn } from "../src/agent/goes-on.js";
+import { mayKeep, keyOf } from "../src/agent/routines.js";
 
 const menu = (label, said, bundle = "com.apple.Safari") => judgePress({ labels: [label], role: "AXMenuItem", bundle }, [said]);
 const press = (label, window, said, more = {}) => judgePress({ labels: [label], role: "AXButton", bundle: "com.apple.Safari", window, ...more }, [said]);
@@ -39,4 +40,8 @@ test("a game that was only started is played, once told, unless the person wants
   assert.equal(fresh().offers(half, { said: ["Start the aim trainer again, I want to play."] }), null);
   assert.equal(fresh().offers("30 targets, 119 ms each.", { said }), null);
   assert.equal(fresh().offers("Your note is saved. Do you want me to do another?", { said: ["Write a note about the picnic."] }), null);
+});
+test("a game, and words that mean what was done just before, are never kept as fixed steps", () => {
+  for (const said of ["Start the aim trainer again.", "Do the number memory test to the end.", "One more time, please.", "Do that once more.", "Play this memory game.", "Reload it again.", "Make another one."]) assert.equal(mayKeep(keyOf(said)), false, said);
+  for (const said of ["Close all the other tabs.", "Put Safari on the left half of the screen.", "Open the recipes tab and close the others.", "Turn on dark mode."]) assert.equal(mayKeep(keyOf(said)), true, said);
 });
