@@ -92,7 +92,7 @@ extension HUDModel {
         }
     }
 
-    /// How long an action is told of when no other follows: then the pill says what the task is, or that it listens.
+    /// How long an action is told of when no other follows: then the pill says "Working", or that it listens.
     static let tellsFor = 3.5
 
     /// The action that has just begun, for the pill at the orb.

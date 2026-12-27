@@ -1,8 +1,13 @@
 // What is being done this moment, in a few words, for the pill at the orb: "Opening Photos", "Clicking Save", "Typing". It changes with every
 // action. Made from the call itself, never by a model: it is there before the action is. "{app}" is left for the app to fill in with the
-// name people know. Words written into something are not repeated: they could be private.
-const LONG = 34;
-const cut = (s, n = LONG) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+// name people know. Words written into something are not repeated: they could be private. A phrase is always whole: a name of more than two
+// words, or a long one, is left out ("Searching YouTube", not "Searching YouTube for cheap flights to…"), so nothing of the request stands there.
+const LONG = 20;
+const SECRET = /[@\d]{4,}|[€$£]/;
+/** A name short enough to stand whole in the pill, else "". */
+const short = (s, n = LONG) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length <= n && t.split(" ").length <= 2 && !SECRET.test(t) ? t : ""; };
+/** "Clicking Save", or without the name what `else` says. */
+const withName = (verb, name, otherwise = verb, after = "") => { const n = short(name); return n ? `${verb} ${n}${after}` : otherwise; };
 const big = (s) => String(s ?? "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 const SITES = { youtube: "YouTube", github: "GitHub", linkedin: "LinkedIn", tiktok: "TikTok", chatgpt: "ChatGPT", ebay: "eBay", paypal: "PayPal", imdb: "IMDb", bbc: "BBC", ycombinator: "Hacker News", python: "Python" };
 
@@ -15,7 +20,7 @@ export function placeOf(url) {
     return { site: SITES[own] ?? big(own), search: decodeURIComponent(search).replace(/\+/g, " ").trim() };
   } catch { return null; }
 }
-const goes = (url) => { const p = placeOf(url); return !p?.site ? "Opening a page" : p.search ? `Searching ${p.site} for ${cut(p.search, 24)}` : `Opening ${p.site}`; };
+const goes = (url) => { const p = placeOf(url); return !p?.site ? "Opening a page" : p.search ? withName("Searching", p.site, "Searching the web") : withName("Opening", p.site, "Opening a page"); };
 
 const IN_FRONT = { scroll_down: "Scrolling down", scroll_up: "Scrolling up", back: "Going back", forward: "Going forward", new_tab: "Opening a new tab", close_tab: "Closing the tab", reopen_tab: "Reopening the tab", next_tab: "Next tab", previous_tab: "Previous tab",
   play: "Pressing play", pause: "Pausing", full_screen: "Going full screen", leave_full_screen: "Leaving full screen", zoom_in: "Zooming in", zoom_out: "Zooming out", copy: "Copying", paste: "Pasting", undo: "Undoing", redo: "Redoing", save: "Saving", reload: "Reloading", select_all: "Selecting everything", find: "Searching the page" };
@@ -28,24 +33,24 @@ const folder = (p) => big(String(p ?? "").replace(/\/+$/, "").split("/").pop().r
 const NTH = ["", "first", "second", "third", "fourth", "fifth"];
 
 const TOOLS = {
-  open_app: (a) => (a.url ? goes(a.url) : a.file ? `Opening ${cut(String(a.file).split("/").pop())}` : "Opening {app}"),
+  open_app: (a) => (a.url ? goes(a.url) : a.file ? "Opening a file" : "Opening {app}"),
   show_app: (a) => (a.app === "browser" ? "Opening the browser" : "Opening {app}"),
   quit_app: () => "Closing {app}",
-  web_go: (a) => goes(a.url), search_tab: (a) => goes(a.url), app_web: (a) => (a.name ? `Opening ${cut(a.name)}` : "Opening a page"),
-  show_place: (a) => (a.map ? `Finding ${cut(a.map)}` : a.folder ? `Opening ${folder(a.folder)}` : "Opening it"),
+  web_go: (a) => goes(a.url), search_tab: (a) => goes(a.url), app_web: (a) => withName("Opening", a.name, "Opening a page"),
+  show_place: (a) => (a.map ? withName("Finding", a.map, "Finding the place") : a.folder ? withName("Opening", folder(a.folder), "Opening a folder") : "Opening it"),
   pick_result: (a) => `Opening the ${NTH[a.n] ?? `${a.n}th`} result`,
-  first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m ? `${/^(?:open|go to)/i.test(a.act) ? "Opening" : "Clicking"} ${cut(m[1], 24)}` : "Clicking"; },
-  press_here: (a) => `Clicking ${cut(a.name, 24)}`, press_named: (a) => (a.on === undefined ? `Clicking ${cut(a.name, 24)}` : `Turning ${cut(a.name, 20)} ${a.on ? "on" : "off"}`),
+  first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m && /^(?:open|go to)/i.test(a.act) ? withName("Opening", m[1], "Opening a page") : withName("Clicking", m?.[1]); },
+  press_here: (a) => withName("Clicking", a.name), press_named: (a) => (a.on === undefined ? withName("Clicking", a.name) : withName("Turning", a.name, a.on ? "Turning it on" : "Turning it off", a.on ? " on" : " off")),
   close_opened: () => "Closing what I opened",
-  play_game: () => "Playing", save_pdf: () => "Saving a PDF", two_windows: () => "Placing two windows", look_up: (a) => `Looking up ${cut(String([a.names].flat()[0] ?? ""))}`,
+  play_game: () => "Playing", save_pdf: () => "Saving a PDF", two_windows: () => "Placing two windows", look_up: (a) => withName("Looking up", [a.names].flat()[0], "Looking that up"),
   which_ones: (a) => ({ close: "Closing them", reload: "Reloading", show: "Going there" })[a.steps?.at(-1)?.do] ?? "Closing them",
-  in_front: (a) => IN_FRONT[a.action] ?? big(String(a.action ?? "Working").replace(/_/g, " ")),
-  mac_settings: (a) => (a.page ? `Opening ${cut(big(a.page))} settings` : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),
-  mac: (a) => (a.do === "close_all" && a.only ? `Closing ${cut(a.only.join(" and "))}` : /^(?:hide|quit)$/.test(a.do) && a.app ? `${MAC[a.do]} {app}` : MAC[a.do] ?? "Changing a setting"),
+  in_front: (a) => IN_FRONT[a.action] ?? "Working",
+  mac_settings: (a) => (a.page ? withName("Opening", big(a.page), "Opening Settings", " settings") : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),
+  mac: (a) => (a.do === "close_all" && a.only ? withName("Closing", a.only.length === 1 ? a.only[0] : "", "Closing them") : /^(?:hide|quit)$/.test(a.do) && a.app ? `${MAC[a.do]} {app}` : MAC[a.do] ?? "Changing a setting"),
   mac_files: (a) => big(FILES[a.do] ?? "Working on files"),
-  files: (a) => (["list", "find"].includes(a.action) ? `${FILES[a.action]} ${folder(a.path)}` : a.action === "read" ? `Reading ${cut(folder(a.path))}` : FILES[a.action] ?? "Working on files"),
+  files: (a) => (["list", "find"].includes(a.action) ? withName(FILES[a.action], folder(a.path), "Looking for files") : a.action === "read" ? "Reading a file" : FILES[a.action] ?? "Working on files"),
   new_note: () => "Writing a note", notes: (a) => (a.add_to ? "Writing in the note" : "Looking in Notes"), reminders: (a) => REMINDERS[a.action] ?? "Reminders", calendar: (a) => CALENDAR[a.action] ?? "Calendar",
-  document: () => "Writing a document", slides: () => "Making the slides", calculate: () => "Working it out", check_dates: () => "Checking the dates", shortcuts: (a) => (a.name ? `Running ${cut(a.name, 24)}` : "Looking at Shortcuts"),
+  document: () => "Writing a document", slides: () => "Making the slides", calculate: () => "Working it out", check_dates: () => "Checking the dates", shortcuts: (a) => (a.name ? withName("Running", a.name, "Running a shortcut") : "Looking at Shortcuts"),
   numbers: () => "Working in Numbers", pages: () => "Writing in Pages", textedit: () => "Writing in TextEdit", keynote: () => "Working in Keynote", quicktime: () => "Working on the video",
   system_appearance: () => "Changing the look", system_popup: () => "Answering a box", open_blocked_app: () => "Opening {app}", remember: () => "Remembering that", login: () => "Signing in", hand_to_user: () => "Your turn",
   open_settings: () => "Opening Settings", resize_bar: () => "Changing the bar", place_bar: () => "Moving the bar", change_settings: () => "Changing a setting", product_docs: () => "Looking that up", mark_screen: () => "Showing you",
@@ -66,7 +71,7 @@ const NAMELESS = /^(?:element \d+|\d+(?:[, ]+\d+)*|$)/;
 export function doingStep({ action, label, app } = {}) {
   const kind = String(action ?? "").toLowerCase(), verb = STEPS[kind] ?? big(kind.replace(/_/g, " ")), what = String(label ?? "").trim();
   if (["type", "fill"].includes(kind)) return app ? `${verb.split(" in ")[0]} in {app}` : verb;
-  if (["click", "press", "double_click", "right_click", "menu", "select", "hover"].includes(kind) && !NAMELESS.test(what)) return `${verb} ${cut(what.replace(/^["“]|["”]$/g, ""), 24)}`;
+  if (["click", "press", "double_click", "right_click", "menu", "select", "hover"].includes(kind) && !NAMELESS.test(what)) return withName(verb, what.replace(/^["“]|["”]$/g, ""));
   return verb ? (app && !verb.includes("{app}") ? `${verb} in {app}` : verb) : null;
 }
 

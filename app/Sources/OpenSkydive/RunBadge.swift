@@ -137,7 +137,7 @@ private struct RunBadgeView: View {
     /// The run's thinking or step while it goes on; with no run, what voice mode hears, or "Listening" between
     /// takes (Skydive's listening capsule).
     private var line: String {
-        if model.phase == .running { return model.activity }
+        if model.phase == .running { return model.activity == model.transcript.first ? String(ui: "Working") : model.activity } // never the request itself
         return model.text.isEmpty ? String(ui: "Listening") : model.text
     }
 
