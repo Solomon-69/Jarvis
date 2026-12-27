@@ -102,10 +102,13 @@ enum Opened {
         return (w as! AXUIElement)
     }
 
-    /// The tabs of a browser's window: Safari names its row of tabs, the others have a group of tab buttons.
+    /// The tabs of a browser's window. Safari names its row of tabs, and also has a tab group around the page itself, which comes first in the
+    /// window and holds no tab (27 Dec 2026: not one tab of Safari was ever known, so none was closed). The others have a group of tab buttons.
     private static func tabs(_ win: AXUIElement) -> [AXUIElement] {
-        guard let bar = find(win, 0, { AXHelpers.str($0, kAXIdentifierAttribute).hasPrefix("TabBar?") || AXHelpers.str($0, kAXRoleAttribute) == kAXTabGroupRole as String }) else { return [] }
-        return deep(bar, 0).filter { AXHelpers.str($0, kAXIdentifierAttribute).hasPrefix("TabBarTab?") || AXHelpers.str($0, kAXSubroleAttribute) == "AXTabButton" }
+        let isTab = { (el: AXUIElement) in AXHelpers.str(el, kAXIdentifierAttribute).hasPrefix("TabBarTab?") || AXHelpers.str(el, kAXSubroleAttribute) == "AXTabButton" }
+        if let bar = find(win, 0, { AXHelpers.str($0, kAXIdentifierAttribute).hasPrefix("TabBar?") }) { return deep(bar, 0).filter(isTab) }
+        guard let group = find(win, 0, { AXHelpers.str($0, kAXRoleAttribute) == kAXTabGroupRole as String && deep($0, 0).contains(where: isTab) }) else { return [] }
+        return deep(group, 0).filter(isTab)
     }
     private static func deep(_ el: AXUIElement, _ n: Int) -> [AXUIElement] { n > 2 ? [] : AXHelpers.children(el).flatMap { [$0] + (AXHelpers.str($0, kAXRoleAttribute) == kAXGroupRole as String ? deep($0, n + 1) : []) } }
     private static func active(_ tab: AXUIElement) -> Bool { AXHelpers.str(tab, kAXIdentifierAttribute).contains("isActive=true") || (AXHelpers.attr(tab, kAXValueAttribute) as? NSNumber)?.intValue == 1 }
