@@ -1,6 +1,7 @@
 // Where the fixed rules (judge.js) meet the inputs. Each run carries {said, skipped}: the user's own words in it, and
 // what the rules left out. It travels with the run's calls (AsyncLocalStorage), so every input path sees it and no tool
 // argument can stand in for it. Executors are wrapped once, in guardInputs (src/executor/guard.js).
+import { asksForChange, smallChange } from "./small-change.js";
 import { ownYes, safeButton } from "./boxes.js";
 import { isWorkingIn } from "./working.js";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -93,7 +94,8 @@ export const aboutNotifications = () => asked(said(), SAID_NOTICE);
 /** The person's own words in this task, for tools that go by them. */
 export const heardText = () => { const w = said(); return Array.isArray(w) ? w.join(" ") : String(w ?? ""); };
 export const replaceAsked = () => asked(said(), SAID_REPLACE);
-export const checkReplace = (file) => { if (!asked(said(), SAID_REPLACE)) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
+/** `old` and `next`: what the file says and what it would say; a small correction that was asked for is not writing over (small-change.js). */
+export const checkReplace = (file, old, next) => { if (!asked(said(), SAID_REPLACE) && !(typeof old === "string" && asksForChange(said()) && smallChange(old, next))) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 
 /** Checks the words a model used to point at something (locate_click), which may be all there is to go by. */
 export const checkDescription = (app, text) => settle(judgePress({ labels: [text], bundle: app }, said()));

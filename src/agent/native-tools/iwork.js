@@ -227,7 +227,8 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });
     const there = existsSync(target), again = there && isOwnFile(target);
-    if (there && !again && readFileSync(target, "utf8") !== args.text) checkReplace(target);
+    const old = there && !again ? readFileSync(target, "utf8") : "";
+    if (there && !again && old !== args.text) checkReplace(target, old, args.text);
     // A window that already shows the file goes on showing the old words when the file is written behind its back (new-3, 27 Dec 2026): it gets them itself.
     const shown = there ? await intoWindow(target, args.text, run) : "none";
     if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
