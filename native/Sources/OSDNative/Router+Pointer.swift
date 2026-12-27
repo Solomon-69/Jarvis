@@ -6,6 +6,7 @@ import OSDNativeSupport
 
 extension Router {
     func clickOp(_ req: [String: Any]) async throws -> [String: Any] {
+        if req["known"] as? Bool == true { return try await knownClick(req) }
         let app = try await requireApp(req)
         let button = (req["button"] as? String) ?? "left"
         let count = intVal(req["count"]) ?? 1

@@ -222,8 +222,12 @@ export class NativeExecutor extends NativeInput {
   /** What lights up in an area, in its order, or the moment a place looks different (Watch.swift). */
   async watchStop(app) { return this.op("watch_stop", { app }, 2000); }
   async watch(app, { area, target, read, after, own, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(after && { after }), ...(own?.length && { own }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + (read ? 15000 : 5000)); } // the first reading loads macOS's own reader
-  async like(app, target) { await this.op("like", { app, target, ...this.measured(app, target) }, 4000); }
-  async likeNext(app, target, waitMs = 1500) { return (await this.op("like_next", { app, target, wait_ms: waitMs, ...this.measured(app, target) }, waitMs + 4000)).at ?? null; }
+  async like(app, target) { await this.op("like", { app, target, known: true, ...this.measured(app, target) }, 4000); }
+  async likeNext(app, target, waitMs = 1500) {
+    const r = await this.op("like_next", { app, target, wait_ms: waitMs, known: true, ...(TIMED && { timed: true }), ...this.measured(app, target) }, waitMs + 4000);
+    if (r.timing) this.log(`like_next: ${r.timing}`);
+    return r.at ?? null;
+  }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
   /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */
   async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }

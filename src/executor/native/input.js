@@ -4,13 +4,28 @@ import { clickNote, keyAfterFrontClick } from "../canvas-click.js";
 import { platform } from "../../platform/index.js";
 import { hands } from "../../hands.js";
 
+const QUICK_MS = 1000;
+
 export class NativeInput {
   async click(app, target, opts = {}) {
     const { button, count, holdMs, modifiers, captureId } = opts;
     if (await this.viaCdp("click", { app, target, button, count, modifiers })) return "ok";
+    if (opts.seen && !button && !count && holdMs == null && !modifiers && await this.quickClick(app, target)) return "ok";
     const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }); return clickNote(r, target); };
     if (!button && !(count > 1) && holdMs == null && !modifiers && await this.tapped(app, target)) return "ok";
     return this.canvasClick && !opts.seen ? this.canvasClick(this, app, target, opts, send) : send(); // seen: the caller looks by itself whether it did anything
+  }
+
+  // One of many presses in a row by a step that looks for itself (fast/eyes.js): the helper presses at a point of the last picture and asks
+  // the app nothing before it (native Quick.swift): the full way asks a page some fifty questions, and a busy page answers each one late.
+  // False: something of the app lies over that place, or its window is gone; nothing was pressed, and the click goes the full way.
+  async quickClick(app, target) {
+    const place = this.measured(app, target);
+    if (platform.name !== "darwin" || !place.window) return false;
+    const r = await this.op("click", { app, target, known: true, ...place });
+    if (r?.full) return false;
+    this.quick = { app, at: Date.now() };
+    return true;
   }
 
   // A click in a small menu hanging from the window the user sees (a colour picker) is a real one: many ignore one sent in the background
@@ -51,6 +66,8 @@ export class NativeInput {
 
   // Main window in global screen points, or null (same shape as window.js).
   async windowFrame(app) {
+    const w = this.quick?.app === app && Date.now() - this.quick.at < QUICK_MS ? this.windows?.get(app) : null; // between two quick presses it is where they are measured
+    if (w) return { x: w.x, y: w.y, width: w.width, height: w.height };
     try {
       const r = await this.op("window", { app }, 5000);
       return { x: r.x, y: r.y, width: r.width, height: r.height };

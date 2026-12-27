@@ -20,13 +20,21 @@ final class LiveView: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sen
     private init(id: CGWindowID, size: CGSize) { self.id = id; self.size = size }
 
     /// How the window looks now, one pixel for each point. Waits a moment for something newer than the caller had last; a single picture where no stream comes.
-    static func image(pid: pid_t, window: WindowInfo) async throws -> CGImage {
+    static func image(pid: pid_t, window: WindowInfo, note: Note? = nil) async throws -> CGImage {
+        let began = Date(), before = gate.withLock { open[window.id] }
+        var way = "refused, single"
+        defer { note?(way, Date().timeIntervalSince(began) * 1000) }
         if let live = await view(pid: pid, window: window) {
+            way = live === before ? "kept" : "new"
             if let image = await live.latest() { return image }
+            way += " without a picture, single"
             live.close(refuse: true)
         }
         return try await FrameCapture.plain(pid: pid, window: window)
     }
+
+    /// Told of a look: which way it took (kept stream, new stream, refused, single picture) and its ms.
+    typealias Note = (String, Double) -> Void
 
     private static func view(pid: pid_t, window: WindowInfo) async -> LiveView? {
         let (now, no) = gate.withLock { (open[window.id], refused[window.id].map { Date().timeIntervalSince($0) < againAfter } ?? false) }
