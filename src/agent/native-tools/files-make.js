@@ -1,6 +1,7 @@
 // New files out of old ones, in one call and without an app: a zip of files or a folder, and a picture turned, resized or saved in another
-// format. Inside the home folder only; what is there already is never replaced, and the original is never changed.
-import { existsSync, readdirSync, statSync } from "node:fs";
+// format. Inside the home folder only; what is there already is never replaced, and the original is never changed, but for a picture that is
+// itself to be turned ("turn each one the right way up"): nothing of it is lost, turning it back gives the same picture.
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { resolveHomePath } from "./sh.js";
 
@@ -25,12 +26,29 @@ export async function zip({ path, names, to }, { run, home }) {
 }
 
 const TURN = { right: 90, left: 270, around: 180 }, FORMAT = { jpg: "jpeg", jpeg: "jpeg", png: "png", heic: "heic", tiff: "tiff", tif: "tiff", gif: "gif", bmp: "bmp", pdf: "pdf" };
-/** {path, turn?: right | left | around, width?, to?: "turned.jpg"}; the ending of `to` says the format. */
-export async function picture({ path, turn, width, to }, { run, home }) {
+/** The picture file itself turned, and named anew when `to` is given. The turned one is made beside it first and only then takes its place. */
+async function turnItself({ src, angle, to }, { run, home }) {
+  const ext = extname(src), out = to ? place(extname(to) ? to : `${to}${ext}`, dirname(src), home) : src;
+  if (!angle) return { text: "error: say how to turn it: right, left or around" };
+  if (extname(out).toLowerCase() !== ext.toLowerCase()) return { text: "error: the picture itself keeps its format; leave itself out for a copy in another one" };
+  if (out !== src && existsSync(out)) return { text: `error: ${short(out, home)} is already there: use another name` };
+  const next = join(dirname(src), `.${basename(src, ext)}-turning${ext}`);
+  try {
+    await run("/usr/bin/sips", ["-r", String(angle), src, "--out", next], { timeout: 60_000 });
+    if (!existsSync(next) || !statSync(next).size) return { text: "error: the picture could not be turned; it is as it was" };
+    renameSync(next, src);
+  } finally { rmSync(next, { force: true }); }
+  if (out !== src) renameSync(src, out);
+  return { text: `ok: ${short(src, home)} itself is turned ${angle} degrees to the right${out === src ? "" : ` and is now called ${basename(out)}`}` };
+}
+
+/** {path, turn?: right | left | around, itself?, width?, to?: "turned.jpg"}; the ending of `to` says the format. */
+export async function picture({ path, turn, width, to, itself }, { run, home }) {
   const src = path ? resolveHomePath(path, { home, searchDesktop: true }) : "";
   if (!src || !existsSync(src) || statSync(src).isDirectory()) return { text: `error: picture not found: ${path ?? "path is required"}` };
   const angle = TURN[turn] ?? Number(turn ?? 0);
   if (!Number.isFinite(angle)) return { text: "error: turn is right, left or around" };
+  if (itself === true) return turnItself({ src, angle, to }, { run, home });
   const ext = extname(src), name = to ? (extname(to) ? to : `${to}${ext}`) : `${basename(src, ext)}-${angle ? "turned" : width ? `${width}` : "copy"}${ext}`;
   const format = FORMAT[extname(name).slice(1).toLowerCase()];
   if (!format) return { text: `error: ${extname(name)} is not a picture format this makes (${Object.keys(FORMAT).join(", ")})` };

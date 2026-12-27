@@ -23,6 +23,7 @@ export const FILES_PROPERTIES = {
   files: { type: "array", description: "pdf: the PDFs and pictures in their order, each a name or {file, pages: \"2-4, 7\", turn}", items: {} },
   zip: { type: "boolean", description: "move: also zip `to`" },
   turn: { type: "string", enum: ["right", "left", "around"], description: "picture: turn it" },
+  itself: { type: "boolean", description: "picture: turn the file itself and give it the name in to, no copy" },
   width: { type: "number", description: "picture: new width in pixels" },
   text: { type: "string", description: "append: the lines" },
   renames: {
