@@ -7,7 +7,7 @@ const digits = (n) => Array.from({ length: n }, (_, i) => String(i ? Math.floor(
 /** `o`: input "field" | "pad" | "signs" (a pad whose last buttons have no name), first digits, showMs, fails at level, next/auto, words. */
 export class NumberSite {
   constructor(o = {}) {
-    this.o = { input: "field", first: 1, showMs: 350, next: "NEXT", start: "Start", level: (n) => `Level ${n}`, right: "Correct!", wrong: "Wrong!", again: "Try again", ...o };
+    this.o = { input: "field", first: 1, showMs: 800, next: "NEXT", start: "Start", level: (n) => `Level ${n}`, right: "Correct!", wrong: "Wrong!", again: "Try again", ...o };
     this.state = o.state ?? "start"; this.level = 1; this.entry = ""; this.presses = []; this.did = []; this.answers = 0; this.els = new Map(); this.lost = 0;
   }
   go(state, ms, then) { this.state = state; clearTimeout(this.t); if (ms) { this.t = setTimeout(then, ms); this.t.unref?.(); } }

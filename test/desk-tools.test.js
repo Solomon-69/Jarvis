@@ -13,7 +13,7 @@ const { rulesOf, withRules } = await import("../src/rules/index.js");
 const { rememberWritten } = await import("../src/rules/own-files.js");
 const withWords = (said, job) => withRules(rulesOf([said]), job);
 
-const ID = { TextEdit: "com.apple.TextEdit", Pages: "com.apple.iWork.Pages", Safari: "com.apple.Safari", Finder: "com.apple.finder", Notes: "com.apple.Notes", Claude: "com.anthropic.claude" };
+const ID = { TextEdit: "com.apple.TextEdit", Pages: "com.apple.iWork.Pages", Safari: "com.apple.Safari", Finder: "com.apple.finder", Notes: "com.apple.Notes", Numbers: "com.apple.Numbers", Claude: "com.anthropic.claude" };
 /** `windows`: front first, [app, title, left?]. `old`: a helper from before, which knows no single window. */
 class Desk {
   constructor(windows, { old = false, home = null, asks = false, url = "https://bread.example/recipe" } = {}) {
@@ -43,10 +43,10 @@ class Desk {
   }
   menu(app, path) {
     const last = path.join(">");
-    if (!["File>Export as PDF…", "File>Export To>PDF…"].includes(last) || (app === ID.Pages) !== /To/.test(last)) throw new Error(`no command ${last}`);
+    if (!["File>Export as PDF…", "File>Export To>PDF…"].includes(last) || [ID.Pages, ID.Numbers].includes(app) !== /To/.test(last)) throw new Error(`no command ${last}`);
     this.menus.push([this.of(app).title, last]);
     if (this.pushes) this.of(app).x += 72; // the panel is wider than the window at the edge
-    if (app === ID.Pages) this.box = true; else this.panel = { name: this.of(app).title, dir: join(this.home, "Movies") };
+    if ([ID.Pages, ID.Numbers].includes(app)) this.box = true; else this.panel = { name: this.of(app).title, dir: join(this.home, "Movies") };
     return { chose: path.at(-1) };
   }
   tree() {
@@ -95,8 +95,9 @@ const pdf = async (windows, said, { files = [], ...o } = {}) => {
 test("the PDF: this one or one by its name, under the name and in the folder that were said", async () => {
   for (const [windows, said, file, text] of [
     [TWO, "Save this as a PDF.", "Documents/Letter to Ivo.pdf", "ok: Saved as Letter to Ivo.pdf in Documents."], [TWO, "Save this as a PDF called Rent on the desktop", "Desktop/Rent.pdf", "ok: Saved as Rent.pdf on the desktop."],
+    [TWO, "Save this as a PDF called electricity on the desktop", "Desktop/Electricity.pdf"], [TWO, "Save this as a PDF called iPhone guide on the desktop", "Desktop/iPhone guide.pdf"],
     [MANY, "Save the budget as a PDF in the Invoices folder", "Documents/Invoices/Budget 2027.pdf"], [TWO, "Save the German letter as a PDF in the folder Travel on my desktop", "Desktop/Travel/Brief German.pdf"],
-    [TWO, "Save the brief as a PDF named Trip to Porto in the folder Travel on my desktop", "Desktop/Travel/Trip to Porto.pdf"], [[["Pages", "Garden plan"]], "Make a PDF of the garden plan and call it Garden 2027", "Documents/Garden 2027.pdf"],
+    [TWO, "Save the brief as a PDF named Trip to Porto in the folder Travel on my desktop", "Desktop/Travel/Trip to Porto.pdf"], [[["Numbers", "Electricity January to April"]], "Save the table as a PDF called electricity on the desktop", "Desktop/Electricity.pdf"], [[["Pages", "Garden plan"]], "Make a PDF of the garden plan and call it Garden 2027", "Documents/Garden 2027.pdf"],
     [[["Notes", "Notes"]], "Export the note as a PDF into the folder Travel on my desktop", "Desktop/Travel/Great Bridges.pdf"],
     [[["Safari", "Bread: my recipe"]], "Save this page as a PDF in my downloads", "Downloads/Bread- my recipe.pdf"]]) {
     const r = await pdf(windows, said);

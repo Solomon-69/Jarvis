@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { fastStep, partsOf, waitFor } from "../../fast/steps.js";
 import { replaceAsked } from "../../rules/index.js";
 import { isOwnFile } from "../../rules/own-files.js";
-import { bringForward, called, frontWindow, onScreen, openNames, short, Unclear } from "../desk/find.js";
+import { bringForward, called, frontWindow, onScreen, openNames, short, thing, Unclear } from "../desk/find.js";
 import { setSubject, subject } from "../subject.js";
 import { isBrowser } from "../weblink.js";
 import { fits } from "../which/pick.js";
@@ -16,7 +16,7 @@ import { clearName } from "./close-all.js";
 
 const AS_PDF = [["File", "Export as PDF…"], ["File", "Export as", "PDF…"]], TO_PDF = [["File", "Export To", "PDF…"]];
 const NOTES_PDF = [...TO_PDF, ...AS_PDF]; // Notes of macOS 27 says "Export To", the one before "Export as"
-const APPS = { "com.apple.textedit": AS_PDF, "com.apple.preview": AS_PDF, "com.apple.safari": AS_PDF, "com.apple.notes": NOTES_PDF, "com.apple.mail": AS_PDF, "com.apple.iwork.pages": TO_PDF, "com.apple.iwork.numbers": TO_PDF, "com.apple.iwork.keynote": TO_PDF };
+const APPS = { "com.apple.textedit": AS_PDF, "com.apple.preview": AS_PDF, "com.apple.safari": AS_PDF, "com.apple.notes": NOTES_PDF, "com.apple.mail": AS_PDF, "com.apple.iwork.pages": TO_PDF, "com.apple.iwork.numbers": TO_PDF, "com.apple.iwork.keynote": TO_PDF, "com.apple.pages": TO_PDF, "com.apple.numbers": TO_PDF, "com.apple.keynote": TO_PDF }; // the newest ones have shorter names (meter, 27 Dec 2026)
 /** Editors in the browser: a print of their page is not the document. */
 const EDITOR = /(?:^|\.)(?:google\.com|office\.com|live\.com|sharepoint\.com|microsoft\.com|icloud\.com|canva\.com|figma\.com|notion\.so|onshape\.com|overleaf\.com|dropbox\.com)$/i;
 const PAPER = "(?:page|letter|note|document|doc|file|table|text|list|sheet|paper|one)\\b";
@@ -39,7 +39,8 @@ export function folderOf(folder, home = homedir()) {
 function fileFor(name, w, dir) {
   const clean = (s) => String(s).replace(/[/:\\]/g, "-").replace(/^\.+/, "").trim(), taken = (f) => existsSync(join(dir, f)) && !replaceAsked();
   if (name) {
-    const file = `${clean(name)}.pdf`;
+    // Heard names come in small letters; a new name begins with a capital ("electricity.pdf", meter, 27 Dec 2026). "iPhone guide" stays as it is.
+    const file = `${clean(name).replace(/^\p{Ll}(?=\p{Ll}|$)/u, (c) => c.toUpperCase())}.pdf`;
     if (taken(file) && !isOwnFile(join(dir, file))) throw new Unclear(`${file} is in ${basename(dir)} already: nothing was saved over it`);
     return file;
   }
@@ -70,8 +71,8 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
   if (typeof x?.op !== "function" || typeof engine?.x?.menu !== "function") return { text: "error: Jarvis's helper is not running" };
   let began = null;
   try {
-    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), w = doc ? called(doc, seen.list.filter(wayOf)) : front;
-    if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”; front first there are ${openNames(seen.list.filter(wayOf))} (a page that was never saved changes its name with its words): take one of them, never guess` : "the window in front is not known");
+    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), papers = seen.list.filter(wayOf), w = doc ? called(doc, papers) ?? thing(doc, papers) : front;
+    if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”; front first there are ${openNames(papers)} (a page that was never saved changes its name with its words): take one of them, never guess` : "the window in front is not known");
     if (!wayOf(w)) throw new Unclear(`${w.app} has no fixed way to a PDF`);
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");
     if (!doc && last && (IT.test(words) || (THAT.test(words) && isBrowser(w.app))) && !fits(last, w.app)) throw new Unclear(`“it” may be what was made in ${last}`);
