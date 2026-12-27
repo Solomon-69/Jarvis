@@ -44,6 +44,7 @@ const RULES = {
   claude: "it only works in the Claude app when the user's own words ask for it",
   ai: "it never answers an approval question of an AI tool: that would be an AI approving itself",
   mac: "it changes the Dock only when the user's own words ask for it",
+  windows: "it only merges or closes all windows when the user's own words ask for it: some are the user's own; the Window menu lists them by name",
   own: "it never presses anything in its own windows",
   login: "it signs in only where the user has set up a login",
   note: "it does not type into a note that already exists unless the user names that note; new_note makes a new one",
@@ -72,6 +73,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
   const need = (rule, label, re) => asked(rule, `pressing “${label}”`, said, re);
   if (BROWSER.test(id) && !NOT_THE_PAGE.has(role) && SIGN_IN_PAGE.test(String(window).trim()) && !hit(WAY_OUT) && !maySignIn(site ?? "", said)) return { rule: "login", what: `pressing ${named} on a page to sign in`, how: "login" };
   if (hit(SIGNS_IN_WITH) && !GUEST.test(hit(SIGNS_IN_WITH)) && !maySignIn(site ?? (BROWSER.test(id) ? "" : `app:${id}`), said)) return { rule: "login", what: `pressing “${hit(SIGNS_IN_WITH)}”`, how: "login" };
+  if (role === "AXMenuItem" && hit(W.ALL_WINDOWS)) return need("windows", hit(W.ALL_WINDOWS), W.SAID_WINDOWS);
   if (hit(W.PAY)) return need("pay", hit(W.PAY));
   if (hit(W.DESTROY)) return need("destroy", hit(W.DESTROY));
   if (dialog && W.NO_WAY_BACK.test(dialog) && hit(W.DELETE_BUTTON) && !W.ABOUT_APP.test(dialog)) return asked("destroy", `pressing ${named} (its dialog says it cannot be undone)`, said);

@@ -1,4 +1,5 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
+import { pdfText } from "./pdf-text.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
@@ -141,12 +142,9 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     }
     if (!target || !existsSync(target)) return { text: `error: PDF file not found: ${args.path}` };
     if (os !== "darwin") return { text: `error: read_pdf is only supported on macOS; observe the PDF viewer window instead` };
-    const text = await jxa(`ObjC.import("PDFKit");
-      const doc = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(${JSON.stringify(target)}));
-      if (!doc || doc.isNil()) throw new Error("could not open PDF");
-      const out = [];
-      for (let i = 0; i < doc.pageCount; i++) out.push(ObjC.unwrap(doc.pageAtIndex(i).string) || "");
-      out.join("\\n---\\n");`, 15000, run);
+    const p = await pdfText(target, { run });
+    if (p.empty) return { text: `error: no words on the ${p.pages} pages of ${target}: look at it` };
+    const text = p.pages > 1 ? p.pageTexts.join("\n---\n") : p.text;
     return { text: `ok: text of ${target}:\n${text.slice(0, 12000)}` };
   }
 

@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
+import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
 
 const MAX_CHARS = 12_000;
@@ -35,6 +36,10 @@ async function read({ path }, { run, home }) {
   if (!existsSync(file)) return { text: `error: file not found: ${path}` };
   if (statSync(file).isDirectory()) return readFolder(file, { run, home });
   const ext = extname(file).toLowerCase();
+  if (ext === ".pdf") {
+    const p = await pdfText(file, { run });
+    return { text: p.empty ? `error: no words on the ${p.pages} pages of ${short(file, home)}: look at it` : `ok: text of ${short(file, home)} (${p.pages} pages):\n${p.text.slice(0, MAX_CHARS)}${p.text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
+  }
   if (!TEXT.has(ext) && !RICH.has(ext)) return { text: `error: ${ext || "this kind of file"} cannot be read as text` };
   const text = RICH.has(ext) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]) : readFileSync(file, "utf8");
   return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
@@ -56,10 +61,10 @@ const FOLDER_FILES = 20, FOLDER_CHARS = 1500;
 /** Every document of a folder in one go: "go through the invoices" is one call and not one for each. */
 async function readFolder(dir, { run, home }) {
   const names = readdirSync(dir).filter((n) => !n.startsWith(".") && !statSync(join(dir, n)).isDirectory()).sort();
-  const can = names.filter((n) => TEXT.has(extname(n).toLowerCase()) || RICH.has(extname(n).toLowerCase()));
+  const can = names.filter((n) => TEXT.has(extname(n).toLowerCase()) || RICH.has(extname(n).toLowerCase()) || /\.pdf$/i.test(n));
   if (!can.length) return { text: names.length ? `error: nothing in ${short(dir, home)} can be read as text: ${names.slice(0, 40).join(", ")}` : `ok: ${short(dir, home)} is empty` };
   const parts = await Promise.all(can.slice(0, FOLDER_FILES).map(async (n) => {
-    const text = (RICH.has(extname(n).toLowerCase()) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", join(dir, n)]).catch((e) => `(not read: ${e.message.slice(0, 80)})`) : readFileSync(join(dir, n), "utf8")).trim();
+    const text = (/\.pdf$/i.test(n) ? (await pdfText(join(dir, n), { run, pages: 3 }).catch((e) => ({ text: `(not read: ${e.message.slice(0, 80)})` }))).text : RICH.has(extname(n).toLowerCase()) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", join(dir, n)]).catch((e) => `(not read: ${e.message.slice(0, 80)})`) : readFileSync(join(dir, n), "utf8")).trim();
     return `## ${n}\n${text.slice(0, FOLDER_CHARS)}${text.length > FOLDER_CHARS ? "\n… (cut)" : ""}`;
   }));
   const rest = names.filter((n) => !can.slice(0, FOLDER_FILES).includes(n));

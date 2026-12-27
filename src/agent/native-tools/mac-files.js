@@ -1,6 +1,7 @@
 // mac_files: single file jobs by plain words, without Finder: make, copy, duplicate, rename, bin and put back, unzip, tag, size, sort, join
 // PDFs, read the text of a picture, cut out its subject. "it" is the file last worked on (subject.js), else the one selected in Finder.
 // Home folder only. Nothing here replaces a file, and nothing is deleted: the bin is macOS's own, and "undo" takes the file out again.
+import { pdfText } from "./pdf-text.js";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
@@ -169,7 +170,7 @@ const joinPdfs = async ({ paths = [] }, { run }) => {
 const VISION = (f) => `ObjC.import("Vision"); ObjC.import("AppKit"); const h = $.VNImageRequestHandler.alloc.initWithURLOptions($.NSURL.fileURLWithPath(${JSON.stringify(f)}), $.NSDictionary.dictionary);`;
 const textOf = async ({ path }, { run }) => {
   const f = await find(path, run);
-  const text = await jxa(`${VISION(f)} const r = $.VNRecognizeTextRequest.alloc.init; r.recognitionLevel = 0; r.recognitionLanguages = $(["en-US", "fr-FR", "es-ES"]); h.performRequestsError($([r]), null);
+  const text = /\.pdf$/i.test(f) ? (await pdfText(f, { run })).text : await jxa(`${VISION(f)} const r = $.VNRecognizeTextRequest.alloc.init; r.recognitionLevel = 0; r.recognitionLanguages = $(["en-US", "fr-FR", "es-ES"]); h.performRequestsError($([r]), null);
     ObjC.unwrap(r.results).map((o) => ObjC.unwrap(o.topCandidates(1).objectAtIndex(0).string)).join("\\n")`, 30_000, run);
   if (!text) return { text: `error: there is no text in ${basename(f)}` };
   await toClipboard(text);

@@ -98,7 +98,7 @@ enum AXHelpers {
         AXUIElementSetMessagingTimeout(appEl, 0.25)
         if let box = modalWindow(appEl) { return windowID(of: box) }
         guard let win = attr(appEl, kAXMainWindowAttribute) ?? attr(appEl, kAXFocusedWindowAttribute) else { return nil }
-        return windowID(of: win as! AXUIElement)
+        return windowID(of: FrontWindow.seen(appEl, pid: pid, named: win as! AXUIElement))
     }
 
     /// A box that has to be answered before the app does anything else, when it is a window of its own and the app names another
@@ -116,8 +116,7 @@ enum AXHelpers {
     static func mainWindowElement(pid: pid_t) -> AXUIElement? {
         let appEl = AXUIElementCreateApplication(pid)
         if let box = modalWindow(appEl) { return box }
-        if let main = attr(appEl, kAXMainWindowAttribute) { return (main as! AXUIElement) }
-        if let focused = attr(appEl, kAXFocusedWindowAttribute) { return (focused as! AXUIElement) }
+        if let named = (attr(appEl, kAXMainWindowAttribute) ?? attr(appEl, kAXFocusedWindowAttribute)) { return FrontWindow.seen(appEl, pid: pid, named: named as! AXUIElement) }
         if let wins = attr(appEl, kAXWindowsAttribute) as? [AXUIElement], let first = wins.first { return first }
         return nil
     }

@@ -40,6 +40,7 @@ enum Desk {
             .filter { AXHelpers.str($0, kAXSubroleAttribute) == kAXStandardWindowSubrole as String && AXHelpers.bool($0, kAXMinimizedAttribute) != true }
         guard all.count > 1, let last = all.last else { throw NativeError.notFound("only one window here") }
         guard AXUIElementPerformAction(last, kAXRaiseAction as CFString) == .success else { throw NativeError.failed("the window did not come to the front") }
+        AXUIElementSetAttributeValue(last, kAXMainAttribute as CFString, kCFBooleanTrue)
         return ["title": AXHelpers.str(last, kAXTitleAttribute)]
     }
 
