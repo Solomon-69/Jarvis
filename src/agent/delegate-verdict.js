@@ -7,6 +7,7 @@
 //     counts as done only once open_app opened a page in a browser (url or search, PR #69), since that needs no input
 import { knownHighRisk, highRiskText } from "../executor/highrisk.js";
 import { notDone, notDoneClaim } from "./verify.js";
+import { askAgain, garbled } from "../voice/garbled.js";
 
 // A reply that opens with a failure: the model meant "not done" without the prefix.
 const FAILED = /^\s*\**\s*(?:抱歉[，,]?\s*)?(?:无法|未能|没能|没有能|不能|做不到|失败|Unable to|Could not|Couldn't|Cannot|Can't|I (?:could not|couldn't|was unable|am unable|cannot|can't))/i;
@@ -33,8 +34,10 @@ export class DelegateOutcome {
   }
 
   // {ok, text, why} for the agent's reply `answer` (done: the reply's own flag, undefined from an older agent).
-  verdict(answer, done, said = []) {
+  // `before`: what the user said earlier in the conversation.
+  verdict(answer, done, said = [], before = []) {
     const text = String(answer ?? "").trim();
+    if (NOTHING.test(text) && garbled(said.at(-1), [...before, ...said.slice(0, -1)])) return { ok: true, text: askAgain([...before, ...said.slice(0, -1)]), why: null }; // heard wrongly: asked, not passed over
     if (NOTHING.test(text)) return { ok: true, text: "", why: null, code: "nothing" }; // the words held no request (instructions.js)
     const own = notDoneClaim(text, said);
     if (own) return { ok: false, text: own, why: "said not done" };

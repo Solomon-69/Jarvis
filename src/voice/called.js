@@ -6,7 +6,7 @@ const NAMES = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|cha
 const PLAIN = new RegExp(`^\\W*(?:(?:um|uh|euh)\\W+)?${CALL}(?:${NAMES})\\b`, "i");
 // What it writes for a "Hey Jarvis" said very fast, each seen in a recording: Chargus, Jargus, charges, Chavez, drivers, "page office", "page artists".
 // A word that sounds like the name counts only after a greeting, and never when it is somebody's name.
-const FAST = /^\W*(?:(?:hey|hay|ey|ay|hej)\W+(?!georges\b)(?:ch|j|g|dr)[aeiou]{1,2}r?[vfgjb][aeiou]{1,2}r?[sz]\b|page\W?(?:office|artists|ar[vg]?[ie]s)\b)/i;
+const FAST = /^\W*(?:(?:hey|hay|ey|ay|hej)\W+(?!georges\b)(?:ch|j|g|dr)[aeiou]{1,2}(?:r?[vfgjb]|rd)[aeiou]{1,2}r?[sz]\b|page\W?(?:office|artists|ar[vg]?[ie]s)\b)/i;
 
 export const isCalled = (text) => PLAIN.test(String(text ?? "")) || FAST.test(String(text ?? ""));
 

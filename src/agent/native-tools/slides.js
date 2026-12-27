@@ -87,7 +87,7 @@ export async function runSlides(args = {}, deps = {}) {
     const image = await look(drawAll(seen, deck, full), seen, run);
     let shut = image ? "" : " There is no picture of it this time: open it to look at it.";
     const opening = to !== "google" && !again && !process.env.OPENSKYDIVE_NO_OPEN;
-    if (opening) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).then(() => { shut += ` It is open in ${APPS[to]} already: do not open it again.`; }, (e) => { shut += ` It could not be opened: ${e.message}`; });
+    if (opening) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).then(() => { shut += ` It is open in ${to === "keynote" ? "Keynote" : "PowerPoint"} already: do not open it again.`; }, (e) => { shut += ` It could not be opened: ${e.message}`; });
     const next = again && to !== "google" ? " Its window still shows the slides from before: close it there without saving and open the file again (open_app with app and file)." : online ? `\n${online.text}` : to === "google" ? " It is not in Google Slides yet: when the picture is right, call slides once more with show: true and nothing else." : "";
     return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}: ${titles(full)}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}${shut}`, image, file };
   } catch (e) {

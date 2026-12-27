@@ -15,7 +15,7 @@ import { rulesOf, withSkipped } from "../rules/index.js";
 import { withContext } from "./thread.js";
 import { plannerName, NO_BRAIN, NO_BRAIN_TEXT } from "./planner-pick.js";
 import { agentSettings } from "./settings.js";
-import { logCall } from "./carry.js";
+import { logCall, userWords } from "./carry.js";
 import { answerBox } from "./box-words.js";
 import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
@@ -274,7 +274,7 @@ export class DelegateRun extends DelegateTools {
     if (against?.ask) return text(against.ask, true);
     if (against?.not) done = false, answer = against.not;
     // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
-    const v = this.outcome.verdict(answer, done, this.said);
+    const v = this.outcome.verdict(answer, done, this.said, this.thread ? userWords(this.thread.log) : []);
     if (v.code) this.code = v.code;
     this.finish(v.ok, withSkipped(v.text, this.rules), v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");

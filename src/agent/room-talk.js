@@ -1,7 +1,7 @@
 // People talking near the Mac while Jarvis still listens for the next request. Nobody said its name, yet pieces of their talk sound like
 // requests: "clicks on the …" pressed something, "find your …" began a search (26 Dec 2026, a spoken test with others in the room). After
 // one sentence that was not for Jarvis nothing that sends, deletes or buys is taken without the name; after two the listening ends.
-import { WEIGHTY } from "./live/weighty.js";
+import { sends } from "./live/weighty.js";
 import { isFiller } from "./intent.js";
 
 const WINDOW_MS = 20_000, ENDS_AT = 2;
@@ -28,5 +28,5 @@ export class RoomTalk {
   get over() { return this.lately().length >= ENDS_AT; }
 
   /** Are these words, said without the name, left out because others are talking? */
-  leavesOut(text) { return this.over || (this.some && WEIGHTY.test(String(text ?? ""))); }
+  leavesOut(text) { return this.over || (this.some && sends(text)); }
 }
