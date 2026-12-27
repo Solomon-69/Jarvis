@@ -12,13 +12,21 @@ const MOST = 40, BETWEEN = 3; // times it is sent back in a long job, and what m
 const OFFERS = /\b(?:if you(?:'d| would)? (?:want|like) me to|do you want me to|want me to|would you like me to|shall I|should I)\b[^.?!]{0,60}\b(?:play|do|go on|carry on|continue|finish|hit|start|keep going)\b/i;
 const HANDS_OVER = /\b(?:only|just) (?:start|open|show|load|set up)\b|\b(?:for me|so (?:that )?I can|I(?:'ll| will| want to|'d like to)) (?:to )?(?:play|do|try)\b|\bmy(?:self| turn)\b/i;
 
+const BEGIN = /\b(?:start|restart|begin|do|run|play|try|again|once more|one more|another)\b/i;
+/** "The memory game has started again." says no result: no figure, nothing won, lost or finished. */
+const RESULT = /\d|\b(?:won|lost|win|lose|beat(?:en)?|finish\w*|complet\w*|solved|passed|to the end|all (?:the )?(?:levels|rounds|targets)|over)\b/i, ONLY_BEGUN = /\b(?:start(?:ed|ing)|running|begun|ready|open(?:ed)?|first (?:target|round|level|number|question|card))\b/i;
+const playsIt = (words) => SAID_PLAY.test(words) && BEGIN.test(words) && !HANDS_OVER.test(words);
+/** Said along with the request, so that it is played at once instead of after a second look. */
+export const playNote = (text) => (playsIt(String(text ?? "")) ? "[Game: the user does not play it themselves. To start, restart or do a game or a test, also \"again\", means that you play it to its end, then say the result shown.]" : "");
+
 export class GoesOn {
   constructor() { this.sent = 0; this.tried = 0; this.offered = false; }
 
-  /** The same for a "done" that only offers what was asked for. */
+  /** The same for a "done" that only offers what was asked for, or only began it. */
   offers(answer, { said = [] } = {}) {
     const words = said.join(" \n ");
-    if (this.offered || !this.tried || !OFFERS.test(String(answer ?? "")) || !SAID_PLAY.test(words) || HANDS_OVER.test(words)) return null;
+    const a = String(answer ?? ""), half = OFFERS.test(a) || (ONLY_BEGUN.test(a) && !RESULT.test(a)) || /\bhaven't (?:hit|played|answered|pressed|done)\b/i.test(a);
+    if (this.offered || !this.tried || !half || !playsIt(words)) return null;
     this.offered = true;
     return "Not shown to the user: they have already asked for it. To start or do a game or a test, also again, means playing it to its end for them. Do that now, check the result on the page, and answer with it.";
   }

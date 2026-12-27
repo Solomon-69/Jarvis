@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgePress } from "../src/rules/judge.js";
-import { GoesOn } from "../src/agent/goes-on.js";
+import { GoesOn, playNote } from "../src/agent/goes-on.js";
 import { mayKeep, keyOf } from "../src/agent/routines.js";
 
 const menu = (label, said, bundle = "com.apple.Safari") => judgePress({ labels: [label], role: "AXMenuItem", bundle }, [said]);
@@ -44,4 +44,11 @@ test("a game that was only started is played, once told, unless the person wants
 test("a game, and words that mean what was done just before, are never kept as fixed steps", () => {
   for (const said of ["Start the aim trainer again.", "Do the number memory test to the end.", "One more time, please.", "Do that once more.", "Play this memory game.", "Reload it again.", "Make another one."]) assert.equal(mayKeep(keyOf(said)), false, said);
   for (const said of ["Close all the other tabs.", "Put Safari on the left half of the screen.", "Open the recipes tab and close the others.", "Turn on dark mode."]) assert.equal(mayKeep(keyOf(said)), true, said);
+});
+test("only begun is not played: said along with the request, and sent back once", () => {
+  for (const said of ["Start the memory game again.", "Start the aim trainer again.", "Do this quiz.", "Run the typing test once more.", "Play it again."]) assert.match(playNote(said), /play it to its end/, said);
+  for (const said of ["Start the memory game again, I want to play.", "Just open the memory game.", "Start a timer.", "Do the dishes list again.", "Start Calculator."]) assert.equal(playNote(said), "", said);
+  const back = (answer, said = "Start the memory game again.") => { const g = new GoesOn(); g.tool("act"); return g.offers(answer, { said: [said] }); };
+  for (const a of ["The memory game has started again.", "The aim trainer is running again, with the first target up. I haven't hit any targets this time."]) assert.match(back(a), /playing it to its end/, a);
+  for (const a of ["All five levels done.", "119 ms per target.", "The game is over: I lost against the last ship."]) assert.equal(back(a), null, a);
 });
