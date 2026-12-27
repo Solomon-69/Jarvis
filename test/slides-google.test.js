@@ -75,6 +75,16 @@ test("a press on Browse that comes too early is made again", async () => {
   assert.deepEqual(g.s.slides, ["a", "b", "c"]);
 });
 
+test("a try that was interrupted goes on in its own empty presentation, and makes no second one", async () => {
+  const g = google(), stop = new AbortController();
+  let empty = null;
+  await assert.rejects(intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: "", signal: stop.signal, made: (u) => { empty = u; stop.abort(); } }), /^Error: stopped/);
+  const before = g.s.log.filter((l) => l.startsWith("go")).length;
+  await intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: "", empty });
+  assert.equal(g.s.log.filter((l) => l.startsWith("go")).length, before, "no new page");
+  assert.deepEqual(g.s.slides, ["a", "b", "c"]);
+});
+
 test("no account is meant: the first one; no account signed in: said, nothing made", async () => {
   const g = google();
   await intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: "" });

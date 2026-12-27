@@ -38,14 +38,18 @@ async function look(pages, style, run) {
   } catch { return null; } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+const save = (talk) => writeFileSync(kept(), JSON.stringify(talk), { mode: 0o600 });
+/** "1 Cover, 2 What they eat, …": so that nobody has to look into the file to know what is where. */
+const titles = (slides) => slides.map((s, i) => `${i + 1} ${s.title || (s.kind === "cover" ? "cover" : s.text?.slice(0, 40) || s.kind)}`).join(", ");
+
 /** Into Google Slides: a new presentation the first time, later only the slides that changed. */
 async function put(talk, { rt, agent: job, signal, google = { intoGoogle, changeGoogle } }) {
   if (!rt?.engine) return { ok: false, text: "error: the browser cannot be used here" };
   const app = (await whichBrowser("open_app")).app, there = talk.google;
   job?.status?.("acting", "slides");
   try {
-    const done = there ? await google.changeGoogle(rt.engine, app, there.url, talk.file, there.marks, talk.marks, { signal }) : await google.intoGoogle(rt.engine, app, talk.file, talk.deck.title, { signal, log: rt.log });
-    writeFileSync(kept(), JSON.stringify({ ...talk, google: { url: done.url, marks: talk.marks } }), { mode: 0o600 });
+    const done = there ? await google.changeGoogle(rt.engine, app, there.url, talk.file, there.marks, talk.marks, { signal }) : await google.intoGoogle(rt.engine, app, talk.file, talk.deck.title, { signal, log: rt.log, empty: talk.empty, made: (url) => save({ ...talk, empty: url }) });
+    save({ ...talk, empty: undefined, google: { url: done.url, marks: talk.marks } });
     return { ok: true, text: `It is in Google Slides now, in front in the browser, with the name “${talk.deck.title}”: ${done.url}. All ${talk.marks.length} slides are in: nothing more to check there.` };
   } catch (e) {
     if (e.name === "AbortError" || signal?.aborted) throw e;
@@ -62,8 +66,8 @@ export async function runSlides(args = {}, deps = {}) {
   const { title, subtitle, by, look: named, for: target } = { ...(changing && { ...before.deck, for: before.for }), ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) };
   if (!String(title ?? "").trim()) return { text: "error: title is required" };
   const deck = { title, subtitle, by, look: named }, to = Object.hasOwn(APPS, target) ? target : "google", mine = changing ? before.file : undefined; // a new talk never takes the file of the one before
-  const talk = { deck, for: to, ...(changing && before.google && { google: before.google }) };
-  const keep = (file) => writeFileSync(kept(), JSON.stringify({ ...talk, slides, file }), { mode: 0o600 });
+  const talk = { deck, for: to, ...(changing && before.google && { google: before.google }), ...(changing && before.empty && { empty: before.empty }) };
+  const keep = (file) => save({ ...talk, slides, file });
   let slides;
   const style = lookFor(named, { own: to !== "google" }), seen = lookFor(named, { own: true });
   try {
@@ -81,7 +85,7 @@ export async function runSlides(args = {}, deps = {}) {
     let shut = image ? "" : " There is no picture of it this time: open it to look at it.";
     if (to !== "google" && !again && !process.env.OPENSKYDIVE_NO_OPEN) await run("/usr/bin/open", ["-g", ...await openFileArgs(file, { app: APPS[to] })]).catch((e) => { shut += ` It could not be opened: ${e.message}`; });
     const next = again && to !== "google" ? " Its window still shows the slides from before: close it there without saving and open the file again." : online ? `\n${online.text}` : to === "google" ? " It is not in Google Slides yet: when the picture is right, call slides once more with show: true and nothing else." : "";
-    return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}${shut}`, image, file };
+    return { text: `ok: ${pages.length} slides saved as ${file.replace(home, "~")}: ${titles(full)}.${missing.length ? `\nWithout a photo: ${missing.join("; ")}` : ""}${next}${shut}`, image, file };
   } catch (e) {
     if (e.name === "AbortError" || signal?.aborted) throw e;
     if (!slides) return { text: `error: nothing was changed. ${e.message}` };

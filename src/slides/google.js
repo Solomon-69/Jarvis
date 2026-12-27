@@ -102,15 +102,19 @@ async function select({ x, app, until, current, sleep }, n, more = 0) {
 async function drop(h) { await h.press("its Slide menu", W.slide); await h.press("Delete slide", W.drop); await h.sleep(300); }
 
 /** A new presentation from the file. Returns { url, slides, ms }. Throws in words what stands in the way; `login` on the error: Google asks who they are. */
-export async function intoGoogle(engine, app, file, title, { signal, sleep = pause, pick = choose, log = () => {}, note = rememberedNote() } = {}) {
-  const h = hands(engine, app, { signal, sleep }), { x, page, until, press, current } = h, began = Date.now(), u = await accountOf(h, note);
-  await x.go(app, `${HOME(u)}create`, { newTab: !note });
+export async function intoGoogle(engine, app, file, title, { signal, sleep = pause, pick = choose, log = () => {}, note = rememberedNote(), empty = null, made = () => {} } = {}) {
+  const h = hands(engine, app, { signal, sleep }), { x, page, until, press, current } = h, began = Date.now(), old = EDITOR.exec(empty ?? "")?.[1];
+  const again = old && EDITOR.exec((await page()).url ?? "")?.[1] === old && (await current()) === "p"; // the empty one an interrupted try left in front
+  if (again) for (let i = 0; i < 3 && W.dialog.test(await x.ax(app)); i++) { await x.key(app, "escape"); await sleep(500); }
+  else { const u = await accountOf(h, note); await x.go(app, `${HOME(u)}create`, { newTab: !note }); }
   const url = await until("a new presentation", async () => {
     const p = await page();
     if (/^https:\/\/accounts\.google\./.test(p.url ?? "")) throw Object.assign(new Error("Google asks for a sign-in"), { login: true });
     return EDITOR.test(p.url ?? "") && p.loaded !== false && p.url;
   }, 20_000);
-  const id = EDITOR.exec(url)[1], slides = await bring(h, file, pick);
+  const id = EDITOR.exec(url)[1];
+  made(url);
+  const slides = await bring(h, file, pick);
   log(`google slides: ${slides} slides in after ${Date.now() - began} ms`);
   // The empty slide of a new presentation has the id "p". Only that one is taken away.
   if ((await current()) === "p") {

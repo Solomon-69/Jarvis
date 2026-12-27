@@ -165,8 +165,8 @@ const KINDS = {
   /** A sentence that stands alone. */
   quote(page, d) {
     page.shape("rect", L, 170, 4, 170, { colour: page.look.accent });
-    title(page, d.title ?? d.label ?? "In one sentence", L, WIDE, TOP, 20);
-    words(page, d.text, L + 28, 166, WIDE - 60, 178, { font: page.look.title, size: 34, least: 20, italic: true, anchor: "ctr" });
+    if (d.title ?? d.label) title(page, d.title ?? d.label, L, WIDE, TOP, 20);
+    words(page, d.text, L + 28, 166, WIDE - 60, 178, { font: page.look.title, size: 40, least: 20, italic: true, anchor: "ctr", title: !(d.title ?? d.label) });
     words(page, d.by, L + 28, 360, WIDE - 60, 30, { size: 14, colour: page.look.soft });
   },
   /** Points without a photo. */
