@@ -4,7 +4,7 @@ import { passages } from "./passages.js";
 import { isSlider, setSlider } from "./slider.js";
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
-import { each } from "./each.js";
+import { each } from "./each.js"; import { playNumber } from "./games/number.js"; import { playPattern } from "./games/pattern.js"; import { goalOf } from "./games/goal.js"; import { played } from "./games/last.js";
 import { Eyes } from "./eyes.js";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,7 +13,7 @@ import { replaceAsked } from "../rules/index.js";
 import { isOwnFile, rememberWritten } from "../rules/own-files.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each"];
+export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each", "play"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -202,8 +202,13 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
   if ("read" in step) return read(x, app, step.read, signal);
   if ("follow" in step) return follow(x, app, step, { signal, target, on });
-  if ("watch" in step) return watch(x, app, step, { signal, on });
+  if ("watch" in step) { const said = await watch(x, app, step, { signal, on }); if (step.press && step.until) await played(x, app, "pattern", goalOf(step.until)); return said; }
   if ("when" in step) return when(x, app, step, { signal, target, on });
+  if ("play" in step) {
+    const pattern = /pattern|simon|sequence|colou?r|light/i.test(step.play), said = await (pattern ? playPattern : playNumber)(engine, app, step, { signal, on });
+    await played(x, app, pattern ? "pattern" : "number", goalOf(step.until));
+    return said;
+  }
   if ("each" in step) return each(x, app, step, { signal, target, on });
   if ("save" in step) return save(engine, app, step.save, signal);
   if ("choose" in step) return choose(engine, app, step.choose, signal);

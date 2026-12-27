@@ -36,6 +36,7 @@ test("a job that worked is kept, and the words find it again after a restart", (
   r.trail = { calls: [], looked: false, spoiled: "", front: "com.apple.Preview" };
   note(r, "observe", { app: "Preview" }, {}, null);
   note(r, "act", { app: "Preview", steps: [{ press: 1 }], say: "Rotated." }, {}, TREE);
+  assert.equal(keep(r, "Rotated."), null, "right once is no proof");
   assert.equal(keep(r, "Rotated; a pop-up is still waiting for you").answer, "Rotated.");
   reloadRoutines();
   assert.deepEqual(routineFor("please rotate this page", "com.apple.Preview").calls, [["act", { app: "Preview", steps: [{ click: "Rotate" }] }]]);
@@ -45,7 +46,7 @@ test("a job that worked is kept, and the words find it again after a restart", (
 
 test("what was read and then typed, a failed step and an answer with new numbers are not kept", () => {
   forgetRoutines();
-  const made = (f, words = "put the tower in a file", answer = "Done.") => { const r = run(words); r.trail = { calls: [], looked: false, spoiled: "", front: null }; f(r); return keep(r, answer); };
+  const made = (f, words = "put the tower in a file", answer = "Done.") => { const r = run(words); r.trail = { calls: [], looked: false, spoiled: "", front: null }; f(r); keep(r, answer); return keep(r, answer); };
   assert.equal(made((r) => { note(r, "observe", {}, {}, null); note(r, "act", { steps: [{ type: "330 m" }] }, {}, null); }), null);
   assert.equal(made((r) => note(r, "act", { steps: [{ key: "cmd+n" }] }, { isError: true }, null)), null);
   assert.equal(made((r) => note(r, "act", { steps: [{ key: "cmd+n" }] }, {}, null), "count the open windows", "There are 7."), null);
@@ -62,7 +63,7 @@ test("saved steps that fail twice are forgotten, and the agent is told what was 
   forgetRoutines();
   const first = run("make the grid blue"); first.trail = { calls: [], looked: false, spoiled: "", front: null };
   note(first, "textedit", { action: "write", text: "make the grid blue" }, {}, null);
-  assert.ok(keep(first, "Done."));
+  keep(first, "Done."); assert.ok(keep(first, "Done."));
   const again = () => run("make the grid blue", { context: {}, execute: async () => ({ content: [{ type: "text", text: "error: no such window" }], isError: true }) });
   const a = again();
   assert.equal(await replay(a), false);
@@ -76,7 +77,7 @@ test("a saved job runs again and answers without the agent", async () => {
   forgetRoutines();
   const first = run("make the grid blue"); first.trail = { calls: [], looked: false, spoiled: "", front: null };
   note(first, "mac", { do: "sound", to: "blue" }, {}, null);
-  keep(first, "The grid is blue.");
+  keep(first, "The grid is blue."); keep(first, "The grid is blue.");
   let said = null;
   const r = run("Make the grid blue, please", { execute: async () => ({ content: [{ type: "text", text: "ok: written" }] }), finish: (ok, t) => { said = [ok, t]; } });
   assert.equal(await replay(r), true);

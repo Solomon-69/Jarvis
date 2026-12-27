@@ -1,6 +1,6 @@
 // Seeing and answering in one go: a pattern that lights up is pressed again in its order, and a signal is answered the moment it comes.
 // Nothing is asked between seeing and pressing: Claude needs 1.6 s for a look, a board gives half a second.
-import { Eyes } from "./eyes.js";
+import { Eyes } from "./eyes.js"; import { goalOf } from "./games/goal.js"; import { Keeper } from "./games/keeper.js";
 const MOST_ROUNDS = 100, PATTERN_MS = 30_000, SIGNAL_MS = 20_000;
 /** From one press of a pattern to the next. Many games take no press while the last one still glows, 0.2 s on memozor.com: red, red was pressed
  * 80 ms apart, the second one was not counted, and the game stood at "1/2" (27 Dec 2026, measured from the film). */
@@ -8,15 +8,21 @@ const BETWEEN_MS = 300;
 const point = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), area = (a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
 const say = (spots) => spots.map(([x, y]) => `[${x}, ${y}]`).join(" ");
 
-/** {watch: [x, y, width, height]}: what lights up there, in its order. With press: the same spots are pressed at once; with times: round after round, until nothing lights up any more. */
-export async function watch(x, app, step, { signal, on }) {
+/** {watch: [x, y, width, height]}: what lights up there, in its order. With press: the same spots are pressed at once; with times: round after round, until nothing lights up any more.
+ * With until ("row 8", "level 8", "score 15"): until the page says that this is reached; a lost game is an error. `begin`: starts the game once the watching is ready. */
+export async function watch(x, app, step, { signal, on, begin = null }) {
   if (typeof x.watch !== "function") throw new Error("watch is not available here: observe again and again");
   if (!area(step.watch)) throw new Error("watch needs an area of the last picture, for example {watch: [200, 150, 400, 400], press: true}");
-  const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || 1), MOST_ROUNDS) : 1, eyes = new Eyes(x, app, signal);
+  const goal = step.press ? goalOf(step.until) : null, more = goal || step.until !== undefined ? MOST_ROUNDS : 1;
+  const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || more), MOST_ROUNDS) : 1, eyes = new Eyes(x, app, signal), keeper = goal && new Keeper(x, app, goal);
+  await keeper?.begin(); await begin?.();
   let last = [], pressed = 0, at = 0;
   for (let n = 1; n <= rounds; n++) {
     const so = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long` : "", before = so && `${so}; then `;
-    const r = await eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
+    const look = eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
+    const { r, over } = keeper && n > 1 ? await keeper.beside(look, last.length) : { r: await (keeper ? keeper.during(look) : look) };
+    if (over) { if (over === "lost") throw keeper.lost(last.length); return keeper.met(last.length); }
+    if (keeper && !r.spots?.length) throw new Error(`${before}${r.other ? "the picture there became another one" : `nothing lit up within ${Math.round(r.ms / 1000)} s`}; ${keeper.shows()}: look at it`);
     if (r.other) return `${before}the picture there became another one: look at it`;
     if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
     last = r.spots;

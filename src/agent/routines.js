@@ -4,6 +4,9 @@
 // nothing had been saved, and the new way replaces the old one.
 // Never saved, because the same steps would be wrong the next time: questions, anything about now or the newest, what was typed after
 // reading it on the screen, and whatever sends, buys, pays or deletes.
+// Kept only when the sentence was surely heard right and has been right before (routine-names.js): after the first time there is no more than two
+// check sums (routines-once.json), so a sentence heard wrong is not written down anywhere.
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { frontApp } from "../executor/pen.js";
@@ -12,23 +15,36 @@ import { readLine } from "../fast/slim.js";
 import { View } from "../fast/view.js";
 import { platform } from "../platform/index.js";
 import { SAID_PLAY } from "../rules/words.js";
+import { heardRight, lasting, placed, secret, singles } from "./routine-names.js";
 import { isOff } from "./switches.js";
 
 const KEEP = 400, MAX_STEPS = 40, FAILS = 2;
-const FILE = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "routines.json");
-let all = null;
-const load = () => { if (!all) { try { all = JSON.parse(readFileSync(FILE(), "utf8")); } catch { all = {}; } } return all; };
-function store() {
+const FILE = (name = "routines") => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), `${name}.json`);
+let all = null, once = null;
+const read = (name) => { try { return JSON.parse(readFileSync(FILE(name), "utf8")); } catch { return {}; } };
+/** Rows from before a rule was made stricter count only as far as they keep it: right more than once, surely heard right, and no single page or file in a step. */
+const holds = ([key, r]) => (r.right ?? (r.used && heardRight(key, { spoken: true }) ? 2 : 1)) > 1 && mayKeep(key) && !r.calls.some(([name, args]) => placed(args.steps) || singles(name, args, key));
+const load = () => (all ??= Object.fromEntries(Object.entries(read()).filter(holds)));
+const newest = (rows) => Object.fromEntries(Object.entries(rows).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP));
+function write(name, rows) {
   try {
-    const rows = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP);
-    all = Object.fromEntries(rows);
     mkdirSync(join(FILE(), ".."), { recursive: true });
-    writeFileSync(`${FILE()}.tmp`, JSON.stringify(all), { mode: 0o600 });
-    renameSync(`${FILE()}.tmp`, FILE());
+    writeFileSync(`${FILE(name)}.tmp`, JSON.stringify(rows), { mode: 0o600 });
+    renameSync(`${FILE(name)}.tmp`, FILE(name));
   } catch { /* kept in memory only */ }
 }
-export const forgetRoutines = (key) => { load(); if (key) delete all[key]; else all = {}; store(); };
-export const reloadRoutines = () => { all = null; };
+const store = () => { all = newest(all); write("routines", all); };
+const sum = (v) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 24);
+/** The same sentence has been right with the same steps before. The first time only that is noted, as check sums. */
+function rightBefore(key, calls, now) {
+  once ??= read("routines-once");
+  const k = sum(key), c = sum(calls), was = once[k]?.calls === c;
+  if (was) delete once[k]; else once[k] = { calls: c, at: now };
+  once = newest(once); write("routines-once", once);
+  return was;
+}
+export const forgetRoutines = (key) => { load(); if (key) delete all[key]; else { all = {}; once = {}; write("routines-once", once); } store(); };
+export const reloadRoutines = () => { all = null; once = null; };
 
 /** The words without what changes nothing: case, politeness, full stops. */
 export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ")
@@ -55,7 +71,7 @@ export function byName(step, tree) {
     out[k] = name;
   }
   for (const k of ["drag", "scroll", "shift"]) if (out[k] && JSON.stringify(out[k]).match(/"(?:target|from|to)":\s*\d/)) return null;
-  return out.draw ? null : out;
+  return out.draw || placed(out) ? null : out;
 }
 const LOOKS = new Set(["observe", "check_dates", "calculate"]);
 const typed = (steps) => steps.flatMap((s) => [s.type, s.search].filter((v) => typeof v === "string"));
@@ -81,6 +97,7 @@ export function note(run, name, args, result, before) {
   if (name === "system_popup") { t.spoiled = "another box asks something else"; return; }
   if (name !== "act") {
     if (WRITES.some((k) => leaves(args[k]).some(isNew))) { t.spoiled = "it writes text of this one time"; return; }
+    if (singles(name, rest, run.said)) { t.spoiled = "it names one page or file"; return; }
     t.calls.push([name, rest]); return;
   }
   let moved = false; // the numbers belong to the window that was read, not to one opened on the way
@@ -91,7 +108,9 @@ export function note(run, name, args, result, before) {
   });
   if (!steps.length) return;
   if (steps.includes(null)) { t.spoiled = "a step has no name"; return; }
-  if (typed(steps).some((w) => isNew(w) && (t.looked || w.length > LONG))) { t.spoiled = "it types what it read"; return; }
+  if (typed(steps).some((w) => isNew(w) && (t.looked || w.length > LONG || /[\d@€$£]/.test(w)))) { t.spoiled = "it types what it read"; return; }
+  if (steps.some(secret)) { t.spoiled = "it types a secret"; return; }
+  if (singles(name, { steps }, run.said, before)) { t.spoiled = "it names one page or file"; return; }
   t.calls.push([name, { ...rest, steps }]);
 }
 
@@ -104,10 +123,12 @@ export function keep(run, answer, now = Date.now()) {
   if (off(run) || !t || run.replayed || run.said.length > 1 || !t.calls.length) return null;
   const digits = (String(answer).match(/\d+/g) ?? []).filter((n) => !run.instruction.includes(n)); // the answer tells what was found
   const size = t.calls.reduce((n, [, a]) => n + (a.steps?.length ?? 1), 0);
-  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : OTHER_WAY.test(answer) ? "it went another way" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : "");
+  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : OTHER_WAY.test(answer) ? "it went another way" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : !heardRight(run.instruction, { spoken: run.stages?.heard > 0 || !!run.speak, apps: t.calls.map(([, a]) => a.app).filter(Boolean) }) ? "perhaps heard wrong" : "");
   if (why) { run.rt?.log?.(`routine not kept: ${why}`); return null; }
-  load();
-  all[key] = { calls: t.calls, answer: firstPart(answer), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };
+  const had = load()[key];
+  if (had && sum(had.calls) !== sum(t.calls)) { delete all[key]; store(); } // it was done another way: that one has to be right twice as well
+  if (!all[key] && !rightBefore(key, t.calls, now)) { run.rt?.log?.("routine: right for the first time, kept when it is again"); return null; }
+  all[key] = { right: 2, calls: t.calls, answer: lasting(firstPart(answer), key, t.calls), front: POINTS.test(key) ? t.front : null, at: now, ms: now - run.stats.started, used: 0, fails: 0 };
   store();
   run.rt?.log?.(`routine kept: ${size} steps`);
   return all[key];

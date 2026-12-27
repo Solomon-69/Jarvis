@@ -8,7 +8,7 @@ const WRITES = /\b(?:notes? (?:that|saying|called)|write|type|say(?:ing|s)?|sear
 const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const NUMBER = new RegExp(`\\b(?:(a |one )?hundred|(${Object.keys(TENS).join("|")})(?:[ -](${ONES.slice(1, 10).join("|")}))?|(${ONES.join("|")}))\\b`, "gi");
-const digits = (s) => s.replace(NUMBER, (all, _h, ten, one, small) => (small ? ONES.indexOf(small.toLowerCase()) : ten ? TENS[ten.toLowerCase()] + (one ? ONES.indexOf(one.toLowerCase()) : 0) : 100));
+export const digits = (s) => s.replace(NUMBER, (all, _h, ten, one, small) => (small ? ONES.indexOf(small.toLowerCase()) : ten ? TENS[ten.toLowerCase()] + (one ? ONES.indexOf(one.toLowerCase()) : 0) : 100));
 
 /** `text` without the wrapping of speech, or null when it asks for words to be written or looked up. */
 export function plainWords(text) {
