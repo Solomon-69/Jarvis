@@ -6,7 +6,9 @@ import { corrects } from "./intent.js";
 
 const LEAD = /^\W*(?:(?:hey |ok(?:ay)?,? )?jarvis|oh|and|so|by the way|btw|quick question|one question|also|um+|uh+|well|wait|sorry|just curious|tell me|do you know|can you tell me|could you tell me|i wonder)\b[\s,:]*/i;
 const ASKING = /^(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|am|do|does|did|has|have|had|will|would|should|could|can|may|isn't|aren't|don't|didn't|quel\w*|qui|quand|o[uù]|pourquoi|comment|combien|est-ce|qu[eé]|cu[aá]l\w*|qui[eé]n|cu[aá]ndo|d[oó]nde|c[oó]mo|cu[aá]nt\w*|was|wer|wann|wo|warum|wie|welche\w*)\b/i;
-const TO_DO = /^(?:can|could|would|will|may) (?:you|we|i|it)\b(?! (?:tell|say|explain|remember)\b)/i;
+const TO_DO = /^(?:can|could|would|will|may) you\b(?! (?:tell|say|explain|remember)\b)/i;
+/** "Can I give them milk?" asks; "can we make it blue" may be an order: the talker decides (27 Dec 2026: taken for an order, answered 45 s later). */
+const MAY_I = /^(?:can|could|would|will|may|should|must) (?:we|i|it|he|she|they)\b/i;
 
 /** "and do the Brooklyn Bridge too": an order, though questions begin with "do" as well ("do the trains run on Sunday?"). */
 const DO_IT = /^do (?:the|it|that|this|these|those|them|an?|one|another|both|all|some|my|not|so)\b/i;
@@ -18,6 +20,7 @@ export function sort(words) {
   let t = String(words ?? "").replace(/\u2019/g, "'").trim(), lead = "";
   for (let m; (m = LEAD.exec(t)) && m[0].length < t.length; t = t.slice(m[0].length)) lead += m[0];
   if (TO_DO.test(t) || (DO_IT.test(t) && !/\?\s*$/.test(t))) return "change";
+  if (MAY_I.test(t)) return /\?\s*$/.test(t) ? "question" : "unsure";
   if (ASKING.test(t)) return "question";
   if (/\btell me\b/i.test(lead)) return "unsure"; // "tell me your time when it's done"
   if (corrects(words) || asks(t) || WORK.test(t)) return "change";

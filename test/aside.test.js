@@ -114,3 +114,10 @@ test("words nobody is sure of may change the work, but are no leave to delete or
     assert.deepEqual(it.said, ["Sort my photos", "delete them"]);
   }
 });
+
+// 27 Dec 2026, s4: "Can I give them milk?" was taken for an order and answered 45 s later, at the end of the work.
+test("what one may or can do is a question; what Jarvis shall do is an order", () => {
+  for (const q of ["Can I give them milk?", "Could it snow in May?", "Will they need a visa?", "Should I bring a coat?"]) assert.equal(sort(q), "question", q);
+  for (const c of ["Can you move the title up?", "Would you make it blue?"]) assert.equal(sort(c), "change", c);
+  assert.equal(sort("Can we have it a bit bigger"), "unsure");
+});

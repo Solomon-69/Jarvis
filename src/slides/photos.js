@@ -57,7 +57,8 @@ async function about(names, get, signal) {
 }
 
 async function load(p, get, signal) {
-  const r = await get(p.url, { headers: HEADERS, signal });
+  let r = await get(p.url, { headers: HEADERS, signal });
+  for (let n = 0; n < 2 && r.status === 429; n++) { await new Promise((go) => setTimeout(go, Math.min(6000, (Number(r.headers?.get?.("retry-after")) || 0) * 1000 || 1500))); r = await get(p.url, { headers: HEADERS, signal }); }
   if (!r.ok) throw new Error(`the photo ${p.name} did not come (${r.status})`);
   const data = Buffer.from(await r.arrayBuffer()), size = imageSize(data);
   if (!size || data.length > MOST_BYTES) throw new Error(`the photo ${p.name} cannot be used`);
@@ -86,6 +87,7 @@ export async function photosFor(wanted, { used = new Set(), get = fetch, signal 
       if (p) take(w, p); else out.set(w, new Error(`no free photo of “${w}”: use the name of a Wikipedia article, or leave the photo out`));
     } catch (e) { const p = other(); if (p) take(w, p); else out.set(w, failed(w, e)); }
   }
-  await Promise.all([...found].map(async ([w, p]) => out.set(w, await load(p, get, until).catch((e) => failed(w, e)))));
+  const line = [...found]; // four at a time: the archive refuses a visitor who takes many at once
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let next; (next = line.shift());) { const [w, p] = next; out.set(w, await load(p, get, until).catch((e) => failed(w, e))); } }));
   return out;
 }

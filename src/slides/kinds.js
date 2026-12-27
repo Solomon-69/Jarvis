@@ -12,12 +12,15 @@ const clean = (s) => String(s ?? "").replace(/\s*—\s*/g, ", ").replace(/[ \t]+
 const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
 const point = (p) => (typeof p === "string" ? { head: "", text: clean(p) } : { head: clean(p?.head), text: clean(p?.text), at: p?.at });
 
+/** About how many characters fit in a box at this size, a little too few rather than too many. */
+const roomFor = (w, h, font, size, bold) => Math.max(8, Math.floor((w / widthOf("e", font, size, bold)) * 0.9) * Math.max(1, Math.floor(h / lineHeight(font, size))));
+
 /** Words in a box at the largest size that fits; what does not fit even at the smallest is sent back to be shortened. */
 function words(page, text, x, y, w, h, o = {}) {
   const t = clean(text), font = o.font ?? page.look.text;
   if (!t) return 0;
   const size = sizeFor([{ text: t, w, h: h - (t.split("\n").length - 1) * (o.gap ?? 0) }], font, o.size ?? 14, o.least ?? 11, o.bold);
-  if (size === null) throw new TooLong(`“${t.slice(0, 60)}…” is too long for its place: ${Math.max(20, Math.floor(t.length * 0.7 / 10) * 10)} characters at most`);
+  if (size === null) throw new TooLong(`“${t.slice(0, 60)}…” is too long for its place: ${roomFor(w, h, font, o.least ?? 11, o.bold)} characters at most`);
   page.text(t, x, y, w, h, { ...o, font, size });
   return size;
 }
@@ -37,7 +40,7 @@ function alone(page, d, shape) {
 
 /** The points of one page, all at the same size, each with its number, its heading and its words. Returns nothing: it fills the height it is given. */
 function points(page, all, x, y, w, h, { numbers = true, most = 14, least = 11.5, on = page.look.block } = {}) {
-  const ps = all.map(point), step = h / ps.length, left = numbers ? 32 : 0, headSize = Math.min(20, most + 2), headH = (p) => (p.head ? heightOf(p.head, w - left, page.look.title, headSize, true) + 3 : 0);
+  const ps = all.map(point), step = h / ps.length, left = numbers ? 32 : 0, headSize = ps.some((p) => p.text) ? Math.min(20, most + 2) : sizeFor(ps.map((p) => ({ text: p.head, w: w - left, h: step - 8 })), page.look.title, 26, 16, true) ?? 16, headH = (p) => (p.head ? heightOf(p.head, w - left, page.look.title, headSize, true) + 3 : 0);
   const size = sizeFor(ps.map((p) => ({ text: p.text, w: w - left, h: step - headH(p) - 8 })), page.look.text, most, least);
   if (size === null) throw new TooLong(`${ps.length} points do not fit beside each other here: shorten them to about ${Math.max(40, Math.floor((w - left) / 6) * 2)} characters each`);
   ps.forEach((p, i) => {
@@ -54,7 +57,7 @@ function so(page, text, x, y, w, h) {
   if (!text) return;
   page.shape("rect", x, y, w, h, { colour: page.look.block });
   page.shape("rect", x, y, 4, h, { colour: page.look.accent });
-  words(page, text, x + 18, y + 6, w - 32, h - 12, { size: 14, least: 10.5, anchor: "ctr", italic: true });
+  words(page, text, x + 18, y + 6, w - 32, h - 12, { size: 20, least: 10.5, anchor: "ctr", italic: true });
 }
 
 /** One line of words, cut at a word when it is too long for its place. */
@@ -98,16 +101,17 @@ const KINDS = {
     title(page, d.title);
     let y = TOP + 62;
     if (d.intro) { words(page, d.intro, L, y, WIDE, 44, { size: 14, colour: page.look.soft }); y += 54; }
-    const end = d.so ? 424 : END, h = (end - y - 24 * (rows - 1)) / rows, photos = list(d.points).map((p) => p?.photo), pictured = photos.some(Boolean), headSize = columns > 3 ? 16 : 20, headH = Math.max(...ps.map((p) => heightOf(p.head, w, page.look.title, headSize, true)));
+    const end = d.so ? 424 : END, h = (end - y - 24 * (rows - 1)) / rows, photos = list(d.points).map((p) => p?.photo), pictured = photos.some(Boolean), bare = ps.every((p) => !p.text), airy = !pictured && rows === 1, headSize = airy ? sizeFor(ps.map((p) => ({ text: p.head, w, h: 72 })), page.look.title, 28, 16, true) ?? 16 : bare ? sizeFor(ps.map((p) => ({ text: p.head, w, h: 64 })), page.look.title, 28, 16, true) ?? 16 : columns > 3 ? 16 : 20, headH = Math.max(...ps.map((p) => heightOf(p.head, w, page.look.title, headSize, true)));
     const ph = pictured ? Math.min(rows > 1 ? h * 0.52 : h * 0.62, w / 1.4) : 0, top = (pictured ? ph + 12 : n <= 3 ? 46 : 12);
-    const size = sizeFor(ps.map((p) => ({ text: p.text, w, h: h - top - headH - 8 })), page.look.text, columns > 3 ? 15 : 18, 11);
+    const size = sizeFor(ps.map((p) => ({ text: p.text, w, h: h - top - headH - 8 })), page.look.text, airy ? 24 : columns > 3 ? 15 : 18, 11);
     if (size === null) throw new TooLong(`the ${n} points are too long: about ${Math.floor(w / 6.2) * Math.max(1, Math.floor((h - top - headH - 8) / 17))} characters each at most`);
+    const low = airy ? Math.max(0, h - top - headH - 6 - Math.max(...ps.map((p) => heightOf(p.text, w, page.look.text, size)))) * 0.3 : 0; // few words stand a little lower, not stuck to the top
     ps.forEach((p, i) => {
-      const x = L + (i % columns) * (w + gap), at = y + Math.floor(i / columns) * (h + 24);
+      const x = L + (i % columns) * (w + gap), at = y + Math.floor(i / columns) * (h + 24) + low;
       if (pictured) { if (photos[i]) page.picture(photos[i], x, at, w, ph, { crop: true }); else page.shape("rect", x, at, w, ph, { colour: page.look.block }); }
       else { page.rule(x, at, w, page.look.accent, 1.5); if (n <= 3) page.dot(i + 1, x, at + 14, 24, { on: onTop(page.look.accent) }); }
       if (p.head) page.text(p.head, x, at + top, w, headH, { font: page.look.title, size: headSize, bold: true });
-      if (p.text) page.text(p.text, x, at + top + (headH ? headH + 6 : 0), w, h - top - headH - 6, { size });
+      if (p.text) page.text(p.text, x, at + top + (headH ? headH + 6 : 0), w, h - top - headH - 6 - low, { size });
     });
     so(page, d.so, L, 436, WIDE, 52);
   },
@@ -137,10 +141,11 @@ const KINDS = {
     }
     const at = page.picture(p, L, TOP - 4, shape > 1.15 ? 460 : 390, END - TOP + 4, { align: "l" }), x = at.x + at.w + 36, w = R - x;
     marks(at);
-    title(page, d.title, x, w, TOP - 6, 26);
+    const two = heightOf(clean(d.title), w, page.look.title, 22, true) > lineHeight(page.look.title, 22) * 1.2 ? 14 : 0; // a longer title beside the photo gets a second line
+    words(page, d.title, x, TOP - 6, w, 50 + two, { font: page.look.title, size: 26, least: 18, bold: true, title: true, anchor: "ctr" });
     const cap = d.caption ? Math.min(40, heightOf(clean(d.caption), w, page.look.text, 12)) : 0;
-    if (cap) words(page, d.caption, x, TOP + 46, w, cap + 2, { size: 12, least: 10.5, italic: true, colour: page.look.soft });
-    const y = TOP + 58 + cap, end = d.so ? 402 : END;
+    if (cap) words(page, d.caption, x, TOP + 46 + two, w, cap + 2, { size: 12, least: 10.5, italic: true, colour: page.look.soft });
+    const y = TOP + 58 + cap + two, end = d.so ? 402 : END;
     if (ps.length) points(page, ps, x, y, w, end - y, { most: 17 });
     so(page, d.so, x, 412, w, 76);
   },
