@@ -8,10 +8,11 @@ import { newestInScript, newestOf, openTarget } from "../../platform/newest.js";
 import { mayScript } from "./may-script.js";
 
 export function exec(cmd, args = [], opts = {}) {
-  const { timeout = 30000, env } = opts;
+  const { timeout = 30000, env, part } = opts; // `part`: stopped for its time, what has come till then counts, with this said behind it
   return new Promise((ok, fail) => {
     execFile(cmd, args, { timeout, maxBuffer: 8 * 1024 * 1024, ...(env && { env }) }, (err, stdout, stderr) => {
-      if (err) fail(new Error((stderr || err.message || "").toString().trim()));
+      if (err?.killed && part) ok(`${stdout.toString().trim()}\n${part}`.trim());
+      else if (err) fail(new Error((stderr || err.message || "").toString().trim()));
       else ok(stdout.toString().trim());
     });
   });

@@ -1,4 +1,6 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
+import { homedir } from "node:os";
+import { notThere } from "../../rules/near-names.js";
 import { lowName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
@@ -81,7 +83,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
   if (action === "list") {
     let dir;
     try { dir = resolveHomePath(args.path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${dir}` };
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: notThere("folder", dir, { home: home ?? homedir(), folders: true }) };
     const names = readdirSync(dir).filter((n) => !n.startsWith(".")).sort();
     const docs = names.filter((n) => /\.(?:txt|md|pdf|docx?|rtf|csv|html?)$/i.test(n)).length;
     return { text: `ok: ${dir} (${names.length} items):\n${names.join("\n")}${docs > 1 ? `\n(read with path ${dir} gives the text of all ${docs} documents in one call)` : ""}` };
@@ -90,7 +92,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
   if (action === "rename" || action === "rename_all") {
     let dir;
     try { dir = resolveHomePath(args.path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${dir}` };
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: notThere("folder", dir, { home: home ?? homedir(), folders: true }) };
     const all = action === "rename_all" ? patternPairs(dir, args) : null; // merged steps (merge.js): list and rename in one call
     if (all?.error) return { text: `error: ${all.error}` };
     const pairs = all ?? args.renames;

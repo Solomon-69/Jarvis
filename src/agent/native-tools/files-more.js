@@ -1,5 +1,6 @@
 // More of the files tool: find files by words, read a document as text, make a folder and move files into one. Inside the home
 // folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
+import { notThere } from "../../rules/near-names.js";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
@@ -33,7 +34,7 @@ async function find({ query, path }, { run, home }) {
 
 async function read({ path }, { run, home }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
-  if (!existsSync(file)) return { text: `error: file not found: ${path}` };
+  if (!existsSync(file)) return { text: notThere("file", file, { home }) };
   if (statSync(file).isDirectory()) return readFolder(file, { run, home });
   const ext = extname(file).toLowerCase();
   if (ext === ".pdf") {
@@ -50,7 +51,7 @@ const NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_
 async function append({ path, text }, { home }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
   if (typeof text !== "string" || !text.trim() || text.length > APPEND_MAX) return { text: "error: append needs text, 20,000 characters at most" };
-  if (!existsSync(file)) return { text: `error: file not found: ${path}` };
+  if (!existsSync(file)) return { text: notThere("file", file, { home }) };
   if (!lstatSync(file).isFile() || basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: append works on plain text files only (.txt, .md, .csv, .tsv, .log)" };
   const before = readFileSync(file, "utf8");
   appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}${text.replace(/\n*$/, "")}\n`);
@@ -87,7 +88,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   if (!path && list.length && String(list[0]).includes("/")) path = String(list[0]).slice(0, String(list[0]).lastIndexOf("/"));
   if (!to || !path || !list.length) return { text: "error: move needs path (the folder the files are in, such as ~/Desktop), names and to" };
   const dir = resolveHomePath(path, { home, searchDesktop: true });
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: `error: folder not found: ${path}` };
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: notThere("folder", dir, { home, folders: true }) };
   const target = resolveHomePath(/^[~/]/.test(to) ? to : /^(?:Desktop|Documents|Downloads)\//i.test(to) ? join(home, to) : join(dir, to), { home });
   const here = readdirSync(dir).filter((n) => !n.startsWith("."));
   const pick = [...new Set(list.flatMap((p) => here.filter((n) => wild(basename(String(p))).test(n))))].filter((n) => join(dir, n) !== target);
