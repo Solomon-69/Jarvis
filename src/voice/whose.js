@@ -21,6 +21,7 @@ const KNOWN = 0.62;
 const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
+const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE; // so long after "Hey Jarvis" the voice tells who called; the same call is read many times
 const KEEP = 40 * RATE, POOL = 40, PEOPLE = 5, LATELY = 6;
 const NAMED = /\b(?:jarvis|jarviss?|jervis|charvis|travis|jarves)\b/i;
 
@@ -50,7 +51,7 @@ export class Whose {
     Object.assign(this, { print, known, log });
     this.at = 0; this.ring = new Float32Array(0); this.voiced = []; this.since = 0; this.still = 0;
     this.heard = []; this.own = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0; this.mine = -Infinity;
-    this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
+    this.called = -Infinity; this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
   }
 
   get limit() { return this.sure ? this.user.limit : LOWEST; }
@@ -87,7 +88,8 @@ export class Whose {
       this.heard.push({ from: to - samples.length, to, v });
       while (this.heard.length && this.heard[0].to < this.at - KEEP) this.heard.shift();
       if (!this.user && this.heard.length > 1) { const one = this.known.find(v, this.heard.at(-2).v); if (one) { this.user = one; this.log("a voice known from before"); } }
-      if (this.user && to > this.fresh) this.low = this.count(likeness(v, this.user.own));
+      const like = this.user ? likeness(v, this.user.own) : 0;
+      if (this.user && to > this.fresh && !this.handedOver(like)) this.low = this.count(like);
     }, () => {}).finally(() => this.under.delete(p));
     this.under.add(p);
   }
@@ -132,6 +134,18 @@ export class Whose {
     this.known.keep(this.user, same ? was : null);
     this.sure = true;
     if (!same) { this.low = 0; this.log(was ? "another voice, called by name" : "the voice of this conversation"); }
+  }
+
+  /** "Hey Jarvis" was heard while a conversation is open. When what follows is another voice, the conversation is theirs from now on: a goodbye had
+   *  not been understood, and the next person's whole request was silenced as a stranger's (27 Dec 2026, r8 tea). */
+  calledBy() { if (this.user && this.at - this.called > AGAIN) this.called = this.at; }
+
+  /** The voice right after the call is plainly not the user's: they are another one. True when that was so. */
+  handedOver(like) {
+    if (this.at - this.called > AFTER_CALL || this.low < 1 || like >= this.limit) return false;
+    this.user = null; this.sure = false; this.low = 0; this.called = -Infinity;
+    this.log("somebody else called");
+    return true;
   }
 
   /** Words of somebody else count when they call Jarvis by its name. */

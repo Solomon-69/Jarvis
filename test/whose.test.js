@@ -96,3 +96,24 @@ test("a new voice that is a little like the last conversation's is not taken for
   assert.ok(+/bob ([\d.]+)/.exec(b.out[0].text)[1] > 8.8, JSON.stringify(b.out));
   assert.equal(next.user, null);
 });
+
+test("somebody who calls while another person's conversation is still open is heard from the first word to the last", async () => {
+  const whose = new Whose({ print });
+  await listen([[1, 4], [0, 1.5]], { whose });
+  await whose.meant("ann 4.0");
+  // Bob: "Hey Jarvis, please make five slides ...". The name is read after about a second.
+  const parts = say(2, 7); let silenced = 0;
+  for (let i = 0; i < parts.length; i += WINDOW) { if (i === RATE - (RATE % WINDOW)) whose.calledBy(); if (!whose.feed(parts.subarray(i, i + WINDOW), true)) silenced += 1; await new Promise((r) => setImmediate(r)); }
+  assert.equal(silenced, 0);
+  assert.equal((await whose.only(parts, whose.at - parts.length)).theirs, 0);
+});
+
+test("without a call the same voice is somebody else's, and the user's own call changes nothing", async () => {
+  const whose = new Whose({ print });
+  await listen([[1, 4], [0, 1.5]], { whose });
+  await whose.meant("ann 4.0");
+  const own = say(1, 5); for (let i = 0; i < own.length; i += WINDOW) { if (i === RATE - (RATE % WINDOW)) whose.calledBy(); whose.feed(own.subarray(i, i + WINDOW), true); await new Promise((r) => setImmediate(r)); }
+  assert.ok(whose.user && whose.sure);
+  let silenced = 0; const other = say(2, 5); for (let i = 0; i < other.length; i += WINDOW) { if (!whose.feed(other.subarray(i, i + WINDOW), true)) silenced += 1; await new Promise((r) => setImmediate(r)); }
+  assert.ok(silenced > 20);
+});

@@ -4,13 +4,14 @@
 import { mayNow } from "../agent/native-tools/may-script.js";
 import { byHand } from "./by-hand.js";
 
-const SCRIPTED = { new_note: "com.apple.Notes", textedit: "com.apple.TextEdit", pages: "com.apple.Pages" };
+const SCRIPTED = { new_note: "com.apple.Notes", textedit: "com.apple.TextEdit", pages: "com.apple.Pages", calendar: "com.apple.iCal" };
 const HALF_DONE = /note was made|timed? ?out|does not read back|half way/i;
 
 /** `script()` runs the tool itself. */
 export async function quickest(run, name, args, script) {
   const app = Object.hasOwn(SCRIPTED, name) ? SCRIPTED[name] : null;
   if (!app || !(await mayNow(app))) return (await byHand(run, name, args)) ?? script();
+  if (name === "calendar") await run.execute?.("open_app", { app: "Calendar" }); // seen, and five times as fast: macOS slows down an app that is hidden
   const r = await script();
   if (!/^error/.test(r.text) || HALF_DONE.test(r.text)) return r;
   run.rt?.log?.(`script: ${name}: ${r.text.slice(0, 160)}; by hand now`);

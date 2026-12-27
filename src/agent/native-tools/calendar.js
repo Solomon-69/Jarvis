@@ -1,4 +1,5 @@
 // macOS Calendar tool: list the events between two days or add one, through Apple Events, without opening Calendar on screen.
+import { eventsBetween } from "./calendar-days.js";
 import { randomUUID } from "node:crypto";
 import { exec, jxa } from "./sh.js";
 
@@ -39,37 +40,30 @@ export async function runCalendar(args = {}, { run = exec } = {}) {
 
 async function list({ from, to }, run) {
   const a = when(from).at, b = when(to || from).at;
-  const until = +new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1);
-  const out = JSON.parse(await jxa(`const a = new Date(${+a}), b = new Date(${until}), out = [];
-    for (const c of Application("Calendar").calendars()) {
-      const f = c.events.whose({ _and: [{ startDate: { _lessThan: b } }, { endDate: { _greaterThan: a } }] });
-      const t = f.summary(); // each question searches the whole calendar again: an empty one is asked only once
-      if (!t.length) continue;
-      const s = f.startDate(), e = f.endDate(), d = f.alldayEvent();
-      t.forEach((x, i) => out.push({ title: x, start: +s[i], end: +e[i], day: d[i], calendar: c.name() }));
-    }
-    JSON.stringify(out)`, 40000, run)).sort((x, y) => x.start - y.start);
+  const until = +new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1), out = await eventsBetween(+a, until, (js) => jxa(js, 40000, run));
   if (!out.length) return { text: `ok: nothing in Calendar from ${show(a, true)} to ${show(b, true)}` };
-  return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar})`).join("\n")}` };
+  return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar}${e.repeats ? ", repeats" : ""})`).join("\n")}` };
 }
 
 /** Changes the one event with this exact title, or deletes every one, from the day `from` (today when left out) for a year. */
-async function alter({ action, title, from, start, repeat }, run) {
+async function alter({ action, title, from, start, end, repeat, until, except, calendar }, run) {
   if (!String(title ?? "").trim()) return { text: "error: title is required" };
   const now = new Date(), a = from ? when(from).at : new Date(now.getFullYear(), now.getMonth(), now.getDate()), to = start ? when(start) : null;
   if (action === "change" && !to && !EVERY[repeat]) return { text: "error: change needs start or repeat" };
   if (to && !to.timed) return { text: "error: start needs a time" };
+  const long = to && end ? +when(end).at - +to.at : 0, again = repeats({ repeat, until, except }, to ?? { at: a, timed: true });
+  if (long < 0) return { text: "error: end must be after start" };
   const n = Number(await jxa(`const a = new Date(${+a}), b = new Date(${+a + 366 * 86_400_000}), C = Application("Calendar"); let n = 0;
-    for (const c of C.calendars().filter((x) => x.writable())) {
+    for (const c of C.calendars().filter((x) => x.writable()${calendar ? ` && x.name().toLowerCase() === ${JSON.stringify(String(calendar).toLowerCase())}` : ""})) {
       const hits = c.events.whose({ _and: [{ summary: ${JSON.stringify(String(title))} }, { startDate: { _greaterThan: new Date(+a - 1000) } }, { startDate: { _lessThan: b } }] })();
       for (const e of hits.reverse()) {
         n++;
-        ${action === "delete" ? "C.delete(e);" : `if (n > 1) break;${to ? ` const long = e.endDate() - e.startDate(), at = new Date(${+to.at}); if (at > e.startDate()) { e.endDate = new Date(+at + long); e.startDate = at; } else { e.startDate = at; e.endDate = new Date(+at + long); }` : ""}${repeat ? ` e.recurrence = "FREQ=${EVERY[repeat]}";` : ""}`}
+        ${action === "delete" ? "if (e.recurrence()) e.recurrence = \"FREQ=DAILY;COUNT=1\"; C.delete(e);" /* of a repeating event only the first day went, the others stayed */ : `if (n > 1) break;${to ? ` const long = ${long || "e.endDate() - e.startDate()"}, at = new Date(${+to.at}); if (at > e.startDate()) { e.endDate = new Date(+at + long); e.startDate = at; } else { e.startDate = at; e.endDate = new Date(+at + long); }` : ""}${again ? ` e.recurrence = ${JSON.stringify(again.rule)};${again.skip.length ? ` e.excludedDates = [${again.skip.map((d) => `new Date(${+d})`).join(", ")}];` : ""}` : ""}`}
       }
     } String(n)`, 40000, run));
   if (!n) return { text: `error: no event called “${title}” from ${show(a, true)} on` };
   if (action === "delete") return { text: `ok: deleted ${n === 1 ? `the event “${title}”` : `${n} events called “${title}”`}` };
-  return { text: `ok: “${title}” ${to ? `is on ${show(to.at)} now` : `repeats every ${repeat} now`}` };
+  return { text: `ok: “${title}” ${to ? `is on ${show(to.at)}${again?.words ?? ""} now` : `repeats${again.words.replace(/^,/, "")} now`}` };
 }
 
 const stamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
@@ -114,6 +108,6 @@ async function add({ title, start, end, calendar, alert_minutes, location, notes
     const c = C.calendars().find((x) => x.writable() && (!want || x.name().toLowerCase() === want.toLowerCase()));
     if (!c) throw new Error("no calendar" + (want ? " called " + want : "") + " can be written to");
     const e = C.Event({ summary: ${JSON.stringify(String(title))}, startDate: new Date(${+a.at}), endDate: new Date(${+b.at}), alldayEvent: ${!a.timed}${location ? `, location: ${JSON.stringify(String(location))}` : ""}${notes ? `, description: ${JSON.stringify(String(notes))}` : ""} });
-    c.events.push(e);${again ? ` e.recurrence = ${JSON.stringify(again.rule)};${again.skip.length ? ` e.excludedDates = [${again.skip.map((d) => `new Date(${+d})`).join(", ")}];` : ""}` : ""}${alert === null ? "" : ` e.displayAlarms.push(C.DisplayAlarm({ triggerInterval: ${alert} }));`} c.name()`, 30000, run);
+    c.events.push(e);${again ? ` e.recurrence = ${JSON.stringify(again.rule)};${again.skip.length ? ` e.excludedDates = [${again.skip.map((d) => `new Date(${+d})`).join(", ")}];` : ""}` : ""}${alert === null ? "" : ` e.displayAlarms.push(C.DisplayAlarm({ triggerInterval: ${alert} }));`} C.viewCalendar({ at: new Date(${+a.at}) }); c.name()`, 30000, run);
   return { text: `ok: added “${title}” on ${show(a.at, !a.timed)}${again?.words ?? ""} to the calendar ${name}${alert === null ? "" : `, with an alert ${-alert} minutes before`}` };
 }

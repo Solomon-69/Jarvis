@@ -54,6 +54,7 @@ export class DelegateRun extends DelegateTools {
 
   abortAll(reason) {
     if (!this.ctls.size) return false;
+    if (this.whole && reason === "steered by the user") return true; // a job of a few seconds is finished first (by-hand.js): cut in half, it was done twice
     for (const c of this.ctls) c.abort(new Error(reason));
     return true;
   }

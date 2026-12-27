@@ -40,7 +40,7 @@ enum WakePhrase {
 
     /// What ends a conversation: "thanks", "that's all", "never mind".
     static func endsConversation(_ text: String) -> Bool {
-        let ends = "thanks|thank you|thanks a lot|thank you very much|that's all|that's it|that is all|that will be all|never mind|nevermind|forget it|(?:you can |please )?(?:stop|quit) listening(?: to me| now| please)?|go away|goodbye|bye|merci|merci beaucoup|c'est tout|c'est bon|laisse tomber|au revoir|gracias|muchas gracias|eso es todo|nada mas|adios"
+        let ends = "thanks(?: that| that's| it's| at| as| let's) all|thanks|thank you|thanks a lot|thank you very much|that's all|that's it|that is all|that will be all|never mind|nevermind|forget it|(?:you can |please )?(?:stop|quit) listening(?: to me| now| please)?|go away|goodbye|bye|merci|merci beaucoup|c'est tout|c'est bon|laisse tomber|au revoir|gracias|muchas gracias|eso es todo|nada mas|adios"
         let around = "ok|okay|great|perfect|cool|no|super|for now|\(name.lowercased())"
         return plain(text).range(of: "^(?:(?:\(around)) )*(?:\(ends))(?: (?:\(ends)|\(around)))*$", options: .regularExpression) != nil
     }

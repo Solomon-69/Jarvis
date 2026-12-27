@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { Ear } from "./neural.js";
 import { Spoken } from "./spoken.js";
 import { Known, Whose } from "./whose.js";
+import { isCalled } from "./called.js";
 import { END, LONG, withEnd } from "./tail.js";
 
 const SAMPLE_RATE = 16000;
@@ -90,6 +91,7 @@ async function decodeTheirs(whose, samples, { settled, from }) {
   if (nothingLeft && !settled) return "";
   const text = await decodeWhole(nothingLeft ? samples : own.samples, { settled });
   if (nothingLeft && !Whose.named(text)) { console.error(`whose voice: ${(samples.length / SAMPLE_RATE).toFixed(1)} s of somebody else left out`); return ""; }
+  if (isCalled(text)) whose.calledBy();
   if (settled) whose.read(text, from, from + samples.length);
   return text;
 }

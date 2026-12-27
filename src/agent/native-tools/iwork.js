@@ -5,6 +5,7 @@ import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
+import { chooseTable, madeTable } from "./which-table.js";
 import { decimalMark, localCell, localRows } from "../../platform/number-format.js";
 
 const NUMBERS = "com.apple.Numbers";
@@ -26,6 +27,7 @@ export const NUMBERS_HELP = "Create a new Apple Numbers spreadsheet populated wi
 export const NUMBERS_PROPERTIES = {
   action: { type: "string", enum: ["create_table", "read_table", "edit_table"], description: "edit_table does all of sort_by, add_rows and cells that are given, in this order, and returns the table" },
   title: { type: "string", description: "create_table: its name" },
+  document: { type: "string", description: "read_table, edit_table: the name of the open table meant; others may be open" },
   sort_by: { type: "string", description: "edit_table: the heading of the column to sort by" },
   descending: { type: "boolean", description: "Biggest or latest first" },
   add_rows: { type: "array", description: "edit_table: rows to add at the bottom; a value may be a formula: [[\"Total\", \"\", \"=SUM(C2:C5)\"]]", items: { type: "array", items: { type: "string" } } },
@@ -52,7 +54,8 @@ export const TEXTEDIT_PROPERTIES = {
 };
 
 // The front table as lines of tabs. A whole number is written without the ",0" AppleScript gives every number of a table.
-const TABLE_TEXT = `set t to table 1 of active sheet of document 1
+const TABLE_TEXT = `set t to table 1 of active sheet of d
+      set called to (id of d) & "|" & (name of d)
       set out to {}
       set AppleScript's text item delimiters to tab
       repeat with r in rows of t
@@ -68,12 +71,14 @@ const TABLE_TEXT = `set t to table 1 of active sheet of document 1
         set end of out to line_ as text
       end repeat
       set AppleScript's text item delimiters to linefeed
-      return out as text`;
+      return called & linefeed & (out as text)`;
+/** "6D0C…|Rivers\nName\t…" -> the document's number, its name and its table. */
+const named = (out) => { const [, id, name, table] = /^(?:([^|\n]*)\|)?([^\n]*)\n?([\s\S]*)$/.exec(out); return { id, name: name.replace(/\.numbers$/i, ""), table }; };
 
 const column = (letters) => [...letters.toUpperCase()].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0); // "D" is 4
 
 /** Sorts by a heading, adds rows (values or formulas) at the bottom and sets cells, in one script, and gives the table as it is then. */
-async function editTable({ sort_by, descending, add_rows, cells }, run) {
+async function editTable({ document, sort_by, descending, add_rows, cells }, run) {
   const steps = [];
   if (sort_by !== undefined) {
     steps.push(`set heads to value of every cell of row 1 of t
@@ -99,22 +104,27 @@ async function editTable({ sort_by, descending, add_rows, cells }, run) {
   if (wide) steps.unshift(`if (column count of t) < ${wide} then set column count of t to ${wide}`);
   if (long) steps.splice(steps.length - at.length, 0, `if (row count of t) < ${long} then set row count of t to ${long}`);
   const out = await osascript(`tell application id ${asq(NUMBERS)}
-      if (count of documents) is 0 then return "error: no open Numbers document"
-      set t to table 1 of active sheet of document 1
+      ${chooseTable(document)}
+      set t to table 1 of active sheet of d
       ${steps.join("\n      ")}
       ${TABLE_TEXT}
     end tell`, 30000, run);
-  return { text: out.startsWith("error:") ? out : `ok: the table is now:\n${out}` };
+  if (out.startsWith("error:")) return { text: out };
+  const { id, name, table } = named(out);
+  madeTable(name, id);
+  return { text: `ok: the table “${name}” is now:\n${table}` };
 }
 
 export async function runNumbers(args = {}, { run = exec } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "read_table") {
     const out = await osascript(`tell application id ${asq(NUMBERS)}
-      if (count of documents) is 0 then return ""
+      ${chooseTable(args.document)}
       ${TABLE_TEXT}
     end tell`, 20000, run);
-    return { text: out ? `ok: table 1 of document 1:\n${out}` : "ok: no open Numbers document" };
+    if (out.startsWith("error:")) return { text: out };
+    const { name, table } = named(out);
+    return { text: `ok: the table “${name}”:\n${table}` };
   }
   const dot = await decimalMark();
   if (action === "edit_table") {
@@ -140,9 +150,11 @@ export async function runNumbers(args = {}, { run = exec } = {}) {
     if (row count of t) < ${numRows} then set row count of t to ${numRows}
     if (column count of t) < ${numCols} then set column count of t to ${numCols}
     ${sets.join("\n    ")}
-    return name of d
+    return (id of d) & "|" & (name of d)
   end tell`, 30000, run);
-  return { text: `ok: created Numbers document "${docName}" with ${numRows}x${numCols} table` };
+  const { id, name } = named(docName);
+  madeTable(name, id);
+  return { text: `ok: created Numbers document "${name}" with ${numRows}x${numCols} table` };
 }
 
 export async function runPages(args = {}, { run = exec } = {}) {

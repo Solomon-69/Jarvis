@@ -7,6 +7,7 @@ import { icsEvent } from "../agent/native-tools/calendar.js";
 import { decimalMark, localRows } from "../platform/number-format.js";
 import { dataOf } from "./plan.js";
 import { rememberNote } from "../rules/own-files.js";
+import { madeTable } from "../agent/native-tools/which-table.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const lineOf = (tree, re) => String(tree).split("\n").find((l) => re.test(l));
@@ -57,6 +58,7 @@ const HAND = {
     if (action !== "create_table" || !Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length)) return null;
     const name = plain(title) || "Table";
     await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(localRows(rows, await decimalMark()))) });
+    madeTable(name);
     return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table, open in Numbers` };
   },
   /** Calendar takes an event from a file, and asks which calendar when there are several. */
@@ -88,10 +90,11 @@ const HAND = {
 export async function byHand(run, name, args = {}) {
   const job = Object.hasOwn(HAND, name) ? HAND[name] : null;
   if (!job || process.platform !== "darwin") return null;
+  run.whole = (run.whole ?? 0) + 1; // new words wait until it is done: an event was entered twice when they cut it in half (27 Dec 2026)
   try { return await job(args, run); } catch (e) {
     if (e.code === "rule") throw e;
     run.rt?.log?.(`by hand: ${name}: ${e.message}`);
     // Words may already stand somewhere: doing it a second time could make two.
     return e.wrote ? { text: `error: ${name} by hand stopped half way: ${e.message}. Observe the app and finish it there` } : null;
-  }
+  } finally { run.whole -= 1; }
 }
