@@ -44,6 +44,7 @@ const RULES = {
   claude: "it only works in the Claude app when the user's own words ask for it",
   ai: "it never answers an approval question of an AI tool: that would be an AI approving itself",
   mac: "it changes the Dock only when the user's own words ask for it",
+  groups: "Safari takes this key itself and shows another of the user's saved tab groups. In a drawing, put a shape behind the others from its own menu instead: right-click it, then \"Send to back\"",
   windows: "it only merges or closes all windows when the user's own words ask for it: some are the user's own; the Window menu lists them by name",
   own: "it never presses anything in its own windows",
   login: "it signs in only where the user has set up a login",
@@ -107,6 +108,9 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
   const stranger = uninvited(id, said, `pressing ${key}`);
   if (stranger) return stranger;
   if (cmd && alt && last === "d" && !W.asked(said, /\bdock\b/i)) return no("mac", `pressing ${key}, which hides or shows the Dock`);
+  // Meant for Excalidraw ("send to back"), cmd+alt+[ took the window twice into the user's own tab groups (new-4, 27 Dec 2026).
+  const typing = ["AXTextArea", "AXTextField", "AXComboBox"].includes(probe.role);
+  if (/safari/.test(id) && cmd && ((alt && ["[", "]"].includes(last)) || (shift && !typing && ["up", "down"].includes(last))) && !W.asked(said, /\btab groups?\b/i)) return no("groups", `pressing ${key}`);
   const del = ["backspace", "delete", "forwarddelete", "forward_delete"].includes(last);
   if (id === OWN) return no("own", `pressing ${key} in Jarvis's own window`);
   if (del && cmd && (alt || shift) && /^(?:com\.apple\.finder|finder)$/.test(id)) return asked("destroy", `pressing ${key} in Finder`, said);

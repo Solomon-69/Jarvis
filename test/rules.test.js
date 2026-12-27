@@ -156,3 +156,10 @@ test("the Dock is hidden or shown only for somebody who says so", async () => {
   assert.equal(judgeKey("cmd+option+d", {}, [], "Finder")?.rule, "mac");
   assert.equal(judgeKey("cmd+alt+d", {}, ["hide the dock please"], "Finder"), null);
 });
+
+test("a key that Safari itself takes to change the tab group is not pressed for a drawing", () => {
+  for (const k of ["cmd+alt+[", "cmd+option+]", "cmd+shift+up"]) assert.equal(judgeKey(k, {}, ["draw a balloon"], "Safari")?.rule, "groups", k);
+  assert.equal(judgeKey("cmd+alt+[", {}, ["go to my other tab group"], "Safari"), null);
+  assert.equal(judgeKey("cmd+shift+up", { role: "AXTextArea" }, ["select all above"], "Safari"), null);
+  assert.equal(judgeKey("cmd+alt+[", {}, ["draw a balloon"], "Google Chrome"), null);
+});
