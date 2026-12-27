@@ -15,6 +15,8 @@ const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_M
 // The same once the voice has fallen quiet: the words are whole. What was done too soon is put right (commit).
 const QUIET = { hold: 0, press: 140, open: 180, ends: 240, think: 240, guess: 450 };
 const PRESSES = new Set(["first_rule", "press_here", "press_named"]); // a press cannot be taken back
+/** Closes or hides many things at once: never begun while somebody may still be saying which ones, for nobody can take it back. */
+const sweeps = (c) => c.name === "close_opened" || (c.name === "mac" && /^(?:close_all|hide_all|force_quit)$/.test(c.args?.do ?? "") && !c.args.only);
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
 const HEAD = 3, TAIL = 2; // words by which a part is found again, and by which the end of a sentence is known
 const LAST_MS = 9000, READ_MS = 450; // how long the agent is held back while the words are being read (understand.js)
@@ -183,7 +185,9 @@ export class Live {
       if (!p || this.takes.get(t.id) !== t || t.final) return;
       if (t.agentRun && i >= t.from) return void this.tell(t, i);
       if (hangs(p.text) || LONE.test(p.text)) return;
-      this.commit(t, i, this.plan(p.text, this.place(t, i)));
+      const plan = this.plan(p.text, this.place(t, i));
+      if (plan?.calls.some(sweeps)) return; // it waits for the end of the sentence, which commits it (go)
+      this.commit(t, i, plan);
     }, ms);
     t.timer?.unref?.();
   }

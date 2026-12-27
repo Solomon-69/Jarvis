@@ -38,6 +38,8 @@ export function manyApps(text, find = darwinApps()) {
   const m = RE.exec(t);
   if (!m) return null;
   const [, verb, each, other, things, els, tail] = m, rest = tail.trim().replace(/^[,\s]+/, "").replace(/^(?:down|off|out|away)\b[,\s]*/i, "");
+  // "Close all the other …": what, was still to come. It was "tabs", and every other app had been asked to quit (three-steps, 27 Dec 2026).
+  if (/^(?:other|remaining)$/i.test(other ?? "") && !things && !els) return null;
   const all = !!each || (!!other && /^(?:other|else|rest|remaining|autres|otras)/i.test(other) && !!things) || !!els;
   if (!all) return null;
   if (/^tabs?$/i.test(things ?? "") && !/\bother\b/i.test(other ?? "")) return null; // "close all tabs": of the browser
