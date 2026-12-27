@@ -130,5 +130,5 @@ export async function runCommand(asked = {}, { run = exec, said = saidWords(), h
     const out = await run(at, args, { timeout: LONGEST_MS });
     const text = String(out ?? "").trim();
     return { text: `ok: ${text ? (text.length > MOST ? `${text.slice(0, MOST)}\n… (${text.length - MOST} more characters)` : text) : "done, nothing to show"}` };
-  } catch (e) { return { text: `error: ${String(e.message).slice(0, 400)}` }; }
+  } catch (e) { return { text: `error: ${String(e.message).slice(0, 400)}${asked.program === "open" ? ". Nothing is lost: do it now with open_app {app, file} or open_app {app, url}" : ""}` }; }
 }

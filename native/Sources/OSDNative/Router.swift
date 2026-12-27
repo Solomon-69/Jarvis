@@ -161,7 +161,7 @@ final class Router {
                 "y": Double(win.frame.origin.y),
                 "width": Double(win.frame.width),
                 "height": Double(win.frame.height),
-                "windowId": Int(win.id),
+                "windowId": Int(win.id), "title": AXHelpers.titles(pid: app.pid), // every window's, the front one first
             ]
         case "element":
             let app = try await requireApp(req)

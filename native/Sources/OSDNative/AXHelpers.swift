@@ -108,6 +108,11 @@ enum AXHelpers {
         return wins.prefix(6).first { (attr($0, kAXModalAttribute) as? Bool) == true && bool($0, kAXMinimizedAttribute) != true }
     }
 
+    /// The titles of an app's windows, the front one first.
+    static func titles(pid: pid_t) -> [String] {
+        (attr(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] ?? []).map { str($0, kAXTitleAttribute) }
+    }
+
     static func mainWindowElement(pid: pid_t) -> AXUIElement? {
         let appEl = AXUIElementCreateApplication(pid)
         if let box = modalWindow(appEl) { return box }

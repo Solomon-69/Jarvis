@@ -1,4 +1,5 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
+import { fileShown, shownWords } from "./file-shown.js";
 import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { quickest } from "../fast/quickest.js";
@@ -96,7 +97,8 @@ export class DelegateTools {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
-      return text(`ok: ${by} opened ${String(file).split("/").pop()}`);
+      const said = shownWords(by, file, await fileShown(this.rt.engine?.x, by, file));
+      return text(said, said.startsWith("error"));
     }
     const stage = stageOf(this);
     front = await stage.bring(front);
