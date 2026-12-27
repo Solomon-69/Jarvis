@@ -22,7 +22,10 @@ enum WakePhrase {
     private static let misspelt = regex("^\\W*\(um)(?:(?:\(calls))\\W+){0,2}(?:java.?s|jarvas|jarvi.?s|java is)\\b")
 
     /// The line with the name in its own spelling, for what a voice take heard. The ear that waits for the name does not use this: it would wake too easily.
-    static func spelled(_ text: String) -> String { end(of: misspelt, in: text).map { name + text[$0...] } ?? text }
+    static func spelled(_ text: String) -> String { (end(of: misspelt, in: text) ?? end(of: alike, in: text)).map { name + text[$0...] } ?? text }
+    /// After a clear greeting a word that begins and goes on like the name is the name ("Hey Jivus, my daughter has a school project"), and so is the name without its first
+    /// sound after whatever "hey" was heard as ("Page Arvis, load this page again"): both heard aloud on 27 Dec 2026. "He carves wood" and "ask Harvey" are neither.
+    private static let alike = regex("^\\W*\(um)(?:(?:hey|hi|hello|ok|okay)\\W+(?:dj|j)[aeiouy]{1,2}r?[aeiouy]?v[aeiouy]{0,2}(?:s|z|ss|ce|x)|(?:(?:\(calls)|page|paige|pay|pays|hate|they|may|day|he|ate|eight)\\W+)?(?:h?arv[iu]ss?|(?<=\\w\\W)jarv[iu]ss?|(?<=\\w\\W\\W)jarv[iu]ss?))\\b")
 
     /// Somebody calls the app.
     /// How often the name is called in a line.

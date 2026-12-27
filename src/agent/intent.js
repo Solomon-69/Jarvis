@@ -81,7 +81,7 @@ export function plainRequest(text) {
   return (n >= 3 && ASKS.test(s)) || (n >= 2 && ON_A_MAC.test(s)) || (n >= 8 && ASKS_LATER.test(s));
 }
 // What is said to a computer and hardly to a person: "Refresh this page" was heard and left out (e19, 27 Dec 2026). "Shut the door" is said in a room.
-const ON_A_MAC = /^(?:(?:refresh|reload|reopen|minimi[sz]e|maximi[sz]e|un?mute|mute|undo|redo|paste|unpause|duplicate|export|zoom|highlight|launch|calculate|screenshot)\s+\S+|(?:shut|hide|restart|skip|replace|restore|enlarge|shrink|lower|raise|louder|quieter)\s+(?:\S+\s+){0,5}(?:tabs?|windows?|pages?|apps?|browser|song|track|video|volume|sound|music|brightness|mac|computer|dock|file|folder|word|text|title)\b)/i;
+const ON_A_MAC = /^(?:(?:refresh|reload|reopen|minimi[sz]e|maximi[sz]e|un?mute|mute|undo|redo|paste|unpause|duplicate|export|zoom|highlight|launch|calculate|screenshot)\s+\S+|(?:shut|load|hide|restart|skip|replace|restore|enlarge|shrink|lower|raise|louder|quieter)\s+(?:\S+\s+){0,5}(?:tabs?|windows?|pages?|apps?|browser|song|track|video|volume|sound|music|brightness|mac|computer|dock|file|folder|word|text|title)\b)/i;
 
 /** Its name again in the middle of a conversation: "Hey Jarvis, go to the music tab". Whoever says the name means it, as with the first sentence. About it ("Jarvis is
  * quick") is not to it. */
