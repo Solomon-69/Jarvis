@@ -56,6 +56,11 @@ test("a lost game is played again, three times at most", async () => {
   assert.match(await say("Play the number memory test until level three", mac(never, GET)), /^error: lost at level 1/); assert.equal(never.lost, 3);
 });
 
+test("the number that stood there after losing comes again by chance", async () => {
+  const site = new NumberSite({ fails: 1 }); const show = site.show.bind(site); let games = 0;
+  site.show = () => { show(); if (site.level === 1) { site.number = "7"; if (++games === 2) site.o.fails = 0; } };
+  assert.match(await say("Play the number memory test until level two", mac(site, GET)), /level 2 passed\. It took 2 tries\.$/);
+});
 test("a row of lights, and a page whose title says nothing is known after it was played there", async () => {
   const site = new PatternSite();
   assert.equal(await say("Play Simon until you've got a row of three right", mac(site, "Simon Game - Online & Free | Memozor")), "ok: Reached a row of 3: the last row right was 3 long; the page shows score 3.");

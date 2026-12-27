@@ -50,7 +50,7 @@ export async function playNumber(engine, app, step, { signal, on }) {
   /** Presses what begins or goes on, and reads the number until it is asked for. */
   async function shown(page) {
     const until = Date.now() + SHOWN_MS;
-    let seen = new Seen(), begins = Date.now() + (page.stale ? BEGINS_MS : 0), pressed = 0, last = "", before = page, along = false;
+    let seen = new Seen(), begins = Date.now() + (page.stale ? BEGINS_MS : 0), pressed = 0, last = "", before = page, along = false, same = new Set();
     for (let p = page; ; p = await look()) {
       const now = Date.now(), idle = p.pad || p.fields.length ? null : p.again[0];
       const way = page.anew ? p.start[0] ?? p.again[0] : right ? p.next[0] ?? p.start[0] ?? idle : p.start[0] ?? p.next[0] ?? idle; // "Continue" may belong to something else: in the beginning Start comes first
@@ -60,9 +60,13 @@ export async function playNumber(engine, app, step, { signal, on }) {
       const asks = p.pad || p.fields.length; along ||= !!asks && seen.now.length > 0;
       const digits = seen.gone(!!asks && !along);
       if (digits && asks) return { digits, page: p };
-      if (way && (first || (!seen.all.size && (comes || now >= begins)))) {
+      // The number to remember can be the very one that stood there before ("Wrong! The number was 7", and 7 comes again): it was there after the pressed button had
+      // gone, and is away now that the answer is asked for. What stands there all the time stays there then too.
+      if (pressed && !asks && ![...p.start, ...p.next, ...p.again].some((e) => e.text === last)) for (const d of p.numbers) if (old.includes(d)) same.add(d);
+      if (asks && !seen.all.size) { const came = [...same].filter((d) => !p.numbers.includes(d)); if (came.length === 1) return { digits: came[0], page: p }; }
+      if (way && (first || (!seen.all.size && !same.size && (comes || now >= begins)))) {
         if (++pressed > 4) throw handsOver(`"${way.text}" was pressed and no number was shown`);
-        before = p; last = way.text; await press(way); begins = Date.now() + 1500; seen = new Seen();
+        before = p; last = way.text; await press(way); begins = Date.now() + 1500; seen = new Seen(); same = new Set();
         await pause(EVERY_MS); continue;
       }
       const asked = pressed && asks && !before.pad && !before.fields.length; // it asks already, and nothing was read
