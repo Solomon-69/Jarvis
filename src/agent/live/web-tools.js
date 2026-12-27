@@ -6,6 +6,7 @@ import { openWeb, related, typeAddress, webTarget } from "../weblink.js";
 import { tabFor, went } from "../same-tab.js";
 import { searchInside } from "./own-search.js";
 import { tidyOf } from "../tidy.js";
+import { openedOf } from "../opened.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), LIST_MS = 9000, MOVED_MS = 5000, THERE_MS = 7000;
 const host = (u) => { try { return new URL(u).host.replace(/^www\./, ""); } catch { return ""; } };
@@ -16,6 +17,7 @@ export async function runWebGo(args = {}, { rt } = {}) {
   if (target.error) return { text: `error: ${target.error}` };
   if (!hands.apart) tidyOf(rt).opened(app);
   if (typeof x?.go !== "function") return { app, text: await openWeb(app, target, { x }) };
+  openedOf(rt); // from the first page on it is known whose it is
   const tab = await tabFor(x, app, url, { asked: args.tab });
   went.set(args, tab);
   // Typed at once, also from an empty tab, which has no page to read; the slower way only when the browser is not there yet.

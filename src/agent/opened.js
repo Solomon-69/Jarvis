@@ -77,6 +77,17 @@ export class Opened {
   /** The helper opened it with its own hands: { tab, in } or { window, tab }. */
   made(m) { if (m?.window) this.add({ window: m.window }); if (m?.tab) this.add({ tab: m.tab, in: m.in ?? m.window }); }
 
+  /** Whether what this browser shows was opened by Jarvis. In doubt it is the user's. */
+  async ownInFront(browser) {
+    const at = await this.look([browser]);
+    this.note(at);
+    const shown = at.windows.filter((w) => w.seen && is(w, browser));
+    return shown.length > 0 && shown.every((w) => {
+      const tab = tabsOf(at, w.id).find((t) => t.active);
+      return tab ? this.mine.some((m) => m.tab === tab.key) && !this.doubtful(tab) : this.mine.some((m) => m.window === w.id && !m.tab && !m.shared);
+    });
+  }
+
   /** Does `job` and remembers what it opened. `names`: the apps it is about; `any`: it may open another; `slow`: its window may take a while. */
   async during({ names = [], any = false, slow = false }, job) {
     const from = this.now(), before = await this.look(names).catch(() => null);

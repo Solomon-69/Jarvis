@@ -2,6 +2,9 @@
 // Nothing is asked between seeing and pressing: Claude needs 1.6 s for a look, a board gives half a second.
 import { Eyes } from "./eyes.js";
 const MOST_ROUNDS = 100, PATTERN_MS = 30_000, SIGNAL_MS = 20_000;
+/** From one press of a pattern to the next. Many games take no press while the last one still glows, 0.2 s on memozor.com: red, red was pressed
+ * 80 ms apart, the second one was not counted, and the game stood at "1/2" (27 Dec 2026, measured from the film). */
+const BETWEEN_MS = 300;
 const point = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), area = (a) => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
 const say = (spots) => spots.map(([x, y]) => `[${x}, ${y}]`).join(" ");
 
@@ -10,7 +13,7 @@ export async function watch(x, app, step, { signal, on }) {
   if (typeof x.watch !== "function") throw new Error("watch is not available here: observe again and again");
   if (!area(step.watch)) throw new Error("watch needs an area of the last picture, for example {watch: [200, 150, 400, 400], press: true}");
   const rounds = step.press ? Math.min(Math.max(1, Number(step.times) || 1), MOST_ROUNDS) : 1, eyes = new Eyes(x, app, signal);
-  let last = [], pressed = 0;
+  let last = [], pressed = 0, at = 0;
   for (let n = 1; n <= rounds; n++) {
     const so = n > 1 ? `${n - 1} rounds answered, the last one ${last.length} long` : "", before = so && `${so}; then `;
     const r = await eyes.look({ area: step.watch, waitMs: PATTERN_MS, ...(n > 1 && { after: true, own: last.slice(-3).map(([a, b]) => [a, b]) }) }, so);
@@ -18,7 +21,11 @@ export async function watch(x, app, step, { signal, on }) {
     if (!r.spots?.length) return `${before}nothing lit up within ${Math.round(r.ms / 1000)} s`;
     last = r.spots;
     if (!step.press) return `lit up, in this order: ${say(last)}`;
-    for (const [px, py] of last) { await eyes.press([px, py], on, null, so); pressed++; }
+    for (const [k, [px, py]] of last.entries()) {
+      if (k) await new Promise((r) => setTimeout(r, Math.max(0, at + BETWEEN_MS - Date.now())));
+      at = Date.now();
+      await eyes.press([px, py], on, null, so); pressed++;
+    }
   }
   return `${rounds === 1 ? "" : `${rounds} rounds, ${pressed} presses; the last one: `}lit up and pressed in this order: ${say(last)}`;
 }

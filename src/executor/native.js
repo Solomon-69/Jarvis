@@ -229,6 +229,8 @@ export class NativeExecutor extends NativeInput {
     return r.at ?? null;
   }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
+  /** All the words of the page in a browser's window, also those the tree leaves out; "" without a page (native PageText.swift). */
+  async pageText(app) { try { return String((await this.op("page_text", { app }, 2500)).text ?? ""); } catch { return ""; } }
   /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */
   async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }
   /** Gives the browser an address in a new tab, or in the one in front: true once Return is pressed (native BrowserGo). */

@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgePress } from "../src/rules/judge.js";
+import { withContext } from "../src/agent/thread.js";
 import { GoesOn, playNote } from "../src/agent/goes-on.js";
 import { mayKeep, keyOf } from "../src/agent/routines.js";
 
@@ -51,4 +52,9 @@ test("only begun is not played: said along with the request, and sent back once"
   const back = (answer, said = "Start the memory game again.") => { const g = new GoesOn(); g.tool("act"); return g.offers(answer, { said: [said] }); };
   for (const a of ["The memory game has started again.", "The aim trainer is running again, with the first target up. I haven't hit any targets this time."]) assert.match(back(a), /playing it to its end/, a);
   for (const a of ["All five levels done.", "119 ms per target.", "The game is over: I lost against the last ship."]) assert.equal(back(a), null, a);
+});
+
+test("close everything you opened, said while a task runs, is done in one call", () => {
+  for (const said of ["Thanks. Now close everything you opened.", "Close everything you opened.", "Okay, and now close all the windows you opened."]) assert.match(withContext(said, {}), /close_opened does this in one call/, said);
+  for (const said of ["Close the first window.", "Thanks. Now close Safari.", "What have you opened?"]) assert.ok(!/close_opened does this/.test(withContext(said, {})), said);
 });

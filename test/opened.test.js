@@ -130,3 +130,14 @@ test("said in plain words, it needs no thought", () => {
   is("close everything you opened except Preview", { keep: ["Preview"] });
   for (const t of ["close everything", "close everything I opened", "close everything you opened except the blue one", "close everything you opened and open Notes", "close Safari"]) is(t, null);
 });
+
+test("whose the page in front is: Jarvis's own, or in doubt the user's", async () => {
+  const m = mac(), theirs = m.window("Safari", "their window", { tabs: ["their page"] });
+  assert.equal(await m.book.ownInFront("Safari"), false);
+  await m.step(["Safari"], async () => m.tab(theirs, "my page"));
+  assert.equal(await m.book.ownInFront("Safari"), true);
+  for (const t of m.tabs) t.active = t.title === "their page"; // they went back to their own
+  assert.equal(await m.book.ownInFront("Safari"), false);
+  const none = mac();
+  assert.equal(await none.book.ownInFront("Safari"), false);
+});

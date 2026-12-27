@@ -13,6 +13,7 @@ extension Router {
         case "save_sheet":
             guard let app = AppResolver.findRunning(req["app"] as? String ?? ""), let name = req["name"] as? String, !name.isEmpty else { throw NativeError.invalidArgs("app and name") }
             return SaveSheet.save(pid: app.pid, name: name)
+        case "page_text": return AppResolver.findRunning(req["app"] as? String ?? "").flatMap { PageText.text(pid: $0.pid) }.map { ["text": $0] } ?? [:]
         case "draft": return AppResolver.findRunning(req["app"] as? String ?? "").flatMap { PageDraft.text(pid: $0.pid) }.map { ["text": $0] } ?? [:]
         case "apps": // the apps a person sees in the Dock, Finder and Jarvis left out
             return ["apps": await MainActor.run { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !["com.apple.finder", "com.solomon.macpilot"].contains($0.bundleIdentifier ?? "") }

@@ -1,5 +1,6 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { passages } from "./passages.js";
 import { isSlider, setSlider } from "./slider.js";
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
@@ -152,15 +153,21 @@ async function menuOnceOn(x, app, path, signal) {
   }
 }
 
-const READ_MS = 4000, READ_MAX = 1500;
-/** The rows of the window with these words, as soon as one is there: several pages can be opened and read in one act. */
+const READ_MS = 4000, READ_MAX = 1500, SETTLED_MS = 450;
+/** The rows of the window with these words, as soon as one is there: several pages can be opened and read in one act. Words that are not there
+ * are not waited for once the page has loaded and stays as it is (4.2 s for each page without them, 27 Dec 2026). */
 async function read(x, app, words, signal) {
   const want = String(words).toLowerCase().split("|").map((w) => w.trim()).filter(Boolean);
   if (!want.length) throw new Error('read needs words, for example {read: "Height|First ascent"}');
+  let last = null, since = 0;
   for (const end = Date.now() + READ_MS; ; await pause(90)) {
     if (signal?.aborted) throw signal.reason ?? new Error("aborted");
     const tree = await x.ax(app).catch(() => ""), there = tree.toLowerCase();
-    if (want.some((w) => there.includes(w)) || Date.now() > end) return `read: ${findRows(slimRows(tree), words, READ_MAX, { value: true })}`;
+    if (there !== last) { last = there; since = Date.now(); }
+    const seen = want.some((w) => there.includes(w)), loaded = !seen && (await x.page?.(app).catch(() => null))?.loaded === true;
+    const below = loaded && x.pageText ? passages(await x.pageText(app), want, READ_MAX) : ""; // the tree ends before a long page does
+    if (below) return `read: (further down on the page) ${below}`;
+    if (seen || (loaded && there && Date.now() - since >= SETTLED_MS) || Date.now() > end) return `read: ${findRows(slimRows(tree), words, READ_MAX, { value: true })}`;
   }
 }
 

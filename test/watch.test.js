@@ -22,3 +22,10 @@ test("when presses at the moment of the change, and nothing when none comes", as
   const h = hands([{ came: true, ms: 2300 }]); assert.match(await fastStep(h, "Safari", { when: [640, 400] }, opts), /changed after 2\.3 s/); assert.deepEqual(h.did, ["wait", "640,400"]);
   const no = hands([{ came: false, ms: 20000 }]); await assert.rejects(() => fastStep(no, "Safari", { when: [640, 400] }, opts), /nothing was pressed/); assert.deepEqual(no.did, ["wait"]);
 });
+
+test("between two presses of a pattern the glow of the first can end: a game that still glows takes no press", async () => {
+  const at = [], x = { watch: async () => ({ ms: 1, spots: [[1, 1], [1, 1], [2, 2]] }), click: async () => at.push(Date.now()) };
+  await fastStep({ x }, "Safari", { watch: [0, 0, 99, 99], press: true }, { target: async () => 1, on: async () => {} });
+  assert.equal(at.length, 3);
+  for (const k of [1, 2]) assert.ok(at[k] - at[k - 1] >= 280, `${at[k] - at[k - 1]} ms`);
+});

@@ -16,6 +16,7 @@ import { rulesNote } from "./kept-rules.js";
 import { withPlaybooks } from "./playbooks.js";
 import { pointLine } from "../point/context.js";
 import { playNote } from "./goes-on.js";
+import { ownPlan } from "./many-apps.js";
 import { Asked } from "./repeat.js";
 
 export const IDLE_MS = 15 * 60 * 1000;
@@ -162,11 +163,16 @@ const WHERE = /\bwhere (?:do|can|would) (?:i|you|we)\b.{0,30}\b(?:turn|switch|ch
 const whereNote = (text) => (WHERE.test(text) ? "[Where: show the place, change nothing. It is about this Mac, not the page in front, unless they name a site or an app. Dark mode, Wi-Fi, Bluetooth, AirDrop, focus, brightness: "
   + "Control Center, the two switches at the top right of the menu bar, comes first. mark_screen a box on that spot (Control Center's icon is about 160 points from the right edge, 16 from the top) and say where it is in one sentence, without another way.]" : "");
 
+/** "Close everything you opened", said while a task runs: three pages were opened again only to be closed, 17 s (27 Dec 2026). */
+const LEAD = /^(?:(?:and|then|now|okay|ok|so|thanks|thank you|good|great|right|please)[,\s]+)*/i;
+const closesOwn = (text) => [text, text.trim().split(/(?<=[.!?])\s+/).at(-1)].some((s) => ownPlan(s.replace(LEAD, "")));
+const closeNote = (text) => (closesOwn(String(text ?? "")) ? "[close_opened does this in one call: make it now, before anything else. Open and close nothing yourself.]" : "");
+
 /** A task that begins before the sentence is over (live/live.js). */
 const SPEAKING = "[The user is still speaking: this is the beginning of what they ask, and the rest comes with your next tool results. Begin at once with what these words already make certain (open the app or page, find, read, compute). Leave what the rest could change. Prepare what sends, deletes or buys, and leave its last press for the end of the sentence.]";
 
 export function withContext(text, context) {
-  const lines = [context?.speaking?.open ? SPEAKING : "", context?.live?.() ?? "", rememberedNote(), rulesNote(context?.rules), teachNote(text), whereNote(text), playNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
+  const lines = [context?.speaking?.open ? SPEAKING : "", context?.live?.() ?? "", rememberedNote(), rulesNote(context?.rules), teachNote(text), whereNote(text), playNote(text), closeNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it
