@@ -21,3 +21,11 @@ test("a long run of plain text is read to its end", () => {
   assert.match(findRows(rows, "gate|visitor", 1500, { value: true }), /HARBOR-42/);
   assert.ok(rows.rows.every((r) => r.text.length <= 400));
 });
+
+test("a stuttered ending of an address is heard once", async () => {
+  const { Spoken } = await import("../src/voice/spoken.js");
+  const said = [], s = new Spoken({ decode: () => "", result: (t) => said.push(t) });
+  s.got("Go to humanbenchmark.com.com.com.com and do the aim trainer", false, 0, 0);
+  s.got("Go to www.example.co.uk", false, 0, 0);
+  assert.deepEqual(said, ["Go to humanbenchmark.com and do the aim trainer", "Go to www.example.co.uk"]);
+});

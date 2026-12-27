@@ -53,6 +53,14 @@ export class RunWords extends RunBrains {
     return verdict;
   }
 
+  /** Words said during an instant action, now that it is over. Words before them may have begun a task in the same moment: then they are words
+   * to that one. "Go to the site and play" and then a question (27 Dec 2026): the question's own run stopped the game before its first move. */
+  afterInstant(run, text, context) {
+    const now = this.active;
+    if (going(now) && now !== run && !now.instant) return this.said(now.id, text, context);
+    return this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) });
+  }
+
   find(id) { return id ? this.runs.get(id) : this.active; }
   // Steer the run in progress. A finished run continues: the text starts a new run on its thread.
   steer(id, text, context) {
@@ -65,7 +73,11 @@ export class RunWords extends RunBrains {
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
     // An instant action is over in a moment and reads no more words: they are the next task, begun once it is done.
-    if (run.instant) return run.closed.catch(() => {}).then(() => this.start(text, { context, thread: "same", speak: run.speak, after: delay(ADOPT_MS) }));
+    if (run.instant) {
+      const mine = (run.next ?? run.closed.catch(() => {})).then(() => this.afterInstant(run, text, context));
+      run.next = mine.catch(() => {}); // one after the other, each with what the one before it began
+      return mine;
+    }
     if (!run.instant && besideRun(this, text, context)) return run;
     run.steer(text, this.early.into(text, context), { soft: !turnsAround(text), weak: this.unsure === plainText(text) });
     this.unsure = null;

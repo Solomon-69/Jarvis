@@ -60,6 +60,7 @@ enum TextTable {
     }
 
     private static func press(_ pid: pid_t, _ spec: String) throws {
+        _ = Front.bring(pid) // behind another app its menu is not up to date: three times "no cmd+a" with Maps or Safari in front (27 Dec 2026)
         // The app switches Copy on a moment after something is selected.
         guard ElectronText.poll(for: 1200, { KeyInput.pressMenuShortcut(pid: pid, spec: spec) }) else { throw NativeError.failed("the app has no \(spec) in its menu now") }
     }

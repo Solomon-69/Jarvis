@@ -34,6 +34,7 @@ const JOBS = {
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
   login: "A page or app the task needs wants the user signed in: says how this site is signed in to, or asks them once and remembers it.",
+  sound_rule: "Do one thing whenever a sound is heard: \"when I clap, stop the music\". words: one plain command without thinking (press the space key, pause, press <exact button name>). Set it as soon as the thing it acts on is there.",
   hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",
 };
 const PARAM_CUT = 90;

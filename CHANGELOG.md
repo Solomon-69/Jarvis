@@ -1,5 +1,7 @@
 # Changelog
 
+What is new in Jarvis itself stands with each version on its [Releases page](https://github.com/Solomon-69/Jarvis/releases).
+
 This is the release history of the OpenSkydive project that Jarvis is based on, newest first. Its downloads are on
 [OpenSkydive's GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases); they are not Jarvis builds.
 

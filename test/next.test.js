@@ -51,3 +51,18 @@ test("a question is answered beside the task, also while pictures at the pointer
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual([told.length, runs.steered, runs.line.length], [2, ["And do the Brooklyn Bridge too, please."], 0]);
 });
+
+test("a question right behind a task that waits for an instant action leaves that task alone", async () => {
+  // 27 Dec 2026: "Go to the site and play", then a question while the page was still loading. The question's run stopped the game before its first move.
+  const { runs, begun, task } = line(), site = task("go to the site"), seen = [];
+  site.instant = true;
+  runs.threads = { current: null };
+  runs.said = async (id, text) => { seen.push([id, text]); return runs.active; };
+  const steer = RunManager.prototype.steer.bind(runs);
+  const game = steer(site.id, "do the aim trainer, then the chimp test"), question = steer(site.id, "don't stop, but how much money is left");
+  site.finish();
+  assert.equal((await game).id, "do the aim trainer, then the chimp test");
+  await question;
+  assert.deepEqual([begun, seen], [["do the aim trainer, then the chimp test"], [["do the aim trainer, then the chimp test", "don't stop, but how much money is left"]]]);
+  assert.equal(runs.active.result, undefined);
+});

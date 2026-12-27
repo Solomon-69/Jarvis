@@ -6,7 +6,7 @@
 <!-- keywords: 功能,介绍,介紹,说明,說明,能做什么,能做什麼,可以做什么,怎么用,怎麼用,使用,是什么,是什麼,overview,capabilities,features,help,what can you do,what is jarvis,how to use,功能介绍 -->
 
 Jarvis is a free, open-source (MIT) assistant for the Mac. Say or type what you want and it does it in your apps.
-It lives as a small orb in the top-right corner of the screen for as long as the app is open. The orb is faded at rest,
+It lives as a small orb in the middle of the top edge of the screen for as long as the app is open. The orb is faded at rest,
 and solid and pulsing while it listens or works. Point at it and it opens to the left, showing the model in use and
 buttons to talk, type, turn spoken answers on or off, and open Settings.
 
@@ -23,7 +23,7 @@ Jarvis is based on the OpenSkydive project and is not affiliated with OpenAI.
   minutes after the last request or answer (five while a task runs) it waits for its name again.
 - **Change the keys:** Settings → Shortcuts, or say it, e.g. "change the voice key to Right Command" or
   "把打开命令条改成 Alt+空格".
-- **The orb's place:** the top right corner is its home. Where an app has buttons, text or anything else there, it goes to the
+- **The orb's place:** the middle of the top edge is its home. Where an app has buttons, text or anything else there, it goes to the
   nearest free place and stays until you change apps or something comes under it. Drag it anywhere to keep it there; drop it
   in the corner, or switch on Settings → General → "It makes room by itself", and it looks after itself again.
 - **Dock icon:** clicking it opens Settings.

@@ -6,6 +6,7 @@ const RATE = 16000;
 const PREROLL_S = 0.9;      // kept from before the voice was noticed: a soft first word, or one said over the end of the last
 const EVERY_S = 0.3;        // new audio before the words are read again
 const OVER_S = 0.9;         // quiet that ends the utterance
+const ENDINGS = /(\.[a-z]{2,4})\1+(?![a-z0-9-])/gi; // "humanbenchmark.com.com.com.com": a model that stutters (27 Dec 2026)
 const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the latest here
 
 export class Spoken {
@@ -55,7 +56,7 @@ export class Spoken {
   }
 
   got(raw, settled, count, took) {
-    const text = String(raw ?? "").trim(), whole = settled && this.settled && count === this.count; // the voice may have gone on meanwhile
+    const text = String(raw ?? "").trim().replace(ENDINGS, "$1"), whole = settled && this.settled && count === this.count; // the voice may have gone on meanwhile
     this.busyUntil = this.clock() + took;
     if (!text && !settled) return;
     if (whole || text !== this.text) { this.text = text; this.result(text, { settled: whole, ...(whole && { count }) }); }
