@@ -14,7 +14,7 @@ const W = {
   file: /^\s*\d+ menu item (?:\([a-z]+\) )?(?:File|Fichier|Archivo|Datei)$/m, imports: /^\s*\d+ menu item (?:Import slides|Importer des diapositives|Importar diapositivas|Folien importieren)/m,
   upload: /^\s*\d+ tab (?:\(selected\) )?(?:Upload|Importer|Importation|Subir|Hochladen)/m, browse: /^\s*\d+ button (?:Browse|Parcourir|Explorar|Durchsuchen|Examinar)/m,
   none: /^\s*\d+ button 0 \D+ (\d+) \D+$/m, taken: /text Value: (\d+) \D+ (\d+) \D*(?:select|sélect|selecc|ausgew)/i, go: /^\s*\d+ button (?:Import slides|Importer les diapositives|Importer des diapositives|Importar diapositivas|Folien importieren)$/m,
-  dialog: /web dialog (?:Import|Folien)/, slide: /^\s*\d+ menu item (?:\([a-z]+\) )?(?:Slide|Diapositive|Diapositiva|Folie)$/m, drop: /^\s*\d+ menu item (?:Delete slide|Supprimer la diapositive|Eliminar diapositiva|Folie löschen)/m,
+  close: /^\s*\d+ button (?:Close|Fermer|Cerrar|Schließen)$/m, dialog: /web dialog (?:Import|Folien)/, slide: /^\s*\d+ menu item (?:\([a-z]+\) )?(?:Slide|Diapositive|Diapositiva|Folie)$/m, drop: /^\s*\d+ menu item (?:Delete slide|Supprimer la diapositive|Eliminar diapositiva|Folie löschen)/m,
   name: /^\s*\d+ text field (?:Rename|Renommer|Cambiar nombre|Umbenennen)/m,
 };
 
@@ -67,7 +67,9 @@ async function accountOf({ x, app, page, until }, note) {
 /** File > Import slides > Upload: these slides of the file (all when left out, else numbers from 1) come in behind the slide in front. Returns how many. */
 async function bring(h, file, pick, only) {
   const { x, app, until, seen, press } = h;
-  await press("its File menu", W.file, 15_000);
+  // A welcome box ("Getting started") can lie over the whole page, menus and all: it is closed as soon as it is there.
+  await until("its menus", async () => { if (await seen(W.file)) return true; const box = /web dialog/.test(await x.ax(app)) && await seen(W.close); if (box) { await x.click(app, box.n); await h.sleep(400); } return false; }, 20_000);
+  await press("its File menu", W.file);
   await press("Import slides", W.imports);
   await press("the Upload page", W.upload);
   await press("the Browse button", W.browse);

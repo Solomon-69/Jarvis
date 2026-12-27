@@ -8,7 +8,7 @@ import { LOOKS } from "../src/slides/looks.js";
 
 const NOTE = "always use the personal account named Sam Hill (the samhill one)";
 /** `accounts`: [name, address]; `slides`: the slides of the presentation that is there already; `file`: the slides of the file. */
-function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.example"]], slides = null, file = ["a", "b", "c"], login = false } = {}) {
+function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.example"]], slides = null, file = ["a", "b", "c"], login = false, welcome = false } = {}) {
   const s = { url: "https://news.example/", title: "News", view: "", slides: slides && [...slides], at: 0, ticks: new Set(), marked: [], menu: "", log: [], stale: false };
   const edit = () => `https://docs.google.com/presentation/d/PRES/edit#slide=id.${s.shown}`;
   const show = () => { s.shown = s.slides[s.at]; };
@@ -23,6 +23,7 @@ function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.ex
     async page() { return { url: s.view === "edit" ? edit() : s.url, title: s.title, loaded: true }; },
     async ax() {
       if (s.view === "home") return `1 button Google Account: ${accounts[s.account][0]} (${accounts[s.account][1]})`;
+      if (welcome) return "275 html content\n276 web dialog Getting started\n291 button Blank slide\n292 button Close";
       const l = ["19 text field Rename, Value: x", "32 menu item File", "37 menu item Slide"];
       if (s.menu === "File") l.push("251 menu item Import slides");
       if (s.menu === "Slide") l.push("260 menu item Delete slide e");
@@ -33,6 +34,7 @@ function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.ex
     },
     async click(_a, n) {
       s.log.push(`click ${n}`);
+      if (n === 292) { welcome = false; return; }
       if (n === 32) s.menu = "File"; else if (n === 37) s.menu = "Slide"; else if (n === 251) s.menu = "dialog"; else if (n === 325) s.menu = "dialog upload"; else if (n === 344) s.menu = "panel";
       else if (n === 373) file.forEach((_, i) => s.ticks.add(i)); else if (n >= 400 && n < 400 + file.length) s.ticks.add(n - 400);
       else if (n === 397) { s.slides.splice(s.at + 1, 0, ...[...s.ticks].sort((a, b) => a - b).map((i) => file[i])); s.ticks.clear(); s.menu = ""; }
@@ -57,6 +59,12 @@ test("a new presentation: the right account, all slides, no empty one, its name"
   assert.equal(r.slides, 3);
   assert.equal(r.url, "https://docs.google.com/presentation/d/PRES/edit");
   assert.match(g.s.title, /^Jarvis Test Tea/);
+});
+
+test("a welcome box over the new presentation is closed first", async () => {
+  const g = google({ welcome: true });
+  await intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: NOTE });
+  assert.deepEqual(g.s.slides, ["a", "b", "c"]);
 });
 
 test("no account is meant: the first one; no account signed in: said, nothing made", async () => {
