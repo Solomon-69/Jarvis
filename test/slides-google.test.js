@@ -8,7 +8,7 @@ import { LOOKS } from "../src/slides/looks.js";
 
 const NOTE = "always use the personal account named Sam Hill (the samhill one)";
 /** `accounts`: [name, address]; `slides`: the slides of the presentation that is there already; `file`: the slides of the file. */
-function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.example"]], slides = null, file = ["a", "b", "c"], login = false, welcome = false } = {}) {
+function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.example"]], slides = null, file = ["a", "b", "c"], login = false, welcome = false, lost = 0 } = {}) {
   const s = { url: "https://news.example/", title: "News", view: "", slides: slides && [...slides], at: 0, ticks: new Set(), marked: [], menu: "", log: [], stale: false };
   const edit = () => `https://docs.google.com/presentation/d/PRES/edit#slide=id.${s.shown}`;
   const show = () => { s.shown = s.slides[s.at]; };
@@ -29,21 +29,22 @@ function google({ accounts = [["Z", "zoe@x.example"], ["Sam Hill", "samhill@x.ex
       if (s.menu === "Slide") l.push("260 menu item Delete slide e");
       if (/^dialog/.test(s.menu)) l.push("310 web dialog Import slides", "324 tab (selected) Recent, Value: 1", "325 tab Upload, Value: 0");
       if (s.menu === "dialog upload") l.push("344 button Browse");
+      if (s.menu === "panel") l.push("500 button Upload, ID: OKButton");
       if (s.menu === "dialog choice") l.push(s.ticks.size ? `372 text Value: ${s.ticks.size} out of ${file.length} slides selected` : `373 button 0 out of ${file.length} slides selected`, ...file.map((_, i) => `${400 + i} checkbox Slide ${i + 1}, Value: ${s.ticks.has(i) ? 1 : 0}`), `397 button${s.ticks.size ? "" : " (disabled)"} Import slides`);
       return l.map((t, i) => `${"\t".repeat(i % 3)}${t}`).join("\n");
     },
     async click(_a, n) {
       s.log.push(`click ${n}`);
       if (n === 292) { welcome = false; return; }
-      if (n === 32) s.menu = "File"; else if (n === 37) s.menu = "Slide"; else if (n === 251) s.menu = "dialog"; else if (n === 325) s.menu = "dialog upload"; else if (n === 344) s.menu = "panel";
+      if (n === 32) s.menu = "File"; else if (n === 37) s.menu = "Slide"; else if (n === 251) s.menu = "dialog"; else if (n === 325) s.menu = "dialog upload"; else if (n === 344) s.menu = lost-- > 0 ? s.menu : "panel";
       else if (n === 373) file.forEach((_, i) => s.ticks.add(i)); else if (n >= 400 && n < 400 + file.length) s.ticks.add(n - 400);
       else if (n === 397) { s.slides.splice(s.at + 1, 0, ...[...s.ticks].sort((a, b) => a - b).map((i) => file[i])); s.ticks.clear(); s.menu = ""; }
       else if (n === 260) { const gone = s.marked.length ? s.marked : [s.at]; s.slides = s.slides.filter((_, i) => !gone.includes(i)); s.at = Math.min(gone[0], s.slides.length - 1); s.marked = []; s.menu = ""; } // the address keeps the slide that went
     },
     async key(_a, k) {
-      if (k === "home") { s.at = 0; s.marked = [0]; show(); }
+      if (k === "home" || k === "end") { const to = k === "home" ? 0 : s.slides.length - 1; if (to !== s.at) { s.at = to; show(); } s.marked = [to]; }
       if (k === "down" && s.at < s.slides.length - 1) { s.at++; s.marked = [s.at]; show(); }
-      if (k === "shift+down") s.marked.push(s.marked.at(-1) + 1);
+      if (k === "shift+down") { const to = s.marked.at(-1) + 1; s.marked.push(to); s.shown = s.slides[to]; }
       if (k === "Return" && s.typed) s.title = `${s.typed} - Google Slides`;
     },
     async type(_a, t) { s.typed = t; },
@@ -64,6 +65,13 @@ test("a new presentation: the right account, all slides, no empty one, its name"
 test("a welcome box over the new presentation is closed first", async () => {
   const g = google({ welcome: true });
   await intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: NOTE });
+  assert.deepEqual(g.s.slides, ["a", "b", "c"]);
+});
+
+test("a press on Browse that comes too early is made again", async () => {
+  const g = google({ lost: 1 }), t0 = Date.now, clock = { at: 0 };
+  Date.now = () => (clock.at += 100);
+  try { await intoGoogle(g.engine, "Safari", "/t.pptx", "Tea", { ...g.opts, note: "" }); } finally { Date.now = t0; }
   assert.deepEqual(g.s.slides, ["a", "b", "c"]);
 });
 

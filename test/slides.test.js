@@ -91,6 +91,20 @@ test("without an article it is searched for; a map is no photo, and no photo com
   assert.match(got.get("crater at noon").message, /no free photo/);
 });
 
+test("an article whose top picture is too small gives another of its own, by its name; the search that is too busy is not needed", async () => {
+  const get = async (url) => {
+    if (!url.includes("api.php")) return { ok: true, arrayBuffer: async () => PNG };
+    const q = new URL(url).searchParams, wiki = url.includes("en.wikipedia"), say = (pages) => ({ ok: true, headers: new Headers({ "retry-after": "0.01" }), json: async () => ({ query: { pages } }) });
+    if (wiki && q.get("generator") === "images") return say([file("Other tower.jpg"), file("Bell Rock Lighthouse painting.jpg"), file("Lighthouse on Bell Rock 2019.jpg")]);
+    if (wiki) return say([{ title: "Bell Rock Lighthouse", pageimage: "Tiny.jpg" }, { title: "No such thing", missing: true }]);
+    if (q.get("generator")) return { ...say([]), json: async () => ({ error: { code: "cirrussearch-too-busy-error" } }) };
+    return say([file("Tiny.jpg", { width: 500, height: 400 })]);
+  };
+  const got = await photosFor(["Bell Rock Lighthouse", "No such thing"], { get });
+  assert.equal(got.get("Bell Rock Lighthouse").name, "Lighthouse on Bell Rock 2019.jpg");
+  assert.match(got.get("No such thing").message, /“No such thing”: the photo search is too busy now/);
+});
+
 test("an archive that is too busy is not taken for one that has nothing", async () => {
   const get = async (url) => ({ ok: true, headers: new Headers({ "retry-after": "0.01" }), json: async () => (new URL(url).searchParams.get("generator") ? { error: { code: "cirrussearch-too-busy-error" } } : { query: { pages: [] } }) });
   assert.match((await photosFor(["crater at night"], { get })).get("crater at night").message, /too busy now/);

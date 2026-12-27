@@ -9,6 +9,7 @@ const HOME = (u) => `https://docs.google.com/presentation/u/${u}/`, EDITOR = /^h
 const EVERY_MS = 150, FILMSTRIP = "cmd+alt+shift+f"; // Google's own key: to the row of slides
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const number = (line) => Number(/^\s*(\d+)/.exec(line ?? "")?.[1] ?? NaN);
+const PANEL = /ID: (?:open-panel|OKButton)\b/;
 /** The words of the page in the languages Google is likely to be in here; the first is English. */
 const W = {
   file: /^\s*\d+ menu item (?:\([a-z]+\) )?(?:File|Fichier|Archivo|Datei)$/m, imports: /^\s*\d+ menu item (?:Import slides|Importer des diapositives|Importar diapositivas|Folien importieren)/m,
@@ -72,7 +73,11 @@ async function bring(h, file, pick, only) {
   await press("its File menu", W.file);
   await press("Import slides", W.imports);
   await press("the Upload page", W.upload);
-  await press("the Browse button", W.browse);
+  // The button is drawn before it works: a press that brings no panel is made again.
+  for (let i = 1; ; i++) {
+    await press("the Browse button", W.browse);
+    if (await until("the panel to choose a file", () => seen(PANEL), 1500).catch((e) => { if (i === 4 || /^stopped/.test(e.message)) throw e; return null; })) break;
+  }
   await pick(h.engine, app, file, h.signal);
   const { m } = await until("the slides of the file", () => seen(W.none), 60_000); // the upload takes as long as the line does
   const count = only ? only.length : Number(m[1]);
@@ -88,10 +93,10 @@ async function bring(h, file, pick, only) {
 async function select({ x, app, until, current, sleep }, n, more = 0) {
   await x.key(app, FILMSTRIP);
   await sleep(150);
+  await x.key(app, "end"); // the address follows only when another slide is chosen: after a slide was taken away it still names that one
   await x.key(app, "home");
   await sleep(250);
-  for (let i = 1; i < n; i++) { const was = await current(); await x.key(app, "down"); await until(`slide ${i + 1}`, async () => (await current()) !== was, 3000); }
-  for (let i = 0; i < more; i++) await x.key(app, "shift+down");
+  for (let i = 1; i < n + more; i++) { const was = await current(); await x.key(app, i < n ? "down" : "shift+down"); await until(`slide ${i + 1}`, async () => (await current()) !== was, 3000); }
 }
 
 async function drop(h) { await h.press("its Slide menu", W.slide); await h.press("Delete slide", W.drop); await h.sleep(300); }
@@ -110,8 +115,8 @@ export async function intoGoogle(engine, app, file, title, { signal, sleep = pau
   // The empty slide of a new presentation has the id "p". Only that one is taken away.
   if ((await current()) === "p") {
     await drop(h);
-    await select(h, 1); // the address names the slide in front only once another one was chosen
-    await until("the first of the slides", async () => (await current()) !== "p", 5000);
+    await select(h, 1);
+    if (slides > 1) await until("the first of the slides", async () => (await current()) !== "p", 5000);
   }
   await press("its name", W.name);
   await x.key(app, "cmd+a");
