@@ -79,3 +79,18 @@ test("an advertisement that says Play is never pressed, nor Continue under a que
   const page = gamePage(["0 standard window A", "\t1 html content A", "\t\t2 text We and our partners use cookies to store and read personal data", "\t\t3 button Continue", "\t\t4 text Score: 0", "\t\t5 button Start"].join("\n"));
   assert.equal(begins(page).text, "Start");
 });
+test("the round is over and the start page is there again, or another page: ended within 2 s, nothing pressed there, and told how far it came", async () => {
+  for (const [o, step, why] of [
+    [{}, { watch: area, press: true, times: 21 }, /^the game is over, the page shows “Start”: 2 rounds answered, the last row 2 long; the page shows score [12]$/],
+    [{ other: true }, { watch: area, press: true, times: 21 }, /^the game is over, another page is there: 2 rounds answered/],
+    [{}, { watch: area, press: true, until: "row 8" }, /the page shows “Start”: 2 rounds answered/],
+    [{}, { play: "simon", until: "row 8" }, /the page shows “Start”: 2 rounds answered/]]) {
+    const site = new PatternSite({ home: 2, ...o }); if (step.watch) site.begin();
+    await assert.rejects(() => fastStep(site.engine(), "Safari", step, opts), (e) => { assert.match(e.message, why); return true; });
+    assert.ok(Date.now() - site.homeAt < 2000, `${Date.now() - site.homeAt} ms`); assert.equal(site.stray ?? 0, 0); assert.equal(site.presses, 3);
+  }
+});
+test("an icon that pulses on a start page is no pattern; what lies outside the board is never pressed", async () => {
+  const site = new PatternSite(); site.state = "home"; await assert.rejects(() => fastStep(site.engine(), "Safari", { watch: area, press: true, times: 21 }, opts), /only one thing pulses there, and the page shows “Start”: start the game first/); assert.equal(site.stray ?? 0, 0);
+  const away = new PatternSite({ outside: [650, 90] }); away.begin(); await assert.rejects(() => fastStep(away.engine(), "Safari", { watch: area, press: true, times: 3 }, opts), /outside the board: nothing was pressed/); assert.equal(away.presses, 0);
+});

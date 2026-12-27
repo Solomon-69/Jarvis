@@ -14,6 +14,14 @@ const DELETE = /^(?:del|delete|clear|backspace|back|undo|c|ac|x|effacer|borrar|l
 export const LOST = /\b(?:wrong|incorrect|game over|you lost|try again|play again|mistake|failed|perdu|faux|raté|incorrecto|has perdido|falsch|verloren)\b/;
 export const RIGHT = /^(?:correct|right|well done|good job|great|perfect|nice|bravo|exact|passed|juste|correcto|richtig)\b/;
 
+/** Nothing comes any more, and all of it was right. */
+export const DONE = /\b(?:all (?:of )?(?:the )?(?:\d+ |\p{L}+ )?(?:levels|rounds|numbers|stages)|you (?:won|win|did it|made it)|congratulations|félicitations|tous les niveaux|todos los niveles)\b/u, WRONG = /\b(?:wrong|incorrect|game over|lost|perdu|faux|incorrecto|falsch)\b/;
+const LENGTH = /\b(\d{1,2}) (?:digits?|chiffres?|ziffern?|cifras?)\b/;
+/** Does the page ask for a longer answer than `before`: more boxes, or "4 digits" where "3 digits" stood? */
+export const longer = (p, before) => (before.fields.length > 1 && p.fields.length > before.fields.length) || fresh(p, before).some((t) => { const n = LENGTH.exec(t)?.[1]; return n && [...before.texts].some((o) => Number(LENGTH.exec(o)?.[1]) < Number(n) && o.replace(LENGTH, "") === t.replace(LENGTH, "")); });
+/** A new number to remember, or undefined: no shorter than the last one, not one that only counts on ("480 visitors", then 481), and the answer is gone from its field. */
+export const another = (p, before, digits) => (p.fields.some((e) => e.value) ? undefined : p.numbers.find((d) => d !== digits && d.length >= digits.length && !before.numbers.includes(d) && !before.numbers.some((o) => o.length === d.length && !p.numbers.includes(o))));
+
 /** A number that belongs to a word: "Level: 3", "Level" and then "3", never the best one or the last one. */
 function counter(texts, word) {
   const inOne = new RegExp(`\\b(?:${word})\\s*[:#-]?\\s*(\\d{1,4})\\b`, "i"), alone = new RegExp(`^(?:your |current )?(?:${word})$`);
@@ -34,7 +42,7 @@ function numbersOf(rows) {
     if (PRESSED.test(r.role) || FIELD.test(r.role) || !ALONE.test(r.text)) continue;
     const digits = r.text.replace(/\D/g, ""), child = rows[i + 1];
     if (child && child.depth > r.depth && child.text === r.text) continue; // a heading and the text in it
-    const before = rows.slice(0, i).findLast((b) => b.text && b.text !== r.text)?.text ?? "", after = rows.slice(i + 1).find((b) => b.text)?.text ?? "";
+    const before = rows.slice(0, i).findLast((b) => b.text && b.text !== r.text)?.text ?? "", next = rows.slice(i + 1).find((b) => b.text), after = next && !FIELD.test(next.role) ? next.text : ""; // a field "Your answer" below it asks for the number
     if (LABEL.test(plain(before)) && before.length < 32 && /[:#]\s*$|^\S+(?:\s\S+)?$/.test(before)) continue;
     if (LABEL.test(plain(after)) && after.length < 24 && !/\d/.test(after)) continue;
     one.push({ digits, at: i });

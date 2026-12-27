@@ -3,7 +3,7 @@
 // then once from a page loaded anew: a game that was begun before and waits for its player shows nothing either (memozor.com writes "PLAY" then, too).
 import { Eyes } from "../eyes.js";
 import { watch } from "../watch.js";
-import { covered, findBoard, frameOf, counterAt, intoView, steady } from "./board.js";
+import { covered, findBoard, intoView, ofGame, steady } from "./board.js";
 import { gamePage } from "./page.js";
 export { findBoard };
 
@@ -12,11 +12,10 @@ const BEGIN = /^(?:play|start|play again|jouer|rejouer)$/i, CONSENT = /\b(?:cook
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let waiting = null; // the app and page of a game that was started here and not played to its end
 
-/** What starts the game. Nothing in a frame of its own (an advertisement), unless the game counts in that frame; no "Continue" under a question about consent. */
+/** What starts the game: nothing of an advertisement, no "Continue" under a question about consent. */
 export function begins(p) {
-  const at = counterAt(p.rows), home = at >= 0 ? frameOf(p.rows, at) : -1, own = (e) => e && [-1, home].includes(frameOf(p.rows, p.rows.indexOf(e)));
   const next = p.rows.some((e) => e.text.length > 40 && CONSENT.test(e.text)) ? [] : p.next;
-  return [...next, ...p.start, ...p.again, ...p.rows.filter((e) => BEGIN.test(e.text) && !/heading/.test(e.role))].find(own);
+  return [...next, ...p.start, ...p.again, ...p.rows.filter((e) => BEGIN.test(e.text) && !/heading/.test(e.role))].find((e) => ofGame(p, e));
 }
 
 export async function playPattern(engine, app, step, { signal, on }) {

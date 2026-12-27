@@ -6,7 +6,7 @@ import { segments } from "../src/fast/plan.js";
 import { fastStep } from "../src/fast/steps.js";
 import { hands } from "../src/hands.js";
 
-const opts = { target: async () => 7, on: async () => {} }, board = [100, 100, 400, 400];
+const opts = { target: async () => 7, on: async () => {} }, board = [0, 0, 400, 400];
 
 test("press keeps its meaning in watch, when and each, and is a click everywhere else", () => {
   const { list: [{ steps }] } = segments("Safari", [{ watch: board, press: true, times: 3 }, { when: [1, 2], press: [3, 4] }, { each: board, press: { seen: "A", new: "B" } }, { press: 12 }]);
