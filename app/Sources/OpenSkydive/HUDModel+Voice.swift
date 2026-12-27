@@ -275,6 +275,7 @@ extension HUDModel {
             if verdict?.instruction == false {
                                 NSLog("Jarvis: voice take left out (\(verdict?.reason ?? ""))")
                 if verdict?.room == true { overheard() }
+                if verdict?.goesOn == true { voice.goesOn = true } // "Jarvis, can you?" … "open the garden page": the request itself comes now
                 return
             }
             let sent = verdict?.text ?? heard

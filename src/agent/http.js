@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { onlyBegun } from "./intent.js";
 import { askAhead } from "./aside.js";
 import { windDown } from "./wind-down.js";
 import { hearNames } from "./native-tools/press-here.js";
@@ -154,6 +155,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.strict !== true) runs.room.called();
       else if (runs.room.leavesOut(text)) { runs.live?.unsaid(text); runs.room.overheard(text); runs.rt.log?.("agent intent ignored by room"); return json(res, 200, { instruction: false, reason: "others are talking", by: "room", room: true }); }
       if (body.strict !== true) runs.rt.voice?.meant?.(body.text); // called by its name: whose voice this conversation belongs to (voice/whose.js)
+      if (body.ptt !== true && onlyBegun(text)) { runs.live?.unsaid(text); runs.rt.log?.("agent intent: only the beginning, the next words belong to it"); return json(res, 200, { instruction: false, reason: "only the beginning of a request", by: "words", goes_on: true }); }
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }

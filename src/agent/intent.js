@@ -139,6 +139,11 @@ export function joinTakes(a, b) {
   return latin(end) && latin(y[0]) ? `${x} ${y}` : `${x}，${y}`;
 }
 
+/** Only the beginning of a request, and a breath after it: "can you?", "I want you to", "could you open the". A task was begun with these words alone and
+ * asked back, while the request itself was said behind it and left out (M2, 27 Dec 2026). The next words belong to it: they count as said after the name. */
+const BEGUN = /^\W*(?:(?:jarvis|hey|ok(?:ay)?|so|um+|uh+|and|please|now)\W+)*(?:(?:can|could|would|will) you(?: please| just| maybe| now)*|i(?:'d| would)? (?:want|need|like)(?: you)?(?: to)?|(?:can|could) you(?: please| just)? (?:do|open|find|make|show|put|get|play|look|go)(?: me| up)?(?: the| a| an| my| to))\W*$/i;
+export const onlyBegun = (text) => BEGUN.test(String(text ?? "").replace(/’/g, "'"));
+
 /** The last take left out, given to the next take once if that comes within `windowMs`. */
 export class HeldTake {
   constructor(windowMs = 8000) { this.windowMs = windowMs; this.held = null; }
