@@ -21,14 +21,18 @@ const SHAPES = [
 const HERE = /^(?:it|this|that|this one|(?:this|that|the current|the open) [\p{L} ]{2,20}|the (?:document|doc|file|page|web ?page|website|window)|what(?:'s| is) (?:open|in front|on the screen))$/iu;
 const PART = /\b(?:all|both|every|each|everything|two|three|four|first|second|last|only|some|half|selected|selection|attachments?|pages? \d+|them|these|those)\b| and /i;
 
+// "In the same folder as the letters", "in the folder where they are": no name, only Claude knows which one (bills, 27 Dec 2026: "there is no folder same").
+const NO_NAME = /^(?:same|this|that|these|those|its|their|other|right|usual|current|first|last|old|new|next|where|with|which|it|they|i|we|you|of|from|for)\b/i, BESIDE = /\b(?:same (?:place|folder|spot)|next to|beside|alongside|together with|where (?:the|it|they|i|we|you|my))\b/i;
+
 /** { doc?, name?, folder? } or null. `folder`: a path, or { named, in? }. */
 export function pdfWords(said) {
   let t = asked(said), folder = null, name = null;
-  if (!/\bpdf\b/i.test(t) || /\bnew folder\b|["“”]/i.test(t)) return null;
+  if (!/\bpdf\b/i.test(t) || /\bnew folder\b|["“”]/i.test(t) || BESIDE.test(t)) return null;
   t = t.replace(REPLACE, "");
   for (const re of FOLDERS) {
     const m = re.exec(t);
     if (!m) continue;
+    if (m[1] && NO_NAME.test(m[1].trim())) return null;
     const at = PLACES[m[2]?.toLowerCase()];
     folder = m[1] ? { named: m[1].trim(), ...(at && { in: at }) } : at;
     t = `${t.slice(0, m.index)}${t.slice(m.index + m[0].length)}`.trim();

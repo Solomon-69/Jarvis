@@ -40,11 +40,28 @@ export function called(name, list) {
   }
   return null;
 }
+// "The table on the left, the calendar on the right" (peaks, 27 Dec 2026): what stands in a window, not what it is called.
+const THINGS = [
+  [/^(?:tables?|spreadsheet|sheet)$/, /^com\.(?:apple\.(?:iwork\.)?numbers|microsoft\.excel)$/], [/^notes?$/, /^com\.apple\.notes$/], [/^(?:calendar|diary)$/, /^com\.apple\.ical$/],
+  [/^(?:page|document|letter|text|paper|list)$/, /^com\.(?:apple\.textedit|apple\.(?:iwork\.)?pages|microsoft\.word)$/], [/^(?:slides?|presentation|slide ?show|talk)$/, /^com\.(?:apple\.(?:iwork\.)?keynote|microsoft\.powerpoint)$/],
+  [/^(?:e-?mails?|inbox)$/, /^com\.apple\.mail$/], [/^(?:folder|files)$/, /^com\.apple\.finder$/], [/^(?:web ?(?:page|site)|page|article|internet|browser|search(?:es)?)$/, null],
+];
+/** The front window of the one app that shows such a thing, or null when there is none, or when two apps do. */
+export function thing(name, list) {
+  const word = low(name).replace(/^(?:the|my|that|this) /, "").trim();
+  for (const [said, bundle] of THINGS) {
+    const of = said.test(word) ? list.filter((w) => (bundle ? bundle.test(low(w.bundle)) : isBrowser(w.app))) : [];
+    if (of.length) return new Set(of.map((w) => low(w.bundle))).size === 1 ? of[0] : null;
+  }
+  return null;
+}
 export async function windowOf(x, ref, seen) {
   if (ref.front) return frontWindow(x, seen);
   const hit = called(ref.name, seen.list);
   if (hit) return hit;
   const app = seen.apps.find((a) => ways(ref.name).some((w) => fits(w, a.name) === 2)); // "next to Safari"
+  const shown = app ? null : thing(ref.name, seen.list);
+  if (shown) return shown;
   if (!app) throw new Unclear(`no window on the screen is called “${ref.name}”`);
   return frontWindow(x, seen, app.id);
 }

@@ -12,3 +12,9 @@ test("the place may stand before its folder, and is no part of the name", () => 
   assert.deepEqual(pdfWords("Now save that page as a PDF called Deep Lakes, in my documents, in the folder Lake project."), { name: "Deep Lakes", folder: { named: "Lake project", in: "~/Documents" } });
   assert.deepEqual(pdfWords("Save it as a PDF named Rent on my desktop in the folder Flat"), { name: "Rent", folder: { named: "Flat", in: "~/Desktop" } });
 });
+
+test("a folder that is only pointed at has no name: Claude knows which one", () => {
+  for (const said of ["Save the page as a PDF called Allotment Costs in the same folder as the letters.", "Save it as a PDF in that folder", "Save the note as a PDF next to the letters", "Save it as a PDF in the folder with the letters", "Save the page as a PDF called Rent in the folder where the bills are", "Export this as a PDF in the other folder", "Put it as a PDF beside the original"]) assert.equal(pdfWords(said), null, said);
+  assert.deepEqual(pdfWords("Save it as a PDF in the folder Letters"), { folder: { named: "Letters" } });
+  assert.deepEqual(pdfWords("Save it as a PDF in the holiday folder on my desktop"), { folder: { named: "holiday", in: "~/Desktop" } });
+});

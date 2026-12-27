@@ -116,3 +116,9 @@ test("“it”, made in another app a moment ago, is not the window in front", a
   const r = await pdf(TWO, "Save it as a PDF"); assert.match(r.text, /^error: “it” may be what was made in Notes/); assert.equal(r.d.menus.length, 0);
   assert.equal((await pdf(TWO, "Save this as a PDF")).wrote.length, 1); forgetSubject();
 });
+
+test("a thing that is no name: the table, the note, the page, the web page; two apps that show one stay unclear", async () => {
+  const { thing } = await import("../src/agent/desk/find.js"), w = (app, bundle, title) => ({ app, bundle, title, id: title });
+  const table = w("Numbers", "com.apple.Numbers", "Highest mountains"), cal = w("Calendar", "com.apple.iCal", "Calendar"), page = w("TextEdit", "com.apple.TextEdit", "Deep Lakes"), web = w("Safari", "com.apple.Safari", "Lake Baikal - Wikipedia"), note = w("Notes", "com.apple.Notes", "Notes"), word = w("Pages", "com.apple.iWork.Pages", "Rent");
+  for (const [said, list, want] of [["table", [cal, table], table], ["the calendar", [table, cal], cal], ["page", [web, page], page], ["web page", [page, web], web], ["page", [web, note], web], ["note", [note, web], note], ["spreadsheet", [page, web], null], ["document", [page, word], null], ["kettle", [page], null]]) assert.equal(thing(said, list), want, said);
+});

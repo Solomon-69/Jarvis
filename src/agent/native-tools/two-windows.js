@@ -2,6 +2,7 @@
 // meant (desk/find.js), each is placed by its number, and where they stand is read back. Two whole apps go through mac's arrange, as before.
 // Anything unclear is an error before a window has moved.
 import { bringForward, called, onScreen, short, twoOf, Unclear, windowOf } from "../desk/find.js";
+import { isBrowser } from "../weblink.js";
 import { tidyOf } from "../tidy.js";
 
 const PLACE_MS = 4000, NEAR = 30;
@@ -18,6 +19,9 @@ async function pairOf(x, want) {
   return side === "left" ? [one, other, seen.front] : [other, one, seen.front];
 }
 
+/** How a window is called aloud: a page or a document by its name; a web page, the notes and the calendar by their app (baking, 27 Dec 2026: a search's whole title was read out). */
+const told = (w, apart) => (apart && (isBrowser(w.app) || /^com\.apple\.(?:notes|ical|mail|finder)$/i.test(w.bundle)) ? w.app : `“${short(w.title)}”`);
+
 export async function runTwoWindows(want = {}, { rt, signal } = {}, { front = bringForward } = {}) {
   const x = rt?.executor;
   if (typeof x?.op !== "function") return { text: "error: Jarvis's helper is not running" };
@@ -33,6 +37,6 @@ export async function runTwoWindows(want = {}, { rt, signal } = {}, { front = br
     if (l.window !== a.id || r.window !== b.id || l.x >= r.x - NEAR) throw new Error("the windows do not stand side by side");
     const box = (f) => [f.x, f.y, f.width, f.height];
     tidyOf(rt).stand?.({ [a.app]: box(l), ...(two && { [b.app]: box(r) }) });
-    return { app: b.app, text: `ok: “${short(a.title)}” is on the left and “${short(b.title)}” on the right${l.x + l.width > r.x + NEAR ? "; they overlap a little, because they do not get narrower" : ""}.` };
+    return { app: b.app, text: `ok: ${told(a, two)} is on the left and ${told(b, two)} on the right${l.x + l.width > r.x + NEAR ? "; they overlap a little, because they do not get narrower" : ""}.` };
   } catch (e) { return { text: `error: ${e.message}` }; }
 }
