@@ -10,6 +10,7 @@ import { understandOf } from "../understand.js";
 import { Ahead } from "./ahead.js";
 import { Live } from "./live.js";
 import { placesIn } from "./places.js";
+import { readSays } from "./says.js";
 import { planPart } from "./plan.js";
 
 const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
@@ -24,7 +25,7 @@ export const speaks = (runs, what) => !isOff(`OPENSKYDIVE_SPEAK_${what.toUpperCa
 /** What opens while they speak, by rule: searches, and sites and apps by their name; each can be switched off alone. */
 export function aheadOf(runs, { act, log }) {
   const search = speaks(runs, "search"), places = speaks(runs, "places");
-  return search || places ? new Ahead({ act, log, ...(!search && { read: () => ({ app: null, items: [], turns: [] }) }), ...(places && { places: (text) => placesIn(text, planPart) }) }) : null;
+  return search || places ? new Ahead({ act, log, ...(!search && { read: () => ({ app: null, items: [], turns: [] }) }), ...(places && { places: (text) => placesIn(text, planPart) }), ...(speaks(runs, "says") && { says: (o) => readSays(o) }) }) : null;
 }
 
 /** "Keep weather and music, close everything else" is read by its own rules (which/): the Mac's language model might make "close all apps" of it. */
