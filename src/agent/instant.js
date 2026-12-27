@@ -25,7 +25,7 @@ import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { isOff } from "./switches.js";
-import { InstantBrain } from "./instant-brain.js";
+import { InstantBrain } from "./instant-brain.js"; import { whichOn, whichPlan } from "./which/plan.js";
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
@@ -268,14 +268,17 @@ export const backPlan = (said) => { const p = parts(said); return p.back && !p.p
 /** Is a voice take a request this file can run? Then nobody has to ask a model whether it was meant for the app. */
 /** Can Jarvis do these words without an AI? */
 export const alone = (runs) => (words) => !!instantPlan(words, { owner: runs.rt.cfg?.agent?.github });
-export const readsAsRequest = (runs, text) => !off(runs) && !!(backPlan(text) ?? soundPlan(text) ?? keepPlan(text)) || !off(runs) && !!instantPlan(text, { owner: runs.rt.cfg?.agent?.github });
+export const readsAsRequest = (runs, text) => !off(runs) && !!(backPlan(text) ?? soundPlan(text) ?? keepPlan(text)) || !off(runs) && (!!instantPlan(text, { owner: runs.rt.cfg?.agent?.github }) || (whichOn(runs) && whichPlan(text)?.bare === false));
+
+/** Tabs, windows and documents by their names come before the patterns that take "close Weather" for the app. */
+const withWhich = (runs, said, plain) => (whichOn(runs) ? whichPlan(said, plain) : null) ?? plain;
 
 export function startInstant(runs, instruction, { context, thread, speak, settings, shortcutOnly, missingPermissions, after, plan: given }) {
   const { rt } = runs;
   // Off by config (agent.instant: false) or for tests that script the planner themselves (test/run.js).
   if (off(runs)) return null;
   const prev = runs.active;
-  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction, { can: alone(runs) }) ?? keepPlan(instruction) ?? ruledPlan(openPlan(instruction, { owner: rt.cfg?.agent?.github }) ?? visitPlan(context?.rules, instruction), context?.rules);
+  const plan = given ?? backPlan(instruction) ?? soundPlan(instruction, { can: alone(runs) }) ?? keepPlan(instruction) ?? ruledPlan(withWhich(runs, instruction, openPlan(instruction, { owner: rt.cfg?.agent?.github })) ?? visitPlan(context?.rules, instruction), context?.rules);
   if (!plan) return null;
   if (prev && !prev.result) prev.stop();
   hands.grace();

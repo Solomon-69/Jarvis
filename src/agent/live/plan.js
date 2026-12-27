@@ -2,6 +2,7 @@
 // still belong to it ("search for piano" … "music"), so it has to stand a little longer.
 import { instantPlan } from "../instant.js";
 import { ruleCall } from "../kept-rules.js";
+import { isOff } from "../switches.js";
 import { isBrowser } from "../weblink.js";
 import { webPart } from "./sites.js";
 
@@ -32,5 +33,7 @@ function plainPart(words, at, { plan = instantPlan } = {}) {
   const calls = p.rounds.flat(), url = calls.length === 1 && calls[0].name === "open_app" && (calls[0].args.url ?? (calls[0].args.search ? `https://www.google.com/search?q=${encodeURIComponent(calls[0].args.search)}` : null));
   if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site && !at.old ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
   const app = calls.find((c) => c.name === "open_app")?.args.app;
-  return { calls, at: app ? { app, site: isBrowser(app) ? at.site : null } : {}, ends: !!p.many || calls.some((c) => OPEN.has(c.name) || c.name === "type_text"), answer: p.check };
+  // "Close weather" may be a tab of that name (which/): it waits for the end of the sentence. "Go to the music …" may still become "… tab".
+  const whole = calls.some((c) => c.name === "mac" && c.args.do === "close_all" && c.args.only) && !isOff("OPENSKYDIVE_WHICH"), more = app && /^\W*(?:go|switch)(?: back| over)? to the |^\W*show me the /i.test(text);
+  return { ...(whole && { whole }), calls, at: app ? { app, site: isBrowser(app) ? at.site : null } : {}, ends: !!p.many || !!more || calls.some((c) => OPEN.has(c.name) || c.name === "type_text"), answer: p.check };
 }
