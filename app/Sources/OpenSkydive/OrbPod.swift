@@ -61,14 +61,21 @@ final class OrbPod {
         host.moved = { [weak self] in self?.solid.look() }
         panel.contentView = host
         solid = SolidWhere(panel, body: { [weak panel] p in
-            guard let panel, panel.isVisible, state.size.height > 0 else { return false }
-            let s = scale.value, w = state.size.width * s, h = state.size.height * s, f = panel.frame
-            return NSRect(x: f.midX - w / 2 + OrbPod.shift(state.orbX, w / s) * s, y: f.maxY - Self.margin * s - h, width: w, height: h).contains(p)
+            guard let panel, panel.isVisible else { return false }
+            return Self.drawn(panel, state, scale.value).contains(p)
         }, over: hover)
         state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
+    }
+
+    /// The body on the screen; empty while it is in the orb.
+    var area: NSRect { panel.isVisible ? Self.drawn(panel, state, scale.value) : .zero }
+    private static func drawn(_ panel: NSPanel, _ state: PodState, _ s: CGFloat) -> NSRect {
+        guard state.size.height > 0 else { return .zero }
+        let w = state.size.width * s, h = state.size.height * s, f = panel.frame
+        return NSRect(x: f.midX - w / 2 + shift(state.orbX, w / s) * s, y: f.maxY - margin * s - h, width: w, height: h)
     }
 
     /// There as long as the orb is, right behind it.

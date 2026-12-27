@@ -8,7 +8,8 @@
 Jarvis is a free, open-source (MIT) assistant for the Mac. Say or type what you want and it does it in your apps.
 It lives as a small orb in the middle of the top edge of the screen for as long as the app is open. The orb is faded at rest,
 and solid and pulsing while it listens or works. Point at it and it opens to the left, showing the model in use and
-buttons to talk, type, turn spoken answers on or off, and open Settings.
+buttons to talk, type, turn spoken answers on or off, and open Settings. They stay for as long as the
+pointer is anywhere near the orb or the buttons.
 
 Jarvis is based on the OpenSkydive project and is not affiliated with OpenAI.
 

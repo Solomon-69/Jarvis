@@ -161,6 +161,7 @@ final class Blob {
     /// The agent is about to act at `p` (from the top left of the screen): its click goes to the app, not to the orb above it.
     func letThrough(_ p: CGPoint) {
         let c = spot ?? home
+        if state.hovering, around.contains(flipped(p)) { hover(false, now: true) }
         pod.letThrough(flipped(p))
         if hypot(p.x - c.x, p.y - c.y) < Self.dot * settings.hudScale { solid.letThrough() }
     }
@@ -181,15 +182,24 @@ final class Blob {
         return NSRect(x: (c.x - w / 2).rounded(), y: (c.y - w / 2).rounded(), width: w, height: w)
     }
 
-    /// Opens at once; closes a moment after the pointer leaves, so crossing its edge does not make it flutter.
+    /// Round the orb and the bar: here the bar stays.
+    private var around: NSRect {
+        let r = Self.ball * contentScale.value / 2, c = centre
+        return HoverArea.rect(orb: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), bar: pod.area, top: Self.screen.frame.maxY, scale: contentScale.value)
+    }
+
+    /// Opens at once; closes a moment after the pointer has left the whole area, so neither the way from the orb to the bar nor its edge closes it.
     private func hover(_ inside: Bool, now: Bool = false) {
         leave?.cancel()
         leave = nil
         if inside { if !state.hovering { state.hovering = true }; return }
         guard state.hovering else { return }
         if now { state.hovering = false; return }
-        let work = DispatchWorkItem { [weak self] in self?.state.hovering = false }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if self.around.contains(NSEvent.mouseLocation) { self.hover(false) } else { self.state.hovering = false }
+        }
         leave = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
 }
