@@ -20,6 +20,7 @@ protocol StreamingRecognizer: AnyObject {
     func flushed()
     var settled: Bool { get }
     var settledUntil: Date? { get }
+    var othersTalk: Bool { get }
 }
 
 extension StreamingRecognizer {
@@ -27,6 +28,7 @@ extension StreamingRecognizer {
     /// The live text holds every word said up to a pause that has begun: it can be acted on before it is final.
     var settled: Bool { false }
     var settledUntil: Date? { nil }
+    var othersTalk: Bool { false }
 }
 
 @available(macOS 26, *)

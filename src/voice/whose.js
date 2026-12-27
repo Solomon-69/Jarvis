@@ -10,6 +10,7 @@ const RATE = 16000;
 export const PIECE = 2 * RATE, STEP = RATE / 4;
 const VOICED = 0.6;            // of a piece has to be voice, else it says nothing about whose
 const LOWEST = 0.2, HIGHEST = 0.35, SHARE = 0.4; // below this likeness it is somebody else: a share of how alike the user's own pieces are
+const HARDLY = 0.08;
 const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
@@ -68,10 +69,13 @@ export class Whose {
       this.heard.push({ from: to - samples.length, to, v });
       while (this.heard.length && this.heard[0].to < this.at - KEEP) this.heard.shift();
       if (!this.user) { const one = this.known.find(v); if (one) { this.user = one; this.log("a voice known from before"); } }
-      if (this.user && to > this.fresh) this.low = likeness(v, this.user.own) < this.user.limit ? this.low + 1 : 0;
+      if (this.user && to > this.fresh) this.low = this.count(likeness(v, this.user.own));
     }, () => {}).finally(() => this.under.delete(p));
     this.under.add(p);
   }
+
+  /** Two pieces in a row that are plainly not the user, or three that hardly are. */
+  count(like) { return like < this.user.limit ? this.low + 1 : like < this.user.limit + HARDLY ? this.low + 0.67 : 0; }
 
   /** `samples`, which began at `from`, without what somebody else said: { samples, theirs: the share of others, 0 to 1 }. */
   async only(samples, from) {

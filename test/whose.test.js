@@ -70,3 +70,10 @@ test("a second person comes in by the name, and a voice from before is known aga
   assert.ok(next.user, "known again from the first two seconds");
   assert.equal(PIECE, 2 * RATE);
 });
+
+test("two pieces that are plainly somebody else, or three that hardly are the user, and one that is ends it", () => {
+  const w = new Whose({ print });
+  w.user = { limit: 0.3, own: [], pieces: [] };
+  const after = (...likes) => { w.low = 0; for (const l of likes) w.low = w.count(l); return w.other; };
+  assert.deepEqual([after(0.1), after(0.1, 0.2), after(0.35, 0.36), after(0.35, 0.36, 0.34), after(0.1, 0.5, 0.1), after(0.39, 0.39, 0.39)], [false, true, false, true, false, false]);
+});

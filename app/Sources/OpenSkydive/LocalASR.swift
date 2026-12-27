@@ -23,9 +23,11 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var finished = false
     private var lastSegment = -1
     /// The segment of the newest text, whether the service called it settled, and the last one the app took before it was final.
-    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast, text = "", given = "", givenIn = -1 }
+    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast, text = "", given = "", givenIn = -1, others = false }
     private let heard = OSAllocatedUnfairLock(initialState: Heard())
     var settled: Bool { heard.withLock { $0.settled } }
+    /// Settled while somebody else in the room talks on: how loud it is then says nothing about the user (src/voice/whose.js).
+    var othersTalk: Bool { heard.withLock { $0.settled && $0.others } }
     /// The settled words hold everything said up to here: the service may be a little behind the microphone.
     var settledUntil: Date? { heard.withLock { $0.settled ? $0.until : nil } }
     private var sent = 0 // samples, on `queue`
@@ -129,7 +131,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var count: Int?; var at: Int?; var error: String?; var notice: String?; var model: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var count: Int?; var at: Int?; var others: Bool?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
@@ -144,6 +146,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
             if segment == h.taken, r.is_final == true, !text.isEmpty, !before.isEmpty, text != whole { return false }
             guard segment > h.taken else { return true }
             h.segment = segment; h.text = r.is_final == true || whole == SpeechInput.speaking ? "" : whole; h.settled = r.is_settled == true && !text.isEmpty
+            h.others = r.others == true
             if h.settled { h.count = r.count ?? 0; h.until = Date().addingTimeInterval(-behind) }
             return false
         }

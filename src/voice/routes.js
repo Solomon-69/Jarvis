@@ -78,7 +78,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}) {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }
     if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
-    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.is_settled && { is_settled: true, count: r.count, at: r.at }) }));
+    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.is_settled && { is_settled: true, count: r.count, at: r.at, ...(r.others && { others: true }) }) }));
     if (r.is_eof) ws.close();
   }).then((s) => {
     if (closed) { s.close(); return; }
