@@ -14,7 +14,8 @@ import { fits } from "../which/pick.js";
 import { clearName } from "./close-all.js";
 
 const AS_PDF = [["File", "Export as PDF…"], ["File", "Export as", "PDF…"]], TO_PDF = [["File", "Export To", "PDF…"]];
-const APPS = { "com.apple.textedit": AS_PDF, "com.apple.preview": AS_PDF, "com.apple.safari": AS_PDF, "com.apple.notes": AS_PDF, "com.apple.mail": AS_PDF, "com.apple.iwork.pages": TO_PDF, "com.apple.iwork.numbers": TO_PDF, "com.apple.iwork.keynote": TO_PDF };
+const NOTES_PDF = [...TO_PDF, ...AS_PDF]; // Notes of macOS 27 says "Export To", the one before "Export as"
+const APPS = { "com.apple.textedit": AS_PDF, "com.apple.preview": AS_PDF, "com.apple.safari": AS_PDF, "com.apple.notes": NOTES_PDF, "com.apple.mail": AS_PDF, "com.apple.iwork.pages": TO_PDF, "com.apple.iwork.numbers": TO_PDF, "com.apple.iwork.keynote": TO_PDF };
 /** Editors in the browser: a print of their page is not the document. */
 const EDITOR = /(?:^|\.)(?:google\.com|office\.com|live\.com|sharepoint\.com|microsoft\.com|icloud\.com|canva\.com|figma\.com|notion\.so|onshape\.com|overleaf\.com|dropbox\.com)$/i;
 const IT = /\b(?:it|that)\b.*\bpdf\b|\bpdf (?:of|from|out of) (?:it|that)\b/i;

@@ -14,7 +14,7 @@ const isNew = (step) => {
 };
 
 /** An app that has just started is still opening the pages of last time: a new page asked for now would end up behind them. Waits until no window comes any more. */
-async function settled(x, app, signal) {
+export async function settled(x, app, signal) {
   if (typeof x.age !== "function" || typeof x.windowsOf !== "function") return;
   const age = await x.age(app).catch(() => null);
   if (age === null || age > YOUNG_S) return;

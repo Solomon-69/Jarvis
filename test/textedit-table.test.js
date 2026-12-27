@@ -13,7 +13,7 @@ const deps = (page, over = {}) => { const seen = []; return { seen, run: async (
 test("a table is made on a new page or saved as a rich text file", async (t) => {
   const d = deps();
   assert.match((await runTextEdit({ action: "create_table", rows, title: "Plots" }, d)).text, /^ok: .*not saved yet.*\n1\tName\tPlot\n2\tOliver\t12$/s);
-  assert.deepEqual(d.seen.find((s) => s.op), { op: "texttable", do: "add", rows, title: "Plots", app: "com.apple.TextEdit" });
+  assert.deepEqual(d.seen.find((s) => s.op), { op: "texttable", do: "add", rows, title: "Plots", blank: true, app: "com.apple.TextEdit" });
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-table-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const f = deps(); f.home = dir; await runTextEdit({ action: "create_table", rows, save_path: "~/Plots" }, f);
   assert.equal(f.seen[0].path, join(dir, "Plots.rtf")); assert.equal(existsSync(join(dir, "Plots.rtf")), false);
@@ -46,4 +46,12 @@ test("one press as many", () => {
   assert.deepEqual(clicks({ press: [[120, 300], [140, 300]] }), [[120, 300], [140, 300]]);
   assert.deepEqual(segments("Safari", [{ press: 14, count: 2 }]).list[0].steps, [{ click: 14, count: 2 }]);
   assert.match(segments("Safari", [{ press: 14, times: 900 }]).error, /more than 300/);
+});
+
+test("a new table never lands on another page: the new page is found by its name, unsaved and empty, and brought to the front", async () => {
+  const d = deps(); await runTextEdit({ action: "create_table", rows, title: "Lakes" }, d);
+  const made = d.seen.findIndex((s) => /make new document/.test(s)), front = d.seen.findIndex((s) => /!d\.path\(\) && d\.text\(\) === ""/.test(s)), put = d.seen.findIndex((s) => s.op);
+  assert.ok(made >= 0 && front > made && put > front); assert.equal(d.seen[put].blank, true);
+  const named = deps({ name: "Plots", path: null }); await runTextEdit({ action: "create_table", rows, document: "Plots" }, named);
+  assert.equal(named.seen.find((s) => s.op).blank, undefined); // a page that was named may have words
 });

@@ -5,6 +5,7 @@ import { dirname, extname } from "node:path";
 import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { settled } from "../../new-page.js";
 
 const APP = "com.apple.TextEdit", OP_MS = 12_000;
 export const TABLE_ACTIONS = ["create_table", "read_table", "edit_table"];
@@ -29,12 +30,21 @@ const page = (document, run) => jxa(`const t = Application(${JSON.stringify(APP)
 
 const save = (name, run) => osascript(`tell application id ${asq(APP)} to save document ${asq(name)}`, 8000, run);
 
+/** A new, empty page in front. TextEdit opens its pages of last time again a moment after it starts, in front of the new one: a table of lakes was put
+ * on an old page about Edinburgh (lakes, 27 Dec 2026). So the new one is known by three things: its exact name, never saved, and empty. */
+const newPage = async (run, rt) => {
+  const name = String(await osascript(`tell application id ${asq(APP)} to return name of (make new document)`, 10_000, run)).trim();
+  await settled(rt.executor, "TextEdit").catch(() => {});
+  await jxa(`const t = Application(${JSON.stringify(APP)}), w = t.windows().find((x) => { try { const d = x.document(); return d.name() === ${JSON.stringify(name)} && !d.path() && d.text() === ""; } catch (e) { return false; } });
+    if (!w) throw new Error("the new page is not there"); w.index = 1; "{}"`, 8000, run);
+};
+
 async function create({ rows, title, save_path, document }, { run, rt, home }) {
   if (!isRows(rows)) return { text: "error: rows must be a list of rows, the headings first" };
   const values = words(rows);
   if (!save_path) {
-    if (document) await page(document, run); else await osascript(`tell application id ${asq(APP)} to make new document`, 10_000, run);
-    await op(rt, { do: "add", rows: values, ...(title && { title }) });
+    if (document) await page(document, run); else await newPage(run, rt);
+    await op(rt, { do: "add", rows: values, ...(title && { title }), ...(!document && { blank: true }) });
     return { text: `ok: the table is on ${document ? `“${document}”` : "a new TextEdit page, not saved yet"}:\n${shown(values)}` };
   }
   const asked = resolveHomePath(save_path, { ...(home && { home }), searchDesktop: true }), target = extname(asked).toLowerCase() === ".rtf" ? asked : `${asked.replace(/\.(?:txt|docx?|rtfd)$/i, "")}.rtf`;

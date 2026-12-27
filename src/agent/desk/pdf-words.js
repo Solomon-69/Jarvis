@@ -34,6 +34,9 @@ export function pdfWords(said) {
     t = `${t.slice(0, m.index)}${t.slice(m.index + m[0].length)}`.trim();
     break;
   }
+  // "called Deep Lakes, in my documents, in the folder Lake project": the place stands before its folder, and is no part of the name.
+  const at = folder?.named && !folder.in ? new RegExp(`,? ${IN} ${PLACE}(?=$|,)`, "i").exec(t) : null;
+  if (at) { folder = { ...folder, in: PLACES[at[1].toLowerCase()] }; t = `${t.slice(0, at.index)}${t.slice(at.index + at[0].length)}`.trim(); }
   const n = NAME.exec(t);
   if (n && !/\b(?:as|to|into) (?:an? )?pdf$/i.test(n[1])) {
     name = n[1].replace(/\.pdf$/i, "").trim(); t = t.slice(0, n.index);

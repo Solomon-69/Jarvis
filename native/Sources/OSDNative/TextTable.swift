@@ -41,6 +41,8 @@ enum TextTable {
 
     private static func live(pid: pid_t, _ req: [String: Any], _ what: String, values: [[String]], title: String?) throws -> [String: Any] {
         guard let win = AXHelpers.mainWindowElement(pid: pid), let box = area(win) else { throw NativeError.notFound("no page is open") }
+        // A new page was asked for: words of any other page are never touched (lakes, 27 Dec 2026).
+        if what == "add", req["blank"] as? Bool == true, !AXHelpers.str(box, kAXValueAttribute).isEmpty { throw NativeError.failed("the page in front is not the new, empty one: nothing was written") }
         var out: [String: Any] = [:]
         let marked = AXHelpers.attr(box, kAXSelectedTextRangeAttribute)
         defer { if let marked { AXUIElementSetAttributeValue(box, kAXSelectedTextRangeAttribute as CFString, marked) } } // nothing stays selected that was not
