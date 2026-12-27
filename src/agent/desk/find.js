@@ -23,7 +23,16 @@ export async function onScreen(x) {
     const i = left.findIndex((o) => o.title === w.title && low(o.app) === low(w.app));
     if (i >= 0) list.push({ ...left.splice(i, 1)[0], left: Number(String(w.frame).split(",")[0]) || 0 });
   }
-  return { list: [...list, ...left.map((w) => ({ ...w, left: 0 }))], front: at.front, apps: at.apps };
+  const all = [...list, ...left.map((w) => ({ ...w, left: 0 }))];
+  remember(all);
+  return { list: all, front: at.front, apps: at.apps };
+}
+const names = new Map(), MOST_NAMES = 200; // a name that a window had -> that window's number; null when two had it at once
+function remember(list) {
+  const now = new Map();
+  for (const w of list) if (w.id) { const n = low(short(w.title)); now.set(n, now.has(n) ? null : w.id); }
+  for (const [n, id] of now) { names.delete(n); names.set(n, id); }
+  while (names.size > MOST_NAMES) names.delete(names.keys().next().value);
 }
 export async function frontWindow(x, seen, app = seen.front) {
   const id = app && (await x.op("window", { app }, 2000).catch(() => ({}))).windowId, hit = seen.list.find((w) => w.id === id);
@@ -38,8 +47,13 @@ export function called(name, list) {
     if (hits.length === 1 || exact.length === 1) return (exact[0] ?? hits[0]).w;
     if (hits.length) throw new Unclear(`${hits.length} windows are called “${name}”`);
   }
-  return null;
+  // TextEdit names a page that was never saved after its words, and anew when they change: "Birthday Party Invitation 4" was called 6 twenty seconds later (invite,
+  // 27 Dec 2026). The same window is meant, and only that one: "Chapter 6" is never taken for "Chapter 4" because the names are alike.
+  const id = ways(name).map((way) => names.get(low(way))).find(Boolean);
+  return (id && list.find((w) => w.id === id)) || null;
 }
+/** What lies open, front first, for an answer that says that a name was not found. */
+export const openNames = (list, most = 8) => list.slice(0, most).map((w) => `“${short(w.title)}”`).join(", ");
 // "The table on the left, the calendar on the right" (peaks, 27 Dec 2026): what stands in a window, not what it is called.
 const THINGS = [
   [/^(?:tables?|spreadsheet|sheet)$/, /^com\.(?:apple\.(?:iwork\.)?numbers|microsoft\.excel)$/], [/^notes?$/, /^com\.apple\.notes$/], [/^(?:calendar|diary)$/, /^com\.apple\.ical$/],
@@ -62,7 +76,7 @@ export async function windowOf(x, ref, seen) {
   const app = seen.apps.find((a) => ways(ref.name).some((w) => fits(w, a.name) === 2)); // "next to Safari"
   const shown = app ? null : thing(ref.name, seen.list);
   if (shown) return shown;
-  if (!app) throw new Unclear(`no window on the screen is called “${ref.name}”`);
+  if (!app) throw new Unclear(`no window on the screen is called “${ref.name}”; front first there are ${openNames(seen.list)}`);
   return frontWindow(x, seen, app.id);
 }
 
@@ -75,6 +89,6 @@ export function twoOf(seen, { both, app }) {
   if (!both) { const hit = two(list) ?? (two(mine) && mine.every((w) => list.indexOf(w) < 2) ? mine : null); if (hit) return hit; throw new Unclear(`${list.length} windows are on the screen`); }
   const papers = list.filter((w) => !isBrowser(w.app) && low(w.bundle) !== "com.apple.finder"), word = both.replace(/ies$/, "y").replace(/s$/, "");
   const own = papers.filter((w) => low(w.bundle) === low(seen.front)), hit = two(papers.filter((w) => fits(word, w.title))) ?? two(own) ?? two(papers) ?? justMade(own);
-  if (!hit) throw new Unclear(`it is not clear which two ${both} are meant: open are ${papers.slice(0, 8).map((w) => `“${short(w.title)}”`).join(", ")}`);
+  if (!hit) throw new Unclear(`it is not clear which two ${both} are meant: open are ${openNames(papers)}`);
   return hit;
 }

@@ -2,6 +2,7 @@
 // exactly what Jarvis wrote, so nothing of the user's is lost. Once anybody has changed it, it counts as theirs.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { oneForm } from "./file-names.js";
 
 const MOST = 200;
 const wrote = new Map(); // path -> what stood in it
@@ -10,12 +11,12 @@ const look = (file) => { try { return createHash("sha256").update(readFileSync(f
 export function rememberWritten(file) {
   const now = look(file);
   if (!now) return;
-  wrote.delete(file);
-  wrote.set(file, now);
+  wrote.delete(oneForm(file));
+  wrote.set(oneForm(file), now);
   if (wrote.size > MOST) wrote.delete(wrote.keys().next().value);
 }
 
-export const isOwnFile = (file) => { const was = wrote.get(file); return was !== undefined && was === look(file); };
+export const isOwnFile = (file) => { const was = wrote.get(oneForm(file)); return was !== undefined && was === look(file); };
 
 const NOTE_MS = 2 * 3600_000, STARTS = 120; // so much of a note the helper tells
 const notes = new Map(); // how a note begins that Jarvis made -> when

@@ -1,6 +1,7 @@
 // mac_files: single file jobs by plain words, without Finder: make, copy, duplicate, rename, bin and put back, unzip, tag, size, sort, join
 // PDFs, read the text of a picture, cut out its subject. "it" is the file last worked on (subject.js), else the one selected in Finder.
 // Home folder only. Nothing here replaces a file, and nothing is deleted: the bin is macOS's own, and "undo" takes the file out again.
+import { sameName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -39,7 +40,7 @@ async function find(words, run) {
   const direct = resolveHomePath(w, { searchDesktop: true });
   if (existsSync(direct)) return direct;
   const base = subject("folder"), near = [base, join(homedir(), "Documents"), join(homedir(), "Desktop"), join(homedir(), "Downloads")].filter((d) => d && existsSync(d));
-  for (const d of near) { const hit = readdirSync(d).filter((n) => n.toLowerCase() === w.toLowerCase() || basename(n, extname(n)).toLowerCase() === w.toLowerCase()); if (hit.length === 1) return join(d, hit[0]); }
+  for (const d of near) { const hit = readdirSync(d).filter((n) => sameName(n, w) || sameName(basename(n, extname(n)), w)); if (hit.length === 1) return join(d, hit[0]); }
   const q = w.replace(/["\\*]/g, "");
   const found = (await run("/usr/bin/mdfind", ["-onlyin", homedir(), `kMDItemFSName == "${q}*"cd`], { timeout: 8000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/"));
   if (found.length === 1) return found[0];
@@ -50,7 +51,7 @@ function folder(words) {
   const w = String(words).replace(/^(?:the|my)\s+/i, "").replace(/\s+folder$/i, "").trim(), known = PLACES[w.toLowerCase()];
   if (known) return join(homedir(), known);
   const last = subject("folder");
-  if (last && basename(last).toLowerCase() === w.toLowerCase()) return last;
+  if (last && sameName(basename(last), w)) return last;
   const d = resolveHomePath(w, { searchDesktop: true });
   return existsSync(d) && statSync(d).isDirectory() ? d : fail(`no folder called ${w}`);
 }

@@ -1,7 +1,7 @@
 // The PDF and the two windows on a pretended desktop: found by their names, done with the app's own command, read back, and left alone when unclear.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.OPENSKYDIVE_DESK = "1";
@@ -10,6 +10,7 @@ const { runSavePdf } = await import("../src/agent/native-tools/save-pdf.js");
 const { forgetSubject, setSubject } = await import("../src/agent/subject.js");
 const { deskPlan } = await import("../src/agent/desk/plan.js");
 const { rulesOf, withRules } = await import("../src/rules/index.js");
+const { rememberWritten } = await import("../src/rules/own-files.js");
 const withWords = (said, job) => withRules(rulesOf([said]), job);
 
 const ID = { TextEdit: "com.apple.TextEdit", Pages: "com.apple.iWork.Pages", Safari: "com.apple.Safari", Finder: "com.apple.finder", Notes: "com.apple.Notes", Claude: "com.anthropic.claude" };
@@ -68,7 +69,7 @@ const at = (d, title) => d.list.find((w) => w.title.startsWith(title)).x, sides 
 
 test("two windows of one app: each is placed by itself, and who stood left stays left", async () => {
   const d = new Desk(TWO), r = await sides(d, "Put the two letters side by side for me.");
-  assert.equal(r.text, "ok: “Brief German” is on the left and “Letter to Ivo” on the right."); assert.equal(at(d, "Brief"), 0); assert.equal(at(d, "Letter"), 735);
+  assert.equal(r.text, "ok: The two letters are side by side."); assert.equal(at(d, "Brief"), 0); assert.equal(at(d, "Letter"), 735);
   const e = new Desk(TWO); await sides(e, "Put the two letters side by side with the German one on the right."); assert.equal(at(e, "Brief"), 735); assert.equal(at(e, "Letter"), 0);
 });
 test("windows of several apps by their names, the one in front, an app beside a window", async () => {
@@ -107,6 +108,14 @@ test("a name that is taken gets a number when it is the document's own, and is r
   const no = await pdf(TWO, "Save this as a PDF called Rent on the desktop", { files: ["Desktop/Rent.pdf"] }); assert.match(no.text, /^error: Rent\.pdf is in Desktop already/); assert.equal(no.d.menus.length, 0);
   assert.deepEqual((await pdf(TWO, "Save this as a PDF on the desktop and replace the old one", { files: ["Desktop/Letter to Ivo.pdf"] })).wrote, ["Desktop/Letter to Ivo.pdf"]);
 });
+test("a file Jarvis made itself is written anew without a question; when that fails, the old one is still there", async () => {
+  const home = mkdtempSync(join(tmpdir(), "desk-")), dir = join(home, "Desktop"), file = join(dir, "Rent.pdf"), said = "Save this as a PDF called Rent on the desktop"; for (const f of [dir, join(home, "Movies")]) mkdirSync(f);
+  const once = (o = {}) => { const d = new Desk(TWO, { home, ...o }); return withWords(said, () => runSavePdf(deskPlan(said).rounds[0][0].args, { rt: d, agent: { said: [said] } }, { home, run: async () => "", toFront: async (app) => d.toFront(app) })); };
+  writeFileSync(file, "of Jarvis"); rememberWritten(file);
+  assert.equal((await once()).text, "ok: Saved as Rent.pdf on the desktop."); assert.match(readFileSync(file, "utf8"), /^%PDF/); assert.deepEqual(readdirSync(dir), ["Rent.pdf"]);
+  assert.match((await once({ asks: true })).text, /^error/); assert.match(readFileSync(file, "utf8"), /^%PDF/); assert.deepEqual(readdirSync(dir), ["Rent.pdf"]);
+  writeFileSync(file, "changed by the user"); assert.match((await once()).text, /^error: Rent\.pdf is in Desktop already/); assert.equal(readFileSync(file, "utf8"), "changed by the user");
+});
 test("another app, no such folder, a panel that does not close: an error, and no panel stays open", async () => {
   for (const [windows, said, why, o] of [[[["Claude", "Chat"]], "Save this as a PDF", /Claude has no fixed way/], [TWO, "Save this as a PDF in the Taxes folder", /there is no folder Taxes/], [TWO, "Save the invoice as a PDF", /no document on the screen is called “invoice”/], [TWO, "Save this as a PDF", /still open/, { asks: true }],
     [[["Safari", "Bicycle"]], "Export this as a PDF", /exported by its own menu/, { url: "https://docs.google.com/presentation/d/1/edit" }]]) {
@@ -132,6 +141,11 @@ test("the two letters among many pages: the two opened last, when they lie on to
   const old = [w(11, "Untitled 2"), w(12, "Untitled 3"), w(13, "Rent")], en = w(90, "Tess Birthday Party"), fr = w(95, "Untitled 12"), seen = (list) => ({ list, front: "com.apple.TextEdit" });
   assert.deepEqual(twoOf(seen([fr, en, ...old]), { both: "letters" }).map((x) => x.id).sort(), [90, 95]);
   assert.throws(() => twoOf(seen([old[0], fr, en, old[1]]), { both: "letters" }), /not clear which two letters are meant: open are “Untitled 2”, “Untitled 12”/);
+});
+
+test("windows are called as the user called them", async () => {
+  assert.equal((await sides(new Desk(MANY), "Put the budget on the left and the letter to Ivo on the right.")).text, "ok: The budget is on the left and the letter to Ivo on the right.");
+  assert.equal((await sides(new Desk(MANY), "Put the letter to Ivo next to Safari")).text, "ok: The letter to Ivo is on the left and Safari on the right.");
 });
 
 test("a window that the save panel pushed aside goes back to where it stood", async () => {

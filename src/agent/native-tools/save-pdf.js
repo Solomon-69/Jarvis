@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { fastStep, partsOf, waitFor } from "../../fast/steps.js";
 import { replaceAsked } from "../../rules/index.js";
 import { isOwnFile } from "../../rules/own-files.js";
-import { bringForward, called, frontWindow, onScreen, short, Unclear } from "../desk/find.js";
+import { bringForward, called, frontWindow, onScreen, openNames, short, Unclear } from "../desk/find.js";
 import { setSubject, subject } from "../subject.js";
 import { isBrowser } from "../weblink.js";
 import { fits } from "../which/pick.js";
@@ -71,7 +71,7 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
   let began = null;
   try {
     const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), w = doc ? called(doc, seen.list.filter(wayOf)) : front;
-    if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”` : "the window in front is not known");
+    if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”; front first there are ${openNames(seen.list.filter(wayOf))} (a page that was never saved changes its name with its words): take one of them, never guess` : "the window in front is not known");
     if (!wayOf(w)) throw new Unclear(`${w.app} has no fixed way to a PDF`);
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");
     if (!doc && last && (IT.test(words) || (THAT.test(words) && isBrowser(w.app))) && !fits(last, w.app)) throw new Unclear(`“it” may be what was made in ${last}`);

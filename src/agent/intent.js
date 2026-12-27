@@ -78,8 +78,15 @@ const ASKS_LATER = /\b(?:(?:tell|remind|show|give) me|(?:can|could) you|go throu
 export function plainRequest(text) {
   const s = String(text ?? "").replace(/’/g, "'").replace(LEAD, "");
   const n = s.split(/\s+/).length;
-  return (n >= 3 && ASKS.test(s)) || (n >= 8 && ASKS_LATER.test(s));
+  return (n >= 3 && ASKS.test(s)) || (n >= 2 && ON_A_MAC.test(s)) || (n >= 8 && ASKS_LATER.test(s));
 }
+// What is said to a computer and hardly to a person: "Refresh this page" was heard and left out (e19, 27 Dec 2026). "Shut the door" is said in a room.
+const ON_A_MAC = /^(?:(?:refresh|reload|reopen|minimi[sz]e|maximi[sz]e|un?mute|mute|undo|redo|paste|unpause|duplicate|export|zoom|highlight|launch|calculate|screenshot)\s+\S+|(?:shut|hide|restart|skip|replace|restore|enlarge|shrink|lower|raise|louder|quieter)\s+(?:\S+\s+){0,5}(?:tabs?|windows?|pages?|apps?|browser|song|track|video|volume|sound|music|brightness|mac|computer|dock|file|folder|word|text|title)\b)/i;
+
+/** Its name again in the middle of a conversation: "Hey Jarvis, go to the music tab". Whoever says the name means it, as with the first sentence. About it ("Jarvis is
+ * quick") is not to it. */
+const BY_NAME = /^\W*(?:(?:so|and|now|um+|uh+|no|wait|right|well)\W+)*(?:(?:hey|hi|hello|ok(?:ay)?|oi|please)\W+jarvis\b|jarvis\s*[,.!:;])\W*(?=\S+\s+\S+)/iu;
+export const callsIt = (text) => BY_NAME.test(String(text ?? ""));
 
 // The same for the other languages this app listens in without being told (French, Spanish), accents left out.
 const PLEASE = /^(?:(?:alors|bon|ok|euh+|et|puis|ensuite|maintenant|s'il te plait|s'il vous plait|jarvis|por favor|ahora|bueno|pues|y|luego)[\s,.]+)*/;

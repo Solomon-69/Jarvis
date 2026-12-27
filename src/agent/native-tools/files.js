@@ -1,4 +1,5 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
+import { lowName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -53,10 +54,10 @@ async function findOpenPreviewPdf(name, run) {
     set AppleScript's text item delimiters to linefeed
     return out as text
   end tell`, 10000, run).catch(() => "");
-  const want = basename(name).toLowerCase();
+  const want = lowName(basename(name));
   for (const line of out.split("\n").filter(Boolean)) {
     const [docName, docPath] = line.split("\t");
-    if (docPath && (docName.toLowerCase() === want || basename(docPath).toLowerCase() === want)) return docPath;
+    if (docPath && (lowName(docName) === want || lowName(basename(docPath)) === want)) return docPath;
   }
   return null;
 }

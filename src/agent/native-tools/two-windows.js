@@ -22,6 +22,9 @@ async function pairOf(x, want) {
 /** How a window is called aloud: a page or a document by its name; a web page, the notes and the calendar by their app (baking, 27 Dec 2026: a search's whole title was read out). */
 const told = (w, apart) => (apart && (isBrowser(w.app) || /^com\.apple\.(?:notes|ical|mail|finder)$/i.test(w.bundle)) ? w.app : `“${short(w.title)}”`);
 
+/** In the user's own words where they named it: "the page", "the letter to Ivo", "Safari". A file's name ("Untitled 12") says nothing aloud. */
+const inTheirWords = (ref, w, apart) => (ref?.name && !/^(?:this|that|it)$/i.test(ref.name) ? (/^\p{Lu}/u.test(ref.name) ? ref.name : `the ${ref.name}`) : told(w, apart));
+
 export async function runTwoWindows(want = {}, { rt, signal } = {}, { front = bringForward } = {}) {
   const x = rt?.executor;
   if (typeof x?.op !== "function") return { text: "error: Jarvis's helper is not running" };
@@ -37,6 +40,6 @@ export async function runTwoWindows(want = {}, { rt, signal } = {}, { front = br
     if (l.window !== a.id || r.window !== b.id || l.x >= r.x - NEAR) throw new Error("the windows do not stand side by side");
     const box = (f) => [f.x, f.y, f.width, f.height];
     tidyOf(rt).stand?.({ [a.app]: box(l), ...(two && { [b.app]: box(r) }) });
-    return { app: b.app, text: `ok: ${told(a, two)} is on the left and ${told(b, two)} on the right${l.x + l.width > r.x + NEAR ? "; they overlap a little, because they do not get narrower" : ""}.` };
+    return { app: b.app, text: `ok: ${want.both && !want.left && !want.right ? `The two ${want.both} are side by side` : `${inTheirWords(want.left, a, two).replace(/^the /, "The ")} is on the left and ${inTheirWords(want.right, b, two)} on the right`}${l.x + l.width > r.x + NEAR ? "; they overlap a little, because they do not get narrower" : ""}.` };
   } catch (e) { return { text: `error: ${e.message}` }; }
 }

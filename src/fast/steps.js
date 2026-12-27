@@ -1,12 +1,13 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { oneForm } from "../rules/file-names.js";
 import { passages } from "./passages.js";
 import { isSlider, setSlider } from "./slider.js";
 import { already } from "./already.js";
 import { watch, when } from "./watch.js";
 import { each } from "./each.js"; import { playNumber } from "./games/number.js"; import { playPattern } from "./games/pattern.js"; import { goalOf } from "./games/goal.js"; import { played } from "./games/last.js";
 import { Eyes } from "./eyes.js";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { replaceAsked } from "../rules/index.js";
@@ -83,7 +84,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
   const dir = folder ? full(folder) : null;
   if (dir && !existsSync(dir)) throw new Error(`there is no folder ${folder}: make it with files first`);
-  const over = replaceAsked() || (dir && isOwnFile(join(dir, name))); // "replace the old one": the person's own words are the yes; and a file Jarvis made itself, as it made it
+  const asked = replaceAsked(), own = dir && !asked && isOwnFile(join(dir, name)), over = asked || own; // "replace the old one": the person's own words are the yes; and a file Jarvis made itself, as it made it
   if (dir && existsSync(join(dir, name)) && !over) throw new Error(`${name} is already in ${folder}: nothing was saved over it; use another name`);
   const open = (els) => byId(els, NAME);
   let panel = await waitFor(x, app, open, 0, signal);
@@ -94,6 +95,12 @@ async function save(engine, app, { name, folder } = {}, signal) {
   const field = await waitFor(x, app, open, 1500, signal);
   await fill(engine, app, field.hit.n, name, signal);
   const button = await waitFor(x, app, (els) => byId(els, OK) ?? els.find((e) => e.role === "button" && /^(?:save|enregistrer|guardar|sichern)$/i.test(e.name)), 1500, signal);
+  // Its own file goes aside first, so nothing asks whether to replace it (that question is only answered on the user's words, and the panel stayed open: invite, 27 Dec 2026).
+  const at0 = own ? join(dir, name) : null, aside = own ? join(dir, `.${name}.before`) : null;
+  if (own) renameSync(at0, aside);
+  try { return await pressed(); } catch (e) { if (own && !existsSync(at0)) renameSync(aside, at0); throw e; } finally { if (own && existsSync(at0)) rmSync(aside, { force: true }); }
+
+  async function pressed() {
   await x.click(app, button.hit.n);
   const asks = (els) => els.find((e) => e.role === "button" && REPLACE.test(e.name));
   let gone = await waitFor(x, app, (els) => !open(els) || (over && asks(els)), PANEL_MS, signal);
@@ -107,13 +114,14 @@ async function save(engine, app, { name, folder } = {}, signal) {
   if (!at) throw new Error(`the panel closed, but ${name} is not in ${folder}: look before saving again`);
   rememberWritten(at);
   return `saved, the file is there: ${at}`;
+  }
 }
 
 async function fileCame(dir, name, since) {
   const { readdirSync } = await import("node:fs");
-  const stem = extname(name) ? basename(name, extname(name)) : name;
+  const whole = oneForm(name), stem = extname(whole) ? basename(whole, extname(whole)) : whole;
   for (let i = 0; i < 50; i++) {
-    const hit = readdirSync(dir).find((f) => (f === name || basename(f, extname(f)) === stem) && statSync(join(dir, f)).mtimeMs >= since - 1500);
+    const hit = readdirSync(dir).find((f) => (oneForm(f) === whole || oneForm(basename(f, extname(f))) === stem) && statSync(join(dir, f)).mtimeMs >= since - 1500);
     if (hit) return join(dir, hit);
     await pause(60);
   }
