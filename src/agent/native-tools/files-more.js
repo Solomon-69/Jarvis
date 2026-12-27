@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdir
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { picture, zip } from "./files-make.js";
+import { pdf } from "./files-pdf.js";
 import { exec, resolveHomePath } from "./sh.js";
 
 const MAX_CHARS = 12_000;
@@ -94,7 +95,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, append };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {

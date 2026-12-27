@@ -25,3 +25,7 @@ test("a text file, a written message and an order of dates send nothing; a text 
   for (const t of ["Now write a text file in the main folder called seniors, listing every animal of seven or older", "Put them in order of date", "write her a short message in TextEdit"]) assert.equal(sends(t), false, t);
   for (const t of ["Text my brother that I'm late", "Send the file to Anna", "Delete the folder", "Order two pizzas", "Message Anna that I'm late", "Buy the book"]) assert.equal(sends(t), true, t);
 });
+
+test("an order that is placed is no harmless order", () => {
+  for (const t of ["Place the order", "Confirm the order now"]) assert.equal(sends(t), true, t);
+});

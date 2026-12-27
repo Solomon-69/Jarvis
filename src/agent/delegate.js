@@ -20,6 +20,7 @@ import { answerBox } from "./box-words.js";
 import { setSubject } from "./subject.js";
 import { keep, note as noteStep, replay } from "./routines.js";
 import { claimsDone, DelegateOutcome } from "./delegate-verdict.js";
+import { GoesOn } from "./goes-on.js";
 import { LOOK_MS, lookAfter } from "./resume.js";
 import { Proof } from "./proof.js";
 import { RuleWatch } from "./kept-rules.js";
@@ -49,6 +50,7 @@ export class DelegateRun extends DelegateTools {
     this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
     this.kept = new RuleWatch(this.context?.rules); // what the user asked to be done first in a place
     this.proof = new Proof(); // no "done" that the screen does not show
+    this.goesOn = new GoesOn(); // "not done" is no end while something can still be tried
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
@@ -245,6 +247,7 @@ export class DelegateRun extends DelegateTools {
     if (result.said) return result;
     this.proof.tool(name, result, name === "observe" ? [...this.latest.values()].at(-1) : "");
     this.outcome.note(name, args, result);
+    this.goesOn.tool(name);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     return this.stopped ? text("The user stopped this task. Do not continue it.", true) : this.withInbox(result);
   }
@@ -275,6 +278,8 @@ export class DelegateRun extends DelegateTools {
     if (against?.not) done = false, answer = against.not;
     // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
     const v = this.outcome.verdict(answer, done, this.said, this.thread ? userWords(this.thread.log) : []);
+    const more = v.ok ? null : this.goesOn.against(answer, { said: this.said, refused: Boolean(this.outcome.refused) });
+    if (more) return text(more, true);
     if (v.code) this.code = v.code;
     this.finish(v.ok, withSkipped(v.text, this.rules), v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");

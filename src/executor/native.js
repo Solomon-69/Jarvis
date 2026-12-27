@@ -16,6 +16,7 @@ import { platform } from "../platform/index.js";
 import { hands } from "../hands.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 import { NativeInput } from "./native/input.js";
+import { Unseen } from "../maps/unseen.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
 const ACTIONS = new Set(["click", "type", "key", "keys", "drag", "scroll", "menu"]);
@@ -33,6 +34,7 @@ export class NativeExecutor extends NativeInput {
     this.canDraw = deps.draw ?? platform.draw;
     this.pen = deps.pen ?? drawFront;
     this.fronts = new Map();
+    this.unseen = new Unseen(); // what a game tells only to screen readers
     this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
@@ -77,7 +79,7 @@ export class NativeExecutor extends NativeInput {
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
     try {
-      const t0 = Date.now(), r = await this.client.call(op, args, { timeoutMs });
+      const t0 = Date.now(), r = this.unseen.clean(name, await this.client.call(op, args, { timeoutMs }));
       if (TIMED) this.log(`op ${op} ${Date.now() - t0} ms, begun ${t0 % 1e6}`);
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
@@ -86,7 +88,7 @@ export class NativeExecutor extends NativeInput {
       if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named/.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
       if (!(e instanceof ConnectionLost) || !READS.has(op)) throw e;
       this.log(`native: ${op} lost its connection; retrying once`);
-      return this.client.call(op, args, { timeoutMs });
+      return this.unseen.clean(name, await this.client.call(op, args, { timeoutMs }));
     }
   }
 

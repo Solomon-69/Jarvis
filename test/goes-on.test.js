@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { GoesOn } from "../src/agent/goes-on.js";
+import { Unseen } from "../src/maps/unseen.js";
+
+const worked = (n = 3) => { const g = new GoesOn(); for (let i = 0; i < n; i += 1) g.tool("act"); return g; };
+const GAME = ["Let's try for a flawless score. All five rounds should give five thousand. If one round goes wrong, begin a fresh game straight away."];
+
+test("a goal that was to be reached is not given up: the answer goes back every time something was tried in between", () => {
+  const g = worked(), said = GAME;
+  for (let i = 0; i < 5; i += 1) { assert.match(g.against("Not done: I can't place it closely enough, so I've stopped there.", { said }), /Go on now/); for (let k = 0; k < 3; k += 1) g.tool("act"); }
+  assert.match(g.against("Not done: still open", { said }), /Go on now/);
+  assert.equal(g.against("Not done: still open", { said }), null, "nothing tried since: it may end");
+});
+
+test("an ordinary task gets one more way, then its honest end", () => {
+  const g = worked(), said = ["Move the photos into the album"];
+  assert.match(g.against("Couldn't find the album.", { said }), /one more way/);
+  for (let k = 0; k < 4; k += 1) g.tool("act");
+  assert.equal(g.against("Couldn't find the album.", { said }), null);
+});
+
+test("what only the user can do ends at once, and so does an answer without any work", () => {
+  for (const t of ["Not done: the site asks for your password.", "Not done: it wants you to sign in first.", "Which of the two calendars do you mean?", "Not done: that needs a paid subscription."]) assert.equal(worked().against(t, { said: GAME }), null, t);
+  assert.equal(new GoesOn().against("I can't do that.", { said: GAME }), null);
+  assert.equal(worked().against("Not done: x", { said: GAME, refused: true }), null);
+});
+
+test("street names that a game tells only to screen readers are taken out, and only there", () => {
+  const u = new Unseen(), tree = 'Window: "A Diverse World - Game - GeoGuessr", App: Safari.\n3571 button "Go Northwest, Ulica Matije Gupca"\n3572 button "Go Southwest"\n12 text "Ghana, Nkawkaw"';
+  assert.equal(u.clean("Safari", { text: tree }).text, 'Window: "A Diverse World - Game - GeoGuessr", App: Safari.\n3571 button "Go Northwest"\n3572 button "Go Southwest"\n12 text "Ghana, Nkawkaw"');
+  assert.deepEqual(u.clean("Safari", { label: "Go West, N6", n: 3 }), { label: "Go West", n: 3 });
+  const maps = 'Window: "Google Maps", App: Safari.\n5 button "Go North, High Street"';
+  assert.equal(u.clean("Safari", { text: maps }).text, maps);
+  assert.deepEqual(u.clean("Safari", { label: "Go West, N6" }), { label: "Go West, N6" });
+});

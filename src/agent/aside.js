@@ -89,14 +89,16 @@ export function mayBeMeant(runs, run, words) {
 }
 
 const AFTER = "\n(The task is over; the user still talks with you, and gives no order here. News about a person, a time or a thing that any of the requests above is about, or one more thing that belongs with them (\"she takes a later train\", \"and Dad will take me on Sunday\"): WORK, they expect you to act on it. Talk that has nothing to do with any of it, or words to somebody else in the room: NOTHING. One of the two words, no answer.)";
-const SOON_MS = 120_000;
+const SOON_MS = 120_000, ADDS_MS = 6000;
 
 /** Words that no rule takes as meant for Jarvis, said soon after a task was done ("And Dad says he'll take me out for a practice drive on Sunday at
  *  two", 27 Dec 2026: left out while the week was being planned): the one who talks decides. */
 export async function addsToIt(runs, run, words, now = Date.now()) {
   if (!runs.talker || !run?.result || run.instant || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 4) return false;
   if (now - (runs.talkedAt ?? 0) > SOON_MS) return false;
-  return /^WORK\b/.test((await runs.talker.ask(words + AFTER, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) })).catch(() => null)) ?? "");
+  let late; // the app asks again after ten seconds, and every "no" counts as people talking: so no waiting beyond six
+  const slow = new Promise((ok) => { late = setTimeout(ok, ADDS_MS, null); late.unref?.(); });
+  return /^WORK\b/.test((await Promise.race([slow, runs.talker.ask(words + AFTER, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) })).catch(() => null)]).finally(() => clearTimeout(late))) ?? "");
 }
 
 /** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */

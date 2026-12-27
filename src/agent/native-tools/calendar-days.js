@@ -1,13 +1,14 @@
 // The days on which a repeating event falls. Calendar answers with its first day only: "Painter, every day until Thursday" was listed on the
 // Wednesday alone, taken for lost, and entered again (27 Dec 2026).
-const DAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MOST = 4000;
+export const DAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MOST = 4000;
 
 /** "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270401T235959" -> its parts. */
 export function rule(text) {
   const r = Object.fromEntries(String(text ?? "").replace(/^RRULE:/i, "").split(";").map((p) => p.split("=")).filter((p) => p.length === 2).map(([k, v]) => [k.toUpperCase(), v]));
   const u = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/.exec(r.UNTIL ?? "");
   const until = !u ? Infinity : u[4] === undefined ? +new Date(+u[1], u[2] - 1, +u[3], 23, 59, 59) : u[7] ? Date.UTC(+u[1], u[2] - 1, +u[3], +u[4], +u[5], +u[6]) : +new Date(+u[1], u[2] - 1, +u[3], +u[4], +u[5], +u[6]);
-  return { every: r.FREQ ?? "", step: Math.max(1, Number(r.INTERVAL) || 1), count: Number(r.COUNT) || Infinity, until, days: (r.BYDAY ?? "").split(",").filter((d) => DAY.includes(d)) };
+  return { every: r.FREQ ?? "", step: Math.max(1, Number(r.INTERVAL) || 1), count: Number(r.COUNT) || Infinity, until, days: (r.BYDAY ?? "").split(",").filter((d) => DAY.includes(d)),
+    nth: (r.BYDAY ?? "").split(",").map((d) => /^([+-]?\d+)(SU|MO|TU|WE|TH|FR|SA)$/.exec(d)).filter(Boolean).map((x) => [Number(x[1]), x[2]]), dates: (r.BYMONTHDAY ?? "").split(",").filter(Boolean).map(Number), place: (r.BYSETPOS ?? "").split(",").filter(Boolean).map(Number) };
 }
 
 /** The starts, between `from` and `to` (milliseconds), of an event that begins at `start`, lasts `long` and repeats by `text`; `skip`: starts left out. */
@@ -24,6 +25,11 @@ export function occurrences({ start, long, text, skip = [] }, from, to) {
     else if (r.every === "WEEKLY") {
       const monday = d - ((first.getDay() + 6) % 7);
       group = (r.days.length ? r.days : [DAY[first.getDay()]]).map((x) => at(y, m, monday + 7 * k + ((DAY.indexOf(x) + 6) % 7))).sort((a, b) => a - b).filter((x) => +x >= start);
+    } else if (r.every === "MONTHLY" && (r.nth.length || r.dates.length || (r.days.length && r.place.length))) {
+      // "the second Tuesday", "the last Friday", "the 1st and the 15th", "the first weekday"
+      const whole = Array.from({ length: new Date(y, m + k + 1, 0).getDate() }, (_, x) => at(y, m + k, x + 1)), pick = (l, p) => (p > 0 ? l[p - 1] : l[l.length + p]);
+      group = r.nth.length ? r.nth.map(([p, w]) => pick(whole.filter((x) => DAY[x.getDay()] === w), p)) : r.dates.length ? r.dates.map((p) => pick(whole, p)) : r.place.map((p) => pick(whole.filter((x) => r.days.includes(DAY[x.getDay()])), p));
+      group = group.filter((x) => x && +x >= start).sort((a, b) => a - b);
     } else group = [r.every === "MONTHLY" ? at(y, m + k, d) : at(y + k, m, d)].filter((x) => x.getDate() === d); // the 31st: only months that have one
     for (const x of group) {
       if (+x > r.until || +x >= to) return out;

@@ -153,7 +153,8 @@ if (( INSTALL )); then
   osascript -e 'if application id "com.solomon.macpilot" is running then quit app id "com.solomon.macpilot"' 2>/dev/null || true
   for _ in {1..40}; do pgrep -f "^$DEST/Contents/MacOS/" >/dev/null || break; sleep 0.1; done
   pkill -f "^$DEST/Contents/" 2>/dev/null || true
-  rm -rf "$DEST"
+  # The folder itself stays: a new one is another app for the Dock, which then shows two icons (27 Dec 2026).
+  rm -rf "${DEST:?}/Contents"
   ditto "$OUT" "$DEST"
   codesign --verify --deep --strict "$DEST"
   [[ -x "$DEST/Contents/Helpers/JarvisHelper.app/Contents/MacOS/JarvisHelper" ]] || { print -u2 "installed without its helper"; exit 1; }

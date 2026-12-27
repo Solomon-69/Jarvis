@@ -12,6 +12,7 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
+import { sends } from "./live/weighty.js";
 import { noteAsk, swapAsk } from "./clarify.js";
 
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
@@ -110,7 +111,7 @@ export function plainlyMeant(text, { running, lastAnswer } = {}) {
   if (n >= 2 && n <= 16 && QUESTION.test(text)) return true;
   if (running && CORRECTS.test(text) && n >= 2) return true;
   if ((running || lastAnswer) && MISTAKEN.test(text) && !TO_OTHERS.test(text)) return true;
-  if (SO_DO.test(text)) return true; // "my uncle can't have cow's milk, so please add pecorino as well" (left out, 27 Dec 2026)
+  if (SO_DO.test(text) && !forSomebody(text)) return true; // "my uncle can't have cow's milk, so please add pecorino as well" (left out, 27 Dec 2026)
   return n <= 4 && SHORT_REPLY.test(text) && !!running;
 }
 
@@ -121,9 +122,11 @@ const TO_OTHERS = /^\W*(?:(?:and|so|yeah|no|well|oh)[\s,]+)*(?:he|she|they|we|mu
 // Any verb may stand there ("so pick that up before you go out", left out as well), so what is listed is what begins no order.
 const NO_ORDER = "i|we|he|she|they|it|you|one|that|this|these|those|there|here|the|an?|my|our|his|her|their|your|its|much|many|far|long|few|little|on|what|who|which|why|how|when|where|is|are|was|were|am|did|does|has|have|had|will|would|should|may|might|must|no|not|nobody|everybody|everyone|somebody|someone|some|all|both|only|now|today|tonight|tomorrow|yesterday|yeah|yes|yep|ok|okay|well|anyway|sorry|basically|actually|maybe|perhaps|probably|obviously|of|in|at|to|for|as|if|because|even|good|nice|bad|sad|cute|funny|tired|hungry|happy|glad|sure|very|really|just (?:the|a|i|we|he|she|they|it)|\\w+ing|\\w+ed|\\w+ly|mum|mom|dad|people|nothing|everything|something|can't|couldn't|won't|wouldn't|let's (?:eat|go home)";
 export const SO_DO = new RegExp(`[,.;]\\s*(?:so|then)\\s+(?:please\\s+|can you\\s+|could you\\s+|just\\s+)?(?!(?:${NO_ORDER})\\b)[a-z]+\\s+\\S+`, "i");
+// "She wants the photos, so send them to her" can be said to somebody in the room: what sends or deletes is judged by the one who talks (aside.js).
+const forSomebody = (text) => TO_OTHERS.test(text) && sends(text);
 export const GOES_ON_MS = 12_000;
 export function goesOnTalking(text, { sinceLast = Infinity } = {}) {
-  return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && (!TO_OTHERS.test(text) || SO_DO.test(text));
+  return sinceLast < GOES_ON_MS && String(text).trim().split(/\s+/).length >= 3 && (!TO_OTHERS.test(text) || (SO_DO.test(text) && !forSomebody(text)));
 }
 
 /** Joins two takes: a space between Latin ones, a comma between Chinese ones that have no punctuation. */
