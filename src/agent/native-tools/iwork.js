@@ -1,6 +1,7 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
+import { isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
@@ -193,7 +194,7 @@ export async function runPages(args = {}, { run = exec } = {}) {
   return { text: `ok: wrote text into Pages document "${docName}"` };
 }
 
-const readBack = (f) => { try { return readFileSync(f, "utf8"); } catch { return null; } };
+const sameText = (a, b) => a !== null && a.replace(/\s+$/, "") === b.replace(/\s+$/, "");
 const lines = (text) => text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
 /** Puts the words into the window that shows this file, and saves it there: "done", "none" (not open), "typed" (it holds unsaved words), "unknown". */
 async function intoWindow(target, text, run) {
@@ -227,12 +228,14 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });
     const there = existsSync(target), again = there && isOwnFile(target);
-    const old = there && !again ? readFileSync(target, "utf8") : "";
-    if (there && !again && old !== args.text) checkReplace(target, old, args.text);
+    const rich = isRich(target), old = there && !again ? await textIn(target, run) ?? "" : "";
+    // A written page may hold bold words and pictures that plain words would lose: there no small correction either, only "replace".
+    if (there && !again && old !== args.text) checkReplace(target, ...(rich ? [] : [old, args.text]));
     // A window that already shows the file goes on showing the old words when the file is written behind its back (new-3, 27 Dec 2026): it gets them itself.
     const shown = there ? await intoWindow(target, args.text, run) : "none";
     if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
-    if (readBack(target) !== args.text) writeFileSync(target, args.text, "utf8");
+    const now = there ? await textIn(target, run) : null;
+    if (rich ? !sameText(now, args.text) : now !== args.text) await writeText(target, args.text, run);
     if (!there || again) rememberWritten(target);
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     if (shown === "unknown") return { text: `ok: ${target} now holds the new text. A window that was open with it may still show the old words: close it and open the file again` };
@@ -241,7 +244,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
       try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
       return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
     }
-    return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved plain text to ${target} and opened it in TextEdit` };
+    return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target} and opened it in TextEdit` };
   }
   const parts = lines(args.text);
   await osascript(`tell application id ${asq(TEXTEDIT)}

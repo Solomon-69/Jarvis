@@ -54,7 +54,7 @@ const QUICKTIME = {
 // Tried on version 4.13 (27 Dec 2026): "tick off the tulips" was heard as "take off" and "tip off", and the tulips were deleted.
 const NOTES = {
   of: /^com\.apple\.Notes$/,
-  always: "A list with circles is a checklist: what is done or bought is ticked and stays; click its line, then cmd+shift+u (the same again unticks). \"Take off\" or \"tip off the milk, I've got it\" is a heard \"tick off\". Delete a line only when they say delete or remove.",
+  always: "A list with circles is a checklist: what is done or bought is ticked and stays; click its line, then cmd+shift+u (the same again unticks). \"Take off\" or \"tip off the milk, I've got it\" is a heard \"tick off\". Delete a line only when they say delete or remove. To put a note right, change only the words that are wrong (double-click a word, or click its line, cmd+left, cmd+shift+right, and type): typed over its title, the whole note becomes a heading.",
   lines: [
     ["checklist tick boxes circles list turn make into", "lines into a checklist: select them, cmd+shift+l"],
     ["add put another more end item things list", "one more in a checklist: click its last line, cmd+right, return, type it: it gets its own circle"],
