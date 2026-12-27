@@ -58,3 +58,10 @@ test("it runs without a shell, and a long answer is cut", async () => {
   assert.match((await runCommand({ program: "rm", args: [] }, { run, said: [] })).text, /^error/); assert.equal(calls.length, 1);
   assert.match((await runCommand({ program: "date", args: ["+%Y"] }, { said: [] })).text, /^ok: 20\d\d$/);
 });
+
+test("a zip holds no hidden helper files", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs"), { join } = await import("node:path"), { homedir } = await import("node:os"), { execFileSync } = await import("node:child_process");
+  const { commandOf } = await import("../src/agent/native-tools/command.js"), home = mkdtempSync(join(process.env.TMPDIR ?? "/tmp", "zip-")), d = join(home, "small"); mkdirSync(d); writeFileSync(join(d, "a.jpg"), "x"); execFileSync("xattr", ["-w", "com.example.note", "x", join(d, "a.jpg")]);
+  const { at, args } = commandOf({ program: "ditto", args: ["-c", "-k", "--sequesterRsrc", "--keepParent", d, join(home, "small.zip")] }, { said: ["Zip the small ones"], home });
+  execFileSync(at, args); assert.deepEqual(execFileSync("unzip", ["-Z1", join(home, "small.zip")], { encoding: "utf8" }).trim().split("\n").sort(), ["small/", "small/a.jpg"]); assert.ok(homedir());
+});

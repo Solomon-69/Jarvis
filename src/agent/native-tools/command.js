@@ -126,6 +126,8 @@ export function commandOf({ program, args = [] } = {}, { said = [], home = homed
     const asked = p.names ? p.names(args, said) : said.some((s) => new RegExp(`(?<!\\p{L})(?:${p.asked})`, "iu").test(s)) && named([...list, ...late, ...opts].filter((a) => a.startsWith("/")), said, home, p.adds);
     if (!asked) throw Object.assign(new Error(`${program} changes something, and the user's own words did not ask for that`), { code: "words" });
   }
+  // A zip is for others: without the Mac's hidden helper files, which stand beside each picture as "._harbour.jpg" on a Windows computer (photos, 27 Dec 2026).
+  if (program === "ditto" && opts.some((o) => /^-c/.test(o))) return { at: p.at, args: ["--norsrc", "--noextattr", "--noqtn", ...opts.filter((o) => o !== "--sequesterRsrc"), ...list, ...late] };
   return { at: p.at, args: [...(p.before ?? []).filter((b) => !opts.includes(b)), ...opts, ...list, ...late] };
 }
 
