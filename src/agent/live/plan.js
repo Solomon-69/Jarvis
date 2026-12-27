@@ -10,12 +10,15 @@ export { WEIGHTY } from "./weighty.js";
 const OPEN = new Set(["new_note", "reminders", "calendar", "files", "mac_files", "document"]);
 
 const ONE_WORD = /^\s*\S+\s*$/; // "play" … "the first one"
+// "Create a new desktop" was the start of "… folder named Summer photos", and a fifth desktop stood there (27 Dec 2026). A thing that often stands before
+// another one ("new note book", "my desktop background", "the calendar event") waits until the sentence has gone on with something else, or is over.
+const BEFORE_ANOTHER = /\b(?:desktop|space|note|page|document|file|folder|screen|window|calendar|mail|message|photo|music|contact|reminders?)\W*$/i, MAKES = /^\W*(?:(?:and|then|please)\s+)*(?:make|create|add|open|start|give|get|show|remove|delete|close)\b/i;
 
 export function planPart(text, at = {}, options) {
   const p = plainPart(text, at, options), rule = p && ruleCall(text, p.calls);
   const swift = p && p.calls.map((c) => (c.name === "open_app" && !c.args.url && !c.args.search && !c.args.file ? { name: "show_app", args: { app: c.args.app } } : c));
   const whole = p && rule !== false ? { ...p, calls: rule ? [...swift, rule] : swift } : null;
-  return whole && ONE_WORD.test(text) ? { ...whole, ends: true } : whole;
+  return whole && (ONE_WORD.test(text) || (MAKES.test(text) && BEFORE_ANOTHER.test(text) && !/^\W*(?:open|start|show)\s+\S+\W*$/i.test(text))) ? { ...whole, ends: true } : whole;
 }
 
 const START = /^\W*(?:(?:and|then|also|now|so|okay|ok)\b[\s,]*)+/i; // "Then open Calendar", said after a pause
