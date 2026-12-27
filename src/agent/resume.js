@@ -25,7 +25,9 @@ export async function resume(channel, run, why) {
   if (run.tries > TRIES) return false;
   const cut = await channel.cutOff(true);
   run.takeInbox(); // they are among the words of the record
-  run.again = `\n\n${GO_ON}\n${record(run, { steps: 40 })}${cut ? `\n${cut}` : ""}`;
+  const told = run.told ?? [];
+  const newest = told.length > 1 ? `\nWhat the user said last counts: “${told.at(-1)}”. Where it asks for something else, what was asked before it is over: do not go back to it.` : "";
+  run.again = `\n\n${GO_ON}${newest}\n${record(run, { steps: 40 })}${cut ? `\n${cut}` : ""}`;
   channel.rt.log?.(`channel: the task goes on in ${why} (${steps} steps done, try ${run.tries})`);
   run.arm();
   return channel.sendTask(run, false);

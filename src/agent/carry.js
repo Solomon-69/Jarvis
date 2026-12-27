@@ -99,5 +99,5 @@ export function memoryBlock(thread, end = thread.log.length) {
 export function taskText({ thread, instruction, fresh, known, end }) {
   if (fresh) return `New command-bar conversation (thread ${thread.id}). Earlier command-bar tasks are not part of this one: do not use their results.\n\n${instruction}`;
   const block = known ? "" : memoryBlock(thread, end);
-  return `${block ? `${block}\n\n` : ""}Continuing command-bar conversation (thread ${thread.id}).\n\n${instruction}`;
+  return `${block ? `${block}\nThe request below is the newest and decides what to do now. An older task goes on only when it asks for that.\n\n` : ""}Continuing command-bar conversation (thread ${thread.id}).\n\n${instruction}`;
 }
