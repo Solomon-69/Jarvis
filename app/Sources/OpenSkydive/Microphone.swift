@@ -8,7 +8,10 @@ final class Microphone: @unchecked Sendable {
     static let shared = Microphone()
     typealias Sink = (AVAudioPCMBuffer) -> Void
     static let scripted = ProcessInfo.processInfo.environment["OPENSKYDIVE_MIC_FILE"].map { URL(fileURLWithPath: $0) }
-    static var available: Bool { scripted != nil || FedSound.on || AVCaptureDevice.default(for: .audio) != nil }
+    static var available: Bool { scripted != nil || FedSound.on || (!shut && AVCaptureDevice.default(for: .audio) != nil) }
+    /// Shut by whoever trains Jarvis on this Mac (`defaults write com.solomon.macpilot microphoneShut -bool true`): nothing opens it then, whatever is set,
+    /// also when a test breaks off or the app starts again. Only a test's own sound (FedSound) and typed words come in. Nobody else has this key.
+    static var shut: Bool { UserDefaults.standard.bool(forKey: "microphoneShut") }
     /// How much is kept for a listener that joins late.
     static let kept: TimeInterval = 12
 
@@ -56,7 +59,7 @@ final class Microphone: @unchecked Sendable {
             })
             return
         }
-        guard AVCaptureDevice.default(for: .audio) != nil else { throw Unavailable(errorDescription: String(ui: "No microphone is available on this Mac")) }
+        guard !Self.shut, AVCaptureDevice.default(for: .audio) != nil else { throw Unavailable(errorDescription: String(ui: "No microphone is available on this Mac")) }
         engine = AVAudioEngine()
         try tap()
         running = true
