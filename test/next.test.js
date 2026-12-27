@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { apart } from "../src/agent/next.js";
+import { apart, replaces } from "../src/agent/next.js";
 import { RunManager } from "../src/agent/runs.js";
 
 const RUNNING = "research the best rowing machines and write a note about them";
@@ -65,4 +65,23 @@ test("a question right behind a task that waits for an instant action leaves tha
   await question;
   assert.deepEqual([begun, seen], [["do the aim trainer, then the chimp test"], [["do the aim trainer, then the chimp test", "don't stop, but how much money is left"]]]);
   assert.equal(runs.active.result, undefined);
+});
+
+test("a game never ends by itself: a request for something else takes its place at once, and nothing goes back to it", async () => {
+  // 27 Dec 2026: "play GeoGuessr", said while the aim training ran, waited behind it for ever.
+  const AIM = "Play the aim trainer until I tell you to stop";
+  for (const t of ["Play GeoGuessr", "Open GeoGuessr and play it", "Can you do a round of GeoGuessr for me?", "Go to GeoGuessr", "No, play GeoGuessr instead", "Stop that and play chess", "Please open Notes and write a shopping list", "Search for cheap flights to Rome", "I want to play GeoGuessr now"]) assert.equal(replaces(t, AIM), true, t);
+  for (const t of ["Faster please", "Play another round", "Go to level 8", "Start over", "Aim more to the left", "Play the aim trainer again", "Don't stop, but what's the weather", "When you're done, play GeoGuessr", "Click the start button", "Play it full screen"]) assert.equal(replaces(t, AIM), false, t);
+  for (const r of [RUNNING, "write a report about board games", "make a list of films and play lists", "tidy my downloads"]) assert.equal(replaces("Open GeoGuessr", r), false, r); // work is finished first, then comes the next
+});
+
+test("twenty changes between tasks: what was asked last is always what runs", async () => {
+  const wants = ["Play the aim trainer", "Play GeoGuessr", "Do the number memory test", "Open GeoGuessr and play a round", "Play chess against the computer", "Play the aim trainer until I say stop", "Go to GeoGuessr and play", "Play 2048", "Play GeoGuessr", "Practise the typing test",
+    "Play sudoku", "Play the aim trainer", "Play GeoGuessr", "Start the reaction test", "Play wordle", "Play GeoGuessr", "Play the aim trainer", "Play minesweeper", "Play GeoGuessr", "Play the aim trainer", "Open Notes and write a shopping list"];
+  const { runs, begun, task } = line();
+  const start = runs.start; runs.start = (words) => { runs.active?.finish("stopped"); return start(words); }; // as RunManager.start does
+  let now = task(wants[0]);
+  for (const w of wants.slice(1)) { const before = now; now = await runs.said(before.id, w); assert.deepEqual([now.id, before.result?.state, runs.active.id, runs.steered.length], [w, "stopped", w, 0]); }
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([begun, runs.line.length, runs.active.id], [wants.slice(1), 0, wants.at(-1)]);
 });

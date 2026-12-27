@@ -27,6 +27,8 @@ private final class PodHost<V: View>: NSHostingView<V> {
 final class PodState: ObservableObject {
     @Published var orbX: CGFloat = 0
     @Published var busy = false
+    /// The button the pointer is over, counted from the left.
+    @Published var lit: Int?
     /// The typing bar or an answer hangs in its place.
     @Published var covered = false
     /// The body as drawn, for clicks and the pointer.
@@ -63,7 +65,10 @@ final class OrbPod {
         solid = SolidWhere(panel, body: { [weak panel] p in
             guard let panel, panel.isVisible else { return false }
             return Self.drawn(panel, state, scale.value).contains(p)
-        }, over: hover)
+        }, over: hover, at: { [weak panel] p in
+            let on = p.flatMap { p in panel.flatMap { PodRow.button(at: p, pill: Self.drawn($0, state, scale.value), scale: scale.value) } }
+            if state.lit != on { state.lit = on }
+        })
         state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
@@ -121,14 +126,12 @@ private struct OrbPodView: View {
 
     private static let widest: CGFloat = 280
     /// Corner within corner: the round light of a button lies as far from the end of the pill as from its top and bottom, so both curves share one centre.
-    private static let gap: CGFloat = 4, between: CGFloat = 6
-    private static let buttonsWide = 4 * PodButton.size + 3 * between + 2 * gap
+    private static let gap = PodRow.gap, between = PodRow.between, buttonsWide = PodRow.wide
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
         if !model.doing.isEmpty { return model.doing }
         if model.isListening, model.phase != .running { return String(ui: "Listening") }
-        if model.phase == .running, !model.taskName.isEmpty { return model.taskName }
         return onlyEar ? ear.line ?? "" : String(ui: "Working")
     }
     /// Nothing goes on but listening for a sound: the stop button ends that.
@@ -178,10 +181,10 @@ private struct OrbPodView: View {
         case .buttons:
             VStack(spacing: 2) {
                 HStack(spacing: Self.between) {
-                    PodButton(symbol: "waveform", help: "Talk to Jarvis", action: actions.talk)
-                    PodButton(symbol: "keyboard", help: "Type to Jarvis", action: actions.type)
-                    PodButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { settings.speakReplies.toggle() }
-                    PodButton(symbol: "gearshape", help: "Settings", action: actions.settings)
+                    PodButton(symbol: "waveform", over: state.lit == 0, help: "Talk to Jarvis", action: actions.talk)
+                    PodButton(symbol: "keyboard", over: state.lit == 1, help: "Type to Jarvis", action: actions.type)
+                    PodButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", over: state.lit == 2, help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { settings.speakReplies.toggle() }
+                    PodButton(symbol: "gearshape", over: state.lit == 3, help: "Settings", action: actions.settings)
                 }
                 if let trouble { Text(verbatim: trouble).font(.system(size: 11, weight: .medium)).foregroundStyle(.red).lineLimit(1) }
             }
@@ -206,9 +209,10 @@ private struct OrbPodView: View {
 }
 
 private struct PodButton: View {
-    static let size: CGFloat = 30
-    let symbol: String, help: LocalizedStringKey, action: () -> Void
-    @State private var over = false
+    static let size = PodRow.size
+    /// `over` comes from the pointer check that keeps the bar open (SolidWhere). SwiftUI's own onHover stays silent in a panel that lets the mouse
+    /// through until the pointer is over it: the light behind the button never came.
+    let symbol: String, over: Bool, help: LocalizedStringKey, action: () -> Void
 
     var body: some View {
         Button(action: action) {
@@ -216,7 +220,6 @@ private struct PodButton: View {
                 .background(Circle().fill(Color.primary.opacity(over ? 0.16 : 0))).contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .onHover { over = $0 }
         .animation(.easeOut(duration: 0.12), value: over)
         .help(help)
     }

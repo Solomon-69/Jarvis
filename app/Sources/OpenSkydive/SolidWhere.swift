@@ -5,15 +5,15 @@ import AppKit
 
 @MainActor
 final class SolidWhere {
-    private let panel: NSPanel, body: (NSPoint) -> Bool, over: (Bool) -> Void
+    private let panel: NSPanel, body: (NSPoint) -> Bool, over: (Bool) -> Void, at: (NSPoint?) -> Void
     private var inside = false, monitor: Any?, timer: Timer?, subs: [NSObjectProtocol] = []
     /// Jarvis acts here itself: until then nothing of the panel is solid, and after that not before the pointer has left the place of the click.
     private var freeUntil = Date.distantPast, rest: NSPoint?
     private static let click: TimeInterval = 0.7, away: CGFloat = 4
 
-    /// `body`: whether a point of the screen (AppKit's) is over what is drawn. `over`: the pointer has come or gone.
-    init(_ panel: NSPanel, body: @escaping (NSPoint) -> Bool, over: @escaping (Bool) -> Void) {
-        (self.panel, self.body, self.over) = (panel, body, over)
+    /// `body`: whether a point of the screen (AppKit's) is over what is drawn. `over`: the pointer has come or gone. `at`: where it is, nil beside the body.
+    init(_ panel: NSPanel, body: @escaping (NSPoint) -> Bool, over: @escaping (Bool) -> Void, at: @escaping (NSPoint?) -> Void = { _ in }) {
+        (self.panel, self.body, self.over, self.at) = (panel, body, over, at)
         panel.ignoresMouseEvents = true
         guard !QuietHarness.on else { return }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
@@ -45,6 +45,7 @@ final class SolidWhere {
     }
 
     private func set(_ on: Bool) {
+        at(on ? NSEvent.mouseLocation : nil)
         if panel.ignoresMouseEvents == on { panel.ignoresMouseEvents = !on }
         guard on != inside else { return }
         inside = on

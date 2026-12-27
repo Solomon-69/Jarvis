@@ -19,3 +19,24 @@ export function apart(text, running = "") {
 }
 
 export const going = (run) => !!run && !run.result && !run.stopped;
+
+// A game, or anything that goes on "until I say stop", has no end that the next request could wait for. "Play GeoGuessr", said while the aim training
+// ran, was put in line behind it and never began: Jarvis went on aiming (27 Dec 2026). There the newest request wins at once.
+const ENDLESS = /\b(?:until i (?:say|tell|stop)|forever|non-?stop|play(?:ing)?|gaming|(?:do|start|open|practi[sc]e|run|try) (?:\w+ ){0,5}(?:games?|trainer|training|test|quiz|puzzle)|jouer|joue|jugar|juega)\b/i;
+const HAS_END = /\b(?:write|note about|research|report|list of|make|create|find|email|mail|compare|summari[sz]e|book|plan|tidy|organi[sz]e)\b/i;
+const BEGINS = /^\W*(?:(?:no|nope|stop|okay|ok|hey|jarvis|please|now|and|then|actually|instead|(?:stop|quit|leave|end|forget) (?:that|it|this|the \w+(?: \w+)?)|can you|could you|would you|will you|i want(?: you)? to|i'd like(?: you)? to|let's)\b[\s,.!]*)*(?:play|open|go (?:to|on|onto)|do|start|practi[sc]e|try|begin|launch|switch to|change to|show me|joue|ouvre|va sur|juega|abre|ve a)\s+(.+)$/i;
+const LATER = /\b(?:(?:don't|do not|without) stop|after (?:that|this)|once (?:you|that|it)|when you|when (?:it|that)(?:'s| is)|in the background|at the same time|meanwhile)\b/i;
+const OF_ANY_GAME = new Set(("a an the one two three four five six seven eight nine ten of on in to at for with and or until till my me us you your i it its that this them again more another next new last same first level levels round rounds game games "
+  + "try turn time times score point points number faster slower quicker better harder easier left right top bottom up down middle back button play playing start stop over once now please instead just quick quickly full screen fullscreen hard easy mode").split(" "));
+// A number of one or two figures is a level; "2048" is a game.
+const own = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w && !/^\d{1,2}$/.test(w) && !OF_ANY_GAME.has(w));
+
+/** Do these words end a task that has no end of its own, because they begin something else? */
+export function replaces(text, running = "") {
+  const t = String(text ?? "").replace(/\u2019/g, "'").trim();
+  if (!ENDLESS.test(running) || (HAS_END.test(running) && !/until i (?:say|tell|stop)/i.test(running)) || LATER.test(t)) return false;
+  const what = BEGINS.exec(t)?.[1];
+  if (!what) return apart(t, running);
+  const names = own(what), here = new Set(own(running));
+  return names.length > 0 && !here.has(names[0]);
+}

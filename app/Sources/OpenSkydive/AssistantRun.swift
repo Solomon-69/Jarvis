@@ -8,8 +8,9 @@ final class AssistantRun: @unchecked Sendable {
     private let process = Process(), input = Pipe(), output = Pipe(), lock = NSLock()
     private var text = "", over = false, timedOut = false, cancelled = false
 
-    /// `terminal`: the program wants a terminal to talk to; it gets one that nobody sees.
-    init(_ program: URL, _ arguments: [String], environment extra: [String: String] = [:], terminal: Bool = false) {
+    /// `terminal`: the program wants a terminal to talk to; it gets one that nobody sees. `asks`: something may be typed for it (`say`). The
+    /// others get no input at all: Codex waits for the end of an open one before it answers, and so never did (27 Dec 2026).
+    init(_ program: URL, _ arguments: [String], environment extra: [String: String] = [:], terminal: Bool = false, asks: Bool = false) {
         process.executableURL = terminal ? URL(fileURLWithPath: "/usr/bin/script") : program
         process.arguments = terminal ? ["-q", "/dev/null", program.path] + arguments : arguments
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -18,7 +19,8 @@ final class AssistantRun: @unchecked Sendable {
         env["TERM"] = "xterm-256color"
         process.environment = env.merging(extra) { $1 }
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
-        (process.standardInput, process.standardOutput, process.standardError) = (input, output, output)
+        process.standardInput = asks || terminal ? input : FileHandle.nullDevice
+        (process.standardOutput, process.standardError) = (output, output)
     }
 
     /// Runs to its end. `heard`: everything printed so far, each time there is more.

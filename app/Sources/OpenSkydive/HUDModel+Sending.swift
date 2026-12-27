@@ -104,7 +104,6 @@ extension HUDModel {
         phase = .running
         runID = nil
         activity = line
-        taskName = ""
         transcript = [line]
         streaming = false
         outputOpen = false
@@ -114,7 +113,6 @@ extension HUDModel {
     }
 
     private func request(_ instruction: String, context: [String: Any]?, thread: String?) async {
-        taskName = TaskName.of(instruction)
         switch await client.run(instruction, context: context, thread: thread) {
         case .started(let id):
             started(id)
