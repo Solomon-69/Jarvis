@@ -26,6 +26,8 @@ const SITES = {
   instagram: ["https://www.instagram.com/"], facebook: ["https://www.facebook.com/"], linkedin: ["https://www.linkedin.com/"], twitter: ["https://x.com/"], x: ["https://x.com/"],
   gmail: ["https://mail.google.com/"], "google docs": ["https://docs.google.com/"], "google drive": ["https://drive.google.com/"], netflix: ["https://www.netflix.com/"], vinted: ["https://www.vinted.fr/"],
   "duck duck go": ["https://duckduckgo.com/", (s) => `https://duckduckgo.com/?q=${q(s)}`], duckduckgo: ["https://duckduckgo.com/", (s) => `https://duckduckgo.com/?q=${q(s)}`],
+  excalidraw: ["https://excalidraw.com/"], "human benchmark": ["https://humanbenchmark.com/"], "song maker": ["https://musiclab.chromeexperiments.com/Song-Maker/"], "chrome music lab": ["https://musiclab.chromeexperiments.com/"],
+  "google sheets": ["https://docs.google.com/spreadsheets/"], "google slides": ["https://docs.google.com/presentation/"], "google calendar": ["https://calendar.google.com/"], "google translate": ["https://translate.google.com/"], desmos: ["https://www.desmos.com/calculator"], "wolfram alpha": ["https://www.wolframalpha.com/"],
   "apple's website": ["https://www.apple.com/"], "the apple website": ["https://www.apple.com/"], openstreetmap: ["https://www.openstreetmap.org/", (s) => `https://www.openstreetmap.org/search?query=${q(s)}`],
 };
 const NTH = { first: 1, "1st": 1, top: 1, second: 2, "2nd": 2, third: 3, "3rd": 3, fourth: 4, "4th": 4, fifth: 5, "5th": 5, last: -1 };
@@ -39,6 +41,7 @@ export const siteNamed = (s) => {
 };
 /** The address of a site by its name: "Hacker News" -> "https://news.ycombinator.com/". */
 export const siteAddress = (name) => { const n = siteNamed(name); return n ? SITES[n][0] : null; };
+export const isKnownAddress = (url) => Object.values(SITES).some(([u]) => u === url);
 const call = (name, args) => ({ name, args });
 
 /** What a part of a sentence asks of the web, with `at`: { site, browser } where the sentence has got to. { calls, at, ends } or null. */

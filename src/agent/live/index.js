@@ -8,6 +8,8 @@ import { actor } from "./acts.js";
 import { understandOf } from "../understand.js";
 import { Ahead } from "./ahead.js";
 import { Live } from "./live.js";
+import { placesIn } from "./places.js";
+import { planPart } from "./plan.js";
 
 const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
 const EDIT_MS = 5 * 60_000;
@@ -18,8 +20,14 @@ export const liveOn = (runs, os = process.platform) => os === "darwin" && !runs.
 /** One part of working while they speak, by its switch (the environment) or its setting. */
 export const speaks = (runs, what) => !isOff(`OPENSKYDIVE_SPEAK_${what.toUpperCase()}`) && runs.rt?.cfg?.agent?.[`speak${what[0].toUpperCase()}${what.slice(1)}`] !== false;
 
+/** What opens while they speak, by rule: searches, and sites and apps by their name; each can be switched off alone. */
+export function aheadOf(runs, { act, log }) {
+  const search = speaks(runs, "search"), places = speaks(runs, "places");
+  return search || places ? new Ahead({ act, log, ...(!search && { read: () => ({ app: null, items: [], turns: [] }) }), ...(places && { places: (text) => placesIn(text, planPart) }) }) : null;
+}
+
 export function makeLive(runs) {
-  const act = actor(runs), log = (s) => runs.rt?.log?.(s), ahead = speaks(runs, "search") ? new Ahead({ act, log }) : null;
+  const act = actor(runs), log = (s) => runs.rt?.log?.(s), ahead = aheadOf(runs, { act, log });
   return new Live({ log, act, ahead, understand: runs.rt ? understandOf(runs.rt) : null, agent: (words, { live, speaking, after, first }) => {
     if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;

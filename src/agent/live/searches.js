@@ -36,15 +36,18 @@ const ELSEWHERE = /\b(?:in|on|open|go to|switch to)\s+(?:the\s+|my\s+)?(?:notes|
 const ONE_NAME = /\b(?:victoria and albert|marks and spencer|fortnum and mason|dolce and gabbana|barnes and noble|ben and jerry|procter and gamble|johnson and johnson|bang and olufsen|crate and barrel|trinidad and tobago|bosnia and herzegovina|antigua and barbuda|romeo and juliet|tom and jerry|fish and chips|bed and breakfast|black and white|pride and prejudice|war and peace|tyne and wear|saint kitts and nevis|simon and garfunkel|smith and wesson|abercrombie and fitch|arts and crafts|rock and roll|science and industry|food and drink)\b/i;
 const HEAD = /\b(?:museum|castle|park|gardens?|hotel|temple|shrine|tower|palace|gallery|zoo|station|airport|restaurant|cathedral|church|theatre|theater|market|bridge|beach|island|stadium|library|aquarium|planets)$/i;
 
-const ends = (w) => /[,.;:!?…]["”’)]*$/.test(w), stops = (w) => /[.!?;:…]["”’)]*$/.test(w);
+export const ends = (w) => /[,.;:!?…]["”’)]*$/.test(w), stops = (w) => /[.!?;:…]["”’)]*$/.test(w);
 const tidy = (list) => list.join(" ").replace(/^[\s,.;:!?…"“”]+|[\s,;:.!?…"“”]+$/g, "").replace(/[,.;:!?…](?=\s)/g, "").replace(/\s+(?:in|on|with|using) (?:google chrome|safari|chrome|firefox|edge|brave|arc|opera|vivaldi|google|the (?:web|internet)|the browser)$/i, "").trim();
 const name = (t) => /^(?:\p{Lu}|\d)/u.test(t);
 
 /** How many words a verb of search has at place i, or 0. */
 function verbAt(plain, i) { return VERBS.find((v) => v.every((w, k) => plain[i + k] === w))?.length ?? 0; }
 
+/** "When I clap, open Notes": not now. */
+export const later = (clause) => /^\W*(?:(?:and|then|but|so)\s+)*(?:when|whenever|if|once|as soon as|after|before|unless|until|every|each time|tomorrow|tonight|later|at \d|in (?:\d+|an?|five|ten) (?:min|hour|sec|moment))/i.test(clause);
+
 /** Is word i where a request can begin, with only words of politeness since the last stop? */
-function begins(all, plain, i) {
+export function begins(all, plain, i) {
   for (let k = i - 1; k >= 0; k--) {
     if (ends(all[k])) return !(k === i - 1 && /^(?:i|we|you|they)$/.test(plain[k]));
     if (k in BROWSERS || Object.hasOwn(BROWSERS, plain[k])) continue;
@@ -99,7 +102,7 @@ function plainSearches(text, { site = null, app = null } = {}) {
     const long = verbAt(plain, i);
     if (!long || !begins(all, plain, i)) continue;
     const before = all.slice(0, i).join(" "), clause = before.split(/[.!?]\s+/).at(-1);
-    if (DICTATES.test(before.replace(/\btext ?edit\b/gi, " ")) || ELSEWHERE.test(clause) || (QUESTION.test(plain[0]) && !/[.!]\s/.test(before))) break;
+    if (DICTATES.test(before.replace(/\btext ?edit\b/gi, " ")) || ELSEWHERE.test(clause) || later(clause) || (QUESTION.test(plain[0]) && !/[.!]\s/.test(before))) break;
     const { list, over } = pieces(all, plain, i + long), commas = list.some((x) => x.after === "comma"), strict = NEEDS_THING.has(plain[i]), loose = /^(?:find|look for)$/.test(plain.slice(i, i + long).join(" ").replace(/ me$/, ""));
     browser = [...before.matchAll(NAMED)].at(-1)?.[1] ?? browser;
     let about = null, was = null, seen = 0;

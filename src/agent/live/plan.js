@@ -23,6 +23,7 @@ const spelt = (t) => [t, t.replace(/([a-z])([A-Z])/g, "$1 $2"), t.replace(/^(\W*
 
 function plainPart(words, at, { plan = instantPlan } = {}) {
   const text = String(words).replace(START, "") || String(words);
+  if (/^\W*(?:(?:a|one|just a)\s+)?quick (?:question|one|thing)\b/i.test(text)) return null; // said to somebody, and no button called "question"
   const web = webPart(text, at), named = web?.calls[0].name === "first_rule"; // something on the page, by its name: only if it is nothing Jarvis knows ("open a new tab")
   if (web && !named) return web;
   let p = null;

@@ -32,7 +32,7 @@ export class Live {
   heard(take, raw, { first = true, final = false, quiet = false } = {}) {
     if (!take || typeof raw !== "string" || !raw.trim()) return null;
     const text = clean(raw);
-    if (aboutSound(text)) { this.drop(take); return null; } // "pause the video" … "when I clap": not now
+    if (aboutSound(text)) return this.sound(take, { text, raw, final, quiet }); // "pause the video" … "when I clap": not now
     for (const [k, t] of this.takes) if (this.now() - t.at > KEEP_MS && !t.agentRun) this.takes.delete(k);
     const t = this.takes.get(take) ?? { id: take, did: [], idle: this.afterLast(), told: 0, first };
     this.takes.set(take, t);
@@ -53,11 +53,26 @@ export class Live {
     return t;
   }
 
+  // "Open Song Maker, … and stop the music when I clap": no part is done by itself any more, but the page that was named stays open.
+  sound(take, now) {
+    const t = this.takes.get(take);
+    if (!t?.ahead?.opened.length) { this.drop(take); return null; }
+    this.timers.clearTimeout(t.timer);
+    this.shorten(t, 0);
+    Object.assign(t, { at: this.now(), ...now, list: [] });
+    this.ahead.heard(t, t.text, { quiet: t.quiet, final: t.final, after: t.idle, strict: true });
+    return t;
+  }
+
   // Searches are opened by rule, before anybody has thought about them (ahead.js).
   lookAhead(t) {
     if (!this.ahead) return;
     const at = this.place(t, t.did.length), here = at.old ? {} : { site: at.site ?? null, app: at.app && !isBrowser(at.app) ? at.app : null };
-    this.ahead.heard(t, t.text, { at: here, quiet: t.quiet, final: t.final, after: t.idle, own: (words) => t.did.some((d) => d.calls.some((c) => c.name === "web_go") && plainText(d.words).includes(plainText(words))) });
+    // A place in the part that is next is opened by that part itself; behind, while something asked for before it is still to be done.
+    const part = (words) => t.list.findIndex((p, i) => i >= t.did.length && plainText(p.text).includes(plainText(words))), next = t.list[t.did.length];
+    const mine = (words) => !t.agentRun && part(words) === t.did.length && !!this.plan(next.text, this.place(t, t.did.length));
+    const behind = (words) => !!t.agentRun || t.list.slice(t.did.length, Math.max(t.did.length, part(words))).some((p) => asks(p.text));
+    this.ahead.heard(t, t.text, { behind, at: here, quiet: t.quiet, final: t.final, after: t.idle, own: (words) => mine(words) || t.did.some((d) => d.calls.some((c) => c.name === "web_go") && plainText(d.words).includes(plainText(words))) });
   }
 
   // Words no pattern knows, read by the Mac's own language model (understand.js): "pull up my calendar and then notes" is two parts Jarvis does

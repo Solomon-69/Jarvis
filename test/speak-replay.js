@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Ahead } from "../src/agent/live/ahead.js";
+import { placesIn } from "../src/agent/live/places.js";
 import { Live } from "../src/agent/live/live.js";
 import { planPart } from "../src/agent/live/plan.js";
 import { instantPlan } from "../src/agent/instant.js";
@@ -39,7 +40,7 @@ export async function replay(steps, { off = [], endAfter = 50, slowMs = 150, rea
     return run;
   };
   const understand = understandMs ? { known: new Map(), peek(w) { return this.known.get(w); }, read(w) { return new Promise((ok) => clock.setTimeout(() => { this.known.set(w, null); ok({ parts: [] }); }, understandMs)); } } : null;
-  const ahead = off.includes("search") ? null : new Ahead({ act, now: () => now, timers: clock });
+  const ahead = off.includes("search") ? null : new Ahead({ ...(!off.includes("places") && { places: (text) => placesIn(text, planPart) }), act, now: () => now, timers: clock });
   const live = new Live({ plan, act, agent, ahead, understand, now: () => now, timers: clock, ...make?.({ now: () => now, timers: clock, off }) });
   for (const [ms, text, o = {}] of steps) { await to(ms); live.heard("t", text, o); await settle(); }
   const last = steps.at(-1)[0];

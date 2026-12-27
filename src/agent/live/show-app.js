@@ -10,11 +10,13 @@ import { tidyOf } from "../tidy.js";
 const UP_MS = 6000, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const bare = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "").replace(/[^\p{L}\p{N}]/gu, "");
 
-export async function runShowApp({ app } = {}, { rt, front = frontApp, open = openChecked, busy = hands } = {}) {
+export async function runShowApp({ app, behind = false } = {}, { rt, front = frontApp, open = openChecked, busy = hands } = {}) {
   const name = app === "browser" ? (await whichBrowser("open_app")).app : String(app ?? ""), x = rt?.engine?.x;
   if (!name) return { text: "error: app is required" };
+  if (behind) busy = { apart: true }; // launched already, and nothing taken from the front
   try {
     const before = await front().catch(() => null), is = (f) => bare(f?.name) === bare(name) || String(f?.bundle ?? "").toLowerCase() === name.toLowerCase();
+    if (is(before) && behind) return { app: name, text: `ok: ${name} is open` };
     if (is(before) && await x?.raise?.(name).catch(() => false)) return { app: name, text: `ok: ${name} is open` };
     await open(name, { front: !busy.apart });
     if (!busy.apart) tidyOf(rt).opened(name);

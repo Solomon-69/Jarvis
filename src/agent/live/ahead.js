@@ -9,20 +9,22 @@ const STEADY_MS = 350; // the last word of a name is often put right within this
 const QUIET_MS = 250, STANDS_MS = 800, GONE_MS = 900;
 const same = (a, b) => wordsOf(a).map(bare).join(" ") === wordsOf(b).map(bare).join(" ");
 const google = (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-const asksSame = (o, it) => (same(o.about ?? "", it.about ?? "") || alike(o.about ?? "", it.about ?? "")) && (same(o.it, it.it) || (!it.turned && alike(o.it, it.it)));
+const asksSame = (o, it) => (o.url0 || o.open || it.url || it.open ? (o.url0 ?? o.open) === (it.url ?? it.open) : (same(o.about ?? "", it.about ?? "") || alike(o.about ?? "", it.about ?? "")) && (same(o.it, it.it) || (!it.turned && alike(o.it, it.it))));
 
 export class Ahead {
   /** `act(calls, words)` -> { ok, text, undo }. */
-  constructor({ act, log = () => {}, now = Date.now, timers = globalThis, read = searchesIn }) { Object.assign(this, { act, log, now, timers, read }); }
+  constructor({ act, log = () => {}, now = Date.now, timers = globalThis, read = searchesIn, places = () => [] }) { Object.assign(this, { act, log, now, timers, read, places }); }
 
-  /** The words so far of take `t`; `at`: where the sentence has got to; `own(words)`: is that a search Jarvis does as a part of its own? */
-  heard(t, text, { at = {}, quiet = false, final = false, own = () => false, after = null } = {}) {
+  /** The words so far of take `t`; `at`: where the sentence has got to; `own(words)`: is that something Jarvis does as
+   * a part of its own? `behind(words)`: must an app that is opened stay behind? `strict`: what is not in the words any more is closed. */
+  heard(t, text, { at = {}, quiet = false, final = false, own = () => false, behind = () => false, after = null, strict = false } = {}) {
     const a = t.ahead ??= { certain: new Certain(), opened: [], seen: new Map(), told: 0, idle: Promise.resolve(), timer: null };
     const now = this.now();
     if (!same(text, a.text ?? "")) a.changed = now;
     if (quiet && !a.quiet) a.quietAt = now;
-    Object.assign(a, { text, at, own, after, quiet, final, sure: a.certain.next(text, { whole: quiet || final }) });
-    a.found = this.read(text, at);
+    Object.assign(a, { text, at, own, behind, after, quiet, final, strict, sure: a.certain.next(text, { whole: quiet || final }) });
+    const found = this.read(text, at);
+    a.found = { ...found, items: [...this.places(text), ...found.items] };
     a.seen = new Map(a.found.items.map((it) => [it.q, a.seen.get(it.q) ?? now]));
     this.look(a);
     return a;
@@ -36,6 +38,7 @@ export class Ahead {
     items.forEach((it, i) => {
       const had = a.opened.find((o) => !o.gone && asksSame(o, it));
       if (had) { wanted.add(had); Object.assign(had, { missing: null, now: it.q, from: it.from }); return; }
+      if (!a.final && /(?:^|\s)\p{L}$/u.test(it.it)) return; // "the opening hours of T": more of the name is coming
       if (a.own(it.words) || (held && i === items.length - 1 && !a.final)) return;
       const age = now - a.seen.get(it.q), left = a.final ? 0 : it.closed && it.to <= a.sure ? STEADY_MS - age : a.quiet ? QUIET_MS - Math.min(age, now - a.quietAt) : STANDS_MS - (now - a.changed);
       if (left > 0 && !(stands && !it.closed)) return void waits.push(left);
@@ -46,19 +49,20 @@ export class Ahead {
       if (wanted.has(o)) continue;
       if (held && !a.final) continue; // "… Fushimi Inari, actually …": what comes instead is not known yet
       o.missing ??= now;
-      if (!turns.length && !a.found.dropped && !items.some((it) => Math.abs(it.from - o.from) <= 2)) continue; // nothing stands in its place: the words were only read badly, and a tab too many does no harm
+      if (!a.strict && !turns.length && !a.found.dropped && !items.some((it) => Math.abs(it.from - o.from) <= 2)) continue; // nothing stands in its place: the words were only read badly, and a tab too many does no harm
       if (a.final || now - o.missing >= GONE_MS || turns.length) this.close(a, o); else waits.push(GONE_MS - (now - o.missing));
     }
     if (waits.length && !a.final) { a.timer = this.timers.setTimeout(() => this.look(a), Math.max(10, Math.min(...waits))); a.timer?.unref?.(); }
   }
 
   open(a, it, app) {
-    const first = !a.opened.length, o = { q: it.q, it: it.it, about: it.about, words: it.words, from: it.from, url: google(it.q), app, at: this.now() };
+    const first = !a.opened.length, o = { q: it.q, it: it.it, about: it.about, words: it.words, from: it.from, url: it.url ?? google(it.q), url0: it.url, open: it.open, app: it.app ?? app, at: this.now() };
     a.opened.push(o);
-    this.log(`voice ahead: looks up "${o.q.slice(0, 60)}"`);
+    const place = !!(it.url || it.open), what = it.open ? { name: "show_app", args: { app: it.open, ...(a.behind(it.words) && { behind: true }) } } : { name: "search_tab", args: { url: o.url, ...(o.app && { app: o.app }), ...(first && { first }) } };
+    this.log(`voice ahead: ${place ? "opens" : "looks up"} "${o.q.slice(0, 60)}"`);
     a.idle = Promise.all([a.idle, first ? a.after : null]).then(async () => {
       if (o.gone) return;
-      o.result = await this.act([{ name: "search_tab", args: { url: o.url, ...(app && { app }), ...(first && { first }) } }], `look up ${o.q}`).catch((e) => ({ ok: false, text: e.message }));
+      o.result = await this.act([what], `${place ? "open" : "look up"} ${o.q}`).catch((e) => ({ ok: false, text: e.message }));
       if (!o.result.ok) this.log(`voice ahead: not opened: ${String(o.result.text).slice(0, 120)}`);
     });
     return o;
@@ -85,8 +89,9 @@ export class Ahead {
     const list = a.opened.filter((o) => (!fresh || !o.told) && !o.gone && o.result?.ok !== false), gone = a.opened.filter((o) => o.gone && o.told && !o.untold);
     for (const o of list) o.told = true;
     for (const o of gone) o.untold = true;
-    const app = list.find((o) => o.app)?.app ?? "the browser", tabs = (l) => l.map((o) => `“${o.now ?? o.q}”`).join(", ");
-    return [list.length && `Jarvis opened these Google searches itself, each in a new tab of ${app}, in this order: ${tabs(list)}. Never search for them again: go to their tabs (in_front next_tab, previous_tab) and read them there. A name in them can be spelt wrong.`,
+    const isPlace = (o) => !!(o.url0 || o.open), places = list.filter(isPlace), looked = list.filter((o) => !isPlace(o)), app = looked.find((o) => o.app)?.app ?? "the browser", tabs = (l) => l.map((o) => `“${o.now ?? o.q}”`).join(", ");
+    return [places.length && `Jarvis opened already, while the user was speaking (do not open it again): ${places.map((o) => (o.open ? o.open : `${o.url} in a new tab of ${o.app ?? "the browser"}`)).join(", ")}.`,
+      looked.length && `Jarvis opened these Google searches itself, each in a new tab of ${app}, in this order: ${tabs(looked)}. Never search for them again: go to their tabs (in_front next_tab, previous_tab) and read them there. A name in them can be spelt wrong.`,
       gone.length && `Not wanted any more, tab ${gone.some((o) => o.left) ? "still open, close it" : "closed"}: ${tabs(gone)}.`].filter(Boolean).join(" ");
   }
 
