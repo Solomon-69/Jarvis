@@ -86,6 +86,34 @@ public enum RichTable {
         return out
     }
 
+    private static let colours: [String: NSColor] = ["red": NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), "green": NSColor(srgbRed: 0, green: 0.55, blue: 0.15, alpha: 1), "blue": NSColor(srgbRed: 0, green: 0.3, blue: 0.9, alpha: 1),
+        "orange": NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 1), "purple": NSColor(srgbRed: 0.5, green: 0.15, blue: 0.7, alpha: 1), "grey": .gray, "gray": .gray, "black": .black]
+
+    /// How whole rows look: `{"4": {"bold": true, "color": "red"}}`. A row is named by its number as it was read, or by words that stand in it alone.
+    public static func styled(_ rows: [Row], _ looks: [String: [String: Any]]) throws -> [Row] {
+        var out = rows
+        for (name, look) in looks {
+            let hits = out.indices.filter { i in out[i].cells.contains { $0.string.localizedCaseInsensitiveContains(name) } }, n = Int(name)
+            guard let at = n.flatMap({ n in out.firstIndex { $0.from == n - 1 } ?? (out.indices.contains(n - 1) && out[n - 1].from == nil ? n - 1 : nil) }) ?? (n == nil && hits.count == 1 ? hits[0] : nil) else {
+                throw Failed(hits.count > 1 && n == nil ? "“\(name)” stands in \(hits.count) rows: give the row's number" : "no row “\(name)” in the table")
+            }
+            var colour: NSColor?
+            if let word = look["color"] as? String { colour = colours[word.lowercased()]; if colour == nil { throw Failed("no colour “\(word)”: \(colours.keys.sorted().joined(separator: ", "))") } }
+            out[at].cells = out[at].cells.map { cell in
+                let new = NSMutableAttributedString(attributedString: cell), whole = NSRange(location: 0, length: cell.length)
+                if let bold = look["bold"] as? Bool {
+                    cell.enumerateAttribute(.font, in: whole) { font, range, _ in
+                        let old = font as? NSFont ?? NSFont(name: "Helvetica", size: 14) ?? .systemFont(ofSize: 14)
+                        new.addAttribute(.font, value: bold ? NSFontManager.shared.convert(old, toHaveTrait: .boldFontMask) : NSFontManager.shared.convert(old, toNotHaveTrait: .boldFontMask), range: range)
+                    }
+                }
+                if let colour { new.addAttribute(.foregroundColor, value: colour, range: whole) }
+                return new
+            }
+        }
+        return out
+    }
+
     /// "£1,250.50" -> 1250.5
     static func number(_ s: String) -> Double? {
         let bare = s.filter { !"£$€% \u{a0},".contains($0) }

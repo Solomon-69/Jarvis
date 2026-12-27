@@ -32,8 +32,9 @@ enum TextTable {
         guard n >= 1, n <= all.count else { throw NativeError.notFound("this page has \(all.count) table\(all.count == 1 ? "" : "s")") }
         let found = all[n - 1]
         if what == "read" { return ["rows": RichTable.texts(found.rows), "tables": all.count] }
-        let rows = try RichTable.change(found.rows, cells: req["cells"] as? [String: String] ?? [:], remove: req["remove"] as? [String] ?? [], sortBy: req["sort_by"] as? String,
+        let changed = try RichTable.change(found.rows, cells: req["cells"] as? [String: String] ?? [:], remove: req["remove"] as? [String] ?? [], sortBy: req["sort_by"] as? String,
                                         descending: req["descending"] as? Bool ?? false, add: req["add"] as? [[String]] ?? [])
+        let rows = try RichTable.styled(changed, req["style"] as? [String: [String: Any]] ?? [:])
         try write(RichTable.replaced(found, by: rows, in: page))
         return ["rows": RichTable.texts(rows), "tables": all.count]
     }

@@ -20,7 +20,7 @@ const JOBS = {
   calendar: "List events from one day to another, or add one (alert, place and notes too).",
   reminders: "Add, list or complete reminders.",
   document: "A new document file with a title, text and optional table, saved and opened.",
-  textedit: "Write plain text or code in TextEdit, saved to save_path when given; or a table on a page: create_table, read_table, and edit_table for every change to it, never by clicks.",
+  textedit: "Write plain text or code in TextEdit, saved to save_path when given; or a table on a page: create_table, read_table, and edit_table for every change to it, also bold or coloured rows (style), never by clicks.",
   pages: "A new Pages document with this text.",
   numbers: "A new Numbers table from rows (create_table); read the open one; or sort it, add rows with sums and set cells, all in one edit_table.",
   keynote: "Change the chart on the current Keynote slide.",

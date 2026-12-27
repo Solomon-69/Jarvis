@@ -27,6 +27,24 @@ final class RichTableTests: XCTestCase {
         XCTAssertTrue(head?.fontDescriptor.symbolicTraits.contains(.bold) == true && body?.fontDescriptor.symbolicTraits.contains(.bold) == false)
     }
 
+    /// The Skydive script, part 6 (27 Dec 2026): "make the most expensive day bold and red" was done by dragging with the mouse and damaged the title.
+    func testARowBecomesBoldAndRedAndTheOthersStay() throws {
+        var page = try again(RichTable.added(start, title: "Plots"))
+        var found = try XCTUnwrap(RichTable.find(in: page).first)
+        page = try again(RichTable.replaced(found, by: try RichTable.styled(found.rows, ["Clara": ["bold": true, "color": "red"]]), in: page))
+        found = try XCTUnwrap(RichTable.find(in: page).first)
+        func look(_ row: Int, _ cell: Int) -> (bold: Bool, red: CGFloat) {
+            let a = found.rows[row].cells[cell].attributes(at: 0, effectiveRange: nil), c = (a[.foregroundColor] as? NSColor)?.usingColorSpace(.sRGB)
+            return ((a[.font] as? NSFont)?.fontDescriptor.symbolicTraits.contains(.bold) == true, (c?.redComponent ?? 0) - (c?.greenComponent ?? 0))
+        }
+        for c in 0..<3 { XCTAssertTrue(look(2, c).bold); XCTAssertGreaterThan(look(2, c).red, 0.8); XCTAssertFalse(look(1, c).bold); XCTAssertLessThan(look(1, c).red, 0.1) }
+        XCTAssertEqual(RichTable.texts(found.rows), start)
+        XCTAssertTrue(page.string.hasPrefix("Plots\n"))
+        XCTAssertFalse(try RichTable.styled(found.rows, ["3": ["bold": false]])[2].cells[0].fontAttributes(in: NSRange(location: 0, length: 1)).values.contains { ($0 as? NSFont)?.fontDescriptor.symbolicTraits.contains(.bold) == true })
+        XCTAssertThrowsError(try RichTable.styled(found.rows, ["£": ["bold": true]]))
+        XCTAssertThrowsError(try RichTable.styled(found.rows, ["9": ["bold": true]]))
+    }
+
     func testANewRowGoesAboveTheTotalAndAColumnCanBeAdded() throws {
         let rows = try RichTable.change(RichTable.rows(start + [["Total", "", "£155"]]), cells: ["D1": "Paid", "D2": "yes"], sortBy: "Name", descending: true, add: [["Ada", "3", "£10", "no"]])
         XCTAssertEqual(RichTable.texts(rows).map { $0[0] }, ["Name", "Oliver", "Marco", "Clara", "Ada", "Total"])
