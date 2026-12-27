@@ -15,6 +15,7 @@ const KEEP_MS = 60_000, PLACE_MS = 30_000, HOLD_MS = 220, OPEN_MS = 520, THINK_M
 const QUIET = { hold: 0, press: 140, open: 180, ends: 240, think: 240, guess: 450 };
 const PRESSES = new Set(["first_rule", "press_here", "press_named"]); // a press cannot be taken back
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
+const HEAD = 3, TAIL = 2; // words by which a part is found again, and by which the end of a sentence is known
 const LAST_MS = 9000, READ_MS = 450; // how long the agent is held back while the words are being read (understand.js)
 /** The words without the wrapping of speech, names spelt right. */
 const clean = (text) => heardNames(plainSpeech(text));
@@ -38,7 +39,7 @@ export class Live {
     this.takes.set(take, t);
     this.latest = t;
     Object.assign(t, { at: this.now(), text, raw, final, quiet, first });
-    const { parts: heard, back } = parts(text), list = this.widen(this.clearer(t, heard));
+    const { parts: heard, back } = parts(text), list = t.agentRun ? this.since(t, this.widen(heard)) : this.widen(this.clearer(t, heard));
     if (!first && !asks(list[0]?.text ?? "") && !leadsTo(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
     const last = list.at(-1)?.text ?? "";
@@ -96,6 +97,26 @@ export class Live {
     }
     return out;
   }
+
+  // The agent began at part 3 of the words as they were *read*; cut by rule alone the same sentence may have one part. Counted from there, "write both
+  // answers on a page" never reached it, and it answered without it (speak-early, 27 Dec 2026). So the parts before it stay as they were then, and what
+  // it was given is found again by its first words.
+  since(t, list) {
+    const head = plainText(t.toldWords[0]).split(" ").slice(0, HEAD).join(" "), before = t.before ?? [];
+    if (!head || plainText(list[t.from]?.text ?? "").startsWith(head)) return list;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const at = ` ${plainText(list[i].text)} `.lastIndexOf(` ${head} `);
+      if (at < 0) continue;
+      const skip = plainText(list[i].text).slice(0, at).split(" ").filter(Boolean).length, all = list[i].text.split(" ");
+      let from = 0;
+      for (let n = 0; n < skip && from < all.length; from++) if (plainText(all[from])) n++;
+      return [...before, { ...list[i], text: all.slice(from).join(" ") }, ...list.slice(i + 1)];
+    }
+    return list;
+  }
+
+  /** Did the end of the sentence reach the agent? */
+  toldAll(t) { const end = plainText(t.text).split(" ").slice(-TAIL).join(" "); return !end || ` ${plainText(t.toldWords.join(" "))} `.includes(` ${end} `); }
 
   readOn(t, words) {
     if (t.reading === words) return;
@@ -208,7 +229,7 @@ export class Live {
     speaking.end = () => { speaking.open = false; open(); };
     const run = this.agent(p.text, { live: this.noteOf(t), speaking, after: t.idle, first: t.first });
     if (!run) return false;
-    Object.assign(t, { agentRun: run, speaking, from: i, told: i + 1, toldWords: [p.text] });
+    Object.assign(t, { agentRun: run, speaking, from: i, before: t.list.slice(0, i), told: i + 1, toldWords: [p.text] });
     this.log(`voice live: the agent begins with "${p.text.slice(0, 50)}"`);
     return true;
   }
@@ -273,9 +294,14 @@ export class Live {
     this.heard(t.id, text, { first: true, final: true });
     this.timers.clearTimeout(t.timer);
     this.takes.delete(t.id);
+    if (t.agentRun?.result) { // it was over before the sentence was: what it did not hear is still to do
+      t.speaking.end();
+      return { rest: text, did: t.did.map((d) => d.words), idle: t.idle, note: () => [this.noteOf(t)(), `Begun while the user was still speaking, and over already: ${t.toldWords.join("; ")}.`].filter(Boolean).join("\n") };
+    }
     if (t.agentRun) {
       const opened = this.ahead?.note(t, { fresh: true });
       if (opened) t.agentRun.steer?.(opened, undefined, { soft: true });
+      if (!this.toldAll(t)) { this.log("voice live: the agent gets the whole sentence"); t.agentRun.steer?.(`The sentence is over. This is all of it: “${text}”. A part of it had not reached you: do what is not done yet.`, undefined, { soft: true }); }
       t.speaking.end();
       return { agentRun: t.agentRun };
     }

@@ -11,6 +11,7 @@ import { bringForward, called, frontWindow, onScreen, short, Unclear } from "../
 import { setSubject, subject } from "../subject.js";
 import { isBrowser } from "../weblink.js";
 import { fits } from "../which/pick.js";
+import { exec, osascript } from "./sh.js";
 import { clearName } from "./close-all.js";
 
 const AS_PDF = [["File", "Export as PDF…"], ["File", "Export as", "PDF…"]], TO_PDF = [["File", "Export To", "PDF…"]];
@@ -43,6 +44,8 @@ function fileFor(name, w, dir) {
   const own = clean(short(w.title)), base = !own || /^untitled(?: \d+)?$/i.test(own) ? clearName(w.app, dir) : own;
   for (let i = 1; ; i++) { const file = `${base}${i > 1 ? ` ${i}` : ""}.pdf`; if (!taken(file)) return file; }
 }
+/** The window of Notes is called "Notes" or by its folder; the PDF of a note has the note's own name (bridges, 27 Dec 2026: "Notes.pdf"). */
+const noteTitle = (run) => osascript('tell application "Notes" to get name of (item 1 of (get selection))', 4000, run).then((t) => t.trim().slice(0, 80), () => "");
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ""; } };
 const isPdf = (path) => { try { const f = openSync(path, "r"), b = Buffer.alloc(5); try { readSync(f, b, 0, 5, 0); } finally { closeSync(f); } return b.toString() === "%PDF-"; } catch { return false; } };
 
@@ -60,7 +63,7 @@ async function panel(engine, app, ways, signal) {
   if (!(await waitFor(x, app, open, PANEL_MS, signal))) throw new Unclear("no save panel came up");
 }
 
-export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent } = {}, { home = homedir(), toFront = bringForward } = {}) {
+export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent } = {}, { home = homedir(), toFront = bringForward, run = exec } = {}) {
   const x = rt?.executor, engine = rt?.engine;
   if (typeof x?.op !== "function" || typeof engine?.x?.menu !== "function") return { text: "error: Jarvis's helper is not running" };
   let began = null;
@@ -71,7 +74,7 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");
     if (!doc && last && IT.test(words) && !fits(last, w.app)) throw new Unclear(`“it” may be what was made in ${last}`);
     if (isBrowser(w.app)) { const host = hostOf((await engine.x.page?.(w.bundle).catch(() => null))?.url); if (!host || EDITOR.test(host)) throw new Unclear("a document in the browser is exported by its own menu"); }
-    const file = fileFor(name, w, dir);
+    const file = fileFor(name, !name && low(w.bundle) === "com.apple.notes" && /^(?:|notes?)$/i.test(doc ?? "") ? { ...w, title: (await noteTitle(run)) || w.title } : w, dir);
     if (w.bundle !== seen.front) await toFront(w.app);
     if (w.id !== (await x.op("window", { app: w.bundle }, 2000)).windowId) await x.op("place", { app: w.bundle, window: w.id, place: "front" }, 4000);
     if (w.id !== (await x.op("window", { app: w.bundle }, 2000)).windowId) throw new Unclear(`“${short(w.title)}” did not come to the front`);

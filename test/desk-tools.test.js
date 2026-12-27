@@ -86,7 +86,7 @@ test("unclear, unknown, the same one twice, an older helper: an error, and nothi
 const pdf = async (windows, said, { files = [], ...o } = {}) => {
   const home = mkdtempSync(join(tmpdir(), "desk-")); for (const f of ["Desktop/Travel", "Documents/Invoices", "Downloads", "Movies"]) mkdirSync(join(home, f), { recursive: true });
   for (const f of files) writeFileSync(join(home, f), "old");
-  const d = new Desk(windows, { home, ...o }), r = await withWords(said, () => runSavePdf(deskPlan(said).rounds[0][0].args, { rt: d, agent: { said: [said] } }, { home, toFront: async (app) => d.toFront(app) }));
+  const d = new Desk(windows, { home, ...o }), r = await withWords(said, () => runSavePdf(deskPlan(said).rounds[0][0].args, { rt: d, agent: { said: [said] } }, { home, run: async () => "Great Bridges\n", toFront: async (app) => d.toFront(app) }));
   return { d, home, text: r.text, wrote: d.written.map((p) => p.slice(home.length + 1)) };
 };
 test("the PDF: this one or one by its name, under the name and in the folder that were said", async () => {
@@ -94,6 +94,7 @@ test("the PDF: this one or one by its name, under the name and in the folder tha
     [TWO, "Save this as a PDF.", "Documents/Letter to Ivo.pdf", "ok: Saved as Letter to Ivo.pdf in Documents."], [TWO, "Save this as a PDF called Rent on the desktop", "Desktop/Rent.pdf", "ok: Saved as Rent.pdf on the desktop."],
     [MANY, "Save the budget as a PDF in the Invoices folder", "Documents/Invoices/Budget 2027.pdf"], [TWO, "Save the German letter as a PDF in the folder Travel on my desktop", "Desktop/Travel/Brief German.pdf"],
     [TWO, "Save the brief as a PDF named Trip to Porto in the folder Travel on my desktop", "Desktop/Travel/Trip to Porto.pdf"], [[["Pages", "Garden plan"]], "Make a PDF of the garden plan and call it Garden 2027", "Documents/Garden 2027.pdf"],
+    [[["Notes", "Notes"]], "Export the note as a PDF into the folder Travel on my desktop", "Desktop/Travel/Great Bridges.pdf"],
     [[["Safari", "Bread: my recipe"]], "Save this page as a PDF in my downloads", "Downloads/Bread- my recipe.pdf"]]) {
     const r = await pdf(windows, said);
     assert.deepEqual(r.wrote, [file], `${said}: ${r.text}`); if (text) assert.equal(r.text, text);
