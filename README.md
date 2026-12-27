@@ -22,7 +22,7 @@
 
 <img src="docs/img/demo.webp" width="100%" alt="Jarvis at work: it reads travel pages in Safari, finds a train in Maps, puts three windows side by side, makes a poster and writes a tune">
 
-<sub>One real session, sped up: looking things up, a route in Maps, three windows in place, a poster and a tune. The blue orb and the blue pointer are Jarvis.</sub>
+<sub>One real session: looking things up, a route in Maps, three windows in place, a poster and a tune. The waiting is sped up; the blue orb runs at its real speed.</sub>
 
 </div>
 
