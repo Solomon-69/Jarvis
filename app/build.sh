@@ -109,6 +109,10 @@ if (( EMBED_NODE )); then
   mkdir -p "$OUT/Contents/Resources/runtime"
   cp "${NODE_BIN:A}" "$OUT/Contents/Resources/runtime/node"
   chmod u+w "$OUT/Contents/Resources/runtime/node"
+  # Homebrew's node is a small program that needs a library beside it: it starts on no other Mac (27 Dec 2026).
+  if otool -L "$OUT/Contents/Resources/runtime/node" | tail -n +2 | awk '{print $1}' | grep -vqE '^(/usr/lib/|/System/)'; then
+    print -u2 "missing: a Node that stands alone. ${NODE_BIN:A} needs other files; put the one from nodejs.org at $ROOT/.tools/node"; exit 1
+  fi
   strip -x "$OUT/Contents/Resources/runtime/node" 2>/dev/null || true # names of its insides, 31 MB nobody reads; signed below
 fi
 
