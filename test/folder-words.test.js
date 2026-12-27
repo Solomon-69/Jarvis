@@ -13,7 +13,7 @@ test("the name and the place, in whatever order", () => {
 });
 
 test("anything more than one folder with a name is for Claude", () => {
-  for (const said of ["Make a folder called Rent in the folder Flat", "Make a folder called Trip and move the photos into it", "Create a folder called Bills, then open it", "Open the folder called Rent", "Put it in the folder called Rent", "folder called Rent", "Delete the folder named Rent", "Make a folder for each month", "Make a folder called Trip with the photos from my desktop", "Create a new desktop folder named Summer. Photos"]) assert.equal(folderWords(said), null, said);
+  for (const said of ["Make a folder called Rent in the folder Flat", "Make a folder called Trip and move the photos into it", "Create a folder called Bills, then open it", "Open the folder called Rent", "I need a folder on the desktop, call it what you like", "I want a folder named after my dog", "Start a new folder named Receipts to hold the receipts", "Put it in the folder called Rent", "folder called Rent", "Delete the folder named Rent", "Make a folder for each month", "Make a folder called Trip with the photos from my desktop", "Create a new desktop folder named Summer. Photos"]) assert.equal(folderWords(said), null, said);
 });
 
 test("the plan makes it at once, with the capitals as said", () => {

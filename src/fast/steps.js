@@ -1,6 +1,6 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
-import { oneForm } from "../rules/file-names.js";
+import { oneForm, titled } from "../rules/file-names.js";
 import { passages } from "./passages.js";
 import { isSlider, setSlider } from "./slider.js";
 import { already } from "./already.js";
@@ -79,8 +79,8 @@ async function putBack({ x }, was, app) {
   if (Math.abs(now.x - was.x) > MOVED || Math.abs(now.y - was.y) > MOVED) await x.op("place", { app, window: was.windowId, place: "at", x: was.x, y: was.y }, 2000).catch(() => {});
 }
 
-async function save(engine, app, { name, folder } = {}, signal) {
-  const { x } = engine;
+async function save(engine, app, { name: said, folder } = {}, signal) {
+  const { x } = engine, name = said && titled(said);
   if (!name) throw new Error('save needs {name, folder?}, for example {save: {name: "Letter.txt", folder: "~/Desktop"}}');
   const dir = folder ? full(folder) : null;
   if (dir && !existsSync(dir)) throw new Error(`there is no folder ${folder}: make it with files first`);
@@ -98,7 +98,7 @@ async function save(engine, app, { name, folder } = {}, signal) {
   // Its own file goes aside first, so nothing asks whether to replace it (that question is only answered on the user's words, and the panel stayed open: invite, 27 Dec 2026).
   const at0 = own ? join(dir, name) : null, aside = own ? join(dir, `.${name}.before`) : null;
   if (own) renameSync(at0, aside);
-  try { return await pressed(); } catch (e) { if (own && !existsSync(at0)) renameSync(aside, at0); throw e; } finally { if (own && existsSync(at0)) rmSync(aside, { force: true }); }
+  try { return await pressed(); } finally { if (own && existsSync(aside)) { if (existsSync(at0)) rmSync(aside, { force: true }); else renameSync(aside, at0); } } // saved under another ending, or not at all: the old one stays
 
   async function pressed() {
   await x.click(app, button.hit.n);

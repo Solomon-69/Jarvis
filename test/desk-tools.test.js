@@ -99,6 +99,7 @@ test("the PDF: this one or one by its name, under the name and in the folder tha
     [MANY, "Save the budget as a PDF in the Invoices folder", "Documents/Invoices/Budget 2027.pdf"], [TWO, "Save the German letter as a PDF in the folder Travel on my desktop", "Desktop/Travel/Brief German.pdf"],
     [TWO, "Save the brief as a PDF named Trip to Porto in the folder Travel on my desktop", "Desktop/Travel/Trip to Porto.pdf"], [[["Numbers", "Electricity January to April"]], "Save the table as a PDF called electricity on the desktop", "Desktop/Electricity.pdf"], [[["Pages", "Garden plan"]], "Make a PDF of the garden plan and call it Garden 2027", "Documents/Garden 2027.pdf"],
     [[["Notes", "Notes"]], "Export the note as a PDF into the folder Travel on my desktop", "Desktop/Travel/Great Bridges.pdf"],
+    [[["Safari", "Bread: my recipe"], ["TextEdit", "Rent.rtf"]], "Save the page as a PDF in my downloads", "Downloads/Bread- my recipe.pdf"],
     [[["Safari", "Bread: my recipe"]], "Save this page as a PDF in my downloads", "Downloads/Bread- my recipe.pdf"]]) {
     const r = await pdf(windows, said);
     assert.deepEqual(r.wrote, [file], `${said}: ${r.text}`); if (text) assert.equal(r.text, text);

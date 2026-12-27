@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fastStep, partsOf, waitFor } from "../../fast/steps.js";
 import { replaceAsked } from "../../rules/index.js";
+import { titled } from "../../rules/file-names.js";
 import { isOwnFile } from "../../rules/own-files.js";
 import { bringForward, called, frontWindow, onScreen, openNames, short, thing, Unclear } from "../desk/find.js";
 import { setSubject, subject } from "../subject.js";
@@ -39,8 +40,7 @@ export function folderOf(folder, home = homedir()) {
 function fileFor(name, w, dir) {
   const clean = (s) => String(s).replace(/[/:\\]/g, "-").replace(/^\.+/, "").trim(), taken = (f) => existsSync(join(dir, f)) && !replaceAsked();
   if (name) {
-    // Heard names come in small letters; a new name begins with a capital ("electricity.pdf", meter, 27 Dec 2026). "iPhone guide" stays as it is.
-    const file = `${clean(name).replace(/^\p{Ll}(?=\p{Ll}|$)/u, (c) => c.toUpperCase())}.pdf`;
+    const file = `${titled(clean(name))}.pdf`;
     if (taken(file) && !isOwnFile(join(dir, file))) throw new Unclear(`${file} is in ${basename(dir)} already: nothing was saved over it`);
     return file;
   }
@@ -71,7 +71,7 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
   if (typeof x?.op !== "function" || typeof engine?.x?.menu !== "function") return { text: "error: Jarvis's helper is not running" };
   let began = null;
   try {
-    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), papers = seen.list.filter(wayOf), w = doc ? called(doc, papers) ?? thing(doc, papers) : front;
+    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), papers = seen.list.filter(wayOf), w = doc ? called(doc, papers) ?? thing(doc, papers, front) : front;
     if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”; front first there are ${openNames(papers)} (a page that was never saved changes its name with its words): take one of them, never guess` : "the window in front is not known");
     if (!wayOf(w)) throw new Unclear(`${w.app} has no fixed way to a PDF`);
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");

@@ -27,10 +27,11 @@ export async function onScreen(x) {
   remember(all);
   return { list: all, front: at.front, apps: at.apps };
 }
+const ONE_PAPER = /^com\.(?:apple\.(?:textedit|preview|(?:iwork\.)?(?:pages|numbers|keynote))|microsoft\.(?:word|excel|powerpoint))$/; // a browser or the Finder shows something else in the same window a moment later
 const names = new Map(), MOST_NAMES = 200; // a name that a window had -> that window's number; null when two had it at once
 function remember(list) {
   const now = new Map();
-  for (const w of list) if (w.id) { const n = low(short(w.title)); now.set(n, now.has(n) ? null : w.id); }
+  for (const w of list) { const n = low(short(w.title)); now.set(n, now.has(n) || !w.id || !ONE_PAPER.test(low(w.bundle)) ? null : w.id); }
   for (const [n, id] of now) { names.delete(n); names.set(n, id); }
   while (names.size > MOST_NAMES) names.delete(names.keys().next().value);
 }
@@ -61,8 +62,9 @@ const THINGS = [
   [/^(?:e-?mails?|inbox)$/, /^com\.apple\.mail$/], [/^(?:folder|files)$/, /^com\.apple\.finder$/], [/^(?:web ?(?:page|site)|page|article|internet|browser|search(?:es)?)$/, null],
 ];
 /** The front window of the one app that shows such a thing, or null when there is none, or when two apps do. */
-export function thing(name, list) {
+export function thing(name, list, front = null) {
   const word = low(name).replace(/^(?:the|my|that|this) /, "").trim();
+  if (front && THINGS.some(([said, bundle]) => said.test(word) && (bundle ? bundle.test(low(front.bundle)) : isBrowser(front.app)))) return front; // "the page" with an article in front is that one
   for (const [said, bundle] of THINGS) {
     const of = said.test(word) ? list.filter((w) => (bundle ? bundle.test(low(w.bundle)) : isBrowser(w.app))) : [];
     if (of.length) return new Set(of.map((w) => low(w.bundle))).size === 1 ? of[0] : null;
