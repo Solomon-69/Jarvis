@@ -193,6 +193,28 @@ export async function runPages(args = {}, { run = exec } = {}) {
   return { text: `ok: wrote text into Pages document "${docName}"` };
 }
 
+const readBack = (f) => { try { return readFileSync(f, "utf8"); } catch { return null; } };
+const lines = (text) => text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
+/** Puts the words into the window that shows this file, and saves it there: "done", "none" (not open), "typed" (it holds unsaved words), "unknown". */
+async function intoWindow(target, text, run) {
+  if (!await run("/usr/bin/pgrep", ["-x", "TextEdit"], { timeout: 3000 }).then(() => true, () => false)) return "none";
+  const said = await osascript(`tell application id ${asq(TEXTEDIT)}
+    repeat with d in documents
+      try
+        if (path of d as text) is ${asq(target)} then
+          if modified of d then return "typed"
+          set text of d to ${lines(text)}
+          save d
+          return "done"
+        end if
+      end try
+    end repeat
+  end tell
+  return "none"`, 8000, run).catch(() => "unknown");
+  const s = String(said?.stdout ?? said ?? "").trim();
+  return ["done", "none", "typed"].includes(s) ? s : "unknown";
+}
+
 export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (TABLE_ACTIONS.includes(action)) return runTextTable({ ...args, action }, { run, rt, home });
@@ -206,9 +228,13 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     mkdirSync(dirname(target), { recursive: true });
     const there = existsSync(target), again = there && isOwnFile(target);
     if (there && !again && readFileSync(target, "utf8") !== args.text) checkReplace(target);
-    writeFileSync(target, args.text, "utf8");
+    // A window that already shows the file goes on showing the old words when the file is written behind its back (new-3, 27 Dec 2026): it gets them itself.
+    const shown = there ? await intoWindow(target, args.text, run) : "none";
+    if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
+    if (readBack(target) !== args.text) writeFileSync(target, args.text, "utf8");
     if (!there || again) rememberWritten(target);
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
+    if (shown === "unknown") return { text: `ok: ${target} now holds the new text. A window that was open with it may still show the old words: close it and open the file again` };
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
     if (args.open_with) {
       try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
@@ -216,7 +242,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     }
     return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved plain text to ${target} and opened it in TextEdit` };
   }
-  const parts = args.text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
+  const parts = lines(args.text);
   await osascript(`tell application id ${asq(TEXTEDIT)}
     make new document with properties {text:${parts}}
   end tell`, 15000, run);
