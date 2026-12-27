@@ -107,7 +107,7 @@ export class DelegateRun extends DelegateTools {
     t.activate();
     const fresh = !t.log.length && !t.observations && !t.currentTask;
     this.runStart = t.log.length;
-    t.push({ role: "user", content: withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id });
+    t.push({ role: "user", content: withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id, said: this.instruction });
     return fresh;
   }
 
@@ -131,7 +131,7 @@ export class DelegateRun extends DelegateTools {
     (this.told ??= [this.instruction]).push(t);
     this.soft = soft && (this.soft || !this.inbox.length);
     this.inbox.push(withContext(t, context));
-    this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id });
+    this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id, said: t });
     if (!soft) this.status("planning", "steered");
     if (!soft && this.halt("the user said something new")) return; // the words come with the result of the call
     clearTimeout(this.push);

@@ -88,7 +88,7 @@ export function mayBeMeant(runs, run, words) {
   return true;
 }
 
-const AFTER = "\n(The task is over, and the microphone hears everybody in the room. When these words add something to it, change it, or want the next thing done: WORK. When they are only talk, or for somebody else: NOTHING. One of the two words, no answer.)";
+const AFTER = "\n(The task is over; the user still talks with you, and gives no order here. News about a person, a time or a thing that any of the requests above is about, or one more thing that belongs with them (\"she takes a later train\", \"and Dad will take me on Sunday\"): WORK, they expect you to act on it. Talk that has nothing to do with any of it, or words to somebody else in the room: NOTHING. One of the two words, no answer.)";
 const SOON_MS = 120_000;
 
 /** Words that no rule takes as meant for Jarvis, said soon after a task was done ("And Dad says he'll take me out for a practice drive on Sunday at
@@ -96,7 +96,7 @@ const SOON_MS = 120_000;
 export async function addsToIt(runs, run, words, now = Date.now()) {
   if (!runs.talker || !run?.result || run.instant || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 4) return false;
   if (now - (runs.talkedAt ?? 0) > SOON_MS) return false;
-  return /^WORK\b/.test((await runs.talker.ask(words + AFTER, record(run)).catch(() => null)) ?? "");
+  return /^WORK\b/.test((await runs.talker.ask(words + AFTER, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) })).catch(() => null)) ?? "");
 }
 
 /** Words said while `run` works: the answer to them, "" when they were nothing for Jarvis, or null when they are for the task. */

@@ -12,7 +12,7 @@
 // runs), capped at about CAP_TOKENS. A thread the agent already has gets only the instruction,
 // marked as continuing it. A fresh thread says plainly that earlier tasks are not part of it.
 import { transcript } from "./observer.js";
-import { tokens } from "./projection.js";
+import { meta, tokens } from "./projection.js";
 
 const STATE_CHARS = 12000;
 export const CAP_TOKENS = 2500;
@@ -62,6 +62,17 @@ function tail(text, budget) {
   return ["(earlier lines omitted)", ...out].join("\n");
 }
 
+const WORDS = new Set(["instruction", "steer"]), ONE = 700, ALL = 6000;
+
+/** Everything the user said in this conversation, the first request and the newest above all. Left to the transcript, the first one was cut off when
+ *  another session went on with the conversation: "Who's the talk for?" "You haven't told me" (it was said in the first sentence, 27 Dec 2026). */
+export function userWords(log, end = log.length) {
+  const said = log.slice(0, end).filter((m) => m.role === "user" && WORDS.has(meta(m).kind)).map((m) => String(meta(m).said ?? m.content)).map((t) => (t.length > ONE ? `${t.slice(0, ONE)}…` : t));
+  let size = said.reduce((n, t) => n + t.length, 0), dropped = 0;
+  while (size > ALL && said.length > 2) { size -= said.splice(1, 1)[0].length; dropped += 1; }
+  return said.map((t, i) => `${i + 1 + (i ? dropped : 0)}. ${t}`);
+}
+
 // What this thread holds before log index `end`: observations, current task, unobserved transcript.
 export function memoryBlock(thread, end = thread.log.length) {
   const parts = [];
@@ -75,6 +86,8 @@ export function memoryBlock(thread, end = thread.log.length) {
     parts.push(`<current-task>\n${thread.currentTask}\n</current-task>`);
     left -= tokens(thread.currentTask);
   }
+  const said = userWords(thread.log, end);
+  if (said.length > 1 || (said.length && parts.length)) parts.push(`<what-the-user-said>\n${said.join("\n")}\n</what-the-user-said>`);
   const recent = transcript(thread.log, thread.observedUntil, end);
   if (recent && left > 100) parts.push(`<recent-transcript>\n${tail(recent, left)}\n</recent-transcript>`);
   if (!parts.length) return "";
