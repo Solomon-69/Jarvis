@@ -1,7 +1,11 @@
 // Everyday commands that a fixed rule or a half answer stopped (tools/real-use, 27 Dec 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { judgePress } from "../src/rules/judge.js";
+import { forgetGames, played } from "../src/fast/games/last.js";
 import { withContext } from "../src/agent/thread.js";
 import { GoesOn, playNote } from "../src/agent/goes-on.js";
 import { mayKeep, keyOf } from "../src/agent/routines.js";
@@ -41,6 +45,19 @@ test("a game that was only started is played, once told, unless the person wants
   assert.equal(fresh().offers(half, { said: ["Start the aim trainer again, I want to play."] }), null);
   assert.equal(fresh().offers("30 targets, 119 ms each.", { said }), null);
   assert.equal(fresh().offers("Your note is saved. Do you want me to do another?", { said: ["Write a note about the picnic."] }), null);
+});
+test("“again” presses the answer button only on the page of the game played a short while ago, never on a form", async () => { // mem-short, 27 Dec 2026
+  const before = { ...process.env }; Object.assign(process.env, { OPENSKYDIVE_LOG_DIR: mkdtempSync(join(tmpdir(), "games-")), OPENSKYDIVE_GAMES: "1" }); forgetGames();
+  try {
+    assert.equal(press("Submit", "Human Benchmark - Number Memory", "Do that again.")?.rule, "send"); // nothing was played yet
+    const at = (now) => played({ page: async () => ({ title: "Human Benchmark - Number Memory" }) }, "Safari", "number", { of: "level", n: 3 }, now);
+    await at(Date.now());
+    for (const said of ["Do that again.", "Again.", "Once more, please"]) assert.equal(press("Submit", "Human Benchmark - Number Memory", said), null, said);
+    for (const window of ["Tell us what you think", "Contact us", "Inbox - Gmail", ""]) assert.equal(press("Submit", window, "Do that again.")?.rule, "send", window);
+    assert.equal(press("Submit", "Human Benchmark - Number Memory", "What is on this page?")?.rule, "send");
+    await at(Date.now() - 3 * 3600_000);
+    assert.equal(press("Submit", "Human Benchmark - Number Memory", "Again.")?.rule, "send"); // hours ago
+  } finally { for (const k of ["OPENSKYDIVE_LOG_DIR", "OPENSKYDIVE_GAMES"]) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; forgetGames(); }
 });
 test("a game, and words that mean what was done just before, are never kept as fixed steps", () => {
   for (const said of ["Start the aim trainer again.", "Do the number memory test to the end.", "One more time, please.", "Do that once more.", "Play this memory game.", "Reload it again.", "Make another one."]) assert.equal(mayKeep(keyOf(said)), false, said);
