@@ -49,7 +49,7 @@ const CHANGES = {
   ditto: { at: "/usr/bin/ditto", asked: "zip|compress|archive|unzip|unpack|extract|décompresse", flags: /^(?:-[ckx]|-ck|-xk|--sequesterRsrc|--keepParent)$/, rest: PATH, min: 2, max: 2, lastNew: true, adds: true, sure: (a, l) => (a.some((x) => /^-x/.test(x)) ? /\.zip$/i.test(l.at(-2)) : a.some((x) => /^-c/.test(x)) && /\.zip$/i.test(l.at(-1))) && a.some((x) => /^-.?k$/.test(x)) },
   unzip: { at: "/usr/bin/unzip", asked: "unzip|unpack|extract|décompresse|descomprime", flags: /^-n$/, takes: { "-d": [NEW] }, rest: PATH, min: 1, max: 1, before: ["-n"], need: ["-d"], late: true, adds: true },
   sips: { at: "/usr/bin/sips", asked: "convert|resize|smaller|bigger|turn|rotate|crop|make|save|scale|convertis|convierte", takes: { "-s": [/^(?:format|formatOptions|dpiWidth|dpiHeight)$/, WORD], "-Z": [NUM], "--resampleWidth": [NUM], "--resampleHeight": [NUM], "-z": [NUM, NUM], "-r": [NUM], "-c": [NUM, NUM], "--out": [NEW] }, rest: PATH, min: 1, max: 1, need: ["--out"], late: ["--out"], adds: true },
-  textutil: { at: "/usr/bin/textutil", asked: "convert|turn|make|save|convertis|convierte", takes: { "-convert": [/^(?:txt|rtf|rtfd|html|doc|docx|odt)$/], "-output": [NEW] }, rest: PATH, min: 1, max: 1, need: ["-output"], adds: true },
+  textutil: { at: "/usr/bin/textutil", tip: ". A new Word file or PDF is one call of files write, with the wanted ending and plain text ({red: words} are coloured)", asked: "convert|turn|make|save|convertis|convierte", takes: { "-convert": [/^(?:txt|rtf|rtfd|html|doc|docx|odt)$/], "-output": [NEW] }, rest: PATH, min: 1, max: 1, need: ["-output"], adds: true },
   open: { at: "/usr/bin/open", asked: "open|show|play|look at|reveal|ouvre|montre|abre|muestra", flags: /^-R$/, takes: { "-a": [/^(?:Preview|TextEdit|QuickTime Player|Pages|Numbers|Keynote|Finder|Music|Photos)$/] }, rest: PATH, min: 1, sure: (a, l) => a.includes("-R") || l.every(opens) },
   shortcuts: { at: "/usr/bin/shortcuts", first: /^(?:list|run)$/, rest: TEXT, min: 1, max: 2, free: (a) => a.length === 1 && a[0] === "list", names: (a, said) => a[0] === "run" && a.length === 2 && plain(a[1]).length > 2 && said.some((s) => /shortcut|raccourci|atajo/i.test(s) && ` ${plain(s)} `.includes(` ${plain(a[1])} `)) },
 };
@@ -98,11 +98,11 @@ function read(program, p, args, given) {
       const got = [a, ...kinds.map((k) => value(k, args[++i], o))];
       (p.late === true || (Array.isArray(p.late) && p.late.includes(a)) || p.lead ? late : opts).push(...got);
     } else if (a.startsWith("-")) {
-      if (!p.flags?.test(a)) throw new Error(`${program} may not be used with ${a.slice(0, 40)}`);
+      if (!p.flags?.test(a)) throw new Error(`${program} may not be used with ${a.slice(0, 40)}${p.tip ?? ""}`);
       (p.lead ? late : opts).push(a);
     } else list.push(value(p.first && !list.length ? p.first : p.rest ?? /^$/, a, o));
   }
-  if (list.length < (p.min ?? 0) || list.length > (p.max ?? 40)) throw new Error(`${program} may not be used like this here`);
+  if (list.length < (p.min ?? 0) || list.length > (p.max ?? 40)) throw new Error(`${program} may not be used like this here${p.tip ?? ""}`);
   if (p.need && !p.need.some((n) => args.includes(n))) throw new Error(`${program} may not be used like this here (it needs ${p.need.join(" or ")})`);
   return { opts, list, late };
 }
@@ -124,7 +124,7 @@ export function commandOf({ program, args = [] } = {}, { said = [], home = homed
   if (p.sure && !p.sure(args, list)) throw new Error(program === "open" ? "open is for documents, pictures, films and folders here; apps and web addresses go through open_app" : `${program} may not be used like this here`);
   if (Object.hasOwn(CHANGES, program) && !p.free?.(args)) {
     const asked = p.names ? p.names(args, said) : said.some((s) => new RegExp(`(?<!\\p{L})(?:${p.asked})`, "iu").test(s)) && named([...list, ...late, ...opts].filter((a) => a.startsWith("/")), said, home, p.adds);
-    if (!asked) throw Object.assign(new Error(`${program} changes something, and the user's own words did not ask for that`), { code: "words" });
+    if (!asked) throw Object.assign(new Error(`${program} changes something, and the user's own words did not ask for that${p.tip ?? ""}`), { code: "words" });
   }
   // A zip is for others: without the Mac's hidden helper files, which stand beside each picture as "._harbour.jpg" on a Windows computer (photos, 27 Dec 2026).
   if (program === "ditto" && opts.some((o) => /^-c/.test(o))) return { at: p.at, args: ["--norsrc", "--noextattr", "--noqtn", ...opts.filter((o) => o !== "--sequesterRsrc"), ...list, ...late] };

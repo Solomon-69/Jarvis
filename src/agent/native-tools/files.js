@@ -29,7 +29,7 @@ export const FILES_PROPERTIES = {
   turn: { type: "string", enum: ["right", "left", "around"], description: "picture: turn it" },
   itself: { type: "boolean", description: "picture: turn the file itself and give it the name in to, no copy" },
   width: { type: "number", description: "picture: new width in pixels" },
-  text: { type: "string", description: "append, write: the lines" }, pages: { type: "array", items: { type: "string" } }, each: { type: "string", description: "write a .pdf: a list file, one page for each line" }, only: { type: "object" }, without: { type: "object" }, changes: { type: "array", items: { type: "object" }, description: "change: [{from: exact words there, to, all?}]; from \"\" adds a last line" }, undo: { type: "boolean" },
+  text: { type: "string", description: "append, write: the lines; {red: words} is coloured in .docx, .pdf" }, pages: { type: "array", items: { type: "string" } }, each: { type: "string", description: "write a .pdf: a list file, one page for each line" }, only: { type: "object" }, without: { type: "object" }, changes: { type: "array", items: { type: "object" }, description: "change: [{from: exact words there, to, all?, color? (Word file)}]; from \"\" adds a last line" }, undo: { type: "boolean" },
   renames: {
     type: "array",
     description: "rename: names inside path; never overwrites",

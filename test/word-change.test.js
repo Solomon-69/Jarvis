@@ -48,3 +48,9 @@ test("{red: words} are red in a Word file made from text, also in a table; other
   const r = await changeText({ path: "~/L.docx", changes: [{ from: "Only in the first", color: "blue" }] }, { home, said: "Blue for the first" }); assert.match(r.text, /^ok: changed/);
   assert.match(execFileSync("/usr/bin/textutil", ["-convert", "html", "-stdout", join(home, "L.docx")], { encoding: "utf8" }), /color: #[01][\da-f][45][\da-f][bc][\da-f]\b/i);
 });
+
+test("code under the name of a text file is sent back with the short way", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-")));
+  for (const text of ["{\\rtf1\\ansi hello}", "<html><body><p>hello</p></body></html>"]) assert.match((await runMore("write", { path: "~/a.txt", text }, { home })).text, /^error: that is code.*\{red:/);
+  assert.match((await runMore("write", { path: "~/a.txt", text: "a < b and {red} stays" }, { home })).text, /^ok/);
+});

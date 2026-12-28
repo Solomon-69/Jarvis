@@ -9,7 +9,7 @@ import { changeText } from "./change-text.js";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
 import { pageHtml, writePdf } from "./pdf-pages.js";
-import { isRich, writeText } from "./rich-text.js";
+import { isPage, isRich, writeText } from "./rich-text.js";
 import { OFFICE, officeText } from "./office-text.js";
 import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
@@ -79,6 +79,8 @@ async function write({ path, text, ...more }, { home, run }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
   if (typeof text !== "string" || !text.trim() || text.length > WRITE_MAX) return { text: `error: write needs text, ${WRITE_MAX} characters at most` };
   if (basename(file).startsWith(".") || !(NOTES.has(extname(file).toLowerCase()) || WEB.test(file) || isRich(file))) return { text: "error: write makes text files (.txt, .md, .csv, .tsv, .log), Word files (.docx, .rtf), web pages (.html) and PDFs (.pdf)" };
+  // A page of code under the name of a text file was the first step of a detour through textutil and Word: 68 s for one letter with red lines (28 Dec 2026).
+  if (/\.txt$/i.test(file) && (/^\s*\{\\rtf/.test(text) || isPage(text))) return { text: 'error: that is code, not the words of a text file. Give write the ending the user wants (.docx, .pdf, .html) and plain text: # heading, | table |, **bold**, {red: words in red}; nothing has to be converted' };
   const again = existsSync(file);
   if (again && !isOwnFile(file)) return { text: `error: ${short(file, home)} is there already and is the user's: take another name` };
   if (!existsSync(dirname(file))) return { text: notThere("folder", dirname(file), { home, folders: true }) };
