@@ -61,7 +61,9 @@ export function goOn(runs, instruction, options = {}) {
   if (!l) return null;
   if (l.agentRun) return { run: l.agentRun };
   runs.rt.log?.(`voice live: ${l.did.length} parts were done while they spoke${l.rest ? `; left: ${l.rest.slice(0, 60)}` : ""}`);
-  const context = { ...options.context, live: l.note };
+  // "We arrive at Waverley. Open Maps and show me how to get from there …": Maps was open, and the rest did not know where "there" is (28 Dec 2026).
+  const whole = l.rest && String(l.rest).trim() !== String(instruction).trim() ? `All that the user said, for what the rest refers to (do only the rest): “${instruction}”` : "";
+  const context = { ...options.context, live: whole ? () => [l.note?.(), whole].filter(Boolean).join("\n") : l.note };
   if (l.rest) return { instruction: l.rest, context, after: Promise.all([options.after, l.idle]) };
   const run = startInstant(runs, instruction, { ...options, context, settings: agentSettings(runs.rt), after: Promise.all([options.after, l.idle]), plan: { rounds: [], check: l.verdict } });
   return run ? { run } : { instruction, context, after: l.idle };
