@@ -18,6 +18,19 @@ export function apart(text, running = "") {
   return there.length > 0 || ELSEWHERE.test(t);
 }
 
+const plainWords = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** The words of the task at work, heard once more: the same request, not the next one. The table was just ready when all was looked up again (28 Dec 2026). */
+export function saidAlready(text, running = "") {
+  const t = plainWords(text);
+  return t.split(" ").length >= 5 && plainWords(running).includes(t);
+}
+
+/** The running request with more behind it ("… are open." and then "… are open. And what a ticket costs?"): the rest of it, never a second one. */
+export function saysMore(text, running = "") {
+  const t = plainWords(text), r = plainWords(running);
+  return r.split(" ").length >= 4 && t.length > r.length && t.startsWith(`${r} `);
+}
+
 export const going = (run) => !!run && !run.result && !run.stopped;
 
 // A game, or anything that goes on "until I say stop", has no end that the next request could wait for. "Play GeoGuessr", said while the aim training

@@ -4,7 +4,7 @@ import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
 import { goOn } from "./live/index.js";
-import { apart, going, replaces } from "./next.js";
+import { apart, going, replaces, saidAlready, saysMore } from "./next.js";
 import { besideRun, instantPlan, pointed, readsAsRequest, startInstant } from "./instant.js";
 import { answerTo, halves, mayBeMeant, onlySays, tellAside, addsToIt } from "./aside.js";
 import { RunBrains } from "./runs-brains.js";
@@ -110,13 +110,15 @@ export class RunWords extends RunBrains {
     this.told = Math.max(turn, this.told ?? 0);
     const busy = going(this.active) ? this.active : null;
     const doing = busy ? (busy.said ?? [busy.instruction]).join(" ") : "";
+    if (busy && !busy.instant && typeof text === "string" && saidAlready(text, doing)) { this.rt.log?.("agent: heard twice, done once"); return busy; }
     if (busy && !busy.instant && typeof text === "string" && replaces(text, doing)) { // a game never ends by itself: nothing waits for it
       this.talkedAt = Date.now();
       this.rt.log?.("agent: something else instead of the game");
       for (const n of this.line) n.stopped = true;
       return this.start(text, { context, thread: "same", speak: busy.speak });
     }
-    if (!busy || busy.instant || typeof text !== "string" || !apart(text, doing)) return this.steer(id, text, context);
+    const more = busy && typeof text === "string" && [busy.instruction, ...(busy.said ?? [])].some((words) => saysMore(text, words));
+    if (!busy || busy.instant || typeof text !== "string" || more || !apart(text, doing)) return this.steer(id, text, context);
     this.talkedAt = Date.now();
     this.rt.log?.(`agent next in line (${this.line.length + 1})`);
     const next = { stopped: false };
