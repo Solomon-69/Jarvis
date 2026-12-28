@@ -13,11 +13,11 @@ const run = (a, said = "The rent goes up, change it in the budget") => { try { r
 const picture = Buffer.from([0x89, 0x50, 0xff, 0x00, 0xfe, 0x80]);
 
 /** A budget as Excel writes one: shared words, a copied formula, a sum on another sheet, a day, a chart, a picture, the list of formulas. */
-function budget(name, { sheet = "", more = [] } = {}) {
+function budget(name, { sheet = "", more = [], below = "" } = {}) {
   const rows = `<row r="1" spans="1:4"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row>
 <row r="2" spans="1:4" ht="22"><c r="A2" t="s"><v>4</v></c><c r="B2" s="2"><v>800</v></c><c r="C2"><v>12</v></c><c r="D2" s="2"><f t="shared" ref="D2:D3" si="0">B2*C2</f><v>9600</v></c></row>
 <row r="3" spans="1:4"><c r="A3" t="s"><v>5</v></c><c r="B3" s="2"><v>50</v></c><c r="C3"><v>12</v></c><c r="D3" s="2"><f t="shared" si="0"/><v>600</v></c></row>
-<row r="5" spans="1:4"><c r="A5" s="1"><v>46095</v></c><c r="D5" s="2"><f>SUM(D2:D3)</f><v>10200</v></c></row>`;
+<row r="5" spans="1:4"><c r="A5" s="1"><v>46095</v></c><c r="D5" s="2"><f>SUM(D2:D3)</f><v>10200</v></c></row>${below}`;
   writeFileSync(at(name), zip([["[Content_Types].xml", '<Types><Override PartName="/xl/calcChain.xml" ContentType="calcChain+xml"/><Override PartName="/xl/workbook.xml" ContentType="x"/></Types>'],
     ["xl/workbook.xml", `<workbook xmlns:r="${R}"><sheets><sheet name="Costs" sheetId="1" r:id="rId1"/><sheet name="All in all" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="Total">Costs!$D$5</definedName></definedNames><calcPr calcId="191029"/></workbook>`],
     ["xl/_rels/workbook.xml.rels", `<Relationships><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${R}/calcChain" Target="calcChain.xml"/></Relationships>`],
@@ -59,6 +59,24 @@ test("rows go under the last one, a formula beside them goes on, and a table gro
   assert.equal(line("Table.xlsx", 5), "5 | Fig | 6 | 12"); assert.equal(parts(readFileSync(at("Table.xlsx"))).get("xl/tables/table1.xml")(), T.replaceAll("C3", "C5"));
 });
 
+test("a row goes in above the sum, and the sum, the chart, the names and the rules reach to it", () => {
+  const rels = [["xl/worksheets/_rels/sheet1.xml.rels", `<Relationships><Relationship Id="rId1" Type="${R}/drawing" Target="../drawings/drawing1.xml"/></Relationships>`], ["xl/drawings/drawing1.xml", "<xdr:from><xdr:row>1</xdr:row></xdr:from><xdr:from><xdr:row>7</xdr:row></xdr:from>"], ["xl/charts/chart2.xml", "<c:f>Costs!$D$2:$D$3</c:f><c:f>'All in all'!$D$2:$D$3</c:f>"]];
+  budget("Above.xlsx", { more: rels, sheet: '<autoFilter ref="A1:D3"/><mergeCells count="1"><mergeCell ref="B5:C5"/></mergeCells><conditionalFormatting sqref="B2:B3 D5"><cfRule><formula>$D$5&gt;1</formula></cfRule></conditionalFormatting>' });
+  const said = run({ to: "~/Above.xlsx", add: [["Water", 20, 12], ["Bus", 10, 1]] }, "add water and the bus to the costs");
+  assert.match(said, /Costs!A4 empty → “Water”; Costs!B4 \(Water\) empty → 20; Costs!C4 \(Water\) empty → 12; Costs!D4 \(Water\) empty → 240/); assert.match(said, /With it moved: Costs!D7 10200 → 10450; All in all!A1 850 → 870\.83333/);
+  assert.equal(line("Above.xlsx", 5), "5 | Bus | 10 | 1 | 10"); assert.equal(line("Above.xlsx", 7), "7 | 2026-03-14 |  |  | 10450");
+  const z = parts(readFileSync(at("Above.xlsx"))), sheet = z.get("xl/worksheets/sheet1.xml")();
+  for (const s of ['<f>SUM(D2:D5)</f>', '<autoFilter ref="A1:D5"/>', '<mergeCell ref="B7:C7"/>', 'sqref="B2:B5 D7"', "<formula>$D$7&gt;1</formula>", '<row r="7"', '<c r="B4" s="2">']) assert.ok(sheet.includes(s), s);
+  assert.equal(z.get("xl/charts/chart2.xml")(), "<c:f>Costs!$D$2:$D$5</c:f><c:f>'All in all'!$D$2:$D$3</c:f>"); assert.match(z.get("xl/drawings/drawing1.xml")(), /<xdr:row>1<.*<xdr:row>9</); assert.match(z.get("xl/workbook.xml")(), />Costs!\$D\$7<\/definedName>/);
+});
+
+test("a table Jarvis made itself, with its sums for each group below, takes a row too; a running sum goes on", () => {
+  writeFileSync(at("r.txt"), "Rewe;10\nBahn;30\nAldi;5\n"); runMakeTable({ from: "~/r.txt", to: "~/Sums.xlsx", columns: [{ name: "Shop", from: 1 }, { name: "Kind", from: 1, map: { food: ["Rewe", "Aldi"], way: ["Bahn"] } }, { name: "Sum", from: 2, as: "money" }], sum: { of: "Sum", by: "Kind" } }, { home });
+  assert.match(run({ to: "~/Sums.xlsx", add: [["Lidl", "food", 7.5]] }), /With it moved: C7 \(food\) 15 → 22\.5; C9 \(Total\) 45 → 52\.5/);
+  runMakeTable({ to: "~/Run.xlsx", rows: [["In", "So far"], [1, "=SUM(A$2:A2)"], [2, "=SUM(A$2:A3)"]] }, { home }); run({ to: "~/Run.xlsx", add: [[5], [6]] });
+  assert.deepEqual([3, 4, 5].map((r) => line("Run.xlsx", r)), ["3 | 2 | 3", "4 | 5 | 8", "5 | 6 | 14"]);
+});
+
 test("a file of the user's is only written to when they asked for a change", () => {
   budget("Mine.xlsx"); const old = readFileSync(at("Mine.xlsx"));
   for (const said of ["", "How much is the rent in Mine?", "Tell me what 840 would mean, but don't change the file"]) assert.match(run({ to: "~/Mine.xlsx", change: { B2: 1 } }, said), /^error: .*did not ask for a change/, said);
@@ -67,7 +85,7 @@ test("a file of the user's is only written to when they asked for a change", () 
 });
 
 test("what cannot be done well is not begun, and the file stays", () => {
-  const cases = [["Locked", { sheet: '<sheetProtection sheet="1"/>' }, { change: { B2: 1 } }, /protected/], ["Joined", { sheet: '<mergeCells count="1"><mergeCell ref="A2:B2"/></mergeCells>' }, { change: { B2: 1 } }, /joined cell: use A2/], ["Sum", {}, { add: [["x", 1]] }, /the last row \(5\) is a sum/],
+  const cases = [["Locked", { sheet: '<sheetProtection sheet="1"/>' }, { change: { B2: 1 } }, /protected/], ["Joined", { sheet: '<mergeCells count="1"><mergeCell ref="A2:B2"/></mergeCells>' }, { change: { B2: 1 } }, /joined cell: use A2/], ["Two", { sheet: "", below: '<row r="9"><c r="A9"><v>1</v></c><c r="B9"><v>2</v></c></row>' }, { add: [["x", 1]] }, /below the sum in row 5 of “Costs” stands more/],
     ["Where", {}, { change: { "Nowhere!B2": 1 } }, /no sheet “Nowhere”, only “Costs”, “All in all”/], ["What", {}, { change: { rent: 1 } }, /is no cell/], ["Open", {}, { change: { B2: 1 } }, /open in Excel/]];
   for (const [name, how, args, re] of cases) {
     budget(`${name}.xlsx`, how); if (name === "Open") writeFileSync(at("~$Open.xlsx"), "x"); const old = readFileSync(at(`${name}.xlsx`));

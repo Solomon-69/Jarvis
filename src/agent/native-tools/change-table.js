@@ -6,8 +6,8 @@ import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { notThere } from "../../rules/near-names.js";
 import { heardText } from "../../rules/index.js";
 import { ExcelBook, same } from "./excel-book.js";
+import { endOfList, pushRows } from "./excel-rows.js";
 import { CellError, areaOf, letters, parse, shift } from "./formula.js";
-import { attr, tags } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
 const MOST = 5000, TOLD = 12;
@@ -59,34 +59,23 @@ function setCells(book, change, at) {
   return list;
 }
 
-/** Rows under the last one of the list. A formula in the row above goes on by itself where nothing is given for its column. */
+/** Rows at the end of the list, above its sum when there is one. A formula in the row above goes on by itself where nothing is given for its column. */
 function addRows(book, rows, at) {
-  const sheet = sheetFor(book, at), end = book.used(sheet), left = [...sheet.rows.values()].reduce((n, r) => [...r.cells.values()].reduce((k, x) => (x.v !== null || x.f ? Math.min(k, x.c) : k), n), end.c), list = [];
-  if (!end.r) throw new Error(`the sheet “${sheet.name}” is empty: use change`);
-  if (rows.length * end.c > MOST) throw new Error(`at most ${MOST} cells in one call`);
-  const last = [...sheet.rows.get(end.r).cells.values()], sum = last.find((x) => x.f && !book.cell(sheet, x.c, end.r - 1)?.f && /\b(?:SUM|SUBTOTAL|AVERAGE|COUNT|SUMIFS?)\(/i.test(x.f)), first = Math.min(...sheet.rows.keys());
-  if (sum) throw new Error(`the last row (${end.r}) is a sum, and rows cannot be pushed in above it yet: make a new file with from, columns and sum`);
+  const sheet = sheetFor(book, at), last = endOfList(book, sheet), columns = [...sheet.rows.values()].flatMap((r) => [...r.cells.values()].filter((x) => x.v !== null || x.f).map((x) => x.c)).sort((a, b) => a - b), left = columns[0], right = columns.at(-1), list = [];
+  if (rows.length * right > MOST) throw new Error(`at most ${MOST} cells in one call`);
+  const first = Math.min(...sheet.rows.keys()), look = sheet.rows.get(last).attrs, goes = new Map([...sheet.rows.get(last).cells.values()].filter((x) => x.f && last > first).map((x) => [x.c, x.f]));
+  pushRows(book, sheet, last + 1, rows.length);
   rows.forEach((row, i) => {
-    const r = end.r + 1 + i;
-    for (let c = left; c <= Math.max(end.c, left + row.length - 1); c++) {
-      const given = row[c - left], above = book.cell(sheet, c, r - 1);
-      if (given === undefined || given === null) { if (above?.f && end.r > first) book.put(sheet, c, r, { f: shift(above.f, 1, 0), s: above.s }); else continue; }
+    const r = last + 1 + i; sheet.rows.set(r, { attrs: look.replace(/(\sr=")\d+/, `$1${r}`), cells: new Map() });
+    for (let c = left; c <= Math.max(right, left + row.length - 1); c++) {
+      const given = row[c - left] ?? null, above = book.cell(sheet, c, r - 1);
+      if (given === null && goes.has(c)) book.put(sheet, c, r, { f: shift(goes.get(c), i + 1, 0), s: above?.s });
+      else if (given === null && above?.s && last > first) { book.put(sheet, c, r, { s: above.s }); continue; } else if (given === null) continue;
       else put(book, sheet, c, r, typeof given === "string" && /^=\S/.test(given) ? `=${formula(given)}` : given, first);
       list.push({ sheet, c, r });
     }
   });
-  growTables(book, sheet, end.r, end.r + rows.length);
   return list;
-}
-/** A list that was made a table in Excel ends where its last row is: it grows with the rows. */
-function growTables(book, sheet, was, now) {
-  const rels = book.part(`${dirname(sheet.path)}/_rels/${basename(sheet.path)}.rels`);
-  for (const r of tags(rels, "Relationship").filter((x) => /\/table$/.test(attr(x.tag, "Type") ?? ""))) {
-    const to = attr(r.tag, "Target") ?? "", path = to.startsWith("/") ? to.slice(1) : join(dirname(sheet.path), to), text = book.part(path);
-    const ref = /<table\b[^>]*?\sref="([A-Z]+\d+:[A-Z]+)(\d+)"/.exec(text); if (!ref || Number(ref[2]) !== was) continue;
-    if (Number(/\stotalsRowCount="(\d+)"/.exec(text)?.[1] ?? 0)) throw new Error("the last row of this table is its sum: change it in Excel");
-    book.newParts.set(path, text.replaceAll(`ref="${ref[1]}${was}"`, `ref="${ref[1]}${now}"`));
-  }
 }
 
 /** The new file is opened again and has to say, cell by cell, what it was meant to say. */
@@ -118,7 +107,7 @@ export function runChangeTable({ to, from = to, change = {}, add = [], sheet } =
   if (existsSync(out) && !own && out !== file) return { text: `error: ${to} is there already and is the user's: take another name` };
   if (existsSync(out) && !own && !changeAsked(said)) return { text: `error: ${to} is the user's, and they did not ask for a change in it: give from (this file) and to (a new name)` };
   if (existsSync(join(dirname(out), `~$${basename(out)}`))) return { text: `error: ${to} is open in Excel, which would write over the change: change it there` };
-  const before = readFileSync(file), book = new ExcelBook(before), cells = [...addRows0(book, add, sheet), ...setCells(book, change, sheet)];
+  const before = readFileSync(file), book = new ExcelBook(before), cells = [...(add.length ? addRows(book, add, sheet) : []), ...setCells(book, change, sheet)];
   if (!cells.length) return { text: "error: nothing to change was given" };
   const direct = new Set(cells.map(({ sheet: s, c, r }) => book.cell(s, c, r))), { moved, unknown } = book.workOut(), bytes = book.bytes();
   check(book, bytes); writeFileSync(out, bytes);
@@ -128,4 +117,3 @@ export function runChangeTable({ to, from = to, change = {}, add = [], sheet } =
   return { text: [`ok: changed ${out.replace(home, "~")}: ${tell(book, cells.map(({ sheet: s, c, r }) => { const x = book.cell(s, c, r); return { sheet: s, x, was: x.was }; }))}`,
     later.length ? `With it moved: ${tell(book, later)}` : "No other sum hangs on it", unknown.length ? `Only Excel can work out, when it opens the file: ${tell(book, unknown)}` : "", "Everything else in the file is as it was. It is saved and was read back; it is not open"].filter(Boolean).join(". ") };
 }
-const addRows0 = (book, rows, at) => (rows.length ? addRows(book, rows, at) : []);
