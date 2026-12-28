@@ -2,6 +2,7 @@
 // folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { notThere } from "../../rules/near-names.js";
+import { notAnywhere } from "../../rules/not-there.js";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
@@ -36,20 +37,24 @@ async function find({ query, path }, { run, home }) {
   const dir = path ? resolveHomePath(path, { home, searchDesktop: true }) : home;
   const words = String(query).replace(/["\\*]/g, " ").trim().split(/\s+/);
   const q = words.map((w) => `(kMDItemFSName == "*${w}*"cd || kMDItemTextContent == "${w}*"cd)`).join(" && ");
-  const look = async (what) => (await run("/usr/bin/mdfind", ["-onlyin", dir, what], { timeout: 10_000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/") && !f.includes("/.") && existsSync(f));
+  const look = async (what, at = dir) => (await run("/usr/bin/mdfind", ["-onlyin", at, what], { timeout: 10_000 })).split("\n").filter((f) => f && !f.includes("/Library/") && !f.includes("/node_modules/") && !f.includes("/.") && existsSync(f));
   let paths = await look(q);
   // "zephyr receipts": the folder Receipts inside Zephyr. No name holds both words, the path does.
   const parts = String(query).toLowerCase().split(/\s+/).filter((w) => w.length > 2);
   if (!paths.length && parts.length > 1) paths = (await look(`kMDItemFSName == "*${parts.at(-1).replace(/["*\\]/g, "")}*"cd`)).filter((f) => parts.every((w) => f.toLowerCase().includes(w)));
   const files = paths.map((f) => ({ f, s: statSync(f) }))
     .sort((a, b) => b.s.mtimeMs - a.s.mtimeMs);
-  if (!files.length) return { text: `ok: no file matches “${query}”` };
+  if (!files.length) {
+    // The same words were then looked for in the whole home folder, in two or three more steps of 1.5 s each (28 Dec 2026).
+    const wider = dir === home ? [] : (await look(q, home)).slice(0, 5);
+    return { text: `ok: no file matches “${query}”${dir === home ? "" : ` in ${short(dir, home)}`}, by name or text (Spotlight)${wider.length ? `. Elsewhere: ${wider.map((f) => short(f, home)).join(" | ")}` : dir === home ? "" : ", nor anywhere else in the home folder"}` };
+  }
   return { text: `ok: ${files.length} found${files.length > 15 ? ", the newest 15 follow" : ""}\n${files.slice(0, 15).map(({ f, s }) => `${short(f, home)} (${s.isDirectory() ? "folder" : size(s.size)}, ${s.mtime.toLocaleDateString("en-CA")})`).join("\n")}` };
 }
 
 async function read({ path }, { run, home }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
-  if (!existsSync(file)) return { text: notThere("file", file, { home }) };
+  if (!existsSync(file)) return { text: await notAnywhere(file, { home, run }) };
   if (statSync(file).isDirectory()) return readFolder(file, { run, home });
   const ext = extname(file).toLowerCase();
   if (ext === ".pdf") {

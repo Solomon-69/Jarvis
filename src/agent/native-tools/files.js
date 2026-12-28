@@ -1,6 +1,7 @@
 // Cross-platform safe file operations (list, batch rename, PDF text extraction) inside the user's home folder.
 import { homedir } from "node:os";
 import { notThere } from "../../rules/near-names.js";
+import { notAnywhere } from "../../rules/not-there.js";
 import { lowName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
@@ -145,7 +146,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
         try { target = resolveHomePath(openPath, { ...(home && { home }) }); } catch (e) { return { text: `error: ${e.message}` }; }
       }
     }
-    if (!target || !existsSync(target)) return { text: `error: PDF file not found: ${args.path}` };
+    if (!target || !existsSync(target)) return { text: target && os === "darwin" ? await notAnywhere(target, { home: home ?? homedir(), run }) : `error: PDF file not found: ${args.path}` };
     if (os !== "darwin") return { text: `error: read_pdf is only supported on macOS; observe the PDF viewer window instead` };
     const p = await pdfText(target, { run });
     if (p.empty) return { text: `error: no words on the ${p.pages} pages of ${target}: look at it` };
