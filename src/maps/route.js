@@ -107,8 +107,14 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
   else if (at) {
     try {
-      before = waysIn(await look()).join("\n");
-      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), key: (k) => steps([{ key: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
+      const hands = { look, pause, click: (n) => steps([{ click: n }]), key: (k) => steps([{ key: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) };
+      const names = async () => parts(await look()).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("|");
+      // With a way on the screen already, the new one comes a moment later and shuts the box that was just opened: once more then (Cologne, c26, 28 Dec 2026).
+      let day; const was = await names();
+      try { before = waysIn(await look()).join("\n"); ({ day } = await setTime(at, !!route.arrive, hands)); } catch (e) {
+        if (signal?.aborted || (await leaveBox(hands).catch(() => {}), await names()) === was) throw e;
+        before = waysIn(await look()).join("\n"); ({ day } = await setTime(at, !!route.arrive, hands));
+      }
       const fit = (w) => fits(w, at, !!route.arrive);
       await pause(SETTLE_MS); list = await ways(before, fit);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;

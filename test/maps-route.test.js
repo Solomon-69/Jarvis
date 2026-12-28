@@ -10,7 +10,7 @@ class Maps {
   constructor({ low = true, ahead = 40, clock = "01:42", half = false } = {}) { Object.assign(this, { low, ahead, clock, half, panel: false, tab: 0, month: 0, day: null, scrolled: false, field: false, typed: "", clicks: 0, set: null, cold: 1, late: 4 }); }
   can(d) { return d >= new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 1) && d - NOW < this.ahead * 864e5; }
   rows() {
-    if (!this.panel) return [["button", `Description: ${this.set ? `Leave at ${this.set.clock}` : "Time and Options"}, ID: SubtitleLabel`, () => { if (this.cold-- > 0) return; this.panel = true; this.tab = 0; }], ["tab group", "ID: TransportTypePicker"], ["tab (selected)", "Description: Transit, ID: TransitButton, Value: 1"],
+    if (!this.panel) return [["button", `Description: ${this.set ? `Leave at ${this.set.clock}` : "Time and Options"}, ID: SubtitleLabel`, () => { if (this.cold-- > 0) return; this.panel = true; this.tab = 0; if (this.old) this.reads = 0; }], ["tab group", "ID: TransportTypePicker"], ["button", `Description: ${this.to ?? "Zoo"}, ID: IconImage-WaypointNameText`], ["tab (selected)", "Description: Transit, ID: TransitButton, Value: 1"],
       ["text", `Description: ${this.set && this.late-- < 0 ? `37 min, Scheduled every 10 min · ${this.set.tab === 2 ? "18:21" : "10:38"} ETA` : "46 min, Bus scheduled at 05:34 · 06:06 ETA"}, ID: TitleLabel-SubtitleLabel`], ["image", ""], ["text", "Description: 12"], ["text", "Description: 14"]];
     const m = monthOf(this.month), last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), days = Array.from({ length: last }, (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1));
     return [["button", "Description: Close, ID: CloseButton", () => { if (this.tab) assert.fail("closing it asks whether to discard"); this.panel = false; }], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { if (this.field && !this.left) { this.left = true; return; } this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
@@ -19,7 +19,7 @@ class Maps {
         ...days.map((d) => [`button${this.can(d) ? (+d === +(this.day ?? new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) ? " (selected)" : "") : " (disabled)"}`, `Description: ${dayName(d)}`, () => { this.day = d; }]),
         ["button", `Description: ${this.clock}`, () => { this.field = !this.low || this.scrolled; this.typed = ""; }]] : [])];
   }
-  engine = { x: { ax: async () => this.rows().map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${r.startsWith("button") || r.startsWith("tab") ? TAIL : ""}`).join("\n") },
+  engine = { x: { ax: async () => { if (this.old && this.panel && ++this.reads > 2) { this.old = false; this.panel = false; this.to = "Museum"; this.cold = 0; } return this.rows().map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${r.startsWith("button") || r.startsWith("tab") ? TAIL : ""}`).join("\n"); } },
     plan: async ({ app, steps: [s] }) => {
       assert.equal(app, "Maps");
       if (s.click) { this.clicks++; const [r, , go] = this.rows()[s.click - 5]; assert.ok(!r.includes("disabled"), "nothing that is grey is pressed"); go?.(); }
@@ -56,6 +56,10 @@ test("an hour that Maps did not take is typed again; if it never does, the box i
   const again = Object.assign(new Maps(), { deaf: 2 }); assert.match(await read(again, { leave: `${iso(inDays(1))}T10:00` }), /Set to leave at .* at 10:00\./);
   const never = Object.assign(new Maps(), { deaf: 99 }), said = await read(never, { leave: `${iso(inDays(1))}T10:00` });
   assert.match(said, /shows the way[^]*could not be set \(the time stayed at 01:42\)[^]*1\. 46 min/); assert.equal(never.panel, false);
+});
+test("a route that was still there is replaced while its box is open: the hour is set once more on the new one", async () => {
+  const m = Object.assign(new Maps(), { old: true, cold: 0 }), said = await read(m, { leave: `${iso(inDays(1))}T10:00` });
+  assert.match(said, /Set to leave at .* at 10:00\.[^]*1\. 37 min/); assert.equal(m.to, "Museum");
 });
 test("ways that belong to now are not taken for those of the hour that was set", () => {
   const ten = { h: 10, m: 0 };
