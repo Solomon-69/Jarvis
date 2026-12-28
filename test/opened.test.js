@@ -161,6 +161,12 @@ test("the page the user looks at stays when a browser is in front, and the last 
   await m.book.closeRead({ from, shown: true });
   assert.deepEqual(m.titles(), ["their window", "start", "what they asked for"]);
 });
+test("with a browser in front only the pages of search results behind it go", async () => {
+  const m = mac(), theirs = m.window("Safari", "their window", { tabs: ["their own - Google Search"] }), from = Date.now() - 1;
+  for (const t of ["castle prices - Google Search", "castle hours at DuckDuckGo", "castle - Search", "The castle: prices", "zoo - Google Search"]) await m.step(["Safari"], async () => m.tab(theirs, t));
+  await m.book.closeRead({ from, shown: true, searches: true });
+  assert.deepEqual(m.titles(), ["their window", "their own - Google Search", "The castle: prices", "zoo - Google Search"], "the last one is in front");
+});
 test("a window of its own whose single tab shows no row of tabs goes too; a document window and the page in front do not", async () => {
   const m = mac(), from = Date.now() - 1;
   await m.step(["Safari"], async () => m.window("Safari", "zoo hours"));

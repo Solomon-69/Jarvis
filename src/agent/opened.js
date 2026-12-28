@@ -46,6 +46,8 @@ export function plan(mine, at, keep = []) {
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`), called = (w) => (w.title ? `${w.app} “${w.title.slice(0, 60)}”` : w.app);
 const WHY = { unsaved: "it has changes that are not saved: save it, then close again", asks: "it asks something", stays: "it did not close" };
 
+/** A tab with the results of a web search, by the title every search engine gives it. */
+const A_SEARCH = /(?:[-–] Google(?:[ -](?:Search|Suche|Zoeken))?|[-–] (?:Recherche|Buscar con|Cerca con) Google| at DuckDuckGo|[-–] (?:Microsoft )?Bing|[-–] (?:Search|Suchen|Rechercher)|[-–] Ecosia(?: - \w+)?|[-–] Brave Search|Startpage Search Results)\s*$/i;
 export class Opened {
   /** `op`: the helper; `talk()`: the conversation now; `quit(app)`: as the Quit command does; `cancel(app)`: answers what an app asks with Cancel. */
   constructor({ op, talk = () => null, quit = async () => ({}), cancel = async () => {}, busy = () => null, hands = theHands, now = Date.now, wait = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); }), log = () => {} }) {
@@ -123,8 +125,8 @@ export class Opened {
   }
 
   /** At the end of a task: closes the web pages this task opened since `from` only to read them. The page in front of a browser that is in front stays
-   * (`shown`), and so does everything that was there before. Resolves to the names of what was closed. */
-  async closeRead({ from = 0, shown = false } = {}) {
+   * (`shown`), and so does everything that was there before. `searches`: only pages with the results of a web search. Resolves to the names of what was closed. */
+  async closeRead({ from = 0, shown = false, searches = false } = {}) {
     await this.busy();
     await Promise.race([this.lateWeb, this.wait(LATE_MS)]);
     const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => (m.tab || m.window) && of(m));
@@ -132,10 +134,10 @@ export class Opened {
     const first = await this.look([], CLOSE_LOOK_MS), browsers = first.apps.map((a) => a.name).filter(isBrowser), at = browsers.length ? await this.look(browsers, CLOSE_LOOK_MS) : first;
     this.note(at);
     const own = (t) => this.mine.some((m) => m.tab === t.key && of(m)) && !this.doubtful(t), stays = (t) => shown && t.active && at.windows.find((w) => w.id === t.window)?.bundle === at.front;
-    const tabs = at.tabs.filter((t) => own(t) && !stays(t));
+    const tabs = at.tabs.filter((t) => own(t) && !stays(t) && (!searches || A_SEARCH.test(t.title ?? "")));
     // A window of its own whose tabs all go is closed as a whole; the last tab of a window that was there before is never closed.
     // One with a single tab may show no row of tabs at all: then it goes when nobody else has put a tab into it.
-    const all = (w) => { const row = tabsOf(at, w.id); return row.length ? row.every((t) => tabs.includes(t)) : !(shown && w.bundle === at.front); };
+    const all = (w) => { const row = tabsOf(at, w.id); return row.length ? row.every((t) => tabs.includes(t)) : !searches && !(shown && w.bundle === at.front); };
     const windows = at.windows.filter((w) => isBrowser(w.app) && this.mine.some((m) => m.window === w.id && !m.tab && !m.shared && of(m)) && all(w));
     const single = tabs.filter((t) => !windows.some((w) => w.id === t.window)), last = (t) => tabsOf(at, t.window).every((o) => single.includes(o)) && tabsOf(at, t.window)[0] === t;
     const go = single.filter((t) => !last(t));

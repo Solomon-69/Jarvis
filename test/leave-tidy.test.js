@@ -19,6 +19,9 @@ test("closes only what belongs to this task, and can be switched off", async () 
   assert.deepEqual(await leaveTidy(run(), {}, { front, book, tidy: null }), ["a page"]); assert.deepEqual(asked, [{ from: 5000, shown: false }]);
   assert.deepEqual(await leaveTidy(run({ cfg: { agent: { leaveTidy: false } } }), {}, { front, book, tidy: null }), []);
   await leaveTidy(run(), { pages: "keep" }, { front, book, tidy: null }); assert.equal(asked.length, 1);
+  const web = async () => ({ name: "Safari" }), say = (w) => ({ ...run(), said: [w] });
+  await leaveTidy(say("show me the page with the zoo's prices"), {}, { front: web, book, tidy: null }); assert.deepEqual(asked.at(-1), { from: 5000, shown: true, searches: true });
+  await leaveTidy(say("google the zoo and the castle"), {}, { front: web, book, tidy: null }); await leaveTidy(say("how high is K2"), { pages: "keep" }, { front: web, book, tidy: null }); assert.equal(asked.length, 2);
 });
 test("two windows beside each other are put there again only when another app came over them since", async () => {
   let t = 1000; const ops = [], tidy = new Tidy({ op: async (_n, a) => { ops.push(a.apps); return { left: {}, placed: {} }; }, now: () => t, wait: async (ms) => { t += ms; } });
