@@ -1,7 +1,7 @@
-// Words in a text file of the user's are changed where they stand: "write the name with a capital and the dates as 7 April" is one call for each file.
+// Words in a text file of the user's are changed where they stand: "write the name with a capital and the dates as 7 April" is one call, for one file or for many of a folder.
 // Only when the person asked for a change in their own words, only the places that are named, and what stood there before can be put back.
 import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, extname } from "node:path";
+import { basename, extname, join } from "node:path";
 import { heardText } from "../../rules/index.js";
 import { notThere } from "../../rules/near-names.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
@@ -20,7 +20,7 @@ export function mayChange(said, now = Date.now()) {
 }
 const count = (text, part) => text.split(part).length - 1;
 
-export async function changeText({ path, changes, undo }, { home, said = heardText(), now = Date.now() }) {
+async function changeOne({ path, changes, undo }, { home, said = heardText(), now = Date.now() }) {
   const file = resolveHomePath(path, { home, searchDesktop: true }), name = file.replace(home, "~");
   if (!existsSync(file)) return { text: notThere("file", file, { home }) };
   if (!lstatSync(file).isFile() || basename(file).startsWith(".") || !KINDS.has(extname(file).toLowerCase()) || lstatSync(file).size > MOST) return { text: "error: change works on plain text files only (.txt, .md, .csv, .tsv)" };
@@ -47,3 +47,20 @@ export async function changeText({ path, changes, undo }, { home, said = heardTe
   before.set(file, old); rememberWritten(file);
   return { text: `ok: changed ${name} (undo: true puts it back). It says now:\n${text.slice(0, 1500)}${text.length > 1500 ? "\n… (cut)" : ""}` };
 }
+
+/** One file (path, changes), or many of the folder `path`: files [{file, changes}] each with its own changes, names with the same changes for all. */
+export async function changeText(args, more) {
+  const own = (Array.isArray(args.files) ? args.files : []).map((f) => (typeof f === "string" ? { file: f } : f)), names = Array.isArray(args.names) ? args.names : [];
+  const list = [...own, ...names.filter((n) => !own.some((f) => f?.file === n)).map((file) => ({ file }))];
+  if (!list.length) return await changeOne(args, more);
+  if (list.some((f) => typeof f?.file !== "string" || !f.file)) return { text: 'error: files is a list of {file: "its name in path", changes: [{from, to}]}' };
+  const done = [], wrong = [];
+  for (const { file, changes = [], undo = args.undo } of list) {
+    const path = /^[~/]/.test(file) || !args.path ? file : join(args.path, file), all = undo ? undefined : [...changes, ...(args.changes ?? [])];
+    const { text } = await changeOne({ path, changes: all, undo }, more);
+    if (text.startsWith("ok")) done.push(undo ? file : `## ${file}\n${text.slice(text.indexOf("\n") + 1).slice(0, 400)}`); else wrong.push(`${file}: ${text}`);
+  }
+  const head = done.length ? `ok: ${undoWord(args)} ${done.length} of ${list.length} files` : `error: none of the ${list.length} files was changed`;
+  return { text: [head, ...(wrong.length ? [`NOT changed:\n${wrong.join("\n").slice(0, 4000)}`] : []), ...(done.length ? [`${args.undo ? "As before" : "They say now"}:\n${done.join("\n").slice(0, 12_000)}`] : [])].join("\n") };
+}
+const undoWord = ({ undo }) => (undo ? "put back" : "changed");

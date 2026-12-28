@@ -29,3 +29,14 @@ test("a place that is not there or not clear changes nothing; line ends and lett
   put("d2.txt", "x"); await go("~/d2.txt", [{ from: "x", to: "y" }], "change it"); put("d2.txt", "the user's"); assert.match(await go("~/d2.txt", [], "", { undo: true }), /^error/); assert.equal(says("d2.txt"), "the user's");
   for (const p of ["~/.zshrc", "~/a.sh", "/etc/hosts", "~/none.txt"]) assert.match(await go(p, [{ from: "a", to: "b" }], "change it").catch((e) => `error: ${e.message}`), /^error/, p);
 });
+
+test("many files of a folder are changed in one call, each its own way or all the same; one that does not fit is named and the rest is done", async () => {
+  for (const [n, t] of [["p1.txt", "bean 4/7"], ["p2.txt", "leek 5/1"], ["p3.txt", "kale"]]) put(n, t);
+  const many = async (args, said) => (await changeText({ path: "~", ...args }, { home, said })).text;
+  assert.match(await many({ files: [{ file: "p1.txt", changes: [{ from: "4/7", to: "7 April" }] }] }, "What do they say?"), /^error: none/); assert.equal(says("p1.txt"), "bean 4/7");
+  const r = await many({ files: [{ file: "p1.txt", changes: [{ from: "bean 4/7", to: "Bean 7 April" }] }, { file: "p2.txt", changes: [{ from: "leek 5/1", to: "Leek 1 May" }] }, { file: "p3.txt", changes: [{ from: "cabbage", to: "Cabbage" }] }], changes: [{ from: "", to: "Checked: yes" }] }, "Change the cards");
+  assert.match(r, /^ok: changed 2 of 3 files\nNOT changed:\np3\.txt: error: “cabbage” does not stand/); assert.match(r, /## p1\.txt\nBean 7 April\nChecked: yes/);
+  assert.equal(says("p2.txt"), "Leek 1 May\nChecked: yes\n"); assert.equal(says("p3.txt"), "kale");
+  assert.match(await many({ names: ["p1.txt", "p2.txt"], changes: [{ from: "yes", to: "no" }] }, "Write no instead"), /^ok: changed 2 of 2/); assert.equal(says("p1.txt"), "Bean 7 April\nChecked: no\n");
+  assert.match(await many({ names: ["p1.txt", "p2.txt"], undo: true }, "undo"), /^ok: put back 2 of 2/); assert.equal(says("p1.txt"), "Bean 7 April\nChecked: yes\n");
+});
