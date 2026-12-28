@@ -33,7 +33,7 @@ const SAYS_NOTHING = new Set("please now ok okay thanks thank you for me then an
 
 export class Live {
   /** `act(calls, words)` -> { ok, text, undo }, `agent(words, context)` -> a run, or null when none may start; the rest for tests. */
-  constructor({ act, agent = () => null, plan = planPart, understand = null, ahead = null, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, ahead, log, now, timers }); this.takes = new Map(); }
+  constructor({ act, agent = () => null, plan = planPart, understand = null, ahead = null, begins = () => {}, log = () => {}, now = Date.now, timers = globalThis }) { Object.assign(this, { act, agent, plan, understand, ahead, begins, log, now, timers }); this.takes = new Map(); }
 
   /** The words so far. `first`: said right after the name, so they are for Jarvis. `final`: nothing more comes. `quiet`: the voice has stopped for now. */
   heard(take, raw, { first = true, final = false, quiet = false } = {}) {
@@ -55,6 +55,7 @@ export class Live {
     this.better(t);
     if (back || (t.back && list.length < t.did.length)) this.shorten(t, list.length);
     t.back = back;
+    if (first) this.begins(text); // the screen is cleared as soon as an app is named (clear-stage.js)
     this.lookAhead(t);
     this.go(t);
     return t;

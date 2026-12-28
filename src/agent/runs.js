@@ -13,7 +13,7 @@ import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { agentSettings, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
-import { Threads } from "./thread.js";
+import { Threads } from "./thread.js"; import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
@@ -142,6 +142,7 @@ export class RunManager extends RunWords {
     const live = provider || begun ? null : goOn(this, instruction, { context, thread, speak, shortcutOnly, missingPermissions, after });
     if (live?.run) return live.run;
     if (live) ({ instruction, context, after } = live);
+    if (!provider && worksInFront(this.rt)) void clearStageOf(this.rt).begin(instruction); // nothing foreign on the screen, before any model is asked
     context = this.early.into(instruction, context);
     const early = this.clauses.left(instruction); // the parts done while they were still speaking
     if (early.did.length) { this.rt.log?.(`voice early: ${early.did.length} parts were done already`); instruction = early.rest; context = { ...context, did: early.did.join("; ") }; }

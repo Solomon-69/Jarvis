@@ -1,4 +1,5 @@
 // Puts live.js to work in the service: who acts, who thinks, and what becomes of the whole sentence when it comes.
+import { worksInFront } from "../stage.js"; import { clearStageOf } from "../clear-stage.js";
 import { isOff } from "../switches.js";
 import { plainRequest } from "../intent.js";
 import { agentSettings } from "../settings.js";
@@ -33,7 +34,7 @@ const notWhich = (runs, u) => u && { peek: (words) => (whichOn(runs) && whichBeg
 
 export function makeLive(runs) {
   const act = actor(runs), log = (s) => runs.rt?.log?.(s), ahead = aheadOf(runs, { act, log });
-  return new Live({ log, act, ahead, understand: runs.rt ? notWhich(runs, understandOf(runs.rt)) : null, agent: (words, { live, speaking, after, first }) => {
+  return new Live({ log, act, ahead, begins: (words) => { if (worksInFront(runs.rt)) void clearStageOf(runs.rt).begin(words); }, understand: runs.rt ? notWhich(runs, understandOf(runs.rt)) : null, agent: (words, { live, speaking, after, first }) => {
     if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;
     if (instantPlan(words) || keepPlan(words) || (whichOn(runs) && whichBegun(words)) || (gamesOn(runs) && gamePlan(words)) || (deskOn(runs) && deskPlan(words))) return null; // answered by Jarvis itself once it is whole

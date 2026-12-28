@@ -35,7 +35,7 @@ export function showsAt(name, args = {}, out = {}) {
   if (name === "mac_settings") return args.page ? { app: "System Settings" } : null;
   if (name === "files") {
     if (!FOLDER_ACTIONS.has(args.action)) return null;
-    const at = full(args.action === "move" ? args.to : args.path);
+    const at = full(args.action === "move" ? args.to : args.path ?? /(~?\/[^\n]+?) is made/.exec(out.text ?? "")?.[1]); // "a folder called X in Documents" has no path, only the answer has
     return at ? { app: "Finder", folder: at } : null;
   }
   return SHOWN_IN[name] ? { app: SHOWN_IN[name] } : null;

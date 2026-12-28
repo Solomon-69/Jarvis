@@ -1,7 +1,7 @@
 // A clean stage for each task (28 Dec 2026): the films showed Claude behind everything, and the calculator of one task still there in the next.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ClearStage } from "../src/agent/clear-stage.js";
+import { ClearStage, namedIn } from "../src/agent/clear-stage.js";
 
 const made = (over = {}) => { const seen = []; let t = 1e6; const s = new ClearStage({ op: async (n, a) => { seen.push({ n, keep: [...a.keep], front: a.front }); return { hidden: [], docked: ["Claude"], ms: 4 }; }, now: () => t, who: { apart: false, busy: false }, ...over }); return { s, seen, later: (ms) => { t += ms; } }; };
 
@@ -35,4 +35,13 @@ test("what stands in front stays when the words are about it", async () => {
   const { s, seen } = made();
   await s.for("Notes", "Put a summary of this page into a note.");
   assert.equal(seen[0].front, true);
+});
+
+test("an app the words name is made room for before any step", async () => {
+  assert.deepEqual(namedIn("Make an Excel file called Plants in my documents and open it"), ["Microsoft Excel"]);
+  assert.deepEqual(namedIn("Please find out online when the zoo is open. Then make a page in TextEdit"), ["browser", "TextEdit"]);
+  assert.deepEqual(namedIn("Make a folder called Winter photos on my desktop"), []);
+  assert.equal(namedIn("What is Excel?"), null); assert.equal(namedIn("Turn the volume down"), null);
+  const { s, seen } = made(); await s.begin("Search the web for zoos"); await s.for("com.apple.Safari", "Search the web for zoos");
+  assert.deepEqual(seen.map((x) => x.keep), [["safari"]]);
 });
