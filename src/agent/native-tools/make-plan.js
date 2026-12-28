@@ -18,7 +18,7 @@ slots: what there is to fill, in order: {Day: ["Mon", …], Lesson: [1, 2, 3], R
 put: what goes in: [{Class: ["5A", "5B"], Subject: "Maths", Teacher: "Weber", times: 4}] (lists: one of each combination; times: how often, or [least, most]; with a range, or fill: true, every slot is filled). {pairs: ["A", "B", "C"]}: everybody against everybody, as Home and Away.
 rules, each one object; if, unless and where narrow it down, weekday names and "weekend" fit dates:
 {each: "Teacher", in: ["Day", "Lesson"], most: 1} counts: no teacher twice in one lesson (also least; each: ["Class", "Subject"]; in left out: in all; each: "Home|Away" for teams)
-{if: {Subject: "Science"}, only: {Room: "Lab"}}; {if: {Teacher: "Silva"}, never: {Day: "Fri"}}; {unless: {Subject: "Science"}, never: {Room: "Lab"}}
+{if: {Subject: "Science"}, only: {Room: "Lab"}}; {if: {Teacher: "Silva"}, never: {Day: "Fri"}}; {unless: {Subject: "Science"}, never: {Room: "Lab"}}; {if: {"Home|Away": "Bears"}, never: {Round: 3}}
 {each: "Person", by: "Date", after: {Shift: "night"}, never: {Shift: ["early", "night"]}} what must not follow on the next one
 {each: "Person", by: "Date", free: "weekend", least: 1} or free: [["Mon", "Tue"], …]; {each: "Person", by: "Date", row: 5} at most 5 in a row
 {together: [["Ivy", "Emma"], …]}; {apart: [["Ada", "Ugo"], …]} (in: ["Table"] when a slot has more parts)

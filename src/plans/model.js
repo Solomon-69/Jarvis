@@ -49,7 +49,7 @@ function checked(rule, n, fields, dims) {
   const both = new Set([...fields, ...dims]);
   for (const k of ["if", "unless", "where", "only", "never", "after"]) if (rule[k] !== undefined) {
     if (!rule[k] || typeof rule[k] !== "object" || Array.isArray(rule[k])) bad(`${k} is {name: value}`);
-    known(Object.keys(rule[k]), k === "only" || k === "never" || k === "after" ? dims : both, "field or slot");
+    known(Object.keys(rule[k]).flatMap((f) => f.split("|")), k === "only" || k === "never" || k === "after" ? dims : both, "field or slot");
   }
   if ((rule.after || rule.row || rule.free) && !rule.by) bad("by is missing: the slot that is counted along, such as Day");
   if (rule.after && !rule.never) bad("after needs never: what must not follow");
@@ -80,8 +80,8 @@ export function blocksOf(rule, dim) {
   return out;
 }
 
-/** Does a thing in a place meet {Field: value, Slot: value}? */
-export const meets = (thing, place, wanted) => Object.entries(wanted ?? {}).every(([k, w]) => fits(thing.fields[k] ?? place[k] ?? "", w));
+/** Does a thing in a place meet {Field: value, Slot: value}? "Home|Away" is met by either of the two. */
+export const meets = (thing, place, wanted) => Object.entries(wanted ?? {}).every(([k, w]) => k.split("|").some((f) => fits(thing.fields[f] ?? place[f] ?? "", w)));
 export const concerned = (rule, thing, place) => meets(thing, place, rule.if) && !(rule.unless && meets(thing, place, rule.unless)) && meets(thing, place, rule.where);
 /** Who a rule counts for: "Home|Away" counts a match for both teams. */
 export const keysOf = (rule, thing) => list(rule.each ?? []).reduce((all, f) => all.flatMap((a) => f.split("|").map((x) => `${a}${a && " "}${thing.fields[x] ?? ""}`)), [""]);

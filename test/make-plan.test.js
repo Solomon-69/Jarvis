@@ -47,8 +47,8 @@ test("seats: together, apart, and a table that is taken away", async () => {
 });
 
 test("everybody against everybody, once a round, and at most two days in a row", async () => {
-  const cup = modelOf({ slots: { Round: [1, 2, 3, 4, 5], Pitch: [1, 2, 3] }, put: [{ pairs: ["A", "B", "C", "D", "E", "F"] }], rules: [{ each: "Home|Away", in: "Round", most: 1 }] }), r = await solve(cup);
-  assert.equal(r.left, 0); assert.deepEqual(broken(cup, r.plan), []);
+  const cup = modelOf({ slots: { Round: [1, 2, 3, 4, 5], Pitch: [1, 2, 3] }, put: [{ pairs: ["A", "B", "C", "D", "E", "F"] }], rules: [{ each: "Home|Away", in: "Round", most: 1 }, { if: { "Home|Away": "F" }, never: { Pitch: 1 } }] }), r = await solve(cup);
+  assert.equal(r.left, 0); assert.deepEqual(broken(cup, r.plan), []); assert.ok(r.plan.every((x) => cup.places[x.place].Pitch !== "1" || !Object.values(cup.things[x.thing].fields).includes("F")));
   const row = modelOf({ slots: { Day: "2027-03-01..2027-03-09" }, put: [{ P: ["a", "b"], times: [4, 5] }], rules: [{ each: "P", by: "Day", row: 2 }] }), s = await solve(row); assert.deepEqual(broken(row, s.plan), []);
 });
 
