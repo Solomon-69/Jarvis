@@ -10,6 +10,31 @@ export const isRich = (file) => Object.hasOwn(KINDS, extname(String(file)).toLow
 /** A whole page written as HTML: for a page of TextEdit it is how it is to look, not words to be read as code (a table of opening hours stood there as
  * "<tr><td>", and putting it right took 30 s: c1, 28 Dec 2026). A file ending in .html keeps the code. */
 export const isPage = (text) => /^\s*(?:<!doctype html\b|<(?:html|head|body|h[1-6]|table|p|div|ul|ol)\b)/i.test(String(text)) && /<\/(?:html|body|h[1-6]|table|p|div|ul|ol)>/i.test(String(text));
+const ROW = /^\s*\|(.*)\|\s*$/, RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|?)+\s*$/, HEAD = /^(#{1,3})\s+(.+)$/, POINT = /^\s*[-*•]\s+(.+)$/;
+const inline = (s) => s.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const cells = (line) => ROW.exec(line)[1].split(/(?<!\\)\|/).map((c) => inline(c.replace(/\\\|/g, "|")));
+/** A page written with the short marks "# title" and "| cell | cell |" as HTML; every other text as it was. A third of what Claude writes for a table in HTML
+ * is tags, and each second it writes is waited for (28 Dec 2026). Only a text with a real table is taken for one: at least two rows with as many cells. */
+export function fromMarks(text) {
+  const lines = String(text).replace(/\r\n/g, "\n").split("\n"), rows = lines.filter((l) => ROW.test(l) && !RULE.test(l));
+  if (isPage(text) || rows.length < 2 || cells(rows[0]).length < 2 || cells(rows[0]).length !== cells(rows[1]).length) return text;
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i], h = HEAD.exec(l);
+    if (ROW.test(l)) {
+      const table = [];
+      for (; i < lines.length && (ROW.test(lines[i]) || RULE.test(lines[i])); i++) if (!RULE.test(lines[i])) table.push(cells(lines[i]));
+      i--;
+      out.push(`<table>${table.map((r, n) => `<tr>${r.map((c) => (n ? `<td>${c}</td>` : `<th>${c}</th>`)).join("")}</tr>`).join("")}</table>`);
+    } else if (h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+    else if (POINT.test(l)) {
+      const list = [];
+      for (; i < lines.length && POINT.test(lines[i]); i++) list.push(`<li>${inline(POINT.exec(lines[i])[1])}</li>`);
+      i--; out.push(`<ul>${list.join("")}</ul>`);
+    } else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  return out.join("\n");
+}
 const BARE = '<style>body{font-family:Helvetica;font-size:12pt}h1{font-size:18pt}td,th{border:1px solid #999;padding:5px;text-align:left}</style>';
 const whole = (raw) => { const html = /<style\b|\bstyle=|\bborder=/i.test(raw) ? raw : /<head\b[^>]*>/i.test(raw) ? raw.replace(/<head\b[^>]*>/i, (m) => m + BARE) : /<html\b[^>]*>/i.test(raw) ? raw.replace(/<html\b[^>]*>/i, (m) => m + BARE) : `<html>${BARE}<body>${raw}</body></html>`, t = /<html\b/i.test(html) ? html : `<html><body style="font-family: Helvetica; font-size: 12pt">${html}</body></html>`; return /<meta[^>]+charset/i.test(t) ? t : t.replace(/<html\b[^>]*>/i, (m) => `${m}<meta charset="utf-8">`); };
 

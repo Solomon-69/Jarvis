@@ -1,5 +1,5 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
-import { isPage, isRich, textIn, writeText } from "./rich-text.js";
+import { fromMarks, isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
@@ -51,7 +51,7 @@ export const PAGES_PROPERTIES = {
 export const TEXTEDIT_HELP = "Write plain text or code (such as HTML) in TextEdit and optionally save it to a file inside the user's home folder, without rich-text escaping or Save dialogs.";
 export const TEXTEDIT_PROPERTIES = {
   action: { type: "string", enum: ["write_document", ...TABLE_ACTIONS], description: "edit_table does cells, remove_rows, add_rows (above a total), sort_by, style, in this order" },
-  text: { type: "string", description: "write_document: plain text; or HTML with save_path .rtf: a page with headings, tables and text around them" },
+  text: { type: "string", description: "write_document: plain text; with save_path .rtf also a page with a table: \"# Title\", rows as \"| cell | cell |\" (headings first, no line of dashes), text below it" },
   rows: { type: "array", description: "create_table: rows, the headings first", items: { type: "array", items: { type: "string" } } },
   title: { type: "string", description: "create_table: a heading over it" },
   document: { type: "string", description: "The open page meant, when not the front one" },
@@ -225,6 +225,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   if (args.save_path) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
+    if (isRich(target)) args = { ...args, text: fromMarks(args.text) };
     checkWrite(target);
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });

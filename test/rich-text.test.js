@@ -16,3 +16,11 @@ test("a page of words is a real .rtf or .docx, accents and all, and a .txt stays
   }
   assert.ok(isRich("X.RTF")); assert.ok(!isRich("x.md")); assert.equal(await textIn(join(dir, "none.rtf"), exec), null);
 });
+
+test("short marks become a page: title, table, list and bold; signs stay signs; anything without a real table stays as it is", async () => {
+  const { fromMarks, isPage } = await import("../src/agent/native-tools/rich-text.js");
+  const page = fromMarks("# Oslo with the children\n| Place | Adult |\n|---|:--:|\n| Fram <Museum> | 180 kr & more |\n| a \\| b | **free** |\n\nBook the Fram first.\n- one\n- two");
+  assert.ok(isPage(page));
+  assert.equal(page, "<h1>Oslo with the children</h1>\n<table><tr><th>Place</th><th>Adult</th></tr><tr><td>Fram &lt;Museum&gt;</td><td>180 kr &amp; more</td></tr><tr><td>a | b</td><td><b>free</b></td></tr></table>\n<p>Book the Fram first.</p>\n<ul><li>one</li><li>two</li></ul>");
+  for (const same of ["Dear Anna,\n- milk\n- bread", "# only a title", "a | b\nc | d", "| one row | only |", "| x |\n| y |", "<h1>Page</h1><table><tr><td>| a | b |</td></tr></table>"]) assert.equal(fromMarks(same), same);
+});
