@@ -16,6 +16,6 @@ test("Contacts and Phone stay shut when nobody is to be called", () => {
 });
 test("GeoGuessr by its sound", async () => {
   const { heardNames } = await import("../src/agent/plain-speech.js");
-  for (const w of ["Giogusa", "GeoGooser", "Giagusa", "Geodusa", "Geogooser", "Geo guesser"]) assert.match(heardNames(`Open Safari and play ${w}.`), /^Open Safari and play GeoGuessr\.$/i, w);
+  for (const w of ["Giogusa", "GeoGooser", "Giagusa", "Geodusa", "Geogooser", "Geo guesser", "G guesser"]) assert.match(heardNames(`Open Safari and play ${w}.`), /^Open Safari and play GeoGuessr\.$/i, w);
   assert.equal(heardNames("play Geology for kids"), "play Geology for kids");
 });
