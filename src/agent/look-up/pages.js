@@ -2,7 +2,7 @@
 // with their hours and prices took 32 pages one after another and 106 s (c1, 28 Dec 2026). Only in Safari, where Jarvis may already talk to it.
 import { place, placesOn } from "./facts.js";
 
-const FIRST_MS = 500, AGAIN_MS = 350, LAST_MS = 7000, FOLLOW_MS = 3800, STANDS_MS = 1500, LITTLE = 200, EACH_NAME = 2, MOST = 8;
+const FIRST_MS = 500, AGAIN_MS = 350, LAST_MS = 7000, FOLLOW_MS = 3800, STANDS_MS = 1500, LITTLE = 200, EACH_NAME = 2, MOST = 8, OWN_PAGE = 650;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Facts that have several values (an adult and a child, summer and winter), and that the place itself knows best. */
@@ -40,7 +40,7 @@ export class One {
 /** One page by its address: what it says of each fact. */
 export class PageOne extends One {
   constructor(url, facts) { super(host(url), facts, url); }
-  find(text) { return this.facts.map((f) => placesOn(text, f)); }
+  find(text) { return this.facts.map((f) => placesOn(text, f, OWN_PAGE)); }
   say(n) {
     const head = n === " " ? `   ${this.at ?? this.url}` : `${n}. ${this.at ?? this.url}${this.title ? ` “${this.title.slice(0, 70)}”` : ""}`;
     if (!this.text) return `${head}: the page could not be read`;

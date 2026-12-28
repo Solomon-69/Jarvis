@@ -5,7 +5,7 @@
 import { hands as theHands } from "../hands.js";
 import { isBrowser } from "./weblink.js";
 
-const LOOK_MS = 700, SOON = [0, 600], LATER = [0, 600, 2500, 6000], KEPT = 200, LATE_MS = 1500;
+const LOOK_MS = 700, CLOSE_LOOK_MS = 3000, SOON = [0, 600], LATER = [0, 600, 2500, 6000], KEPT = 200, LATE_MS = 1500;
 const low = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "");
 const is = (w, name) => !!low(name) && [w.app, w.bundle, w.name, w.id].some((v) => typeof v === "string" && low(v) === low(name));
 const tabsOf = (at, window) => (at?.tabs ?? []).filter((t) => t.window === window);
@@ -67,7 +67,7 @@ export class Opened {
   }
   doubtful(t) { return this.theirs.has(t.title) && !this.mine.find((m) => m.tab === t.key)?.titles?.has(t.title); }
 
-  look(names = []) { return this.op("opened", { tabs: [...new Set(names.filter(isBrowser))] }, LOOK_MS); }
+  look(names = [], ms = LOOK_MS) { return this.op("opened", { tabs: [...new Set(names.filter(isBrowser))] }, ms); }
 
   add(entry) {
     const e = { ...entry, talk: this.talk(), at: this.now() }, same = (m) => m.window === e.window && m.tab === e.tab && m.launched === e.launched;
@@ -123,14 +123,16 @@ export class Opened {
    * (`shown`), and so does everything that was there before. Resolves to the names of what was closed. */
   async closeRead({ from = 0, shown = false } = {}) {
     await Promise.race([this.lateWeb, this.wait(LATE_MS)]);
-    const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => m.tab && of(m));
+    const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => (m.tab || m.window) && of(m));
     if (!mine.length) return [];
-    const first = await this.look(), browsers = first.apps.map((a) => a.name).filter(isBrowser), at = browsers.length ? await this.look(browsers) : first;
+    const first = await this.look([], CLOSE_LOOK_MS), browsers = first.apps.map((a) => a.name).filter(isBrowser), at = browsers.length ? await this.look(browsers, CLOSE_LOOK_MS) : first;
     this.note(at);
     const own = (t) => this.mine.some((m) => m.tab === t.key && of(m)) && !this.doubtful(t), stays = (t) => shown && t.active && at.windows.find((w) => w.id === t.window)?.bundle === at.front;
     const tabs = at.tabs.filter((t) => own(t) && !stays(t));
     // A window of its own whose tabs all go is closed as a whole; the last tab of a window that was there before is never closed.
-    const windows = at.windows.filter((w) => this.mine.some((m) => m.window === w.id && !m.tab && of(m)) && tabsOf(at, w.id).length > 0 && tabsOf(at, w.id).every((t) => tabs.includes(t)));
+    // One with a single tab may show no row of tabs at all: then it goes when nobody else has put a tab into it.
+    const all = (w) => { const row = tabsOf(at, w.id); return row.length ? row.every((t) => tabs.includes(t)) : !(shown && w.bundle === at.front); };
+    const windows = at.windows.filter((w) => isBrowser(w.app) && this.mine.some((m) => m.window === w.id && !m.tab && !m.shared && of(m)) && all(w));
     const single = tabs.filter((t) => !windows.some((w) => w.id === t.window)), last = (t) => tabsOf(at, t.window).every((o) => single.includes(o)) && tabsOf(at, t.window)[0] === t;
     const go = single.filter((t) => !last(t));
     if (!windows.length && !go.length) return [];

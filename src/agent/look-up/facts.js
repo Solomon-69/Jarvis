@@ -73,14 +73,14 @@ export function place(text, name, fact) {
 const EACH = 420;
 /** What the page of one place, opened by its address, says of `fact`: up to EACH characters in the page's own words, or null. The name counts for
  * nothing here, since the whole page is about it; the fact's own words do ("child price": also the line with "Child"). */
-export function placesOn(text, fact) {
+export function placesOn(text, fact, each = EACH) {
   const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x));
   const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)));
   if (!lines.length) return null;
   const hits = (l) => { const low = ` ${plain(l)} `; return own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
   // "10:00 - 18:00 daily" says little without the short line above it: "April to September".
   const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), above = (l) => { const i = l.length < 60 ? all.indexOf(l) : -1, b = all[i - 1]; return i > 0 && b.length < 40 && !lines.some((x) => x.startsWith(b)) ? `${b}: ${l}` : l; };
-  let room = EACH;
+  let room = each;
   const kept = lines.map((l, i) => ({ l: above(l).slice(0, LONGEST), i, n: hits(l) })).filter((x) => x.n || !w.strong.length).sort((a, b) => b.n - a.n || a.i - b.i).filter((x) => room >= x.l.length + 3 && (room -= x.l.length + 3));
   return kept.length ? kept.sort((a, b) => a.i - b.i).map((x) => x.l).join(" | ") : null;
 }
