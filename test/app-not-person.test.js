@@ -14,3 +14,8 @@ test("a call stays a call", () => {
 test("Contacts and Phone stay shut when nobody is to be called", () => {
   assert.equal(callsUnasked("Contacts", "open Safari and play GeoGuessr"), true); assert.equal(callsUnasked("Phone", "phone Asaf"), false); assert.equal(callsUnasked("Safari", "open Safari"), false);
 });
+test("GeoGuessr by its sound", async () => {
+  const { heardNames } = await import("../src/agent/plain-speech.js");
+  for (const w of ["Giogusa", "GeoGooser", "Giagusa", "Geodusa", "Geogooser", "Geo guesser"]) assert.match(heardNames(`Open Safari and play ${w}.`), /^Open Safari and play GeoGuessr\.$/i, w);
+  assert.equal(heardNames("play Geology for kids"), "play Geology for kids");
+});

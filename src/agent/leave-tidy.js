@@ -2,6 +2,7 @@
 // had only read were left open and one window lay over another). Jarvis knows what it opened itself (opened.js), so this needs no further answer from
 // Claude: the pages it only read go, and two windows that were put beside each other are to be seen again. Nothing of the user's is touched.
 // Off: agent.leaveTidy: false.
+import { ASKED_SEARCH } from "./look-up/asked.js";
 import { isBrowser } from "./weblink.js";
 import { openedOf } from "./opened.js";
 import { tidyOf } from "./tidy.js";
@@ -10,7 +11,6 @@ import { tidyOf } from "./tidy.js";
 const WANTS_PAGES = /\b(?:open|show|leave|keep|bring up|pull up|ouvre|montre|laisse|abre|muestra|deja)\b[^.;!?]{0,70}\b(?:tabs?|web ?pages?|(?:web)?sites?|links?|articles?|pages? (?:about|of|on|for|sur|de)|onglets?|pesta[ñn]as?)\b/i;
 /** They asked for a search itself: then its results are what they want to see. */
 const WANTS_SEARCH = /\b(?:search|google|duckduckgo|bing|ecosia|results?|such\w*|cherche\w*|recherche\w*|busca\w*)\b/i;
-const ASKED_SEARCH = /^(?:please )?(?:(?:can|could) you )?(?:search|google|look up)\b/i;
 const ADDRESS = /\b[\w-]+\.(?:com|org|net|io|eu|fr|co\.uk|de|es|gov|edu)\b/i;
 
 /** "close", "keep" or null (nobody can tell): what becomes of the pages this task opened. `pages`: what Claude said with its answer. */

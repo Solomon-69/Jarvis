@@ -3,6 +3,7 @@
 // one before it. Reading behind the others is only for Safari and only where Jarvis may already talk to it (live/says.js); elsewhere the
 // pages are read one after another in front. Nothing is decided here and nothing is kept: which figure is right is for Claude.
 // Off: agent.lookUp: false or OPENSKYDIVE_LOOK_UP=0.
+import { ASKED_SEARCH } from "../look-up/asked.js";
 import { hands } from "../../hands.js";
 import { applescript } from "../../osa/pool.js";
 import { whichBrowser } from "../browser.js";
@@ -148,7 +149,7 @@ async function runPages({ pages, facts, keep }, { browser, may, script, now, pau
 
 export async function runLookUp({ names: n, facts: f, site, pages: g, keep } = {}, { rt, signal, agent } = {}, { script = applescript, may = mayNow, pause = wait, now = Date.now, browser = whichBrowser, tab = openTab } = {}) {
   if (rt?.cfg?.agent?.lookUp === false || isOff("OPENSKYDIVE_LOOK_UP")) return { text: "error: look_up is switched off: open and read the pages one by one" };
-  const pages = list(g), names = list(n), facts = list(f), x = rt?.engine?.x, stay = keep === true;
+  const pages = list(g), names = list(n), facts = list(f), x = rt?.engine?.x, stay = keep === true || (names.length === 1 && ASKED_SEARCH.test([agent?.said].flat().join(" ").trim())); // "Search the web for …": its page is what they want to see
   const show = rt && !hands.apart && (await import("../stage.js")).worksInFront(rt) ? async () => { (await import("../tidy.js")).tidyOf(rt).opened("Safari"); await x?.raise?.("Safari"); } : null; // the pages it reads are seen
   if (pages.length && !names.length) return runPages({ pages, facts, keep: stay }, { browser, may, script, now, pause, signal, log: rt?.log, show });
   const no = against(names, facts, site);

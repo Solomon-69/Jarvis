@@ -242,6 +242,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
   } finally {
     await parade?.end();
     log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
+    if (keep && show && Number(every[0]?.index) > 0) await script(`tell application "Safari" to set current tab of window id ${at.window} to tab ${every[0].index} of window id ${at.window}`, { timeout: 1500 }).catch(() => {}); // the page they asked for, in front
     const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
     if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }); // before the answer: Jarvis's book of what it opened looks at the tabs right after it
   }
