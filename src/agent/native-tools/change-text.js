@@ -31,7 +31,8 @@ async function changeOne({ path, changes, undo }, { home, said = heardText(), no
     writeFileSync(file, before.get(file)); before.delete(file); rememberWritten(file);
     return { text: `ok: ${name} is as it was before` };
   }
-  if (!Array.isArray(changes) || !changes.length || changes.some((c) => typeof c?.from !== "string" || typeof c?.to !== "string")) return { text: 'error: changes is a list of {from: "the words that stand there", to: "the new words"}; from "" adds a last line' };
+  if (!Array.isArray(changes) || !changes.length || changes.some((c) => typeof c?.from !== "string" || (typeof c.to !== "string" && !(c.from && (c.color ?? c.colour))))) return { text: 'error: changes is a list of {from: "the words that stand there", to: "the new words"}; from "" adds a last line; in a Word file color: "blue" colours them, without to they stay the same' };
+  if (!isWord(file) && changes.some((c) => c.color ?? c.colour)) return { text: `error: only a Word file has colours, ${name} is plain; nothing was changed` };
   if (!isOwnFile(file) && !mayChange(said, now)) return { text: `error: ${name} is the user's, and they did not ask for a change in it: write a new file instead` };
   const old = readFileSync(file);
   if (isWord(file)) {

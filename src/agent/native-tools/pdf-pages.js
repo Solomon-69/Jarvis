@@ -5,16 +5,16 @@ import { dirname, extname } from "node:path";
 import { notThere } from "../../rules/near-names.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { amount, rowsOf } from "./make-table.js";
-import { fromMarks, isPage } from "./rich-text.js";
+import { coloured, fromMarks, isPage, unmarked } from "./rich-text.js";
 import { exec, jxa, resolveHomePath } from "./sh.js";
 
 const MOST = 300, STYLE = "<meta charset=\"utf-8\"><style>body{font-family:Helvetica;font-size:12pt}h1{font-size:20pt}h2{font-size:15pt}h3{font-size:13pt}td,th{border:1px solid #999;padding:5px;text-align:left}</style>";
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), low = (s) => String(s).trim().toLowerCase();
-/** One page's words as HTML: # headings, - points, | tables |, **bold**; every line stays a line of its own, an empty line is a gap. */
+/** One page's words as HTML: # headings, - points, | tables |, **bold**, {red: words}; every line stays a line of its own, an empty line is a gap. */
 export function pageHtml(text) {
   if (isPage(text)) return /<style\b|\bstyle=/i.test(text) ? `<meta charset="utf-8">${text}` : STYLE + text;
   const marked = fromMarks(text); if (marked !== text) return STYLE + marked;
-  const line = (l) => { const h = /^(#{1,3})\s+(.+)$/.exec(l), p = /^\s*[-*•]\s+(.+)$/.exec(l), t = esc(h?.[2] ?? p?.[1] ?? l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); return h ? `<h${h[1].length}>${t}</h${h[1].length}>` : `<div>${p ? `•  ${t}` : t || "<br>"}</div>`; };
+  const line = (l) => { const h = /^(#{1,3})\s+(.+)$/.exec(l), p = /^\s*[-*•]\s+(.+)$/.exec(l), t = coloured(esc(h?.[2] ?? p?.[1] ?? l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")); return h ? `<h${h[1].length}>${t}</h${h[1].length}>` : `<div>${p ? `•  ${t}` : t || "<br>"}</div>`; };
   return STYLE + String(text).split(/\r?\n/).map(line).join("");
 }
 /** "{amount:0.00}" is the amount with two decimals and a point, "{amount:0,00}" with a comma, "{name}" what stands there. */
@@ -52,7 +52,7 @@ export async function writePdf({ path, text, pages, each, only, without }, { run
     const from = resolveHomePath(each, { home, searchDesktop: true }); if (!existsSync(from)) return { text: notThere("file", from, { home }) };
     const { heads, rows, left } = rowsOf(from, { only, without }); if (!rows.length) return { text: "error: no line of the list is left" };
     const one = list.join("\n"); list = rows.map((r) => filled(one, r, heads)); said = `, one for each of ${rows.length} lines${left ? ` (${left} left out)` : ""}: ${rows.map((r) => r[0]).slice(0, 60).join(", ")}. The first says:\n${list[0].slice(0, 600)}`;
-  } else if (/\{\w[^{}]*\}/.test(list.join(""))) said = ". Careful: it still has {blanks} in it, which only `each` fills";
+  } else if (/\{\w[^{}]*\}/.test(unmarked(list.join("")))) said = ". Careful: it still has {blanks} in it, which only `each` fills";
   if (list.length > MOST) return { text: `error: at most ${MOST} pages at once` };
   const counts = JSON.parse(await jxa(SCRIPT(list.map(pageHtml), file), 60_000, run)); rememberWritten(file);
   const long = counts.map((n, i) => (n > 1 ? `${i + 1} (${n} pages)` : null)).filter(Boolean);

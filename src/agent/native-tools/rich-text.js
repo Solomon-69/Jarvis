@@ -11,7 +11,17 @@ export const isRich = (file) => Object.hasOwn(KINDS, extname(String(file)).toLow
  * "<tr><td>", and putting it right took 30 s: c1, 28 Dec 2026). A file ending in .html keeps the code. */
 export const isPage = (text) => /^\s*(?:<!doctype html\b|<(?:html|head|body|h[1-6]|table|p|div|ul|ol)\b)/i.test(String(text)) && /<\/(?:html|body|h[1-6]|table|p|div|ul|ol)>/i.test(String(text));
 const ROW = /^\s*\|(.*)\|\s*$/, RULE = /^\s*\|?(?:\s*:?-{2,}:?\s*\|?)+\s*$/, HEAD = /^(#{1,3})\s+(.+)$/, POINT = /^\s*[-*•]\s+(.+)$/;
-const inline = (s) => s.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+// "{red: words}" are words in a colour. Without a mark for it Claude wrote a whole page of RTF by hand and ended with an old .doc after 28 s (28 Dec 2026).
+const COLOURS = { red: "C00000", blue: "0050C8", green: "1E8232", orange: "D26400", purple: "7828A0", grey: "787878", gray: "787878", brown: "825028", pink: "D2328C", black: "000000" };
+/** "red" or "#c00000" as six hex digits, or null. */
+export const colourOf = (name) => { const s = String(name ?? "").trim().toLowerCase(), hex = /^#?([\da-f]{6})$/.exec(s); return COLOURS[s] ?? (hex ? hex[1].toUpperCase() : null); };
+const MARK = new RegExp(`\\{(${Object.keys(COLOURS).join("|")}|#[\\da-f]{6}):\\s*([^{}]+)\\}`, "gi");
+export const coloured = (html) => html.replace(MARK, (_, c, t) => `<font color="#${colourOf(c)}">${t}</font>`);
+/** The words without their colour marks, for a file that has no colours. */
+export const unmarked = (text) => String(text).replace(MARK, "$2");
+/** { colour, words } of a text that is one marked place as a whole, or null. */
+export const markedWhole = (text) => { const m = new RegExp(`^${MARK.source}$`, "i").exec(String(text)); return m ? { colour: m[1], words: m[2] } : null; };
+const inline = (s) => coloured(s.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"));
 const cells = (line) => ROW.exec(line)[1].split(/(?<!\\)\|/).map((c) => inline(c.replace(/\\\|/g, "|")));
 /** A page written with the short marks "# title" and "| cell | cell |" as HTML; every other text as it was. A third of what Claude writes for a table in HTML
  * is tags, and each second it writes is waited for (28 Dec 2026). Only a text with a real table is taken for one: at least two rows with as many cells. */
