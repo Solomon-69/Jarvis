@@ -24,3 +24,8 @@ test("short marks become a page: title, table, list and bold; signs stay signs; 
   assert.equal(page, "<h1>Oslo with the children</h1>\n<table><tr><th>Place</th><th>Adult</th></tr><tr><td>Fram &lt;Museum&gt;</td><td>180 kr &amp; more</td></tr><tr><td>a | b</td><td><b>free</b></td></tr></table>\n<p>Book the Fram first.</p>\n<ul><li>one</li><li>two</li></ul>");
   for (const same of ["Dear Anna,\n- milk\n- bread", "# only a title", "a | b\nc | d", "| one row | only |", "| x |\n| y |", "<h1>Page</h1><table><tr><td>| a | b |</td></tr></table>"]) assert.equal(fromMarks(same), same);
 });
+
+test("a column of a table is a little wider than its longest word, so that TextEdit does not break it", { skip: process.platform !== "darwin" }, async () => {
+  const f = join(mkdtempSync(join(tmpdir(), "rich-")), "r.rtf"); await writeText(f, "<table><tr><td>Danube</td><td>2,850 km é</td></tr></table>", exec);
+  const w = Number(/\\clwWidth(\d+)/.exec(readFileSync(f, "latin1"))[1]); assert.ok(w > 900 && w < 1400, `${w}`); assert.match(await textIn(f, exec), /2,850 km é/);
+});
