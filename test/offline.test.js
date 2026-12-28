@@ -30,5 +30,6 @@ test("a request that nobody answers ends with plain words, only when the interne
   const ends = [], run = (over = {}) => ({ stats: { tool_calls: 0 }, finish: (ok, text) => ends.push([ok, text]), ...over });
   const good = made({ link: () => true, probe: async () => true }); good.o.watch(run(), good.runs); await good.timers.at(-1)(); assert.equal(ends.length, 0);
   const busy = made({ link: () => true }); busy.o.watch(run({ stats: { tool_calls: 2 } }), busy.runs); await busy.timers.at(-1)(); assert.equal(ends.length, 0);
+  const talking = made({ link: () => true }); talking.o.watch(run(), { ...talking.runs, channel: { attached: () => ({ net: () => 1500 }) } }); await talking.timers.at(-1)(); assert.equal(ends.length, 0); // Claude's answer is coming in
   const off = made({ link: () => true, has: false }); off.o.watch(run(), off.runs); await off.timers[0](); assert.equal(ends[0][0], false); assert.match(ends[0][1], /^The internet does not answer\. I can still do/); assert.equal(off.o.on, true);
 });

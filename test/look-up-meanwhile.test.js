@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { goOn, isWritten, quietAgain, told, waiting } from "../src/agent/look-up/meanwhile.js";
-import { newsOf } from "../src/agent/look-up/pages.js";
+import { newsOf, unread } from "../src/agent/look-up/pages.js";
 import { saidOf } from "../src/agent/look-up/brief.js";
 
 test("the words come once, only when they are there, and only for the task that asked", async () => {
@@ -25,4 +25,7 @@ test("only what is new is told of the pages", () => {
   const page = { text: "x", url: "https://zoo.example", facts: ["adult price"], found: ["Adult: €20 | Sundays: €22"] }, o = { name: "Zoo", pages: [page] };
   assert.equal(newsOf(o, saidOf(["Adult: €20"]), 1), "1. Zoo\n   https://zoo.example\n   adult price: Sundays: €22");
   assert.equal(newsOf(o, saidOf(["Adult: €20 | Sundays: €22"]), 1), null);
+});
+test("a place whose own page was never read is named with its address", () => {
+  assert.deepEqual(unread([{ name: "Zoo", pages: [{ url: "https://zoo.example", text: "" }] }, { name: "Mill", pages: [{ url: "https://mill.example", text: "Open" }] }, { name: "Inn", pages: [] }]), [{ name: "Zoo", urls: ["https://zoo.example"] }, { name: "Inn", urls: [] }]);
 });

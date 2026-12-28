@@ -2,7 +2,7 @@
 // same hours are one line, and marks of the search page and sellers' ratings go. Four places with hours and prices were 12,000 characters, half of them the
 // same price under "adult" and again under "child", and Claude thought 10 to 13 s over them before it wrote (28 Dec 2026). Nothing is decided here: two
 // different figures both stay, whoever says them.
-const MARK = /\s*\[[^\]|]{0,24}(?:surbrillance|highlight|hervorheb|resaltad|evidenzia)[^\]|]*(?:\]|$)\s*/giu, CUT_MARK = /\s*\[\p{Lu}\p{L}{0,4}$/u;
+const MARK = /\s*\[[^\]|]{0,24}(?:surbrillance|highlight|hervorheb|resaltad|evidenzia)[^\]|]*(?:\]|$)\s*/giu, CUT_MARK = /\s*\[(?:\p{Lu}\p{L}{0,4}|(?:Début|Fin|Start|End|Beginning|Anfang|Ende) (?:de|of|der)\b[^\]]*)$/u;
 /** "From US$18.74 · 4.5 (3,398)": what a seller of tickets has under its name, never the price at the place itself. */
 const RATING = /·\s*\d[.,]\d\s*\(\s*\d/u;
 const DAY = /^((?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?)\s*:\s*(.*\d.*)$/iu;
@@ -10,7 +10,7 @@ const same = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The lines of one found text, clean. "Adult: €8 | Adult: €8: Reduced: €4" is "Adult: €8 | Reduced: €4". */
 export function linesOf(found) {
-  const raw = String(found).split(" | ").map((l) => l.replace(MARK, " ").replace(CUT_MARK, "").replace(/\s+/g, " ").trim()).filter((l) => l && !RATING.test(l));
+  const raw = String(found).split(" | ").map((l) => l.replace(/\u2060/g, "").replace(MARK, " ").replace(CUT_MARK, "").replace(/\s+/g, " ").trim()).filter((l) => l && !RATING.test(l));
   // "Tickets: Regular: €15.40 | Regular: €15.40: Kids: free": the second line begins with the end of another one, and only what follows is new.
   const ends = (l) => raw.filter((x) => x !== l).flatMap((x) => { const i = x.indexOf(": "); return i < 0 ? [x] : [x, x.slice(i + 2)]; });
   const short = raw.map((l) => { const head = ends(l).filter((x) => /\d/.test(x) && l.startsWith(`${x}: `)).sort((a, b) => b.length - a.length)[0]; return head ? l.slice(head.length + 2) : l; });

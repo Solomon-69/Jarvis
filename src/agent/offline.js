@@ -57,8 +57,9 @@ export class Offline {
 
   /** A request that has gone to an agent and shows no sign of life: is it the internet? Then its run ends with words that say so. */
   watch(run, runs) {
+    const heard = () => runs?.channel?.attached?.()?.net?.() < this.quietMs; // Claude was thinking, its answer already on the way, and the task ended with "no internet" (28 Dec 2026)
     const t = this.wait(async () => {
-      if (run.result || run.stats?.tool_calls || await this.probe() || await this.probe() || run.result || run.stats?.tool_calls) return;
+      if (heard() || run.result || run.stats?.tool_calls || await this.probe() || await this.probe() || heard() || run.result || run.stats?.tool_calls) return;
       this.begin("the internet does not answer");
       const free = this.take(runs);
       run.finish(false, `${OFFLINE} ${free ? "Until it does I work with the free model on this Mac: say it again." : "I can still do everything that needs no AI: open, close and arrange apps, press, type, sums, notes and reminders."}`, "error");

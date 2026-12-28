@@ -203,8 +203,8 @@ export class Channel {
 
   // An agent that takes tasks: over the stream above, or inside this process (claude-hidden.js). Returns how it leaves.
   // view: what this session has been told of the screen (src/fast/view.js); such a session has the short tools.
-  join({ id = ++this.ids, client, bridge, model, write, view, alive }) {
-    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view, alive };
+  join({ id = ++this.ids, client, bridge, model, write, view, alive, net }) {
+    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view, alive, net };
     this.bridges.push(b);
     this.rt.log?.(`channel attach ${b.id} ${b.client}`);
     for (const w of [...this.waiters]) w(b);

@@ -97,6 +97,7 @@ export class HiddenClaude extends HiddenAgent {
   /** How long an answer was thought over and how long it took to write: a wait of 12 s before a table can be either, and each is shortened in another way. */
   timed(e, now = Date.now()) {
     const t = (this.pen ??= {});
+    this.netAt = now;
     if (e?.type === "message_start") Object.assign(t, { from: now, name: null, chars: 0 });
     else if (e?.type === "content_block_start") Object.assign(t, { at: now, name: e.content_block?.name ?? e.content_block?.type, chars: 0 });
     else if (e?.type === "content_block_delta") t.chars += (e.delta?.partial_json ?? e.delta?.text ?? e.delta?.thinking ?? "").length;

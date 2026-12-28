@@ -4,7 +4,7 @@ import { brief } from "./brief.js";
 import { place, placesOn } from "./facts.js";
 import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
 
-const FIRST_MS = 500, AGAIN_MS = 150, PAGE_AGAIN_MS = 450, SEARCH_AGAIN_MS = 900, LAST_MS = 7000, STANDS_MS = 1500, LITTLE = 200, READY = 800, EACH_NAME = 2, MOST = 8, OWN_PAGE = 450, MORE_MS = 4000, WHOLE_MS = 8500, LEAD = 10;
+const FIRST_MS = 500, AGAIN_MS = 150, PAGE_AGAIN_MS = 450, SEARCH_AGAIN_MS = 900, LAST_MS = 7000, STANDS_MS = 1500, LITTLE = 200, READY = 800, EACH_NAME = 2, MOST = 8, OWN_PAGE = 450, MORE_MS = 4000, WHOLE_MS = 8500, LEAD = 10, HANGS_MS = 1200, READ_MS = 5500;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Facts that have several values (an adult and a child, summer and winter), and that the place itself knows best. */
@@ -41,6 +41,9 @@ export function newsOf(o, known, n) {
   const more = o.pages.filter((p) => p.text && p.found.some(Boolean)).map((p) => [p, brief(p.facts, p.found, known)]).filter(([, l]) => l.length);
   return more.length ? [`${n}. ${o.name}`, ...more.flatMap(([p, l]) => [`   ${p.at ?? p.url}`, ...l])].join("\n") : null;
 }
+
+/** Names of whose pages not one could be read: { name, urls }. What was written of them rests on the search alone. */
+export const unread = (all) => all.filter((o) => !o.pages.some((p) => p.text)).map((o) => ({ name: o.name, urls: o.pages.map((p) => p.url) }));
 
 /** One page by its address: what it says of each fact. */
 export class PageOne extends One {
@@ -94,15 +97,18 @@ make new tab at end of tabs of window id ${window} with properties {URL:(content
 end repeat
 return f as text
 end tell`;
+/** One page that hangs is left out after a second: it held up the reading of all of them for 11 s, and nothing at all was read (Bristol, 28 Dec 2026). */
 const READ = (window, at) => `set o to ""
 tell application "Safari"
 ${at.map((i) => `try
+with timeout of 1 seconds
 set t to tab ${i} of window id ${window}
 set u to URL of t
 if u is missing value then set u to ""
 set x to text of t
 if x is missing value then set x to ""
 set o to o & u & (character id 2) & (name of t) & (character id 2) & x
+end timeout
 end try
 set o to o & (character id 1)`).join("\n")}
 end tell
@@ -110,7 +116,9 @@ return o`;
 const SOURCES = (window, at) => `set o to ""
 tell application "Safari"
 ${at.map((i) => `try
+with timeout of 1 seconds
 set o to o & (source of tab ${i} of window id ${window})
+end timeout
 end try
 set o to o & (character id 1)`).join("\n")}
 end tell
@@ -173,6 +181,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
   let searches = 0;
+  const common = shared(all.filter((o) => !(o instanceof PageOne)).map((o) => o.name));
   const open = () => every.filter((o) => !o.done && now() - from < whole && now() - o.from < (o.of ? more : last) && !(o.of && settled(o, every)));
   const facts = (o) => o.facts.filter((f, k) => OFFICIAL.test(f) || !o.found[k]);
   /** The pages these ones lead to are opened at once, while the others are still loading. */
@@ -182,7 +191,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
     const html = String(await script(SOURCES(at.window, ask.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001"), fresh = [];
     for (const [i, o] of ask.entries()) {
       const isPage = o instanceof PageOne, missing = isPage ? openOn(o, every) : facts(o);
-      const links = isPage ? nextLinks(html[i], o.at ?? o.url, missing, seen) : bestLinks(html[i] ?? "", o.name).slice(0, all.length > MOST / EACH_NAME ? 1 : EACH_NAME);
+      const links = isPage ? nextLinks(html[i], o.at ?? o.url, missing, seen) : bestLinks(html[i] ?? "", o.name, common).slice(0, all.length > MOST / EACH_NAME ? 1 : EACH_NAME);
       const way = links.length ? links : isPage && !o.of && isGone(o.title, o.text) && searches < 3 ? [searchSite(o.at ?? o.url, missing)].filter(Boolean) : [];
       if (!links.length && way.length) searches++;
       for (const u of way) if (!seen.has(u) && every.length + fresh.length < all.length + LEAD) { seen.add(u); const p = Object.assign(new PageOne(u, missing), { of: o }); if (!isPage) o.top ??= p; fresh.push(p); }
@@ -195,9 +204,10 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
   try {
     for (let ms = FIRST_MS; open().length; ms = AGAIN_MS) {
       await pause(ms); signal?.throwIfAborted?.();
-      const due = open().filter((o) => !(o.next > now())), some = due.length ? due : open().slice(0, 1), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001");
+      const due = open().filter((o) => !(o.next > now())), some = due.length ? due : open().slice(0, 1), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: READ_MS }).catch(() => "")).split("\u0001");
       some.forEach((o, i) => {
         const [url, title, text] = (got[i] ?? "").split("\u0002");
+        if (!url && got.length > 1) o.next = now() + HANGS_MS;
         if (!url || !text || (!(o instanceof PageOne) && !/\/\/(?:www\.)?google\.[\w.]+\/search/.test(url))) return; // a search that asks for a consent first says nothing yet
         o.title = title; o.read(text, { url }, now() - o.from); seen.add(url);
         if (o.still && isGone(title, text)) o.done = o.gone = true;
@@ -218,10 +228,16 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
 /** The facts of a name or page that nobody has said well enough. */
 export const gapsOf = (o) => o.facts.filter((f, i) => !enough(f, o.found[i]) && !o.pages.some((p) => enough(f, p.found[p.facts.indexOf(f)])));
 
-const NEVER = /(?:^|\.)(?:google|gstatic|googleusercontent|youtube|facebook|instagram|tiktok|pinterest|reddit|x|twitter)\.\w/i, SELLERS = /tripadvisor|viator|getyourguide|klook|tiqets|headout|expedia|booking|musement|civitatis|groupon|wikipedia|guide|tours?\b|hotels?\b|hostel|blog|rent|trip|travel|tickets?\b|pass\b/i;
-/** The best pages of a search for this name, from the page's own source: the place itself before those who sell tickets to it. */
-export function bestLinks(html, name) {
-  const words = plain(name).split(" ").filter((w) => w.length > 3), seen = new Set(), found = [];
+const NEVER = /(?:^|\.)(?:google|gstatic|googleusercontent|youtube|facebook|instagram|tiktok|pinterest|reddit|x|twitter)\.\w/i, SELLERS = /tripadvisor|viator|getyourguide|klook|tiqets|headout|expedia|booking|musement|civitatis|groupon|wikipedia|guide|tours?\b|hotels?\b|hostel|blog|rent|trip|travel|tickets?\b|pass\b|day-?out|\w*mums?\b|museumsatlas|whichmuseum|weknow/i;
+/** Words that several of the names have in common, mostly the city: "thisbristolmum.com" is not the page of the SS Great Britain (28 Dec 2026). */
+export function shared(names) {
+  const rows = names.map((n) => new Set(plain(n).split(" ")));
+  return new Set(rows.flatMap((r) => [...r]).filter((w) => rows.filter((r) => r.has(w)).length > 1));
+}
+/** The best pages of a search for this name, from the page's own source: the place itself before those who sell tickets to it. `common`: words that say
+ * nothing about it (shared); they count only when there is no other. */
+export function bestLinks(html, name, common = new Set()) {
+  const all = plain(name).split(" ").filter((w) => w.length > 3), rare = all.filter((w) => !common.has(w)), words = rare.length ? rare : all, seen = new Set(), found = [];
   for (const [, raw] of String(html).matchAll(/href="(https?:\/\/[^"]+)"/g)) {
     const url = raw.replace(/&amp;/g, "&").replace(/#.*$/, ""), h = host(url);
     if (!h || NEVER.test(h) || seen.has(url) || !/^[\x21-\x7e]+$/.test(url) || url.length > 300 || /\.(?:pdf|jpe?g|png|css|js)(?:$|\?)/i.test(url)) continue;

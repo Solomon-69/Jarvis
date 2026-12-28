@@ -131,7 +131,7 @@ test("only whole addresses, at most eight, and never a secret", async () => {
 });
 
 test("hours and prices: the places' own pages are read after the search in the same call, sellers come last, and every tab goes again", async () => {
-  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+child+price", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+child+price";
+  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+tickets+child", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+tickets+child";
   const sources = { [zoo]: '<a href="https://www.google.com/x"><a href="https://www.viator.com/zoo"><a href="https://www.edinburghzoo.org.uk/visit?a=1&amp;b=2#top"><a href="https://zoos.example/">', [castle]: '<a href="https://www.edinburghcastle.scot/tickets">' };
   const s = new Tabs({ [zoo]: "Edinburgh Zoo\nOpen daily from 10:00 to 18:00\nSomething else that fills the page a little", [castle]: "Edinburgh Castle\nNothing about it here", "https://www.edinburghzoo.org.uk/visit?a=1&b=2": ZOO, "https://www.edinburghcastle.scot/tickets": CASTLE }, { sources });
   const r = await runLookUp({ names: ["Edinburgh Zoo", "Edinburgh Castle"], facts: ["opening hours", "child price"] }, { rt }, s.deps());
@@ -139,10 +139,12 @@ test("hours and prices: the places' own pages are read after the search in the s
   assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]); assert.ok(s.t < 8500, `${s.t} ms`);
 });
 test("the best links of a search: what stands first there and what carries the name, never the search engine, no file and no address with odd letters", async () => {
-  const { bestLinks } = await import("../src/agent/look-up/pages.js");
+  const { bestLinks, shared } = await import("../src/agent/look-up/pages.js");
   assert.deepEqual(bestLinks('href="https://www.tripadvisor.com/a" href="https://www.gstatic.com/x" href="https://visit.example/castle" href="https://www.edinburghcastle.scot/visit" href="https://a.example/x.pdf" href="https://b.example/ü"', "Edinburgh Castle"), ["https://www.edinburghcastle.scot/visit", "https://visit.example/castle"]);
   assert.deepEqual(bestLinks('href="https://www.hrad.cz/en/tickets" href="https://castleofprague.com/tickets/" href="https://praguetours.example/castle"', "Prague Castle"), ["https://castleofprague.com/tickets/", "https://www.hrad.cz/en/tickets"]);
   assert.deepEqual(bestLinks("", "x"), []);
+  const common = shared(["SS Great Britain Bristol", "Bristol Aquarium"]); assert.deepEqual([...common], ["bristol"]);
+  assert.equal(bestLinks('href="https://thisbristolmum.com/ship" href="https://www.dayoutwiththekids.co.uk/ship" href="https://www.ssgreatbritain.org/visit"', "SS Great Britain Bristol", common)[0], "https://www.ssgreatbritain.org/visit");
 });
 
 test("a page that is gone, or says nothing of the prices, leads on to the page of its site that does, in the same call; every tab goes again", async () => {
@@ -180,7 +182,7 @@ test("a price list: an amount that stands alone gets the short line above it", a
 
 test("something is to be written: the search answers first, the pages' words come afterwards, and every tab is gone by then", async () => {
   const { told, quietAgain } = await import("../src/agent/look-up/meanwhile.js");
-  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+child+price", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+child+price";
+  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+tickets+child", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+tickets+child";
   const sources = { [zoo]: '<a href="https://www.edinburghzoo.org.uk/visit">', [castle]: '<a href="https://www.edinburghcastle.scot/tickets">' }, fill = "\nSomething else that fills the page a little".repeat(24);
   const pages = { [zoo]: `Edinburgh Zoo\nOpen daily from 10:00 to 18:00\nChild price: £14.00${fill}`, [castle]: `Edinburgh Castle\nOpen daily from 9:30 to 18:00\nChild price: £12.90${fill}`, "https://www.edinburghzoo.org.uk/visit": ZOO, "https://www.edinburghcastle.scot/tickets": CASTLE };
   const s = new Tabs(pages, { sources }), agent = { said: ["make a page with a table of them"] }, mine = { ...rt };
@@ -190,4 +192,10 @@ test("something is to be written: the search answers first, the pages' words com
   assert.match(told(mine, agent), /^Meanwhile read[^]*1\. Edinburgh Zoo[^]*£15\.75/); assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
   const q = new Tabs(pages, { sources }), whole = await runLookUp({ names: ["Edinburgh Zoo", "Edinburgh Castle"], facts: ["opening hours", "child price"] }, { rt: { ...rt }, agent: { said: ["when is it open"] } }, q.deps());
   assert.match(whole.text, /£14\.00[^]*£15\.75/); assert.doesNotMatch(whole.text, /being read at this moment/);
+});
+
+test("hours and prices are searched for in few words, everything else in the words of the facts", async () => {
+  const { searchWords } = await import("../src/agent/native-tools/look-up.js");
+  assert.equal(searchWords(["opening hours in May 2027", "adult ticket price", "child ticket price age 11"]), "opening hours May tickets adult child");
+  assert.equal(searchWords(["price"]), "tickets"); assert.equal(searchWords(["height", "year opened"]), "height year opened"); assert.equal(searchWords(["closed days"]), "opening hours");
 });
