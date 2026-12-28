@@ -1,4 +1,5 @@
 // The part of RunManager that takes the user's words: was a voice take meant for it, steer, queue and stop.
+import { remarkOf } from "./remark.js";
 import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent, plainRequest, joinTakes } from "./intent.js";
@@ -49,6 +50,7 @@ export class RunWords extends RunBrains {
     if (verdict.instruction === false && verdict.by === "words" && mayBeMeant(this, a, text)) { this.rt.log?.("agent intent: a task runs, so the one who talks decides"); return { instruction: true, reason: "said during a task", by: "talker" }; }
     if (options.strict && verdict.instruction === false && verdict.by === "words" && verdict.reason === "no request in it" && await addsToIt(this, a, text)) { this.rt.log?.("agent intent: adds to what was just done, says the one who talks"); return { instruction: true, reason: "adds to what was just done", by: "talker" }; }
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
+    if (!verdict.instruction && verdict.reason === "no request in it" && this.rt.cfg?.agent?.remarks !== false) remarkOf(this).hear(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;
   }

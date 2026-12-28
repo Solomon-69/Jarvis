@@ -2,6 +2,7 @@
 // subscribers can replay (Last-Event-ID), brain selection per run, and the thread the runs
 // continue (thread.js), with its observational memory (observer.js). When an MCP agent is attached
 // over the channel (channel.js), runs are delegated to it: its model decides, this service executes.
+import { remarkOf } from "./remark.js";
 import { isAgain } from "../rules/again.js";
 import { askedSince } from "../fast/games/last.js";
 import { RoomTalk } from "./room-talk.js";
@@ -141,6 +142,7 @@ export class RunManager extends RunWords {
     if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
+    if (!provider && !begun) context = remarkOf(this).into(context);
     const live = provider || begun ? null : goOn(this, instruction, { context, thread, speak, shortcutOnly, missingPermissions, after });
     if (live?.run) return live.run;
     if (live) ({ instruction, context, after } = live);
