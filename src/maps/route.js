@@ -4,7 +4,7 @@
 // Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
 import { isOff } from "../agent/switches.js";
 
-const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, MONTHS = 3;
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, KEY_MS = 60, TRIES = 3, MONTHS = 3;
 const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
 const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
 /** The lines of the window: { n, role, state, says, id, value }. */
@@ -48,7 +48,7 @@ export function fits(way, { h, m }, arrive) {
 const chosen = (all) => all.find((p) => p.id === "SubtitleLabel" && p.role === "button");
 
 /** Sets the hour in "Time and Options". Gives back { day } as it was set, or throws. */
-async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause }) {
+async function setTime({ day, h, m }, arrive, { look, click, key, scroll, pause }) {
   const until = async (test, ms = PANEL_MS) => { for (let t = 0; ; t += READ_MS) { const all = parts(await look()), hit = test(all); if (hit) return { all, hit }; if (t >= ms) throw new Error("Maps did not show its time options"); await pause(READ_MS); } };
   const tabs = (all) => { const own = all.filter((p) => p.role === "tab" && p.id === "OptionLabel"); return own.length >= 3 && own; };
   /** Presses what `find` finds until `test` is so: the first press after Maps has opened, or out of a field that is being typed in, is sometimes lost. */
@@ -70,15 +70,27 @@ async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause
   }
   if (target.state !== "selected") { await click(target.n); await pause(READ_MS); ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); }
   const half = /[ap]\.?m/i.test(hit.clock.says), want = half ? `${h % 12 || 12}:${two(m)}` : `${two(h)}:${two(m)}`, is = (s) => s.replace(".", ":").replace(/^0(?=\d:)/, "").startsWith(want.replace(/^0(?=\d:)/, "")) && (!half || (h < 12 ? /a\.?m/i : /p\.?m/i).test(s));
-  for (let i = 0; i < 2 && !is(hit.clock.says); i++) {
+  for (let i = 0; i < TRIES && !is(hit.clock.says); i++) {
     await scroll(hit.clock.n); await pause(READ_MS); // the field lies under a button when the window is low, and a click there does nothing
     ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
-    await click(hit.clock.n); await keys([...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : [])].join(" "));
+    await click(hit.clock.n); await pause(2 * KEY_MS);
+    // One by one: as a row 2 ms apart, Maps lost one of the three noughts of 10:00 in every second try and set 01:00 (c18 and c20, 28 Dec 2026).
+    for (const k of [...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : []), "Return"]) { await key(k); await pause(KEY_MS); }
     for (let k = 0; k < 5; k++) { await pause(READ_MS); await fresh(); if (is(hit.clock.says)) break; } // the field tells the new hour a moment later
   }
   if (!is(hit.clock.says)) throw new Error(`the time stayed at ${hit.clock.says}`);
   await press((all) => all.find((p) => p.id === "SaveButtonButton" && p.state !== "disabled"), chosen);
   return { day: set };
+}
+
+/** Out of the box again without an hour: "Leave Now" and Done, because closing it asks first whether to discard the changes. */
+async function leaveBox({ look, click, pause }) {
+  const find = async (test) => parts(await look()).find(test), done = (p) => p.id === "SaveButtonButton";
+  if (!(await find(done))) return;
+  const now = await find((p) => p.role === "tab" && p.id === "OptionLabel");
+  if (now && now.state !== "selected") { await click(now.n); await pause(READ_MS); }
+  const out = (await find((p) => done(p) && p.state !== "disabled")) ?? await find((p) => p.id === "CloseButton");
+  if (out) { await click(out.n); await pause(SETTLE_MS); }
 }
 
 /** After the address was given to Maps: the hour, if one was asked for, and the ways it shows. A sentence for Claude, or null when nothing could be read. */
@@ -96,12 +108,16 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   else if (at) {
     try {
       before = waysIn(await look()).join("\n");
-      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }, { key: "Return" }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
+      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), key: (k) => steps([{ key: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
       const fit = (w) => fits(w, at, !!route.arrive);
       await pause(SETTLE_MS); list = await ways(before, fit);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
       note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.${list.every(fit) ? "" : " But the ways below may still be those of now: look at Maps once more."}`;
-    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; list = await ways(); }
+    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`;
+      // The open box hides the ways: "no way there yet" was said twice, after 7 s of looking behind it (c20, 28 Dec 2026).
+      await leaveBox({ look, pause, click: (n) => steps([{ click: n }]) }).catch(() => {});
+      list = await ways();
+    }
   }
   if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
   return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);

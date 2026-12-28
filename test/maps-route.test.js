@@ -13,19 +13,20 @@ class Maps {
     if (!this.panel) return [["button", `Description: ${this.set ? `Leave at ${this.set.clock}` : "Time and Options"}, ID: SubtitleLabel`, () => { if (this.cold-- > 0) return; this.panel = true; this.tab = 0; }], ["tab group", "ID: TransportTypePicker"], ["tab (selected)", "Description: Transit, ID: TransitButton, Value: 1"],
       ["text", `Description: ${this.set && this.late-- < 0 ? `37 min, Scheduled every 10 min · ${this.set.tab === 2 ? "18:21" : "10:38"} ETA` : "46 min, Bus scheduled at 05:34 · 06:06 ETA"}, ID: TitleLabel-SubtitleLabel`], ["image", ""], ["text", "Description: 12"], ["text", "Description: 14"]];
     const m = monthOf(this.month), last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), days = Array.from({ length: last }, (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1));
-    return [["button", "Description: Close, ID: CloseButton", () => assert.fail("closing it asks whether to discard")], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { if (this.field && !this.left) { this.left = true; return; } this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
+    return [["button", "Description: Close, ID: CloseButton", () => { if (this.tab) assert.fail("closing it asks whether to discard"); this.panel = false; }], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { if (this.field && !this.left) { this.left = true; return; } this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
       ...["Leave Now", "Leave At", "Arrive By"].map((t, i) => [`tab${this.tab === i ? " (selected)" : ""}`, `Description: ${t}, ID: OptionLabel, Value: ${+(this.tab === i)}`, () => { this.tab = i; }]),
       ...(this.tab ? [["button", "Description: Previous Month, ID: DatePicker.PreviousMonth", () => { this.month--; }], ["button", "Description: Next Month, ID: DatePicker.NextMonth", () => { this.month++; }],
         ...days.map((d) => [`button${this.can(d) ? (+d === +(this.day ?? new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) ? " (selected)" : "") : " (disabled)"}`, `Description: ${dayName(d)}`, () => { this.day = d; }]),
         ["button", `Description: ${this.clock}`, () => { this.field = !this.low || this.scrolled; this.typed = ""; }]] : [])];
   }
   engine = { x: { ax: async () => this.rows().map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${r.startsWith("button") || r.startsWith("tab") ? TAIL : ""}`).join("\n") },
-    plan: async ({ app, steps: [s, then] }) => {
+    plan: async ({ app, steps: [s] }) => {
       assert.equal(app, "Maps");
       if (s.click) { this.clicks++; const [r, , go] = this.rows()[s.click - 5]; assert.ok(!r.includes("disabled"), "nothing that is grey is pressed"); go?.(); }
       if (s.scroll) this.scrolled = true;
-      if (s.keys && this.field) { const k = s.keys.split(" "), d = k.filter((c) => /\d/.test(c)).join(""); this.clock = `${this.half ? String(+d.slice(0, 2)) : d.slice(0, 2)}:${d.slice(2)}${this.half ? ` ${k.at(-1).toUpperCase()}M` : ""}`; }
-      if (then?.key === "Return") this.field = false;
+      assert.ok(!s.keys, "a row of keys at once loses some in Maps");
+      if (/^[\dap]$/.test(s.key ?? "") && this.field) this.typed += s.key;
+      if (s.key === "Return") { if (this.field && this.typed && !(this.deaf-- > 0)) { const d = this.typed.replace(/\D/g, ""); this.clock = `${this.half ? String(+d.slice(0, 2)) : d.slice(0, 2)}:${d.slice(2)}${this.half ? ` ${this.typed.at(-1).toUpperCase()}M` : ""}`; } this.typed = ""; this.field = false; }
       return { ok: true };
     } };
 }
@@ -50,6 +51,11 @@ test("leave at: tomorrow at ten, also when the field lies under a button of a lo
     assert.match(said, /Set to leave at .* at 10:00\.[^]*1\. 37 min/); assert.deepEqual([m.set.tab, m.set.clock, +m.set.day], [1, clock, +inDays(1)]); assert.doesNotMatch(said, /tell the user/);
   }
   const m = new Maps(); assert.match(await read(m, { arrive: `${iso(inDays(1))}T18:30` }), /arrive by .* 18:30/); assert.equal(m.set.tab, 2);
+});
+test("an hour that Maps did not take is typed again; if it never does, the box is left and the ways of now are told", async () => {
+  const again = Object.assign(new Maps(), { deaf: 2 }); assert.match(await read(again, { leave: `${iso(inDays(1))}T10:00` }), /Set to leave at .* at 10:00\./);
+  const never = Object.assign(new Maps(), { deaf: 99 }), said = await read(never, { leave: `${iso(inDays(1))}T10:00` });
+  assert.match(said, /shows the way[^]*could not be set \(the time stayed at 01:42\)[^]*1\. 46 min/); assert.equal(never.panel, false);
 });
 test("ways that belong to now are not taken for those of the hour that was set", () => {
   const ten = { h: 10, m: 0 };
