@@ -7,17 +7,20 @@ import { dirname, extname } from "node:path";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { notThere } from "../../rules/near-names.js";
 import { zip } from "../../slides/zip.js";
+import { runChangeTable, withResults } from "./change-table.js";
 import { textOf } from "./files-more.js";
 import { officeRows } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
 export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Two ways: from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula).
 With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you)}.
-unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to. It answers with the sums and with every line it did not understand.`;
+unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
+An Excel file that is there already: to: the file, change: {"B7": 840, "Costs!D2:D9": "=B2*C2"} (null empties a cell), add: [["Tea", 3]] (rows under the last one), sheet. Everything else in it stays, the sums are worked out at once and told, also what stood there before. Read the file first to know its cells; never open Excel for it. from: another file is changed into to and stays as it is. It answers with the sums and with every line it did not understand.`;
 const any = { type: "object", additionalProperties: true };
 export const TABLE_PROPERTIES = {
   to: { type: "string", description: "the new file: ~/…/Name.xlsx or .csv" }, from: { type: "string" }, split: { type: "string" }, heading: { type: "boolean", description: "the first line of from is headings (found by itself for .csv and .xlsx)" },
   columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any,
+  change: { ...any, description: "cells of the Excel file: {\"B7\": 840}" }, add: { type: "array", items: { type: "array", items: {} } }, sheet: { type: "string" },
 };
 
 const LINES = 20_000, tidy = (s) => String(s ?? "").replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim(), low = (s) => tidy(s).toLowerCase();
@@ -130,6 +133,7 @@ function sums(rows, sum, columns, at) {
 export function runMakeTable(args = {}, { home = homedir() } = {}) {
   try {
     if (!args.to || !/\.(?:xlsx|csv)$/i.test(args.to)) return { text: "error: to is the new file, ending in .xlsx or .csv" };
+    if (args.change || args.add) return runChangeTable(args, { home });
     const to = resolveHomePath(args.to, { home });
     if (existsSync(to) && !isOwnFile(to)) return { text: `error: ${args.to} is there already and is the user's: take another name` };
     let table, kinds = [], said;
@@ -150,7 +154,7 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     }
     mkdirSync(dirname(to), { recursive: true });
     const flat = (c) => String((c && typeof c === "object" ? c.v : c) ?? ""), quoted = (s) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-    writeFileSync(to, /\.csv$/i.test(to) ? `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n` : workbook(table, kinds)); rememberWritten(to);
+    writeFileSync(to, /\.csv$/i.test(to) ? `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n` : withResults(workbook(table, kinds))); rememberWritten(to);
     if (/\.xlsx$/i.test(to) && officeRows(to).length < table.filter((r) => r.some((c) => flat(c))).length) return { text: `error: ${args.to} was written, but reading it back shows fewer rows` };
     return { text: `ok: made ${to.replace(home, "~")}: ${said}. The file is saved and was read back; it is not open` };
   } catch (e) { return { text: `error: ${e.message}` }; }

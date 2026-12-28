@@ -42,6 +42,11 @@ test("an Excel file can be the source, by its headings; an unknown name in a gro
   assert.deepEqual(officeRows(join(home, "T.xlsx")), [["Place", "Price"], ["Ulm", "7"], ["north", "5"]]);
 });
 
+test("a long Excel list is worked on whole, not only its first 2000 rows", () => {
+  assert.match(run({ to: "~/Long.xlsx", rows: [["Nr"], ...Array.from({ length: 3000 }, (_, i) => [i + 1])] }), /^ok/);
+  assert.match(run({ from: "~/Long.xlsx", to: "~/Long2.xlsx", columns: [{ name: "Nr", from: "Nr", as: "number" }], sum: { of: "Nr" } }), /3000 rows from 3000 lines\. Sums \(Nr\): all 4501500\.00/);
+});
+
 test("amounts and days in the ways people write them", () => {
   assert.deepEqual(["1.234,50 €", "1,234.50", "12,5", "EUR 3", "-4.20", "1.234", "0.125", "no"].map(amount), [1234.5, 1234.5, 12.5, 3, -4.2, 1234, 0.125, null]);
   assert.deepEqual(["03.05.2026", "3/5/26", "2026-5-3", "3 May 2026", "May 3rd, 2026", "31.02.2026"].map((d) => dayOf(d)), [...Array(5).fill("2026-05-03"), null]);
