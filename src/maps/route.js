@@ -31,6 +31,7 @@ export function waysIn(ax) {
   const all = parts(ax), from = all.findIndex((p) => p.id === "TransportTypePicker"), out = [];
   if (from < 0) return [];
   for (const p of all.slice(from)) {
+    if (p.id === "TitleLabel-SubtitleLabel" && !/\d/.test(p.says)) continue; // "Create a Custom Route"
     if (p.id === "TitleLabel-SubtitleLabel") out.push({ says: p.says, walks: [] });
     else if (out.length && p.role === "text" && /^\d{1,3}$/.test(p.says)) out.at(-1).walks.push(p.says);
   }
@@ -71,8 +72,8 @@ async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause
   for (let i = 0; i < 2 && !is(hit.clock.says); i++) {
     await scroll(hit.clock.n); await pause(READ_MS); // the field lies under a button when the window is low, and a click there does nothing
     ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
-    await click(hit.clock.n); await keys([...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : [])].join(" ")); await pause(READ_MS);
-    ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
+    await click(hit.clock.n); await keys([...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : [])].join(" "));
+    for (let k = 0; k < 5; k++) { await pause(READ_MS); await fresh(); if (is(hit.clock.says)) break; } // the field tells the new hour a moment later
   }
   if (!is(hit.clock.says)) throw new Error(`the time stayed at ${hit.clock.says}`);
   await press((all) => all.find((p) => p.id === "SaveButtonButton" && p.state !== "disabled"), chosen);
@@ -80,7 +81,8 @@ async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause
 }
 
 /** After the address was given to Maps: the hour, if one was asked for, and the ways it shows. A sentence for Claude, or null when nothing could be read. */
-export async function readRoute(route, { engine, signal, onStep, cfg, pause = pauseFor, now = Date.now } = {}) {
+export async function readRoute(route, { engine, signal, onStep, cfg, log, pause = pauseFor, now = Date.now } = {}) {
+  const begun = now(), told = (s) => { log?.(`maps route ${((now() - begun) / 1000).toFixed(1)} s: ${s.replace(/\n/g, " / ").slice(0, 400)}`); return s; };
   const x = engine?.x;
   if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
   const look = async () => { signal?.throwIfAborted?.(); return x.ax(APP).catch(() => ""); };
@@ -93,13 +95,13 @@ export async function readRoute(route, { engine, signal, onStep, cfg, pause = pa
   else if (at) {
     try {
       before = waysIn(await look()).join("\n");
-      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
+      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }, { key: "Return" }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
       const fit = (w) => fits(w, at, !!route.arrive);
       await pause(SETTLE_MS); list = await ways(before, fit);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
       note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.${list.every(fit) ? "" : " But the ways below may still be those of now: look at Maps once more."}`;
     } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; list = await ways(); }
   }
-  if (!list.length) return note ? `Maps shows no way there yet: look at it.${note}` : null;
-  return `Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`;
+  if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
+  return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
 }

@@ -20,11 +20,12 @@ class Maps {
         ["button", `Description: ${this.clock}`, () => { this.field = !this.low || this.scrolled; this.typed = ""; }]] : [])];
   }
   engine = { x: { ax: async () => this.rows().map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${r.startsWith("button") || r.startsWith("tab") ? TAIL : ""}`).join("\n") },
-    plan: async ({ app, steps: [s] }) => {
+    plan: async ({ app, steps: [s, then] }) => {
       assert.equal(app, "Maps");
       if (s.click) { this.clicks++; const [r, , go] = this.rows()[s.click - 5]; assert.ok(!r.includes("disabled"), "nothing that is grey is pressed"); go?.(); }
       if (s.scroll) this.scrolled = true;
       if (s.keys && this.field) { const k = s.keys.split(" "), d = k.filter((c) => /\d/.test(c)).join(""); this.clock = `${this.half ? String(+d.slice(0, 2)) : d.slice(0, 2)}:${d.slice(2)}${this.half ? ` ${k.at(-1).toUpperCase()}M` : ""}`; }
+      if (then?.key === "Return") this.field = false;
       return { ok: true };
     } };
 }
