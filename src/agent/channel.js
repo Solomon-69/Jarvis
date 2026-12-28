@@ -123,6 +123,8 @@ export class Channel {
   send(msg) {
     const b = this.attached();
     if (!b) return false;
+    const run = msg.type === "task" ? this.runs?.runs?.get?.(String(msg.run_id)) : null;
+    if (run) run.reached = true;
     if (this.standby.offer(msg)) {
       this.rt.log?.(`channel -> standby ${msg.type} ${msg.run_id}`);
       return true;
@@ -262,6 +264,7 @@ export class Channel {
   async plainEnd(text) {
     const run = this.runs.active instanceof DelegateRun ? this.runs.active : null;
     if (!run || run.result || run.stopped) return null;
+    if (!run.reached) return null; // Claude's last words about the task before: the new one has not even reached it ("show me the way in Maps" was answered with "the page is saved", c2, 28 Dec 2026)
     run.plainEnds = (run.plainEnds ?? 0) + 1;
     if (!text) return run.plainEnds > 2 ? (run.finish(false, "Claude stopped before the task was done.", "error"), null) : "The task is still open: go on with it, or end it with reply.";
     const r = await this.dispatch("reply", { text, done: true }, this.attached()?.view ?? null);

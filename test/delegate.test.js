@@ -257,6 +257,16 @@ test("plain words at the end of a turn are the reply; none at all sends the agen
   assert.equal(await runs.channel.plainEnd("more"), null);
 });
 
+test("the closing words of the task before are no answer to the next one, which has not reached Claude yet", async () => {
+  const runs = new RunManager(fakeRuntime());
+  runs.channel.join({ client: "claude-code", bridge: "one", write: () => {} });
+  const run = runs.start("show me the way in Maps");
+  run.reached = false;
+  assert.equal(await runs.channel.plainEnd("The page is saved in your Documents."), null); assert.equal(run.result, undefined);
+  await tick(); await tick(); assert.equal(run.reached, true);
+  await runs.channel.plainEnd("It takes 20 minutes."); assert.equal(run.result.text, "It takes 20 minutes.");
+});
+
 test("a task goes on in a new session when the one that worked on it is lost, and is not given twice to one that comes back", async () => {
   const runs = new RunManager(fakeRuntime()), got = [];
   const leave = runs.channel.join({ client: "claude-code", bridge: "one", write: (m) => got.push(["one", m.text]) });
