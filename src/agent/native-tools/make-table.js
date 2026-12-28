@@ -1,6 +1,7 @@
 // A list turned into a table by rules: a text file, a CSV or an Excel file goes in, a real Excel file (or CSV) comes out, with doubles gone, sorted and
 // summed. Claude only says how; the lines themselves are worked on here. Written out by Claude, 60 receipts took 14 s, every line could go wrong, and there
 // was no way to an Excel file but through Excel itself (28 Dec 2026).
+import { pivot } from "./pivot-table.js";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname } from "node:path";
@@ -14,14 +15,15 @@ import { officeRows } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
 export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula; sum and sort work here too).
-With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you)}.
+With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you), times: "Price" (multiplied by that part)}. only / without: {"Returned": "yes"} takes only, or leaves out, the lines where that part says so (do it only when the user asked).
+pivot: {rows: ["Region", "Product"], across: "Month", of: "Turnover"} writes the list summed up instead of the list itself ("for every month by region"; Month: take: "^\\\\d{4}-\\\\d{2}"; without of: lines counted) and tells the sums and the largest falls and rises: never build that with formulas.
 unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
 files: [{from: "~/a.csv", columns: {"Name": "Full name", "Who": ["First name", "Surname"]} (only where headings differ; several are joined)}, …], key: ["Mail"] (what says that two lines belong together), right: 2 (that file counts when they disagree, else the first), sort. It answers with every contradiction, every line one file lacks and every likely slip, and writes them into the last column too: tell the user, never settle them yourself.
 An Excel file that is there already: to: the file, change: {"B7": 840, "Costs!D2:D9": "=B2*C2"} (null empties a cell), add: [["Tea", 3]] (rows at the end of the list, above its sum), sheet. Everything else in it stays, the sums are worked out at once and told, also what stood there before. Read the file first to know its cells; never open Excel for it. from: another file is changed into to and stays as it is. It answers with the sums and with every line it did not understand.`;
 const any = { type: "object", additionalProperties: true };
 export const TABLE_PROPERTIES = {
   to: { type: "string", description: "the new file: ~/…/Name.xlsx or .csv" }, from: { type: "string" }, split: { type: "string" }, heading: { type: "boolean", description: "the first line of from is headings (found by itself for .csv and .xlsx)" },
-  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any, files: { type: "array", items: any }, key: { type: "array", items: { type: "string" } }, right: { type: "number" },
+  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any, pivot: any, only: any, without: any, files: { type: "array", items: any }, key: { type: "array", items: { type: "string" } }, right: { type: "number" },
   change: { ...any, description: "cells of the Excel file: {\"B7\": 840}" }, add: { type: "array", items: { type: "array", items: {} } }, sheet: { type: "string" },
 };
 
@@ -130,14 +132,23 @@ function merged({ files, key, right, sort, split, as = {} }, home) {
   return { table: [m.names, ...inOrder(m.rows, sort, at)], kinds: m.names.map((n) => kinds.get(n)), said: m.said };
 }
 
+/** A number of one part times the number of another: pieces and price. */
+function multiplied(got, k, parts, exact) {
+  if (k === null || got.bad) return got;
+  const by = exact && EXACT.test(parts[k] ?? "") ? Number(parts[k]) : amount(parts[k] ?? ""), v = typeof got.v === "number" ? got.v : amount(got.v);
+  return by === null || v === null ? { bad: `“${parts[k]}” or “${got.v}” is no number` } : { v: round(v * by) };
+}
 /** Rows by the rules: { rows, odd, twice }. */
-function byRules(from, { split, heading, columns, unique, sort }) {
+function byRules(from, { split, heading, columns, unique, sort, only, without }) {
   const { office, raw, lines } = linesOf(from, split);
   const names = columns.map((c) => c.from).filter((f) => typeof f === "string" && !/^\d+$/.test(f)), first = heading ?? (office || /\.[ct]sv$/i.test(from) || names.length > 0);
   const headings = first ? lines.shift() ?? [] : [], odd = [], rows = [], where = first ? raw.slice(1) : raw;
   for (const c of columns) { c.exact = office; if (c.as === "date") c.monthFirst = monthFirst(lines.map((p) => p.join(" "))); }
+  const place = (n) => { const k = /^\d+$/.test(n) ? Number(n) - 1 : headings.findIndex((h) => low(h) === low(n)); if (k < 0) throw new Error(`there is no part “${n}”${headings.length ? `, only ${headings.join(", ")}` : ""}`); return k; };
+  const rules = [...Object.entries(only ?? {}).map(([n, l]) => [place(n), [l].flat().map(low), true]), ...Object.entries(without ?? {}).map(([n, l]) => [place(n), [l].flat().map(low), false])], times = columns.map((c) => (c.times === undefined ? null : place(String(c.times)))); let left = 0;
   lines.forEach((p, i) => {
-    const got = columns.map((c) => valueOf(c, p, headings)), bad = got.find((g) => g.bad);
+    if (rules.some(([k, l, want]) => l.includes(low(p[k])) !== want)) { left++; return; }
+    const got = columns.map((c, n) => multiplied(valueOf(c, p, headings), times[n], p, office)), bad = got.find((g) => g.bad);
     if (bad) return odd.push(`left out, line ${i + 1 + (first ? 1 : 0)} “${tidy([where[i]].flat().join(" ")).slice(0, 80)}”: ${bad.bad}`);
     for (const g of got) if (g.odd && !odd.includes(g.odd)) odd.push(g.odd);
     rows.push(got.map((g) => g.v));
@@ -145,7 +156,7 @@ function byRules(from, { split, heading, columns, unique, sort }) {
   const at = (n) => { const k = columns.findIndex((c) => low(c.name) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”`); return k; };
   const keys = unique === true ? columns.map((_, k) => k) : Array.isArray(unique) ? unique.map(at) : null, seen = new Set(), twice = [];
   const kept = !keys ? rows : rows.filter((r) => { const key = keys.map((k) => low(r[k])).join("\u0001"); if (seen.has(key)) { twice.push(r.join(", ")); return false; } seen.add(key); return true; });
-  return { rows: inOrder(kept, sort, at), odd, twice, at, lines: lines.length };
+  return { rows: inOrder(kept, sort, at), odd, twice, at, left, lines: lines.length };
 }
 
 const isFormula = (v) => typeof v === "string" && v.startsWith("=");
@@ -191,12 +202,13 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
       if (!Array.isArray(args.columns) || !args.columns.length || args.columns.some((c) => !c?.name || c.from === undefined)) return { text: "error: columns is a list of {name, from, …}" };
       const columns = args.columns.map((c) => ({ ...c, take: c.take ? new RegExp(c.take, "iu") : null })), r = byRules(from, { ...args, columns });
       if (!r.rows.length) return { text: `error: no line fitted the rules: ${r.odd.slice(0, 3).join("; ")}` };
-      const s = args.sum ? sums(r.rows, args.sum, columns, r.at) : null;
-      kinds = columns.map((c) => c.as); table = [columns.map((c) => c.name), ...r.rows, ...(s?.lines ?? [])];
-      said = [`${r.rows.length} rows from ${r.lines} lines`, s && `Sums (${args.sum.of}): ${s.said}`, r.twice.length && `${r.twice.length} doubles left out: ${r.twice.slice(0, 5).join(" / ")}${r.twice.length > 5 ? " / …" : ""}`,
+      const s = args.sum && !args.pivot ? sums(r.rows, args.sum, columns, r.at) : null, up = args.pivot ? pivot(r.rows, args.pivot, r.at, STYLE) : null;
+      kinds = up?.kinds ?? columns.map((c) => c.as); table = up?.table ?? [columns.map((c) => c.name), ...r.rows, ...(s?.lines ?? [])];
+      said = [`${r.rows.length} rows from ${r.lines} lines${up ? " summed up" : ""}`, (args.only || args.without) && `${r.left} lines left out by ${args.only ? "only" : "without"}`, up?.said, s && `Sums (${args.sum.of}): ${s.said}`, r.twice.length && `${r.twice.length} doubles left out: ${r.twice.slice(0, 5).join(" / ")}${r.twice.length > 5 ? " / …" : ""}`,
         r.odd.length ? `Not as expected (tell the user or change the rules): ${r.odd.slice(0, 12).join("; ")}${r.odd.length > 12 ? `; and ${r.odd.length - 12} more` : ""}` : "every line was understood",
-        `it begins: ${[columns.map((c) => c.name), ...r.rows.slice(0, 3)].map((x) => x.join(" | ")).join(" // ")}`].filter(Boolean).join(". ");
+        !up && `it begins: ${[columns.map((c) => c.name), ...r.rows.slice(0, 3)].map((x) => x.join(" | ")).join(" // ")}`].filter(Boolean).join(". ");
     } else {
+      if (args.pivot) return { text: "error: pivot needs from, the file with the list" };
       if (!Array.isArray(args.rows) || args.rows.length < 2 || !args.rows.every(Array.isArray)) return { text: "error: from (a list file) or rows (headings first) is needed" };
       table = args.rows; kinds = table[0].map((_, k) => (table.slice(1).every((r) => !r[k] || /^\d{4}-\d\d-\d\d$/.test(r[k])) && table.slice(1).some((r) => r[k]) ? "date" : null)); said = `${table.length - 1} rows`;
       const done = finished(table, args); table = done.table; said += done.said;

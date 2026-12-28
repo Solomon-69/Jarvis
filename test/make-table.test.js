@@ -69,3 +69,13 @@ test("long results are shown with two decimals and keep their value; counts, yea
   const x = styles("L.xlsx"); assert.match(x, /r="B2" s="3"/); assert.match(x, /r="B3" s="3"/); assert.doesNotMatch(x, /r="[AC][23]" s=/);
   assert.match(officeRows(join(home, "L.xlsx"))[1][1], /^142\.857/);
 });
+
+test("a long list is summed up by groups and months in one call, lines left out are counted, and falls are told", () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-")));
+  writeFileSync(join(home, "Sales.csv"), "date,region,product,pieces,price each,returned\n2026-01-03,North,Seeds,2,10.50,no\n2026-01-09,North,Seeds,1,4,yes\n2026-02-01,North,Seeds,1,1.25,no\n2026-02-05,South,Pots,3,2,no\n2026-03-05,South,Pots,1,2,no\n2026-10-05,South,Pots,5,2,no\n");
+  const ask = { from: "~/Sales.csv", to: "~/By month.xlsx", columns: [{ name: "Month", from: "date", take: "^\\d{4}-\\d{2}" }, { name: "Region", from: "region" }, { name: "Product", from: "product" }, { name: "Turnover", from: "pieces", times: "price each", as: "money" }], pivot: { rows: ["Region", "Product"], across: "Month", of: "Turnover" } };
+  const all = runMakeTable(ask, { home }).text; assert.match(all, /6 rows from 6 lines summed up/); assert.match(all, /North \| Seeds \| 25 \| 1\.25 \| 0 \| 0 \| 26\.25/); assert.match(all, /Largest falls[^\n]*: North Seeds, 2026-01 to 2026-02: 25 to 1\.25 \(-23\.75\)/);
+  const less = runMakeTable({ ...ask, without: { returned: "yes" } }, { home }).text; assert.match(less, /1 lines left out by without/); assert.match(less, /Total \|  \| 21 \| 7\.25 \| 2 \| 10 \| 40\.25/);
+  const back = officeRows(join(home, "By month.xlsx")); assert.deepEqual(back[0].map(String), ["Region", "Product", "2026-01", "2026-02", "2026-03", "2026-10", "Total"]); assert.equal(Number(back.at(-1).at(-1)), 40.25);
+  assert.match(runMakeTable({ ...ask, only: { colour: "red" } }, { home }).text, /^error: there is no part “colour”/); assert.match(runMakeTable({ ...ask, pivot: { rows: ["Region"] } }, { home }).text, /North \| 3\n/);
+});
