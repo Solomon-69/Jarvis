@@ -4,7 +4,7 @@
 // Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
 import { isOff } from "../agent/switches.js";
 
-const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, DAY = 86_400_000, MONTHS = 3;
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, DAY = 86_400_000, MONTHS = 3;
 const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
 const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
 /** The lines of the window: { n, role, state, says, id, value }. */
@@ -42,8 +42,9 @@ const chosen = (all) => all.find((p) => p.id === "SubtitleLabel" && p.role === "
 async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause }) {
   const until = async (test, ms = PANEL_MS) => { for (let t = 0; ; t += READ_MS) { const all = parts(await look()), hit = test(all); if (hit) return { all, hit }; if (t >= ms) throw new Error("Maps did not show its time options"); await pause(READ_MS); } };
   const tabs = (all) => { const own = all.filter((p) => p.role === "tab" && p.id === "OptionLabel"); return own.length >= 3 && own; };
-  const start = await until(chosen); await click(start.hit.n);
-  const panel = await until(tabs), tab = panel.hit[arrive ? 2 : 1];
+  /** Presses what `find` finds until `test` is so: the first press after Maps has opened, or out of a field that is being typed in, is sometimes lost. */
+  const press = async (find, test, ms = PANEL_MS) => { let hit = (await until(find, ms)).hit; for (let i = 0; ; i++) { await click(hit.n); try { return await until(test, TRY_MS); } catch (e) { if (i > 1) throw e; hit = find(parts(await look())); if (!hit) return until(test); } } };
+  const panel = await press(chosen, tabs, ROUTES_MS), tab = panel.hit[arrive ? 2 : 1];
   if (tab.state !== "selected") await click(tab.n);
   const isNext = (p) => p.id === "DatePicker.NextMonth", shown = (all) => { const i = all.findIndex(isNext); return i >= 0 && { next: all[i], days: all.slice(i + 1).filter((p) => p.role === "button" && !/^\d{1,2}[:.]\d\d/.test(p.says) && /\d/.test(p.says)), clock: all.slice(i + 1).find((p) => p.role === "button" && /^\d{1,2}[:.]\d\d/.test(p.says)) }; };
   const now = new Date(), months = (day.getFullYear() - now.getFullYear()) * 12 + day.getMonth() - now.getMonth();
@@ -65,7 +66,7 @@ async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause
     ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
   }
   if (!is(hit.clock.says)) throw new Error(`the time stayed at ${hit.clock.says}`);
-  await click((await until((all) => all.find((p) => p.id === "SaveButtonButton" && p.state !== "disabled"))).hit.n);
+  await press((all) => all.find((p) => p.id === "SaveButtonButton" && p.state !== "disabled"), chosen);
   return { day: set };
 }
 
@@ -75,17 +76,19 @@ export async function readRoute(route, { engine, signal, onStep, cfg, pause = pa
   if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
   const look = async () => { signal?.throwIfAborted?.(); return x.ax(APP).catch(() => ""); };
   const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
-  const ways = async (before = "") => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const w = waysIn(await look()), s = w.join("\n"); if (s && s === last && s !== before) return w; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
-  let list = await ways(), note = "";
+  /** The ways as soon as they are at rest; after the hour was set not the old ones, unless they stay (by car they may be the same). */
+  const ways = async (before = null) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
   const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
+  let list = at ? [] : await ways(), note = "", before = null;
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
   else if (at) {
     try {
+      before = waysIn(await look()).join("\n");
       const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
-      list = await ways(list.join("\n"));
+      list = await ways(before);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
       note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.`;
-    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; }
+    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; list = await ways(); }
   }
   if (!list.length) return note ? `Maps shows no way there yet: look at it.${note}` : null;
   return `Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`;
