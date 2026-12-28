@@ -8,7 +8,7 @@ const MONEY = String.raw`[€$£¥]\s?\d|\b(?:dkk|sek|nok|isk|huf|pln|czk|eur|gb
 /** [what is asked, words that say it, words that only hint at it, what has to stand there with it] */
 const KINDS = [
   [/^(?!.*\bhours\b).*\b(?:closed|closing day|closing days|days? off)\b/, "closed|closes|closing day|closing days|fermé|every day|open daily", "monday|tuesday|wednesday|thursday|friday|holidays", String.raw`\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b|every day|daily|holidays?|\d{1,2} (?:december|january|may)|(?:december|january|may) \d`],
-  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)|\b\d{1,2}\s?[-–]\s?\d{1,2}\b(?![-–/.]\d)`],
+  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`(?<!\d\.?)\d{1,2}(?:[:.h]\d\d(?!\.?\d)|\s?[ap]\.?m)|\b\d{1,2}\s?[-–]\s?\d{1,2}\b(?![-–/.]\d)`],
   [/\b(?:duration|travel time|how long (?:does|do|will) .*\btakes?\b|how long .*\btakes)\b/, "takes|take|duration|lasts|travel time|journey time", "crossing|journey|trip", String.raw`\d+(?:[.,]\d+)?\s?(?:min|minutes?|h|hours?|days?|weeks?)\b`],
   [/\b(?:capacity|hold|seats?|seating)\b/, "capacity|hold|holds|seats|seating|seated", "spectators|visitors|people", String.raw`\d`],
   [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d[\d.,\s\u202f]{2,}|million|billion`],
@@ -70,6 +70,7 @@ export function place(text, name, fact) {
   return `${from ? "…" : ""}${cut}${from + LONGEST < best.line.length ? "…" : ""}`;
 }
 
+const MILLIONS = /\d\s?(?:million|billion|millionen|millions|mio)\b/iu;
 const PRICED = new RegExp(MONEY, "iu"), EACH = 420, LISTED = /\b(?:price|prices|cost|costs|fee|fare|ticket|tickets|admission|hours|times)\b/;
 /** A price list or a table of hours as "Reduced: 200 CZK": there the amount stands alone, and only the short line above or before it says whose it is. The
  * ticket page of Prague Castle gave nothing but the free park at Lány before (28 Dec 2026). */
@@ -90,8 +91,9 @@ function listed(text, need, hours) {
  * nothing here, since the whole page is about it; the fact's own words do ("child price": also the line with "Child"). */
 export function placesOn(text, fact, each = EACH) {
   const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x));
-  const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)));
-  const LIST = need && LISTED.test(plain(fact)) ? listed(text, need, /\b(?:hours|times)\b/.test(plain(fact))) : [];
+  const ticket = /\b(?:tickets?|admission|entry|entrance|fee|fare|adults?|child(?:ren)?)\b/.test(plain(fact)), large = (l) => ticket && MILLIONS.test(l); // a zoo that cost 3.5 million euros to build is no ticket
+  const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)) && !large(l));
+  const LIST = need && LISTED.test(plain(fact)) ? listed(text, need, /\b(?:hours|times)\b/.test(plain(fact))).filter((l) => !large(l)) : [];
   if (!lines.length && !LIST.length) return null;
   const hits = (l) => { const low = ` ${plain(l)} `; return own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
   // "10:00 - 18:00 daily" says little without the short line above it: "April to September".

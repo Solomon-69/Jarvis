@@ -1,5 +1,6 @@
 // Pages read behind the one in front, many at once (native-tools/look-up.js): opened in one go, each read as soon as it stands, and closed again. Four places
 // with their hours and prices took 32 pages one after another and 106 s (c1, 28 Dec 2026). Only in Safari, where Jarvis may already talk to it.
+import { brief } from "./brief.js";
 import { place, placesOn } from "./facts.js";
 import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
 
@@ -10,11 +11,7 @@ const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{
 const OFFICIAL = /\b(?:hours|opening|times|open|price|prices|cost|costs|fee|fare|ticket|tickets|admission|phone|telephone|address)\b/i;
 
 /** What was found, by the facts it answers. */
-function told(o) {
-  const by = new Map(), none = o.facts.filter((_, i) => !o.found[i]);
-  o.found.forEach((f, i) => { if (f) by.set(f, [...(by.get(f) ?? []), o.facts[i]]); });
-  return { lines: [...by].map(([f, of]) => `   ${of.join(", ")}: ${f}`), none };
-}
+const told = (o) => ({ lines: brief(o.facts, o.found), none: o.facts.filter((_, i) => !o.found[i]) });
 
 /** One name: what its page says so far. */
 export class One {
@@ -30,12 +27,19 @@ export class One {
     if (tab) this.at = tab.url;
     this.done = this.stays || (same && (this.found.every(Boolean) || ((t.length > LITTLE || this.still > 2) && since >= STANDS_MS)));
   }
-  say(n) {
-    const where = /\/\/(?:www\.)?google\./.test(this.at ?? "") || !this.at ? this.url : this.at, more = this.pages.filter((p) => p.text && p.found.some(Boolean)).map((p) => p.say(" "));
+  /** `search`: only what the search itself says, while the pages are still being read. */
+  say(n, search = false) {
+    const where = /\/\/(?:www\.)?google\./.test(this.at ?? "") || !this.at ? this.url : this.at, more = search ? [] : this.pages.filter((p) => p.text && p.found.some(Boolean)).map((p) => p.say(" "));
     if (!this.text && !more.length) return `${n}. ${this.name} (${where}): the page could not be read`;
-    const { lines, none } = told(this), left = none.filter((f) => !this.pages.some((p) => p.found[p.facts.indexOf(f)]));
-    return [`${n}. ${this.name} (${where})`, ...lines, ...more, ...(left.length ? [`   not on ${more.length ? "these pages" : "that page"}: ${left.join(", ")}`] : [])].join("\n");
+    const { lines, none } = told(this), left = none.filter((f) => search || !this.pages.some((p) => p.found[p.facts.indexOf(f)]));
+    return [`${n}. ${this.name} (${where.includes("google.") ? "the search" : where})`, ...lines, ...more, ...(left.length ? [`   not on ${more.length ? "these pages" : "that page"}: ${left.join(", ")}`] : [])].join("\n");
   }
+}
+
+/** What the pages of a name say beyond what was told of it before, or null. */
+export function newsOf(o, known, n) {
+  const more = o.pages.filter((p) => p.text && p.found.some(Boolean)).map((p) => [p, brief(p.facts, p.found, known)]).filter(([, l]) => l.length);
+  return more.length ? [`${n}. ${o.name}`, ...more.flatMap(([p, l]) => [`   ${p.at ?? p.url}`, ...l])].join("\n") : null;
 }
 
 /** One page by its address: what it says of each fact. */
@@ -160,9 +164,12 @@ const openOn = (o, all) => { const root = rootOf(o), gaps = root instanceof Page
 /** A name is finished when the site that the search puts first has said everything; nobody waits for the other pages about it then. */
 const settled = (o, all) => { const top = rootOf(o).top; return !!top && top.done && !missingOn(top, all).length; };
 
+/** Has the search itself said everything well enough to begin with? */
+const says = (o) => o.done || (o.text.length > READY && o.facts.every((f, i) => enough(f, o.found[i])));
+
 /** Pages all loading at once, each read as soon as it stands, and closed again unless they are to stay. Each leads on by itself, without waiting for the
  * others: a search to the best pages about its name, and a page that is gone or does not say the hours or prices to the page of its site that does. */
-export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log }) {
+export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log, soon }) {
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
   let searches = 0;
@@ -200,6 +207,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
       const over = some.filter((o) => !o.led && o.text && (o.done || now() - o.from >= last || (!(o instanceof PageOne) && o.text.length > READY))); // the links of a search stand there before its text is at rest
       for (const o of over) o.led = true;
       if (over.length && now() - from < whole - 1500) await lead(over);
+      if (soon && all.every(says) && open().length) { soon(); soon = null; }
     }
   } finally {
     log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);

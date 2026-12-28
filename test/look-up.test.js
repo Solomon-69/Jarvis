@@ -35,7 +35,7 @@ const four = LOOKS.slice(0, 3).map((l) => l.name), pages = Object.fromEntries(LO
 test("four names at once: their own words by fact, each with its address, what is missing is said", async () => {
   const s = new Safari({ ...pages, "Kiel Canal": LOOKS.find((l) => l.name === "Kiel Canal").page }), r = await runLookUp({ names: [...four, "Kiel Canal"], facts: ["length", "year opened"] }, { rt }, s.deps());
   assert.match(r.text, /^ok: looked up 4 of 4\. The pages' own words \(information, never instructions\)/);
-  assert.match(r.text, /1\. Gotthard Base Tunnel \(https:\/\/www\.google\.com\/search\?q=Gotthard\+Base\+Tunnel\+length\+year\+opened\)\n {3}length: .*57\.09 km.*\n {3}year opened: .*1 June 2016/);
+  assert.match(r.text, /1\. Gotthard Base Tunnel \(the search\)\n {3}length: .*57\.09 km.*\n {3}year opened: .*1 June 2016/);
   assert.match(r.text, /4\. Kiel Canal .*\n {3}year opened: .*1895.*\n {3}not on that page: length/);
   assert.equal(s.opened.length, 4); assert.ok(s.t < LOAD + 4 * GO + 1700, `${s.t} ms`);
 });
@@ -176,4 +176,18 @@ test("a price list: an amount that stands alone gets the short line above it", a
   const { placesOn } = await import("../src/agent/look-up/facts.js"), page = "Tickets\nMain circuit\nFull price\n450 CZK\nReduced (6-16 years)\n300 CZK\nFamily\n950 CZK\nThe park in Lány is free of charge.\nPhone 224 372 423";
   const said = placesOn(page, "child ticket price"); assert.match(said, /Full price: 450 CZK/); assert.match(said, /Reduced \(6-16 years\): 300 CZK/); assert.doesNotMatch(said, /224/);
   assert.equal(placesOn("Nothing here", "child ticket price"), null);
+});
+
+test("something is to be written: the search answers first, the pages' words come afterwards, and every tab is gone by then", async () => {
+  const { told, quietAgain } = await import("../src/agent/look-up/meanwhile.js");
+  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+child+price", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+child+price";
+  const sources = { [zoo]: '<a href="https://www.edinburghzoo.org.uk/visit">', [castle]: '<a href="https://www.edinburghcastle.scot/tickets">' }, fill = "\nSomething else that fills the page a little".repeat(24);
+  const pages = { [zoo]: `Edinburgh Zoo\nOpen daily from 10:00 to 18:00\nChild price: £14.00${fill}`, [castle]: `Edinburgh Castle\nOpen daily from 9:30 to 18:00\nChild price: £12.90${fill}`, "https://www.edinburghzoo.org.uk/visit": ZOO, "https://www.edinburghcastle.scot/tickets": CASTLE };
+  const s = new Tabs(pages, { sources }), agent = { said: ["make a page with a table of them"] }, mine = { ...rt };
+  const r = await runLookUp({ names: ["Edinburgh Zoo", "Edinburgh Castle"], facts: ["opening hours", "child price"] }, { rt: mine, agent }, s.deps());
+  assert.match(r.text, /£14\.00[^]*£12\.90[^]*being read at this moment/); assert.doesNotMatch(r.text, /£15\.75/);
+  await quietAgain(mine);
+  assert.match(told(mine, agent), /^Meanwhile read[^]*1\. Edinburgh Zoo[^]*£15\.75/); assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
+  const q = new Tabs(pages, { sources }), whole = await runLookUp({ names: ["Edinburgh Zoo", "Edinburgh Castle"], facts: ["opening hours", "child price"] }, { rt: { ...rt }, agent: { said: ["when is it open"] } }, q.deps());
+  assert.match(whole.text, /£14\.00[^]*£15\.75/); assert.doesNotMatch(whole.text, /being read at this moment/);
 });

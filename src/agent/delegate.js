@@ -32,6 +32,7 @@ import { frontApp } from "../executor/pen.js";
 import { afterRun } from "../maps/after.js";
 import { text } from "./delegate-common.js";
 import { DelegateTools } from "./delegate-tools.js";
+import { told, waiting } from "./look-up/meanwhile.js";
 
 const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
 const STOPPED = "(Stopped by the user before finishing.)";
@@ -233,7 +234,7 @@ export class DelegateRun extends DelegateTools {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
     if (name === "reply" && this.rules.speaking?.open) { await this.rules.speaking.over; this.arm(); } // the answer comes after the question
-    if (name === "reply") { this.pagesAfter = args.pages; return this.reply(String(args.text ?? ""), args.done); }
+    if (name === "reply") { this.pagesAfter = args.pages; const r = this.reply(String(args.text ?? ""), args.done); told(this.rt, this); return r; }
     if (view && name === "own") {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];
@@ -245,6 +246,8 @@ export class DelegateRun extends DelegateTools {
     const result = await (this.atWork = view && name === "act" ? this.act(args, view) : view && name === "observe" ? fastObserve(this, args, view) : view ? this.withSay(name, args) : this.execute(name, args));
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
+    const news = result.said ? "" : told(this.rt, this);
+    if (news) result.content.push({ type: "text", text: news });
     const rule = result.isError ? "" : this.kept.saw(name, args);
     if (rule) result.content.push({ type: "text", text: rule });
     if (result.said) return result;
@@ -258,7 +261,7 @@ export class DelegateRun extends DelegateTools {
   // The words for the user come with the call and go out by themselves when it worked: one round trip to the agent less.
   async withSay(name, { say, ...args }) {
     const result = await this.execute(name, args);
-    if (!say || result.isError || this.stopped || this.inbox.length) return result;
+    if (!say || result.isError || this.stopped || this.inbox.length || waiting(this.rt, this)) return result; // what was read meanwhile comes first
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     const shown = this.reply(String(say), true);
@@ -274,6 +277,7 @@ export class DelegateRun extends DelegateTools {
       if (answer) this.thread?.push({ role: "assistant", content: answer }, { kind: "note", run: this.id });
       return this.withInbox(text("Not shown as final yet."));
     }
+    if (waiting(this.rt, this)) return text(`Not shown as final yet. ${waiting(this.rt, this)}`);
     const first = this.kept.missing();
     if (first && claimsDone(answer, done, this.said)) return text(first, true);
     const against = this.proof.against(claimsDone(answer, done, this.said));

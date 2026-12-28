@@ -3,6 +3,7 @@
 // before a step, was there after it, belongs to the app the step was about, and nobody clicked or typed on the Mac in between; or when the
 // helper opened it with its own hands (an address, a folder). Everything else counts as the user's and stays (native Opened.swift).
 import { hands as theHands } from "../hands.js";
+import { quietAgain } from "./look-up/meanwhile.js";
 import { isBrowser } from "./weblink.js";
 
 const LOOK_MS = 700, CLOSE_LOOK_MS = 3000, SOON = [0, 600], LATER = [0, 600, 2500, 6000], KEPT = 200, LATE_MS = 1500;
@@ -47,8 +48,8 @@ const WHY = { unsaved: "it has changes that are not saved: save it, then close a
 
 export class Opened {
   /** `op`: the helper; `talk()`: the conversation now; `quit(app)`: as the Quit command does; `cancel(app)`: answers what an app asks with Cancel. */
-  constructor({ op, talk = () => null, quit = async () => ({}), cancel = async () => {}, hands = theHands, now = Date.now, wait = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); }), log = () => {} }) {
-    Object.assign(this, { op, talk, quit, cancel, hands, now, wait, log, mine: [], theirs: new Set(), late: Promise.resolve() });
+  constructor({ op, talk = () => null, quit = async () => ({}), cancel = async () => {}, busy = () => null, hands = theHands, now = Date.now, wait = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); }), log = () => {} }) {
+    Object.assign(this, { op, talk, quit, cancel, busy, hands, now, wait, log, mine: [], theirs: new Set(), late: Promise.resolve() });
   }
 
   /** What the tabs are called, each under whose it is. A browser may use the place of a closed tab in its row for another one: a tab of Jarvis's that
@@ -100,6 +101,7 @@ export class Opened {
 
   /** Does `job` and remembers what it opened. `names`: the apps it is about; `any`: it may open another; `slow`: its window may take a while. */
   async during({ names = [], any = false, slow = false }, job) {
+    if (any || names.some(isBrowser)) await this.busy(); // pages that are still being read come and go by themselves
     const from = this.now(), before = await this.look(names).catch(() => null);
     if (before?.tabs) this.note(before);
     try { return await job(); } finally { if (before?.windows) { const seen = this.after(before, { names, any, from }, slow ? LATER : SOON).catch((e) => this.log(`opened: ${e.message}`)); this.late = Promise.all([this.late, seen]); if (names.some(isBrowser)) this.lateWeb = Promise.all([this.lateWeb, seen]); } }
@@ -107,6 +109,7 @@ export class Opened {
 
   async after(before, how, times) {
     let gone = 0;
+    await this.busy();
     for (const ms of times) {
       await this.wait(ms - gone); gone = ms;
       const at = await this.look(how.names);
@@ -122,6 +125,7 @@ export class Opened {
   /** At the end of a task: closes the web pages this task opened since `from` only to read them. The page in front of a browser that is in front stays
    * (`shown`), and so does everything that was there before. Resolves to the names of what was closed. */
   async closeRead({ from = 0, shown = false } = {}) {
+    await this.busy();
     await Promise.race([this.lateWeb, this.wait(LATE_MS)]);
     const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => (m.tab || m.window) && of(m));
     if (!mine.length) return [];
@@ -144,6 +148,7 @@ export class Opened {
 
   /** Closes what this conversation opened (after a pause: the last one that opened something). Resolves to { closed: [names], left: [{ name, why }] }. */
   async close({ keep = [] } = {}) {
+    await this.busy();
     await Promise.race([this.late, this.wait(LATE_MS)]);
     const talk = this.mine.some((m) => m.talk === this.talk()) ? this.talk() : this.mine.at(-1)?.talk;
     if (!this.mine.length) return { closed: [], left: [] };
@@ -175,7 +180,7 @@ const NOTHING = { during: (_how, job) => job(), made: () => {}, close: null };
 export function openedOf(rt) {
   const x = rt?.executor;
   if (process.platform !== "darwin" || typeof x?.op !== "function" || typeof x.quit !== "function") return NOTHING;
-  return (rt.opened ??= (x.opened = new Opened({ op: (op, args, ms = 4000) => x.op(op, args, ms), talk: () => rt.talk?.() ?? null, quit: (app) => x.quit(app, 3000), cancel: (app) => cancelBox(x, app), log: (s) => rt.log?.(s) })));
+  return (rt.opened ??= (x.opened = new Opened({ op: (op, args, ms = 4000) => x.op(op, args, ms), talk: () => rt.talk?.() ?? null, quit: (app) => x.quit(app, 3000), cancel: (app) => cancelBox(x, app), busy: () => quietAgain(rt), log: (s) => rt.log?.(s) })));
 }
 export async function cancelBox(x, app) {
   const box = (await x.popups(app)).filter((p) => p.kind !== "banner").at(-1), no = box?.buttons?.find((b) => /^(?:cancel|annuler|cancelar|not now)$/i.test(b.trim()));
