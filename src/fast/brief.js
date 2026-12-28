@@ -2,6 +2,7 @@
 // things are in the app or site it is about (src/maps/). Read while the task is on its way, so its first step can already act.
 import { frontApp } from "../executor/pen.js";
 import { knownHighRisk } from "../executor/highrisk.js";
+import { planHint } from "../agent/native-tools/make-plan.js";
 import { mapsFor } from "../maps/index.js";
 import { saidFolders } from "../rules/said-folders.js";
 
@@ -52,7 +53,7 @@ export async function briefFor(run, view) {
   const map = mapsFor(run.said.join(" "), { app: seen?.app, host: seen?.host });
   const folders = saidFolders(run.said.join(" "));
   run.rt.log?.(`brief: ${seen ? `${seen.app}${seen.host ? ` ${seen.host}` : ""}, ${seen.text.length} chars` : "no screen"}, map ${map.names.join(", ") || "none"} (${map.text.length} chars)${folders.length ? `, ${folders.length} folder` : ""} in ${Date.now() - t0} ms`);
-  return [seen && `<screen app="${seen.app}"${seen.known ? ' note="what changed since you last saw it"' : ""}>\n${shut(seen.text)}\n</screen>`, map.text && `<map>\n${shut(map.text)}\n</map>`, ...folders.map((f) => `<folder they-named="${shut(f.path)}" holds="${f.holds.length + f.more}">\n${shut(f.holds.join("\n"))}${f.more ? `\n(and ${f.more} more)` : ""}\n</folder>`)].filter(Boolean).join("\n");
+  return [seen && `<screen app="${seen.app}"${seen.known ? ' note="what changed since you last saw it"' : ""}>\n${shut(seen.text)}\n</screen>`, map.text && `<map>\n${shut(map.text)}\n</map>`, ...folders.map((f) => `<folder they-named="${shut(f.path)}" holds="${f.holds.length + f.more}">\n${shut(f.holds.join("\n"))}${f.more ? `\n(and ${f.more} more)` : ""}\n</folder>`), planHint(run.said.join(" "))].filter(Boolean).join("\n");
 }
 
 /** The whole message of a task. */
