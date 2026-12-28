@@ -115,6 +115,7 @@ export class DelegateTools {
       }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
       const ways = way && await readRoute(way, { engine: this.rt.engine, cfg: this.rt.cfg, log: this.rt.log, signal, onStep: (e) => this.stepped?.(e) });
+      if (ways?.startsWith("Maps found no way")) return text(`error: ${ways}`, true);
       if (ways) return text(`ok: ${ways}`);
       if (appOfAddress(file)) return text(`ok: ${by} was given the address and shows it: look at ${by} next for what it says`); // no window carries an address as its title
       const said = shownWords(by, file, await fileShown(this.rt.engine?.x, by, file));

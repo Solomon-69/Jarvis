@@ -57,8 +57,8 @@ export class AppLimit {
 
   /** Quits it the ordinary way. An app that asks something, or plays, stays: its box is answered with Cancel. */
   async close(a) {
-    const facts = await this.op("may_close", { app: a.id || a.name }).catch(() => ({ ok: false }));
-    if (!facts.ok) return false;
+    const facts = await this.op("may_close", { app: a.id || a.name }).catch(() => ({ yes: false }));
+    if (!facts.yes) return false;
     const r = await this.op("quit", { app: a.id || a.name, timeout_ms: 3000 }).catch(() => ({}));
     const gone = r.state === "quit" || r.state === "closing";
     if (gone) this.mine.delete(low(a.name));
@@ -70,7 +70,7 @@ export class AppLimit {
 
 /** The box of an app that was asked to quit and would rather ask: answered with Cancel, so that nothing is left on the screen. */
 async function cancelBox(x, app) {
-  if ((await x.op("cancel_box", { app }, 3000).catch(() => null))?.ok) return;
+  if ((await x.op("cancel_box", { app }, 3000).catch(() => null))?.yes) return;
   const box = (await x.popups(app)).filter((p) => p.kind !== "banner").at(-1), no = box?.buttons?.find((b) => /^(?:cancel|annuler|cancelar|not now)$/i.test(b.trim()));
   if (no) await x.popupPress(box.app, box, no);
 }

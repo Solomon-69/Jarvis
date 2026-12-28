@@ -239,7 +239,7 @@ export class NativeExecutor extends NativeInput {
   async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }
   /** Gives the browser an address in a new tab, or in the one in front: true once Return is pressed (native BrowserGo). */
   async go(app, url, { newTab = true, show = true } = {}) { try { const { went } = await this.op("go", { app, url, new_tab: newTab, show }, 4000); this.opened?.made(went?.made, url); return went?.ok === true; } catch { return false; } }
-  async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).ok === true; } catch { return false; } }
+  async notificationCenter(open) { try { return (await this.op("notification_center", { open }, 4000)).yes === true; } catch { return false; } }
   /** Presses one button of a pop-up as popups() read it: {result: "closed" | "open" | "changed" | "covered" | ...} (native PopupWatcher). */
   popupPress(_app, popup, button) { return this.op("popup_press", { app: popup.app, popup: popup.id, button, ...(/terminal|iterm/i.test(popup.app) && { sheet: "terminal" }) }, 5000); }
   // The lane of an app: its running process, so a name, a bundle id and a path of one app share a

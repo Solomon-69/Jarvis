@@ -127,7 +127,7 @@ async function editTable({ document, sort_by, descending, add_rows, cells }, run
   return { text: `ok: the table “${name}” is now:\n${table}` };
 }
 
-export async function runNumbers(args = {}, { run = exec, said = heardText() } = {}) {
+export async function runNumbers(args = {}, { run = exec, agent, said = [heardText(), agent?.said ?? ""].flat().join(" ") } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "read_table") {
     const out = await osascript(`tell application id ${asq(NUMBERS)}
@@ -219,6 +219,9 @@ async function intoWindow(target, text, run, page = false) {
   return ["done", "none", "typed"].includes(s) ? s : "unknown";
 }
 
+/** A plain page shows no marks: "# Tips" and "**now**" stood there as they were typed (28 Dec 2026). */
+const bare = (text) => String(text).replace(/^#{1,6}[ \t]+/gm, "").replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, "$2");
+
 /** The lines of a script that put TextEdit's other pages into the Dock and let the page grow to its end. Nothing for a page written whole. */
 const grown = (steps) => (steps.length < 2 ? "" : `try
       set n to name of d
@@ -263,7 +266,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     if (page) return { text: `ok: saved the page to ${target} and opened it in TextEdit, with its headings and tables as they are to look. On it now:\n${(await textIn(target, run) ?? "").replace(/[\u2028\u2029]/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 1200)}` };
     return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target} and opened it in TextEdit` };
   }
-  const steps = await seen(rt) ? stepsOf(args.text) : [args.text], parts = lines(steps[0]); // seen being written, and TextEdit's other pages in the Dock
+  const words = bare(args.text), steps = await seen(rt) ? stepsOf(words) : [words], parts = lines(steps[0]); // seen being written, and TextEdit's other pages in the Dock
   await osascript(`tell application id ${asq(TEXTEDIT)}
     if (count of documents) > 0 then
       try

@@ -15,7 +15,7 @@ test("the number fits the Mac, and only the largest cut counts", () => {
 
 function mac(names, { most = 3, may = () => true, touched = () => false } = {}) {
   let t = 1e6; const did = [], open = names.map((n) => ({ name: n, id: n.toLowerCase(), hidden: false, front: false }));
-  const op = async (o, a) => { if (o === "apps") return { apps: open.map((x) => ({ ...x })) }; const x = open.find((y) => y.id === a.app); did.push(`${o}:${a.app}`); if (o === "hide_app") x.hidden = true; if (o === "may_close") return { ok: may(a.app) }; if (o === "quit") { open.splice(open.indexOf(x), 1); return { state: "quit" }; } return {}; };
+  const op = async (o, a) => { if (o === "apps") return { apps: open.map((x) => ({ ...x })) }; const x = open.find((y) => y.id === a.app); did.push(`${o}:${a.app}`); if (o === "hide_app") x.hidden = true; if (o === "may_close") return { ok: true, yes: may(a.app) }; if (o === "quit") { open.splice(open.indexOf(x), 1); return { state: "quit" }; } return {}; };
   return { did, open, pass: (ms) => { t += ms; }, limit: new AppLimit({ op, setting: () => most, touched, now: () => t }) };
 }
 

@@ -161,7 +161,7 @@ export class Opened {
     // An app that Jarvis started, with nothing else open in it, is quit as a whole; Finder and the user's apps only lose the windows.
     for (const b of p.apps) {
       const name = at.apps.find((a) => a.id === b)?.name ?? b;
-      if (this.hands.touched?.has(low(b)) || this.hands.touched?.has(low(name)) || !(await this.op("only_these", { app: b, windows: mine.filter((m) => m.window).map((m) => m.window) })).ok) continue;
+      if (this.hands.touched?.has(low(b)) || this.hands.touched?.has(low(name)) || !(await this.op("only_these", { app: b, windows: mine.filter((m) => m.window).map((m) => m.window) })).yes) continue;
       const r = await this.quit(b).catch(() => ({}));
       if (/^(?:quit|closing|not-running)$/.test(r.state)) { closed.push(name); p.windows = p.windows.filter((w) => w.bundle !== b); p.tabs = p.tabs.filter((t) => t.app !== name); } else await this.cancel(b).catch(() => {});
     }

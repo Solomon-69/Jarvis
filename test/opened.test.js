@@ -15,7 +15,7 @@ function mac() {
   const drop = (id) => { m.windows = m.windows.filter((w) => w.id !== id); m.tabs = m.tabs.filter((t) => t.window !== id); };
   m.op = async (op, a) => {
     if (op === "opened") { const on = a.tabs.includes("Safari"); return structuredClone({ windows: m.windows, tabs: on ? m.tabs : [], asked: on ? [APP.Safari] : [], front: APP[m.front], apps: [...m.running].map((name) => ({ name, id: APP[name] })) }); }
-    if (op === "only_these") return { ok: m.windows.filter((w) => w.bundle === a.app).every((w) => a.windows.includes(w.id) && !m.unsaved.has(w.id)) };
+    if (op === "only_these") return { ok: true, yes: m.windows.filter((w) => w.bundle === a.app).every((w) => a.windows.includes(w.id) && !m.unsaved.has(w.id)) };
     const said = {};
     for (const k of a.tabs) { said[k] = m.tabs.some((t) => t.key === k) ? "closed" : "gone"; m.tabs = m.tabs.filter((t) => t.key !== k); }
     for (const id of a.windows) { said[id] = m.unsaved.has(id) ? "unsaved" : "closed"; if (said[id] === "closed") drop(id); }

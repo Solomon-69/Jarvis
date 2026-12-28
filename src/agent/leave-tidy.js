@@ -15,7 +15,7 @@ const ADDRESS = /\b[\w-]+\.(?:com|org|net|io|eu|fr|co\.uk|de|es|gov|edu)\b/i;
 
 /** "close", "keep" or null (nobody can tell): what becomes of the pages this task opened. `pages`: what Claude said with its answer. */
 export function pagesAfter({ pages, words = "", front = "" }) {
-  if (pages === "close" && ASKED_SEARCH.test(words) && isBrowser(front)) return null; // "Search the web for …": the page they asked for was closed, and an empty desktop was left (28 Dec 2026)
+  if (ASKED_SEARCH.test(words) && pages !== "keep" && (isBrowser(front) || /^(?:|claude|jarvis|finder)$/i.test(front))) return null; // "Search the web for …": the page they asked for was closed, and an empty desktop was left (28 Dec 2026)
   if (pages === "keep" || pages === "close") return pages;
   if (WANTS_PAGES.test(words) || ADDRESS.test(words)) return "keep";
   return isBrowser(front) ? null : "close"; // the work ended in another app: the pages were its sources
