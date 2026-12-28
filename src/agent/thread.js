@@ -152,9 +152,12 @@ export function nowLine(text, now = new Date()) {
   return `[now: ${day(now)} ${ymd(now)} ${p(now.getHours())}:${p(now.getMinutes())}; coming days: ${coming.join(", ")}]`;
 }
 
-const TEACH = /\b(?:teach me|show me how|walk me through|guide me through|apprends-moi|montre-moi comment)\b/i;
+const TEACH = /\b(?:teach me|show me how (?:to|(?:do|can|could|should|would) (?:i|you|we)|(?:i|you|we|one) (?:do|can|could|should|would|make|use|turn|set|change|add))\b|show me how\s*(?:[.!?]|$)|walk me through|guide me through|apprends-moi|montre-moi comment)/i;
+/** "Show me how to get there", "how far it is", "how we get from … to …" ask for a way or a fact, and nobody wants to be taught there. */
+const A_WAY = /\b(?:show me|montre-moi) (?:how|comment) (?:(?:to|(?:do|can|could|would|should) (?:i|you|we)|(?:i|you|we|one)(?: can| could| would| should)?) )?(?:get|go|walk|drive|cycle|travel|come|aller|arriver)\b(?! (?:rid|started|it to|this to|that to|the \S+ to))/gi;
 /** The user wants to do it with their own hands: one step at a time, shown on the screen. */
-const teachNote = (text) => (TEACH.test(text) ? "[Teaching: the user does it, you show it. Never list all the steps. Now: open the app (with a sample file if it needs one: files finds one), observe it with a screenshot, "
+export const teaches = (text) => TEACH.test(String(text ?? "").replace(A_WAY, " "));
+const teachNote = (text) => (teaches(text) ? "[Teaching, only for the part they want to be shown; anything else in the request you do yourself, completely and first. The user does it, you show it. Never list all the steps. Now: open the app (with a sample file if it needs one: files finds one), observe it with a screenshot, "
   + "mark the ONE place for the first step with mark_screen (shape box, x and y on the screen, size, seconds 30, label: the step in a few words), and answer with that one step and \"say next when you have done it\". "
   + "When they say next: look at what changed, mark_screen shape clear, then mark and say the following step.]" : "");
 
