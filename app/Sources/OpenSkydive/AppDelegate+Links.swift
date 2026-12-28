@@ -20,6 +20,7 @@ extension AppDelegate {
             case "onboarding":
                 showOnboarding(page: settings.onboardingDone ? 0 : settings.onboardingPage)
             case "whats-new": showWhatsNew()
+            case "bar" where url.path == "/close": if hud.isVisible { hud.hide() }
             case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
             case "scale":
                 let s = AppSettings.shared

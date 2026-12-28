@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { hands } from "../../hands.js";
 
-const STEPS = 5, GAP_MS = 120, FIRST_LINES = 3, OP_MS = 15_000;
+const STEPS = 4, GAP_MS = 120, FIRST_LINES = 3, OP_MS = 15_000;
 const APP = "com.apple.TextEdit";
 
 /** stage.js is loaded late: it needs the tools itself. */

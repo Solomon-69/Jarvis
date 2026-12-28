@@ -26,6 +26,8 @@ async function loses(app) {
 }
 /** The words are about the open windows themselves. */
 const WINDOWS = /\b(?:windows|side by side|split ?(?:screen|view)|next to each other|(?:left|right|top|bottom) (?:half|side|third|corner)|(?:on|to) the (?:left|right)|(?:other|all(?: the| my)?|every|these|those) (?:apps?|tabs?|windows?|programs?)|everything (?:open|else)|fen[êe]tres|ventanas|[àa] (?:gauche|droite)|izquierda|derecha)\b/i;
+/** Two apps are to be seen at the same time, or something goes from one to the other. */
+const TOGETHER = /\b(?:side by side|next to|beside|alongside|compare|both|together|copy|copies|drag|paste|transfer|c[ôo]te [àa] c[ôo]te|al lado)\b/i;
 /** What stands in front belongs to the task. */
 const HERE = /\b(?:this|these|here|that (?:page|text|picture|file|window|mail|email|message)|on (?:the|my) screen|selected|selection|ceci|cette|ici|esto|esta|aqu[ií])\b/i;
 /** The words go on from the task before. */
@@ -66,12 +68,13 @@ export class ClearStage {
     const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a)), first = this.words === null || !grown(this.words, words) || this.now() - this.at > REST_MS;
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
     Object.assign(this, { words, at: this.now() });
-    if (!first && this.cleared && names.every((n) => this.apps.includes(n))) return false;
+    const now = names.length === 1 ? names[0] : null, both = TOGETHER.test(words); // the one that is worked in; the task's other apps come back when it is their turn
+    if (!first && this.cleared && names.every((n) => this.apps.includes(n)) && (both || !now || now === this.front)) return false;
     this.apps = [...new Set([...this.apps, ...names])];
     if (!this.on() || WINDOWS.test(words) || (names.length > 0 && names.every((n) => PLAYERS.test(n)) && PLAYS.test(words))) return false;
-    this.cleared = false;
+    this.cleared = false; this.front = now;
     if (this.who.apart || (this.who.busy && this.who.kind === "type")) return false; // they work somewhere else: at the next app, or at the end
-    const r = await this.op("clear_stage", { keep: this.apps, front: HERE.test(words) }).catch((e) => ({ error: e.message }));
+    const r = await this.op("clear_stage", { keep: now && !both && !HERE.test(words) ? [now] : this.apps, front: HERE.test(words) }).catch((e) => ({ error: e.message }));
     if (r?.error) { this.log(`stage: ${r.error}`); return false; }
     this.cleared = true;
     for (const a of r?.apps ?? []) this.away.set(low(a.name), a);
@@ -95,7 +98,7 @@ Object.assign(ClearStage.prototype, {
     this.away.clear();
     for (const a of some) {
       if (this.at !== begun) { this.away.set(low(a.name), a); continue; } // the next task has begun: first that
-      if (this.apps.includes(low(a.name)) || this.apps.includes(IDS[low(a.id)] ?? low(a.id)) || low(this.words).includes(low(a.name))) continue;
+      if (this.apps.includes(low(a.name)) || this.apps.includes(IDS[low(a.id)] ?? low(a.id)) || low(this.words).includes(low(a.name))) { this.away.set(low(a.name), a); continue; } // perhaps after the next task
       const why = await this.why(a).catch(() => "nobody knows what it is doing");
       if (why) { stay.push(`${a.name} (${why})`); continue; }
       if (await this.close(a).catch(() => false)) closed.push(a.name); else stay.push(`${a.name} (it would lose something)`);

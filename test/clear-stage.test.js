@@ -13,7 +13,7 @@ test("each task keeps only its own apps, and the one that goes on from it those 
   await s.for("TextEdit", "Find out online when the zoo is open. Then make a page in TextEdit and save it.");
   await s.for("Maps", "That looks good. Please open Maps and show me the way.");
   await s.for("Microsoft Excel", "Make the duty plan as an Excel file. Open it when it is done.");
-  assert.deepEqual(seen.map((x) => x.keep), [["calculator"], [], ["safari"], ["safari", "textedit"], ["safari", "textedit", "maps"], ["microsoft excel"]]);
+  assert.deepEqual(seen.map((x) => x.keep), [["calculator"], [], ["safari"], ["textedit"], ["maps"], ["microsoft excel"]]);
 });
 
 test("it is cleared once for an app, also while the sentence is still growing", async () => {
