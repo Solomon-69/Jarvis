@@ -22,7 +22,7 @@ export const FILES_PROPERTIES = {
   action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture", "pdf", "append", "write", "change"] },
   path: { type: "string", description: "The folder, or the file; relative to ~, Desktop or Documents" },
   query: { type: "string", description: "find: words in the file name or text" },
-  names: { type: "array", items: { type: "string" }, description: "move, picture: names or patterns (*.png) in path; change: names of files that get the same changes" },
+  names: { type: "array", items: { type: "string" }, description: "move, picture: names or patterns (*.png) in path; change: files that get the same changes" },
   to: { type: "string", description: "move: the folder to move into, made when missing; zip, picture, pdf: the new file's name; a folder of pictures: \"Small/*.jpg\"" },
   files: { type: "array", description: "pdf: the PDFs and pictures in their order, each a name or {file, pages: \"2-4, 7\", turn}; change: [{file, changes}]", items: {} },
   zip: { type: "boolean", description: "move: also zip `to`" },
