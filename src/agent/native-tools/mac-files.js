@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { setSubject, subject } from "../subject.js";
+import { compare, doubles } from "./folders.js";
 import { freshPath, helper, toClipboard } from "./mac.js";
 import { exec, jxa, osascript, resolveHomePath, openFileArgs } from "./sh.js";
 
@@ -84,7 +85,7 @@ const copy = async ({ path, to }, { run }) => {
   const out = to ? free(dir, basename(from)) : freshPath(dir, `${basename(from, extname(from))} copy`, extname(from));
   cpSync(from, out, { recursive: true, errorOnExist: true, force: false });
   setSubject({ file: from, copy: out, home: dirname(from) });
-  return ok(`Made ${short(out)}${width ? `, ${width} pixels wide as read back from the file` : ""}.`);
+  return ok(`Made ${short(out)}.`);
 };
 const move = async ({ path, to }, { run }) => {
   const from = await find(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));
@@ -156,7 +157,7 @@ const picture = async ({ path, format, width }, { run }) => {
   if (!existsSync(out)) fail("the picture could not be made");
   if (width && !(await run("/usr/bin/sips", ["-g", "pixelWidth", out])).includes(String(width))) fail("the new picture has another width");
   setSubject({ picture: out });
-  return ok(`Made ${short(out)}.`);
+  return ok(`Made ${short(out)}${width ? `, ${width} pixels wide as read back from the file` : ""}.`);
 };
 const joinPdfs = async ({ paths = [] }, { run }) => {
   const dir = subject("folder") ?? join(homedir(), "Documents");
@@ -206,10 +207,19 @@ const search = async ({ query, inside }, { run }) => {
   return ok(hits.length === 1 ? `Found ${short(hits[0])}.` : `Found ${hits.length}. First: ${hits.slice(0, 5).map(short).join(", ")}.`);
 };
 
-const DO = { make_folder: makeFolder, make_file: makeFile, rename, copy, move, bin, put_back: putBack, zip, unzip, tag, size, open, preview, copy_path: copyPath, picture, join_pdfs: joinPdfs, text_of: textOf, cut_out: cutOut, sort: sortFolder, search };
+/** A folder by its path or by the name it goes by, wherever it lies in the home folder. */
+const anyFolder = async (words, run) => {
+  let dir;
+  try { dir = folder(words); } catch { dir = await find(String(words).replace(/^(?:the|my)\s+/i, "").replace(/\s+folder$/i, ""), run); }
+  return statSync(dir).isDirectory() ? dir : fail(`${basename(dir)} is a file, not a folder`);
+};
+const doublesIn = async ({ path, to, keep }, { run }) => { const dir = path ? await anyFolder(path, run) : subject("folder") ?? fail("which folder is not clear"); setSubject({ folder: dir }); return ok(`${short(dir)}: ${doubles(dir, { to, keep }).text}`); };
+const compareTwo = async ({ path, with: other, same }, { run }) => { const a = await anyFolder(path, run), b = await anyFolder(other ?? fail("compare needs with: the second folder"), run); return ok(compare(a, b, { same: same === true }).text); };
+
+const DO = { make_folder: makeFolder, make_file: makeFile, rename, copy, move, bin, put_back: putBack, zip, unzip, tag, size, open, preview, copy_path: copyPath, picture, join_pdfs: joinPdfs, text_of: textOf, cut_out: cutOut, sort: sortFolder, doubles: doublesIn, compare: compareTwo, search };
 export const FILE_DOES = Object.keys(DO);
 export const MAC_FILES_HELP = `args: {do, path, ...}; path is a full path, a name, or "it" (the last file). make_folder {name, in?}; make_file {name, in?, text?}; rename {path, name}; copy {path, to?: folder}; move {path, to: folder};
-bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder}; search {query, inside?}.`;
+bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder}; doubles {path: folder, to?: name of a new folder in it for all but one of each, keep?: oldest|newest} (the same contents under any name, in one call; called again with another keep it starts from the first state); compare {path: folder, with: folder, same?: true makes the second like the first, with a safety copy} (new, missing, changed, by contents); search {query, inside?}.`;
 export async function runMacFiles(args = {}, { run = exec, rt, os = platform.name } = {}) {
   if (os !== "darwin") return { text: "error: mac_files is for macOS" };
   const f = Object.hasOwn(DO, args.do) ? DO[args.do] : null;
