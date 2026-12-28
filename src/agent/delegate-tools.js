@@ -1,4 +1,5 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
+import { callsUnasked } from "./app-not-person.js";
 import { hands } from "../hands.js";
 import { fileShown, shownWords } from "./file-shown.js";
 import { execFile } from "node:child_process";
@@ -25,7 +26,7 @@ import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
 
-const PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
+const STARTS_MS = 3000, PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -102,11 +103,14 @@ export class DelegateTools {
       return text(`ok: a draft with this address, subject and text is open in ${by}, not sent. That is all of it: it stays open, do not save or check it`);
     }
     if (!app && !file) return text("error: app is required", true);
+    if (!file && callsUnasked(app, (this.said ?? []).join(" "))) return text(`error: nobody is to be called or looked up in these words, so ${app} was not opened. If a name in them makes no sense, it was probably heard wrong: an app or a website that sounds like it is meant`, true);
     if (file) {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
       if (way && stageOf(this).on && !hands.apart) { // first the place is looked up in Maps, then the ways there: both are to be seen
         await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file: `https://maps.apple.com/?q=${encodeURIComponent(new URL(way.url).searchParams.get("daddr"))}` })), { reset: false, exclusive: true, label: `${CLIENT} open place (foreground)` }).catch(() => {});
+        const x = this.rt.engine?.x, from = Date.now(); // Maps may have to start first
+        while (typeof x?.ax === "function" && Date.now() - from < STARTS_MS && String(await x.ax("Maps").catch(() => "")).split("\n").length < 12) await new Promise((r) => setTimeout(r, 100));
         await new Promise((r) => setTimeout(r, PLACE_MS));
       }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });

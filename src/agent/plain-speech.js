@@ -1,4 +1,5 @@
 // What a spoken request is once its wrapping is off. "What I want you to do is, I want you to open Safari" is "open Safari", and "Hey Java, it's
+import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js";
 // open Safari and I want you to go to Wikipedia" is "open Safari and go to Wikipedia". On 26 Dec 2026 nearly every request the person made came
 // wrapped like that, missed the patterns that act at once (instant.js, live/) and waited 2 to 4 seconds for an AI instead. Only words that ask
 // for nothing are taken off, and never inside words that are to be written, sent or looked up.
@@ -59,7 +60,9 @@ export function plainSpeech(text) {
 const HEARD = [[/^(\W*)footnotes (?=(?:and|to the|on the|next to|beside)\b)/i, "$1put Notes "], [/^(\W*)opens? (?:fari|far e|safar)\b/i, "$1open Safari"], [/^(\W*)open (?:my |the )?(?:e-?mails?|inbox)(?=\W*$)/i, "$1open Mail"], [/^(\W*)high (?=\p{L})/iu, "$1hide "], [/^(\W*)quick (?=(?!question|one|note|look|search|thing|add|reminder|check|sum|math|timer|time|access|action)\p{L}+(?: \p{L}+)?\W*$)/iu, "$1quit "], [/\bcloud(?:e|ing|y)? code\b/gi, "Claude"], [/\bclaude code\b/gi, "Claude"], [/\bclouding (?=\p{L})/giu, "Claude and "], [/(?<!\b(?:search|look|google|find|about|for)\b.*)\b(?:cloud|clod|claud|clawed|clouds|clode)\b(?=\W*$|[,.;]| (?:and|app|next|beside|besides|side|on|at|in|to|please|window|windows|full|fill|left|right|half|is|now|then)\b)/gi, "Claude"], [/\bg[ei]o[ -]?g(?:ue|e|a|u)(?:s+|z+)(?:e?r|ers|es|or|ing|t)?\b/gi, "GeoGuessr"], [/\b(open|play|start|go) (?:to |on )?(?:your|the|you|a) guess?ers?\b/gi, "$1 GeoGuessr"], [/\b(except|but|open|show|hide|minimi[sz]e|close|to|with) (?:claws|clause|clods|clauds|claw)\b(?=\W*$|[,.;]| (?:and|then|app|please)\b)/gi, "$1 Claude"], [/\bon ?shape\b/gi, "Onshape"], [/\bnumber(?= app\b)/gi, "Numbers"]];
 /** The own name in the middle of a sentence, also in a title: "call it Java's test bicycle" (26 Dec 2026) was "Jarvis Test bicycle". */
 const ownName = (t) => (/\b(?:code|coding|program\w*|script|class|compiler|coffee|island|version|developer|indonesia\w*|software)\b/i.test(t) ? t : t.replace(/\bJava's(?= \p{L})/gu, "Jarvis")).replace(/\b(?:Jargus|Chargus|Jabas|Jarvus|Jarviss?es|Jervis|Jivus|Jivis|Jervus|Jarbis|Javus|Jarvez|Jarvice|Charvis)\b(?= \p{L})/gu, "Jarvis");
+let known = null;
+const apps = () => (known ??= process.platform === "darwin" ? darwinApps() : () => null);
 export const heardNames = (text) => {
   const all = ownName(String(text)), cut = DICTATES.exec(all)?.index ?? all.length; // never inside what is written, sent or said
-  return HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut)) + all.slice(cut);
+  return appNotPerson(HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut)) + all.slice(cut), apps());
 };

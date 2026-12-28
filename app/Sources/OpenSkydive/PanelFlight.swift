@@ -12,6 +12,8 @@ final class FlightState: ObservableObject {
     @Published var scale: CGFloat = 1
     @Published var morph: Double = 1
     @Published var opacity: Double = 1
+    /// Is the glyph drawn on the way? Not beside the orb: there it was a second orb behind the first for some frames.
+    @Published var glyph = true
 }
 
 struct FlightEffect: ViewModifier {
@@ -21,7 +23,7 @@ struct FlightEffect: ViewModifier {
     func body(content: Content) -> some View {
         ZStack {
             content.scaleEffect(state.scale).opacity(Self.ramp(state.morph, 0.35, 0.85))
-            if state.morph < 1 {
+            if state.glyph, state.morph < 1 {
                 Image(nsImage: Self.glyph).resizable().frame(width: 44, height: 44)
                     .opacity(1 - Self.ramp(state.morph, 0.2, 0.6))
                     .allowsHitTesting(false)
@@ -51,7 +53,7 @@ final class PanelFlight: NSObject {
     private var tick: ((Double) -> Bool)?
 
     /// The blob is right beside the bar: a shorter way, so a shorter flight.
-    var quick = false
+    var quick = false { didSet { state.glyph = !quick } }
     static let launchDuration: TimeInterval = 0.55
     static let landDuration: TimeInterval = 0.45
     /// Scale of the bar at the Dock tile: a 600 pt bar shrinks to roughly a 64 pt tile.

@@ -7,8 +7,8 @@ import AppKit
 @MainActor
 final class BluePointer {
     /// The drawing's size in points; `tip` is where the point of the arrow sits in it, from the top left.
-    static let size = NSSize(width: 36, height: 36)
-    static let tip = CGPoint(x: 5, y: 5)
+    static let size = NSSize(width: 23, height: 23) // the arrow itself is 16 points, as Skydive's is 17
+    static let tip = CGPoint(x: 3.5, y: 3.5)
     /// One picture for macOS's own pointers and one for this app to set, both ready before they are needed.
     private struct Look {
         let cursor: NSCursor

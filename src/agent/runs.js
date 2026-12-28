@@ -13,7 +13,7 @@ import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { agentSettings, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
-import { Threads } from "./thread.js"; import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js";
+import { Threads } from "./thread.js"; import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js"; import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
@@ -127,6 +127,7 @@ export class RunManager extends RunWords {
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
   start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false, begun = false } = {}) {
+    if (typeof instruction === "string") instruction = appNotPerson(instruction, darwinApps()); // "phone Asaf and play GeoGuessr": Safari was meant
     hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);

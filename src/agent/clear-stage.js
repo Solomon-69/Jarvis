@@ -61,7 +61,8 @@ export class ClearStage {
   }
 
   /** The task works in `app` now (null: on the desktop). Resolves to true when the stage was cleared for it. */
-  async for(app, words = "") {
+  async for(app, said = "") {
+    const words = wordsOf(said).length ? said : this.words ?? ""; // a step that does not know the words belongs to the task that goes on
     const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a)), first = this.words === null || !grown(this.words, words) || this.now() - this.at > REST_MS;
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
     Object.assign(this, { words, at: this.now() });

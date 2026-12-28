@@ -226,6 +226,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   if (args.save_path) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
+    const steps = stepsOf(args.text).map((s) => (isRich(target) ? fromMarks(s) : s)); // before its marks are turned into a page: rows are lines only there
     if (isRich(target)) args = { ...args, text: fromMarks(args.text) };
     checkWrite(target);
     if (args.open_with) checkOpen(String(args.open_with), target);
@@ -238,7 +239,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     const shown = there ? await intoWindow(target, args.text, run, page) : "none";
     if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
     const now = there ? await textIn(target, run) : null;
-    const live = !there && !args.open_with && await seen(rt) && await writeLive(target, stepsOf(args.text), { rt, run, write: writeText }); // the page is seen being written
+    const live = !there && !args.open_with && await seen(rt) && await writeLive(target, steps, { rt, run, write: writeText }); // the page is seen being written
     if (!live && (rich ? !sameText(now, args.text) : now !== args.text)) await writeText(target, args.text, run);
     if (!there || again) rememberWritten(target);
     if (!live) await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});

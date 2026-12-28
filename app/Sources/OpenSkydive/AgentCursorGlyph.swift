@@ -58,24 +58,24 @@ struct AgentCursorGlyph: View {
             // Soft coloured bottom aura under the pointer itself (none under the name card).
             Ellipse()
                 .fill(accent.opacity((dark ? 0.34 : 0.24) * glow))
-                .frame(width: 42, height: 34)
-                .blur(radius: 14)
+                .frame(width: 28, height: 23)
+                .blur(radius: 10)
                 .offset(x: -4, y: 8)
 
             Ellipse()
                 .fill(accent.opacity((dark ? 0.68 : 0.52) * glow))
-                .frame(width: 26, height: 20)
-                .blur(radius: 8)
+                .frame(width: 17, height: 13)
+                .blur(radius: 6)
                 .offset(x: 4, y: 13)
 
             AgentPointerShape()
                 .fill(fill ?? AnyShapeStyle(accent))
                 .overlay(AgentPointerShape().stroke(style.edge, lineWidth: 0.75))
-                .frame(width: 22, height: 23)
+                .frame(width: 16, height: 17)
                 .shadow(color: style.shadow, radius: 2.5, x: 0, y: 1.5)
                 .shadow(color: accent.opacity((dark ? 0.55 : 0.38) * glow), radius: 8, x: 0, y: 4)
                 .rotationEffect(.degrees(pointerTilt), anchor: Self.pointerBaseAnchor)
-                .offset(x: 6, y: 6)
+                .offset(x: 6.8, y: 6.8) // the tip stays on the point
 
             if !agent.isEmpty {
                 Text(agent)

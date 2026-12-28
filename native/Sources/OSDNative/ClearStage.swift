@@ -16,7 +16,9 @@ enum ClearStage {
             let name = app.localizedName ?? id
             if docked.contains(id) { if minimise(app.processIdentifier) { down.append(name) }; continue }
             let closed = isPrivate(id, app.processIdentifier)
-            if app.hide() { hidden.append(name); apps.append(["name": name, "id": id, "private": closed]) }
+            _ = app.hide() // it answers false also when it does it
+            hidden.append(name)
+            apps.append(["name": name, "id": id, "private": closed])
         }
         return ["hidden": hidden, "apps": apps, "docked": down, "ms": Date().timeIntervalSince(start) * 1000]
     }

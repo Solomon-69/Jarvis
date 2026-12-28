@@ -35,7 +35,7 @@ extension BrandMark {
             ctx.scaleBy(x: scale, y: -scale)
             ctx.translateBy(x: -box.minX, y: -box.minY)
             ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 5, color: rgb(paint.shadow, 0.5))
+            ctx.setShadow(offset: CGSize(width: 0, height: -tip.x * 0.4), blur: tip.x, color: rgb(paint.shadow, 0.5))
             ctx.addPath(pointer)
             ctx.setFillColor(rgb(paint.azure))
             ctx.fillPath()
