@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HiddenCodex, codexArgs, codexBin, threadParams } from "../src/channel/codex-hidden.js";
+import { HiddenCodex, codexArgs, codexBin, olderThreadParams, pickModel, threadParams, toolAnswer } from "../src/channel/codex-hidden.js";
 import { HiddenGemini } from "../src/channel/gemini-hidden.js";
 import { HiddenAgents } from "../src/channel/hidden.js";
 import { saveAgentSettings } from "../src/agent/settings.js";
@@ -31,12 +31,13 @@ function fake({ code = 0, answer } = {}) {
 // What the app server answers to each request it gets.
 const server = (c, m) => {
   if (m.method === "initialize") c.say({ id: m.id, result: {} });
+  if (m.method === "model/list") c.say({ id: m.id, result: { data: [{ model: "gpt-6.1-terra", displayName: "GPT-6.1 Terra", serviceTiers: [{ id: "priority" }] }] } });
   if (m.method === "thread/start") c.say({ id: m.id, result: { thread: { id: "t1" } } });
   if (m.method === "turn/start") c.say({ id: m.id, result: { turn: { id: "u1" } } });
 };
 function make(Kind, f, settings, env = { OPENSKYDIVE_CODEX_BIN: "/x/codex", OPENSKYDIVE_AGY_BIN: "/x/agy" }) {
   const joined = [];
-  const channel = { join: (b) => { joined.push(b); return () => joined.splice(joined.indexOf(b), 1); } };
+  const channel = { call: async (name, args) => ({ content: [{ type: "text", text: `${name} ${JSON.stringify(args)}` }] }), join: (b) => { joined.push(b); return () => joined.splice(joined.indexOf(b), 1); } };
   const h = new Kind({ channel, settings: () => settings, port: () => 1234, env, run: f.run, dir: mkdtempSync(join(tmpdir(), "hidden-")), retryMs: 5 });
   h.prepare = () => {};
   return { h, joined, settings };
@@ -51,10 +52,12 @@ test("ChatGPT: a task opens a turn, words during it steer it, and the next task 
   const c = f.sessions[0];
   joined[0].write({ type: "steer", run_id: "r1", text: "no, Safari" });
   await tick();
-  assert.deepEqual(c.sent.map((m) => m.method), ["initialize", "initialized", "thread/start", "turn/start", "turn/steer"]);
-  assert.match(c.sent[3].params.input[0].text, /open Notes/);
-  assert.equal(c.sent[4].params.expectedTurnId, "u1");
-  assert.match(c.sent[4].params.input[0].text, /More from the user while you work on this: an addition or a correction\. Do it as well before you answer:\nno, Safari/);
+  assert.deepEqual(c.sent.map((m) => m.method), ["initialize", "initialized", "model/list", "thread/start", "turn/start", "turn/steer"]);
+  assert.equal(c.sent[3].params.serviceTier, "priority");
+  assert.match(c.sent[4].params.input[0].text, /open Notes/);
+  assert.equal(c.sent[4].params.effort, "low");
+  assert.equal(c.sent[5].params.expectedTurnId, "u1");
+  assert.match(c.sent[5].params.input[0].text, /More from the user while you work on this: an addition or a correction\. Do it as well before you answer:\nno, Safari/);
   c.say({ method: "turn/completed", params: { turn: { status: "completed" } } });
   await tick();
   joined[0].write({ type: "task", run_id: "r2", text: "thanks" });
@@ -64,19 +67,72 @@ test("ChatGPT: a task opens a turn, words during it steer it, and the next task 
   assert.ok(c.killed && !joined.length);
 });
 
-test("ChatGPT has this app's tools only, runs read-only and is refused anything else it asks", async () => {
+test("ChatGPT has this app's tools only and is refused anything else it asks", async () => {
   const a = codexArgs();
   for (const t of ["shell_tool", "unified_exec", "browser_use", "computer_use"]) assert.equal(a[a.indexOf(t) - 1], "--disable");
-  const p = threadParams({ port: 1234, dir: "/d" });
-  assert.equal(p.sandbox, "read-only");
-  assert.equal(p.config.web_search, "disabled");
-  assert.deepEqual(Object.keys(p.config.mcp_servers), ["jarvis"]);
+  const p = threadParams({ model: "m" });
+  assert.equal(p.isolatedDynamicTools, true);
+  assert.deepEqual(p.environments, []);
+  assert.ok(p.dynamicTools.some((t) => t.name === "act") && p.dynamicTools.some((t) => t.name === "reply"));
+  const o = olderThreadParams({ port: 1234, dir: "/d" });
+  assert.equal(o.sandbox, "read-only");
+  assert.equal(o.config.web_search, "disabled");
+  assert.deepEqual(Object.keys(o.config.mcp_servers), ["jarvis"]);
   const f = fake({ answer: server }), { h } = make(HiddenCodex, f, { hiddenAgent: "codex" });
   await h.sync();
   f.sessions[0].say({ id: 9, method: "item/commandExecution/requestApproval", params: {} });
   await tick();
   assert.ok(f.sessions[0].sent.find((m) => m.id === 9).error);
   h.stop();
+});
+
+test("ChatGPT calls the app's tools on the same line, pictures included", async () => {
+  const f = fake({ answer: server }), { h } = make(HiddenCodex, f, { hiddenAgent: "codex" });
+  await h.sync();
+  await tick();
+  f.sessions[0].say({ id: 5, method: "item/tool/call", params: { tool: "observe", arguments: { app: "Notes" } } });
+  await tick();
+  assert.deepEqual(f.sessions[0].sent.find((m) => m.id === 5 && m.result).result, { success: true, contentItems: [{ type: "inputText", text: 'observe {"app":"Notes"}' }] });
+  assert.deepEqual(toolAnswer({ content: [{ type: "image", mimeType: "image/jpeg", data: "QQ==" }], isError: true }), { success: false, contentItems: [{ type: "inputImage", imageUrl: "data:image/jpeg;base64,QQ==" }] });
+  h.stop();
+});
+
+test("ChatGPT: words that come as a turn ends begin the next one, and none are lost", async () => {
+  const f = fake({ answer: (c, m) => (m.method === "turn/steer" ? c.say({ id: m.id, error: { message: "no active turn to steer" } }) : server(c, m)) });
+  const { h, joined } = make(HiddenCodex, f, { hiddenAgent: "codex" });
+  await h.sync();
+  joined[0].write({ type: "task", run_id: "r1", text: "open Notes" });
+  joined[0].write({ type: "steer", run_id: "r1", text: "and Mail" });
+  await tick(60);
+  const turns = f.sessions[0].sent.filter((m) => m.method === "turn/start");
+  assert.equal(turns.length, 2);
+  assert.match(turns[1].params.input[0].text, /and Mail/);
+  h.stop();
+});
+
+test("An older Codex gets the same tools over MCP; an answer without reply is the reply", async () => {
+  const f = fake({ answer: (c, m) => (m.method === "thread/start" && m.params.dynamicTools ? c.say({ id: m.id, error: { message: "unknown field" } }) : server(c, m)) });
+  const { h, joined } = make(HiddenCodex, f, { hiddenAgent: "codex" }), ended = [];
+  h.channel.plainEnd = async (t) => { ended.push(t); return null; };
+  await h.sync();
+  joined[0].write({ type: "task", run_id: "r1", text: "hello" });
+  await tick();
+  const c = f.sessions[0];
+  assert.ok(c.sent.filter((m) => m.method === "thread/start")[1].params.config.mcp_servers.jarvis.url.endsWith("/hand"));
+  c.say({ method: "item/completed", params: { item: { type: "agentMessage", text: "Hello!" } } });
+  c.say({ method: "turn/completed", params: { turn: { status: "completed" } } });
+  await tick();
+  assert.deepEqual(ended, ["Hello!"]);
+  h.stop();
+});
+
+test("The model for ChatGPT: the user's choice, else the first of ours the account has; the quick level only where there is one", () => {
+  const quick = [{ id: "priority" }], all = [{ model: "gpt-6.2-sol", serviceTiers: quick }, { model: "gpt-6.1-terra", serviceTiers: quick }, { model: "plain", serviceTiers: [] }];
+  assert.equal(pickModel(all).model, "gpt-6.1-terra");
+  assert.equal(pickModel(all).tier, "priority");
+  assert.equal(pickModel(all, "gpt-6.2-sol").model, "gpt-6.2-sol");
+  assert.equal(pickModel(all, "plain").tier, null);
+  assert.deepEqual(pickModel([]), { model: "", name: "", tier: null });
 });
 
 test("ChatGPT signed out: before it starts, and while it runs", async () => {
@@ -94,6 +150,9 @@ test("ChatGPT signed out: before it starts, and while it runs", async () => {
   assert.equal(make(HiddenCodex, f, {}, { HOME: "/nobody" }).h.state, "off");
   assert.equal(codexBin({ HOME: "/h" }, (p) => p === "/h/.local/bin/codex"), "/h/.local/bin/codex");
   assert.equal(codexBin({ HOME: "/h" }, () => false), null);
+  const res = "/Applications/ChatGPT.app/Contents/Resources";
+  for (const at of [`${res}/codex-cli/bin/codex`, `${res}/codex`, `${res}/codex-next/bin/codex`, "/h/Applications/Codex.app/Contents/Resources/codex"])
+    assert.equal(codexBin({ HOME: "/h" }, (p) => p === at, (d) => (d === res ? ["codex-next", "codex.png"] : [])), at);
 });
 
 test("Gemini: one line per task; a session that never opened means signed out", async () => {

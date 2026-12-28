@@ -30,13 +30,24 @@ enum Assistant: String, CaseIterable, Identifiable {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         var places = ["\(home)/.local/bin/\(command)", "/opt/homebrew/bin/\(command)", "/usr/local/bin/\(command)"]
         if self == .claude { places.append("\(home)/.claude/local/claude") }
-        if self == .codex { places += ["/Applications/ChatGPT.app/Contents/Resources/codex", "/Applications/Codex.app/Contents/Resources/codex"] }
+        if self == .codex { places += Self.codexInApps(home) }
         // Then where Node's version managers and package installers put it, nvm's newest Node first.
         let nvm = "\(home)/.nvm/versions/node"
         let versions = ((try? FileManager.default.contentsOfDirectory(atPath: nvm)) ?? []).sorted { $0.compare($1, options: .numeric) == .orderedDescending }
         places += (versions.map { "\(nvm)/\($0)/bin" } + [".volta/bin", ".npm-global/bin", ".bun/bin", ".asdf/shims", ".local/share/mise/shims"].map { "\(home)/\($0)" })
             .map { "\($0)/\(command)" }
         return places.first { FileManager.default.isExecutableFile(atPath: $0) }.map(URL.init(fileURLWithPath:))
+    }
+
+    /// Codex inside OpenAI's app. Its place there has changed before, so every folder of Resources whose name speaks of it is looked into
+    /// as well (the same as inApps in src/channel/codex-hidden.js).
+    private static func codexInApps(_ home: String) -> [String] {
+        ["/Applications", "\(home)/Applications"].flatMap { ["\($0)/ChatGPT.app", "\($0)/Codex.app"] }.flatMap { app -> [String] in
+            let res = "\(app)/Contents/Resources"
+            let named = ((try? FileManager.default.contentsOfDirectory(atPath: res)) ?? [])
+                .filter { $0.localizedCaseInsensitiveContains("codex") && !$0.contains(".") && $0 != "codex" }.sorted()
+            return ["\(res)/codex-cli/bin/codex"] + named.flatMap { ["\(res)/\($0)/bin/codex", "\(res)/\($0)/codex"] } + ["\(res)/codex"]
+        }
     }
 
     private var clients: [String] { self == .claude ? ["claude"] : self == .codex ? ["chatgpt", "codex"] : ["gemini", "antigravity"] }

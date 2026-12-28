@@ -50,7 +50,7 @@ if command -v cpu-build-gate >/dev/null; then cpu-build-gate run -- "${BUILD[@]}
 BIN="$(swift build -c release --package-path "$APP_DIR" --show-bin-path)/OpenSkydive"
 
 # 2. Bundle layout.
-read -r VERSION BUILD_NO <<< "$("$ROOT/tools/version.sh")" # 1.0.<how many changes>
+read -r VERSION BUILD_NO <<< "$("$ROOT/tools/version.sh")" # 1.1, then how many changes
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/service"
 cp "$BIN" "$OUT/Contents/MacOS/$NAME"
