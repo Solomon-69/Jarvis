@@ -70,6 +70,7 @@ export function saveAgentSettings(rt, patch = {}) {
     const most = Math.round(Number(patch.appLimit));
     if (most >= 1 && most <= 50) next.appLimit = most; else delete next.appLimit;
   }
+  if (patch.clearStage !== undefined) { if (patch.clearStage === false) next.clearStage = false; else delete next.clearStage; } // clear-stage.js; on by itself
   if (patch.provider !== undefined) {
     const name = String(patch.provider).trim();
     if (!name) delete next.provider;

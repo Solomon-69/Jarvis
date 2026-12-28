@@ -28,6 +28,17 @@ test("a change goes to the page's own table, and a saved page is saved again", a
   assert.match((await runTextEdit({ action: "edit_table" }, d)).text, /^error: edit_table needs/);
 });
 
+test("a page that is just opening is waited for, another name is not", async (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-table-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let looks = 0; const d = deps({ name: "York.rtf", path: join(dir, "York.rtf") }), run = d.run; d.home = dir;
+  d.run = async (bin, a) => { if (/no open page is called that/.test(a.join(" ")) && ++looks < 3) throw new Error("no open page is called that: Untitled 11"); return run(bin, a); };
+  await runTextEdit({ action: "create_table", rows, save_path: "~/York" }, d);
+  assert.match((await runTextEdit({ action: "edit_table", document: "York", cells: { A2: "Yusuf" } }, d)).text, /“York\.rtf” is now/);
+  assert.equal(looks, 3);
+  looks = -9; const other = await runTextEdit({ action: "edit_table", document: "Leeds", cells: { A2: "Yusuf" } }, d).catch((e) => ({ text: e.message }));
+  assert.match(other.text, /no open page is called that/); assert.equal(looks, -8);
+});
+
 test("a row is made bold and coloured by the tool, not by dragging over it", async () => {
   const d = deps({ name: "Plots.rtf", path: "/Users/x/Plots.rtf" });
   const r = await runTextEdit({ action: "edit_table", style: { 2: { bold: true, colour: "red", size: 40 } } }, d);

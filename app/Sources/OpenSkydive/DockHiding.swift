@@ -37,6 +37,12 @@ final class DockHiding {
 extension AppSettings {
     func applyDock() { DockHiding.shared.set(hideDock) { [weak self] in self?.hideDock = false } }
 
+    /// The service clears the screen for each task; it is told when that is switched.
+    func applyClearStage() {
+        let client = AgentClient(base: URL(string: "http://127.0.0.1:\(servicePort)")!), on = clearStage
+        Task { _ = try? await client.post("agent/clear-stage", ["on": on]) }
+    }
+
     /// The service keeps the limit; it is told when it changes.
     func applyAppLimit() {
         let client = AgentClient(base: URL(string: "http://127.0.0.1:\(servicePort)")!), most = appLimit

@@ -34,6 +34,8 @@ struct GeneralSettings: View {
                               isOn: $settings.barLocked)
             }
             Section("Windows and apps") {
+                SettingToggle("Clear the screen for each task", "Only the apps of the task are to be seen: Claude goes into the Dock, the others are hidden. Nothing is closed, and music and calls go on.", isOn: $settings.clearStage)
+                    .onChange(of: settings.clearStage) { settings.applyClearStage() }
                 SettingToggle("Hide the Dock while Jarvis runs", "More room for your windows. It comes up when the pointer is at its edge, and stays again as soon as Jarvis quits.", isOn: $settings.hideDock)
                 Picker(selection: $settings.appLimit) {
                     Text("Automatic for this Mac").tag(0)

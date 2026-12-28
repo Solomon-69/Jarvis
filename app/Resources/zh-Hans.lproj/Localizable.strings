@@ -668,7 +668,8 @@
 "Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click." = "请先允许“屏幕录制”和“辅助功能”：没有它们，Jarvis 就无法看到屏幕或点按。";
 "Qwen3.5 4B on LM Studio" = "LM Studio 上的 Qwen3.5 4B";
 "Easiest on this Mac" = "这台 Mac 上最容易设置";
-"Best results" = "效果最好";
+"Clear the screen for each task" = "为每个任务清理屏幕";
+"Only the apps of the task are to be seen: Claude goes into the Dock, the others are hidden. Nothing is closed, and music and calls go on." = "只显示任务需要的应用：Claude 收进程序坞，其他应用隐藏。不会关闭任何内容，音乐和通话继续。";
 "Start Claude" = "启动 Claude";
 "Set up a local vision model for Jarvis on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "为 Jarvis 在这台 Mac 上设置本地视觉模型。请先安装 LM Studio（从 lmstudio.ai 下载），在其中下载 %@，并在 %@ 启动它的本地服务器。完成后，请检查 GET %@/models 是否列出 %@，并告诉我。";
 "Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:" = "从 lmstudio.ai 安装 LM Studio 并打开。然后在“终端”中下载模型并启动其服务器：";

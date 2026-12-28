@@ -25,7 +25,7 @@ test("a folder is shown through the helper, which keeps one window; without it t
   const stage = new Stage(rt, { on: true, run, hands });
   stage.show("files", { action: "list", path: tmpdir() }, { text: "ok" });
   await stage.last;
-  assert.deepEqual([ops, ran], [[["showfolder", tmpdir()]], []]);
+  assert.deepEqual([ops, ran], [[["clear_stage", undefined], ["showfolder", tmpdir()]], []]); // the other apps out of the way first (clear-stage.js)
   const old = new Stage({ executor: {} }, { on: true, run, hands });
   old.show("files", { action: "list", path: tmpdir() }, { text: "ok" });
   await old.last;

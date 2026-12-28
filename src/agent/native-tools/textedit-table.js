@@ -1,7 +1,7 @@
 // A table on a TextEdit page: made, read and changed as rows (native/Sources/OSDNative/TextTable.swift does the page itself). By hand it took
 // guessed clicks between cells and came out wrong (round r12, 27 Dec 2026).
 import { existsSync, mkdirSync } from "node:fs";
-import { dirname, extname } from "node:path";
+import { basename, dirname, extname } from "node:path";
 import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
@@ -21,13 +21,26 @@ const op = (rt, args) => {
 };
 
 /** Brings the named page forward; the path of the page in front, or null for one that was never saved. */
-const page = (document, run) => jxa(`const t = Application(${JSON.stringify(APP)}); if (!t.running()) throw new Error("no page is open in TextEdit");
+const find = (document, run) => jxa(`const t = Application(${JSON.stringify(APP)}); if (!t.running()) throw new Error("no page is open in TextEdit");
   const want = ${JSON.stringify(String(document ?? "").replace(/\.(?:rtf|txt)$/i, "").toLowerCase())}, bare = (d) => d.name().replace(/\\.(?:rtfd?|txt)$/i, "").toLowerCase();
   const all = t.documents(); if (!all.length) throw new Error("no page is open in TextEdit");
   const d = want ? all.find((x) => bare(x) === want) || all.find((x) => bare(x).includes(want)) : all[0];
   if (!d) throw new Error("no open page is called that: " + all.slice(0, 8).map((x) => x.name()).join(", "));
   if (want) { const w = t.windows().find((x) => { try { return x.document().name() === d.name(); } catch (e) { return false; } }); if (w) w.index = 1; }
   let p = null; try { p = d.path(); } catch (e) {} JSON.stringify({ name: d.name(), path: p || null })`, 8000, run).then(JSON.parse);
+
+/** The file that was opened a moment ago. `open` comes back before TextEdit shows the page, above all when it starts and brings back its old pages first:
+ * a correction sent 1 s after the table was lost with "no open page is called that" (York, filmed 28 Dec 2026). So that page, and only that, is waited for. */
+const COMING_MS = 6000, LOOK_MS = 250; let coming = { name: "", until: 0 };
+const page = async (document, run) => {
+  const wanted = String(document ?? "").replace(/\.(?:rtf|txt)$/i, "").toLowerCase();
+  for (;;) {
+    try { return await find(document, run); } catch (e) {
+      if (!wanted || !coming.name.includes(wanted) || Date.now() > coming.until || !/no (?:open )?page is/.test(e.message)) throw e;
+      await new Promise((r) => { setTimeout(r, LOOK_MS); });
+    }
+  }
+};
 
 const SAVE_MS = 4000, UNNAMED = /^(?:untitled|sans titre|sin t[ií]tulo|ohne titel|senza titolo)\b/i;
 /** Saves the page where it is. A page nobody has named opens a panel when it is saved and waits for a name there: twice 8 s were lost so (27 Dec 2026).
@@ -66,6 +79,7 @@ async function create({ rows, title, save_path, document }, { run, rt, home }) {
   await op(rt, { do: "make", path: target, rows: values, ...(title && { title }) });
   if (!there || own) rememberWritten(target);
   await run("/usr/bin/open", ["-g", "-b", APP, target], { timeout: 15_000 });
+  coming = { name: basename(target, ".rtf").toLowerCase(), until: Date.now() + COMING_MS };
   return { text: `ok: saved ${target} and opened it in TextEdit; its table:\n${shown(values)}` };
 }
 

@@ -47,10 +47,7 @@ private struct AssistantRow: View {
             HStack(spacing: 12) {
                 AssistantTile(assistant: assistant)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(verbatim: assistant.title).font(.system(size: 14, weight: .semibold))
-                        if assistant == .claude { BrainTag(text: String(ui: "Best results"), accent: true) }
-                    }
+                    Text(verbatim: assistant.title).font(.system(size: 14, weight: .semibold))
                     Text(inUse ? assistant.line : assistant.account).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)

@@ -21,6 +21,7 @@ extension Router {
         case "hide_app":
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["hidden": false] }
             return ["hidden": await MainActor.run { app.runningApp.hide() }]
+        case "clear_stage": return await ClearStage.run(keep: req["keep"] as? [String] ?? [], front: req["front"] as? Bool ?? false)
         case "may_close": // nothing unsaved, no box open, no sound coming out of it
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["ok": false] }
             return ["ok": !SaveSheet.unsaved(pid: app.pid) && !Playing.sound(pid: app.pid)]

@@ -5,13 +5,13 @@
 // back until the task goes on to another app. Tasks of outside MCP agents stay in the background.
 // On when agent.front says so; without a setting, on for the service the app starts (OPENSKYDIVE_FRONT=1).
 import { openTarget } from "../platform/newest.js";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { existsSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
-import { tidyOf } from "./tidy.js"; import { openedOf, watched } from "./opened.js";
+import { tidyOf } from "./tidy.js"; import { clearStageOf } from "./clear-stage.js"; import { heardText } from "../rules/index.js"; import { openedOf, watched } from "./opened.js";
 import { hands as theHands } from "../hands.js";
 
 export function worksInFront(rt, env = process.env, os = platform.name) {
@@ -85,6 +85,9 @@ export class Stage {
     this.last = this.last.then(async () => {
       this.app = at.app.toLowerCase();
       if (this.hands.apart) return false;
+      // Something new on the desktop is seen on the desktop itself, with nothing before it.
+      if (at.folder && dirname(at.folder) === join(homedir(), "Desktop")) { if (await clearStageOf(this.rt).for(null, heardText())) return true; }
+      else void clearStageOf(this.rt).for(at.app, heardText());
       if (at.note) return (await quiet("osascript", ["-l", "JavaScript", "-e", NOTE, at.note], this.run)) || this.raise(at.app);
       if (at.folder) {
         const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;

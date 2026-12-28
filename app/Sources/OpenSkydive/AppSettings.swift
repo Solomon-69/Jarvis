@@ -55,6 +55,7 @@ final class AppSettings: ObservableObject {
     /// Hides the Dock for as long as Jarvis runs (DockHiding).
     @Published var hideDock: Bool { didSet { d.set(hideDock, forKey: "hideDock"); if hideDock != oldValue { applyDock() } } }
     /// How many apps may be open at once; 0: as many as fit this Mac (src/agent/app-limit.js).
+    @Published var clearStage: Bool { didSet { d.set(clearStage, forKey: "clearStage") } }
     @Published var appLimit: Int { didSet { d.set(appLimit, forKey: "appLimit") } }
     @Published var mouseSpeed: Double { didSet { d.set(mouseSpeed, forKey: "mouseSpeed") } }
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
@@ -105,6 +106,7 @@ final class AppSettings: ObservableObject {
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         hideDock = d.bool(forKey: "hideDock")
+        clearStage = d.object(forKey: "clearStage") as? Bool ?? true
         appLimit = d.integer(forKey: "appLimit")
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
         voiceVolume = min(1, max(0, d.object(forKey: "voiceVolume") as? Double ?? 1.0))

@@ -1,0 +1,38 @@
+// A clean stage for each task (28 Dec 2026): the films showed Claude behind everything, and the calculator of one task still there in the next.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ClearStage } from "../src/agent/clear-stage.js";
+
+const made = (over = {}) => { const seen = []; let t = 1e6; const s = new ClearStage({ op: async (n, a) => { seen.push({ n, keep: [...a.keep], front: a.front }); return { hidden: [], docked: ["Claude"], ms: 4 }; }, now: () => t, who: { apart: false, busy: false }, ...over }); return { s, seen, later: (ms) => { t += ms; } }; };
+
+test("each task keeps only its own apps, and the one that goes on from it those of the task before", async () => {
+  const { s, seen } = made();
+  await s.for("Calculator", "Open the calculator.");
+  await s.for(null, "Make a folder called Summer photos on my desktop.");
+  await s.for("Safari", "Find out online when the zoo is open. Then make a page in TextEdit and save it.");
+  await s.for("TextEdit", "Find out online when the zoo is open. Then make a page in TextEdit and save it.");
+  await s.for("Maps", "That looks good. Please open Maps and show me the way.");
+  await s.for("Microsoft Excel", "Make the duty plan as an Excel file. Open it when it is done.");
+  assert.deepEqual(seen.map((x) => x.keep), [["calculator"], [], ["safari"], ["safari", "textedit"], ["safari", "textedit", "maps"], ["microsoft excel"]]);
+});
+
+test("it is cleared once for an app, also while the sentence is still growing", async () => {
+  const { s, seen } = made();
+  await s.for("Safari", "Look up online"); await s.for("Safari", "Look up online when the zoo opens"); await s.for("safari", "Look up online when the zoo opens and what it costs");
+  assert.equal(seen.length, 1);
+});
+
+test("nothing is cleared for words about the windows, for music, when it is off, or while they type somewhere else", async () => {
+  const { s, seen } = made();
+  await s.for("Safari", "Put Safari on the left and Mail on the right."); await s.for("Safari", "Close the other tabs."); await s.for("Music", "Play some jazz.");
+  assert.equal(seen.length, 0);
+  const off = made({ on: () => false }); await off.s.for("Safari", "Open Safari."); assert.equal(off.seen.length, 0);
+  const who = { apart: false, busy: true, kind: "type" }, typing = made({ who }); await typing.s.for("Safari", "Open Safari."); assert.equal(typing.seen.length, 0);
+  who.busy = false; await typing.s.for("Safari", "Open Safari."); assert.equal(typing.seen.length, 1);
+});
+
+test("what stands in front stays when the words are about it", async () => {
+  const { s, seen } = made();
+  await s.for("Notes", "Put a summary of this page into a note.");
+  assert.equal(seen[0].front, true);
+});

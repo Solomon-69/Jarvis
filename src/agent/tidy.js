@@ -5,6 +5,7 @@
 import { hands } from "../hands.js";
 import { heardText } from "../rules/index.js";
 import { limitOf } from "./app-limit.js";
+import { clearStageOf } from "./clear-stage.js";
 
 const LOOK_MS = 90, COMES_MS = 5000, NO_WINDOW_MS = 900, REST_MS = 3 * 60_000, TRAIL = 6;
 const OWN = /^(?:jarvis|com\.solomon\.macpilot|browser)$/i;
@@ -40,7 +41,7 @@ export function chosen({ app, trail, seen, words = "", front = null }) {
 
 export class Tidy {
   /** `op(name, args)`: the helper. `limit`: the limit on open apps (app-limit.js). */
-  constructor({ op, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, limit = null, front = () => null, fill = async () => {} }) { Object.assign(this, { op, now, wait, log, limit, front, fill }); this.fresh(); this.at = 0; this.last = Promise.resolve(); }
+  constructor({ op, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {}, limit = null, front = () => null, fill = async () => {}, clear = async () => false }) { Object.assign(this, { op, now, wait, log, limit, front, fill, clear }); this.fresh(); this.at = 0; this.last = Promise.resolve(); }
 
   fresh() { this.sets = new Set(); this.apps = []; this.trail = []; this.placed = {}; this.alone = new Set(); }
 
@@ -48,6 +49,7 @@ export class Tidy {
   opened(app, words = heardText()) {
     const name = String(app ?? "").trim(), key = low(name);
     if (!name || OWN.test(name)) return this.last;
+    void this.clear(name, words); // what the task does not need goes out of the way (clear-stage.js)
     if (this.now() - this.at > REST_MS) this.fresh();
     this.at = this.now();
     if (!same(this.trail.at(-1), name)) this.trail = [...this.trail, this.trail.find((t) => same(t, name)) ?? name].slice(-TRAIL);
@@ -120,5 +122,5 @@ export class Tidy {
 export function tidyOf(rt) {
   if (!rt) return { opened: () => {} };
   const may = process.platform === "darwin" && rt.cfg?.agent?.tidy !== false && typeof rt.executor?.op === "function";
-  return (rt.tidy ??= may ? new Tidy({ op: (op, args) => rt.executor.op(op, args, 3000), log: (s) => rt.log?.(s), limit: limitOf(rt), front: () => hands.lately, fill: (app) => rt.executor.key?.(app, "cmd+n") }) : { opened: () => {}, pair: null });
+  return (rt.tidy ??= may ? new Tidy({ op: (op, args) => rt.executor.op(op, args, 3000), log: (s) => rt.log?.(s), limit: limitOf(rt), front: () => hands.lately, fill: (app) => rt.executor.key?.(app, "cmd+n"), clear: (app, words) => clearStageOf(rt).for(app, words) }) : { opened: (app) => void clearStageOf(rt).for(app, heardText()), pair: null });
 }

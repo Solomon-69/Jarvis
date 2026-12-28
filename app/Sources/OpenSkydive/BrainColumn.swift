@@ -4,7 +4,7 @@ import SwiftUI
 struct BrainOptions: View {
     let chosen: (Assistant?) -> Bool
     let choose: (Assistant?) -> Void
-    private let all: [(Assistant?, String?)] = [(.claude, String(ui: "Best results")), (.codex, nil), (.gemini, nil), (nil, String(ui: "Free, works offline"))]
+    private let all: [(Assistant?, String?)] = [(.claude, nil), (.codex, nil), (.gemini, nil), (nil, String(ui: "Free, works offline"))]
 
     var body: some View {
         HStack(spacing: 14) {
