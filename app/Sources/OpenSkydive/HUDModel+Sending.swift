@@ -152,6 +152,7 @@ extension HUDModel {
         }
         ended.remove(id)
         runID = id
+        foreign.remove(id) // it began while they still talked, before its number was known here: its answer is ours to speak
         let queuedSteers = pending
         pending.removeAll()
         for p in queuedSteers { steer(id, p.text, p.context) }
