@@ -21,11 +21,14 @@ const textOf = (result) => result?.content?.find((c) => c.type === "text")?.text
 export const claimsDone = (answer, done, said = []) => { const t = String(answer ?? "").trim(); return done !== false && done !== "false" && !NOTHING.test(t) && !FAILED.test(t) && !STOPS.test(t) && !notDoneClaim(t, said) && !t.endsWith("?"); };
 
 export class DelegateOutcome {
-  constructor() { this.refused = null; this.webOpened = false; }
+  constructor() { this.refused = null; this.webOpened = false; this.damaged = []; }
 
   // One answered tool call of the run.
   note(name, args = {}, result) {
     const said = textOf(result);
+    // A tool did the rest and proved that one file is damaged (unpack.js): that is a finding to tell, no job left undone, and nobody tries it again.
+    const hurt = /^ok: [^]*?\nDAMAGED[^\n]*\n((?:[^\n]+: [^\n]+\n?)+)/.exec(said);
+    if (hurt) this.damaged.push(...hurt[1].split("\n").map((l) => /^(.+?\.\w{2,4}): /.exec(l)?.[1]).filter(Boolean));
     if (name === "open_app" && !result?.isError && (args.url || args.search) && !said.startsWith("error")) this.webOpened = true;
     if ((name === "act" || name === "act_together") && /\bhigh-risk: /.test(said)) {
       const apps = name === "act" ? [args.app] : (Array.isArray(args.plans) ? args.plans.map((p) => p?.app) : []);
@@ -40,6 +43,7 @@ export class DelegateOutcome {
     const text = String(answer ?? "").trim();
     if (NOTHING.test(text) && garbled(said.at(-1), [...before, ...said.slice(0, -1)])) return { ok: true, text: askAgain([...before, ...said.slice(0, -1)]), why: null }; // heard wrongly: asked, not passed over
     if (NOTHING.test(text)) return { ok: true, text: "", why: null, code: "nothing" }; // the words held no request (instructions.js)
+    if ((done === false || done === "false") && this.damaged.length && this.damaged.every((n) => text.includes(n) || text.includes(n.replace(/\.\w+$/, "")))) return { ok: true, text: text.replace(/^\W*not done[:.]?\s*/i, ""), why: null };
     const own = notDoneClaim(text, said);
     if (own) return { ok: false, text: own, why: "said not done" };
     if (done === false || done === "false") return { ok: false, text: notDone(text || "—", said), why: "said not done" };

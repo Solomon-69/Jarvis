@@ -62,3 +62,11 @@ test("a delegated run that was refused shows not done", async () => {
   assert.match(final.text, /^未完成：/);
   assert.equal(ev.filter((e) => e.type === "status").at(-1).state, "error");
 });
+
+test("a file that a tool proved to be damaged is told, not counted as a job left undone; without that proof it stays undone", () => {
+  const answer = "Trees.zip is damaged, so nothing came out of it. The other nine are unpacked.", o = new DelegateOutcome();
+  assert.equal(o.verdict(answer, false).ok, false);
+  o.note("files", { action: "unzip" }, { content: [{ type: "text", text: "ok: 9 of 10 archives unpacked, 11 files are now in ~/All; the archives stay\nDAMAGED, so nothing came out of it; the others are done\nTrees.zip: the file is cut off in the middle\nBulbs guide.pdf (2 pages, from Bulbs.zip)" }] });
+  assert.deepEqual(o.damaged, ["Trees.zip"]); assert.deepEqual(o.verdict(answer, false), { ok: true, text: answer, why: null });
+  assert.equal(o.verdict("I couldn't make the folder.", false).ok, false, "an answer that does not speak of the damaged file");
+});
