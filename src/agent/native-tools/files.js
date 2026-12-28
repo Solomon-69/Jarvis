@@ -4,6 +4,7 @@ import { notThere } from "../../rules/near-names.js";
 import { lowName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
+import { isOwnFile, movedOwn } from "../../rules/own-files.js";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { isMore, runMore } from "./files-more.js";
@@ -112,14 +113,14 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     }
     // Two-phase rename via temporary names avoids collisions when swapping or shifting names.
     const tag = `.osd-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const staged = [];
+    const staged = [], owned = pairs.map((p) => isOwnFile(join(dir, p.from)));
     try {
       for (let i = 0; i < pairs.length; i++) {
         const tmp = `${tag}-${i}`;
         renameSync(join(dir, pairs[i].from), join(dir, tmp));
-        staged.push({ tmp, to: pairs[i].to, from: pairs[i].from });
+        staged.push({ tmp, to: pairs[i].to, from: pairs[i].from, own: owned[i] });
       }
-      for (const s of staged) renameSync(join(dir, s.tmp), join(dir, s.to));
+      for (const s of staged) { renameSync(join(dir, s.tmp), join(dir, s.to)); movedOwn(s.own, join(dir, s.to)); }
     } catch (e) {
       for (const s of staged) {
         if (existsSync(join(dir, s.tmp))) try { renameSync(join(dir, s.tmp), join(dir, s.from)); } catch {}

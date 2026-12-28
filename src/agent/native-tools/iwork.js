@@ -1,5 +1,5 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
-import { isRich, textIn, writeText } from "./rich-text.js";
+import { isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
@@ -51,7 +51,7 @@ export const PAGES_PROPERTIES = {
 export const TEXTEDIT_HELP = "Write plain text or code (such as HTML) in TextEdit and optionally save it to a file inside the user's home folder, without rich-text escaping or Save dialogs.";
 export const TEXTEDIT_PROPERTIES = {
   action: { type: "string", enum: ["write_document", ...TABLE_ACTIONS], description: "edit_table does cells, remove_rows, add_rows (above a total), sort_by, style, in this order" },
-  text: { type: "string", description: "write_document: plain text or HTML" },
+  text: { type: "string", description: "write_document: plain text; or HTML with save_path .rtf: a page with headings, tables and text around them" },
   rows: { type: "array", description: "create_table: rows, the headings first", items: { type: "array", items: { type: "string" } } },
   title: { type: "string", description: "create_table: a heading over it" },
   document: { type: "string", description: "The open page meant, when not the front one" },
@@ -197,16 +197,17 @@ export async function runPages(args = {}, { run = exec } = {}) {
 const sameText = (a, b) => a !== null && a.replace(/\s+$/, "") === b.replace(/\s+$/, "");
 const lines = (text) => text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
 /** Puts the words into the window that shows this file, and saves it there: "done", "none" (not open), "typed" (it holds unsaved words), "unknown". */
-async function intoWindow(target, text, run) {
+async function intoWindow(target, text, run, page = false) {
   if (!await run("/usr/bin/pgrep", ["-x", "TextEdit"], { timeout: 3000 }).then(() => true, () => false)) return "none";
   const said = await osascript(`tell application id ${asq(TEXTEDIT)}
     repeat with d in documents
       try
         if (path of d as text) is ${asq(target)} then
           if modified of d then return "typed"
-          set text of d to ${lines(text)}
+          ${page ? `close d saving no
+          return "none"` : `set text of d to ${lines(text)}
           save d
-          return "done"
+          return "done"`}
         end if
       end try
     end repeat
@@ -228,11 +229,11 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });
     const there = existsSync(target), again = there && isOwnFile(target);
-    const rich = isRich(target), old = there && !again ? await textIn(target, run) ?? "" : "";
+    const rich = isRich(target), page = rich && isPage(args.text), old = there && !again ? await textIn(target, run) ?? "" : "";
     // A written page may hold bold words and pictures that plain words would lose: there no small correction either, only "replace".
     if (there && !again && old !== args.text) checkReplace(target, ...(rich ? [] : [old, args.text]));
     // A window that already shows the file goes on showing the old words when the file is written behind its back (new-3, 27 Dec 2026): it gets them itself.
-    const shown = there ? await intoWindow(target, args.text, run) : "none";
+    const shown = there ? await intoWindow(target, args.text, run, page) : "none";
     if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
     const now = there ? await textIn(target, run) : null;
     if (rich ? !sameText(now, args.text) : now !== args.text) await writeText(target, args.text, run);
@@ -244,6 +245,7 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
       try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
       return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
     }
+    if (page) return { text: `ok: saved the page to ${target} and opened it in TextEdit, with its headings and tables as they are to look. On it now:\n${(await textIn(target, run) ?? "").replace(/[\u2028\u2029]/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 1200)}` };
     return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target} and opened it in TextEdit` };
   }
   const parts = lines(args.text);

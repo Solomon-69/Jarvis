@@ -6,6 +6,7 @@ import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { settled } from "../../new-page.js";
+import { cancelBox } from "../opened.js";
 
 const APP = "com.apple.TextEdit", OP_MS = 12_000;
 export const TABLE_ACTIONS = ["create_table", "read_table", "edit_table"];
@@ -28,7 +29,17 @@ const page = (document, run) => jxa(`const t = Application(${JSON.stringify(APP)
   if (want) { const w = t.windows().find((x) => { try { return x.document().name() === d.name(); } catch (e) { return false; } }); if (w) w.index = 1; }
   let p = null; try { p = d.path(); } catch (e) {} JSON.stringify({ name: d.name(), path: p || null })`, 8000, run).then(JSON.parse);
 
-const save = (name, run) => osascript(`tell application id ${asq(APP)} to save document ${asq(name)}`, 8000, run);
+const SAVE_MS = 4000, UNNAMED = /^(?:untitled|sans titre|sin t[ií]tulo|ohne titel|senza titolo)\b/i;
+/** Saves the page where it is. A page nobody has named opens a panel when it is saved and waits for a name there: twice 8 s were lost so (27 Dec 2026).
+ * TextEdit keeps such a page by itself, so it is left alone; and a panel that comes all the same is cancelled. True when it is saved. */
+const save = async ({ name, path }, { run, rt }) => {
+  if (!path || UNNAMED.test(name)) return false;
+  try { await osascript(`tell application id ${asq(APP)} to save document ${asq(name)}`, SAVE_MS, run); return true; } catch (e) {
+    rt?.log?.(`textedit: the page was changed but not saved: ${String(e.message).slice(0, 80)}`);
+    if (typeof rt?.executor?.popups === "function") await cancelBox(rt.executor, APP).catch(() => {});
+    return false;
+  }
+};
 
 /** A new, empty page in front. TextEdit opens its pages of last time again a moment after it starts, in front of the new one: a table of lakes was put
  * on an old page about Edinburgh (lakes, 27 Dec 2026). So the new one is known by three things: its exact name, never saved, and empty. */
@@ -73,8 +84,9 @@ async function edit(args, { run, rt }) {
   const at = await page(args.document, run), own = at.path && isOwnFile(at.path);
   const r = await op(rt, { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
     ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(style && { style }), ...(table && { table }) });
-  if (at.path) { await save(at.name, run); if (own) rememberWritten(at.path); }
-  return { text: `ok: the table on “${at.name}” is now${at.path ? ", saved" : " (the page was never saved)"}:\n${shown(r.rows)}${style ? `\nlook changed: ${Object.entries(style).map(([k, v]) => `row ${k} ${[v.bold === true && "bold", v.bold === false && "not bold", v.color].filter(Boolean).join(" and ")}`).join("; ")}` : ""}` };
+  const saved = await save(at, { run, rt });
+  if (saved && own) rememberWritten(at.path);
+  return { text: `ok: the table on “${at.name}” is now${saved ? ", saved" : at.path ? "" : " (the page was never saved)"}:\n${shown(r.rows)}${style ? `\nlook changed: ${Object.entries(style).map(([k, v]) => `row ${k} ${[v.bold === true && "bold", v.bold === false && "not bold", v.color].filter(Boolean).join(" and ")}`).join("; ")}` : ""}` };
 }
 
 export async function runTextTable(args = {}, { run = exec, rt, home } = {}) {

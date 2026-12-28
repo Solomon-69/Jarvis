@@ -24,6 +24,8 @@ const PAPER = "(?:page|letter|note|document|doc|file|table|text|list|sheet|paper
 /** A bare "it": what was made last, perhaps in another app. "That page" is the page in front, unless a browser is there (lakes, 27 Dec 2026: held up by an app opened long before). */
 const IT = new RegExp(`\\b(?:it|that)\\b(?! ${PAPER}).*\\bpdf\\b|\\bpdf (?:of|from|out of) (?:it|that)\\b(?! ${PAPER})`, "i"), THAT = new RegExp(`\\bthat ${PAPER}`, "i");
 const NAME = /^saveAsNameTextField$/i, CANCEL = /^CancelButton$/i, ON = /^(?:save|next|continue|export)(?:…|\.\.\.)?$/i, PANEL_MS = 4000;
+/** A window that shows a PDF already: "save the page Prices as a PDF" means the page, not the PDF of it that is open beside it (28 Dec 2026). */
+const PDF_SHOWN = /\.pdf\b/i;
 const low = (s) => String(s ?? "").toLowerCase(), wayOf = (w) => APPS[low(w.bundle)];
 const isDir = (dir) => { try { return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name); } catch { return []; } };
 
@@ -40,7 +42,7 @@ export function folderOf(folder, home = homedir()) {
 function fileFor(name, w, dir) {
   const clean = (s) => String(s).replace(/[/:\\]/g, "-").replace(/^\.+/, "").trim(), taken = (f) => existsSync(join(dir, f)) && !replaceAsked();
   if (name) {
-    const file = `${titled(clean(name))}.pdf`;
+    const file = `${titled(clean(name).replace(/\.pdf$/i, ""))}.pdf`;
     if (taken(file) && !isOwnFile(join(dir, file))) throw new Unclear(`${file} is in ${basename(dir)} already: nothing was saved over it`);
     return file;
   }
@@ -71,7 +73,7 @@ export async function runSavePdf({ doc, name, folder } = {}, { rt, signal, agent
   if (typeof x?.op !== "function" || typeof engine?.x?.menu !== "function") return { text: "error: Jarvis's helper is not running" };
   let began = null;
   try {
-    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), papers = seen.list.filter(wayOf), w = doc ? called(doc, papers) ?? thing(doc, papers, front) : front;
+    const dir = folderOf(folder, home), seen = await onScreen(x), front = await frontWindow(x, seen).catch(() => null), papers = seen.list.filter(wayOf), from = doc && !/\.pdf$/i.test(doc) && papers.some((p) => !PDF_SHOWN.test(p.title) && fits(doc, short(p.title))) ? papers.filter((p) => !PDF_SHOWN.test(p.title)) : papers, w = doc ? called(doc, from) ?? thing(doc, from, front) : front;
     if (!w) throw new Unclear(doc ? `no document on the screen is called “${doc}”; front first there are ${openNames(papers)} (a page that was never saved changes its name with its words): take one of them, never guess` : "the window in front is not known");
     if (!wayOf(w)) throw new Unclear(`${w.app} has no fixed way to a PDF`);
     const last = subject("app"), words = String([agent?.said].flat().at(-1) ?? "");

@@ -16,6 +16,9 @@ export function rememberWritten(file) {
   if (wrote.size > MOST) wrote.delete(wrote.keys().next().value);
 }
 
+/** Its own file has another name or place now: it stays its own. Say it after the move, with whether it was its own before. */
+export const movedOwn = (was, to) => { if (was) rememberWritten(to); };
+
 export const isOwnFile = (file) => { const was = wrote.get(oneForm(file)); return was !== undefined && was === look(file); };
 
 const PASS_MS = 12_000, NOTE_MS = 2 * 3600_000, STARTS = 120; // so much of a note the helper tells
