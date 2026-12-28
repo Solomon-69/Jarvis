@@ -13,7 +13,7 @@ const obj = (properties, required = []) => ({ type: "object", properties, ...(re
 export const OWN = { settings: "open_settings", bar_size: "resize_bar", bar_place: "place_bar", options: "change_settings", help: "product_docs", mark: "mark_screen", pointers: "act_together", blocked_app: "open_blocked_app", mac: "mac", mac_files: "mac_files", slides: "slides" };
 // Whole jobs in one call, without the screen (agent/native-tools/), and how each is told here.
 const JOBS = {
-  files: "Files in the home folder: list, find (query), read a document, PDF or whole folder as text, rename, move (zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
+  files: "Files in the home folder: list, find (query), read a document, PDF, Excel file, slides or whole folder as text, rename, move (zip: true zips the folder), make_folder, zip, picture (turned, resized or another format, as a new file), append (text to the end of a text file).",
   run_command: "One of the Mac's own commands (program, args as a list; no shell): the fastest way to find files, make folders, copy, move, convert documents, and ask the Mac about itself.",
   new_note: "A new note; its first line is the title. ☐/☑ lines: a real checklist.",
   notes: "Find and read notes by words; add_to appends text to that note.",

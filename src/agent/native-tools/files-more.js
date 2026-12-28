@@ -6,12 +6,22 @@ import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
+import { OFFICE, officeText } from "./office-text.js";
 import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
 
 const MAX_CHARS = 12_000;
 const TEXT = new Set([".txt", ".md", ".csv", ".json", ".log", ".html", ".xml", ".yaml", ".yml", ".tsv"]);
 const RICH = new Set([".doc", ".docx", ".rtf", ".rtfd", ".odt", ".webarchive"]);
+/** A text file as it was meant: also one from Windows ("Lübeck" in a CSV of Excel) or in UTF-16. */
+export function textOf(file) {
+  const b = readFileSync(file);
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); }
+}
+const readable = (n) => [TEXT, RICH, OFFICE].some((k) => k.has(extname(n).toLowerCase()));
+const wordsIn = async (file, run) => { const ext = extname(file).toLowerCase(); return OFFICE.has(ext) ? officeText(file) : RICH.has(ext) ? run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]) : textOf(file); };
 const size = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
 const short = (p, home) => p.replace(home, "~");
 
@@ -41,8 +51,8 @@ async function read({ path }, { run, home }) {
     const p = await pdfText(file, { run });
     return { text: p.empty ? `error: no words on the ${p.pages} pages of ${short(file, home)}: look at it` : `ok: text of ${short(file, home)} (${p.pages} pages):\n${p.text.slice(0, MAX_CHARS)}${p.text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
   }
-  if (!TEXT.has(ext) && !RICH.has(ext)) return { text: `error: ${ext || "this kind of file"} cannot be read as text` };
-  const text = RICH.has(ext) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]) : readFileSync(file, "utf8");
+  if (!readable(file)) return { text: `error: ${ext || "this kind of file"} cannot be read as text${ext === ".numbers" ? ": open it with open_app (app Numbers, file) and read it with numbers read_table" : ""}` };
+  const text = await wordsIn(file, run);
   return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
 }
 
@@ -62,11 +72,12 @@ const FOLDER_FILES = 20, FOLDER_CHARS = 1500;
 /** Every document of a folder in one go: "go through the invoices" is one call and not one for each. */
 async function readFolder(dir, { run, home }) {
   const names = readdirSync(dir).filter((n) => !n.startsWith(".") && !statSync(join(dir, n)).isDirectory()).sort();
-  const can = names.filter((n) => TEXT.has(extname(n).toLowerCase()) || RICH.has(extname(n).toLowerCase()) || /\.pdf$/i.test(n));
+  const can = names.filter((n) => readable(n) || /\.pdf$/i.test(n));
   if (!can.length) return { text: names.length ? `error: nothing in ${short(dir, home)} can be read as text: ${names.slice(0, 40).join(", ")}` : `ok: ${short(dir, home)} is empty` };
   const parts = await Promise.all(can.slice(0, FOLDER_FILES).map(async (n) => {
-    const text = (/\.pdf$/i.test(n) ? (await pdfText(join(dir, n), { run, pages: 3 }).catch((e) => ({ text: `(not read: ${e.message.slice(0, 80)})` }))).text : RICH.has(extname(n).toLowerCase()) ? await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", join(dir, n)]).catch((e) => `(not read: ${e.message.slice(0, 80)})`) : readFileSync(join(dir, n), "utf8")).trim();
-    return `## ${n}\n${text.slice(0, FOLDER_CHARS)}${text.length > FOLDER_CHARS ? "\n… (cut)" : ""}`;
+    const text = (/\.pdf$/i.test(n) ? (await pdfText(join(dir, n), { run, pages: 3 }).catch((e) => ({ text: `(not read: ${e.message.slice(0, 80)})` }))).text : await wordsIn(join(dir, n), run).catch((e) => `(not read: ${e.message.slice(0, 80)})`)).trim();
+    const most = OFFICE.has(extname(n).toLowerCase()) ? 2 * FOLDER_CHARS : FOLDER_CHARS;
+    return `## ${n}\n${text.slice(0, most)}${text.length > most ? "\n… (cut: read this file alone for the rest)" : ""}`;
   }));
   const rest = names.filter((n) => !can.slice(0, FOLDER_FILES).includes(n));
   return { text: `ok: ${parts.length} documents of ${short(dir, home)}\n${parts.join("\n\n")}${rest.length ? `\n\nNot read: ${rest.slice(0, 40).join(", ")}` : ""}` };
