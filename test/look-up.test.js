@@ -160,6 +160,10 @@ test("a page that is gone and leads nowhere is searched for on its own site; oth
   const t = new Tabs({ [A]: "Nothing here about it at all" }, { sources: { [A]: '<a href="/tickets">Tickets</a>' } });
   await runLookUp({ pages: [A], facts: ["year founded"] }, { rt }, t.deps()); assert.equal(t.added, undefined);
 });
+test("at the end it says what is still missing, or that nothing is", async () => {
+  const s = new Tabs({ [A]: ZOO, [B]: CASTLE }); assert.match((await runLookUp({ pages: [A, B], facts: ["opening hours", "child price"] }, { rt }, s.deps())).text, /Everything asked for is here: no more look_up/);
+  const t = new Tabs({ [A]: ZOO, [B]: "Nothing about it on this page at all" }); assert.match((await runLookUp({ pages: [A, B], facts: ["child price"] }, { rt }, t.deps())).text, /Still missing: castle\.example: child price\./);
+});
 test("what is enough: hours of a day are not those of May, and a child's price speaks of children", async () => {
   const { enough, isGone, nextLinks } = await import("../src/agent/look-up/next-links.js");
   for (const [f, w, yes] of [["opening hours in May", "Open today 10.00–17.00", false], ["opening hours in May", "September – May: 10:00–17:00", true], ["opening hours", "Daily 9-17", true], ["child price", "Adult 240 SEK", false], ["child price", "Under 7: free", true], ["adult price", "240 SEK", true], ["adult price", null, false]]) assert.equal(enough(f, w), yes, `${f}: ${w}`);
