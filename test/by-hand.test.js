@@ -22,7 +22,7 @@ test("a note, a text, a table and an event are made without a script", mac, asyn
   const note = fake({ screen: "1 text area Value: Milk" });
   assert.match((await byHand(note, "new_note", { text: "Milk\neggs" })).text, /^ok: a new note says “Milk/);
   assert.deepEqual(note.calls.map(([n, a]) => a.steps?.[0] ?? a), [{ app: "Notes" }, { menu: "File > New Note" }, { type: "Milk\neggs" }]);
-  const table = fake();
+  const table = fake({ screen: "0 standard window Trip, ID: _NS:76" });
   assert.match((await byHand(table, "numbers", { action: "create_table", title: "Trip", rows: [["Who", "Cost"], ["Ann, Ben", 3]] })).text, /“Trip” with a 2x2 table/);
   const file = table.calls[0][1].file;
   assert.equal(basename(file), "Trip.csv");
@@ -71,4 +71,14 @@ test("a repeating event keeps its hour, ends on its last day and leaves days out
   assert.match(said, /every day until .*2027-05-06, not on .*2027-05-05/);
   assert.throws(() => icsEvent({ title: "Pump", start: "2027-05-03 07:00", repeat: "hour" }), /repeat must be/);
   assert.doesNotMatch(icsEvent({ title: "Pump", start: "2027-05-03 07:00" }).ics, /RRULE/);
+});
+
+test("a table is only made when Numbers shows it: its box is cancelled and the file opened again, and without a window it says so", mac, async () => {
+  const rows = [["Who", "Cost"], ["Ann", 3]], box = "0 standard window ID: _NS:11\n\t42 button Cancel, ID: _NS:12\n\t43 button Create, ID: _NS:33";
+  const blocked = fake(); let opened = 0; const run0 = blocked.execute;
+  blocked.execute = async (name, args) => { if (name === "open_app") opened++; return run0(name, args); };
+  blocked.rt.engine.x.ax = async () => (opened < 2 ? box : "0 standard window Trip");
+  assert.match((await byHand(blocked, "numbers", { action: "create_table", title: "Trip", rows })).text, /^ok: created/);
+  assert.equal(opened, 2); assert.deepEqual(blocked.calls.find(([n]) => n === "act")[1].steps, [{ click: 42 }]);
+  assert.match((await byHand(fake(), "numbers", { action: "create_table", title: "Trip", rows })).text, /^error: .*NOT there/);
 });

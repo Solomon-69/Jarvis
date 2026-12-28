@@ -29,6 +29,23 @@ const temp = (name, text) => { const f = join(mkdtempSync(join(tmpdir(), "jarvis
 const plain = (s) => String(s ?? "").replace(/[\\/:*?"<>|\n\r]+/g, " ").trim().slice(0, 60);
 const csv = (rows) => rows.map((r) => r.map((v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
 
+const SHOWN_MS = 6000, LOOK_MS = 200, CHOOSER = /ID: open-panel\b/, START = /^\s*\d+ button .*ID: _NS:33\b/m;
+/** Does a window of `app` hold this new page? Its own "Open" box or its chooser of templates in front keeps a file from opening: "created" was said twice while
+ * no table was there, and finding that out took 85 s (lakes, 28 Dec 2026). Such a box is cancelled and the file opened once more. */
+async function isThere(run, app, name, again) {
+  const x = run.rt?.engine?.x, words = String(name).normalize("NFC");
+  if (typeof x?.ax !== "function") return true;
+  let tried = false;
+  for (let t = 0; t < SHOWN_MS; t += LOOK_MS) {
+    const tree = String(await x.ax(app).catch(() => "")).normalize("NFC"), box = CHOOSER.test(tree) || START.test(tree);
+    if (!box && tree.includes(words)) return true;
+    const cancel = box && !tried && lineOf(tree, /^\s*\d+ button .*(?:ID: _NS:12\b|\b(?:Cancel|Annuler|Abbrechen|Cancelar|Annulla)\b)/);
+    if (cancel) { tried = true; await steps(run, app, [{ click: Number(cancel.trim().split(" ")[0]) }]).catch(() => {}); await again(); }
+    await wait(LOOK_MS);
+  }
+  return false;
+}
+
 const BOX_MS = 8000; // Calendar starts, reads the file and asks
 const HAND = {
   /** A note of its own. The fixed rule lets text only into a note that is still empty, so a "New Note" that did nothing harms no other note. */
@@ -65,7 +82,9 @@ const HAND = {
   async numbers({ action, rows, title }, run) {
     if (action !== "create_table" || !Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length)) return null;
     const name = plain(title) || "Table";
-    await open(run, { app: "Numbers", file: temp(`${name}.csv`, csv(localRows(rows, await decimalMark()))) });
+    const file = temp(`${name}.csv`, csv(localRows(rows, await decimalMark()))), show = () => open(run, { app: "Numbers", file });
+    await show();
+    if (!await isThere(run, "Numbers", name, show)) return { text: `error: Numbers was given the table “${name}” but shows no window with it, so it is NOT there. Do not call this again for it: Numbers may have to be quit and opened first, and if that does not help, make the table in TextEdit (write_document) and say so` };
     madeTable(name);
     return { text: `ok: created Numbers document “${name}” with a ${rows.length}x${Math.max(...rows.map((r) => r.length))} table, open in Numbers` };
   },
