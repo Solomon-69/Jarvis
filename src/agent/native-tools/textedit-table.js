@@ -5,10 +5,11 @@ import { basename, dirname, extname } from "node:path";
 import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { seen, writeLive } from "./write-live.js";
 import { settled } from "../../new-page.js";
 import { cancelBox } from "../opened.js";
 
-const APP = "com.apple.TextEdit", OP_MS = 12_000;
+const APP = "com.apple.TextEdit", OP_MS = 12_000, ROWS_STEPS = 5;
 export const TABLE_ACTIONS = ["create_table", "read_table", "edit_table"];
 const isRows = (r) => Array.isArray(r) && r.length > 0 && r.every((l) => Array.isArray(l) && l.length > 0);
 const words = (rows) => rows.map((l) => l.map((v) => String(v ?? "")));
@@ -76,9 +77,12 @@ async function create({ rows, title, save_path, document }, { run, rt, home }) {
   const there = existsSync(target), own = there && isOwnFile(target);
   if (there && !own) checkReplace(target);
   mkdirSync(dirname(target), { recursive: true });
-  await op(rt, { do: "make", path: target, rows: values, ...(title && { title }) });
+  const grow = !there && values.length > 2 && await seen(rt), make = (file, some) => op(rt, { do: "make", path: file, rows: some, ...(title && { title }) }), each = Math.max(1, Math.ceil((values.length - 1) / ROWS_STEPS));
+  const steps = grow ? [1, ...values.map((_, i) => i + 1).filter((n) => n > 1 && n < values.length && (n - 1) % each === 0), values.length] : [];
+  const live = grow && await writeLive(target, steps, { rt, run, write: (file, n) => make(file, values.slice(0, n)) }); // row after row, before their eyes
+  if (!live) await make(target, values);
   if (!there || own) rememberWritten(target);
-  await run("/usr/bin/open", ["-g", "-b", APP, target], { timeout: 15_000 });
+  if (!live) await run("/usr/bin/open", ["-g", "-b", APP, target], { timeout: 15_000 });
   coming = { name: basename(target, ".rtf").toLowerCase(), until: Date.now() + COMING_MS };
   return { text: `ok: saved ${target} and opened it in TextEdit; its table:\n${shown(values)}` };
 }

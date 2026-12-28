@@ -1,10 +1,29 @@
 // A clean stage (Solomon, 28 Dec 2026): when a task first uses an app, whatever it does not need goes out of the way: Claude into the Dock, the
-// other apps hidden, never quit, so nothing unsaved is lost and music and calls go on. What stays: the apps of this task, and of the one before
+// other apps out of sight at once and, when the task is over, closed in the ordinary way; one that would lose or stop something stays, hidden. What stays: the apps of this task, and of the one before
 // when the words go on from it. One step of the helper, no model, begun before the app comes up. Off with agent.clearStage: false.
 import { hands } from "../hands.js";
 import { whichBrowser } from "./browser.js";
+import { limitOf } from "./app-limit.js";
+import { exec } from "./native-tools/sh.js";
+import { readdir } from "node:fs/promises"; import { homedir } from "node:os"; import { join } from "node:path";
 
 const SAME_WORDS = 3, REST_MS = 3 * 60_000;
+const DONE_MS = 4000, LOOK_MS = 2000, GIVE_UP_MS = 15 * 60_000;
+/** Never closed by itself: keep-awake, the Finder, Claude and Jarvis. */
+const STAYS = /^(?:com\.apple\.finder|com\.anthropic\.claudefordesktop|com\.solomon\.macpilot|com\.aboudjem\.sleepless)$/i, STAYS_BY_NAME = /^(?:finder|claude|jarvis|awayke|sleepless)$/i;
+const TERMINALS = /^(?:com\.apple\.terminal|com\.googlecode\.iterm2|com\.mitchellh\.ghostty|dev\.warp\..*|net\.kovidgoyal\.kitty|org\.alacritty)$/i, BROWSERS = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\..*|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
+const SHELLS = /(?:^|\/|-)(?:login|zsh|bash|fish|sh|tcsh)$/;
+/** Does a command run in a terminal window? `ps` lists: tty, state, command. */
+export const commandRuns = (ps) => String(ps).split("\n").some((l) => { const [tty, state, ...cmd] = l.trim().split(/\s+/); return /^ttys/.test(tty ?? "") && /\+/.test(state ?? "") && !SHELLS.test(cmd[0] ?? "") && cmd[0] !== "ps"; });
+export const downloading = (files) => files.some((f) => /\.(?:download|crdownload|part|opdownload)$/i.test(f));
+/** Why closing this app would lose or stop something, beyond what the helper sees itself (unsaved words, a box, sound); null when it would not. */
+async function loses(app) {
+  if (STAYS.test(app.id) || STAYS_BY_NAME.test(app.name)) return "it always stays";
+  if (TERMINALS.test(app.id) && commandRuns(await exec("/bin/ps", ["-axo", "tty=,stat=,comm="], { timeout: 2000 }).catch(() => "ttys0 + unknown"))) return "a command is running in it";
+  if (BROWSERS.test(app.id) && downloading(await readdir(join(homedir(), "Downloads")).catch(() => []))) return "a download is going on";
+  if (BROWSERS.test(app.id) && app.private) return "a private window is open";
+  return null;
+}
 /** The words are about the open windows themselves. */
 const WINDOWS = /\b(?:windows|side by side|split ?(?:screen|view)|next to each other|(?:left|right|top|bottom) (?:half|side|third|corner)|(?:on|to) the (?:left|right)|(?:other|all(?: the| my)?|every|these|those) (?:apps?|tabs?|windows?|programs?)|everything (?:open|else)|fen[êe]tres|ventanas|[àa] (?:gauche|droite)|izquierda|derecha)\b/i;
 /** What stands in front belongs to the task. */
@@ -31,7 +50,7 @@ const grown = (a, b) => { const x = wordsOf(a), y = wordsOf(b), n = Math.min(SAM
 
 export class ClearStage {
   /** `op(name, args)`: the helper; `on()`: the setting. */
-  constructor({ op, on = () => true, now = Date.now, who = hands, log = () => {}, browser = async () => "Safari" }) { Object.assign(this, { op, on, now, who, log, browser, words: null, apps: [], at: 0 }); }
+  constructor({ op, on = () => true, now = Date.now, who = hands, log = () => {}, browser = async () => "Safari", close = null, working = () => false, why = loses, timers = globalThis }) { Object.assign(this, { op, on, now, who, log, browser, close, working, why, timers, away: new Map(), words: null, apps: [], at: 0 }); }
 
   /** A request begins, or is heard a little further: what its words name for certain need not be waited for. */
   async begin(words) {
@@ -54,13 +73,39 @@ export class ClearStage {
     const r = await this.op("clear_stage", { keep: this.apps, front: HERE.test(words) }).catch((e) => ({ error: e.message }));
     if (r?.error) { this.log(`stage: ${r.error}`); return false; }
     this.cleared = true;
+    for (const a of r?.apps ?? []) this.away.set(low(a.name), a);
+    this.later();
     this.log(`stage: clear for ${this.apps.join(", ") || "the desktop"}${r?.hidden?.length ? `; hidden: ${r.hidden.join(", ")}` : ""}${r?.docked?.length ? `; in the Dock: ${r.docked.join(", ")}` : ""} (${Math.round(r?.ms ?? 0)} ms)`);
     return true;
   }
 }
 
+/** Once the task is over: what was put out of sight is closed, one app after the other. */
+Object.assign(ClearStage.prototype, {
+  later() {
+    if (!this.close || !this.away.size || this.timer) return;
+    this.timer = this.timers.setInterval(() => { if (!this.working() && this.now() - this.at > DONE_MS) void this.finish(); else if (this.now() - this.at > GIVE_UP_MS) this.rest(); }, LOOK_MS);
+    this.timer?.unref?.();
+  },
+  rest() { this.timers.clearInterval(this.timer); this.timer = null; },
+  async finish() {
+    this.rest();
+    const some = [...this.away.values()], closed = [], stay = [], begun = this.at;
+    this.away.clear();
+    for (const a of some) {
+      if (this.at !== begun) { this.away.set(low(a.name), a); continue; } // the next task has begun: first that
+      if (this.apps.includes(low(a.name)) || this.apps.includes(IDS[low(a.id)] ?? low(a.id)) || low(this.words).includes(low(a.name))) continue;
+      const why = await this.why(a).catch(() => "nobody knows what it is doing");
+      if (why) { stay.push(`${a.name} (${why})`); continue; }
+      if (await this.close(a).catch(() => false)) closed.push(a.name); else stay.push(`${a.name} (it would lose something)`);
+    }
+    if (closed.length || stay.length) this.log(`stage: ${closed.length ? `closed: ${closed.join(", ")}` : "nothing closed"}${stay.length ? `; only hidden: ${stay.join(", ")}` : ""}`);
+    return { closed, stay };
+  },
+});
+
 export function clearStageOf(rt) {
   const may = process.platform === "darwin" && typeof rt?.executor?.op === "function";
   if (!may) return { for: async () => false, begin: async () => false };
-  return (rt.clearStage ??= new ClearStage({ op: (op, args) => rt.executor.op(op, args, 1500), on: () => rt.cfg?.agent?.clearStage !== false, log: (s) => rt.log?.(s), browser: async () => (await whichBrowser("open_app")).app }));
+  return (rt.clearStage ??= new ClearStage({ op: (op, args) => rt.executor.op(op, args, 1500), on: () => rt.cfg?.agent?.clearStage !== false, log: (s) => rt.log?.(s), browser: async () => (await whichBrowser("open_app")).app, close: (a) => limitOf(rt).close(a), working: () => rt.working?.() ?? false }));
 }

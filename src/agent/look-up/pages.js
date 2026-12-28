@@ -175,9 +175,28 @@ const settled = (o, all) => { const top = rootOf(o).top; return !!top && top.don
 /** Has the search itself said everything well enough to begin with? */
 const says = (o) => o.done || (o.text.length > READY && o.facts.every((f, i) => enough(f, o.found[i])));
 
+const EACH_SEEN_MS = 550, END_MS = 1700, LOOK_MS = 60;
+/** Brings each page that has something to say to the front of its window, about half a second each; the places' own pages before the searches.
+ * At the end those that were not seen yet still get their turn, for END_MS at most. */
+export function walk(every, window, { script, show, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const done = new Set(); let until = Infinity, over = false;
+  const next = () => { const some = every.filter((o) => o.text && !done.has(o) && Number(o.index) > 0); return some.find((o) => o instanceof PageOne) ?? some[0]; };
+  const going = (async () => {
+    await show().catch(() => {});
+    while (now() < until) {
+      const o = next();
+      if (!o) { if (over) break; await wait(LOOK_MS); continue; }
+      done.add(o);
+      await script(`tell application "Safari" to set current tab of window id ${window} to tab ${o.index} of window id ${window}`, { timeout: 1500 }).catch(() => {});
+      await wait(EACH_SEEN_MS);
+    }
+  })();
+  return { seen: done, end: async () => { over = true; until = now() + END_MS; await going; } };
+}
+
 /** Pages all loading at once, each read as soon as it stands, and closed again unless they are to stay. Each leads on by itself, without waiting for the
  * others: a search to the best pages about its name, and a page that is gone or does not say the hours or prices to the page of its site that does. */
-export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log, soon }) {
+export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log, soon, show = null }) {
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
   let searches = 0;
@@ -201,6 +220,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
     if (!/^\d+$/.test(String(got).trim())) return;
     fresh.forEach((p, i) => { p.index = Number(got) + i; p.from = now(); rootOf(p).pages.push(p); every.push(p); });
   };
+  const parade = show ? walk(every, at.window, { script, show }) : null; // the pages that are used are seen one after the other, while the rest still loads
   try {
     for (let ms = FIRST_MS; open().length; ms = AGAIN_MS) {
       await pause(ms); signal?.throwIfAborted?.();
@@ -220,6 +240,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
       if (soon && all.every(says) && open().length) { soon(); soon = null; }
     }
   } finally {
+    await parade?.end();
     log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
     const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
     if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }); // before the answer: Jarvis's book of what it opened looks at the tabs right after it

@@ -1,4 +1,5 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
+import { hands } from "../hands.js";
 import { fileShown, shownWords } from "./file-shown.js";
 import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
@@ -23,6 +24,8 @@ import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
+
+const PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -102,6 +105,10 @@ export class DelegateTools {
     if (file) {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
+      if (way && stageOf(this).on && !hands.apart) { // first the place is looked up in Maps, then the ways there: both are to be seen
+        await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file: `https://maps.apple.com/?q=${encodeURIComponent(new URL(way.url).searchParams.get("daddr"))}` })), { reset: false, exclusive: true, label: `${CLIENT} open place (foreground)` }).catch(() => {});
+        await new Promise((r) => setTimeout(r, PLACE_MS));
+      }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
       const ways = way && await readRoute(way, { engine: this.rt.engine, cfg: this.rt.cfg, log: this.rt.log, signal, onStep: (e) => this.stepped?.(e) });
       if (ways) return text(`ok: ${ways}`);

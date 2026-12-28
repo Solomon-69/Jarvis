@@ -88,6 +88,7 @@ export class RunManager extends RunWords {
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt) rt.sounds ??= new SoundRules({ can: alone(this), warm: (on) => (on ? void keepNames(rt).catch(() => {}) : letNames()), tell: (rules) => this.publish({ type: "sounds", rules }), run: (words) => { if (this.active && !this.active.result) return void besideRun(this, words); try { this.start(words); } catch (e) { rt.log?.(`sound: ${e.message}`); } } });
     if (rt) rt.leave ??= () => setTimeout(() => this.publish({ type: "leave" }), LEAVE_MS).unref(); // "close yourself": the app ends once its answer is out
+    if (rt) rt.working ??= () => !!this.active && !this.active.result; // is a task going on? (clear-stage.js)
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
     this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen) });

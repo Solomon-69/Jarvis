@@ -1,4 +1,5 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
+import { seen, stepsOf, writeLive } from "./write-live.js";
 import { fromMarks, isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
@@ -237,9 +238,10 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     const shown = there ? await intoWindow(target, args.text, run, page) : "none";
     if (shown === "typed") return { text: `error: somebody has typed into ${target} in its open window since, and nothing was written over: look at it and add what is missing there` };
     const now = there ? await textIn(target, run) : null;
-    if (rich ? !sameText(now, args.text) : now !== args.text) await writeText(target, args.text, run);
+    const live = !there && !args.open_with && await seen(rt) && await writeLive(target, stepsOf(args.text), { rt, run, write: writeText }); // the page is seen being written
+    if (!live && (rich ? !sameText(now, args.text) : now !== args.text)) await writeText(target, args.text, run);
     if (!there || again) rememberWritten(target);
-    await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
+    if (!live) await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     if (shown === "unknown") return { text: `ok: ${target} now holds the new text. A window that was open with it may still show the old words: close it and open the file again` };
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
     if (args.open_with) {

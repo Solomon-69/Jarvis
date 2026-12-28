@@ -1,7 +1,7 @@
 // A clean stage for each task (28 Dec 2026): the films showed Claude behind everything, and the calculator of one task still there in the next.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ClearStage, namedIn } from "../src/agent/clear-stage.js";
+import { ClearStage, commandRuns, downloading, namedIn } from "../src/agent/clear-stage.js";
 
 const made = (over = {}) => { const seen = []; let t = 1e6; const s = new ClearStage({ op: async (n, a) => { seen.push({ n, keep: [...a.keep], front: a.front }); return { hidden: [], docked: ["Claude"], ms: 4 }; }, now: () => t, who: { apart: false, busy: false }, ...over }); return { s, seen, later: (ms) => { t += ms; } }; };
 
@@ -44,4 +44,17 @@ test("an app the words name is made room for before any step", async () => {
   assert.equal(namedIn("What is Excel?"), null); assert.equal(namedIn("Turn the volume down"), null);
   const { s, seen } = made(); await s.begin("Search the web for zoos"); await s.for("com.apple.Safari", "Search the web for zoos");
   assert.deepEqual(seen.map((x) => x.keep), [["safari"]]);
+});
+
+test("what was put away is closed when the task is over, never what would lose something or is needed again", async () => {
+  const closed = []; let working = true;
+  const apps = [{ name: "Calculator", id: "com.apple.calculator" }, { name: "Terminal", id: "com.apple.Terminal" }, { name: "Notes", id: "com.apple.Notes" }];
+  const { s } = made({ op: async () => ({ hidden: ["x"], apps, ms: 3 }), close: async (a) => (closed.push(a.name), a.name !== "Notes"), why: async (a) => (a.name === "Terminal" ? "a command is running in it" : null), working: () => working, timers: { setInterval: () => 1, clearInterval() {} } });
+  await s.for("Safari", "Search the web for zoos");
+  assert.deepEqual(await s.finish(), { closed: ["Calculator"], stay: ["Terminal (a command is running in it)", "Notes (it would lose something)"] });
+  await s.for("Calculator", "Open the calculator"); closed.length = 0; await s.finish(); assert.ok(!closed.includes("Calculator"));
+});
+test("a running command and a download are seen", () => {
+  assert.equal(commandRuns("ttys001 Ss /usr/bin/login\nttys001 S+ -zsh"), false); assert.equal(commandRuns("ttys001 S -zsh\nttys001 S+ node"), true);
+  assert.equal(downloading(["a.pdf", "film.mp4.crdownload"]), true); assert.equal(downloading(["a.pdf"]), false);
 });
