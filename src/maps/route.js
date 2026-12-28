@@ -1,0 +1,92 @@
+// A route in Maps as one step: the address opens it, an hour of leaving or arriving is set in "Time and Options", and what Maps says about each way there
+// is given back. Before, the window was read twice and the hour took 5 to 12 single clicks, each with a wait for Claude: 15 to 48 s (c6 to c11, 28 Dec 2026).
+// The parts of the window are found by their ids and their order, never by their words, so that it works in every language.
+// Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
+import { isOff } from "../agent/switches.js";
+
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, DAY = 86_400_000, MONTHS = 3;
+const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
+const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
+/** The lines of the window: { n, role, state, says, id, value }. */
+const parts = (ax) => String(ax).split("\n").map((l) => LINE.exec(l.replace(/[\u00a0\u202f]/g, " "))).filter(Boolean).map((m) => ({ n: Number(m[1]), role: m[2].trim(), state: m[3], says: m[4]?.trim() ?? "", id: m[5] ?? "", value: m[6] ?? "" }));
+
+/** An address for a route, without the words of our own in it: { url, leave, arrive }, or null when it is no route. */
+export function routeOf(address) {
+  let u; try { u = new URL(String(address).replace(/^maps:\/\/\/?(?=\?)/i, "https://maps.apple.com/")); } catch { return null; }
+  if (u.hostname !== "maps.apple.com" || !u.searchParams.get("daddr")) return null;
+  const [leave, arrive] = ["leave", "arrive"].map((k) => { const v = u.searchParams.get(k); u.searchParams.delete(k); return v; });
+  return { url: u.href, leave, arrive };
+}
+/** "10:00", "2026-12-29T10:00" → { day: Date at midnight, h, m }; an hour alone is the next time the clock shows it. */
+export function whenOf(value, now = new Date()) {
+  const m = /^(?:(\d{4})-(\d\d)-(\d\d)[T ])?(\d{1,2}):(\d\d)/.exec(String(value ?? "").trim());
+  if (!m || +m[4] > 23 || +m[5] > 59) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), h = +m[4], min = +m[5];
+  const day = m[1] ? new Date(+m[1], +m[2] - 1, +m[3]) : h * 60 + min > now.getHours() * 60 + now.getMinutes() ? today : new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  return { day, h, m: min };
+}
+
+/** What Maps says about each way: "37 min, Scheduled every 10 min · 10:38 ETA; walking 12 min". */
+export function waysIn(ax) {
+  const all = parts(ax), from = all.findIndex((p) => p.id === "TransportTypePicker"), out = [];
+  if (from < 0) return [];
+  for (const p of all.slice(from)) {
+    if (p.id === "TitleLabel-SubtitleLabel") out.push({ says: p.says, walks: [] });
+    else if (out.length && p.role === "text" && /^\d{1,3}$/.test(p.says)) out.at(-1).walks.push(p.says);
+  }
+  return out.map((w) => `${w.says}${w.walks.length ? `; on foot ${w.walks.join(" + ")} min` : ""}`);
+}
+const chosen = (all) => all.find((p) => p.id === "SubtitleLabel" && p.role === "button");
+
+/** Sets the hour in "Time and Options". Gives back { day } as it was set, or throws. */
+async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause }) {
+  const until = async (test, ms = PANEL_MS) => { for (let t = 0; ; t += READ_MS) { const all = parts(await look()), hit = test(all); if (hit) return { all, hit }; if (t >= ms) throw new Error("Maps did not show its time options"); await pause(READ_MS); } };
+  const tabs = (all) => { const own = all.filter((p) => p.role === "tab" && p.id === "OptionLabel"); return own.length >= 3 && own; };
+  const start = await until(chosen); await click(start.hit.n);
+  const panel = await until(tabs), tab = panel.hit[arrive ? 2 : 1];
+  if (tab.state !== "selected") await click(tab.n);
+  const isNext = (p) => p.id === "DatePicker.NextMonth", shown = (all) => { const i = all.findIndex(isNext); return i >= 0 && { next: all[i], days: all.slice(i + 1).filter((p) => p.role === "button" && !/^\d{1,2}[:.]\d\d/.test(p.says) && /\d/.test(p.says)), clock: all.slice(i + 1).find((p) => p.role === "button" && /^\d{1,2}[:.]\d\d/.test(p.says)) }; };
+  const now = new Date(), months = (day.getFullYear() - now.getFullYear()) * 12 + day.getMonth() - now.getMonth();
+  let { hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }), set = day;
+  for (let i = 0; i < Math.min(months, MONTHS); i++) { if (hit.next.state === "disabled") break; await click(hit.next.n); await pause(READ_MS); ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); }
+  let target = months <= MONTHS ? hit.days[day.getDate() - 1] : null;
+  if (!target || target.state === "disabled") { // too far ahead for Maps: the same day of the week, as soon as it can be
+    if (months > 0) { await click((await until((all) => all.find((p) => p.id === "CloseButton"))).hit.n); await pause(READ_MS * 2); }
+    const ahead = ((day.getDay() - now.getDay() + 7) % 7) || 7, near = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
+    if (Math.abs(near - day) < DAY / 2) throw new Error("Maps does not offer that day");
+    return setTime({ day: near, h, m }, arrive, { look, click, keys, scroll, pause });
+  }
+  if (target.state !== "selected") { await click(target.n); await pause(READ_MS); ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); }
+  const half = /[ap]\.?m/i.test(hit.clock.says), want = half ? `${h % 12 || 12}:${two(m)}` : `${two(h)}:${two(m)}`, is = (s) => s.replace(".", ":").replace(/^0(?=\d:)/, "").startsWith(want.replace(/^0(?=\d:)/, "")) && (!half || (h < 12 ? /a\.?m/i : /p\.?m/i).test(s));
+  for (let i = 0; i < 2 && !is(hit.clock.says); i++) {
+    await scroll(hit.clock.n); await pause(READ_MS); // the field lies under a button when the window is low, and a click there does nothing
+    ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
+    await click(hit.clock.n); await keys([...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : [])].join(" ")); await pause(READ_MS);
+    ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
+  }
+  if (!is(hit.clock.says)) throw new Error(`the time stayed at ${hit.clock.says}`);
+  await click((await until((all) => all.find((p) => p.id === "SaveButtonButton" && p.state !== "disabled"))).hit.n);
+  return { day: set };
+}
+
+/** After the address was given to Maps: the hour, if one was asked for, and the ways it shows. A sentence for Claude, or null when nothing could be read. */
+export async function readRoute(route, { engine, signal, onStep, cfg, pause = pauseFor, now = Date.now } = {}) {
+  const x = engine?.x;
+  if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
+  const look = async () => { signal?.throwIfAborted?.(); return x.ax(APP).catch(() => ""); };
+  const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
+  const ways = async (before = "") => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const w = waysIn(await look()), s = w.join("\n"); if (s && s === last && s !== before) return w; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
+  let list = await ways(), note = "";
+  const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
+  if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
+  else if (at) {
+    try {
+      const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
+      list = await ways(list.join("\n"));
+      const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
+      note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.`;
+    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; }
+  }
+  if (!list.length) return note ? `Maps shows no way there yet: look at it.${note}` : null;
+  return `Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`;
+}

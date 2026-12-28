@@ -222,8 +222,9 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
       const text = r.content[0].text;
       if (r.isError) { ok = false; said.push(`step ${n} failed: ${text.replace(/^error: /, "")}`); more.push(...pictures(r)); break; }
       feed.ran = next.raw + (row.pieces.length ? 0 : 1);
-      if (next.open.url || next.open.search) said.push(`step ${n} done: ${text.replace(/^ok: /, "")}`);
-      if (!(await row.peek()) && !row.error && (feed.args?.picture || !feed.args?.say)) {
+      const told = /^ok: Maps shows the way/.test(text); // it was read already
+      if (next.open.url || next.open.search || told) said.push(`step ${n} done: ${text.replace(/^ok: /, "")}`);
+      if (!(await row.peek()) && !row.error && (feed.args?.picture || (!feed.args?.say && !told))) {
         const s = await run.execute("observe", { app: next.open.app, settle: true, ...(feed.args?.picture && { screenshot: true, max_width: 1280 }) });
         if (!s.isError) { changed = view.after(next.open.app, dataOf(s)?.text ?? s.content[0].text); changed.app = next.open.app; more.push(...pictures(s)); said.push(...extras(s)); }
       }

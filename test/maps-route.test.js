@@ -1,0 +1,61 @@
+// A route in Maps as one step (src/maps/route.js), in a pretended Maps window whose words are those of the real one of 28 Dec 2026.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+process.env.OPENSKYDIVE_MAPS_ROUTE = "1";
+const { readRoute, routeOf, waysIn, whenOf } = await import("../src/maps/route.js");
+
+const TAIL = ", Secondary Actions: Scroll To Visible, Cancel", NOW = new Date();
+const monthOf = (k) => new Date(NOW.getFullYear(), NOW.getMonth() + k, 1), dayName = (d) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+class Maps {
+  constructor({ low = true, ahead = 40, clock = "01:42", half = false } = {}) { Object.assign(this, { low, ahead, clock, half, panel: false, tab: 0, month: 0, day: null, scrolled: false, field: false, typed: "", clicks: 0, set: null }); }
+  can(d) { return d >= new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 1) && d - NOW < this.ahead * 864e5; }
+  rows() {
+    if (!this.panel) return [["button", `Description: ${this.set ? `Leave at ${this.set.clock}` : "Time and Options"}, ID: SubtitleLabel`, () => { this.panel = true; this.tab = 0; }], ["tab group", "ID: TransportTypePicker"], ["tab (selected)", "Description: Transit, ID: TransitButton, Value: 1"],
+      ["text", `Description: ${this.set ? "37 min, Scheduled every 10 min · 10:38 ETA" : "46 min, Bus scheduled at 05:34 · 06:06 ETA"}, ID: TitleLabel-SubtitleLabel`], ["image", ""], ["text", "Description: 12"], ["text", "Description: 14"]];
+    const m = monthOf(this.month), last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), days = Array.from({ length: last }, (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1));
+    return [["button", "Description: Close, ID: CloseButton", () => { this.panel = false; this.month = 0; }], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
+      ...["Leave Now", "Leave At", "Arrive By"].map((t, i) => [`tab${this.tab === i ? " (selected)" : ""}`, `Description: ${t}, ID: OptionLabel, Value: ${+(this.tab === i)}`, () => { this.tab = i; }]),
+      ...(this.tab ? [["button", "Description: Previous Month, ID: DatePicker.PreviousMonth"], ["button", "Description: Next Month, ID: DatePicker.NextMonth", () => { this.month++; }],
+        ...days.map((d) => [`button${this.can(d) ? (+d === +(this.day ?? new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) ? " (selected)" : "") : " (disabled)"}`, `Description: ${dayName(d)}`, () => { this.day = d; }]),
+        ["button", `Description: ${this.clock}`, () => { this.field = !this.low || this.scrolled; this.typed = ""; }]] : [])];
+  }
+  engine = { x: { ax: async () => this.rows().map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${r.startsWith("button") || r.startsWith("tab") ? TAIL : ""}`).join("\n") },
+    plan: async ({ app, steps: [s] }) => {
+      assert.equal(app, "Maps");
+      if (s.click) { this.clicks++; const [r, , go] = this.rows()[s.click - 5]; assert.ok(!r.includes("disabled"), "nothing that is grey is pressed"); go?.(); }
+      if (s.scroll) this.scrolled = true;
+      if (s.keys && this.field) { const k = s.keys.split(" "), d = k.filter((c) => /\d/.test(c)).join(""); this.clock = `${this.half ? String(+d.slice(0, 2)) : d.slice(0, 2)}:${d.slice(2)}${this.half ? ` ${k.at(-1).toUpperCase()}M` : ""}`; }
+      return { ok: true };
+    } };
+}
+const pause = async () => {}, read = (m, route) => readRoute({ url: "", ...route }, { engine: m.engine, pause }), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const inDays = (n) => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + n);
+
+test("an address for a route: our own words for the hour are taken out; other addresses are none", () => {
+  assert.deepEqual(routeOf("https://maps.apple.com/?saddr=A&daddr=B&dirflg=r&leave=2026-12-29T10:00"), { url: "https://maps.apple.com/?saddr=A&daddr=B&dirflg=r", leave: "2026-12-29T10:00", arrive: null });
+  assert.equal(routeOf("maps://?daddr=B").url, "https://maps.apple.com/?daddr=B"); assert.equal(routeOf("https://maps.apple.com/?q=Louvre"), null); assert.equal(routeOf("https://example.org/?daddr=B"), null); assert.equal(routeOf("~/a.pdf"), null);
+});
+test("an hour alone is the next time the clock shows it", () => {
+  const now = new Date(2026, 11, 28, 9, 30);
+  assert.equal(whenOf("10:00", now).day.getDate(), 28); assert.equal(whenOf("9:15", now).day.getDate(), 29); assert.equal(whenOf("2027-05-04T10:00", now).day.getMonth(), 4);
+  for (const v of ["", null, "25:00", "soon"]) assert.equal(whenOf(v, now), null);
+});
+test("without an hour: every way with its time and the minutes on foot, and nothing is pressed", async () => {
+  const m = new Maps(), said = await read(m, {}); assert.match(said, /^Maps shows the way[^]*1\. 46 min, Bus scheduled at 05:34 · 06:06 ETA; on foot 12 \+ 14 min/); assert.equal(m.clicks, 0);
+});
+test("leave at: tomorrow at ten, also when the field lies under a button of a low window; arrive by; and a clock with am and pm", async () => {
+  for (const [o, clock] of [[{}, "10:00"], [{ low: false }, "10:00"], [{ half: true, clock: "1:42 AM" }, "10:00 AM"]]) {
+    const m = new Maps(o), said = await read(m, { leave: `${iso(inDays(1))}T10:00` });
+    assert.match(said, /Set to leave at .* at 10:00\.[^]*1\. 37 min/); assert.deepEqual([m.set.tab, m.set.clock, +m.set.day], [1, clock, +inDays(1)]); assert.doesNotMatch(said, /tell the user/);
+  }
+  const m = new Maps(); assert.match(await read(m, { arrive: `${iso(inDays(1))}T18:30` }), /arrive by .* 18:30/); assert.equal(m.set.tab, 2);
+});
+test("next month is turned to; a day too far ahead becomes the same day of the week soon, and that is said", async () => {
+  const near = new Maps({ ahead: 70 }); await read(near, { leave: `${iso(inDays(33))}T10:00` }); assert.equal(+near.set.day, +inDays(33));
+  for (const n of [120, 300]) { const far = new Maps({ ahead: 10 }), said = await read(far, { leave: `${iso(inDays(n))}T10:00` }); assert.match(said, /does not plan as far ahead as the day asked for: tell the user/); assert.equal(far.set.day.getDay(), inDays(n).getDay()); assert.ok(far.set.day - NOW < 8 * 864e5); }
+});
+test("what does not work is said and the ways stay; nothing to read gives nothing; it can be switched off", async () => {
+  const m = new Maps(); m.engine.plan = async () => ({ ok: false, failed: { error: "no hands" } }); assert.match(await read(m, { leave: "10:00" }), /could not be set \(no hands\)[^]*1\. 46 min/); assert.match(await read(new Maps(), { leave: "soon" }), /not understood/);
+  assert.equal(await read({ engine: { x: { ax: async () => "" } } }, {}).catch((e) => e.message), null);
+  assert.equal(await readRoute({}, { engine: new Maps().engine, cfg: { agent: { mapsRoute: false } } }), null); assert.deepEqual(waysIn("0 standard window Maps"), []);
+});
