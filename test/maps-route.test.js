@@ -63,4 +63,5 @@ test("what does not work is said and the ways stay; nothing to read gives nothin
   const m = new Maps(); m.engine.plan = async () => ({ ok: false, failed: { error: "no hands" } }); assert.match(await read(m, { leave: "10:00" }), /could not be set \(no hands\)[^]*1\. 46 min/); assert.match(await read(new Maps(), { leave: "soon" }), /not understood/);
   assert.equal(await read({ engine: { x: { ax: async () => "" } } }, {}).catch((e) => e.message), null);
   assert.equal(await readRoute({}, { engine: new Maps().engine, cfg: { agent: { mapsRoute: false } } }), null); assert.deepEqual(waysIn("0 standard window Maps"), []);
+  assert.deepEqual(waysIn("\t72 tab group ID: TransportTypePicker\n\t89 generic element Description: 22 min, 02:26 ETA · 1,3 km, 80 m climb, ID: TitleLabel-SubtitleLabel-ElevationChart-SubtitleLabel\n\t92 text Description: Create a Custom Route, Get there another way by building your own walking route., ID: TitleLabel-SubtitleLabel"), ["22 min, 02:26 ETA · 1,3 km, 80 m climb"]);
 });

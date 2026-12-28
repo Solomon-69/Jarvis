@@ -26,13 +26,14 @@ export function whenOf(value, now = new Date()) {
   return { day, h, m: min };
 }
 
+const isWay = (p) => p.id.startsWith("TitleLabel-SubtitleLabel"); // on foot it goes on with -ElevationChart…
 /** What Maps says about each way: "37 min, Scheduled every 10 min · 10:38 ETA; walking 12 min". */
 export function waysIn(ax) {
   const all = parts(ax), from = all.findIndex((p) => p.id === "TransportTypePicker"), out = [];
   if (from < 0) return [];
   for (const p of all.slice(from)) {
-    if (p.id === "TitleLabel-SubtitleLabel" && !/\d/.test(p.says)) continue; // "Create a Custom Route"
-    if (p.id === "TitleLabel-SubtitleLabel") out.push({ says: p.says, walks: [] });
+    if (isWay(p) && !/\d/.test(p.says)) continue; // "Create a Custom Route"
+    if (isWay(p)) out.push({ says: p.says, walks: [] });
     else if (out.length && p.role === "text" && /^\d{1,3}$/.test(p.says)) out.at(-1).walks.push(p.says);
   }
   return out.map((w) => `${w.says}${w.walks.length ? `; on foot ${w.walks.join(" + ")} min` : ""}`);
