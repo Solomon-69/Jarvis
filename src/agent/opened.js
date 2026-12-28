@@ -119,6 +119,27 @@ export class Opened {
     }
   }
 
+  /** At the end of a task: closes the web pages this task opened since `from` only to read them. The page in front of a browser that is in front stays
+   * (`shown`), and so does everything that was there before. Resolves to the names of what was closed. */
+  async closeRead({ from = 0, shown = false } = {}) {
+    await Promise.race([this.late, this.wait(LATE_MS)]);
+    const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => m.tab && of(m));
+    if (!mine.length) return [];
+    const first = await this.look(), browsers = first.apps.map((a) => a.name).filter(isBrowser), at = browsers.length ? await this.look(browsers) : first;
+    this.note(at);
+    const own = (t) => this.mine.some((m) => m.tab === t.key && of(m)) && !this.doubtful(t), stays = (t) => shown && t.active && at.windows.find((w) => w.id === t.window)?.bundle === at.front;
+    const tabs = at.tabs.filter((t) => own(t) && !stays(t));
+    // A window of its own whose tabs all go is closed as a whole; the last tab of a window that was there before is never closed.
+    const windows = at.windows.filter((w) => this.mine.some((m) => m.window === w.id && !m.tab && of(m)) && tabsOf(at, w.id).length > 0 && tabsOf(at, w.id).every((t) => tabs.includes(t)));
+    const single = tabs.filter((t) => !windows.some((w) => w.id === t.window)), last = (t) => tabsOf(at, t.window).every((o) => single.includes(o)) && tabsOf(at, t.window)[0] === t;
+    const go = single.filter((t) => !last(t));
+    if (!windows.length && !go.length) return [];
+    const { said = {} } = await this.op("close_these", { windows: windows.map((w) => w.id), tabs: go.map((t) => t.key) }, 8000), done = [...go, ...windows].filter((x) => /^(?:closed|gone)$/.test(said[x.key ?? x.id]));
+    this.mine = this.mine.filter((m) => !done.some((x) => (m.tab ? x.key === m.tab || x.id === m.in : m.window === x.id)));
+    this.log(`opened: ${done.length} page(s) that were only read are closed again`);
+    return done.map(called);
+  }
+
   /** Closes what this conversation opened (after a pause: the last one that opened something). Resolves to { closed: [names], left: [{ name, why }] }. */
   async close({ keep = [] } = {}) {
     await Promise.race([this.late, this.wait(LATE_MS)]);
@@ -154,7 +175,7 @@ export function openedOf(rt) {
   if (process.platform !== "darwin" || typeof x?.op !== "function" || typeof x.quit !== "function") return NOTHING;
   return (rt.opened ??= (x.opened = new Opened({ op: (op, args, ms = 4000) => x.op(op, args, ms), talk: () => rt.talk?.() ?? null, quit: (app) => x.quit(app, 3000), cancel: (app) => cancelBox(x, app), log: (s) => rt.log?.(s) })));
 }
-async function cancelBox(x, app) {
+export async function cancelBox(x, app) {
   const box = (await x.popups(app)).filter((p) => p.kind !== "banner").at(-1), no = box?.buttons?.find((b) => /^(?:cancel|annuler|cancelar|not now)$/i.test(b.trim()));
   if (no) await x.popupPress(box.app, box, no);
 }

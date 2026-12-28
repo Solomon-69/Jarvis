@@ -27,6 +27,8 @@ import { RuleWatch } from "./kept-rules.js";
 import { fastAct, fastObserve } from "../fast/plan.js";
 import { OWN, ownHelp } from "../fast/tools.js";
 import { Stages } from "./stages.js";
+import { leaveTidy } from "./leave-tidy.js";
+import { frontApp } from "../executor/pen.js";
 import { afterRun } from "../maps/after.js";
 import { text } from "./delegate-common.js";
 import { DelegateTools } from "./delegate-tools.js";
@@ -183,6 +185,7 @@ export class DelegateRun extends DelegateTools {
     this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null, ...(this.stats.tool_calls && { stages: this.stages.summary() }) });
     this.status(state, message);
     this.settle(this.result);
+    if (ok && this.stats.tool_calls) this.left = leaveTidy(this, { pages: this.pagesAfter }, { front: frontApp }).catch((e) => this.rt.log?.(`leave tidy: ${e.message}`));
     if (ok) setImmediate(() => { try { keep(this, answer); } catch (e) { this.rt.log?.(`routine: ${e.message}`); } }); // after the call that ended it is noted
     if (this.did.length) setTimeout(() => afterRun(this, ok).catch((e) => this.rt.log?.(`map: ${e.message}`)), 1500).unref();
     return this.result;
@@ -230,7 +233,7 @@ export class DelegateRun extends DelegateTools {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
     if (name === "reply" && this.rules.speaking?.open) { await this.rules.speaking.over; this.arm(); } // the answer comes after the question
-    if (name === "reply") return this.reply(String(args.text ?? ""), args.done);
+    if (name === "reply") { this.pagesAfter = args.pages; return this.reply(String(args.text ?? ""), args.done); }
     if (view && name === "own") {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];

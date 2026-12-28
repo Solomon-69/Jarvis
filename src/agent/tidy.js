@@ -62,9 +62,18 @@ export class Tidy {
     return (this.last = this.last.then(() => this.place(mine, apps)).catch((e) => this.log(`windows: ${e.message}`)));
   }
 
+  /** At the end of a task that put windows beside each other: they are put there once more when another window was opened over them since. */
+  async again(from = 0) {
+    const p = this.paired;
+    if (!p || p.at < from || same(this.trail.at(-1), p.apps.at(-1)) && this.trail.slice(-p.apps.length).every((a) => p.apps.some((b) => same(a, b)))) return null;
+    this.paired = null;
+    this.log(`windows: ${p.apps.join(" and ")} are put beside each other again`);
+    return this.pair(...p.apps);
+  }
+
   /** "Put Notes and Safari side by side", from left to right: all at once, also when they overlap a little. Resolves to { ok, overlap }. */
   async pair(...apps) {
-    Object.assign(this, { at: this.now(), apps, trail: [...this.trail, ...apps].slice(-TRAIL) });
+    Object.assign(this, { at: this.now(), apps, trail: [...this.trail, ...apps].slice(-TRAIL), paired: { apps, at: this.now() } });
     for (const a of apps) { this.alone.delete(low(a)); delete this.placed[a]; this.limit?.used(a); }
     await this.last.catch(() => {});
     let r = null, asked = false;

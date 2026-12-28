@@ -141,3 +141,23 @@ test("whose the page in front is: Jarvis's own, or in doubt the user's", async (
   const none = mac();
   assert.equal(await none.book.ownInFront("Safari"), false);
 });
+
+test("at the end of a task the pages it only read go; the user's, those of an earlier task and the one in front stay", async () => {
+  const m = mac(), theirs = m.window("Safari", "their mail", { tabs: ["their mail tab"] });
+  await m.step(["Safari"], async () => m.tab(theirs, "from before"));
+  await new Promise((ok) => setTimeout(ok, 5));
+  const from = Date.now();
+  await m.step(["Safari"], async () => m.tab(theirs, "zoo prices"));
+  await m.step(["Safari"], async () => m.window("Safari", "my window", { tabs: ["castle hours", "castle prices"] }));
+  m.window("TextEdit", "the table");
+  const closed = await m.book.closeRead({ from });
+  assert.deepEqual(m.titles(), ["their mail", "the table", "their mail tab", "from before"]);
+  assert.equal(closed.length, 2); assert.deepEqual(await m.book.closeRead({ from }), []);
+});
+test("the page the user looks at stays when a browser is in front, and the last tab of a window that was there is never closed", async () => {
+  const m = mac(), theirs = m.window("Safari", "their window", { tabs: ["start"] }), from = Date.now() - 1;
+  await m.step(["Safari"], async () => m.tab(theirs, "read only"));
+  await m.step(["Safari"], async () => m.tab(theirs, "what they asked for"));
+  await m.book.closeRead({ from, shown: true });
+  assert.deepEqual(m.titles(), ["their window", "start", "what they asked for"]);
+});
