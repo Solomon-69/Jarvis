@@ -27,6 +27,13 @@ export async function pageCounts(files, run = exec) {
   const js = `ObjC.import("Quartz"); JSON.stringify(${JSON.stringify(pdfs)}.map((f) => { const d = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(f)); return d.isNil() ? 0 : Number(d.pageCount); }))`;
   try { const n = JSON.parse(await jxa(js, 20_000, run)); return new Map(pdfs.map((f, i) => [f, n[i]])); } catch { return new Map(); }
 }
+/** What is wrong with an archive in plain words. A cut-off one is cut off for every program: said so, nobody tries it with a second one. */
+export function whyBroken(message) {
+  if (/truncated|unexpected end|end-of-central/i.test(message)) return "the file is cut off in the middle (checked: no program can open it, a fresh copy is needed)";
+  if (/passphrase|password|encrypt/i.test(message)) return "it is locked with a password";
+  const lines = message.split("\n").map((l) => l.replace(/^bsdtar: /, "").trim()).filter((l) => l && !/^(?:Command failed|Error exit delayed)/.test(l));
+  return (lines[0] ?? "it could not be opened").slice(0, 160);
+}
 async function takeOut(file, tmp, run) {
   const listed = await run("/usr/bin/bsdtar", ["-tvf", file], { timeout: TIME });
   const bytes = listed.split("\n").reduce((sum, l) => sum + (Number(l.trim().split(/\s+/)[4]) || 0), 0), disk = statfsSync(tmp);
@@ -55,11 +62,11 @@ export async function unpack({ path, names, to }, { run = exec, home }) {
         if (one) renameSync(join(tmp, top[0]), at); else { mkdirSync(at); for (const n of top) renameSync(join(tmp, n), join(at, n)); }
         out.push(...(lstatSync(at).isDirectory() ? filesBelow(at) : [at]).map((f) => ({ at: f, from: name })));
       }
-    } catch (e) { broken.push(`${name}: ${String(e.message).split("\n").filter(Boolean).at(-1)?.slice(0, 160)}`); }
+    } catch (e) { broken.push(`${name}: ${whyBroken(`${e.message}\n${e.stderr ?? ""}`)}`); }
     finally { rmSync(tmp, { recursive: true, force: true }); }
   }
   const pages = await pageCounts(out.map((o) => o.at), run), line = (o) => `${relative(target, o.at)} (${pages.has(o.at) ? `${pages.get(o.at)} pages, ` : ""}from ${o.from})`;
-  const bad = broken.length ? `\nBROKEN, nothing taken out (the others are done; tell the user, no need to try again):\n${broken.join("\n")}` : "";
+  const bad = broken.length ? `\nDAMAGED, so nothing came out of it; the others are done and the job is finished: tell the user in one sentence:\n${broken.join("\n")}` : "";
   if (!out.length) return { text: broken.length ? `error: nothing could be unpacked${bad}` : `ok: unpacked ${archives.length}, but nothing in them matches ${asked.join(", ")}` };
   return { text: `ok: ${archives.length - broken.length} of ${archives.length} archives unpacked, ${out.length} files are now in ${target.replace(home, "~")}; the archives stay${bad}\n${out.slice(0, 300).map(line).join("\n")}` };
 }

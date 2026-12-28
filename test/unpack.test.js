@@ -22,7 +22,7 @@ function garden() {
 
 test("a folder of archives: only what is wanted comes out, all together, and a broken one is named", mac, async () => {
   const { home, dir } = garden(), r = (await runMore("unzip", { path: "~/Archives", names: ["*.txt"], to: "~/All texts" }, { home })).text;
-  assert.match(r, /^ok: 2 of 3 archives unpacked, 3 files are now in ~\/All texts/); assert.match(r, /BROKEN[^\n]*\nTrees\.zip: /);
+  assert.match(r, /^ok: 2 of 3 archives unpacked, 3 files are now in ~\/All texts/); assert.match(r, /DAMAGED[^\n]*\nTrees\.zip: the file is cut off/);
   assert.deepEqual(readdirSync(join(home, "All texts")).sort(), ["guide (Roses).txt", "guide.txt", "pump.txt"], "same names both stay, a link that points outside does not come along");
   assert.deepEqual(readdirSync(dir).sort(), ["Ponds.zip", "Roses.zip", "Trees.zip"], "the archives stay and nothing is left beside them");
 });
