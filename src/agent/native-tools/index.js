@@ -28,11 +28,12 @@ import { runMac } from "./mac.js";
 import { runMacFiles } from "./mac-files.js";
 import { NOTES_HELP, NOTES_PROPERTIES, runNotes, wantsNotes } from "./notes.js";
 import { NOTES_FIND_HELP, NOTES_FIND_PROPERTIES, runNotesFind } from "./notes-find.js";
+import { TABLE_HELP, TABLE_PROPERTIES, runMakeTable } from "./make-table.js";
 import { MATH_HELP, MATH_PROPERTIES, runMath } from "./math-tool.js";
 import { DATES_HELP, DATES_PROPERTIES, runDates } from "./dates.js";
 import { DOCUMENT_HELP, DOCUMENT_PROPERTIES, runDocument } from "./document.js";
 import { CALENDAR_HELP, CALENDAR_PROPERTIES, runCalendar } from "./calendar.js";
-import { wantsCalendar, wantsDates, wantsDocument, wantsMath, wantsSlides } from "./wants.js";
+import { wantsCalendar, wantsDates, wantsDocument, wantsMath, wantsSlides, wantsTable } from "./wants.js";
 import { QUICKTIME_HELP, QUICKTIME_PROPERTIES, runQuickTime, wantsQuickTime } from "./quicktime.js";
 import { REMEMBER_HELP, REMEMBER_PROPERTIES, runRemember, wantsRemember } from "./remember.js";
 import { REMINDERS_HELP, REMINDERS_PROPERTIES, runReminders, wantsReminders } from "./reminders.js";
@@ -58,6 +59,7 @@ const SPECS = [
   { name: "notes", os: "darwin", wants: wantsNotes, help: NOTES_FIND_HELP, props: NOTES_FIND_PROPERTIES, req: [], run: runNotesFind },
   { name: "calendar", os: "darwin", wants: wantsCalendar, help: CALENDAR_HELP, props: CALENDAR_PROPERTIES, req: ["action"], run: runCalendar },
   { name: "document", os: "darwin", wants: wantsDocument, help: DOCUMENT_HELP, props: DOCUMENT_PROPERTIES, req: ["title"], run: runDocument },
+  { name: "make_table", os: "both", wants: wantsTable, help: TABLE_HELP, props: TABLE_PROPERTIES, req: ["to"], run: runMakeTable },
   { name: "slides", os: "darwin", wants: wantsSlides, help: SLIDES_HELP, props: SLIDES_PROPERTIES, req: [], run: runSlides },
   { name: "check_dates", os: "both", wants: wantsDates, help: DATES_HELP, props: DATES_PROPERTIES, req: ["events"], run: runDates },
   { name: "calculate", os: "both", wants: wantsMath, help: MATH_HELP, props: MATH_PROPERTIES, req: ["expression"], run: runMath },

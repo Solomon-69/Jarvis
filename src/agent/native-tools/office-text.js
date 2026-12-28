@@ -71,29 +71,32 @@ function sheet(xml, { strings, dates, since1904 }) {
     if (/^(?:1|true)$/.test(attr(r.tag, "hidden") ?? "")) hiddenRows.push(n);
     rows.push({ n, cells });
   }
-  const wide = Math.max(0, ...rows.map((r) => r.cells.length)), used = [...hiddenCols].filter((c) => rows.some((r) => r.cells[c - 1]));
+  const wide = Math.max(0, ...rows.map((r) => r.cells.length)), grid = rows.map((r) => Array.from({ length: wide }, (_, k) => r.cells[k] ?? "")), used = [...hiddenCols].filter((c) => rows.some((r) => r.cells[c - 1]));
   const lines = rows.map((r) => `${r.n} | ${Array.from({ length: wide }, (_, k) => r.cells[k] ?? "").join(" | ")}`);
   const notes = [used.length && `hidden in the window, but part of the list: column ${used.map((c) => `${letters(c)}${rows[0]?.cells[c - 1] ? ` “${rows[0].cells[c - 1]}”` : ""}`).join(", ")}`,
     hiddenRows.length && `hidden rows (a filter, or on purpose): ${hiddenRows.slice(0, 30).join(", ")}`, odd.length && `written with an invisible space, the same words all the same: ${odd.slice(0, 20).join(", ")}`,
     all.length > ROWS && `only the first ${ROWS} of ${all.length} rows are read`].filter(Boolean);
-  return { lines, notes, head: `row | ${Array.from({ length: wide }, (_, k) => letters(k + 1)).join(" | ")}` };
+  return { lines, notes, grid, head: `row | ${Array.from({ length: wide }, (_, k) => letters(k + 1)).join(" | ")}` };
 }
 
-function excel(zip) {
+function sheets(zip) {
   const has = (n) => zip.get(n)?.() ?? "", book = has("xl/workbook.xml");
   const target = new Map(tags(has("xl/_rels/workbook.xml.rels"), "Relationship").map((r) => [attr(r.tag, "Id"), attr(r.tag, "Target") ?? ""]));
   const how = { strings: tags(has("xl/sharedStrings.xml"), "si").map((s) => words(s.in)), dates: dateStyles(has("xl/styles.xml")), since1904: /date1904="(?:1|true)"/.test(book) };
   return tags(tags(book, "sheets")[0]?.in ?? "", "sheet").map((s) => {
     const to = target.get(attr(s.tag, "(?:\\w+:)?id")) ?? "", xml = has(to.startsWith("/") ? to.slice(1) : `xl/${to}`), hidden = /hidden/i.test(attr(s.tag, "state") ?? "");
-    const { lines, notes, head } = sheet(xml, how);
-    return [`# Sheet “${attr(s.tag, "name")}”${hidden ? " (hidden)" : ""}${lines.length ? "" : ": empty"}`, ...notes.map((n) => `(${n})`), ...(lines.length ? [head, ...lines] : [])].join("\n");
-  }).join("\n\n");
+    return { name: attr(s.tag, "name"), hidden, ...sheet(xml, how) };
+  });
 }
+const excel = (zip) => sheets(zip).map(({ name, hidden, lines, notes, head }) => [`# Sheet “${name}”${hidden ? " (hidden)" : ""}${lines.length ? "" : ": empty"}`, ...notes.map((n) => `(${n})`), ...(lines.length ? [head, ...lines] : [])].join("\n")).join("\n\n");
 
 function slides(zip) {
   const nr = (n) => Number(/(\d+)\.xml$/.exec(n)[1]), said = (n) => tags(zip.get(n)?.() ?? "", "p").map((p) => words(p.in).trim()).filter(Boolean).join("\n");
   return [...zip.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => nr(a) - nr(b)).map((n) => `# Slide ${nr(n)}\n${said(n)}`).join("\n\n");
 }
+
+/** The rows of the first sheet that has any, each a list of words. */
+export const officeRows = (file) => sheets(parts(readFileSync(file))).find((s) => s.grid.length)?.grid ?? [];
 
 /** The text of an .xlsx, .xlsm or .pptx. It throws, in plain words, when the file cannot be read. */
 export function officeText(file) {

@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { amount, dayOf, runMakeTable } from "../src/agent/native-tools/make-table.js";
+import { officeRows, officeText } from "../src/agent/native-tools/office-text.js";
+
+const home = realpathSync(mkdtempSync(join(tmpdir(), "table-"))), put = (n, t) => writeFileSync(join(home, n), t), run = (a) => runMakeTable(a, { home }).text;
+
+test("a list of receipts becomes an Excel file with sums that are formulas", () => {
+  put("r.txt", "21.01.2026  Deutsche Bahn  66,48 EUR\n03.01.2026  Aldi  1.076,54 EUR\n\n05.01.2026  Rewe  0,06 EUR\nthank you for shopping\n");
+  const said = run({ from: "~/r.txt", to: "~/R.xlsx", sort: ["Date"], sum: { of: "Amount", by: "Kind" },
+    columns: [{ name: "Date", from: 1, as: "date" }, { name: "Shop", from: 2 }, { name: "Kind", from: 2, map: { food: ["Rewe", "Aldi"], travel: ["Deutsche Bahn"] } }, { name: "Amount", from: 3, as: "money" }] });
+  assert.match(said, /3 rows from 4 lines\. Sums \(Amount\): food 1076\.60, travel 66\.48, all 1143\.08\./);
+  assert.match(said, /left out, line 4 “thank you for shopping”/);
+  const t = officeText(join(home, "R.xlsx"));
+  assert.match(t, /^2 \| 2026-01-03 \| Aldi \| food \| 1076\.54$/m);
+  assert.match(t, /^6 \|  \|  \| food \| 1076\.6$/m);
+});
+
+test("doubles go whatever their capitals and spaces, and the rest is all there", () => {
+  put("a.txt", "Anna Weber; Lindenweg 3; 24103 Kiel\nANNA WEBER ; lindenweg 3; 24103  kiel\nben koch-lind; Ringstr. 1; 04109 leipzig\n");
+  const said = run({ from: "~/a.txt", to: "~/A.xlsx", unique: true, sort: ["Town", "Name"],
+    columns: [{ name: "Name", from: 1, as: "name" }, { name: "Street", from: 2, as: "name" }, { name: "Postcode", from: 3, take: "^\\d{5}" }, { name: "Town", from: 3, take: "^\\d{5}\\s+(.+)", as: "name" }] });
+  assert.match(said, /2 rows from 3 lines\. 1 doubles left out/);
+  assert.deepEqual(officeRows(join(home, "A.xlsx")).slice(1), [["Anna Weber", "Lindenweg 3", "24103", "Kiel"], ["Ben Koch-Lind", "Ringstr. 1", "04109", "Leipzig"]]);
+});
+
+test("a file of the user's is never written over, one of its own is", () => {
+  put("Mine.xlsx", "x");
+  assert.match(run({ to: "~/Mine.xlsx", rows: [["A"], ["1"]] }), /^error: .*is the user's/);
+  assert.match(run({ to: "~/New.csv", rows: [["Name", "Sum"], ["Koch, Ben", 2]] }), /^ok/);
+  assert.match(run({ to: "~/New.csv", rows: [["Name", "Sum"], ["Koch, Ben", 3]] }), /^ok/);
+  assert.equal(readFileSync(join(home, "New.csv"), "utf8"), '\ufeffName,Sum\n"Koch, Ben",3\n');
+});
+
+test("an Excel file can be the source, by its headings; an unknown name in a group is told", () => {
+  assert.match(run({ to: "~/S.xlsx", rows: [["Town", "Price"], ["Kiel", 5], ["Ulm", 7]] }), /^ok/);
+  const said = run({ from: "~/S.xlsx", to: "~/T.xlsx", sort: ["-Price"], columns: [{ name: "Place", from: "town", map: { north: ["Kiel"] } }, { name: "Price", from: "Price", as: "money" }] });
+  assert.match(said, /“Ulm” is in no group of Place/);
+  assert.deepEqual(officeRows(join(home, "T.xlsx")), [["Place", "Price"], ["Ulm", "7"], ["north", "5"]]);
+});
+
+test("amounts and days in the ways people write them", () => {
+  assert.deepEqual(["1.234,50 €", "1,234.50", "12,5", "EUR 3", "-4.20", "1.234", "0.125", "no"].map(amount), [1234.5, 1234.5, 12.5, 3, -4.2, 1234, 0.125, null]);
+  assert.deepEqual(["03.05.2026", "3/5/26", "2026-5-3", "3 May 2026", "May 3rd, 2026", "31.02.2026"].map((d) => dayOf(d)), [...Array(5).fill("2026-05-03"), null]);
+  assert.equal(dayOf("5/3/2026", true), "2026-05-03");
+});

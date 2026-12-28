@@ -5,4 +5,5 @@ export const wantsCalendar = said(/calendar|\bevents?\b|meeting|appointment|sche
 export const wantsDocument = said(/document|\bdoc\b|letter|report|table|write[- ]?up|summary|summar|文档|文件|表格|信/i);
 export const wantsDates = said(/clash|overlap|conflict|same (day|time|dates?)|double[- ]?book|\bdates?\b|trip|schedule|calendar|冲突|衝突|重叠|日期/i);
 export const wantsMath = said(/total|altogether|add (them )?up|sum|how much|average|cost|owe|price|spen[dt]|budget|percent|%|invoice|总|合计|共|多少钱/i);
+export const wantsTable = said(/\bexcel\b|\.xlsx|\.csv|\b(?:list|table|spreadsheet|receipts|addresses)\b|表格|tabelle|tableau/i);
 export const wantsSlides = said(/presentation|slides?\b|slideshow|power ?point|keynote|pitch deck|exposé|diaporama|演示|幻灯/i);

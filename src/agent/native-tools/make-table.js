@@ -1,0 +1,157 @@
+// A list turned into a table by rules: a text file, a CSV or an Excel file goes in, a real Excel file (or CSV) comes out, with doubles gone, sorted and
+// summed. Claude only says how; the lines themselves are worked on here. Written out by Claude, 60 receipts took 14 s, every line could go wrong, and there
+// was no way to an Excel file but through Excel itself (28 Dec 2026).
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, extname } from "node:path";
+import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
+import { notThere } from "../../rules/near-names.js";
+import { zip } from "../../slides/zip.js";
+import { textOf } from "./files-more.js";
+import { officeRows } from "./office-text.js";
+import { resolveHomePath } from "./sh.js";
+
+export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Two ways: from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula).
+With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you)}.
+unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to. It answers with the sums and with every line it did not understand.`;
+const any = { type: "object", additionalProperties: true };
+export const TABLE_PROPERTIES = {
+  to: { type: "string", description: "the new file: ~/…/Name.xlsx or .csv" }, from: { type: "string" }, split: { type: "string" }, heading: { type: "boolean", description: "the first line of from is headings (found by itself for .csv and .xlsx)" },
+  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any,
+};
+
+const LINES = 20_000, tidy = (s) => String(s ?? "").replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim(), low = (s) => tidy(s).toLowerCase();
+const SEPARATORS = ["\t", ";", "|", /\s{2,}/, ","];
+
+function cutBy(line, by) {
+  if (by !== "," && by !== ";") return line.split(by).map(tidy);
+  const out = []; let now = "", quoted = false;
+  for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"') { if (quoted && line[i + 1] === '"') { now += c; i++; } else quoted = !quoted; } else if (c === by && !quoted) { out.push(tidy(now)); now = ""; } else now += c; }
+  return [...out, tidy(now)];
+}
+/** The separator that cuts most lines into the same number of parts, two at least. */
+function separator(lines) {
+  let best = null;
+  for (const by of SEPARATORS) {
+    const counts = new Map(); for (const l of lines.slice(0, 200)) { const n = cutBy(l.trim(), by).length; if (n > 1) counts.set(n, (counts.get(n) ?? 0) + 1); }
+    const most = Math.max(0, ...counts.values()); if (most > (best?.most ?? 0) * 1.1) best = { by, most };
+  }
+  return best?.by ?? null;
+}
+
+/** "1.234,50 €", "1,234.50", "12,5": a number, or null. */
+export function amount(s) {
+  const m = /[-−]?\s?\d[\d.,'\s\u00a0\u202f]*/.exec(String(s)); if (!m) return null;
+  let t = m[0].replace(/[\s\u00a0\u202f']/g, "").replace("−", "-").replace(/[.,]+$/, ""); const dot = t.lastIndexOf("."), comma = t.lastIndexOf(","), last = Math.max(dot, comma);
+  if (dot >= 0 && comma >= 0) t = t.replace(dot > comma ? /,/g : /\./g, "").replace(",", ".");
+  else if (last >= 0) { const c = t[last], many = t.split(c).length > 2, thousands = many || t.length - last - 1 === 3 && /^-?[1-9]/.test(t); t = thousands ? t.replaceAll(c, "") : t.replace(c, "."); }
+  const n = Number(t); return Number.isFinite(n) ? n : null;
+}
+const MONTHS = ["jan", "feb", "mar|mär", "apr", "may|mai", "jun", "jul", "aug", "sep", "oct|okt", "nov", "dec|dez"].map((m) => new RegExp(`^(?:${m})`, "i"));
+/** A day as "2026-05-03", or null. monthFirst: the column is written the American way. */
+export function dayOf(s, monthFirst = false) {
+  const t = tidy(s), iso = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(t), num = /\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/.exec(t), word = /\b(\d{1,2})(?:st|nd|rd|th)?\.?\s+(\p{L}{3,})\.?,?\s+(\d{4})\b/u.exec(t), back = /\b(\p{L}{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/u.exec(t);
+  const month = (w) => MONTHS.findIndex((re) => re.test(w)) + 1;
+  const [y, m, d] = iso ? iso.slice(1).map(Number) : num ? [Number(num[3]) + (num[3].length === 2 ? 2000 : 0), ...(monthFirst ? [Number(num[1]), Number(num[2])] : [Number(num[2]), Number(num[1])])] : word ? [Number(word[3]), month(word[2]), Number(word[1])] : back ? [Number(back[3]), month(back[1]), Number(back[2])] : [];
+  const at = new Date(Date.UTC(y, m - 1, d)); return y && m >= 1 && m <= 12 && at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? at.toISOString().slice(0, 10) : null;
+}
+const PART = /^(?:von|van|de|der|den|und|and|of|the|am|an|im|la|le|du|da|di)$/i;
+const named = (s) => tidy(s).toLowerCase().split(" ").map((w, i) => (i && PART.test(w) ? w : w.replace(/(^|[-'’])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()))).join(" ");
+
+/** One column's words for one line, or { bad } with why. */
+function valueOf(c, parts, headings) {
+  const at = typeof c.from === "string" && !/^\d+$/.test(c.from) ? headings.findIndex((h) => low(h) === low(c.from)) : Number(c.from) - 1; if (!(at >= 0)) return { bad: `there is no part “${c.from}”` };
+  let s = parts[at] ?? "";
+  if (c.take) { const m = c.take.exec(s); if (!m) return { bad: `“${s}” has no ${c.name}` }; s = tidy(m[1] ?? m[0]); }
+  if (c.map) { const to = Object.entries(c.map).find(([, list]) => [list].flat().some((x) => low(x) === low(s))) ?? Object.entries(c.map).find(([, list]) => [list].flat().some((x) => ` ${low(s)} `.includes(` ${low(x)} `))); return to ? { v: to[0] } : { v: s, odd: `“${s}” is in no group of ${c.name}` }; }
+  if (c.as === "name") return { v: named(s) };
+  if (c.as === "date") { const v = dayOf(s, c.monthFirst); return v ? { v } : { bad: `“${s}” is no date` }; }
+  if (c.as === "number" || c.as === "money") { const v = amount(s); return v === null ? { bad: `“${s}” is no number` } : { v }; }
+  return { v: tidy(s) };
+}
+
+const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+const letter = (n) => (n >= 26 ? letter(Math.floor(n / 26) - 1) : "") + String.fromCharCode(65 + (n % 26));
+const STYLE = { plain: 0, head: 1, date: 2, money: 3, bold: 4, boldMoney: 5 };
+/** An Excel file with one sheet. A cell is a word, a number or {f: formula, v: its result, style}. */
+export function workbook(rows, kinds = []) {
+  const cell = (c, r, k) => {
+    const at = `${letter(k)}${r + 1}`, kind = r ? kinds[k] : null, style = (c && typeof c === "object" ? c.style : null) ?? (r ? (kind === "date" || kind === "money" ? STYLE[kind] : 0) : STYLE.head), s = style ? ` s="${style}"` : ""; let v = c && typeof c === "object" ? c.v : c;
+    if (c?.f) return `<c r="${at}"${s}><f>${xml(c.f)}</f>${v === undefined ? "" : `<v>${v}</v>`}</c>`;
+    if (v === "" || v === null || v === undefined) return "";
+    if (r && typeof v === "string" && /^=\S/.test(v)) return `<c r="${at}"${s}><f>${xml(v.slice(1))}</f></c>`;
+    if (kind === "date" && /^\d{4}-\d\d-\d\d$/.test(v)) v = Date.parse(v) / 864e5 + 25569;
+    return typeof v === "number" ? `<c r="${at}"${s}><v>${v}</v></c>` : `<c r="${at}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+  };
+  const wide = Math.max(1, ...rows.map((r) => r.length)), width = (k) => Math.min(60, Math.max(8, ...rows.map((r) => String(typeof r[k] === "object" ? r[k]?.v ?? "" : r[k] ?? "").length)) + 3);
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', OFF = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml", top = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const rel = (list) => `${top}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([t, to], i) => `<Relationship Id="rId${i + 1}" Type="${OFF}/${t}" Target="${to}"/>`).join("")}</Relationships>`, xf = (n, font, fill = 0) => `<xf numFmtId="${n}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>`;
+  return zip([
+    ["[Content_Types].xml", `${top}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TYPE}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${TYPE}.styles+xml"/></Types>`],
+    ["_rels/.rels", rel([["officeDocument", "xl/workbook.xml"]])], ["xl/_rels/workbook.xml.rels", rel([["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"]])],
+    ["xl/workbook.xml", `${top}<workbook ${NS} xmlns:r="${OFF}"><sheets><sheet name="Table" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+    ["xl/styles.xml", `${top}<styleSheet ${NS}><fonts count="2"><font><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">${xf(0, 0)}${xf(0, 1, 2)}${xf(14, 0)}${xf(4, 0)}${xf(0, 1)}${xf(4, 1)}</cellXfs></styleSheet>`],
+    ["xl/worksheets/sheet1.xml", `${top}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${Array.from({ length: wide }, (_, k) => `<col min="${k + 1}" max="${k + 1}" width="${width(k)}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, k) => cell(c, i, k)).join("")}</row>`).join("")}</sheetData></worksheet>`],
+  ]);
+}
+
+const round = (n) => Math.round(n * 1e6) / 1e6, shown = (n) => n.toFixed(2);
+/** Rows by the rules: { rows, odd, twice }. */
+function byRules(from, { split, heading, columns, unique, sort }) {
+  const office = /^\.xls[xm]$/i.test(extname(from)), raw = office ? officeRows(from) : textOf(from).split(/\r\n|\n|\r/).filter((l) => l.trim());
+  if (raw.length > LINES) throw new Error(`at most ${LINES} lines`);
+  const by = office ? null : split === "\\t" ? "\t" : split || separator(raw), lines = office ? raw.map((r) => r.map(tidy)) : raw.map((l) => (by ? cutBy(l.trim(), by) : [tidy(l)]));
+  const names = columns.map((c) => c.from).filter((f) => typeof f === "string" && !/^\d+$/.test(f)), first = heading ?? (office || /\.[ct]sv$/i.test(from) || names.length > 0);
+  const headings = first ? lines.shift() ?? [] : [], odd = [], rows = [], where = first ? raw.slice(1) : raw;
+  for (const c of columns) if (c.as === "date") { const all = lines.map((p) => /\b(\d{1,2})[/](\d{1,2})[/]\d{2,4}/.exec(p.join(" "))).filter(Boolean); c.monthFirst = all.some((m) => +m[2] > 12) && !all.some((m) => +m[1] > 12); }
+  lines.forEach((p, i) => {
+    const got = columns.map((c) => valueOf(c, p, headings)), bad = got.find((g) => g.bad);
+    if (bad) return odd.push(`left out, line ${i + 1 + (first ? 1 : 0)} “${tidy([where[i]].flat().join(" ")).slice(0, 80)}”: ${bad.bad}`);
+    for (const g of got) if (g.odd && !odd.includes(g.odd)) odd.push(g.odd);
+    rows.push(got.map((g) => g.v));
+  });
+  const at = (n) => { const k = columns.findIndex((c) => low(c.name) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”`); return k; };
+  const keys = unique === true ? columns.map((_, k) => k) : Array.isArray(unique) ? unique.map(at) : null, seen = new Set(), twice = [];
+  const kept = !keys ? rows : rows.filter((r) => { const key = keys.map((k) => low(r[k])).join("\u0001"); if (seen.has(key)) { twice.push(r.join(", ")); return false; } seen.add(key); return true; });
+  const order = (sort ?? []).map((s) => ({ k: at(String(s).replace(/^-/, "")), back: /^-/.test(s) ? -1 : 1 }));
+  const sorted = order.length ? [...kept].sort((a, b) => { for (const { k, back } of order) { const d = typeof a[k] === "number" && typeof b[k] === "number" ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), undefined, { numeric: true }); if (d) return d * back; } return 0; }) : kept;
+  return { rows: sorted, odd, twice, at, lines: lines.length };
+}
+
+/** The sums under the table, as formulas with their results: a line for each group and one for all. */
+function sums(rows, sum, columns, at) {
+  const of = at(sum.of), by = sum.by ? at(sum.by) : null, L = letter(of), last = rows.length + 1, line = (label, k, f, v) => { const r = columns.map(() => ""); r[k] = { v: label, style: STYLE.bold }; r[of] = { f, v: round(v), style: STYLE.boldMoney }; return r; };
+  if (rows.some((r) => typeof r[of] !== "number")) throw new Error(`“${sum.of}” has to be a number (as: "money")`);
+  const groups = by === null ? [] : [...new Set(rows.map((r) => r[by]))].sort((a, b) => String(a).localeCompare(String(b))).map((g) => [g, rows.filter((r) => r[by] === g).reduce((n, r) => n + r[of], 0)]), total = rows.reduce((n, r) => n + r[of], 0);
+  const out = groups.map(([g, v], i) => line(g, by, `SUMIF(${letter(by)}$2:${letter(by)}$${last},${letter(by)}${last + 2 + i},${L}$2:${L}$${last})`, v)), label = by ?? (of ? of - 1 : 1);
+  return { lines: [columns.map(() => ""), ...out, line("Total", label, `SUM(${L}2:${L}${last})`, total)], said: [...groups.map(([g, v]) => `${g} ${shown(v)}`), `all ${shown(total)}`].join(", ") };
+}
+
+export function runMakeTable(args = {}, { home = homedir() } = {}) {
+  try {
+    if (!args.to || !/\.(?:xlsx|csv)$/i.test(args.to)) return { text: "error: to is the new file, ending in .xlsx or .csv" };
+    const to = resolveHomePath(args.to, { home });
+    if (existsSync(to) && !isOwnFile(to)) return { text: `error: ${args.to} is there already and is the user's: take another name` };
+    let table, kinds = [], said;
+    if (args.from) {
+      const from = resolveHomePath(args.from, { home, searchDesktop: true });
+      if (!existsSync(from) || statSync(from).isDirectory()) return { text: notThere("file", from, { home }) };
+      if (!Array.isArray(args.columns) || !args.columns.length || args.columns.some((c) => !c?.name || c.from === undefined)) return { text: "error: columns is a list of {name, from, …}" };
+      const columns = args.columns.map((c) => ({ ...c, take: c.take ? new RegExp(c.take, "iu") : null })), r = byRules(from, { ...args, columns });
+      if (!r.rows.length) return { text: `error: no line fitted the rules: ${r.odd.slice(0, 3).join("; ")}` };
+      const s = args.sum ? sums(r.rows, args.sum, columns, r.at) : null;
+      kinds = columns.map((c) => c.as); table = [columns.map((c) => c.name), ...r.rows, ...(s?.lines ?? [])];
+      said = [`${r.rows.length} rows from ${r.lines} lines`, s && `Sums (${args.sum.of}): ${s.said}`, r.twice.length && `${r.twice.length} doubles left out: ${r.twice.slice(0, 5).join(" / ")}${r.twice.length > 5 ? " / …" : ""}`,
+        r.odd.length ? `Not as expected (tell the user or change the rules): ${r.odd.slice(0, 12).join("; ")}${r.odd.length > 12 ? `; and ${r.odd.length - 12} more` : ""}` : "every line was understood",
+        `it begins: ${[columns.map((c) => c.name), ...r.rows.slice(0, 3)].map((x) => x.join(" | ")).join(" // ")}`].filter(Boolean).join(". ");
+    } else {
+      if (!Array.isArray(args.rows) || args.rows.length < 2 || !args.rows.every(Array.isArray)) return { text: "error: from (a list file) or rows (headings first) is needed" };
+      table = args.rows; kinds = table[0].map((_, k) => (table.slice(1).every((r) => !r[k] || /^\d{4}-\d\d-\d\d$/.test(r[k])) && table.slice(1).some((r) => r[k]) ? "date" : null)); said = `${table.length - 1} rows`;
+    }
+    mkdirSync(dirname(to), { recursive: true });
+    const flat = (c) => String((c && typeof c === "object" ? c.v : c) ?? ""), quoted = (s) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
+    writeFileSync(to, /\.csv$/i.test(to) ? `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n` : workbook(table, kinds)); rememberWritten(to);
+    if (/\.xlsx$/i.test(to) && officeRows(to).length < table.filter((r) => r.some((c) => flat(c))).length) return { text: `error: ${args.to} was written, but reading it back shows fewer rows` };
+    return { text: `ok: made ${to.replace(home, "~")}: ${said}. The file is saved and was read back; it is not open` };
+  } catch (e) { return { text: `error: ${e.message}` }; }
+}
