@@ -28,10 +28,28 @@ enum SaveSheet {
         AXUIElementSetMessagingTimeout(app, 1)
         guard let wins = AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return true } // it does not answer: then nobody knows
         return wins.contains { win in
-            if !MediaWindow.sheets(of: win).isEmpty || AXHelpers.bool(win, kAXModalAttribute) == true { return true }
+            if !MediaWindow.sheets(of: win).isEmpty || AXHelpers.bool(win, kAXModalAttribute) == true || neverNamed(AXHelpers.str(win, kAXTitleAttribute)) { return true }
             guard let button = AXHelpers.attr(win, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID() else { return false }
             return AXHelpers.bool(button as! AXUIElement, kAXEditedAttribute) == true
         }
+    }
+
+    /// A page nobody has named yet: TextEdit and its like show no dot in the close button for it, and still ask before they quit (28 Dec 2026).
+    static func neverNamed(_ title: String) -> Bool {
+        title.range(of: #"^(?:Untitled|Sans titre|Sin t[ií]tulo|Ohne Titel|Senza titolo|未命名)(?:[ -]?\d+)?(?:$|\.| [—–-])"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The question an app asks instead of quitting is answered with its own Cancel, so that nothing is left on the screen and nothing is lost.
+    static func cancel(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        for win in (AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
+            for box in [win] + MediaWindow.sheets(of: win) {
+                guard let b = AXHelpers.attr(box, kAXCancelButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { continue }
+                if AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success { return true }
+            }
+        }
+        return false
     }
 
     private static func find(pid: pid_t, _ id: String) -> AXUIElement? {

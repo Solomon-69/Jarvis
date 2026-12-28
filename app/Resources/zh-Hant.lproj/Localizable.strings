@@ -669,7 +669,7 @@
 "Qwen3.5 4B on LM Studio" = "LM Studio 上的 Qwen3.5 4B";
 "Easiest on this Mac" = "這台 Mac 上最容易設定";
 "Clear the screen for each task" = "為每個任務清理螢幕";
-"Only the apps of the task are to be seen: Claude goes into the Dock, the others are hidden. Nothing is closed, and music and calls go on." = "只顯示任務需要的應用程式：Claude 收進 Dock，其他應用程式隱藏。不會關閉任何內容，音樂和通話繼續。";
+"Only the app being worked in is to be seen. The others are hidden and closed after the task, except where that would lose or stop something: unsaved words, a download, music or a call." = "只顯示正在使用的應用程式。其他應用程式會先隱藏，任務結束後關閉；如果關閉會遺失或中斷內容（未儲存的文字、下載、音樂或通話），則只隱藏。";
 "Start Claude" = "啟動 Claude";
 "Set up a local vision model for Jarvis on this Mac. Install LM Studio (from lmstudio.ai), download %@ in it, and start its local server at %@. When it is done, check that GET %@/models lists %@ and tell me." = "為 Jarvis 在這台 Mac 上設定本機視覺模型。請先安裝 LM Studio（從 lmstudio.ai 下載），在其中下載 %@，並在 %@ 啟動它的本機伺服器。完成後，請檢查 GET %@/models 是否列出 %@，並告訴我。";
 "Install LM Studio from lmstudio.ai and open it. Then download the model and start its server in Terminal:" = "從 lmstudio.ai 安裝 LM Studio 並打開。然後在「終端機」中下載模型並啟動其伺服器：";

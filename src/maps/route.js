@@ -11,6 +11,8 @@ const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: 
 const parts = (ax) => String(ax).split("\n").map((l) => LINE.exec(l.replace(/[\u00a0\u202f]/g, " "))).filter(Boolean).map((m) => ({ n: Number(m[1]), role: m[2].trim(), state: m[3], says: m[4]?.trim() ?? "", id: m[5] ?? "", value: m[6] ?? "" }));
 
 /** An address for a route, without the words of our own in it: { url, leave, arrive }, or null when it is no route. */
+/** What Maps says when it finds no way, in English, French and Spanish. */
+const NO_WAY = /directions (?:are )?not available|itin[ée]raires? (?:non|in)disponibles?|indicaciones no disponibles/i;
 export function routeOf(address) {
   let u; try { u = new URL(String(address).replace(/^maps:\/\/\/?(?=\?)/i, "https://maps.apple.com/")); } catch { return null; }
   if (u.hostname !== "maps.apple.com" || !u.searchParams.get("daddr")) return null;
@@ -98,10 +100,11 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   const begun = now(), told = (s) => { log?.(`maps route ${((now() - begun) / 1000).toFixed(1)} s: ${s.replace(/\n/g, " / ").slice(0, 400)}`); return s; };
   const x = engine?.x;
   if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
-  const look = async () => { signal?.throwIfAborted?.(); return x.ax(APP).catch(() => ""); };
+  let none = 0, names0 = ""; // how often in a row Maps has said that there is no way, and between which places
+  const look = async () => { signal?.throwIfAborted?.(); const ax = await x.ax(APP).catch(() => ""); if (NO_WAY.test(ax)) { none++; names0 = parts(ax).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("” to “"); } else none = 0; return ax; };
   const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
   /** The ways as soon as they are at rest; after the hour was set not the old ones, unless they stay (by car they may be the same). */
-  const ways = async (before = null, fit = () => true) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
+  const ways = async (before = null, fit = () => true) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS && none < 3; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
   const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
   let list = at ? [] : await ways(), note = "", before = null;
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
@@ -125,6 +128,7 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
       list = await ways();
     }
   }
+  if (!list.length && none >= 3) return told(`Maps found no way${names0 ? ` from “${names0}”` : ""}. It may have taken another place of that name: give both once more, exactly, with the city and the country, a station by its local name (Wien Hauptbahnhof, not Vienna Central Station).${note}`);
   if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
   return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
 }

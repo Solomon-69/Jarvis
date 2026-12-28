@@ -9,3 +9,7 @@ test("a page comes in a few steps, each longer, the last one whole, and a table 
   steps.forEach((s, i) => { if (i) assert.ok(s.startsWith(steps[i - 1]) && s.length > steps[i - 1].length); if (s.includes("Hours")) assert.ok(s.includes("|---|---|")); });
   assert.deepEqual(stepsOf("One line"), ["One line"]);
 });
+test("an Excel file never goes through Numbers", async () => {
+  const { runNumbers } = await import("../src/agent/native-tools/iwork.js");
+  assert.match((await runNumbers({ action: "create_table", rows: [["a"], ["b"]] }, { said: "Make an Excel file called Plants" })).text, /make_table/);
+});

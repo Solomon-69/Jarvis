@@ -3,7 +3,7 @@ import { seen, stepsOf, writeLive } from "./write-live.js";
 import { fromMarks, isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
-import { checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
+import { heardText, checkOpen, checkReplace, checkWrite } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
@@ -127,7 +127,7 @@ async function editTable({ document, sort_by, descending, add_rows, cells }, run
   return { text: `ok: the table “${name}” is now:\n${table}` };
 }
 
-export async function runNumbers(args = {}, { run = exec } = {}) {
+export async function runNumbers(args = {}, { run = exec, said = heardText() } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "read_table") {
     const out = await osascript(`tell application id ${asq(NUMBERS)}
@@ -144,6 +144,7 @@ export async function runNumbers(args = {}, { run = exec } = {}) {
     return editTable({ ...args, ...(Array.isArray(add_rows) && { add_rows: localRows(add_rows, dot) }), ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, localCell(v, dot)])) }) }, run);
   }
   if (action !== "create_table") return { text: "error: action must be create_table, read_table or edit_table" };
+  if (/\bexcel\b|\.xlsx\b/i.test(said) && !/\bnumbers\b/i.test(said)) return { text: "error: they asked for an Excel file: use make_table with to: \"….xlsx\", then open it with open_app and app Microsoft Excel" };
   const rows = Array.isArray(args.rows) ? localRows(args.rows, dot) : null;
   if (!Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length > 0)) {
     return { text: "error: rows must be a non-empty 2D array of strings" };
@@ -218,6 +219,16 @@ async function intoWindow(target, text, run, page = false) {
   return ["done", "none", "typed"].includes(s) ? s : "unknown";
 }
 
+/** The lines of a script that put TextEdit's other pages into the Dock and let the page grow to its end. Nothing for a page written whole. */
+const grown = (steps) => (steps.length < 2 ? "" : `try
+      set n to name of d
+      activate
+      repeat with v in (get every window whose visible is true)
+        if name of v is not n then set miniaturized of v to true
+      end repeat
+    end try
+    ${steps.slice(1).map((s) => `delay 0.25\n    set text of d to ${lines(s)}`).join("\n    ")}`);
+
 export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (TABLE_ACTIONS.includes(action)) return runTextTable({ ...args, action }, { run, rt, home });
@@ -252,18 +263,20 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
     if (page) return { text: `ok: saved the page to ${target} and opened it in TextEdit, with its headings and tables as they are to look. On it now:\n${(await textIn(target, run) ?? "").replace(/[\u2028\u2029]/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 1200)}` };
     return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target} and opened it in TextEdit` };
   }
-  const parts = lines(args.text);
+  const steps = await seen(rt) ? stepsOf(args.text) : [args.text], parts = lines(steps[0]); // seen being written, and TextEdit's other pages in the Dock
   await osascript(`tell application id ${asq(TEXTEDIT)}
     if (count of documents) > 0 then
       try
         set d to document 1
         if text of d is "" and (path of d is missing value) then
           set text of d to ${parts}
+          ${grown(steps)}
           return "on the empty page"
         end if
       end try
     end if
-    make new document with properties {text:${parts}}
+    set d to make new document with properties {text:${parts}}
+    ${grown(steps)}
   end tell`, 15000, run); // an empty new page that is in front already is the one (invite, 27 Dec 2026: a second one was left lying empty)
   return { text: "ok: created new plain-text document in TextEdit" };
 }

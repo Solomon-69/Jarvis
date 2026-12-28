@@ -23,6 +23,7 @@ extension Router {
             return ["hidden": await MainActor.run { app.runningApp.hide() }]
         case "grow_file": return try GrowFile.run(path: req["path"] as? String ?? "", parts: req["parts"] as? [String] ?? [], app: req["app"] as? String ?? "com.apple.TextEdit", gap: req["gap"] as? Int ?? 120)
         case "clear_stage": return await ClearStage.run(keep: req["keep"] as? [String] ?? [], front: req["front"] as? Bool ?? false)
+        case "cancel_box": return ["ok": AppResolver.findRunning(req["app"] as? String ?? "").map { SaveSheet.cancel(pid: $0.pid) } ?? false]
         case "may_close": // nothing unsaved, no box open, no sound coming out of it
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["ok": false] }
             return ["ok": !SaveSheet.unsaved(pid: app.pid) && !Playing.sound(pid: app.pid)]

@@ -70,6 +70,7 @@ export class AppLimit {
 
 /** The box of an app that was asked to quit and would rather ask: answered with Cancel, so that nothing is left on the screen. */
 async function cancelBox(x, app) {
+  if ((await x.op("cancel_box", { app }, 3000).catch(() => null))?.ok) return;
   const box = (await x.popups(app)).filter((p) => p.kind !== "banner").at(-1), no = box?.buttons?.find((b) => /^(?:cancel|annuler|cancelar|not now)$/i.test(b.trim()));
   if (no) await x.popupPress(box.app, box, no);
 }
