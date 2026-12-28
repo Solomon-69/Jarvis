@@ -77,6 +77,9 @@ test("a whole folder is read in one call, and what cannot be read is named", asy
   mkdirSync(join(home, "Bills")); writeFileSync(join(home, "Bills", "a.txt"), "Total 10"); writeFileSync(join(home, "Bills", "b.txt"), "Total 20"); writeFileSync(join(home, "Bills", "c.png"), "x");
   const { text } = await runFiles({ action: "read", path: "~/Bills" }, { home });
   assert.match(text, /^ok: 2 documents[^]*Total 10[^]*Total 20[^]*Not read: c\.png/);
+  for (let i = 0; i < 40; i++) writeFileSync(join(home, "Bills", `n${i}.txt`), `Bill ${i} ends. ${i === 7 ? "x".repeat(5000) : ""}`);
+  const many = (await runFiles({ action: "read", path: "~/Bills" }, { home })).text;
+  assert.match(many, /^ok: 42 documents/); assert.match(many, /Bill 39 ends/); assert.match(many, /cut: read this file alone/); assert.ok(many.length < 31_000 + 42 * 60);
 });
 
 test("only the amounts of the kind asked for are added", () => {

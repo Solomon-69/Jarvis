@@ -68,18 +68,20 @@ async function append({ path, text }, { home }) {
   return { text: `ok: added to the end of ${short(file, home)}; it now ends with:\n${readFileSync(file, "utf8").trimEnd().split("\n").slice(-4).join("\n")}` };
 }
 
-const FOLDER_FILES = 20, FOLDER_CHARS = 1500;
+const FOLDER_FILES = 60, AT_ONCE = 20, FOLDER_CHARS = 1500, FOLDER_MOST = 30_000;
 /** Every document of a folder in one go: "go through the invoices" is one call and not one for each. */
 async function readFolder(dir, { run, home }) {
   const names = readdirSync(dir).filter((n) => !n.startsWith(".") && !statSync(join(dir, n)).isDirectory()).sort();
   const can = names.filter((n) => readable(n) || /\.pdf$/i.test(n));
   if (!can.length) return { text: names.length ? `error: nothing in ${short(dir, home)} can be read as text: ${names.slice(0, 40).join(", ")}` : `ok: ${short(dir, home)} is empty` };
-  const parts = await Promise.all(can.slice(0, FOLDER_FILES).map(async (n) => {
+  const take = can.slice(0, FOLDER_FILES), each = Math.min(FOLDER_CHARS, Math.floor(FOLDER_MOST / take.length)), parts = []; // many short ones (30 invoices) whole, and never more than fits into one answer
+  const one = async (n) => {
     const text = (/\.pdf$/i.test(n) ? (await pdfText(join(dir, n), { run, pages: 3 }).catch((e) => ({ text: `(not read: ${e.message.slice(0, 80)})` }))).text : await wordsIn(join(dir, n), run).catch((e) => `(not read: ${e.message.slice(0, 80)})`)).trim();
-    const most = OFFICE.has(extname(n).toLowerCase()) ? 2 * FOLDER_CHARS : FOLDER_CHARS;
+    const most = OFFICE.has(extname(n).toLowerCase()) ? 2 * each : each;
     return `## ${n}\n${text.slice(0, most)}${text.length > most ? "\n… (cut: read this file alone for the rest)" : ""}`;
-  }));
-  const rest = names.filter((n) => !can.slice(0, FOLDER_FILES).includes(n));
+  };
+  for (let i = 0; i < take.length; i += AT_ONCE) parts.push(...await Promise.all(take.slice(i, i + AT_ONCE).map(one)));
+  const rest = names.filter((n) => !take.includes(n));
   return { text: `ok: ${parts.length} documents of ${short(dir, home)}\n${parts.join("\n\n")}${rest.length ? `\n\nNot read: ${rest.slice(0, 40).join(", ")}` : ""}` };
 }
 
