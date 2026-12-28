@@ -165,7 +165,7 @@ export class RunManager extends RunWords {
       const alone = (quick || !free) && startInstant(this, instruction, { context, thread, speak, settings, after, plan: quick ?? { rounds: [], check: () => ({ ok: true, text: `NOT DONE: ${NEEDS_AI}` }) } });
       if (alone) return alone;
     }
-    if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings, after: after && Promise.all([after, this.active?.closed]) });
+    if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings, speak, after: after && Promise.all([after, this.active?.closed]) });
     let p;
     try { p = this.provider(provider, settings); } catch (e) { // no brain at all: a plain question still gets its answer, from the model of macOS
       const own = e.code === "no_model" ? ownAnswerPlan(instruction, this.rt) : null, run = own && startInstant(this, instruction, { context, thread, speak, settings, after, plan: own });
@@ -234,7 +234,7 @@ export class RunManager extends RunWords {
 
   // A run decided by the attached MCP agent, on a thread picked like start() does. The built-in
   // planner's provider sizes the thread's memory and observes it after the run (afterRun).
-  delegate(instruction, { id = randomUUID(), context, thread = "continue", settings = agentSettings(this.rt), after } = {}) {
+  delegate(instruction, { id = randomUUID(), context, thread = "continue", settings = agentSettings(this.rt), speak = false, after } = {}) {
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
@@ -242,6 +242,7 @@ export class RunManager extends RunWords {
     try { p = this.provider(undefined, settings); } catch { /* keep the vision provider */ }
     const limits = limitsFor(contextTokens(p));
     const run = this.channel.run({ id, instruction, context, thread: t, emit: (e) => this.publish(e) });
+    Object.assign(run, { speak: !!speak, answerOnly: true }); // tts.js: the answer aloud, no "On it" and no word for each app (until 28 Dec 2026 nothing at all)
     run.closed = run.start(after ?? prev?.closed).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);

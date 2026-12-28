@@ -51,7 +51,7 @@ export class SpokenLines {
   observe(ev) {
     if (!ev?.run_id || !this.wants(ev.run_id)) return;
     if ((ev.type === "final" || ev.type === "aside") && typeof ev.text === "string") this.say(ev.run_id, briefAnswer(ev.text));
-    this.narrator.observe(ev);
+    if (!this.runs.runs.get(ev.run_id)?.answerOnly) this.narrator.observe(ev);
   }
 
   /** Queues one line of a run: lines are spoken in order, each as its own generation. */

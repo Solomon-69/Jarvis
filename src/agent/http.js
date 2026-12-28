@@ -124,6 +124,7 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/early") {
       if (body.text) runs.latency.heard();
+      if (typeof body.speak === "boolean") runs.voiceWanted = body.speak; // a task begun while they still talk answers aloud too (live/index.js)
       if (body.text && body.speak) runs.lines?.warm();
       if (body.drop) { runs.lookahead.drop(body.take); runs.clauses.drop(body.take); runs.live.drop(String(body.take ?? "")); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take

@@ -41,7 +41,7 @@ export function makeLive(runs) {
     if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;
     try {
       const settings = agentSettings(runs.rt), context = { live, speaking };
-      return runs.channel.delegates(settings) ? runs.delegate(words, { context, settings, after }) : runs.start(words, { context, after, begun: true });
+      return runs.channel.delegates(settings) ? runs.delegate(words, { context, settings, after, speak: runs.voiceWanted }) : runs.start(words, { context, after, speak: runs.voiceWanted, begun: true });
     } catch (e) { runs.rt.log?.(`voice live: no agent yet: ${e.message}`); return null; }
   } });
 }
@@ -59,7 +59,7 @@ function settledNow(runs, instruction) {
 export function goOn(runs, instruction, options = {}) {
   const l = settledNow(runs, instruction);
   if (!l) return null;
-  if (l.agentRun) return { run: l.agentRun };
+  if (l.agentRun) { if (options.speak) l.agentRun.speak = true; return { run: l.agentRun }; }
   runs.rt.log?.(`voice live: ${l.did.length} parts were done while they spoke${l.rest ? `; left: ${l.rest.slice(0, 60)}` : ""}`);
   // "We arrive at Waverley. Open Maps and show me how to get from there …": Maps was open, and the rest did not know where "there" is (28 Dec 2026).
   const whole = l.rest && String(l.rest).trim() !== String(instruction).trim() ? `All that the user said, for what the rest refers to (do only the rest): “${instruction}”` : "";
