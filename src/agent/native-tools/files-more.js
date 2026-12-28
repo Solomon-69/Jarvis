@@ -8,6 +8,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { changeText } from "./change-text.js";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
+import { writePdf } from "./pdf-pages.js";
 import { OFFICE, officeText } from "./office-text.js";
 import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
@@ -72,10 +73,11 @@ async function append({ path, text }, { home }) {
 }
 
 /** A new text file with these words. One that Jarvis wrote itself is written again; anything else that is there stays. */
-async function write({ path, text }, { home }) {
+async function write({ path, text, ...more }, { home, run }) {
+  if (/\.pdf$/i.test(path ?? "")) return writePdf({ path, text, ...more }, { home, run });
   const file = resolveHomePath(path, { home, searchDesktop: true });
   if (typeof text !== "string" || !text.trim() || text.length > WRITE_MAX) return { text: `error: write needs text, ${WRITE_MAX} characters at most` };
-  if (basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: write makes plain text files only (.txt, .md, .csv, .tsv, .log)" };
+  if (basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: write makes plain text files (.txt, .md, .csv, .tsv, .log) and PDFs (.pdf)" };
   const again = existsSync(file);
   if (again && !isOwnFile(file)) return { text: `error: ${short(file, home)} is there already and is the user's: take another name` };
   if (!existsSync(dirname(file))) return { text: notThere("folder", dirname(file), { home, folders: true }) };

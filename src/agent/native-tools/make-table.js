@@ -15,7 +15,7 @@ import { officeRows } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
 export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula; sum and sort work here too).
-With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you), times: "Price" (multiplied by that part)}. only / without: {"Returned": "yes"} takes only, or leaves out, the lines where that part says so (do it only when the user asked).
+With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you), times: "Price" (multiplied by that part)}. only / without: {"Returned": "yes"} takes only, or leaves out, the lines where that part says so ("<50" is a limit) (do it only when the user asked).
 pivot: {rows: ["Region", "Product"], across: "Month", of: "Turnover"} writes the list summed up instead of the list itself ("for every month by region"; Month: take: "^\\\\d{4}-\\\\d{2}"; without of: lines counted) and tells the sums and the largest falls and rises: never build that with formulas.
 unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
 files: [{from: "~/a.csv", columns: {"Name": "Full name", "Who": ["First name", "Surname"]} (only where headings differ; several are joined)}, …], key: ["Mail"] (what says that two lines belong together), right: 2 (that file counts when they disagree, else the first), sort. It answers with every contradiction, every line one file lacks and every likely slip, and writes them into the last column too: tell the user, never settle them yourself.
@@ -132,6 +132,19 @@ function merged({ files, key, right, sort, split, as = {} }, home) {
   return { table: [m.names, ...inOrder(m.rows, sort, at)], kinds: m.names.map((n) => kinds.get(n)), said: m.said };
 }
 
+const placeOf = (headings) => (n) => { const k = /^\d+$/.test(n) ? Number(n) - 1 : headings.findIndex((h) => low(h) === low(n)); if (k < 0) throw new Error(`there is no part “${n}”${headings.length ? `, only ${headings.join(", ")}` : ""}`); return k; };
+const COMPARED = /^(<=|>=|<|>)\s*(-?[\d.,]+)$/;
+/** Which lines count. only {"Town": "Ulm"} keeps those, without {"Amount": "<50"} leaves those out: a word, several, or a limit for numbers. */
+function choice({ only, without }, place) {
+  const fits = (cell, rule) => { const m = COMPARED.exec(String(rule).trim()); if (!m) return low(cell) === low(rule); const a = amount(cell ?? ""), b = amount(m[2]); if (a === null) return false; return { "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b }[m[1]]; };
+  const rules = [[only, true], [without, false]].flatMap(([o, want]) => Object.entries(o ?? {}).map(([n, l]) => ({ k: place(n), l: [l].flat(), want })));
+  return (parts) => rules.every(({ k, l, want }) => l.some((r) => fits(parts[k], r)) === want);
+}
+/** The lines of a list file with headings, chosen: for one letter to each of them (pdf-pages.js). */
+export function rowsOf(from, { only, without, split } = {}) {
+  const { lines } = linesOf(from, split), [heads = [], ...rows] = lines, keep = choice({ only, without }, placeOf(heads)), kept = rows.filter(keep);
+  return { heads, rows: kept, left: rows.length - kept.length };
+}
 /** A number of one part times the number of another: pieces and price. */
 function multiplied(got, k, parts, exact) {
   if (k === null || got.bad) return got;
@@ -144,10 +157,9 @@ function byRules(from, { split, heading, columns, unique, sort, only, without })
   const names = columns.map((c) => c.from).filter((f) => typeof f === "string" && !/^\d+$/.test(f)), first = heading ?? (office || /\.[ct]sv$/i.test(from) || names.length > 0);
   const headings = first ? lines.shift() ?? [] : [], odd = [], rows = [], where = first ? raw.slice(1) : raw;
   for (const c of columns) { c.exact = office; if (c.as === "date") c.monthFirst = monthFirst(lines.map((p) => p.join(" "))); }
-  const place = (n) => { const k = /^\d+$/.test(n) ? Number(n) - 1 : headings.findIndex((h) => low(h) === low(n)); if (k < 0) throw new Error(`there is no part “${n}”${headings.length ? `, only ${headings.join(", ")}` : ""}`); return k; };
-  const rules = [...Object.entries(only ?? {}).map(([n, l]) => [place(n), [l].flat().map(low), true]), ...Object.entries(without ?? {}).map(([n, l]) => [place(n), [l].flat().map(low), false])], times = columns.map((c) => (c.times === undefined ? null : place(String(c.times)))); let left = 0;
+  const place = placeOf(headings), rules = choice({ only, without }, place), times = columns.map((c) => (c.times === undefined ? null : place(String(c.times)))); let left = 0;
   lines.forEach((p, i) => {
-    if (rules.some(([k, l, want]) => l.includes(low(p[k])) !== want)) { left++; return; }
+    if (!rules(p)) { left++; return; }
     const got = columns.map((c, n) => multiplied(valueOf(c, p, headings), times[n], p, office)), bad = got.find((g) => g.bad);
     if (bad) return odd.push(`left out, line ${i + 1 + (first ? 1 : 0)} “${tidy([where[i]].flat().join(" ")).slice(0, 80)}”: ${bad.bad}`);
     for (const g of got) if (g.odd && !odd.includes(g.odd)) odd.push(g.odd);
