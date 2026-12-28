@@ -13,10 +13,10 @@ import { mergeLists } from "./merge-table.js";
 import { officeRows } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
-export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula).
+export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula; sum and sort work here too).
 With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you)}.
 unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
-files: [{from: "~/a.csv", columns: {"Name": "Full name"} (only where headings differ)}, …], key: ["Mail"] (what says that two lines belong together), right: 2 (that file counts when they disagree, else the first), sort. It answers with every contradiction, every line one file lacks and every likely slip, and writes them into the last column too: tell the user, never settle them yourself.
+files: [{from: "~/a.csv", columns: {"Name": "Full name", "Who": ["First name", "Surname"]} (only where headings differ; several are joined)}, …], key: ["Mail"] (what says that two lines belong together), right: 2 (that file counts when they disagree, else the first), sort. It answers with every contradiction, every line one file lacks and every likely slip, and writes them into the last column too: tell the user, never settle them yourself.
 An Excel file that is there already: to: the file, change: {"B7": 840, "Costs!D2:D9": "=B2*C2"} (null empties a cell), add: [["Tea", 3]] (rows at the end of the list, above its sum), sheet. Everything else in it stays, the sums are worked out at once and told, also what stood there before. Read the file first to know its cells; never open Excel for it. from: another file is changed into to and stays as it is. It answers with the sums and with every line it did not understand.`;
 const any = { type: "object", additionalProperties: true };
 export const TABLE_PROPERTIES = {
@@ -148,13 +148,27 @@ function byRules(from, { split, heading, columns, unique, sort }) {
   return { rows: inOrder(kept, sort, at), odd, twice, at, lines: lines.length };
 }
 
+const isFormula = (v) => typeof v === "string" && v.startsWith("=");
+const finder = (heads) => (n) => { const k = heads.findIndex((h) => low(h) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”, only ${heads.join(", ")}`); return k; };
+/** Sum and order for rows that came ready: what was asked for is done or refused, never left out without a word (28 Dec 2026: "with the sum below" was told and not there). */
+function finished(table, { sum, sort, unique }) {
+  const [heads, ...body] = table, at = finder(heads);
+  if (unique) throw new Error("unique is for lists in a file (from): leave the doubles out of rows");
+  if (sort && body.some((r) => r.some(isFormula))) throw new Error("rows with formulas have to come in their order: leave sort out");
+  const rows = sort ? inOrder(body, sort, at) : body;
+  const full = rows.map((r) => heads.map((_, k) => (sum && k === at(sum.of) && typeof r[k] === "string" && /^-?\d+(?:\.\d+)?$/.test(r[k].trim()) ? Number(r[k]) : r[k] ?? "")));
+  const s = sum ? sums(full, sum, heads, at) : null;
+  return { table: [heads, ...full, ...(s?.lines ?? [])], said: s ? `. Sums (${sum.of}): ${s.said}` : "" };
+}
+
 /** The sums under the table, as formulas with their results: a line for each group and one for all. */
 function sums(rows, sum, columns, at) {
   const of = at(sum.of), by = sum.by ? at(sum.by) : null, L = letter(of), last = rows.length + 1, line = (label, k, f, v) => { const r = columns.map(() => ""); r[k] = { v: label, style: STYLE.bold }; r[of] = { f, v: round(v), style: STYLE.boldMoney }; return r; };
-  if (rows.some((r) => typeof r[of] !== "number")) throw new Error(`“${sum.of}” has to be a number (as: "money")`);
-  const groups = by === null ? [] : [...new Set(rows.map((r) => r[by]))].sort((a, b) => String(a).localeCompare(String(b))).map((g) => [g, rows.filter((r) => r[by] === g).reduce((n, r) => n + r[of], 0)]), total = rows.reduce((n, r) => n + r[of], 0);
+  const own = rows.some((r) => isFormula(r[of])); // worked out when the file is written
+  if (rows.some((r) => typeof r[of] !== "number" && r[of] !== "" && !isFormula(r[of]))) throw new Error(`“${sum.of}” has to be a number (as: "money")`);
+  const groups = by === null ? [] : [...new Set(rows.map((r) => r[by]))].sort((a, b) => String(a).localeCompare(String(b))).map((g) => [g, rows.filter((r) => r[by] === g).reduce((n, r) => n + (Number(r[of]) || 0), 0)]), total = rows.reduce((n, r) => n + (Number(r[of]) || 0), 0);
   const out = groups.map(([g, v], i) => line(g, by, `SUMIF(${letter(by)}$2:${letter(by)}$${last},${letter(by)}${last + 2 + i},${L}$2:${L}$${last})`, v)), label = by ?? (of ? of - 1 : 1);
-  return { lines: [columns.map(() => ""), ...out, line("Total", label, `SUM(${L}2:${L}${last})`, total)], said: [...groups.map(([g, v]) => `${g} ${shown(v)}`), `all ${shown(total)}`].join(", ") };
+  return { lines: [columns.map(() => ""), ...out, line("Total", label, `SUM(${L}2:${L}${last})`, total)], said: own ? "as formulas, below the table" : [...groups.map(([g, v]) => `${g} ${shown(v)}`), `all ${shown(total)}`].join(", ") };
 }
 
 export function runMakeTable(args = {}, { home = homedir() } = {}) {
@@ -167,6 +181,7 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     if (args.files) {
       if (!Array.isArray(args.files)) return { text: "error: files is a list of {from, columns}" };
       ({ table, kinds, said } = merged(args, home));
+      if (args.sum) { const done = finished(table, { sum: args.sum }); table = done.table; said += done.said; }
     } else if (args.from) {
       const from = resolveHomePath(args.from, { home, searchDesktop: true });
       if (!existsSync(from) || statSync(from).isDirectory()) return { text: notThere("file", from, { home }) };
@@ -181,6 +196,7 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     } else {
       if (!Array.isArray(args.rows) || args.rows.length < 2 || !args.rows.every(Array.isArray)) return { text: "error: from (a list file) or rows (headings first) is needed" };
       table = args.rows; kinds = table[0].map((_, k) => (table.slice(1).every((r) => !r[k] || /^\d{4}-\d\d-\d\d$/.test(r[k])) && table.slice(1).some((r) => r[k]) ? "date" : null)); said = `${table.length - 1} rows`;
+      const done = finished(table, args); table = done.table; said += done.said;
     }
     mkdirSync(dirname(to), { recursive: true });
     const flat = (c) => String((c && typeof c === "object" ? c.v : c) ?? ""), quoted = (s) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);

@@ -43,3 +43,10 @@ test("a number from an Excel file is never read as thousands", () => {
   runMakeTable({ to: "~/fuel.xlsx", rows: [["Day", "Price"], ["Mon", 1.799]] }, { home }); run({ from: "~/fuel.xlsx", to: "~/fuel2.xlsx", columns: [{ name: "Price", from: "Price", as: "number" }] });
   assert.deepEqual(rows("fuel2.xlsx"), [["Price"], ["1.799"]]);
 });
+
+test("a name in one column here and in two there is joined, and the sum of a merged list is there", () => {
+  runMakeTable({ to: "~/one.csv", rows: [["Name", "Fee"], ["Anna Weber", 20], ["Ben Koch", 35]] }, { home }); runMakeTable({ to: "~/two.csv", rows: [["Surname", "First", "Plot"], ["Weber", "Anna", 1], ["Koch", "Ben", 2]] }, { home });
+  const said = run({ to: "~/both.xlsx", files: [{ from: "~/one.csv" }, { from: "~/two.csv", columns: { Name: ["First", "Surname"] } }], key: ["Name"], sum: { of: "Fee" } });
+  assert.match(said, /2 are in all of them/); assert.match(said, /all 55/); assert.deepEqual(rows("both.xlsx")[1].slice(0, 3), ["Anna Weber", "20", "1"]);
+  assert.match(run({ to: "~/both2.xlsx", files: [{ from: "~/one.csv" }, { from: "~/two.csv", columns: { Name: ["First", "Last"] } }], key: ["Name"] }), /^error: two\.csv has no column “Last”/);
+});

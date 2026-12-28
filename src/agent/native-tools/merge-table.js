@@ -29,9 +29,11 @@ export function mergeLists(files, { key, typed, right = 1 }) {
   if (files.length < 2) throw new Error("files needs at least two lists");
   const names = [], add = (n) => { const old = names.find((x) => low(x) === low(n)); if (!old) names.push(tidy(n)); return old ?? tidy(n); };
   const sources = files.map((f) => {
-    const given = Object.entries(f.columns ?? {}).map(([n, from]) => { const at = /^\d+$/.test(String(from)) ? Number(from) - 1 : f.headings.findIndex((h) => low(h) === low(from)); if (at < 0 || at >= f.headings.length) throw new Error(`${f.name} has no column “${from}”, only ${f.headings.join(", ")}`); return [n, at]; });
-    const taken = new Set(given.map(([, at]) => at)), rest = f.headings.map((h, at) => [h, at]).filter(([h, at]) => tidy(h) && !taken.has(at));
-    const map = [...given, ...rest].sort((a, b) => a[1] - b[1]).map(([n, at]) => [add(n), at]), twice = map.map(([n]) => n).find((n, i, all) => all.indexOf(n) !== i); if (twice) throw new Error(`${f.name} would fill “${twice}” twice: say with columns which one it is`);
+    const place = (from) => { const at = /^\d+$/.test(String(from)) ? Number(from) - 1 : f.headings.findIndex((h) => low(h) === low(from)); if (at < 0 || at >= f.headings.length) throw new Error(`${f.name} has no column “${from}”, only ${f.headings.join(", ")}`); return at; };
+    // A name in one column here and in two there: ["First name", "Surname"] are joined in this order.
+    const given = Object.entries(f.columns ?? {}).map(([n, from]) => [n, [from].flat().map(place)]);
+    const taken = new Set(given.flatMap(([, at]) => at)), rest = f.headings.map((h, at) => [h, [at]]).filter(([h, [at]]) => tidy(h) && !taken.has(at));
+    const map = [...given, ...rest].sort((a, b) => a[1][0] - b[1][0]).map(([n, at]) => [add(n), at]), twice = map.map(([n]) => n).find((n, i, all) => all.indexOf(n) !== i); if (twice) throw new Error(`${f.name} would fill “${twice}” twice: say with columns which one it is`);
     return { ...f, map };
   });
   const keys = [key].flat().filter(Boolean).map((k) => names.find((n) => low(n) === low(k)) ?? (() => { throw new Error(`there is no column “${k}”, only ${names.join(", ")}`); })());
@@ -43,7 +45,7 @@ export function mergeLists(files, { key, typed, right = 1 }) {
   const all = new Map(), odd = []; let loose = 0;
   for (const f of sources) f.lines.forEach((line, i) => {
     if (!line.some((x) => tidy(x))) return;
-    const got = new Map(), wrong = []; for (const [n, at] of f.map) { const words = tidy(line[at]); if (!words) continue; const t = typed(n, words, f); if (t.bad) { wrong.push(`${n} in ${f.name}: ${t.bad}`); got.set(n, words); } else got.set(n, t.v); }
+    const got = new Map(), wrong = []; for (const [n, at] of f.map) { const words = at.map((k) => tidy(line[k])).filter(Boolean).join(" "); if (!words) continue; const t = typed(n, words, f); if (t.bad) { wrong.push(`${n} in ${f.name}: ${t.bad}`); got.set(n, words); } else got.set(n, t.v); }
     const parts = keys.map((k) => keyOf(got.get(k))), id = parts.every(Boolean) ? parts.join("\u0001") : `\u0000${loose++}`, who = keys.map((k) => got.get(k) ?? "?").join(" "), row = all.get(id);
     if (id[0] === "\u0000") wrong.push(`${f.name}, line ${i + 2} has no ${keys.join(" or ")}`);
     if (!row) { all.set(id, { id, who, values: got, from: new Map([...got.keys()].map((n) => [n, f.name])), files: [f.name], odd: wrong }); return; }

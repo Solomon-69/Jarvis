@@ -52,3 +52,12 @@ test("amounts and days in the ways people write them", () => {
   assert.deepEqual(["03.05.2026", "3/5/26", "2026-5-3", "3 May 2026", "May 3rd, 2026", "31.02.2026"].map((d) => dayOf(d)), [...Array(5).fill("2026-05-03"), null]);
   assert.equal(dayOf("5/3/2026", true), "2026-05-03");
 });
+
+test("a sum asked for with ready rows stands in the file, or is refused; never left out without a word", () => {
+  const rows = [["No", "Town", "Price"], ["b", "Kiel", 5.5], ["a", "Ulm", "7"]];
+  assert.match(run({ to: "~/R.xlsx", rows, sum: { of: "Price" }, sort: ["No"] }), /^ok: made ~\/R\.xlsx: 2 rows\. Sums \(Price\): all 12\.50/);
+  const got = officeRows(join(home, "R.xlsx")); assert.deepEqual(got.slice(0, 3), [["No", "Town", "Price"], ["a", "Ulm", "7"], ["b", "Kiel", "5.5"]]); assert.ok(got.at(-1).includes("Total") && got.at(-1).includes("12.5"), JSON.stringify(got));
+  assert.match(run({ to: "~/F.xlsx", rows: [["Price", "Twice"], [2, "=A2*2"], [3, "=A3*2"]], sum: { of: "Twice" } }), /^ok.*as formulas/); assert.ok(officeRows(join(home, "F.xlsx")).at(-1).includes("10"), JSON.stringify(officeRows(join(home, "F.xlsx"))));
+  assert.match(run({ to: "~/Q.xlsx", rows, sum: { of: "Cost" } }), /^error: there is no column “Cost”/); assert.match(run({ to: "~/Q.xlsx", rows, unique: true }), /^error: unique/);
+  assert.match(run({ to: "~/Q.xlsx", rows, sum: { of: "Town" } }), /^error: “Town” has to be a number/);
+});
