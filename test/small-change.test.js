@@ -26,3 +26,10 @@ test("the rule lets the correction through and still guards the file from everyt
   await assert.rejects(as("Save my letter as x", OLD, NEW), /writing over/);
   await assert.rejects(as("Change it", undefined, NEW), /writing over/);
 });
+test("a mistake that was to be found: one number of a line may become the right one, nothing else", () => {
+  const bill = "Rolls, 80 at 0.35   28.00\nPlates, 5 at 2.40   14.00\nTotal   42.00", right = bill.replace("14.00", "12.00"), find = "Something is wrong in the bill. Please find the mistake and put it right in the file.";
+  assert.ok(smallChange(bill, right, find)); assert.ok(smallChange(bill, right.replace("42.00", "40.00"), [find]));
+  assert.ok(!smallChange(bill, right, "Change the bill")); assert.ok(!smallChange(bill, right, "Find the mistake, but do not correct it in the file"));
+  assert.ok(!smallChange(bill, bill.replace("14.00", ""), find)); assert.ok(!smallChange(bill, bill.replace("5 at 2.40   14.00", "4 at 3.00   12.00"), find));
+  assert.ok(!smallChange(bill, "Rolls, 80 at 0.35   27.00\nPlates, 5 at 2.40   12.00\nTotal   39.00", find));
+});

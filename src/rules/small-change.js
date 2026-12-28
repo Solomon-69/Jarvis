@@ -11,21 +11,24 @@ const linesOf = (t) => String(t).replace(/\r\n?/g, "\n").replace(/\n+$/, "").spl
 const words = (l) => String(l).toLowerCase().match(/[\p{L}\p{N}]+(?:[.,:]\p{N}+)*/gu) ?? [];
 const LINES = 2, WORDS = 3, NEW_WORDS = 6;
 
+/** "Something is wrong in the bill. Find the mistake and put it right": they cannot say the right number, finding it is the task (28 Dec 2026). */
+const FIND = /\b(?:find|look for|spot|search for|trouve[rz]?|cherche[rz]?|encuentra|busca)\b[^.!?]{0,60}\b(?:mistakes?|errors?|wrong|slips?|erreurs?|fautes?|error(?:es)?)\b/i;
 /** What `a` has and `b` has not, each as often as it is missing. */
 const missing = (a, b) => { const left = [...b]; return a.filter((w) => { const i = left.indexOf(w); if (i < 0) return true; left.splice(i, 1); return false; }); };
 
 /** Whether `next` is `old` with a few words put right: no line gone, two changed at most, three words taken out at most, and no number changed or lost
- *  that the person did not say. */
+ *  that the person did not say, unless they asked for a mistake to be found: then one number of a line may become another one. */
 export function smallChange(old, next, said = "") {
-  const a = linesOf(old), b = linesOf(next), spoken = new Set(words([said].flat().join(" ")));
+  const a = linesOf(old), b = linesOf(next), spoken = new Set(words([said].flat().join(" "))), find = [said].flat().some((s) => FIND.test(String(s ?? "")) && !NOT.test(String(s ?? "")));
   if (/\uFFFD/.test(old) || b.length !== a.length || !a.some((l) => l.trim())) return false; // read in the wrong alphabet: its accents would be lost for good
   let lines = 0, out = 0, came = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue;
     const was = words(a[i]), now = words(b[i]), gone = missing(was, now), fresh = missing(now, was);
     if (!was.length || gone.length * 2 > was.length || (!gone.length && !fresh.length)) return false;
-    if (gone.some((w) => /\p{N}/u.test(w)) && !fresh.some((w) => /\p{N}/u.test(w) && spoken.has(w))) return false;
-    if (fresh.some((w) => /\p{N}/u.test(w) && !spoken.has(w))) return false;
+    const number = (w) => /^\p{N}+(?:[.,:]\p{N}+)*$/u.test(w), swapped = find && gone.length === 1 && fresh.length === 1 && number(gone[0]) && number(fresh[0]); // one number for one, the words beside it stay
+    if (!swapped && gone.some((w) => /\p{N}/u.test(w)) && !fresh.some((w) => /\p{N}/u.test(w) && spoken.has(w))) return false;
+    if (!swapped && fresh.some((w) => /\p{N}/u.test(w) && !spoken.has(w))) return false;
     lines++; out += gone.length; came += fresh.length;
   }
   return lines > 0 && lines <= LINES && out <= WORDS && came <= NEW_WORDS;
