@@ -58,3 +58,9 @@ test("a folder is sorted by kind and year in one call, then by month as well; fo
     assert.match((await runMacFiles({ do: "sort", path: d, by: ["colour"] })).text, /^error: by takes kind, year/);
   } finally { rmSync(d, { recursive: true }); forgetSubject(); }
 });
+
+test("a file is copied, and the answer is no error", mac, async () => {
+  const d = home();
+  try { writeFileSync(join(d, "a.txt"), "x"); assert.match((await runMacFiles({ do: "copy", path: join(d, "a.txt") })).text, /^ok: Made .*a copy\.txt\.$/); assert.equal(existsSync(join(d, "a copy.txt")), true); }
+  finally { rmSync(d, { recursive: true }); forgetSubject(); }
+});
