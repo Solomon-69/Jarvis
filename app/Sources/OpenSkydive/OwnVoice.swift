@@ -9,7 +9,9 @@ enum OwnVoice {
     /// The person talks: at least two words that were not said, and they are half of what was heard or more.
     static func somebodyElse(heard: [String], said: Set<String>, nods: Set<String>) -> Bool {
         let own = heard.filter { !nods.contains($0) && !isEcho($0, of: said) }
-        return own.count >= 2 && own.count * 2 >= heard.count
+        // Heard from a word Jarvis is just saying ("Maps should be a very", for "Maps shows a public …"): only more words of their own are a person.
+        let begins = heard.first.map { $0.count >= 3 && isEcho($0, of: said) } ?? false
+        return own.count >= (begins ? 4 : 2) && own.count * 2 >= heard.count
     }
 
     static func isEcho(_ word: String, of said: Set<String>) -> Bool {

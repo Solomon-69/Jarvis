@@ -7,7 +7,7 @@
 <p><b>Say what you want. Your Mac does it, on the screen, while you watch.</b></p>
 
 <p>
-  <a href="https://github.com/Solomon-69/Jarvis/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.5-2f4fd8?style=flat-square"></a>
+  <a href="https://github.com/Solomon-69/Jarvis/releases/latest"><img alt="Version" src="https://img.shields.io/badge/version-1.6-2f4fd8?style=flat-square"></a>
   <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-1f1d1a?style=flat-square&logo=apple&logoColor=white">
   <img alt="Apple silicon" src="https://img.shields.io/badge/Apple_silicon-M1_or_later-1f1d1a?style=flat-square">
 </p>
