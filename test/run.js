@@ -3,8 +3,9 @@
 // run the live e2e scripts in this folder. Extra arguments go to node --test.
 // All test subprocesses share a per-run temporary directory that is removed on exit or signal so
 // individual tests calling mkdtempSync(join(tmpdir(), "osd-...")) never leak into the host TMPDIR.
+// They get an empty home folder in it too: a test that listed the real Desktop made macOS ask for permission and then hung (28 Dec 2026).
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +17,9 @@ const files = hasExplicitFiles
   ? []
   : readdirSync(here).filter((f) => f.endsWith(".test.js")).sort().map((f) => join(here, f));
 
-const runTmp = mkdtempSync(join(tmpdir(), "osd-test-run-"));
+const runTmp = realpathSync(mkdtempSync(join(tmpdir(), "osd-test-run-")));
+const home = join(runTmp, "home");
+for (const d of ["Desktop", "Documents", "Downloads"]) mkdirSync(join(home, d), { recursive: true });
 const cleanup = () => {
   try {
     rmSync(runTmp, { recursive: true, force: true });
@@ -25,7 +28,7 @@ const cleanup = () => {
 
 const child = spawn(process.execPath, ["--test", ...extra, ...files], {
   stdio: "inherit",
-  env: { ...process.env, OPENSKYDIVE_INSTANT: "0", OPENSKYDIVE_ROUTINES: "0", TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp },
+  env: { ...process.env, HOME: home, USERPROFILE: home, OPENSKYDIVE_INSTANT: "0", OPENSKYDIVE_ROUTINES: "0", TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp },
 });
 
 const onSignal = (sig) => {
