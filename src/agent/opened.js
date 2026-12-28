@@ -102,7 +102,7 @@ export class Opened {
   async during({ names = [], any = false, slow = false }, job) {
     const from = this.now(), before = await this.look(names).catch(() => null);
     if (before?.tabs) this.note(before);
-    try { return await job(); } finally { if (before?.windows) this.late = Promise.all([this.late, this.after(before, { names, any, from }, slow ? LATER : SOON).catch((e) => this.log(`opened: ${e.message}`))]); }
+    try { return await job(); } finally { if (before?.windows) { const seen = this.after(before, { names, any, from }, slow ? LATER : SOON).catch((e) => this.log(`opened: ${e.message}`)); this.late = Promise.all([this.late, seen]); if (names.some(isBrowser)) this.lateWeb = Promise.all([this.lateWeb, seen]); } }
   }
 
   async after(before, how, times) {
@@ -122,7 +122,7 @@ export class Opened {
   /** At the end of a task: closes the web pages this task opened since `from` only to read them. The page in front of a browser that is in front stays
    * (`shown`), and so does everything that was there before. Resolves to the names of what was closed. */
   async closeRead({ from = 0, shown = false } = {}) {
-    await Promise.race([this.late, this.wait(LATE_MS)]);
+    await Promise.race([this.lateWeb, this.wait(LATE_MS)]);
     const of = (m) => m.talk === this.talk() && m.at >= from, mine = this.mine.filter((m) => m.tab && of(m));
     if (!mine.length) return [];
     const first = await this.look(), browsers = first.apps.map((a) => a.name).filter(isBrowser), at = browsers.length ? await this.look(browsers) : first;

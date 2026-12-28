@@ -4,11 +4,11 @@ import { passages } from "../../fast/passages.js";
 
 const UNIT = String.raw`\d[\d\s.,\u00a0\u202f]*[\s\u00a0\u202f-]?(?:km|kilomet(?:re|er)s?|kilomètres?|m|met(?:re|er)s?|mètres?|cm|mm|ft|feet|miles?|mi|in(?:ches)?|au|light[- ]years?)\b`;
 const YEAR = String.raw`\b(?:ad|bc) ?\d{1,4}\b|\b(?:1\d{3}|20\d\d|[1-9]\d{0,2} (?:bc|ad|bce|ce))\b|\b\d{1,2}(?:st|nd|rd|th) century`, COUNT = String.raw`\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty)\b`;
-const MONEY = String.raw`[€$£¥]\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|billion|million)\b|\bfree\b`;
+const MONEY = String.raw`[€$£¥]\s?\d|\b(?:dkk|sek|nok|isk|huf|pln|czk|eur|gbp|usd|chf|kr\.?)\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|dkk|sek|nok|isk|huf|ft|pln|zł|czk|kč|kroner|kronor|billion|million)\b|\bfree\b`;
 /** [what is asked, words that say it, words that only hint at it, what has to stand there with it] */
 const KINDS = [
   [/^(?!.*\bhours\b).*\b(?:closed|closing day|closing days|days? off)\b/, "closed|closes|closing day|closing days|fermé|every day|open daily", "monday|tuesday|wednesday|thursday|friday|holidays", String.raw`\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b|every day|daily|holidays?|\d{1,2} (?:december|january|may)|(?:december|january|may) \d`],
-  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)`],
+  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)|\b\d{1,2}\s?[-–]\s?\d{1,2}\b(?![-–/.]\d)`],
   [/\b(?:duration|travel time|how long (?:does|do|will) .*\btakes?\b|how long .*\btakes)\b/, "takes|take|duration|lasts|travel time|journey time", "crossing|journey|trip", String.raw`\d+(?:[.,]\d+)?\s?(?:min|minutes?|h|hours?|days?|weeks?)\b`],
   [/\b(?:capacity|hold|seats?|seating)\b/, "capacity|hold|holds|seats|seating|seated", "spectators|visitors|people", String.raw`\d`],
   [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d[\d.,\s\u202f]{2,}|million|billion`],

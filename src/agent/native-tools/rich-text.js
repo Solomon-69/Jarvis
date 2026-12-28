@@ -10,7 +10,8 @@ export const isRich = (file) => Object.hasOwn(KINDS, extname(String(file)).toLow
 /** A whole page written as HTML: for a page of TextEdit it is how it is to look, not words to be read as code (a table of opening hours stood there as
  * "<tr><td>", and putting it right took 30 s: c1, 28 Dec 2026). A file ending in .html keeps the code. */
 export const isPage = (text) => /^\s*(?:<!doctype html\b|<(?:html|head|body|h[1-6]|table|p|div|ul|ol)\b)/i.test(String(text)) && /<\/(?:html|body|h[1-6]|table|p|div|ul|ol)>/i.test(String(text));
-const whole = (html) => { const t = /<html\b/i.test(html) ? html : `<html><body style="font-family: Helvetica; font-size: 12pt">${html}</body></html>`; return /<meta[^>]+charset/i.test(t) ? t : t.replace(/<html\b[^>]*>/i, (m) => `${m}<meta charset="utf-8">`); };
+const BARE = '<style>body{font-family:Helvetica;font-size:12pt}h1{font-size:18pt}td,th{border:1px solid #999;padding:5px;text-align:left}</style>';
+const whole = (raw) => { const html = /<style\b|\bstyle=|\bborder=/i.test(raw) ? raw : /<head\b[^>]*>/i.test(raw) ? raw.replace(/<head\b[^>]*>/i, (m) => m + BARE) : /<html\b[^>]*>/i.test(raw) ? raw.replace(/<html\b[^>]*>/i, (m) => m + BARE) : `<html>${BARE}<body>${raw}</body></html>`, t = /<html\b/i.test(html) ? html : `<html><body style="font-family: Helvetica; font-size: 12pt">${html}</body></html>`; return /<meta[^>]+charset/i.test(t) ? t : t.replace(/<html\b[^>]*>/i, (m) => `${m}<meta charset="utf-8">`); };
 
 /** The words in a file, or null when it cannot be read. */
 export async function textIn(file, run) {
