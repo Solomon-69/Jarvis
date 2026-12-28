@@ -21,7 +21,7 @@ extension AssistantLink {
         switch step {
         case .find, .install:
             if there { return installed ? String(ui: "\(a.program) is installed") : String(ui: "\(a.program) is on this Mac") }
-            if state == .at(.install) { return String(ui: "Installing \(a.program) from \(a.maker)…") }
+            if state == .at(.install) { return loaded > 0 ? String(ui: "Installing \(a.program) from \(a.maker)… \(loaded) MB") : String(ui: "Installing \(a.program) from \(a.maker)…") }
             return state == .at(.find) ? String(ui: "Looking for \(a.program)…") : String(ui: "Get \(a.program) from \(a.maker)")
         case .signIn:
             if there { return String(ui: "You are signed in") }

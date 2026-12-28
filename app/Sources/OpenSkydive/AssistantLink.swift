@@ -1,5 +1,6 @@
 // Connecting Claude, ChatGPT or Gemini, all of it out of sight but the sign-in: finds the maker's program or installs it with the maker's own
-// installer, starts the maker's own sign-in in the browser, starts its session and asks it one small question. Every step can be seen, has
+// installer, starts the maker's own sign-in in the browser, starts its session and asks it one small question. A program that is already
+// there is asked everything at the same time, the small question too, so that the ticks come within seconds. Every step can be seen, has
 // a time limit and can be cancelled; what goes wrong is said in plain words with one button to try again. The sign-in belongs to that
 // program: this app never sees, reads or keeps it.
 import AppKit
@@ -31,8 +32,10 @@ final class AssistantLink: ObservableObject {
     @Published private(set) var wantsCode = false
     /// What the program itself said when a step went wrong: its last line, shown and not kept.
     @Published private(set) var said: String?
+    /// How much of the program has been loaded so far, in MB, while it is installed.
+    @Published private(set) var loaded = 0
     private let ways: Ways
-    private var work: Task<Void, Never>?, current: AssistantRun?
+    private var work: Task<Void, Never>?, running: [AssistantRun] = []
 
     private static var all: [Assistant: AssistantLink] = [:]
     /// One for each AI, the same in onboarding and in Settings.
@@ -45,29 +48,37 @@ final class AssistantLink: ObservableObject {
     /// Begins, or begins again where it stopped: what is there already is found at once.
     func connect() {
         guard !isBusy else { return }
-        (installed, page, wantsCode, said, state) = (false, nil, false, nil, .at(.find))
+        (installed, page, wantsCode, said, loaded, state) = (false, nil, false, nil, 0, .at(.find))
         work = Task { await go() }
     }
 
     func cancel() {
-        work?.cancel(); current?.cancel()
-        (work, current, page, wantsCode, state) = (nil, nil, nil, false, .idle)
+        work?.cancel(); stopAll()
+        (work, page, wantsCode, state) = (nil, nil, false, .idle)
     }
 
     /// Jarvis no longer uses it. The person stays signed in to the maker's program, which may be their own.
+    private func stopAll() { running.forEach { $0.cancel() }; running = [] }
+
     func disconnect() { cancel(); Task { await ways.stop() } }
 
     func openPage() { if let page { NSWorkspace.shared.open(page) } }
-    func send(code: String) { let c = code.trimmingCharacters(in: .whitespacesAndNewlines); if !c.isEmpty { current?.say(c); wantsCode = false } }
+    func send(code: String) { let c = code.trimmingCharacters(in: .whitespacesAndNewlines); if !c.isEmpty { running.last?.say(c); wantsCode = false } }
 
     // MARK: the steps
 
     private func go() async {
         // One that is too old for Jarvis, or that does not even run, is as good as none: its maker's newest is put beside it and found first.
-        var fits = false
-        if let there = ways.program() { fits = await usable(there) }
+        // Everything about it is asked at once. The small question costs the most time, so it is on its way before the rest is known.
+        var asked: Task<AssistantRun.Result, Never>?, signed: Task<Bool?, Never>?, fits = false
+        if let there = ways.program() {
+            asked = Task { await ask(there) }
+            signed = Task { await signedIn(there) }
+            fits = await usable(there)
+        }
         guard !Task.isCancelled else { return }
         if !fits {
+            stopAll(); (asked, signed) = (nil, nil)
             guard await ways.online() else { return fail(.find, .offline) }
             state = .at(.install)
             guard await install() else { return }
@@ -75,27 +86,34 @@ final class AssistantLink: ObservableObject {
         }
         guard let program = ways.program(), !Task.isCancelled else { return fail(.install, .install) }
         state = .at(.signIn)
-        if await signedIn(program) != true {
+        var known = signed == nil ? await signedIn(program) : await signed?.value
+        if known == nil, let asked { known = Self.answered(await asked.value) } // it does not say, but who answers is signed in
+        guard !Task.isCancelled else { return }
+        if known != true {
+            stopAll(); asked = nil
             guard await ways.online() else { return fail(.signIn, .offline) }
             guard await signIn(program) else { return }
         }
+        let question = asked ?? Task { await ask(program) }
         (page, wantsCode, state) = (nil, false, .at(.start))
         guard await ways.start() else { return fail(.start, .start) }
-        for _ in 0..<60 where !Task.isCancelled { if await ways.attached() { break }; try? await Task.sleep(for: .milliseconds(500)) }
+        for _ in 0..<300 where !Task.isCancelled { if await ways.attached() { break }; try? await Task.sleep(for: .milliseconds(100)) }
         guard !Task.isCancelled else { return }
         guard await ways.attached() else { return fail(.start, await ways.online() ? .start : .offline) }
         state = .at(.test)
-        await test(program)
+        await test(program, first: await question.value)
     }
 
     private func fail(_ step: Step, _ why: Trouble) {
         guard !Task.isCancelled else { return }
-        (current, page, wantsCode, state) = (nil, nil, false, .failed(step, why))
+        stopAll()
+        (page, wantsCode, state) = (nil, false, .failed(step, why))
     }
 
     private func run(_ program: URL, _ arguments: [String], limit: TimeInterval, environment: [String: String] = [:], terminal: Bool = false, asks: Bool = false, heard: @escaping @MainActor (String) -> Void = { _ in }) async -> AssistantRun.Result {
         let r = AssistantRun(program, arguments, environment: environment, terminal: terminal, asks: asks)
-        current = r
+        running.append(r)
+        defer { running.removeAll { $0 === r } }
         return await r.run(limit: limit) { text in Task { @MainActor in heard(text) } }
     }
 
@@ -105,9 +123,20 @@ final class AssistantLink: ObservableObject {
         defer { try? FileManager.default.removeItem(at: file) }
         let got = await run(URL(fileURLWithPath: "/usr/bin/curl"), ["-fsSL", "--proto", ways.installer.isFileURL ? "=file" : "=https", "--max-time", "60", "-o", file.path, ways.installer.absoluteString], limit: 70)
         guard got.ok else { let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
-        let done = await run(URL(fileURLWithPath: assistant == .codex ? "/bin/sh" : "/bin/bash"), [file.path], limit: 600, environment: ["CODEX_NON_INTERACTIVE": "1", "CI": "1"])
+        let loads = FileManager.default.temporaryDirectory.appendingPathComponent("jarvis-load-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: loads, withIntermediateDirectories: true)
+        let places = [loads, FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/downloads")]
+        let meter = Task { while !Task.isCancelled { loaded = max(loaded, Self.megabytes(in: places)); try? await Task.sleep(for: .milliseconds(400)) } }
+        defer { meter.cancel(); try? FileManager.default.removeItem(at: loads) }
+        let done = await run(URL(fileURLWithPath: assistant == .codex ? "/bin/sh" : "/bin/bash"), [file.path], limit: 600, environment: ["CODEX_NON_INTERACTIVE": "1", "CI": "1", "TMPDIR": loads.path])
         guard done.ok, ways.program() != nil else { said = Self.lastLine(done.text); let online = await ways.online(); fail(.install, online ? .install : .offline); return false }
         return true
+    }
+
+    /// How much lies in these folders by now: the makers' installers say nothing while they load.
+    private static func megabytes(in folders: [URL]) -> Int {
+        let sizes = folders.flatMap { FileManager.default.enumerator(at: $0, includingPropertiesForKeys: [.fileSizeKey])?.compactMap { ($0 as? URL)?.resourceValuesSize } ?? [] }
+        return sizes.reduce(0, +) / 1_000_000
     }
 
     /// Whether this copy of the program runs and knows what Jarvis asks of it.
@@ -124,7 +153,7 @@ final class AssistantLink: ObservableObject {
 
     /// nil: the program does not say.
     private func signedIn(_ program: URL) async -> Bool? {
-        let r = await run(program, assistant.statusCommand, limit: 20)
+        let r = await run(program, assistant.statusCommand, limit: 6)
         if r.timedOut || r.cancelled { return nil }
         if r.text.range(of: #""loggedIn"\s*:\s*false|not (?:logged|signed) in|logged out"#, options: [.regularExpression, .caseInsensitive]) != nil { return false }
         return r.code == 0
@@ -149,10 +178,15 @@ final class AssistantLink: ObservableObject {
     }
 
     /// One question to the maker's program: only an answer shows that the account may be used.
-    private func test(_ program: URL) async {
-        let r = await run(program, assistant.testCommand, limit: 90)
+    private func ask(_ program: URL, plain: Bool = false) async -> AssistantRun.Result { await run(program, assistant.testCommand(plain: plain), limit: 90) }
+    private static func answered(_ r: AssistantRun.Result) -> Bool { r.ok && r.text.range(of: "ready", options: .caseInsensitive) != nil }
+
+    private func test(_ program: URL, first: AssistantRun.Result) async {
+        var r = first
+        // Once more, unless it said why: the first question may have gone out a moment too early, or this account lacks the model it named.
+        if !Self.answered(r), Self.trouble(in: r.text) == nil, !Task.isCancelled { r = await ask(program, plain: true) }
         guard !Task.isCancelled else { return }
-        if r.ok, r.text.range(of: "ready", options: .caseInsensitive) != nil { current = nil; state = .connected; return }
+        if Self.answered(r) { state = .connected; return }
         said = Self.lastLine(r.text)
         let online = await ways.online()
         fail(.test, online ? Self.trouble(in: r.text) ?? .test : .offline)
@@ -179,8 +213,16 @@ extension Assistant {
         return String(text[r]).compare("2.1.200", options: .numeric) != .orderedAscending
     }
     var loginCommand: [String] { self == .claude ? ["auth", "login"] : ["login"] }
-    var testCommand: [String] {
+    /// The small question, with nothing of the person's own setup around it: their plugins and rules made it take 5 s instead of 2 (28 Dec 2026).
+    /// `plain`: with the model that the program itself takes.
+    func testCommand(plain: Bool) -> [String] {
         let ask = "Answer with the one word: ready"
-        return self == .claude ? ["-p", ask, "--model", "haiku"] : self == .codex ? ["exec", "--skip-git-repo-check", ask] : ["-p", ask]
+        switch self {
+        case .claude: return ["-p", ask, "--model", "haiku", "--setting-sources", "", "--strict-mcp-config", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--system-prompt", "Answer briefly."]
+        case .codex: return ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "-c", "model_reasoning_effort=low"] + (plain ? [] : ["-m", "gpt-6.1-terra", "-c", "service_tier=\"priority\""]) + ["plugins", "apps", "hooks", "shell_tool", "unified_exec", "browser_use", "computer_use", "image_generation"].flatMap { ["--disable", $0] } + [ask]
+        case .gemini: return ["-p", ask]
+        }
     }
 }
+
+private extension URL { var resourceValuesSize: Int? { (try? resourceValues(forKeys: [.fileSizeKey]))?.fileSize } }
