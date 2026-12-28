@@ -63,7 +63,7 @@ function sheet(xml, { strings, dates, since1904 }, most = ROWS) {
     for (const c of tags(r.in, "c")) {
       const at = attr(c.tag, "r") ? number(attr(c.tag, "r")) : cells.length + 1, type = attr(c.tag, "t"), f = tags(c.in, "f")[0], v = plain(tags(c.in, "v")[0]?.in ?? "") || (f?.in && type !== "str" ? `=${plain(f.in)} (no result yet)` : "");
       const kind = dates[Number(attr(c.tag, "s") ?? 0)];
-      let s = type === "s" ? strings[Number(v)] ?? "" : type === "inlineStr" ? words(c.in) : type === "b" ? (v === "1" ? "TRUE" : "FALSE") : v !== "" && kind && !type && v[0] !== "=" ? day(Number(v), kind, since1904) : v;
+      let s = type === "s" ? strings[Number(v)] ?? "" : type === "inlineStr" ? words(c.in) : type === "b" ? (v === "1" ? "TRUE" : "FALSE") : v !== "" && kind && (!type || type === "n") && v[0] !== "=" ? day(Number(v), kind, since1904) : v;
       if (typeof s === "string" && s && /^\s|\s$|[\u00a0\u200b\u202f\ufeff]/.test(s) && s.trim()) odd.push(`${letters(at)}${n}`);
       s = String(s).replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim();
       cells[at - 1] = s.length > CELL ? `${s.slice(0, CELL)}…` : s;

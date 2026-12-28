@@ -20,7 +20,7 @@ const orders = file("Orders.xlsx", [
   ["xl/styles.xml", '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="[$-407]dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="0.00 &quot;days&quot;"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="20"/></cellXfs></styleSheet>'],
   ["xl/worksheets/sheet1.xml", `<worksheet><cols><col min="3" max="3" hidden="1"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>3</v></c></row>
 <row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" s="1"><v>46095</v></c><c r="C2" t="b"><v>1</v></c><c r="D2"><f>1+1</f><v>2</v></c></row>
-<row r="4" hidden="1"><c r="A4" t="s"><v>2</v></c><c r="B4" s="2"><v>46096</v></c><c r="C4"/><c r="D4" s="3"><v>7.5</v></c><c r="E4" s="4"><v>0.5</v></c></row></sheetData></worksheet>`],
+<row r="4" hidden="1"><c r="A4" t="s"><v>2</v></c><c r="B4" s="2" t="n"><v>46096</v></c><c r="C4"/><c r="D4" s="3"><v>7.5</v></c><c r="E4" s="4"><v>0.5</v></c></row></sheetData></worksheet>`],
   ["xl/worksheets/sheet2.xml", '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>old</t></is></c></row></sheetData></worksheet>']]);
 
 test("an Excel file is read without an app: days as days, formulas as their results", () => {

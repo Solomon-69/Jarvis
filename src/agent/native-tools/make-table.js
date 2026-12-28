@@ -3,23 +3,25 @@
 // was no way to an Excel file but through Excel itself (28 Dec 2026).
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, extname } from "node:path";
+import { basename, dirname, extname } from "node:path";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { notThere } from "../../rules/near-names.js";
 import { zip } from "../../slides/zip.js";
 import { runChangeTable, withResults } from "./change-table.js";
 import { textOf } from "./files-more.js";
+import { mergeLists } from "./merge-table.js";
 import { officeRows } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
-export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Two ways: from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula).
+export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula).
 With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you)}.
 unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
+files: [{from: "~/a.csv", columns: {"Name": "Full name"} (only where headings differ)}, …], key: ["Mail"] (what says that two lines belong together), right: 2 (that file counts when they disagree, else the first), sort. It answers with every contradiction, every line one file lacks and every likely slip, and writes them into the last column too: tell the user, never settle them yourself.
 An Excel file that is there already: to: the file, change: {"B7": 840, "Costs!D2:D9": "=B2*C2"} (null empties a cell), add: [["Tea", 3]] (rows at the end of the list, above its sum), sheet. Everything else in it stays, the sums are worked out at once and told, also what stood there before. Read the file first to know its cells; never open Excel for it. from: another file is changed into to and stays as it is. It answers with the sums and with every line it did not understand.`;
 const any = { type: "object", additionalProperties: true };
 export const TABLE_PROPERTIES = {
   to: { type: "string", description: "the new file: ~/…/Name.xlsx or .csv" }, from: { type: "string" }, split: { type: "string" }, heading: { type: "boolean", description: "the first line of from is headings (found by itself for .csv and .xlsx)" },
-  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any,
+  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any, files: { type: "array", items: any }, key: { type: "array", items: { type: "string" } }, right: { type: "number" },
   change: { ...any, description: "cells of the Excel file: {\"B7\": 840}" }, add: { type: "array", items: { type: "array", items: {} } }, sheet: { type: "string" },
 };
 
@@ -61,6 +63,7 @@ export function dayOf(s, monthFirst = false) {
 const PART = /^(?:von|van|de|der|den|und|and|of|the|am|an|im|la|le|du|da|di)$/i;
 const named = (s) => tidy(s).toLowerCase().split(" ").map((w, i) => (i && PART.test(w) ? w : w.replace(/(^|[-'’])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()))).join(" ");
 
+const EXACT = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i; // a number out of an Excel file: 1.799 there is one point seven, never 1,799
 /** One column's words for one line, or { bad } with why. */
 function valueOf(c, parts, headings) {
   const at = typeof c.from === "string" && !/^\d+$/.test(c.from) ? headings.findIndex((h) => low(h) === low(c.from)) : Number(c.from) - 1; if (!(at >= 0)) return { bad: `there is no part “${c.from}”` };
@@ -69,7 +72,7 @@ function valueOf(c, parts, headings) {
   if (c.map) { const to = Object.entries(c.map).find(([, list]) => [list].flat().some((x) => low(x) === low(s))) ?? Object.entries(c.map).find(([, list]) => [list].flat().some((x) => ` ${low(s)} `.includes(` ${low(x)} `))); return to ? { v: to[0] } : { v: s, odd: `“${s}” is in no group of ${c.name}` }; }
   if (c.as === "name") return { v: named(s) };
   if (c.as === "date") { const v = dayOf(s, c.monthFirst); return v ? { v } : { bad: `“${s}” is no date` }; }
-  if (c.as === "number" || c.as === "money") { const v = amount(s); return v === null ? { bad: `“${s}” is no number` } : { v }; }
+  if (c.as === "number" || c.as === "money") { const v = c.exact && EXACT.test(s) ? Number(s) : amount(s); return v === null ? { bad: `“${s}” is no number` } : { v }; }
   return { v: tidy(s) };
 }
 
@@ -98,15 +101,41 @@ export function workbook(rows, kinds = []) {
   ]);
 }
 
+function inOrder(rows, sort, at) {
+  const order = (sort ?? []).map((s) => ({ k: at(String(s).replace(/^-/, "")), back: /^-/.test(s) ? -1 : 1 }));
+  return order.length ? [...rows].sort((a, b) => { for (const { k, back } of order) { const d = typeof a[k] === "number" && typeof b[k] === "number" ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), undefined, { numeric: true }); if (d) return d * back; } return 0; }) : rows;
+}
 const round = (n) => Math.round(n * 1e6) / 1e6, shown = (n) => n.toFixed(2);
-/** Rows by the rules: { rows, odd, twice }. */
-function byRules(from, { split, heading, columns, unique, sort }) {
+/** The lines of a list file, each cut into its parts. */
+function linesOf(from, split) {
   const office = /^\.xls[xm]$/i.test(extname(from)), raw = office ? officeRows(from) : textOf(from).split(/\r\n|\n|\r/).filter((l) => l.trim());
   if (raw.length > LINES) throw new Error(`at most ${LINES} lines`);
-  const by = office ? null : split === "\\t" ? "\t" : split || separator(raw), lines = office ? raw.map((r) => r.map(tidy)) : raw.map((l) => (by ? cutBy(l.trim(), by) : [tidy(l)]));
+  const by = office ? null : split === "\\t" ? "\t" : split || separator(raw);
+  return { office, raw, lines: office ? raw.map((r) => r.map(tidy)) : raw.map((l) => (by ? cutBy(l.trim(), by) : [tidy(l)])) };
+}
+const monthFirst = (all) => { const days = all.map((s) => /\b(\d{1,2})[/](\d{1,2})[/]\d{2,4}/.exec(s)).filter(Boolean); return days.some((m) => +m[2] > 12) && !days.some((m) => +m[1] > 12); };
+
+const AMOUNT = /^[-+−]?\s?(?:[€$£]\s?)?\d[\d.,' \u00a0]*(?:€|EUR|USD|GBP|[$£])?$/i;
+/** Several lists made one: { table, kinds, said }. A column is taken for days or numbers only when every entry of it in every file is one. */
+function merged({ files, key, right, sort, split, as = {} }, home) {
+  const lists = files.map((f) => {
+    const from = resolveHomePath(f.from ?? f, { home, searchDesktop: true }); if (!existsSync(from) || statSync(from).isDirectory()) throw new Error(notThere("file", from, { home }).replace(/^error: /, ""));
+    const { office, lines } = linesOf(from, f.split ?? split); return { name: basename(from), columns: f.columns, headings: lines[0] ?? [], lines: lines.slice(1), office, seen: new Map() };
+  });
+  const said = new Map(), collect = (n, words, f) => { const c = said.get(n) ?? said.set(n, []).get(n); c.push(words); const own = f.seen.get(n) ?? f.seen.set(n, []).get(n); own.push(words); return { v: words }; };
+  mergeLists(lists, { key, typed: collect }); // once to see what stands in each column
+  const kinds = new Map([...said].map(([n, l]) => [n, Object.entries(as).find(([k]) => low(k) === low(n))?.[1] ?? (l.every((s) => /\d/.test(s) && s.length < 24 && dayOf(s)) ? "date" : l.every((s) => AMOUNT.test(s) && !/^0\d/.test(s) && (s.replace(/\D/g, "").length < 16 || /^-?\d{1,12}\.\d+$/.test(s))) ? "number" : null)]));
+  const typed = (n, s, f) => { const kind = kinds.get(n); if (kind === "date") { const v = dayOf(s, monthFirst(f.seen.get(n))); return v ? { v } : { bad: `“${s}” is no date` }; } if (kind === "number" || kind === "money") { const v = f.office && EXACT.test(s) ? Number(s) : amount(s); return v === null ? { bad: `“${s}” is no number` } : { v }; } return { v: s }; };
+  const m = mergeLists(lists, { key, right, typed }), at = (n) => { const k = m.names.findIndex((x) => low(x) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”`); return k; };
+  return { table: [m.names, ...inOrder(m.rows, sort, at)], kinds: m.names.map((n) => kinds.get(n)), said: m.said };
+}
+
+/** Rows by the rules: { rows, odd, twice }. */
+function byRules(from, { split, heading, columns, unique, sort }) {
+  const { office, raw, lines } = linesOf(from, split);
   const names = columns.map((c) => c.from).filter((f) => typeof f === "string" && !/^\d+$/.test(f)), first = heading ?? (office || /\.[ct]sv$/i.test(from) || names.length > 0);
   const headings = first ? lines.shift() ?? [] : [], odd = [], rows = [], where = first ? raw.slice(1) : raw;
-  for (const c of columns) if (c.as === "date") { const all = lines.map((p) => /\b(\d{1,2})[/](\d{1,2})[/]\d{2,4}/.exec(p.join(" "))).filter(Boolean); c.monthFirst = all.some((m) => +m[2] > 12) && !all.some((m) => +m[1] > 12); }
+  for (const c of columns) { c.exact = office; if (c.as === "date") c.monthFirst = monthFirst(lines.map((p) => p.join(" "))); }
   lines.forEach((p, i) => {
     const got = columns.map((c) => valueOf(c, p, headings)), bad = got.find((g) => g.bad);
     if (bad) return odd.push(`left out, line ${i + 1 + (first ? 1 : 0)} “${tidy([where[i]].flat().join(" ")).slice(0, 80)}”: ${bad.bad}`);
@@ -116,9 +145,7 @@ function byRules(from, { split, heading, columns, unique, sort }) {
   const at = (n) => { const k = columns.findIndex((c) => low(c.name) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”`); return k; };
   const keys = unique === true ? columns.map((_, k) => k) : Array.isArray(unique) ? unique.map(at) : null, seen = new Set(), twice = [];
   const kept = !keys ? rows : rows.filter((r) => { const key = keys.map((k) => low(r[k])).join("\u0001"); if (seen.has(key)) { twice.push(r.join(", ")); return false; } seen.add(key); return true; });
-  const order = (sort ?? []).map((s) => ({ k: at(String(s).replace(/^-/, "")), back: /^-/.test(s) ? -1 : 1 }));
-  const sorted = order.length ? [...kept].sort((a, b) => { for (const { k, back } of order) { const d = typeof a[k] === "number" && typeof b[k] === "number" ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), undefined, { numeric: true }); if (d) return d * back; } return 0; }) : kept;
-  return { rows: sorted, odd, twice, at, lines: lines.length };
+  return { rows: inOrder(kept, sort, at), odd, twice, at, lines: lines.length };
 }
 
 /** The sums under the table, as formulas with their results: a line for each group and one for all. */
@@ -137,7 +164,10 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     const to = resolveHomePath(args.to, { home });
     if (existsSync(to) && !isOwnFile(to)) return { text: `error: ${args.to} is there already and is the user's: take another name` };
     let table, kinds = [], said;
-    if (args.from) {
+    if (args.files) {
+      if (!Array.isArray(args.files)) return { text: "error: files is a list of {from, columns}" };
+      ({ table, kinds, said } = merged(args, home));
+    } else if (args.from) {
       const from = resolveHomePath(args.from, { home, searchDesktop: true });
       if (!existsSync(from) || statSync(from).isDirectory()) return { text: notThere("file", from, { home }) };
       if (!Array.isArray(args.columns) || !args.columns.length || args.columns.some((c) => !c?.name || c.from === undefined)) return { text: "error: columns is a list of {name, from, …}" };
