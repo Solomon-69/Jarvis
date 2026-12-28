@@ -3,7 +3,7 @@
 // Home folder only. Nothing here replaces a file, and nothing is deleted: the bin is macOS's own, and "undo" takes the file out again.
 import { sameName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
@@ -187,16 +187,26 @@ const cutOut = async ({ path }, { run }) => {
   return Number(n) && existsSync(out) ? ok(`Made ${short(out)}.`) : { text: `error: no clear subject was found in ${basename(f)}` };
 };
 const KIND = [["Pictures", /\.(?:png|jpe?g|heic|gif|tiff?|webp|svg)$/i], ["PDFs", /\.pdf$/i], ["Videos", /\.(?:mov|mp4|m4v)$/i], ["Sound", /\.(?:mp3|m4a|wav|aiff?)$/i], ["Archives", /\.(?:zip|dmg|tar|gz)$/i], ["Tables", /\.(?:csv|xlsx?|numbers)$/i], ["Documents", /\.(?:txt|md|rtf|docx?|pages|key|pptx?)$/i]];
-const sortFolder = ({ path }) => {
-  const dir = path ? folder(path) : subject("folder") ?? fail("which folder is not clear"), done = {};
-  for (const n of readdirSync(dir)) {
-    if (n.startsWith(".") || statSync(join(dir, n)).isDirectory()) continue;
-    const kind = KIND.find(([, re]) => re.test(n))?.[0] ?? "Other";
-    mkdirSync(join(dir, kind), { recursive: true });
-    renameSync(join(dir, n), free(join(dir, kind), n));
-    done[kind] = (done[kind] ?? 0) + 1;
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PLACE = { kind: (n) => KIND.find(([, re]) => re.test(n))?.[0] ?? "Other", year: (_, s) => String(s.mtime.getFullYear()), month: (_, s) => `${String(s.mtime.getMonth() + 1).padStart(2, "0")} ${MONTH[s.mtime.getMonth()]}`, ending: (n) => extname(n).slice(1).toUpperCase() || "Other" };
+const SORTED = new Set(); // folders that a sorting has made
+/** Loose files into folders by kind, and below them by year and month when asked. again: also the files in folders that an earlier sorting made. */
+const sortFolder = ({ path, by = ["kind"], again }) => {
+  const dir = path ? folder(path) : subject("folder") ?? fail("which folder is not clear"), steps = [by].flat(), wrong = steps.find((b) => !Object.hasOwn(PLACE, b)), done = {}, left = new Set();
+  if (wrong || !steps.length) return fail(`by takes ${Object.keys(PLACE).join(", ")}`);
+  const made = (f) => SORTED.has(f); // never into a folder of the user's own, also when it is called 2024
+  const loose = (at) => readdirSync(at).filter((n) => !n.startsWith(".")).flatMap((n) => { const f = join(at, n); if (!statSync(f).isDirectory()) return [f]; if (!again || !made(f)) return []; left.add(f); return loose(f); });
+  let moved = 0;
+  for (const f of loose(dir)) {
+    const s = statSync(f), into = steps.map((b) => PLACE[b](basename(f), s)), to = join(dir, ...into); done[into.join("/")] = (done[into.join("/")] ?? 0) + 1;
+    if (dirname(f) === to) continue;
+    for (let k = 1; k <= into.length; k++) { const d = join(dir, ...into.slice(0, k)); if (!existsSync(d)) { mkdirSync(d); SORTED.add(d); } }
+    renameSync(f, free(to, basename(f))); moved++;
   }
-  return Object.keys(done).length ? ok(`Sorted into ${Object.entries(done).map(([k, n]) => `${k} (${n})`).join(", ")}.`) : ok("There were no loose files to sort.");
+  // Folders of the sorting before that are empty now go, the innermost first.
+  for (const d of [...left].sort((x, y) => y.length - x.length)) { const rest = readdirSync(d); if (rest.some((n) => n !== ".DS_Store")) continue; for (const n of rest) unlinkSync(join(d, n)); rmdirSync(d); SORTED.delete(d); }
+  const list = Object.entries(done).sort(([x], [y]) => x.localeCompare(y));
+  return list.length ? ok(`Sorted ${list.reduce((n, [, k]) => n + k, 0)} files (${moved} moved) into ${list.map(([k, n]) => `${k} (${n})`).join(", ").slice(0, 3000)}.${steps.some((b) => b === "year" || b === "month") ? " Year and month are those of the last change of each file." : ""}`) : ok("There were no loose files to sort.");
 };
 const search = async ({ query, inside }, { run }) => {
   const q = String(query).replace(/["\\*]/g, "").trim(), here = subject("folder");
@@ -219,7 +229,7 @@ const compareTwo = async ({ path, with: other, same }, { run }) => { const a = a
 const DO = { make_folder: makeFolder, make_file: makeFile, rename, copy, move, bin, put_back: putBack, zip, unzip, tag, size, open, preview, copy_path: copyPath, picture, join_pdfs: joinPdfs, text_of: textOf, cut_out: cutOut, sort: sortFolder, doubles: doublesIn, compare: compareTwo, search };
 export const FILE_DOES = Object.keys(DO);
 export const MAC_FILES_HELP = `args: {do, path, ...}; path is a full path, a name, or "it" (the last file). make_folder {name, in?}; make_file {name, in?, text?}; rename {path, name}; copy {path, to?: folder}; move {path, to: folder};
-bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder}; doubles {path: folder, to?: name of a new folder in it for all but one of each, keep?: oldest|newest} (the same contents under any name, in one call; called again with another keep it starts from the first state); compare {path: folder, with: folder, same?: true makes the second like the first, with a safety copy} (new, missing, changed, by contents); search {query, inside?}.`;
+bin {path}; put_back; zip {path}; unzip {path}; tag {path, colour}; size {path}; open {path, app?} or {latest: true}; preview {path}; copy_path {path}; picture {path, format?, width?}; join_pdfs {paths}; text_of {path}; cut_out {path}; sort {path: folder, by?: ["kind", "year", "month"] (folders in folders, in this order; also "ending"), again?: true (sorted before, now finer or otherwise)} (all in one call); doubles {path: folder, to?: name of a new folder in it for all but one of each, keep?: oldest|newest} (the same contents under any name, in one call; called again with another keep it starts from the first state); compare {path: folder, with: folder, same?: true makes the second like the first, with a safety copy} (new, missing, changed, by contents); search {query, inside?}.`;
 export async function runMacFiles(args = {}, { run = exec, rt, os = platform.name } = {}) {
   if (os !== "darwin") return { text: "error: mac_files is for macOS" };
   const f = Object.hasOwn(DO, args.do) ? DO[args.do] : null;

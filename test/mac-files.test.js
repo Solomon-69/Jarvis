@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { runMac } from "../src/agent/native-tools/mac.js";
@@ -46,4 +46,15 @@ test("windows are placed by the helper, never by a script macOS would ask about"
   const asked = [], rt = { executor: { op: async (op, a) => { asked.push(op === "tidy" ? [op, ...a.apps, a.force] : [op, a.app, a.place]); return op === "tidy" ? { placed: Object.fromEntries(a.apps.map((x) => [x, [0, 0, 1, 1]])), left: {} } : {}; } } };
   assert.match((await runMac({ do: "arrange", left: "Safari", right: "Notes" }, { rt })).text, /^ok: Safari is on the left/);
   assert.deepEqual(asked, [["tidy", "Safari", "Notes", true]]); // both in one go
+});
+
+test("a folder is sorted by kind and year in one call, then by month as well; folders of the user's own stay", mac, async () => {
+  const d = home(), at = (n, day) => { writeFileSync(join(d, n), n); utimesSync(join(d, n), new Date(day), new Date(day)); };
+  try {
+    at("a.jpg", "2024-03-05T12:00"); at("b.jpg", "2025-11-05T12:00"); at("c.pdf", "2024-03-09T12:00"); mkdirSync(join(d, "2024")); writeFileSync(join(d, "2024/mine.txt"), "x");
+    assert.match((await runMacFiles({ do: "sort", path: d, by: ["kind", "year"] })).text, /Sorted 3 files \(3 moved\) into PDFs\/2024 \(1\), Pictures\/2024 \(1\), Pictures\/2025 \(1\)/);
+    assert.match((await runMacFiles({ do: "sort", path: d, by: ["kind", "year", "month"], again: true })).text, /Pictures\/2025\/11 November \(1\)/); assert.ok(existsSync(join(d, "Pictures/2024/03 March/a.jpg")));
+    assert.match((await runMacFiles({ do: "sort", path: d, by: ["year"], again: true })).text, /2024 \(2\), 2025 \(1\)/); assert.equal(existsSync(join(d, "Pictures")), false, "empty folders of the sorting before are gone"); assert.ok(existsSync(join(d, "2024/mine.txt")));
+    assert.match((await runMacFiles({ do: "sort", path: d, by: ["colour"] })).text, /^error: by takes kind, year/);
+  } finally { rmSync(d, { recursive: true }); forgetSubject(); }
 });
