@@ -8,10 +8,13 @@ import { newestInScript, newestOf, openTarget } from "../../platform/newest.js";
 import { mayScript } from "./may-script.js";
 
 export function exec(cmd, args = [], opts = {}) {
-  const { timeout = 30000, env, part } = opts; // `part`: stopped for its time, what has come till then counts, with this said behind it
+  const { timeout = 30000, env, part, partly } = opts; // `part`: stopped for its time, what has come till then counts, with this said behind it
+  // `partly`: grep and diff end with 1 for "nothing found" and "they differ", which is an answer, and grep with 2 when one file of many could not be read.
   return new Promise((ok, fail) => {
     execFile(cmd, args, { timeout, maxBuffer: 8 * 1024 * 1024, ...(env && { env }) }, (err, stdout, stderr) => {
       if (err?.killed && part) ok(`${stdout.toString().trim()}\n${part}`.trim());
+      else if (partly && err?.code === 1 && !String(stderr).trim()) ok(stdout.toString().trim());
+      else if (partly && err?.code === 2 && String(stdout).trim()) ok(`${stdout.toString().trim()}\n${partly}`);
       else if (err) fail(new Error((stderr || err.message || "").toString().trim()));
       else ok(stdout.toString().trim());
     });

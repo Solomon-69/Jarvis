@@ -12,6 +12,8 @@ import { appOfAddress, throughApp } from "../../maps/app-links.js";
 import { saidWords } from "../../rules/index.js";
 
 const MOST = 6000, LONGEST_MS = 20_000, FIND_MS = 5000;
+/** What an empty answer of these means. */
+const NOTHING = { grep: "nothing there matches", diff: "no difference: the two are the same", find: "nothing found" };
 const NUM = /^\d{1,9}$/, TEXT = /^[^\0]*$/, WORD = /^\w+$/, SORT = "sort|tidy|organi[sz]e|clean up|arrange|trie|range|ordena";
 const PATH = "path", NEW = "new"; // NEW: made by the command, so nothing may stand there
 
@@ -22,7 +24,7 @@ const READS = {
   mdls: { at: "/usr/bin/mdls", takes: { "-name": [WORD] }, rest: PATH, min: 1 },
   ls: { at: "/bin/ls", flags: /^-[laht1RSrpTU]+$/, rest: PATH, min: 1 },
   wc: { at: "/usr/bin/wc", contents: true, flags: /^-[lwcm]+$/, rest: PATH, min: 1 },
-  grep: { at: "/usr/bin/grep", contents: true, flags: /^-[rinlcwEFhH]+$/, takes: { "-m": [NUM] }, first: TEXT, rest: PATH, min: 2, before: ["--exclude-dir=.*", "--exclude-dir=Library", "--exclude=.*", "--exclude=*.pem", "--exclude=*.key", "--exclude=id_*"] },
+  grep: { at: "/usr/bin/grep", contents: true, flags: /^-[rinlcwEFhHaovsx]+$/, takes: { "-m": [NUM], "-A": [NUM], "-B": [NUM], "-C": [NUM] }, first: TEXT, rest: PATH, min: 2, before: ["--exclude-dir=.*", "--exclude-dir=Library", "--exclude=.*", "--exclude=*.pem", "--exclude=*.key", "--exclude=id_*"] },
   head: { at: "/usr/bin/head", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 }, tail: { at: "/usr/bin/tail", contents: true, takes: { "-n": [NUM], "-c": [NUM] }, rest: PATH, min: 1 },
   stat: { at: "/usr/bin/stat", flags: /^-x$/, takes: { "-f": [TEXT] }, rest: PATH, min: 1 }, file: { at: "/usr/bin/file", flags: /^-[bI]+$/, rest: PATH, min: 1 },
   du: { at: "/usr/bin/du", flags: /^-[shkmcx]+$/, takes: { "-d": [NUM] }, rest: PATH, min: 1 }, df: { at: "/bin/df", flags: /^-[hH]$/, rest: /^\/$/, max: 1 },
@@ -30,7 +32,8 @@ const READS = {
   // Without -j a time given to `date` sets the clock: then only a form to show it in ("+%Y") may be there.
   date: { at: "/bin/date", flags: /^-(?:j|u|v[+-]?\d+[ymwdHMS])$/, takes: { "-f": [/^[%\w :+\-/.,]{2,40}$/] }, rest: /^(?:\+|[\w :+\-/.,]{4,40}$)/, max: 2, sure: (args, list) => args.includes("-j") || (!args.includes("-f") && list.every((a) => a.startsWith("+"))) },
   cal: { at: "/usr/bin/cal", rest: NUM, max: 2 }, uptime: { at: "/usr/bin/uptime", max: 0 },
-  find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-path": [TEXT], "-ipath": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH] }, rest: PATH, min: 1 },
+  find: { at: "/usr/bin/find", lead: true, flags: /^-(?:not|empty|ls)$/, takes: { "-name": [TEXT], "-iname": [TEXT], "-path": [TEXT], "-ipath": [TEXT], "-type": [/^[fdl]$/], "-maxdepth": [NUM], "-mindepth": [NUM], "-mtime": [/^[+-]?\d+$/], "-mmin": [/^[+-]?\d+$/], "-size": [/^[+-]?\d+[ckMG]?$/], "-newer": [PATH], "-newermt": [/^\d{4}-\d\d-\d\d(?: \d\d:\d\d(?::\d\d)?)?$/] }, rest: PATH, min: 1 },
+  zipinfo: { at: "/usr/bin/zipinfo", contents: true, flags: /^-1$/, rest: PATH, min: 1, max: 1 },
   diff: { at: "/usr/bin/diff", contents: true, flags: /^-[uqrwiB]+$/, rest: PATH, min: 2, max: 2 }, shasum: { at: "/usr/bin/shasum", takes: { "-a": [NUM] }, rest: PATH, min: 1 },
   plutil: { at: "/usr/bin/plutil", contents: true, takes: { "-p": [PATH], "-lint": [PATH] }, max: 0, need: ["-p", "-lint"] },
   sw_vers: { at: "/usr/bin/sw_vers", flags: /^-{1,2}(?:productName|productVersion|buildVersion)$/, max: 0 },
@@ -55,9 +58,10 @@ const CHANGES = {
 };
 export const PROGRAMS = { ...READS, ...CHANGES };
 
-export const COMMAND_HELP = `Run one of the Mac's own commands, the fastest way for files and facts: ${Object.keys(PROGRAMS).join(", ")}. program and args as a list, no shell, no pipes, only plain options; paths begin with ~ or /. It never deletes or writes over anything: ditto ["-c","-k",folder,"new.zip"], unzip [file,"-d",new folder], sips ["-s","format","png",file,"--out",new file]. Several that do not depend on each other: call them in the same turn.`;
+const SHOWN = Object.keys(PROGRAMS).filter((n) => n !== "zipinfo"); // that one is only what unzip -l becomes
+export const COMMAND_HELP = `Run one of the Mac's own commands, the fastest way for files and facts: ${SHOWN.join(", ")}. program and args as a list, no shell, no pipes, only plain options; paths begin with ~ or /. It never deletes or writes over anything: ditto ["-c","-k",folder,"new.zip"], unzip [file,"-d",new folder], sips ["-s","format","png",file,"--out",new file]. Several that do not depend on each other: call them in the same turn.`;
 export const COMMAND_PROPERTIES = {
-  program: { type: "string", enum: Object.keys(PROGRAMS) },
+  program: { type: "string", enum: SHOWN },
   args: { type: "array", items: { type: "string" }, description: 'One entry for each argument, as in ["-name", "budget"]; paths may begin with ~' },
 };
 export const wantsCommand = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && /\b(?:files?|folders?|disks?|storage|space left|battery|zip|unzip|convert|resize|pictures?|images?|photos?|pdfs?|documents?|downloads?|macos|memory|ip address|shortcuts?|command)\b/i.test(m.content));
@@ -93,7 +97,7 @@ function read(program, p, args, given) {
   const o = { ...given, program };
   const opts = [], list = [], late = [];
   for (let i = 0; i < args.length; i++) {
-    const a = args[i], kinds = p.takes && Object.hasOwn(p.takes, a) ? p.takes[a] : null;
+    const a = p.lead && args[i] === "!" ? "-not" : args[i], kinds = p.takes && Object.hasOwn(p.takes, a) ? p.takes[a] : null;
     if (kinds) {
       const got = [a, ...kinds.map((k) => value(k, args[++i], o))];
       (p.late === true || (Array.isArray(p.late) && p.late.includes(a)) || p.lead ? late : opts).push(...got);
@@ -109,6 +113,8 @@ function read(program, p, args, given) {
 
 /** { at, args } when this may run, else throws with the reason. `said`: the person's own words in this run. */
 export function commandOf({ program, args = [] } = {}, { said = [], home = homedir(), exists = existsSync, real } = {}) {
+  // What is in an archive: only looked at, so nobody has to ask for unpacking (archives, 28 Dec 2026).
+  if (program === "unzip" && Array.isArray(args) && args.length === 2 && args.includes("-l")) return commandOf({ program: "zipinfo", args: ["-1", ...args.filter((a) => a !== "-l")] }, { said, home, exists, ...(real && { real }) });
   const p = Object.hasOwn(PROGRAMS, program) ? PROGRAMS[program] : null;
   if (!p) throw new Error(`${program || "this"} is not one of the commands Jarvis runs`);
   if (!Array.isArray(args) || args.length > 60 || args.some((a) => typeof a !== "string" || a.length > 2000 || a.includes("\0"))) throw new Error("args is a list of words");
@@ -137,8 +143,8 @@ export async function runCommand(asked = {}, { run = exec, said = saidWords(), h
     if (link) { await run("/usr/bin/open", ["-a", link.app, link.file], { timeout: LONGEST_MS }); return { text: `ok: ${link.app} shows it: look at ${link.app} next` }; }
     const { at, args } = commandOf(asked, { said, ...(home && { home }) });
     const slow = asked.program === "find"; // the whole of Documents took 20 s, and then nothing of it was shown (hall, 27 Dec 2026)
-    const out = await run(at, args, { timeout: slow ? FIND_MS : LONGEST_MS, ...(slow && { part: `… stopped after ${FIND_MS / 1000} s, there may be more: mdfind -name finds a name at once` }) });
+    const out = await run(at, args, { timeout: slow ? FIND_MS : LONGEST_MS, ...((asked.program === "grep" || asked.program === "diff") && { partly: "(some of it could not be read)" }), ...(slow && { part: `… stopped after ${FIND_MS / 1000} s, there may be more: mdfind -name finds a name at once` }) });
     const text = String(out ?? "").trim();
-    return { text: `ok: ${text ? (text.length > MOST ? `${text.slice(0, MOST)}\n… (${text.length - MOST} more characters)` : text) : "done, nothing to show"}` };
+    return { text: `ok: ${text ? (text.length > MOST ? `${text.slice(0, MOST)}\n… (${text.length - MOST} more characters)` : text) : NOTHING[asked.program] ?? "done, nothing to show"}` };
   } catch (e) { return { text: `error: ${String(e.message).slice(0, 400)}${asked.program === "open" ? ". Nothing is lost: do it now with open_app {app, file} or open_app {app, url}" : ""}` }; }
 }

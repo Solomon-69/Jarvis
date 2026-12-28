@@ -1,7 +1,10 @@
 // The Mac's own commands (src/agent/native-tools/command.js): what they may do, and what they never may.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { homedir } from "node:os";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { exec } from "../src/agent/native-tools/sh.js";
 import { commandOf, runCommand } from "../src/agent/native-tools/command.js";
 
 const H = homedir(), said = (s) => ({ said: [s], exists: () => false });
@@ -64,4 +67,23 @@ test("a zip holds no hidden helper files", async () => {
   const { commandOf } = await import("../src/agent/native-tools/command.js"), home = mkdtempSync(join(process.env.TMPDIR ?? "/tmp", "zip-")), d = join(home, "small"); mkdirSync(d); writeFileSync(join(d, "a.jpg"), "x"); execFileSync("xattr", ["-w", "com.example.note", "x", join(d, "a.jpg")]);
   const { at, args } = commandOf({ program: "ditto", args: ["-c", "-k", "--sequesterRsrc", "--keepParent", d, join(home, "small.zip")] }, { said: ["Zip the small ones"], home });
   execFileSync(at, args); assert.deepEqual(execFileSync("unzip", ["-Z1", join(home, "small.zip")], { encoding: "utf8" }).trim().split("\n").sort(), ["small/", "small/a.jpg"]); assert.ok(homedir());
+});
+
+test("an answer is no failure: grep that finds nothing, two files that differ (28 Dec 2026)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "command-")), a = join(dir, "a.txt"), b = join(dir, "b.txt"); writeFileSync(a, "one\ntwo\n"); writeFileSync(b, "one\nthree\n");
+  const opts = { partly: "(some of it could not be read)" };
+  assert.equal(await exec("/usr/bin/grep", ["zebra", a], opts), "");
+  assert.match(await exec("/usr/bin/diff", [a, b], opts), /< two[\s\S]*> three/);
+  assert.match(await exec("/usr/bin/grep", ["one", a, join(dir, "none.txt")], opts), /a\.txt:one\n\(some of it could not be read\)$/);
+  await assert.rejects(exec("/usr/bin/grep", ["one", join(dir, "none.txt")], opts)); await assert.rejects(exec("/usr/bin/grep", ["zebra", a]));
+  const empty = (program, args) => runCommand({ program, args }, { run: async () => "", said: [] });
+  assert.equal((await empty("grep", ["-r", "x", "~/Documents"])).text, "ok: nothing there matches");
+  assert.equal((await empty("diff", ["~/Documents/a", "~/Documents/b"])).text, "ok: no difference: the two are the same");
+});
+test("plain options that only look are not refused", () => {
+  assert.deepEqual(commandOf({ program: "find", args: ["~/Documents", "-type", "f", "-newermt", "2023-01-01", "!", "-newermt", "2024-01-01", "-ls"] }).args, [`${H}/Documents`, "-type", "f", "-newermt", "2023-01-01", "-not", "-newermt", "2024-01-01", "-ls"]);
+  no({ program: "find", args: ["~/Documents", "-newermt", "now; x"] }, {}, /not allowed/); no({ program: "find", args: ["~/Documents", "-fls", "~/x"] }, {}, /may not/);
+  assert.deepEqual(commandOf({ program: "unzip", args: ["-l", "~/Documents/a.zip"] }), { at: "/usr/bin/zipinfo", args: ["-1", `${H}/Documents/a.zip`] });
+  no({ program: "unzip", args: ["-l", "~/.ssh/a.zip"] }, {}, /.+/); no({ program: "unzip", args: ["-o", "~/Documents/a.zip"] }, said("unzip a"), /may not/);
+  assert.equal(commandOf({ program: "grep", args: ["-ao", "-C", "2", "x", "~/Documents/a.txt"] }).args.at(-1), `${H}/Documents/a.txt`); no({ program: "grep", args: ["-R", "x", "~/Documents"] }, {}, /may not/);
 });
