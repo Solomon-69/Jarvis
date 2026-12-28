@@ -109,6 +109,14 @@ test("an app opened first does not turn the next request into something to open"
   assert.deepEqual(l.widen([{ text: "Open Mail and Notes", over: true }]).map((p) => p.text), ["Open Mail", "Open Notes"]);
 });
 
+test("an app named after \"the\" waits for the rest of the name: go to the music … tab", () => {
+  const l = new Live({ act: async () => ({ ok: true, text: "" }), log: () => {} }), app = { calls: [{ name: "show_app", args: { app: "Music" } }] };
+  const stands = (text, more = {}) => l.hold({ list: [{ text, ended: true }], ...more }, 0, app);
+  for (const t of ["go to the music.", "Start the memo.", "and then show me the notes."]) assert.equal(stands(t), 900, t);
+  for (const t of ["open the calculator.", "go to Safari.", "Launch the music."]) assert.equal(stands(t), 220, t);
+  assert.equal(stands("go to the music.", { quiet: true }), 0, "the voice has fallen quiet: the words are whole");
+});
+
 test("a lone verb waits for its thing, and a step put right goes on although the first try failed", async () => {
   const done = [], l = new Live({ act: async (c) => { await new Promise((r) => setTimeout(r, 60)); done.push(c[0].name); return { ok: c[0].name !== "bad", text: "" }; }, log: () => {} });
   l.plan = (t) => (/chess$/i.test(t) ? { calls: [{ name: "bad", args: {} }], at: {} } : /board$/i.test(t) ? { calls: [{ name: "good", args: {} }], at: {} } : null);

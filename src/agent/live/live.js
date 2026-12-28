@@ -22,6 +22,9 @@ const HEAD = 3, TAIL = 2; // words by which a part is found again, and by which 
 const LAST_MS = 9000, READ_MS = 450; // how long the agent is held back while the words are being read (understand.js)
 /** The words without the wrapping of speech, names spelt right. */
 const clean = (text) => heardNames(plainSpeech(text));
+// "go to the music" was the start of "… tab", "start the memo" of "… memory game", and Music and Memo opened over the page (28 Dec 2026).
+// Only "open" and "launch" speak of an app; after other words "the" begins a name that mostly goes on.
+const NAME_GOES_ON = /^\W*(?:(?:and|then|now|please)\s+)*(?!(?:open|launch)\b)\p{L}+(?:\s+(?:me|to|on))*\s+(?:the|my|this|that)\s+\S+\W*$/iu;
 const LONE = /^\W*(?:(?:and|then)\s+)*(?:play|open|search|click|press|find)\W*$/i; // "play" … "the first one"
 // "click download", then "click downloads": one press, not two.
 const keyOf = (calls) => JSON.stringify(calls ?? null, (k, v) => (k === "act" ? v.toLowerCase().replace(/(\p{L}{3,})s\b/gu, "$1") : v));
@@ -172,6 +175,7 @@ export class Live {
     const p = t.list[i], guess = p.lost || /\s\p{L}[.,]?$/u.test(p.text) || (i > 0 && same(p.text, t.list[i - 1].text));
     if (hangs(p.text) || !/\s/.test(p.text.trim())) return SLOW_MS; // one word, "play", is mostly the start of more
     if (guess) return t.quiet ? QUIET.guess : SLOW_MS;
+    if (!t.quiet && plan?.calls.some((c) => c.name === "show_app") && NAME_GOES_ON.test(p.text)) return SLOW_MS;
     if (t.quiet) return !plan ? QUIET.think : plan.calls.some((c) => PRESSES.has(c.name)) ? QUIET.press : plan.ends ? QUIET.ends : p.ended ? QUIET.hold : QUIET.open;
     if (!p.ended) return plan && !plan.ends ? OPEN_MS : SLOW_MS;
     if (t.twice) return HOLD_MS; // heard the same way twice
