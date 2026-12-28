@@ -27,7 +27,9 @@ import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
 
-const STARTS_MS = 3000, COVERED_MS = 1500, PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
+/** The line of the card that shows one place in Maps, or "". */
+const cardOf = (ax) => ax.split("\n").find((l) => l.includes("PlaceHeaderView"))?.replace(/^\W*\d*\W*/, "") ?? "";
+const STARTS_MS = 3500, COVERED_MS = 1500, PLACE_MS = 600; // how long the place itself is seen in Maps before the ways there
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -110,15 +112,17 @@ export class DelegateTools {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
       const placed = way && stageOf(this).on && !hands.apart;
-      if (placed) { // first the place is looked up in Maps, then the ways there: both are to be seen
+      const mapsSays = async () => String(await this.rt.engine?.x?.ax?.("Maps").catch(() => "") ?? ""), card = async () => cardOf(await mapsSays());
+      if (placed) {
+        const old = await card(); // first the place is looked up in Maps, then the ways there: both are to be seen
         await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file: `https://maps.apple.com/?q=${encodeURIComponent(new URL(way.url).searchParams.get("daddr"))}` })), { reset: false, exclusive: true, label: `${CLIENT} open place (foreground)` }).catch(() => {});
-        const x = this.rt.engine?.x, from = Date.now(); // Maps may have to start first
-        while (typeof x?.ax === "function" && Date.now() - from < STARTS_MS && String(await x.ax("Maps").catch(() => "")).split("\n").length < 12) await new Promise((r) => setTimeout(r, 100));
+        // The card of the place has to be there before the ways are asked for: it came late and lay over them (Vienna, 28 Dec 2026).
+        for (const from = Date.now(); Date.now() - from < STARTS_MS;) { const c = await card(); if (c && c !== old) break; await new Promise((r) => setTimeout(r, 100)); }
         await new Promise((r) => setTimeout(r, PLACE_MS));
       }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
       if (way && placed) { // the card of the place may come late and lie over the ways (Vienna, 28 Dec 2026): the address once more then
-        const x = this.rt.engine?.x, from = Date.now(), there = async () => typeof x?.ax !== "function" || /WaypointNameText/.test(await x.ax("Maps").catch(() => ""));
+        const from = Date.now(), there = async () => { const ax = await mapsSays(); return !ax || (/WaypointNameText/.test(ax) && !cardOf(ax)); };
         let seen = false;
         while (!(seen = await there()) && Date.now() - from < COVERED_MS) await new Promise((r) => setTimeout(r, 150));
         if (!seen) await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
