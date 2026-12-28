@@ -171,6 +171,9 @@ function sums(rows, sum, columns, at) {
   return { lines: [columns.map(() => ""), ...out, line("Total", label, `SUM(${L}2:${L}${last})`, total)], said: own ? "as formulas, below the table" : [...groups.map(([g, v]) => `${g} ${shown(v)}`), `all ${shown(total)}`].join(", ") };
 }
 
+/** The columns of nothing but numbers, some of them 10 or more with a long tail of decimals. */
+const unround = ([heads = [], ...body], kinds) => heads.map((_, k) => k).filter((k) => { const all = body.map((r) => r[k]).filter((v) => v !== "" && v !== undefined); return !kinds[k] && all.length && all.every((v) => /^-?\d+(?:\.\d+)?(?:e-?\d+)?$/i.test(v)) && all.some((v) => /\.\d{3,}/.test(v) && Math.abs(v) >= 10); });
+
 export function runMakeTable(args = {}, { home = homedir() } = {}) {
   try {
     if (!args.to || !/\.(?:xlsx|csv)$/i.test(args.to)) return { text: "error: to is the new file, ending in .xlsx or .csv" };
@@ -201,6 +204,9 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     mkdirSync(dirname(to), { recursive: true });
     const flat = (c) => String((c && typeof c === "object" ? c.v : c) ?? ""), quoted = (s) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
     writeFileSync(to, /\.csv$/i.test(to) ? `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n` : withResults(workbook(table, kinds))); rememberWritten(to);
+    // Results such as 862.9719376 are shown with two decimals; the cell keeps the whole number.
+    const long = args.rows && /\.xlsx$/i.test(to) ? unround(officeRows(to), kinds) : [];
+    if (long.length) { for (const k of long) kinds[k] = "money"; writeFileSync(to, withResults(workbook(table, kinds))); rememberWritten(to); }
     if (/\.xlsx$/i.test(to) && officeRows(to).length < table.filter((r) => r.some((c) => flat(c))).length) return { text: `error: ${args.to} was written, but reading it back shows fewer rows` };
     return { text: `ok: made ${to.replace(home, "~")}: ${said}. The file is saved and was read back; it is not open` };
   } catch (e) { return { text: `error: ${e.message}` }; }

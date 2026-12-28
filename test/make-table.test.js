@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -60,4 +61,11 @@ test("a sum asked for with ready rows stands in the file, or is refused; never l
   assert.match(run({ to: "~/F.xlsx", rows: [["Price", "Twice"], [2, "=A2*2"], [3, "=A3*2"]], sum: { of: "Twice" } }), /^ok.*as formulas/); assert.ok(officeRows(join(home, "F.xlsx")).at(-1).includes("10"), JSON.stringify(officeRows(join(home, "F.xlsx"))));
   assert.match(run({ to: "~/Q.xlsx", rows, sum: { of: "Cost" } }), /^error: there is no column “Cost”/); assert.match(run({ to: "~/Q.xlsx", rows, unique: true }), /^error: unique/);
   assert.match(run({ to: "~/Q.xlsx", rows, sum: { of: "Town" } }), /^error: “Town” has to be a number/);
+});
+
+test("long results are shown with two decimals and keep their value; counts, years and small shares stay as they are", () => {
+  const styles = (n) => execFileSync("/usr/bin/unzip", ["-p", join(home, n), "xl/worksheets/sheet1.xml"], { encoding: "utf8" });
+  run({ to: "~/L.xlsx", rows: [["Year", "Rent", "Share"], [2026, "=1000/7", "=1/7"], [2027, 20, "=2/7"]] });
+  const x = styles("L.xlsx"); assert.match(x, /r="B2" s="3"/); assert.match(x, /r="B3" s="3"/); assert.doesNotMatch(x, /r="[AC][23]" s=/);
+  assert.match(officeRows(join(home, "L.xlsx"))[1][1], /^142\.857/);
 });

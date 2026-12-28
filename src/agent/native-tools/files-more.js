@@ -1,9 +1,10 @@
 // More of the files tool: find files by words, read a document as text, make a folder and move files into one. Inside the home
 // folder only (sh.js resolveHomePath); a move never replaces a file, and nothing here deletes.
+import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { notThere } from "../../rules/near-names.js";
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
 import { OFFICE, officeText } from "./office-text.js";
@@ -56,7 +57,7 @@ async function read({ path }, { run, home }) {
   return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
 }
 
-const NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_000;
+const NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_000, WRITE_MAX = 60_000;
 /** Lines at the end of a text file that is there already. What stands in it stays: this is not writing over (rules: replace). */
 async function append({ path, text }, { home }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
@@ -66,6 +67,19 @@ async function append({ path, text }, { home }) {
   const before = readFileSync(file, "utf8");
   appendFileSync(file, `${before && !before.endsWith("\n") ? "\n" : ""}${text.replace(/\n*$/, "")}\n`);
   return { text: `ok: added to the end of ${short(file, home)}; it now ends with:\n${readFileSync(file, "utf8").trimEnd().split("\n").slice(-4).join("\n")}` };
+}
+
+/** A new text file with these words. One that Jarvis wrote itself is written again; anything else that is there stays. */
+async function write({ path, text }, { home }) {
+  const file = resolveHomePath(path, { home, searchDesktop: true });
+  if (typeof text !== "string" || !text.trim() || text.length > WRITE_MAX) return { text: `error: write needs text, ${WRITE_MAX} characters at most` };
+  if (basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: write makes plain text files only (.txt, .md, .csv, .tsv, .log)" };
+  const again = existsSync(file);
+  if (again && !isOwnFile(file)) return { text: `error: ${short(file, home)} is there already and is the user's: take another name` };
+  if (!existsSync(dirname(file))) return { text: notThere("folder", dirname(file), { home, folders: true }) };
+  writeFileSync(file, `${text.replace(/\n*$/, "")}\n`, again ? {} : { flag: "wx" });
+  rememberWritten(file);
+  return { text: `ok: ${again ? "wrote" : "made"} ${short(file, home)} (${text.split("\n").length} lines); it is saved and not open` };
 }
 
 const FOLDER_FILES = 60, AT_ONCE = 20, FOLDER_CHARS = 1500, FOLDER_MOST = 30_000;
@@ -114,7 +128,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append, write };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {

@@ -55,3 +55,13 @@ test("a folder of pictures is made smaller in one go, in a new folder beside the
   assert.match(r.text, /^ok: 2 of 2 pictures made/); assert.deepEqual(readdirSync(join(home, "Walk", "Small")).sort(), ["one.jpg", "two.jpg"]);
   assert.match((await runMore("picture", { path: "~/Walk/one.png", width: 10, to: "Tiny/one.jpg" }, { home })).text, /^ok/); assert.ok(existsSync(join(home, "Walk/Tiny/one.jpg")) && !existsSync(join(home, "Tiny")));
 });
+
+test("a new text file is written in one call; the user's own are never written over", async () => {
+  const home = mkdtempSync(join(tmpdir(), "jv-write-")); writeFileSync(join(home, "mine.txt"), "mine");
+  const write = async (path, text) => (await runMore("write", { path, text }, { home })).text;
+  assert.match(await write("~/new.txt", "one\ntwo\n"), /^ok: made ~\/new\.txt/); assert.equal(readFileSync(join(home, "new.txt"), "utf8"), "one\ntwo\n");
+  assert.match(await write("~/new.txt", "three"), /^ok: wrote/); assert.equal(readFileSync(join(home, "new.txt"), "utf8"), "three\n");
+  writeFileSync(join(home, "new.txt"), "changed by the user"); assert.match(await write("~/new.txt", "x"), /^error: .*is the user's/);
+  for (const p of ["~/mine.txt", "~/.zshrc", "~/a.command", "~/none/a.txt", "/etc/hosts.txt"]) assert.match(await write(p, "x"), /^error/, p);
+  assert.equal(readFileSync(join(home, "mine.txt"), "utf8"), "mine");
+});
