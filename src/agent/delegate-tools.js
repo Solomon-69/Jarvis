@@ -1,4 +1,5 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
+import { EXCEL_ASKED, excelNotNumbers } from "./native-tools/iwork.js";
 import { callsUnasked } from "./app-not-person.js";
 import { hands } from "../hands.js";
 import { fileShown, shownWords } from "./file-shown.js";
@@ -26,7 +27,7 @@ import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
 
-const STARTS_MS = 3000, PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
+const STARTS_MS = 3000, COVERED_MS = 1500, PLACE_MS = 900; // how long the place itself is seen in Maps before the ways there
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -81,6 +82,7 @@ export class DelegateTools {
 
   // A whole job in one call, without the screen (native-tools/).
   async direct(name, args, signal) {
+    if (name === "numbers" && excelNotNumbers(args, [this.said ?? ""].flat().join(" "))) return text(EXCEL_ASKED, true);
     const r = await quickest(this, name, args, () => withRules(this.rules, () => runNativeTool(name, args, nativeContext(this, signal))));
     stageOf(this).show(name, args, r);
     const out = text(r.text, r.text.startsWith("error"));
@@ -107,13 +109,20 @@ export class DelegateTools {
     if (file) {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
-      if (way && stageOf(this).on && !hands.apart) { // first the place is looked up in Maps, then the ways there: both are to be seen
+      const placed = way && stageOf(this).on && !hands.apart;
+      if (placed) { // first the place is looked up in Maps, then the ways there: both are to be seen
         await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file: `https://maps.apple.com/?q=${encodeURIComponent(new URL(way.url).searchParams.get("daddr"))}` })), { reset: false, exclusive: true, label: `${CLIENT} open place (foreground)` }).catch(() => {});
         const x = this.rt.engine?.x, from = Date.now(); // Maps may have to start first
         while (typeof x?.ax === "function" && Date.now() - from < STARTS_MS && String(await x.ax("Maps").catch(() => "")).split("\n").length < 12) await new Promise((r) => setTimeout(r, 100));
         await new Promise((r) => setTimeout(r, PLACE_MS));
       }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+      if (way && placed) { // the card of the place may come late and lie over the ways (Vienna, 28 Dec 2026): the address once more then
+        const x = this.rt.engine?.x, from = Date.now(), there = async () => typeof x?.ax !== "function" || /WaypointNameText/.test(await x.ax("Maps").catch(() => ""));
+        let seen = false;
+        while (!(seen = await there()) && Date.now() - from < COVERED_MS) await new Promise((r) => setTimeout(r, 150));
+        if (!seen) await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+      }
       const ways = way && await readRoute(way, { engine: this.rt.engine, cfg: this.rt.cfg, log: this.rt.log, signal, onStep: (e) => this.stepped?.(e) });
       if (ways?.startsWith("Maps found no way")) return text(`error: ${ways}`, true);
       if (ways) return text(`ok: ${ways}`);

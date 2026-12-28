@@ -127,6 +127,9 @@ async function editTable({ document, sort_by, descending, add_rows, cells }, run
   return { text: `ok: the table “${name}” is now:\n${table}` };
 }
 
+/** ChatGPT made "an Excel file" in Numbers: 10 s for nothing (28 Dec 2026). Asked before the quick way too (delegate-tools.js). */
+export const EXCEL_ASKED = "error: they asked for an Excel file: use make_table with to: \"….xlsx\", then open it with open_app and app Microsoft Excel";
+export const excelNotNumbers = (args, said) => String(args?.action ?? "").toLowerCase() === "create_table" && /\bexcel\b|\.xlsx\b/i.test(said) && !/\b(?:apple |in )numbers\b/i.test(said);
 export async function runNumbers(args = {}, { run = exec, agent, said = [heardText(), agent?.said ?? ""].flat().join(" ") } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "read_table") {
@@ -144,7 +147,7 @@ export async function runNumbers(args = {}, { run = exec, agent, said = [heardTe
     return editTable({ ...args, ...(Array.isArray(add_rows) && { add_rows: localRows(add_rows, dot) }), ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, localCell(v, dot)])) }) }, run);
   }
   if (action !== "create_table") return { text: "error: action must be create_table, read_table or edit_table" };
-  if (/\bexcel\b|\.xlsx\b/i.test(said) && !/\bnumbers\b/i.test(said)) return { text: "error: they asked for an Excel file: use make_table with to: \"….xlsx\", then open it with open_app and app Microsoft Excel" };
+  if (excelNotNumbers(args, said)) return { text: EXCEL_ASKED };
   const rows = Array.isArray(args.rows) ? localRows(args.rows, dot) : null;
   if (!Array.isArray(rows) || !rows.length || !rows.every((r) => Array.isArray(r) && r.length > 0)) {
     return { text: "error: rows must be a non-empty 2D array of strings" };
