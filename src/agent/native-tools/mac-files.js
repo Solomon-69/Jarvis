@@ -84,7 +84,7 @@ const copy = async ({ path, to }, { run }) => {
   const out = to ? free(dir, basename(from)) : freshPath(dir, `${basename(from, extname(from))} copy`, extname(from));
   cpSync(from, out, { recursive: true, errorOnExist: true, force: false });
   setSubject({ file: from, copy: out, home: dirname(from) });
-  return ok(`Made ${short(out)}${width ? `, ${width} pixels wide as read back from the file` : ""}.`);
+  return ok(`Made ${short(out)}.`);
 };
 const move = async ({ path, to }, { run }) => {
   const from = await find(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));
@@ -156,7 +156,7 @@ const picture = async ({ path, format, width }, { run }) => {
   if (!existsSync(out)) fail("the picture could not be made");
   if (width && !(await run("/usr/bin/sips", ["-g", "pixelWidth", out])).includes(String(width))) fail("the new picture has another width");
   setSubject({ picture: out });
-  return ok(`Made ${short(out)}.`);
+  return ok(`Made ${short(out)}${width ? `, ${width} pixels wide as read back from the file` : ""}.`);
 };
 const joinPdfs = async ({ paths = [] }, { run }) => {
   const dir = subject("folder") ?? join(homedir(), "Documents");

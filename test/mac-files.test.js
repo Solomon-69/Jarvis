@@ -47,3 +47,9 @@ test("windows are placed by the helper, never by a script macOS would ask about"
   assert.match((await runMac({ do: "arrange", left: "Safari", right: "Notes" }, { rt })).text, /^ok: Safari is on the left/);
   assert.deepEqual(asked, [["tidy", "Safari", "Notes", true]]); // both in one go
 });
+
+test("a file is copied, and the answer is no error", mac, async () => {
+  const d = home();
+  try { writeFileSync(join(d, "a.txt"), "x"); assert.match((await runMacFiles({ do: "copy", path: join(d, "a.txt") })).text, /^ok: Made .*a copy\.txt\.$/); assert.equal(existsSync(join(d, "a copy.txt")), true); }
+  finally { rmSync(d, { recursive: true }); forgetSubject(); }
+});
