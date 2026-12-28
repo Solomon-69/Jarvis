@@ -46,6 +46,10 @@ async function isThere(run, app, name, again) {
   return false;
 }
 
+/** The first line is the title, the rest is plain text: typed in one go, all of a note with ten facts stood there in title letters (28 Dec 2026). Shift-Command-B
+ * is Notes' own "Body", for whoever has set new notes to begin with something else. */
+export const titled = (said) => { const [first, ...rest] = said.split("\n"); return rest.length ? [{ type: first }, { key: "return" }, { key: "cmd+shift+b" }, { type: rest.join("\n") }] : [{ type: said }]; };
+
 const BOX_MS = 8000; // Calendar starts, reads the file and asks
 const HAND = {
   /** A note of its own. The fixed rule lets text only into a note that is still empty, so a "New Note" that did nothing harms no other note. */
@@ -54,7 +58,7 @@ const HAND = {
     if (!said) return null;
     await open(run, { app: "Notes" });
     await steps(run, "Notes", [{ menu: "File > New Note" }]);
-    const tree = await steps(run, "Notes", hasBoxes(said) ? boxSteps(said) : [{ type: said }]);
+    const tree = await steps(run, "Notes", hasBoxes(said) ? boxSteps(said) : titled(said));
     rememberNote(said.split("\n").map(unboxed).join("\n"));
     const first = said.split("\n")[0].slice(0, 40);
     return tree.includes(first) ? { text: `ok: a new note says “${said.length > 120 ? `${said.slice(0, 120)}…` : said}”` } : { text: `ok: typed a new note that starts “${first}”; look at it to be sure` };

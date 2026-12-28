@@ -21,7 +21,7 @@ function fake({ fail = -1, screen = "" } = {}) {
 test("a note, a text, a table and an event are made without a script", mac, async () => {
   const note = fake({ screen: "1 text area Value: Milk" });
   assert.match((await byHand(note, "new_note", { text: "Milk\neggs" })).text, /^ok: a new note says “Milk/);
-  assert.deepEqual(note.calls.map(([n, a]) => a.steps?.[0] ?? a), [{ app: "Notes" }, { menu: "File > New Note" }, { type: "Milk\neggs" }]);
+  assert.deepEqual(note.calls.flatMap(([n, a]) => (n === "act" && a.steps) || [a]), [{ app: "Notes" }, { menu: "File > New Note" }, { type: "Milk" }, { key: "return" }, { key: "cmd+shift+b" }, { type: "eggs" }]); // the title, then plain text
   const table = fake({ screen: "0 standard window Trip, ID: _NS:76" });
   assert.match((await byHand(table, "numbers", { action: "create_table", title: "Trip", rows: [["Who", "Cost"], ["Ann, Ben", 3]] })).text, /“Trip” with a 2x2 table/);
   const file = table.calls[0][1].file;
