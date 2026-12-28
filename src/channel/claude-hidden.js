@@ -34,6 +34,7 @@ export function hiddenArgs(configFile, { model = "", effort = "high" } = {}) {
 
 // Claude Code says something at least every 2 s, also while it thinks (measured 2026-12-25: 1.7 s in 20 s of thinking). Longer silence
 // with no tool at work is an answer that got lost on the way; without this it is waited for for minutes.
+const SLOW_MS = 1500;
 const QUIET_MS = 2500; // written down, to find out what the waiting is made of
 export const SILENT_MS = 8000, STARTING_MS = 25000, MAX_ASKED_AGAIN = 3;
 const ACT = `mcp__${SERVER}__act`;
@@ -93,8 +94,18 @@ export class HiddenClaude extends HiddenAgent {
   /** Steps are carried out while Claude writes them; `agent.claudeStream: false` goes back to waiting for the whole call. */
   streams() { return this.settings().claudeStream !== false; }
 
+  /** How long an answer was thought over and how long it took to write: a wait of 12 s before a table can be either, and each is shortened in another way. */
+  timed(e, now = Date.now()) {
+    const t = (this.pen ??= {});
+    if (e?.type === "message_start") Object.assign(t, { from: now, name: null, chars: 0 });
+    else if (e?.type === "content_block_start") Object.assign(t, { at: now, name: e.content_block?.name ?? e.content_block?.type, chars: 0 });
+    else if (e?.type === "content_block_delta") t.chars += (e.delta?.partial_json ?? e.delta?.text ?? e.delta?.thinking ?? "").length;
+    else if (e?.type === "content_block_stop" && t.name && now - t.at > SLOW_MS) this.log(`claude: ${t.name} ${((now - t.at) / 1000).toFixed(1)} s, ${t.chars} characters, begun ${((t.at - t.from) / 1000).toFixed(1)} s after the answer`);
+  }
+
   /** What Claude is writing at this moment. */
   writes(e) {
+    this.timed(e);
     if (e?.type === "message_start") { this.blocks = 0; if (this.reader) { this.reader = null; this.channel.cutOff?.(); } } // the answer before this one never ended
     if (e?.type === "content_block_start" && e.content_block?.type === "tool_use") this.reader = !this.blocks++ && !this.tools && e.content_block.name === ACT && this.streams() ? this.channel.reader?.() ?? null : null;
     if (!this.reader) return;
