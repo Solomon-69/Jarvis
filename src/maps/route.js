@@ -4,7 +4,7 @@
 // Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
 import { isOff } from "../agent/switches.js";
 
-const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, DAY = 86_400_000, MONTHS = 3;
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, MONTHS = 3;
 const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
 const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
 /** The lines of the window: { n, role, state, says, id, value }. */
@@ -36,6 +36,13 @@ export function waysIn(ax) {
   }
   return out.map((w) => `${w.says}${w.walks.length ? `; on foot ${w.walks.join(" + ")} min` : ""}`);
 }
+/** Can these ways belong to the hour that was set? For some seconds Maps still shows those of now: "Tram scheduled at 01:21" after ten o'clock was set. */
+export function fits(way, { h, m }, arrive) {
+  const c = [...way.split("; on foot")[0].matchAll(/\b(\d{1,2})[:.](\d\d)(?:\s?([ap])\.?m)?/gi)].at(-1);
+  if (!c) return true;
+  const at = ((+c[1] % (c[3] ? 12 : 24)) + (/p/i.test(c[3] ?? "") ? 12 : 0)) * 60 + +c[2], gap = arrive ? h * 60 + m - at : at - h * 60 - m;
+  return (gap + 1440) % 1440 < 720 || Math.abs(gap) <= 10;
+}
 const chosen = (all) => all.find((p) => p.id === "SubtitleLabel" && p.role === "button");
 
 /** Sets the hour in "Time and Options". Gives back { day } as it was set, or throws. */
@@ -46,16 +53,18 @@ async function setTime({ day, h, m }, arrive, { look, click, keys, scroll, pause
   const press = async (find, test, ms = PANEL_MS) => { let hit = (await until(find, ms)).hit; for (let i = 0; ; i++) { await click(hit.n); try { return await until(test, TRY_MS); } catch (e) { if (i > 1) throw e; hit = find(parts(await look())); if (!hit) return until(test); } } };
   const panel = await press(chosen, tabs, ROUTES_MS), tab = panel.hit[arrive ? 2 : 1];
   if (tab.state !== "selected") await click(tab.n);
-  const isNext = (p) => p.id === "DatePicker.NextMonth", shown = (all) => { const i = all.findIndex(isNext); return i >= 0 && { next: all[i], days: all.slice(i + 1).filter((p) => p.role === "button" && !/^\d{1,2}[:.]\d\d/.test(p.says) && /\d/.test(p.says)), clock: all.slice(i + 1).find((p) => p.role === "button" && /^\d{1,2}[:.]\d\d/.test(p.says)) }; };
+  const isNext = (p) => p.id === "DatePicker.NextMonth", shown = (all) => { const i = all.findIndex(isNext); return i >= 0 && { next: all[i], back: all.find((p) => p.id === "DatePicker.PreviousMonth"), days: all.slice(i + 1).filter((p) => p.role === "button" && !/^\d{1,2}[:.]\d\d/.test(p.says) && /\d/.test(p.says)), clock: all.slice(i + 1).find((p) => p.role === "button" && /^\d{1,2}[:.]\d\d/.test(p.says)) }; };
   const now = new Date(), months = (day.getFullYear() - now.getFullYear()) * 12 + day.getMonth() - now.getMonth();
   let { hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }), set = day;
-  for (let i = 0; i < Math.min(months, MONTHS); i++) { if (hit.next.state === "disabled") break; await click(hit.next.n); await pause(READ_MS); ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); }
+  const fresh = async () => { ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); };
+  const turn = async (n) => { for (let i = 0; i < Math.abs(n); i++) { const b = n > 0 ? hit.next : hit.back; if (!b || b.state === "disabled") return; await click(b.n); await pause(READ_MS); await fresh(); } };
+  if (months > 0 && months <= MONTHS) await turn(months);
   let target = months <= MONTHS ? hit.days[day.getDate() - 1] : null;
   if (!target || target.state === "disabled") { // too far ahead for Maps: the same day of the week, as soon as it can be
-    if (months > 0) { await click((await until((all) => all.find((p) => p.id === "CloseButton"))).hit.n); await pause(READ_MS * 2); }
-    const ahead = ((day.getDay() - now.getDay() + 7) % 7) || 7, near = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
-    if (Math.abs(near - day) < DAY / 2) throw new Error("Maps does not offer that day");
-    return setTime({ day: near, h, m }, arrive, { look, click, keys, scroll, pause });
+    const near = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (((day.getDay() - now.getDay() + 7) % 7) || 7)), there = near.getMonth() === now.getMonth() ? 0 : 1;
+    await turn(there - (months > 0 && months <= MONTHS ? months : 0));
+    target = hit.days[near.getDate() - 1]; set = near;
+    if (!target || target.state === "disabled") throw new Error("Maps does not offer that day");
   }
   if (target.state !== "selected") { await click(target.n); await pause(READ_MS); ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; })); }
   const half = /[ap]\.?m/i.test(hit.clock.says), want = half ? `${h % 12 || 12}:${two(m)}` : `${two(h)}:${two(m)}`, is = (s) => s.replace(".", ":").replace(/^0(?=\d:)/, "").startsWith(want.replace(/^0(?=\d:)/, "")) && (!half || (h < 12 ? /a\.?m/i : /p\.?m/i).test(s));
@@ -77,7 +86,7 @@ export async function readRoute(route, { engine, signal, onStep, cfg, pause = pa
   const look = async () => { signal?.throwIfAborted?.(); return x.ax(APP).catch(() => ""); };
   const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
   /** The ways as soon as they are at rest; after the hour was set not the old ones, unless they stay (by car they may be the same). */
-  const ways = async (before = null) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
+  const ways = async (before = null, fit = () => true) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
   const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
   let list = at ? [] : await ways(), note = "", before = null;
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
@@ -85,9 +94,10 @@ export async function readRoute(route, { engine, signal, onStep, cfg, pause = pa
     try {
       before = waysIn(await look()).join("\n");
       const { day } = await setTime(at, !!route.arrive, { look, pause, click: (n) => steps([{ click: n }]), keys: (k) => steps([{ keys: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) });
-      list = await ways(before);
+      const fit = (w) => fits(w, at, !!route.arrive);
+      await pause(SETTLE_MS); list = await ways(before, fit);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
-      note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.`;
+      note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.${list.every(fit) ? "" : " But the ways below may still be those of now: look at Maps once more."}`;
     } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`; list = await ways(); }
   }
   if (!list.length) return note ? `Maps shows no way there yet: look at it.${note}` : null;

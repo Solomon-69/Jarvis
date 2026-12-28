@@ -121,6 +121,19 @@ end if
 end try`).join("\n")}
 end tell
 return n as text`;
+/** All of them in one go, by their places: only while the window has exactly the tabs it had plus these, so that no tab can have moved. A page that sent
+ * itself on to another address is closed with the others then (28 Dec 2026: one stayed, and was taken for the user's). */
+const CLOSE_ROW = (window, first, last) => `tell application "Safari"
+if (count of tabs of window id ${window}) is not ${last} then return "no"
+close (tabs ${first} thru ${last} of window id ${window})
+return "yes"
+end tell`;
+/** A window that Jarvis made for them and that holds nothing else goes as a whole. */
+const CLOSE_WINDOW = (window, count) => `tell application "Safari"
+if (count of tabs of window id ${window}) is not ${count} then return "no"
+close window id ${window}
+return "yes"
+end tell`;
 const CLOSE_OWN = (window, urls) => `tell application "Safari"
 if (count of tabs of window id ${window}) is 1 and {${urls.map(quoted).join(", ")}} contains (URL of tab 1 of window id ${window}) then close window id ${window}
 end tell`;
@@ -132,7 +145,9 @@ export async function openAll(urls, { script }) {
   return { window: Number(at[1]), first: Number(at[2]), own: at[3] === "1" };
 }
 /** Closes these tabs again ({ index, url }), each only while it still shows what was read in it; a window of Jarvis's own goes with its last one. */
-export async function closeAll({ window, own }, tabs, { script }) {
+export async function closeAll({ window, own, first }, tabs, { script }) {
+  const at = tabs.map((t) => t.index).sort((a, b) => a - b), row = at.at(-1) - at[0] === at.length - 1 && at[0] >= first;
+  if (row && String(await script(own && at[0] === 1 ? CLOSE_WINDOW(window, at.length) : CLOSE_ROW(window, at[0], at.at(-1)), { timeout: 4000 }).catch(() => "")).trim() === "yes") return;
   await script(CLOSE(window, tabs), { timeout: 4000 }).catch(() => {});
   if (own) await script(CLOSE_OWN(window, tabs.map((t) => t.url)), { timeout: 2000 }).catch(() => {});
 }
@@ -148,7 +163,6 @@ const settled = (o, all) => { const top = rootOf(o).top; return !!top && top.don
 /** Pages all loading at once, each read as soon as it stands, and closed again unless they are to stay. Each leads on by itself, without waiting for the
  * others: a search to the best pages about its name, and a page that is gone or does not say the hours or prices to the page of its site that does. */
 export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log }) {
-  await closing; // the tabs of the look_up before this one
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
   let searches = 0;
@@ -190,14 +204,11 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
   } finally {
     log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
     const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
-    if (away.length) closing = closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }).catch(() => {}); // nobody waits for it but the next one
+    if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }); // before the answer: Jarvis's book of what it opened looks at the tabs right after it
   }
 }
-let closing = Promise.resolve();
 /** The facts of a name or page that nobody has said well enough. */
 export const gapsOf = (o) => o.facts.filter((f, i) => !enough(f, o.found[i]) && !o.pages.some((p) => enough(f, p.found[p.facts.indexOf(f)])));
-/** When the tabs that were only read are gone again. */
-export const tabsClosed = () => closing;
 
 const NEVER = /(?:^|\.)(?:google|gstatic|googleusercontent|youtube|facebook|instagram|tiktok|pinterest|reddit|x|twitter)\.\w/i, SELLERS = /tripadvisor|viator|getyourguide|klook|tiqets|headout|expedia|booking|musement|civitatis|groupon|wikipedia|guide|tours?\b|hotels?\b|hostel|blog|rent|trip|travel|tickets?\b|pass\b/i;
 /** The best pages of a search for this name, from the page's own source: the place itself before those who sell tickets to it. */

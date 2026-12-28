@@ -98,6 +98,7 @@ class Tabs {
     this.t += 60; this.scripts.push(s);
     if (/set all to/.test(s)) { const first = this.own ? 1 : this.tabs.length + 1; if (this.own) this.tabs = []; for (const url of urlsIn(s)) this.tabs.push({ url, at: this.t }); return `7,${first},${this.own ? 1 : 0}`; }
     if (/source of tab/.test(s)) return [...s.matchAll(/source of tab (\d+)/g)].map(([, i]) => `${this.sources[this.tabs[i - 1].url] ?? ""}\u0001`).join("");
+    if (/thru/.test(s)) { const [, a, b] = /tabs (\d+) thru (\d+)/.exec(s); if (this.tabs.length !== +b) return "no"; this.tabs.splice(a - 1, b - a + 1); return "yes"; }
     if (/set more to/.test(s)) { const first = this.tabs.length + 1; for (const [, u] of s.split("set more to {")[1].split("}\n")[0].matchAll(/"([^"]*)"/g)) { this.added = [...(this.added ?? []), u]; this.tabs.push({ url: u, at: this.t }); } return String(first); }
     if (/close window id/.test(s)) { if (this.tabs.length === 1 && s.includes(`"${this.shown(this.tabs[0])}"`)) this.tabs = []; return ""; }
     if (/if URL of tab/.test(s) && /text of tab/.test(s)) return [...s.matchAll(/if URL of tab (\d+) of window id 7 is "([^"]*)"/g)].map(([, i]) => `${this.t - this.tabs[i - 1].at >= LOAD ? this.pages[this.tabs[i - 1].url] ?? "" : ""}\u0001`).join("");

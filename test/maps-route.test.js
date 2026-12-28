@@ -2,20 +2,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.OPENSKYDIVE_MAPS_ROUTE = "1";
-const { readRoute, routeOf, waysIn, whenOf } = await import("../src/maps/route.js");
+const { fits, readRoute, routeOf, waysIn, whenOf } = await import("../src/maps/route.js");
 
 const TAIL = ", Secondary Actions: Scroll To Visible, Cancel", NOW = new Date();
 const monthOf = (k) => new Date(NOW.getFullYear(), NOW.getMonth() + k, 1), dayName = (d) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 class Maps {
-  constructor({ low = true, ahead = 40, clock = "01:42", half = false } = {}) { Object.assign(this, { low, ahead, clock, half, panel: false, tab: 0, month: 0, day: null, scrolled: false, field: false, typed: "", clicks: 0, set: null, cold: 1 }); }
+  constructor({ low = true, ahead = 40, clock = "01:42", half = false } = {}) { Object.assign(this, { low, ahead, clock, half, panel: false, tab: 0, month: 0, day: null, scrolled: false, field: false, typed: "", clicks: 0, set: null, cold: 1, late: 4 }); }
   can(d) { return d >= new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 1) && d - NOW < this.ahead * 864e5; }
   rows() {
     if (!this.panel) return [["button", `Description: ${this.set ? `Leave at ${this.set.clock}` : "Time and Options"}, ID: SubtitleLabel`, () => { if (this.cold-- > 0) return; this.panel = true; this.tab = 0; }], ["tab group", "ID: TransportTypePicker"], ["tab (selected)", "Description: Transit, ID: TransitButton, Value: 1"],
-      ["text", `Description: ${this.set ? "37 min, Scheduled every 10 min · 10:38 ETA" : "46 min, Bus scheduled at 05:34 · 06:06 ETA"}, ID: TitleLabel-SubtitleLabel`], ["image", ""], ["text", "Description: 12"], ["text", "Description: 14"]];
+      ["text", `Description: ${this.set && this.late-- < 0 ? `37 min, Scheduled every 10 min · ${this.set.tab === 2 ? "18:21" : "10:38"} ETA` : "46 min, Bus scheduled at 05:34 · 06:06 ETA"}, ID: TitleLabel-SubtitleLabel`], ["image", ""], ["text", "Description: 12"], ["text", "Description: 14"]];
     const m = monthOf(this.month), last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), days = Array.from({ length: last }, (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1));
-    return [["button", "Description: Close, ID: CloseButton", () => { this.panel = false; this.month = 0; }], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { if (this.field && !this.left) { this.left = true; return; } this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
+    return [["button", "Description: Close, ID: CloseButton", () => assert.fail("closing it asks whether to discard")], [`button${this.tab ? "" : " (disabled)"}`, "Description: Done, ID: SaveButtonButton", () => { if (this.field && !this.left) { this.left = true; return; } this.panel = false; this.set = { tab: this.tab, day: this.day, clock: this.clock }; }],
       ...["Leave Now", "Leave At", "Arrive By"].map((t, i) => [`tab${this.tab === i ? " (selected)" : ""}`, `Description: ${t}, ID: OptionLabel, Value: ${+(this.tab === i)}`, () => { this.tab = i; }]),
-      ...(this.tab ? [["button", "Description: Previous Month, ID: DatePicker.PreviousMonth"], ["button", "Description: Next Month, ID: DatePicker.NextMonth", () => { this.month++; }],
+      ...(this.tab ? [["button", "Description: Previous Month, ID: DatePicker.PreviousMonth", () => { this.month--; }], ["button", "Description: Next Month, ID: DatePicker.NextMonth", () => { this.month++; }],
         ...days.map((d) => [`button${this.can(d) ? (+d === +(this.day ?? new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) ? " (selected)" : "") : " (disabled)"}`, `Description: ${dayName(d)}`, () => { this.day = d; }]),
         ["button", `Description: ${this.clock}`, () => { this.field = !this.low || this.scrolled; this.typed = ""; }]] : [])];
   }
@@ -50,9 +50,13 @@ test("leave at: tomorrow at ten, also when the field lies under a button of a lo
   }
   const m = new Maps(); assert.match(await read(m, { arrive: `${iso(inDays(1))}T18:30` }), /arrive by .* 18:30/); assert.equal(m.set.tab, 2);
 });
+test("ways that belong to now are not taken for those of the hour that was set", () => {
+  const ten = { h: 10, m: 0 };
+  for (const [w, arrive, yes] of [["42 min, Tram scheduled at 01:21 · 02:01 ETA; on foot 6 + 6 min", false, false], ["37 min, Scheduled every 10 min · 10:38 ETA", false, true], ["37 min, 9:50 AM ETA", true, true], ["37 min, 7:00 PM ETA", true, false], ["11 min · 5,2 km", false, true]]) assert.equal(fits(w, ten, arrive), yes, w);
+});
 test("next month is turned to; a day too far ahead becomes the same day of the week soon, and that is said", async () => {
   const near = new Maps({ ahead: 70 }); await read(near, { leave: `${iso(inDays(33))}T10:00` }); assert.equal(+near.set.day, +inDays(33));
-  for (const n of [120, 300]) { const far = new Maps({ ahead: 10 }), said = await read(far, { leave: `${iso(inDays(n))}T10:00` }); assert.match(said, /does not plan as far ahead as the day asked for: tell the user/); assert.equal(far.set.day.getDay(), inDays(n).getDay()); assert.ok(far.set.day - NOW < 8 * 864e5); }
+  for (const n of [40, 75, 120, 300]) { const far = new Maps({ ahead: 10 }), said = await read(far, { leave: `${iso(inDays(n))}T10:00` }); assert.match(said, /does not plan as far ahead as the day asked for: tell the user/); assert.equal(far.set.day.getDay(), inDays(n).getDay()); assert.ok(far.set.day - NOW < 8 * 864e5); }
 });
 test("what does not work is said and the ways stay; nothing to read gives nothing; it can be switched off", async () => {
   const m = new Maps(); m.engine.plan = async () => ({ ok: false, failed: { error: "no hands" } }); assert.match(await read(m, { leave: "10:00" }), /could not be set \(no hands\)[^]*1\. 46 min/); assert.match(await read(new Maps(), { leave: "soon" }), /not understood/);
