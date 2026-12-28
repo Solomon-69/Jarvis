@@ -7,7 +7,8 @@ const YEAR = String.raw`\b(?:ad|bc) ?\d{1,4}\b|\b(?:1\d{3}|20\d\d|[1-9]\d{0,2} (
 const MONEY = String.raw`[€$£¥]\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|billion|million)\b|\bfree\b`;
 /** [what is asked, words that say it, words that only hint at it, what has to stand there with it] */
 const KINDS = [
-  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)`],
+  [/^(?!.*\bhours\b).*\b(?:closed|closing day|closing days|days? off)\b/, "closed|closes|closing day|closing days|fermé|every day|open daily", "monday|tuesday|wednesday|thursday|friday|holidays", String.raw`\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b|every day|daily|holidays?|\d{1,2} (?:december|january|may)|(?:december|january|may) \d`],
+  [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`\d{1,2}(?:[:.h]\d\d|\s?[ap]\.?m)`],
   [/\b(?:duration|travel time|how long (?:does|do|will) .*\btakes?\b|how long .*\btakes)\b/, "takes|take|duration|lasts|travel time|journey time", "crossing|journey|trip", String.raw`\d+(?:[.,]\d+)?\s?(?:min|minutes?|h|hours?|days?|weeks?)\b`],
   [/\b(?:capacity|hold|seats?|seating)\b/, "capacity|hold|holds|seats|seating|seated", "spectators|visitors|people", String.raw`\d`],
   [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d[\d.,\s\u202f]{2,}|million|billion`],
@@ -67,4 +68,19 @@ export function place(text, name, fact) {
   if (!best) return null;
   const from = best.line.length > LONGEST ? Math.max(0, best.from - BEFORE) : 0, cut = best.line.slice(from, from + LONGEST);
   return `${from ? "…" : ""}${cut}${from + LONGEST < best.line.length ? "…" : ""}`;
+}
+
+const EACH = 420;
+/** What the page of one place, opened by its address, says of `fact`: up to EACH characters in the page's own words, or null. The name counts for
+ * nothing here, since the whole page is about it; the fact's own words do ("child price": also the line with "Child"). */
+export function placesOn(text, fact) {
+  const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x));
+  const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)));
+  if (!lines.length) return null;
+  const hits = (l) => { const low = ` ${plain(l)} `; return own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
+  // "10:00 - 18:00 daily" says little without the short line above it: "April to September".
+  const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), above = (l) => { const i = l.length < 60 ? all.indexOf(l) : -1, b = all[i - 1]; return i > 0 && b.length < 40 && !lines.some((x) => x.startsWith(b)) ? `${b}: ${l}` : l; };
+  let room = EACH;
+  const kept = lines.map((l, i) => ({ l: above(l).slice(0, LONGEST), i, n: hits(l) })).filter((x) => x.n || !w.strong.length).sort((a, b) => b.n - a.n || a.i - b.i).filter((x) => room >= x.l.length + 3 && (room -= x.l.length + 3));
+  return kept.length ? kept.sort((a, b) => a.i - b.i).map((x) => x.l).join(" | ") : null;
 }

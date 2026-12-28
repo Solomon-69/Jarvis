@@ -9,6 +9,7 @@ const { View } = await import("../src/fast/view.js");
 const { LOOKS, REFUSED } = await import("./look-up-variations.js");
 
 const LOAD = 1500, GO = 150;
+const urlsIn = (s) => [...s.split("set all to {")[1].split("}\n")[0].matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 /** `pages`: name → text. A page fills in two steps, as a search does. */
 class Safari {
   constructor(pages, { tabs = [], site = false } = {}) { Object.assign(this, { pages, site, t: 0, opened: [], texts: 0, tabs: tabs.map((t) => ({ at: -9e9, ...t })) }); }
@@ -20,6 +21,9 @@ class Safari {
   shown(tab) { return this.site && this.t - tab.at >= LOAD ? `https://en.wikipedia.org/wiki/${encodeURIComponent(this.name(tab).replace(/ /g, "_"))}` : tab.url; }
   script = async (s) => {
     this.t += 60;
+    if (/set all to/.test(s)) { const first = this.tabs.length + 1; this.t += GO; for (const u of urlsIn(s)) { this.opened.push(u); this.tabs.push({ url: u, at: this.t }); } return `7,${first},0`; }
+    if (/source of tab/.test(s)) return "";
+    if (/close (?:tab|window)/.test(s)) { this.closed = (this.closed ?? 0) + (s.match(/close tab/g)?.length ?? 0); return "0"; }
     if (/text of tab/.test(s)) { this.texts++; return [...s.matchAll(/if URL of tab (\d+) of window id 7 is "([^"]*)"/g)].map(([, i, u]) => { const t = this.tabs[i - 1]; assert.equal(this.shown(t), u); assert.ok(!t.private, "a page that has nothing to do with it is never read"); return `${this.now_(t)}\u0001`; }).join(""); }
     return this.tabs.map((t, i) => (/google\.|wikipedia\.org\//.test(this.shown(t)) ? `7\t${i + 1}\t${this.shown(t)}\t${this.name(t) ?? "Page"} - Safari\n` : "")).join("");
   };
@@ -53,7 +57,7 @@ test("another browser, or no permission: one after another in front, still one c
 });
 test("what is no look_up is refused before anything is opened; a page that never comes is told; off means off", async () => {
   for (const args of [...REFUSED, { names: ["K2"], facts: ["height"], site: "example.com" }]) { const s = new Safari(pages); assert.match((await runLookUp(args, { rt }, s.deps())).text, /^error: /, JSON.stringify(args)); assert.equal(s.opened.length, 0); }
-  const empty = new Safari({}); assert.match((await runLookUp({ names: ["Nowhere"], facts: ["height"] }, { rt }, empty.deps())).text, /^error: none of the pages could be read; their tabs are open/); assert.ok(empty.t < 9000);
+  const empty = new Safari({}); assert.match((await runLookUp({ names: ["Nowhere"], facts: ["height"] }, { rt }, empty.deps())).text, /^error: none of the pages could be read/); assert.ok(empty.t < 9000);
   assert.match((await runLookUp({ names: ["K2"], facts: ["height"] }, { rt: { cfg: { agent: { lookUp: false } } } }, new Safari(pages).deps())).text, /switched off/);
   const stop = new AbortController(); stop.abort(); await assert.rejects(() => runLookUp({ names: ["K2"], facts: ["height"] }, { rt, signal: stop.signal }, new Safari(pages).deps()));
 });
@@ -82,4 +86,57 @@ test("save_pdf is a step of an act too, one for each window", async () => {
   const calls = [], run = { said: [], rt, execute: async (name, args) => { calls.push([name, args]); return { content: [{ type: "text", text: name === "save_pdf" ? `ok: Saved as ${args.name}.pdf in Party.` : "{}" }] }; } };
   const r = await fastAct(run, { app: "TextEdit", steps: [{ save_pdf: { doc: "Invitation", name: "English", folder: "~/Documents/Party" } }, { save_pdf: { doc: "Untitled 13", name: "French", folder: "~/Documents/Party" } }] }, new View());
   assert.deepEqual(calls.filter(([n]) => n === "save_pdf").map(([, a]) => a.name), ["English", "French"]); assert.match(r.content[0].text, /step 2 done: Saved as French\.pdf/);
+});
+
+/** A pretended Safari for pages by their address: tabs are added at the end of window 7, one address sends on to another. */
+class Tabs {
+  constructor(pages, { mine = ["https://user.example/"], on = {}, own = false, sources = {} } = {}) { Object.assign(this, { pages, on, own, sources, t: 0, tabs: mine.map((url) => ({ url, at: -9e9 })), scripts: [] }); }
+  now = () => this.t;
+  pause = async (ms) => { this.t += ms; };
+  script = async (s) => {
+    this.t += 60; this.scripts.push(s);
+    if (/set all to/.test(s)) { const first = this.own ? 1 : this.tabs.length + 1; if (this.own) this.tabs = []; for (const url of urlsIn(s)) this.tabs.push({ url, at: this.t }); return `7,${first},${this.own ? 1 : 0}`; }
+    if (/source of tab/.test(s)) return [...s.matchAll(/source of tab (\d+)/g)].map(([, i]) => `${this.sources[this.tabs[i - 1].url] ?? ""}\u0001`).join("");
+    if (/close window id/.test(s)) { if (this.tabs.length === 1 && s.includes(`"${this.shown(this.tabs[0])}"`)) this.tabs = []; return ""; }
+    if (/if URL of tab/.test(s) && /text of tab/.test(s)) return [...s.matchAll(/if URL of tab (\d+) of window id 7 is "([^"]*)"/g)].map(([, i]) => `${this.t - this.tabs[i - 1].at >= LOAD ? this.pages[this.tabs[i - 1].url] ?? "" : ""}\u0001`).join("");
+    if (/repeat with i from 1 to count of tabs/.test(s)) return this.tabs.map((t, i) => (/google\./.test(t.url) ? `7\t${i + 1}\t${t.url}\tSearch\n` : "")).join("");
+    if (/close tab/.test(s)) { let n = 0; for (const [, u, i] of s.matchAll(/of window id 7 is "([^"]*)" then\nclose tab (\d+) of/g)) if (this.tabs.length > 1 && this.shown(this.tabs[i - 1]) === u) { this.tabs.splice(i - 1, 1); n++; } return String(n); }
+    return [...s.matchAll(/set t to tab (\d+) of window id 7/g)].map(([, i]) => { const t = this.tabs[i - 1], there = this.t - t.at >= LOAD; return `${this.shown(t)}\u0002${there ? "A page" : ""}\u0002${there ? this.pages[t.url] ?? "" : ""}\u0001`; }).join("");
+  };
+  shown(t) { return this.t - t.at >= LOAD ? this.on[t.url] ?? t.url : t.url; }
+  deps() { return { script: this.script, may: async () => true, pause: this.pause, now: this.now, browser: async () => ({ app: "Safari" }) }; }
+}
+const ZOO = "Opening times\nApril to September\n10:00 - 18:00 daily\nTickets\nAdult (16+)\n£24.50\nChild (3-15)\n£15.75\nCarer\nFree", CASTLE = "Edinburgh Castle\nThe castle is open daily from 9:30am to 6pm in summer.\nAdult ticket: £21.50. Child ticket (7 to 15): £12.90.";
+const [A, B] = ["https://zoo.example/visit", "https://castle.example/tickets"];
+
+test("pages by their address load at once, each says what it holds of each fact, and their tabs are closed again", async () => {
+  const s = new Tabs({ [A]: ZOO, [B]: CASTLE }, { on: { [B]: "https://castle.example/en/tickets" } }), r = await runLookUp({ pages: [A, B], facts: ["opening hours", "adult price", "child price"] }, { rt }, s.deps());
+  assert.match(r.text, /^ok: read 2 of 2 pages, their tabs are closed again\./);
+  assert.match(r.text, /1\. https:\/\/zoo\.example\/visit[^]*opening hours: .*10:00 - 18:00 daily[^]*adult price: .*£24\.50[^]*child price: .*£15\.75/);
+  assert.match(r.text, /2\. https:\/\/castle\.example\/en\/tickets[^]*9:30am to 6pm[^]*£21\.50[^]*£12\.90/);
+  assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
+  assert.ok(s.t < LOAD + 1200, `${s.t} ms`);
+});
+test("pages that are to stay open stay, in a window of its own when no other can be read; one that never loads is said", async () => {
+  const s = new Tabs({ [A]: ZOO, [B]: "" }, { own: true }), r = await runLookUp({ pages: [A, B], facts: ["adult price"], keep: true }, { rt }, s.deps());
+  assert.match(r.text, /read 1 of 2 pages; they stay open/); assert.match(r.text, /2\. https:\/\/castle\.example\/tickets: the page could not be read/); assert.equal(s.tabs.length, 2);
+});
+test("only whole addresses, at most eight, and never a secret", async () => {
+  const s = new Tabs({});
+  for (const a of [{ pages: ["zoo"], facts: ["price"] }, { pages: [A], facts: [] }, { pages: [A], facts: ["password"] }, { pages: Array.from({ length: 9 }, (_, i) => `${A}${i}`), facts: ["price"] }, { pages: ["file:///etc/passwd"], facts: ["price"] }]) assert.match((await runLookUp(a, { rt }, s.deps())).text, /^error: /);
+  assert.equal(s.scripts.length, 0);
+});
+
+test("hours and prices: the places' own pages are read after the search in the same call, sellers come last, and every tab goes again", async () => {
+  const zoo = "https://www.google.com/search?q=Edinburgh+Zoo+opening+hours+child+price", castle = "https://www.google.com/search?q=Edinburgh+Castle+opening+hours+child+price";
+  const sources = { [zoo]: '<a href="https://www.google.com/x"><a href="https://www.viator.com/zoo"><a href="https://www.edinburghzoo.org.uk/visit?a=1&amp;b=2#top"><a href="https://zoos.example/">', [castle]: '<a href="https://www.edinburghcastle.scot/tickets">' };
+  const s = new Tabs({ [zoo]: "Edinburgh Zoo\nOpen daily from 10:00 to 18:00\nSomething else that fills the page a little", [castle]: "Edinburgh Castle\nNothing about it here", "https://www.edinburghzoo.org.uk/visit?a=1&b=2": ZOO, "https://www.edinburghcastle.scot/tickets": CASTLE }, { sources });
+  const r = await runLookUp({ names: ["Edinburgh Zoo", "Edinburgh Castle"], facts: ["opening hours", "child price"] }, { rt }, s.deps());
+  assert.match(r.text, /1\. Edinburgh Zoo[^]*edinburghzoo\.org\.uk\/visit\?a=1&b=2[^]*£15\.75[^]*2\. Edinburgh Castle[^]*edinburghcastle\.scot\/tickets[^]*£12\.90/);
+  assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]); assert.ok(s.t < 8500, `${s.t} ms`);
+});
+test("the best links of a search: the place itself first, never the search engine, no file and no address with odd letters", async () => {
+  const { bestLinks } = await import("../src/agent/look-up/pages.js");
+  assert.deepEqual(bestLinks('href="https://www.tripadvisor.com/a" href="https://www.gstatic.com/x" href="https://visit.example/castle" href="https://www.edinburghcastle.scot/visit" href="https://a.example/x.pdf" href="https://b.example/ü"', "Edinburgh Castle"), ["https://www.edinburghcastle.scot/visit", "https://visit.example/castle"]);
+  assert.deepEqual(bestLinks("", "x"), []);
 });

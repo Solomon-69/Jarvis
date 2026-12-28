@@ -20,7 +20,7 @@ const JOBS = {
   calendar: "List events from one day to another, or add one (alert, place and notes too).",
   reminders: "Add, list or complete reminders.",
   document: "A new document file: title, text, optional table; saved and opened.",
-  textedit: "Write plain text or code in TextEdit, saved to save_path when given; or a table on a page: create_table, read_table, and edit_table for every change to it, also bold or coloured rows (style), never by clicks.",
+  textedit: "Write plain text or code in TextEdit, saved to save_path when given; a whole page with a title, a table and text below it in one go: write_document with HTML as text and a save_path that ends in .rtf; or a table on a page: create_table, read_table, and edit_table for every change to it, also bold or coloured rows (style), never by clicks.",
   pages: "A new Pages document with this text.",
   numbers: "A new Numbers table from rows (create_table); read the open one; or sort it, add rows with sums and set cells, all in one edit_table.",
   keynote: "Change the chart on the current Keynote slide.",
@@ -58,6 +58,7 @@ export const ACT = {
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the save panel; {save_pdf: {doc, name, folder}} a window as a PDF; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} keys in a row (pad: on the number pad, then Enter)
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}; {follow: [x, y], times: 30} presses that point, then the same-looking thing wherever it is next (targets that jump, boxes alike); {watch: [x, y, w, h], press: true, times: 50} presses what lights up there, in its order, round after round (until: "row 8", "level 8" or "score 15" ends it there); {play: "number memory", until: "level 8"} (8 passed) plays such a game from its start button on, {play: "simon", until: "row 8"} one with lights to repeat; {when: [x, y]} presses it the moment it looks different; {each: [x, y, w, h], press: {"seen": "Old", "new": "New"}, times: 200} reads what is shown there, one thing after another, and presses what belongs to it (also {"red|pink": [x, y], "else": …}); {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
 {look_up: {names: ["K2", "Denali"], facts: ["height", "first ascent"]}} the same facts of several things, all at once: what each page says about each; site: "wikipedia" opens the articles
+{look_up: {pages: ["https://…", "https://…"], facts: ["opening hours", "child price"]}} up to 8 pages by their address, all at once: what each says of each fact; their tabs close again (keep: true when the user wants them open). Never open and read pages one after another
 {as: "box", do: [{key: "r"}, {drag: {from: "$1", to: "$2"}}, {type: "$3"}]} names a row of steps (any free word), and {box: [[x, y], [x, y], "Fridge"]} does it with these values, as often as you like, in later acts too: the quick way for whatever is done three times or more alike (shapes, labels, cards, form rows, files)
 {draw: [[[x, y], …], …]} lines with the real pen, only for a drawing asked for; {shift: {target, by, px_per_unit}} moves a clip or slider
 A step with app: "Other" goes on in that app. say: your final words, shown if every step worked.`,
@@ -68,7 +69,7 @@ export const OBSERVE = {
   description: "Read an app's window: what can be pressed or typed in, by number, and its text. find: only rows with a word (\"a|b\"). picture: only when text is not enough (drawings, images, layout).",
   inputSchema: obj({ app: S("the app in front when left out"), find: S(), picture: { type: "boolean" } }),
 };
-const REPLY = { name: "reply", description: "Your answer to the user; ends the task. done: false when any part was not done, and text says which.", inputSchema: obj({ text: S(), done: { type: "boolean" } }, ["text"]) };
+const REPLY = { name: "reply", description: "Your answer to the user; ends the task. done: false when any part was not done, and text says which.", inputSchema: obj({ text: S(), done: { type: "boolean" }, pages: { type: "string", enum: ["close", "keep"], description: "web pages you opened: close (only read for this) or keep (the user wants them)" } }, ["text"]) };
 const OWN_TOOL = { name: "own", description: `Jarvis itself, and rare things. topic: settings (its window), options (its language, shortcuts, voice), bar_size, bar_place, help (questions about Jarvis), mark (point at things on the screen), pointers (several jobs at the same time), blocked_app (open an app macOS blocked), mac (battery, disk, IP, open apps, windows side by side, press an app's menu bar icon, desktops, Dock, screenshots, clipboard, Wi-Fi, lock), mac_files (copy, bin, unzip, tag, size, join PDFs, text of a picture, cut out its subject), slides (every presentation: designed, with photos, in seconds). Without args it answers how to use the topic.`,
   inputSchema: obj({ topic: { type: "string", enum: Object.keys(OWN) }, args: { type: "object" } }, ["topic"]) };
 
