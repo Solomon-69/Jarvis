@@ -7,8 +7,9 @@ import { notThere } from "../../rules/near-names.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { changeAsked } from "./change-table.js";
 import { resolveHomePath } from "./sh.js";
+import { changeWord } from "./word-change.js";
 
-const KINDS = new Set([".txt", ".md", ".csv", ".tsv"]), MOST = 1_000_000, STILL_MS = 15 * 60_000;
+const KINDS = new Set([".txt", ".md", ".csv", ".tsv", ".html", ".htm", ".docx"]), MOST = 1_000_000, WORD_MOST = 40_000_000, STILL_MS = 15 * 60_000;
 const SAME = /\b(?:same|others?|rest|remaining|too|also|as well|even|odd|next (?:one|two|\d+)|all of them|each of them)\b/i, NOT = /\b(?:don['’]?t|do not|never|without)\b[^.!?]{0,30}\b(?:chang|edit|touch|modif|writ|alter)/i;
 const before = new Map(); // path -> what stood in it before the last change
 let askedAt = 0; // when a change was last asked for: "do the same for the other nine" goes on from it
@@ -20,10 +21,11 @@ export function mayChange(said, now = Date.now()) {
 }
 const count = (text, part) => text.split(part).length - 1;
 
+const isWord = (file) => extname(file).toLowerCase() === ".docx";
 async function changeOne({ path, changes, undo }, { home, said = heardText(), now = Date.now() }) {
   const file = resolveHomePath(path, { home, searchDesktop: true }), name = file.replace(home, "~");
   if (!existsSync(file)) return { text: notThere("file", file, { home }) };
-  if (!lstatSync(file).isFile() || basename(file).startsWith(".") || !KINDS.has(extname(file).toLowerCase()) || lstatSync(file).size > MOST) return { text: "error: change works on plain text files only (.txt, .md, .csv, .tsv)" };
+  if (!lstatSync(file).isFile() || basename(file).startsWith(".") || !KINDS.has(extname(file).toLowerCase()) || lstatSync(file).size > (isWord(file) ? WORD_MOST : MOST)) return { text: "error: change works on text files, web pages and Word files only (.txt, .md, .csv, .tsv, .html, .docx)" };
   if (undo) {
     if (!before.has(file) || !isOwnFile(file)) return { text: `error: ${name} was not changed by Jarvis just now, or somebody has changed it since` };
     writeFileSync(file, before.get(file)); before.delete(file); rememberWritten(file);
@@ -32,6 +34,11 @@ async function changeOne({ path, changes, undo }, { home, said = heardText(), no
   if (!Array.isArray(changes) || !changes.length || changes.some((c) => typeof c?.from !== "string" || typeof c?.to !== "string")) return { text: 'error: changes is a list of {from: "the words that stand there", to: "the new words"}; from "" adds a last line' };
   if (!isOwnFile(file) && !mayChange(said, now)) return { text: `error: ${name} is the user's, and they did not ask for a change in it: write a new file instead` };
   const old = readFileSync(file);
+  if (isWord(file)) {
+    const r = changeWord(old, changes); if (r.error) return { text: `error: ${name}: ${r.error}; nothing was changed` };
+    writeFileSync(file, r.buf); before.set(file, old); rememberWritten(file);
+    return { text: `ok: changed ${name}, its look stays (undo: true puts it back). It says now:\n${r.text.slice(0, 1500)}${r.text.length > 1500 ? "\n… (cut)" : ""}` };
+  }
   let text; try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(old); } catch { return { text: `error: ${name} is not written in UTF-8, so changing it could spoil its letters: write a new file instead` }; }
   const line = text.includes("\r\n") ? "\r\n" : "\n", fit = (s) => s.replace(/\r?\n/g, line);
   for (const c of changes) {

@@ -8,7 +8,8 @@ import { basename, dirname, extname, join } from "node:path";
 import { changeText } from "./change-text.js";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
-import { writePdf } from "./pdf-pages.js";
+import { pageHtml, writePdf } from "./pdf-pages.js";
+import { isRich, writeText } from "./rich-text.js";
 import { OFFICE, officeText } from "./office-text.js";
 import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
@@ -60,7 +61,7 @@ async function read({ path }, { run, home }) {
   return { text: `ok: text of ${short(file, home)}:\n${text.slice(0, MAX_CHARS)}${text.length > MAX_CHARS ? "\n… (cut)" : ""}` };
 }
 
-const NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_000, WRITE_MAX = 60_000;
+const WEB = /\.html?$/i, NOTES = new Set([".txt", ".md", ".csv", ".tsv", ".log"]), APPEND_MAX = 20_000, WRITE_MAX = 60_000;
 /** Lines at the end of a text file that is there already. What stands in it stays: this is not writing over (rules: replace). */
 async function append({ path, text }, { home }) {
   const file = resolveHomePath(path, { home, searchDesktop: true });
@@ -77,11 +78,12 @@ async function write({ path, text, ...more }, { home, run }) {
   if (/\.pdf$/i.test(path ?? "")) return writePdf({ path, text, ...more }, { home, run });
   const file = resolveHomePath(path, { home, searchDesktop: true });
   if (typeof text !== "string" || !text.trim() || text.length > WRITE_MAX) return { text: `error: write needs text, ${WRITE_MAX} characters at most` };
-  if (basename(file).startsWith(".") || !NOTES.has(extname(file).toLowerCase())) return { text: "error: write makes plain text files (.txt, .md, .csv, .tsv, .log) and PDFs (.pdf)" };
+  if (basename(file).startsWith(".") || !(NOTES.has(extname(file).toLowerCase()) || WEB.test(file) || isRich(file))) return { text: "error: write makes text files (.txt, .md, .csv, .tsv, .log), Word files (.docx, .rtf), web pages (.html) and PDFs (.pdf)" };
   const again = existsSync(file);
   if (again && !isOwnFile(file)) return { text: `error: ${short(file, home)} is there already and is the user's: take another name` };
   if (!existsSync(dirname(file))) return { text: notThere("folder", dirname(file), { home, folders: true }) };
-  writeFileSync(file, `${text.replace(/\n*$/, "")}\n`, again ? {} : { flag: "wx" });
+  if (isRich(file)) await writeText(file, `<html>${pageHtml(text)}</html>`, run);
+  else writeFileSync(file, `${text.replace(/\n*$/, "")}\n`, again ? {} : { flag: "wx" });
   rememberWritten(file);
   return { text: `ok: ${again ? "wrote" : "made"} ${short(file, home)} (${text.split("\n").length} lines); it is saved and not open` };
 }
