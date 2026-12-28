@@ -47,7 +47,7 @@ export class Mac {
     }
     if (name === "numbers") { this.tables += flat(a); return `ok: the table is there${end}`; }
     if (name === "document") { this.docsText += flat(a); return this.w.run(name, a) + end; }
-    if (name === "pages" || name === "textedit") { this.texts += flat(a); if (a.rows) this.tables += flat(a.rows); return `ok: the page is there${a.save_path ? `, saved as ${a.save_path}` : ""}${end}`; }
+    if (name === "pages" || name === "textedit") { this.texts += flat(a); if (a.rows) this.tables += flat(a.rows); if (a.action === "edit_table") return `ok: the table on “page.rtf” is now, saved: with the new cells${end}`; return `ok: the page is there${a.save_path ? `, saved as ${a.save_path}` : ""}${end}`; }
     if (name === "notes" && a.add_to) this.added += ` ${a.text}`;
     if (name === "files" && a.action === "append") { this.texts += flat(a); return `ok: added${end}`; }
     if (name === "own") return a.args ? `ok: done${end}` : 'mac: args {"action": "two_windows", "left": "Safari", "right": "TextEdit"} puts two windows side by side';
