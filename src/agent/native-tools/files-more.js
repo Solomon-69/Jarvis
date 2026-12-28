@@ -11,6 +11,7 @@ import { pdf } from "./files-pdf.js";
 import { OFFICE, officeText } from "./office-text.js";
 import { pdfText } from "./pdf-text.js";
 import { exec, resolveHomePath } from "./sh.js";
+import { unpack } from "./unpack.js";
 
 const MAX_CHARS = 12_000;
 const TEXT = new Set([".txt", ".md", ".csv", ".json", ".log", ".html", ".xml", ".yaml", ".yml", ".tsv"]);
@@ -83,13 +84,15 @@ async function write({ path, text }, { home }) {
   return { text: `ok: ${again ? "wrote" : "made"} ${short(file, home)} (${text.split("\n").length} lines); it is saved and not open` };
 }
 
-const FOLDER_FILES = 60, AT_ONCE = 20, FOLDER_CHARS = 1500, FOLDER_MOST = 30_000;
+const FOLDER_FILES = 60, SMALL_FILES = 500, AT_ONCE = 20, FOLDER_CHARS = 1500, FOLDER_MOST = 30_000;
 /** Every document of a folder in one go: "go through the invoices" is one call and not one for each. */
 async function readFolder(dir, { run, home }) {
   const names = readdirSync(dir).filter((n) => !n.startsWith(".") && !statSync(join(dir, n)).isDirectory()).sort();
   const can = names.filter((n) => readable(n) || /\.pdf$/i.test(n));
   if (!can.length) return { text: names.length ? `error: nothing in ${short(dir, home)} can be read as text: ${names.slice(0, 40).join(", ")}` : `ok: ${short(dir, home)} is empty` };
-  const take = can.slice(0, FOLDER_FILES), each = Math.min(FOLDER_CHARS, Math.floor(FOLDER_MOST / take.length)), parts = []; // many short ones (30 invoices) whole, and never more than fits into one answer
+  // Hundreds of tiny texts (200 letters of a few lines) that fit into one answer together are all read, not only the first 60.
+  const tiny = can.length > FOLDER_FILES && can.length <= SMALL_FILES && can.every((n) => TEXT.has(extname(n).toLowerCase())) && can.reduce((sum, n) => sum + statSync(join(dir, n)).size, 0) <= FOLDER_MOST;
+  const take = can.slice(0, tiny ? SMALL_FILES : FOLDER_FILES), each = tiny ? FOLDER_MOST : Math.min(FOLDER_CHARS, Math.floor(FOLDER_MOST / take.length)), parts = []; // many short ones (30 invoices) whole, and never more than fits into one answer
   const one = async (n) => {
     const text = (/\.pdf$/i.test(n) ? (await pdfText(join(dir, n), { run, pages: 3 }).catch((e) => ({ text: `(not read: ${e.message.slice(0, 80)})` }))).text : await wordsIn(join(dir, n), run).catch((e) => `(not read: ${e.message.slice(0, 80)})`)).trim();
     const most = OFFICE.has(extname(n).toLowerCase()) ? 2 * each : each;
@@ -111,7 +114,9 @@ const wild = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replac
 
 /** Moves files out of folder `path` into folder `to` (made when missing): names, or patterns such as *.png. */
 async function move({ path, to, names, zip: zipped }, { run, home }) {
-  const list = Array.isArray(names) ? names : names ? [names] : [];
+  let list = Array.isArray(names) ? names : names ? [names] : [];
+  // One file named in path itself: that file is moved.
+  if (path && to && !list.length) { const one = resolveHomePath(path, { home, searchDesktop: true }); if (existsSync(one) && statSync(one).isFile()) { list = [basename(one)]; path = dirname(one); } }
   // Full paths in names say the folder themselves.
   if (!path && list.length && String(list[0]).includes("/")) path = String(list[0]).slice(0, String(list[0]).lastIndexOf("/"));
   if (!to || !path || !list.length) return { text: "error: move needs path (the folder the files are in, such as ~/Desktop), names and to" };
@@ -119,17 +124,19 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: notThere("folder", dir, { home, folders: true }) };
   const target = resolveHomePath(/^[~/]/.test(to) ? to : /^(?:Desktop|Documents|Downloads)\//i.test(to) ? join(home, to) : join(dir, to), { home });
   const here = readdirSync(dir).filter((n) => !n.startsWith("."));
-  const pick = [...new Set(list.flatMap((p) => here.filter((n) => wild(basename(String(p))).test(n))))].filter((n) => join(dir, n) !== target);
+  // "Roses/guide.pdf": a file in a folder below, named with its way there.
+  const deep = (p) => String(p).includes("/") && !/^[~/]/.test(p) && !String(p).includes("..") && existsSync(join(dir, p)) && lstatSync(join(dir, p)).isFile();
+  const pick = [...new Set(list.flatMap((p) => (deep(p) ? [String(p)] : here.filter((n) => wild(basename(String(p))).test(n)))))].filter((n) => join(dir, n) !== target);
   if (!pick.length) return { text: `error: nothing in ${short(dir, home)} matches ${list.join(", ")}` };
-  const taken = pick.filter((n) => existsSync(join(target, n)));
-  if (taken.length) return { text: `error: already in ${short(target, home)}: ${taken.join(", ")}` };
+  const taken = pick.filter((n, i) => existsSync(join(target, basename(n))) || pick.findIndex((m) => basename(m) === basename(n)) !== i);
+  if (taken.length) return { text: `error: already in ${short(target, home)}, or twice with the same name: ${taken.join(", ")}` };
   mkdirSync(target, { recursive: true });
-  for (const n of pick) renameSync(join(dir, n), join(target, n));
+  for (const n of pick) renameSync(join(dir, n), join(target, basename(n)));
   const done = `ok: moved ${pick.length} to ${short(target, home)}: ${pick.join(", ")}`;
   return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append, write, change: changeText };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append, write, change: changeText, unzip: unpack };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {

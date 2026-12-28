@@ -1,7 +1,7 @@
 import { runMath } from "../src/agent/native-tools/math-tool.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rankNotes } from "../src/agent/native-tools/notes-find.js";
@@ -93,4 +93,12 @@ test("only the amounts of the kind asked for are added", () => {
   assert.match(runMath({ items: vague, kind: "travel" }).text, /^ok: 11 for travel/);
   assert.match(runMath({ items: [{ what: "hotel", kind: "travel", amount: 80 }, { what: "lunch", kind: "food", amount: 9 }], kind: "travel" }).text, /^ok: 80 /);
   assert.match(runMath({ items, kind: "rent" }).text, /^error: no item/);
+});
+
+test("a folder of 200 tiny letters is read whole in one call; long ones stay at the first 60", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-"))), dir = join(home, "Letters"); mkdirSync(dir);
+  for (let i = 0; i < 200; i++) writeFileSync(join(dir, `${1000 + i}.txt`), `Letter ${i}\nThe garden is dry.\n`);
+  const all = (await runFiles({ action: "read", path: "~/Letters" }, { home })).text; assert.match(all, /^ok: 200 documents[^]*Letter 199/); assert.doesNotMatch(all, /Not read|cut/);
+  for (let i = 0; i < 200; i++) writeFileSync(join(dir, `${1000 + i}.txt`), "The garden is dry. ".repeat(40));
+  assert.match((await runFiles({ action: "read", path: "~/Letters" }, { home })).text, /^ok: 60 documents[^]*Not read: 1060\.txt/);
 });

@@ -15,14 +15,14 @@ const FILES_RE = /重命名|改名|批量|文件夹|目录|\b(rename|files?|fold
 export const wantsFiles = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && FILES_RE.test(m.content));
 
-export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document, PDF, Excel or PowerPoint file as text or every document of a folder in one call (path: the folder), make_folder, move files (names or patterns such as *.png) into a folder (to), batch-rename, append text to a text file, write a new text file (path, text), change words in a text file that is there (path, changes; several files: ONE call, path the folder and files [{file, changes}], or names and changes when it is the same in each), or make one PDF out of others (pdf: join, reorder, take pages out, turn). " +
+export const FILES_HELP = "Work with files inside the user's home folder without Finder: list a folder, find files by words (query), read a document, PDF, Excel or PowerPoint file as text or every document of a folder in one call (path: the folder), make_folder, move files (names or patterns such as *.png) into a folder (to), batch-rename, append text to a text file, write a new text file (path, text), change words in a text file that is there (path, changes; several files: ONE call, path the folder and files [{file, changes}], or names and changes when it is the same in each), unzip archives (path: one or the folder of them, to, names: only these, such as *.pdf, all together in to; broken ones are named, PDFs come with their pages), or make one PDF out of others (pdf: join, reorder, take pages out, turn). " +
   "Use rename to rename multiple files in one call instead of renaming one by one in Finder/Explorer. Use read_pdf to read tables or text from a PDF directly.";
 
 export const FILES_PROPERTIES = {
-  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture", "pdf", "append", "write", "change"] },
+  action: { type: "string", enum: ["list", "find", "read", "rename", "move", "make_folder", "read_pdf", "zip", "picture", "pdf", "append", "write", "change", "unzip"] },
   path: { type: "string", description: "The folder, or the file; relative to ~, Desktop or Documents" },
   query: { type: "string", description: "find: words in the file name or text" },
-  names: { type: "array", items: { type: "string" }, description: "move, picture: names or patterns (*.png) in path; change: files that get the same changes" },
+  names: { type: "array", items: { type: "string" }, description: "move, picture, unzip: names or patterns (*.png); change: files that get the same changes" },
   to: { type: "string", description: "move: the folder to move into, made when missing; zip, picture, pdf: the new file's name; a folder of pictures: \"Small/*.jpg\"" },
   files: { type: "array", description: "pdf: the PDFs and pictures in their order, each a name or {file, pages: \"2-4, 7\", turn}; change: [{file, changes}]", items: {} },
   zip: { type: "boolean", description: "move: also zip `to`" },
