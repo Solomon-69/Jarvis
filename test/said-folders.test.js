@@ -18,3 +18,13 @@ test("the folder is found by its name, before or after the word, and also mishea
 test("nothing goes along when no folder was named, or none is like it", () => {
   for (const said of ["Open the lake trip page", "Make a new folder called Violin lessons on my desktop", "Which folder is the biggest?", "", "I work in the bakery"]) assert.deepEqual(names(said), [], said);
 });
+
+test("a folder is known without the word, when its name stands after in or from, with what is named inside it", () => {
+  for (const f of ["Documents/Garden club/Club papers", "Documents/Garden club/Letters"]) mkdirSync(join(home, f), { recursive: true });
+  for (let i = 0; i < 30; i++) writeFileSync(join(home, `Documents/Garden club/a${i}.txt`), "x"); writeFileSync(join(home, "Documents/Garden club/Party guests.txt"), "x");
+  const [club, ...rest] = saidFolders("Make the seating plan from Party guests.txt in Garden club as an Excel file", { home });
+  assert.equal(basename(club.path), "Garden club"); assert.equal(club.holds[0], "Party guests.txt"); assert.equal(club.holds.length + club.more, 33); assert.deepEqual(rest, []);
+  assert.deepEqual(names("Make a contents page for the papers in Garden club, Club papers"), ["Garden club", "Club papers"]);
+  assert.deepEqual(names("Find the bill in my documents, garden club"), ["Garden club"]); assert.deepEqual(names("Copy the files from work"), ["Work"]);
+  for (const said of ["I was in work all day", "The garden club meets on Friday", "Write a letter to the garden clubs", "What's the weather in Garden City?"]) assert.deepEqual(names(said), [], said);
+});
