@@ -3,7 +3,7 @@
 import { place, placesOn } from "./facts.js";
 import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
 
-const FIRST_MS = 500, AGAIN_MS = 350, LAST_MS = 7000, FOLLOW_MS = 3800, STANDS_MS = 1500, LITTLE = 200, EACH_NAME = 2, MOST = 8, OWN_PAGE = 650, MORE_MS = 3500, LEAD = 6;
+const FIRST_MS = 500, AGAIN_MS = 200, LAST_MS = 7000, STANDS_MS = 1500, LITTLE = 200, READY = 800, EACH_NAME = 2, MOST = 8, OWN_PAGE = 450, MORE_MS = 4000, WHOLE_MS = 8500, LEAD = 10;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Facts that have several values (an adult and a child, summer and winter), and that the place itself knows best. */
@@ -42,6 +42,8 @@ export class One {
 export class PageOne extends One {
   constructor(url, facts) { super(host(url), facts, url); }
   find(text) { return this.facts.map((f) => placesOn(text, f, OWN_PAGE)); }
+  /** A page that says everything is over at once, without a second look. */
+  read(text, tab, since) { super.read(text, tab, since); if (this.text.length > READY && this.facts.every((f, i) => enough(f, this.found[i]))) this.done = true; }
   say(n) {
     const inner = n === " ", head = inner ? `   ${this.at ?? this.url}` : `${n}. ${this.at ?? this.url}${this.title ? ` “${this.title.slice(0, 70)}”` : ""}`, more = this.pages.filter((p) => p.text && p.found.some(Boolean));
     if (!this.text && !more.length) return `${head}: the page could not be read`;
@@ -135,47 +137,64 @@ export async function closeAll({ window, own }, tabs, { script }) {
   if (own) await script(CLOSE_OWN(window, tabs.map((t) => t.url)), { timeout: 2000 }).catch(() => {});
 }
 
+const rootOf = (o) => { while (o.of) o = o.of; return o; }, depthOf = (o) => (o.of ? 1 + depthOf(o.of) : 0);
 /** What nobody has said yet of the place whose page this is: another page of the same site counts too. */
-const missingOn = (o, all) => { const same = all.filter((p) => host(p.at ?? p.url) === host(o.at ?? o.url)); return o.facts.filter((f) => OFFICIAL.test(f) && !same.some((p) => enough(f, p.found[p.facts.indexOf(f)]))); };
+const missingOn = (o, all) => { const same = all.filter((p) => p instanceof PageOne && host(p.at ?? p.url) === host(o.at ?? o.url)); return rootOf(o).facts.filter((f) => OFFICIAL.test(f) && !same.some((p) => enough(f, p.found[p.facts.indexOf(f)]))); };
+/** A name is finished when the site that the search puts first has said everything; nobody waits for the other pages about it then. */
+const settled = (o, all) => { const top = rootOf(o).top; return !!top && top.done && !missingOn(top, all).length; };
 
-/** Pages by their address: all loading at once, each read as soon as it stands, and closed again unless they are to stay. One that is gone or does not say
- * the hours or prices leads on, in the same go, to the page of its site that does: { o.pages }. */
-export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS }) {
+/** Pages all loading at once, each read as soon as it stands, and closed again unless they are to stay. Each leads on by itself, without waiting for the
+ * others: a search to the best pages about its name, and a page that is gone or does not say the hours or prices to the page of its site that does. */
+export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log }) {
+  await closing; // the tabs of the look_up before this one
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
   let searches = 0;
-  const open = () => every.filter((o) => !o.done && now() - o.from < (o.of ? more : last));
+  const open = () => every.filter((o) => !o.done && now() - from < whole && now() - o.from < (o.of ? more : last) && !(o.of && settled(o, every)));
+  const facts = (o) => o.facts.filter((f, k) => OFFICIAL.test(f) || !o.found[k]);
   /** The pages these ones lead to are opened at once, while the others are still loading. */
   const lead = async (some) => {
-    const ask = some.map((o) => [o, missingOn(o, every)]).filter(([o, m]) => m.length && !every.some((p) => p.of && !p.done && host(p.url) === host(o.at ?? o.url)));
-    if (!ask.length || every.length >= all.length + LEAD) return;
-    const html = String(await script(SOURCES(at.window, ask.map(([o]) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001"), fresh = [];
-    for (const [i, [o, missing]] of ask.entries()) {
-      const links = nextLinks(html[i], o.at ?? o.url, missing, seen), gone = isGone(o.title, o.text), way = links.length ? links : gone && searches < 3 ? [searchSite(o.at ?? o.url, missing)].filter(Boolean) : [];
+    const ask = some.filter((o) => (o instanceof PageOne ? depthOf(o) < (o.of && !(rootOf(o) instanceof PageOne) ? 2 : 1) && (!o.of || o === rootOf(o).top || rootOf(o) instanceof PageOne) && missingOn(o, every).length && !every.some((p) => p !== o && p.of && !p.done && host(p.url) === host(o.at ?? o.url)) : o.found.some((f) => !f) || o.facts.some((f) => OFFICIAL.test(f))));
+    if (!ask.length) return;
+    const html = String(await script(SOURCES(at.window, ask.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001"), fresh = [];
+    for (const [i, o] of ask.entries()) {
+      const isPage = o instanceof PageOne, missing = isPage ? missingOn(o, every) : facts(o);
+      const links = isPage ? nextLinks(html[i], o.at ?? o.url, missing, seen) : bestLinks(html[i] ?? "", o.name).slice(0, all.length > MOST / EACH_NAME ? 1 : EACH_NAME);
+      const way = links.length ? links : isPage && !o.of && isGone(o.title, o.text) && searches < 3 ? [searchSite(o.at ?? o.url, missing)].filter(Boolean) : [];
       if (!links.length && way.length) searches++;
-      for (const u of way) if (!seen.has(u) && every.length + fresh.length < all.length + LEAD) { seen.add(u); fresh.push(Object.assign(new PageOne(u, missing), { of: o })); }
+      for (const u of way) if (!seen.has(u) && every.length + fresh.length < all.length + LEAD) { seen.add(u); const p = Object.assign(new PageOne(u, missing), { of: o }); if (!isPage) o.top ??= p; fresh.push(p); }
     }
     if (!fresh.length) return;
     const got = await script(ADD(at.window, fresh.map((p) => p.url)), { timeout: 5000 }).catch(() => "");
     if (!/^\d+$/.test(String(got).trim())) return;
-    fresh.forEach((p, i) => { p.index = Number(got) + i; p.from = now(); p.of.pages.push(p); every.push(p); });
+    fresh.forEach((p, i) => { p.index = Number(got) + i; p.from = now(); rootOf(p).pages.push(p); every.push(p); });
   };
   try {
     for (let ms = FIRST_MS; open().length; ms = AGAIN_MS) {
       await pause(ms); signal?.throwIfAborted?.();
       const some = open(), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001");
-      some.forEach((o, i) => { const [url, title, text] = (got[i] ?? "").split("\u0002"); if (url && text) { o.title = title; o.read(text, { url }, now() - o.from); if (o.still && isGone(title, text)) o.done = true; if (o.at) seen.add(o.at); } });
-      const over = some.filter((o) => !o.of && !o.led && o.text && (o.done || now() - o.from >= last));
+      some.forEach((o, i) => {
+        const [url, title, text] = (got[i] ?? "").split("\u0002");
+        if (!url || !text || (!(o instanceof PageOne) && !/\/\/(?:www\.)?google\.[\w.]+\/search/.test(url))) return; // a search that asks for a consent first says nothing yet
+        o.title = title; o.read(text, { url }, now() - o.from); seen.add(url);
+        if (o.still && isGone(title, text)) o.done = o.gone = true;
+        if (o.done) o.over = now() - from;
+      });
+      const over = some.filter((o) => !o.led && o.text && (o.done || now() - o.from >= last || (!(o instanceof PageOne) && o.text.length > READY))); // the links of a search stand there before its text is at rest
       for (const o of over) o.led = true;
-      if (over.length) await lead(over);
+      if (over.length && now() - from < whole - 1500) await lead(over);
     }
   } finally {
+    log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
     const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
-    if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script });
+    if (away.length) closing = closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }).catch(() => {}); // nobody waits for it but the next one
   }
 }
+let closing = Promise.resolve();
+/** When the tabs that were only read are gone again. */
+export const tabsClosed = () => closing;
 
-const NEVER = /(?:^|\.)(?:google|gstatic|googleusercontent|youtube|facebook|instagram|tiktok|pinterest|reddit|x|twitter)\.\w/i, SELLERS = /tripadvisor|viator|getyourguide|klook|tiqets|headout|expedia|booking|musement|civitatis|groupon|wikipedia|guide|tours?\b|trip|travel|tickets?\b|pass\b/i;
+const NEVER = /(?:^|\.)(?:google|gstatic|googleusercontent|youtube|facebook|instagram|tiktok|pinterest|reddit|x|twitter)\.\w/i, SELLERS = /tripadvisor|viator|getyourguide|klook|tiqets|headout|expedia|booking|musement|civitatis|groupon|wikipedia|guide|tours?\b|hotels?\b|hostel|blog|rent|trip|travel|tickets?\b|pass\b/i;
 /** The best pages of a search for this name, from the page's own source: the place itself before those who sell tickets to it. */
 export function bestLinks(html, name) {
   const words = plain(name).split(" ").filter((w) => w.length > 3), seen = new Set(), found = [];
@@ -184,20 +203,10 @@ export function bestLinks(html, name) {
     if (!h || NEVER.test(h) || seen.has(url) || !/^[\x21-\x7e]+$/.test(url) || url.length > 300 || /\.(?:pdf|jpe?g|png|css|js)(?:$|\?)/i.test(url)) continue;
     seen.add(url);
     found.push({ url, h, score: words.filter((w) => plain(h).replace(/ /g, "").includes(w.slice(0, 6))).length * 2 - (SELLERS.test(h) ? 4 : 0) - found.length * 0.5 });
-    if (found.length > 9) break;
+    if (found.length > 19) break;
   }
-  return found.sort((a, b) => b.score - a.score).slice(0, EACH_NAME).map((f) => f.url);
-}
-
-/** The second look: the places' own pages, for hours, prices and what the search did not say. */
-export async function follow(all, mine, deps) {
-  if (!mine) return;
-  const some = all.filter((o) => o.index && o.text && (o.found.some((f) => !f) || o.facts.some((f) => OFFICIAL.test(f))));
-  if (!some.length) return;
-  const sources = String(await deps.script(SOURCES(mine.window, some.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001");
-  some.forEach((o, i) => { const facts = o.facts.filter((f, k) => OFFICIAL.test(f) || !o.found[k]); o.pages = bestLinks(sources[i] ?? "", o.name).map((u) => new PageOne(u, facts)); });
-  const each = some.length > MOST / EACH_NAME ? 1 : EACH_NAME;
-  for (const o of some) o.pages = o.pages.slice(0, each);
-  const pages = some.flatMap((o) => o.pages);
-  if (pages.length) await readPages(pages, { ...deps, last: FOLLOW_MS }).catch((e) => { if (deps.signal?.aborted) throw e; });
+  const own = (f) => words.some((w) => plain(f.h).replace(/ /g, "").includes(w.slice(0, 6)));
+  const early = found.slice(0, 8).filter((f) => !SELLERS.test(f.h)), first = early[0] && !own(early[0]) ? early.find(own) ?? early[0] : early[0]; // what the search puts first is mostly the place itself, but a stranger's page about it is not (Antwerp Zoo)
+  const rest = found.filter((f) => f !== first).sort((a, b) => (b === early[0]) - (a === early[0]) || b.score - a.score); // and the first one is read too when its address does not carry the name (hrad.cz)
+  return [...(first ? [first] : []), ...rest].slice(0, EACH_NAME).map((f) => f.url);
 }

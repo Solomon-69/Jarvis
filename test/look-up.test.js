@@ -24,6 +24,7 @@ class Safari {
     if (/set all to/.test(s)) { const first = this.tabs.length + 1; this.t += GO; for (const u of urlsIn(s)) { this.opened.push(u); this.tabs.push({ url: u, at: this.t }); } return `7,${first},0`; }
     if (/source of tab/.test(s)) return "";
     if (/close (?:tab|window)/.test(s)) { this.closed = (this.closed ?? 0) + (s.match(/close tab/g)?.length ?? 0); return "0"; }
+    if (/set t to tab/.test(s)) { this.texts++; return [...s.matchAll(/set t to tab (\d+) of window id 7/g)].map(([, i]) => { const t = this.tabs[i - 1]; assert.ok(!t.private); return `${this.shown(t)}\u0002${this.name(t) ?? "Page"}\u0002${this.now_(t)}\u0001`; }).join(""); }
     if (/text of tab/.test(s)) { this.texts++; return [...s.matchAll(/if URL of tab (\d+) of window id 7 is "([^"]*)"/g)].map(([, i, u]) => { const t = this.tabs[i - 1]; assert.equal(this.shown(t), u); assert.ok(!t.private, "a page that has nothing to do with it is never read"); return `${this.now_(t)}\u0001`; }).join(""); }
     return this.tabs.map((t, i) => (/google\.|wikipedia\.org\//.test(this.shown(t)) ? `7\t${i + 1}\t${this.shown(t)}\t${this.name(t) ?? "Page"} - Safari\n` : "")).join("");
   };
@@ -113,7 +114,7 @@ const [A, B] = ["https://zoo.example/visit", "https://castle.example/tickets"];
 test("pages by their address load at once, each says what it holds of each fact, and their tabs are closed again", async () => {
   const s = new Tabs({ [A]: ZOO, [B]: CASTLE }, { on: { [B]: "https://castle.example/en/tickets" } }), r = await runLookUp({ pages: [A, B], facts: ["opening hours", "adult price", "child price"] }, { rt }, s.deps());
   assert.match(r.text, /^ok: read 2 of 2 pages, their tabs are closed again\./);
-  assert.match(r.text, /1\. https:\/\/zoo\.example\/visit[^]*opening hours: .*10:00 - 18:00 daily[^]*adult price: .*£24\.50[^]*child price: .*£15\.75/);
+  assert.match(r.text, /1\. https:\/\/zoo\.example\/visit[^]*opening hours: .*10:00 - 18:00 daily[^]*adult price, child price: .*£24\.50.*£15\.75/);
   assert.match(r.text, /2\. https:\/\/castle\.example\/en\/tickets[^]*9:30am to 6pm[^]*£21\.50[^]*£12\.90/);
   assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
   assert.ok(s.t < LOAD + 1200, `${s.t} ms`);
@@ -136,9 +137,10 @@ test("hours and prices: the places' own pages are read after the search in the s
   assert.match(r.text, /1\. Edinburgh Zoo[^]*edinburghzoo\.org\.uk\/visit\?a=1&b=2[^]*£15\.75[^]*2\. Edinburgh Castle[^]*edinburghcastle\.scot\/tickets[^]*£12\.90/);
   assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]); assert.ok(s.t < 8500, `${s.t} ms`);
 });
-test("the best links of a search: the place itself first, never the search engine, no file and no address with odd letters", async () => {
+test("the best links of a search: what stands first there and what carries the name, never the search engine, no file and no address with odd letters", async () => {
   const { bestLinks } = await import("../src/agent/look-up/pages.js");
   assert.deepEqual(bestLinks('href="https://www.tripadvisor.com/a" href="https://www.gstatic.com/x" href="https://visit.example/castle" href="https://www.edinburghcastle.scot/visit" href="https://a.example/x.pdf" href="https://b.example/ü"', "Edinburgh Castle"), ["https://www.edinburghcastle.scot/visit", "https://visit.example/castle"]);
+  assert.deepEqual(bestLinks('href="https://www.hrad.cz/en/tickets" href="https://castleofprague.com/tickets/" href="https://praguetours.example/castle"', "Prague Castle"), ["https://castleofprague.com/tickets/", "https://www.hrad.cz/en/tickets"]);
   assert.deepEqual(bestLinks("", "x"), []);
 });
 
@@ -163,4 +165,10 @@ test("what is enough: hours of a day are not those of May, and a child's price s
   for (const [f, w, yes] of [["opening hours in May", "Open today 10.00–17.00", false], ["opening hours in May", "September – May: 10:00–17:00", true], ["opening hours", "Daily 9-17", true], ["child price", "Adult 240 SEK", false], ["child price", "Under 7: free", true], ["adult price", "240 SEK", true], ["adult price", null, false]]) assert.equal(enough(f, w), yes, `${f}: ${w}`);
   assert.ok(isGone("Page not found", "")); assert.ok(!isGone("Visit", "x".repeat(2000)));
   assert.deepEqual(nextLinks('<a href="/tickets">Tickets</a>', "https://a.example/visit", ["price"], new Set(["https://a.example/tickets"])), []); assert.deepEqual(nextLinks('<a href="/tickets">Tickets</a>', "not an address", ["price"]), []);
+});
+
+test("a price list: an amount that stands alone gets the short line above it", async () => {
+  const { placesOn } = await import("../src/agent/look-up/facts.js"), page = "Tickets\nMain circuit\nFull price\n450 CZK\nReduced (6-16 years)\n300 CZK\nFamily\n950 CZK\nThe park in Lány is free of charge.\nPhone 224 372 423";
+  const said = placesOn(page, "child ticket price"); assert.match(said, /Full price: 450 CZK/); assert.match(said, /Reduced \(6-16 years\): 300 CZK/); assert.doesNotMatch(said, /224/);
+  assert.equal(placesOn("Nothing here", "child ticket price"), null);
 });

@@ -70,17 +70,32 @@ export function place(text, name, fact) {
   return `${from ? "…" : ""}${cut}${from + LONGEST < best.line.length ? "…" : ""}`;
 }
 
-const EACH = 420;
+const PRICED = new RegExp(MONEY, "iu"), EACH = 420, LISTED = /\b(?:price|prices|cost|costs|fee|fare|ticket|tickets|admission|hours|times)\b/;
+/** A price list or a table of hours as "Reduced: 200 CZK": there the amount stands alone, and only the short line above or before it says whose it is. The
+ * ticket page of Prague Castle gave nothing but the free park at Lány before (28 Dec 2026). */
+function listed(text, need, hours) {
+  const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/[\s\u00a0]+/g, " ").trim()).filter(Boolean), out = [];
+  const every = new RegExp(need.source, "giu"), bare = (l) => l.replace(every, "").replace(/[^\p{L}]/gu, "").length < 4;
+  all.forEach((l, i) => {
+    if (l.length > 140 || !need.test(l) || (hours && (PRICED.test(l) || /\bages?\b/i.test(l)))) return;
+    let k = i - 1; while (k > i - 5 && k >= 0 && bare(l) && need.test(all[k]) && bare(all[k])) k--; // two amounts beside each other belong to one name
+    const label = bare(l) && all[k]?.length < 90 && !bare(all[k]) ? all[k].replace(/:$/, "") : null;
+    if (label || !bare(l)) out.push(label ? `${label}: ${l}` : l);
+  });
+  return [...new Set(out)];
+}
 /** What the page of one place, opened by its address, says of `fact`: up to EACH characters in the page's own words, or null. The name counts for
  * nothing here, since the whole page is about it; the fact's own words do ("child price": also the line with "Child"). */
 export function placesOn(text, fact, each = EACH) {
   const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x));
   const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)));
-  if (!lines.length) return null;
+  const LIST = need && LISTED.test(plain(fact)) ? listed(text, need, /\b(?:hours|times)\b/.test(plain(fact))) : [];
+  if (!lines.length && !LIST.length) return null;
   const hits = (l) => { const low = ` ${plain(l)} `; return own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
   // "10:00 - 18:00 daily" says little without the short line above it: "April to September".
   const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), above = (l) => { const i = l.length < 60 ? all.indexOf(l) : -1, b = all[i - 1]; return i > 0 && b.length < 40 && !lines.some((x) => x.startsWith(b)) ? `${b}: ${l}` : l; };
+  for (const l of LIST) if (!lines.some((x) => x.includes(l) || (l.includes(x) && x.length > 12))) lines.push(l);
   let room = each;
-  const kept = lines.map((l, i) => ({ l: above(l).slice(0, LONGEST), i, n: hits(l) })).filter((x) => x.n || !w.strong.length).sort((a, b) => b.n - a.n || a.i - b.i).filter((x) => room >= x.l.length + 3 && (room -= x.l.length + 3));
+  const kept = lines.map((l, i) => ({ l: above(l).slice(0, LONGEST), i, n: hits(l) })).map((x) => (LIST.includes(lines[x.i]) ? { ...x, l: lines[x.i], n: x.n + 1 } : x)).filter((x) => x.n || !w.strong.length).sort((a, b) => b.n - a.n || a.i - b.i).filter((x) => room >= x.l.length + 3 && (room -= x.l.length + 3));
   return kept.length ? kept.sort((a, b) => a.i - b.i).map((x) => x.l).join(" | ") : null;
 }
