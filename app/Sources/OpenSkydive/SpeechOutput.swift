@@ -103,8 +103,7 @@ final class SpeechOutput {
     func bargeIn(_ partial: String) -> Bool {
         guard isSpeaking else { return false }
         let said = Set(recentLines.flatMap(Self.units))
-        let own = Self.units(partial).filter { !said.contains($0) && !Self.nods.contains($0) }
-        guard own.count >= 2 else { return false }
+        guard OwnVoice.somebodyElse(heard: Self.units(partial), said: said, nods: Set(Self.nods)) else { return false }
         stop("barge-in \(partial)")
         return true
     }
