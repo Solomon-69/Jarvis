@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { View } from "../src/fast/view.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -265,6 +266,17 @@ test("the closing words of the task before are no answer to the next one, which 
   assert.equal(await runs.channel.plainEnd("The page is saved in your Documents."), null); assert.equal(run.result, undefined);
   await tick(); await tick(); assert.equal(run.reached, true);
   await runs.channel.plainEnd("It takes 20 minutes."); assert.equal(run.result.text, "It takes 20 minutes.");
+});
+
+test("a task that comes while the session is being renewed waits for the next one", async () => {
+  const rt = fakeRuntime(), got = [], view = new View(); let leave = () => {};
+  rt.log = (m) => { if (/^channel thread .*-> one/.test(m)) { leave(); setTimeout(() => runs.channel.join({ client: "claude-code", bridge: "two", view: new View(), write: (x) => got.push(["two", x]) }), 150); } }; // it goes while the screen is being read
+  const runs = new RunManager(rt);
+  leave = runs.channel.join({ client: "claude-code", bridge: "one", view, write: (m) => got.push(["one", m]) });
+  const run = runs.start("show me the way in Maps");
+  const until = Date.now() + 3000; while (!got.length && !run.result && Date.now() < until) await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal(run.result, undefined); assert.equal(got[0]?.[0], "two");
+  run.stop();
 });
 
 test("a task goes on in a new session when the one that worked on it is lost, and is not given twice to one that comes back", async () => {

@@ -155,7 +155,9 @@ export class Channel {
     if (!b.view) return this.send({ type: "task", run_id: run.id, thread_id: t.id, text });
     const whole = await fastTask(run, b.view, known && !done ? instruction : text); // with what is on the screen, already read
     if (run.result) return true; // stopped meanwhile
-    return this.attached() === b ? this.send({ type: "task", run_id: run.id, thread_id: t.id, text: whole }) : this.sendTask(run, fresh);
+    if (this.attached() === b) return this.send({ type: "task", run_id: run.id, thread_id: t.id, text: whole });
+    if (!this.attached()) await this.waitAttach(); // the session was renewed while the screen was read: the next one is there in half a second (c4, 28 Dec 2026: "no agent is connected")
+    return run.result ? true : this.sendTask(run, fresh);
   }
 
   // agent.decider: "auto" (default) delegates when an agent is attached, or when the built-in planner
