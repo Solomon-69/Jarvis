@@ -15,10 +15,13 @@ const SECRET = /pass ?(?:word|code|phrase)|\bpin\b|card number|security code|\bl
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const quoted = (s) => `"${String(s).replace(/["\\]/g, "")}"`, asked = (u) => { try { return new URL(u).searchParams.get("q") ?? ""; } catch { return ""; } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Said after what was read: the same page was read three times in one task to be surer of a price that stood there already (c3, 28 Dec 2026). */
+/** Said after what was read: the same page was read three times in one task to be surer of a price that stood there already (c3, 28 Dec 2026). And Claude
+ * checked first and wrote afterwards: 13 to 25 s of waiting between the first facts and the table (c17 to c19). Writing takes it longer than a look_up takes, so
+ * both go into one answer, and only what turns out different is changed. */
+const NOW_THEN = "Is something to be written, write all of it in THIS answer with what stands here (“from €20” is a good price where it changes by the day; what is not certain is said so). What must be surer goes into the same answer BEFORE it, as one look_up for all of it together; after that only change what turned out different (edit_table: cells). Never look up first and write in a later answer, and never click through a site for one figure";
 const ENOUGH = (all) => {
   const gaps = all.map((o) => [o.name, gapsOf(o)]).filter(([, g]) => g.length);
-  return `\n(The place's own page counts before others, and the newest before older ones. ${gaps.length ? `Still missing: ${gaps.map(([n, g]) => `${n}: ${g.join(", ")}`).join("; ")}. Only if the task needs it, one more look_up for all of that together; what is missing after it is said to the user as not found.` : "Everything asked for is here: no more look_up, go on with the task now."})`;
+  return `\n(The place's own page counts before others, and the newest before older ones. ${gaps.length ? `Still missing: ${gaps.map(([n, g]) => `${n}: ${g.join(", ")}`).join("; ")}; what one more look_up does not find is said to be not found.` : "Everything asked for is here: go on with the task now."} ${NOW_THEN}.)`;
 };
 const PAGE = /^https?:\/\/[\w.-]+\.[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
 const list = (v) => [...new Set((Array.isArray(v) ? v : typeof v === "string" ? v.split(/\s*[|;]\s*/) : []).map((s) => String(s ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))];

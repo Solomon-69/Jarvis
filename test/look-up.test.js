@@ -162,8 +162,8 @@ test("a page that is gone and leads nowhere is searched for on its own site; oth
   await runLookUp({ pages: [A], facts: ["year founded"] }, { rt }, t.deps()); assert.equal(t.added, undefined);
 });
 test("at the end it says what is still missing, or that nothing is", async () => {
-  const s = new Tabs({ [A]: ZOO, [B]: CASTLE }); assert.match((await runLookUp({ pages: [A, B], facts: ["opening hours", "child price"] }, { rt }, s.deps())).text, /Everything asked for is here: no more look_up/);
-  const t = new Tabs({ [A]: ZOO, [B]: "Nothing about it on this page at all" }); assert.match((await runLookUp({ pages: [A, B], facts: ["child price"] }, { rt }, t.deps())).text, /Still missing: castle\.example: child price\./);
+  const s = new Tabs({ [A]: ZOO, [B]: CASTLE }); assert.match((await runLookUp({ pages: [A, B], facts: ["opening hours", "child price"] }, { rt }, s.deps())).text, /Everything asked for is here: go on with the task now\..*in THIS answer/);
+  const t = new Tabs({ [A]: ZOO, [B]: "Nothing about it on this page at all" }); assert.match((await runLookUp({ pages: [A, B], facts: ["child price"] }, { rt }, t.deps())).text, /Still missing: castle\.example: child price;/);
 });
 test("what is enough: hours of a day are not those of May, and a child's price speaks of children", async () => {
   const { enough, isGone, nextLinks } = await import("../src/agent/look-up/next-links.js");

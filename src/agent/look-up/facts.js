@@ -4,7 +4,7 @@ import { passages } from "../../fast/passages.js";
 
 const UNIT = String.raw`\d[\d\s.,\u00a0\u202f]*[\s\u00a0\u202f-]?(?:km|kilomet(?:re|er)s?|kilomètres?|m|met(?:re|er)s?|mètres?|cm|mm|ft|feet|miles?|mi|in(?:ches)?|au|light[- ]years?)\b`;
 const YEAR = String.raw`\b(?:ad|bc) ?\d{1,4}\b|\b(?:1\d{3}|20\d\d|[1-9]\d{0,2} (?:bc|ad|bce|ce))\b|\b\d{1,2}(?:st|nd|rd|th) century`, COUNT = String.raw`\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty)\b`;
-const MONEY = String.raw`[€$£¥]\s?\d|\b(?:dkk|sek|nok|isk|huf|pln|czk|eur|gbp|usd|chf|kr\.?)\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|dkk|sek|nok|isk|huf|ft|pln|zł|czk|kč|kroner|kronor|billion|million)\b|\bfree\b`;
+const MONEY = String.raw`[€$£¥]\s?\d|\b(?:dkk|sek|nok|isk|huf|pln|czk|eur|gbp|usd|chf|kr\.?)\s?\d|\d[\d.,]*\s?(?:€|£|\$|¥|eur|euros?|usd|dollars?|gbp|pounds?|chf|yen|kr|dkk|sek|nok|isk|huf|ft|pln|zł|czk|kč|kroner|kronor|billion|million)\b|(?<!feel )\bfree\b(?! of charge\?)`;
 /** [what is asked, words that say it, words that only hint at it, what has to stand there with it] */
 const KINDS = [
   [/^(?!.*\bhours\b).*\b(?:closed|closing day|closing days|days? off)\b/, "closed|closes|closing day|closing days|fermé|every day|open daily", "monday|tuesday|wednesday|thursday|friday|holidays", String.raw`\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b|every day|daily|holidays?|\d{1,2} (?:december|january|may)|(?:december|january|may) \d`],
@@ -73,12 +73,14 @@ export function place(text, name, fact) {
 const PRICED = new RegExp(MONEY, "iu"), EACH = 420, LISTED = /\b(?:price|prices|cost|costs|fee|fare|ticket|tickets|admission|hours|times)\b/;
 /** A price list or a table of hours as "Reduced: 200 CZK": there the amount stands alone, and only the short line above or before it says whose it is. The
  * ticket page of Prague Castle gave nothing but the free park at Lány before (28 Dec 2026). */
+const BUTTON = /^(?:more info\w*|read more|learn more|buy|book|order|select|add|view)\b[^:]{0,24}$/i;
+const FROM = /\b(?:from|starting(?: at| from)?|vanaf|ab|à partir de|desde|da|p\.? ?p\.?|per person|each)\b/giu;
 function listed(text, need, hours) {
   const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/[\s\u00a0]+/g, " ").trim()).filter(Boolean), out = [];
-  const every = new RegExp(need.source, "giu"), bare = (l) => l.replace(every, "").replace(/[^\p{L}]/gu, "").length < 4;
+  const every = new RegExp(need.source, "giu"), bare = (l) => BUTTON.test(l) || l.replace(every, "").replace(FROM, "").replace(/[^\p{L}]/gu, "").length < 4;
   all.forEach((l, i) => {
-    if (l.length > 140 || !need.test(l) || (hours && (PRICED.test(l) || /\bages?\b/i.test(l)))) return;
-    let k = i - 1; while (k > i - 5 && k >= 0 && bare(l) && need.test(all[k]) && bare(all[k])) k--; // two amounts beside each other belong to one name
+    if (l.length > 140 || l.endsWith("?") || !need.test(l) || (hours && (PRICED.test(l) || /\bages?\b/i.test(l)))) return;
+    let k = i - 1; while (k > i - 6 && k >= 0 && bare(l) && bare(all[k])) k--; // two amounts beside each other, or "from" above an amount, belong to the name above them
     const label = bare(l) && all[k]?.length < 90 && !bare(all[k]) ? all[k].replace(/:$/, "") : null;
     if (label || !bare(l)) out.push(label ? `${label}: ${l}` : l);
   });
