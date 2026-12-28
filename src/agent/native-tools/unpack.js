@@ -3,7 +3,7 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statfsSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { notThere } from "../../rules/near-names.js";
-import { exec, resolveHomePath } from "./sh.js";
+import { exec, jxa, resolveHomePath } from "./sh.js";
 
 const ARCHIVE = /\.(?:zip|tar|tgz|tbz2?|txz|tar\.(?:gz|bz2|xz)|7z|rar)$/i, MOST = 200, TIME = 120_000;
 const wild = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, "i");
@@ -24,8 +24,8 @@ function free(dir, name, from) {
 export async function pageCounts(files, run = exec) {
   const pdfs = files.filter((f) => /\.pdf$/i.test(f)).slice(0, 500);
   if (!pdfs.length) return new Map();
-  const js = `ObjC.import("Quartz"); function run(a) { return JSON.stringify(a.map((f) => { const d = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(f)); return d.isNil() ? 0 : Number(d.pageCount); })); }`;
-  try { const n = JSON.parse(await run("/usr/bin/osascript", ["-l", "JavaScript", "-e", js, ...pdfs], { timeout: 20_000 })); return new Map(pdfs.map((f, i) => [f, n[i]])); } catch { return new Map(); }
+  const js = `ObjC.import("Quartz"); JSON.stringify(${JSON.stringify(pdfs)}.map((f) => { const d = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(f)); return d.isNil() ? 0 : Number(d.pageCount); }))`;
+  try { const n = JSON.parse(await jxa(js, 20_000, run)); return new Map(pdfs.map((f, i) => [f, n[i]])); } catch { return new Map(); }
 }
 async function takeOut(file, tmp, run) {
   const listed = await run("/usr/bin/bsdtar", ["-tvf", file], { timeout: TIME });
