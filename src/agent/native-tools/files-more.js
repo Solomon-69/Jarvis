@@ -5,6 +5,7 @@ import { notThere } from "../../rules/near-names.js";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
+import { changeText } from "./change-text.js";
 import { picture, zip } from "./files-make.js";
 import { pdf } from "./files-pdf.js";
 import { OFFICE, officeText } from "./office-text.js";
@@ -128,7 +129,7 @@ async function move({ path, to, names, zip: zipped }, { run, home }) {
   return { text: zipped ? `${done}\n${(await zip({ path: target }, { run, home })).text}` : done };
 }
 
-const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append, write };
+const ACTIONS = { find, read, make_folder: makeFolder, move, zip, picture, pdf, append, write, change: changeText };
 export const isMore = (action) => Object.hasOwn(ACTIONS, action);
 
 export async function runMore(action, args, { run = exec, home = homedir() } = {}) {
