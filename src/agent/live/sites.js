@@ -2,6 +2,8 @@
 import { isWork } from "../instant-doubt.js";
 /** A way, or words that point back ("from there"), is no place: "how to get from there to the SS Great Britain" opened Great Britain Rock in Australia (28 Dec 2026). */
 const A_WAY = /\b(?:how|way|ways|route|routes|directions?|get|getting|from|between|there|here|by (?:car|bus|train|bike|foot|public))\b/i;
+/** Words that name nothing yet: "show me" alone, half of a sentence, opened Maine. */
+const NO_NAME = /^(?:me|us|it|that|this|them|the|a|an|my|our|where|what|which|when)$/i;
 
 const q = encodeURIComponent;
 /** name -> [address, the address of a search there]. */
@@ -73,7 +75,7 @@ export function webPart(text, at = {}) {
   if ((m = /^(?:click(?: on)?|press|tap)\s+(?:the\s+|on\s+)?((?!it$|that$|this$|there$).{2,40})$/i.exec(t)) && at.site && !NTH[m[1].split(" ")[0].toLowerCase()])
     return { calls: [call("first_rule", { act: `click ${m[1]}`, place: at.site, site: true })], at: { site: at.site }, ends: true };
   if ((m = /^(?:open|go to|show(?: me)?)\s+(?:the\s+|my\s+)?(downloads|documents|desktop|pictures|movies|music|applications)\s+folder$/i.exec(t))) return { calls: [call("show_place", { folder: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })], at: { app: "Finder", site: null }, ends: false };
-  if (at.app === "Maps" && (m = /^(?:search(?: for)?|find|look for|look up|show(?: me)?|go to|zoom (?:in )?(?:on|to))\s+(?:me\s+)?(.+)$/i.exec(t)) && !siteNamed(m[1]) && !A_WAY.test(m[1])) return { calls: [call("show_place", { map: m[1] })], at: { app: "Maps", site: null }, ends: true };
+  if (at.app === "Maps" && (m = /^(?:search(?: for)?|find|look for|look up|show(?: me)?|go to|zoom (?:in )?(?:on|to))\s+(?:me\s+)?(.+)$/i.exec(t)) && !siteNamed(m[1]) && !A_WAY.test(m[1]) && !NO_NAME.test(m[1].trim())) return { calls: [call("show_place", { map: m[1] })], at: { app: "Maps", site: null }, ends: true };
   if (at.app === "Notes" && /^(?:make|create|start|open|add) (?:a |an? )?(?:new |empty |blank )?note$/i.test(t) || /^open (?:a )?new window$/i.test(t)) return { calls: [call("in_front", { action: "new_window" })], at: {}, ends: false };
   if ((m = /^(?:show me|check|look up|what's|tell me) the weather(?: (?:in|for) (.+))?$/i.exec(t))) return { calls: [call("web_go", { url: SITES.google[1](`weather ${m[1] ?? ""}`.trim()), tab: at.site ? "same" : "new" })], at: { site: "google" }, ends: true };
   if (/^(?:go|take me) back(?: a page)?$/i.test(t) && at.site) return { calls: [call("in_front", { action: "back" })], at: { site: at.site }, ends: true };

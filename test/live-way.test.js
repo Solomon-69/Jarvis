@@ -8,5 +8,6 @@ test("a way is never shown as a place", () => {
   const at = { app: "Maps", site: null };
   assert.ok(!/show_place/.test(JSON.stringify(f("show me how to get from there to the SS Great Britain", at) ?? null)));
   assert.ok(!/show_place/.test(JSON.stringify(f("find the way to the zoo", at) ?? null)));
+  assert.ok(!/show_place/.test(JSON.stringify(f("show me", at) ?? null)));
   assert.match(JSON.stringify(f("show me the Eiffel Tower", at)), /show_place/);
 });

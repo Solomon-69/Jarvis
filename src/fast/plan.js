@@ -2,6 +2,7 @@
 // wait and go from one app to another. They run in order and stop at the first that fails; the answer says what each did (confirmed,
 // unsure, did nothing) and only what is new on the screen. With `say`, the words for the user go out by themselves once every step is
 // known to have worked, so a finished job costs no further thought of the model.
+import { ownKey } from "./own-keys.js";
 import { pdfHint } from "./pdf-hint.js";
 import { doubtLine } from "../agent/proof.js";
 import { isBrowser } from "../agent/weblink.js";
@@ -68,7 +69,7 @@ export function segments(app, written, forms = new Map()) {
     if (hint) return { error: hint };
     if (own) { list.push({ look: { tool: own, args: step[own] ?? {} } }); continue; }
     if (Array.isArray(step.keys)) { // a row of keys, so many times over
-      const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ({ key: String(key) }));
+      const times = Math.max(1, Math.min(60, Math.round(Number(step.repeat) || 1))), row = step.keys.map((key) => ownKey({ key: String(key) }, at));
       if (!at) return { error: "name the app the steps are for" };
       if (row.length * times > 300) return { error: "more than 300 keys in one step" };
       const all = Array.from({ length: times }, () => row.map((k) => ({ ...k }))).flat(), last = list.at(-1);
@@ -76,7 +77,7 @@ export function segments(app, written, forms = new Map()) {
       continue;
     }
     if (!at) return { error: "name the app the steps are for" };
-    const last = list.at(-1), all = presses(step) ?? [step];
+    const last = list.at(-1), all = (presses(step) ?? [step]).map((one) => ownKey(one, at));
     if (all.length > 300) return { error: "more than 300 presses in one step" };
     if (last?.steps && last.app === at) last.steps.push(...all); else list.push({ app: at, steps: all });
   }
