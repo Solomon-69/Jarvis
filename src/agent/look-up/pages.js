@@ -1,8 +1,9 @@
 // Pages read behind the one in front, many at once (native-tools/look-up.js): opened in one go, each read as soon as it stands, and closed again. Four places
 // with their hours and prices took 32 pages one after another and 106 s (c1, 28 Dec 2026). Only in Safari, where Jarvis may already talk to it.
 import { place, placesOn } from "./facts.js";
+import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
 
-const FIRST_MS = 500, AGAIN_MS = 350, LAST_MS = 7000, FOLLOW_MS = 3800, STANDS_MS = 1500, LITTLE = 200, EACH_NAME = 2, MOST = 8, OWN_PAGE = 650;
+const FIRST_MS = 500, AGAIN_MS = 350, LAST_MS = 7000, FOLLOW_MS = 3800, STANDS_MS = 1500, LITTLE = 200, EACH_NAME = 2, MOST = 8, OWN_PAGE = 650, MORE_MS = 3500, LEAD = 6;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Facts that have several values (an adult and a child, summer and winter), and that the place itself knows best. */
@@ -42,10 +43,10 @@ export class PageOne extends One {
   constructor(url, facts) { super(host(url), facts, url); }
   find(text) { return this.facts.map((f) => placesOn(text, f, OWN_PAGE)); }
   say(n) {
-    const head = n === " " ? `   ${this.at ?? this.url}` : `${n}. ${this.at ?? this.url}${this.title ? ` “${this.title.slice(0, 70)}”` : ""}`;
-    if (!this.text) return `${head}: the page could not be read`;
-    const { lines, none } = told(this);
-    return [head, ...lines, ...(none.length && n !== " " ? [`   not on that page: ${none.join(", ")}`] : [])].join("\n");
+    const inner = n === " ", head = inner ? `   ${this.at ?? this.url}` : `${n}. ${this.at ?? this.url}${this.title ? ` “${this.title.slice(0, 70)}”` : ""}`, more = this.pages.filter((p) => p.text && p.found.some(Boolean));
+    if (!this.text && !more.length) return `${head}: the page could not be read`;
+    const { lines, none } = told(this), left = none.filter((f) => !more.some((p) => p.found[p.facts.indexOf(f)]));
+    return [head, ...lines, ...more.map((p) => p.say(" ")), ...(left.length && !inner ? [`   not on ${more.length ? "these pages" : "that page"}: ${left.join(", ")}`] : [])].join("\n");
   }
 }
 
@@ -77,6 +78,15 @@ repeat with i from k to count of all
 make new tab at end of tabs of window id n with properties {URL:item i of all}
 end repeat
 return (n as text) & "," & f & "," & (k - 1)
+end tell`;
+/** More tabs at the end of that window; answers with the place of the first. */
+const ADD = (window, urls) => `tell application "Safari"
+set more to {${urls.map(quoted).join(", ")}}
+set f to (count of tabs of window id ${window}) + 1
+repeat with u in more
+make new tab at end of tabs of window id ${window} with properties {URL:(contents of u)}
+end repeat
+return f as text
 end tell`;
 const READ = (window, at) => `set o to ""
 tell application "Safari"
@@ -125,18 +135,43 @@ export async function closeAll({ window, own }, tabs, { script }) {
   if (own) await script(CLOSE_OWN(window, tabs.map((t) => t.url)), { timeout: 2000 }).catch(() => {});
 }
 
-/** Pages by their address: all loading at once, each read as soon as it stands, and closed again unless they are to stay. */
-export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS }) {
-  const at = await openAll(all.map((o) => o.url), { script }), from = now();
-  all.forEach((o, i) => { o.index = at.first + i; });
+/** What nobody has said yet of the place whose page this is: another page of the same site counts too. */
+const missingOn = (o, all) => { const same = all.filter((p) => host(p.at ?? p.url) === host(o.at ?? o.url)); return o.facts.filter((f) => OFFICIAL.test(f) && !same.some((p) => enough(f, p.found[p.facts.indexOf(f)]))); };
+
+/** Pages by their address: all loading at once, each read as soon as it stands, and closed again unless they are to stay. One that is gone or does not say
+ * the hours or prices leads on, in the same go, to the page of its site that does: { o.pages }. */
+export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS }) {
+  const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
+  all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
+  let searches = 0;
+  const open = () => every.filter((o) => !o.done && now() - o.from < (o.of ? more : last));
+  /** The pages these ones lead to are opened at once, while the others are still loading. */
+  const lead = async (some) => {
+    const ask = some.map((o) => [o, missingOn(o, every)]).filter(([o, m]) => m.length && !every.some((p) => p.of && !p.done && host(p.url) === host(o.at ?? o.url)));
+    if (!ask.length || every.length >= all.length + LEAD) return;
+    const html = String(await script(SOURCES(at.window, ask.map(([o]) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001"), fresh = [];
+    for (const [i, [o, missing]] of ask.entries()) {
+      const links = nextLinks(html[i], o.at ?? o.url, missing, seen), gone = isGone(o.title, o.text), way = links.length ? links : gone && searches < 3 ? [searchSite(o.at ?? o.url, missing)].filter(Boolean) : [];
+      if (!links.length && way.length) searches++;
+      for (const u of way) if (!seen.has(u) && every.length + fresh.length < all.length + LEAD) { seen.add(u); fresh.push(Object.assign(new PageOne(u, missing), { of: o })); }
+    }
+    if (!fresh.length) return;
+    const got = await script(ADD(at.window, fresh.map((p) => p.url)), { timeout: 5000 }).catch(() => "");
+    if (!/^\d+$/.test(String(got).trim())) return;
+    fresh.forEach((p, i) => { p.index = Number(got) + i; p.from = now(); p.of.pages.push(p); every.push(p); });
+  };
   try {
-    for (let ms = FIRST_MS; all.some((o) => !o.done) && now() - from < last; ms = AGAIN_MS) {
+    for (let ms = FIRST_MS; open().length; ms = AGAIN_MS) {
       await pause(ms); signal?.throwIfAborted?.();
-      const some = all.filter((o) => !o.done), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001");
-      some.forEach((o, i) => { const [url, title, text] = (got[i] ?? "").split("\u0002"); if (url && text) { o.title = title; o.read(text, { url }, now() - from); } });
+      const some = open(), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: 4000 }).catch(() => "")).split("\u0001");
+      some.forEach((o, i) => { const [url, title, text] = (got[i] ?? "").split("\u0002"); if (url && text) { o.title = title; o.read(text, { url }, now() - o.from); if (o.still && isGone(title, text)) o.done = true; if (o.at) seen.add(o.at); } });
+      const over = some.filter((o) => !o.of && !o.led && o.text && (o.done || now() - o.from >= last));
+      for (const o of over) o.led = true;
+      if (over.length) await lead(over);
     }
   } finally {
-    if (!keep) await closeAll(at, all.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script });
+    const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
+    if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script });
   }
 }
 
