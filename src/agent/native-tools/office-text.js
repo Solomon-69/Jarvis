@@ -98,6 +98,8 @@ function slides(zip) {
   return [...zip.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => nr(a) - nr(b)).map((n) => `# Slide ${nr(n)}\n${said(n)}`).join("\n\n");
 }
 
+/** Every sheet that has rows: { name, grid }. */
+export const officeSheets = (file) => sheets(parts(readFileSync(file)), Infinity).filter((s) => s.grid.length);
 /** The rows of the first sheet that has any, each a list of words. */
 export const officeRows = (file) => sheets(parts(readFileSync(file)), Infinity).find((s) => s.grid.length)?.grid ?? [];
 

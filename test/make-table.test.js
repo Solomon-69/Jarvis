@@ -79,3 +79,13 @@ test("a long list is summed up by groups and months in one call, lines left out 
   const back = officeRows(join(home, "By month.xlsx")); assert.deepEqual(back[0].map(String), ["Region", "Product", "2026-01", "2026-02", "2026-03", "2026-10", "Total"]); assert.equal(Number(back.at(-1).at(-1)), 40.25);
   assert.match(runMakeTable({ ...ask, only: { colour: "red" } }, { home }).text, /^error: there is no part “colour”/); assert.match(runMakeTable({ ...ask, pivot: { rows: ["Region"] } }, { home }).text, /North \| 3\n/);
 });
+
+test("several sheets in one file: each with its rows, sums and days, formulas look across, one of them changed later", () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "home-"))), to = "~/Week.xlsx", rows = (x) => [["Lesson", "Monday", "Tuesday"], [1, x, "German"], [2, "Sport", ""]];
+  const r = runMakeTable({ to, sheets: [{ name: "5A", rows: rows("Maths") }, { name: "5B/late", rows: rows("English") }, { name: "Costs", rows: [["What", "Price"], ["Balls", 10.5], ["Nets", 20]], sum: { of: "Price" } }, { name: "All", rows: [["What", "Sum"], ["Costs", "=Costs!B2+Costs!B3"]] }] }, { home }).text;
+  assert.match(r, /^ok: made ~\/Week\.xlsx: 4 sheets: “5A” 2 rows; “5B-late” 2 rows; “Costs” 2 rows\. Sums \(Price\): all 30\.50; “All” 1 rows/);
+  const text = officeText(join(home, "Week.xlsx")); assert.match(text, /# Sheet “5A”[\s\S]*Maths[\s\S]*# Sheet “5B-late”[\s\S]*English[\s\S]*# Sheet “Costs”[\s\S]*30\.5[\s\S]*# Sheet “All”[\s\S]*Costs \| 30\.5/);
+  assert.match(runMakeTable({ to, change: { "5B-late!B2": "Music" } }, { home }).text, /^ok/); assert.match(officeText(join(home, "Week.xlsx")), /Maths[\s\S]*Music/);
+  assert.match(runMakeTable({ to, sheets: [{ name: "a", rows: rows("x") }, { name: "A", rows: rows("y") }] }, { home }).text, /^error: two sheets are called/); assert.match(runMakeTable({ to, sheets: [{ name: "Empty", rows: [] }] }, { home }).text, /^error: sheet “Empty”/);
+  assert.match(runMakeTable({ to: "~/a.csv", sheets: [{ name: "a", rows: rows("x") }] }, { home }).text, /^error: only an \.xlsx/); assert.match(runMakeTable({ to, from: "~/x.csv", sheets: [{ rows: rows("x") }] }, { home }).text, /^error: sheets holds/);
+});

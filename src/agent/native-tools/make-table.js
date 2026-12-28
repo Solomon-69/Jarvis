@@ -11,10 +11,10 @@ import { zip } from "../../slides/zip.js";
 import { runChangeTable, withResults } from "./change-table.js";
 import { textOf } from "./files-more.js";
 import { mergeLists } from "./merge-table.js";
-import { officeRows } from "./office-text.js";
+import { officeRows, officeSheets } from "./office-text.js";
 import { resolveHomePath } from "./sh.js";
 
-export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula; sum and sort work here too).
+export const TABLE_HELP = `Makes an Excel file (or .csv) in one call, without Excel. Three ways: files: several lists become one (below); from: a list file (.txt, .csv, .xlsx) whose lines are turned into rows by your rules, never typed out by you; or rows: your own rows, headings first ("=B2*C2" is a formula; sum and sort work here too). Several sheets in one file: sheets: [{name: "5A", rows: [...]}, …] in ONE call instead of rows, never one file for each.
 With from, each line is split where it has tabs, ; | , or two spaces (split: another separator). columns, in the order you want: {name, from: 1 (which part of the line, or its heading), take: "^\\\\d+" (only what this pattern finds; its first group if it has one), as: "text" | "name" (Capital Letters) | "date" | "number" | "money", map: {"food": ["Rewe", "Aldi"]} (what the part becomes; anything else is told to you), times: "Price" (multiplied by that part)}. only / without: {"Returned": "yes"} takes only, or leaves out, the lines where that part says so ("<50" is a limit) (do it only when the user asked).
 pivot: {rows: ["Region", "Product"], across: "Month", of: "Turnover"} writes the list summed up instead of the list itself ("for every month by region"; Month: take: "^\\\\d{4}-\\\\d{2}"; without of: lines counted) and tells the sums and the largest falls and rises: never build that with formulas.
 unique: true (no line twice; capitals and spaces do not count) or a list of column names; sort: ["Town", "-Amount"]; sum: {of: "Amount", by: "Category"} writes sums with formulas below. To change it, call it again with the same to.
@@ -23,7 +23,7 @@ An Excel file that is there already: to: the file, change: {"B7": 840, "Costs!D2
 const any = { type: "object", additionalProperties: true };
 export const TABLE_PROPERTIES = {
   to: { type: "string", description: "the new file: ~/…/Name.xlsx or .csv" }, from: { type: "string" }, split: { type: "string" }, heading: { type: "boolean", description: "the first line of from is headings (found by itself for .csv and .xlsx)" },
-  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any, pivot: any, only: any, without: any, files: { type: "array", items: any }, key: { type: "array", items: { type: "string" } }, right: { type: "number" },
+  columns: { type: "array", items: any }, rows: { type: "array", items: { type: "array", items: {} } }, sheets: { type: "array", items: any }, unique: {}, sort: { type: "array", items: { type: "string" } }, sum: any, pivot: any, only: any, without: any, files: { type: "array", items: any }, key: { type: "array", items: { type: "string" } }, right: { type: "number" },
   change: { ...any, description: "cells of the Excel file: {\"B7\": 840}" }, add: { type: "array", items: { type: "array", items: {} } }, sheet: { type: "string" },
 };
 
@@ -81,8 +81,9 @@ function valueOf(c, parts, headings) {
 const xml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const letter = (n) => (n >= 26 ? letter(Math.floor(n / 26) - 1) : "") + String.fromCharCode(65 + (n % 26));
 const STYLE = { plain: 0, head: 1, date: 2, money: 3, bold: 4, boldMoney: 5 };
-/** An Excel file with one sheet. A cell is a word, a number or {f: formula, v: its result, style}. */
-export function workbook(rows, kinds = []) {
+const SHEETS = 60, NO_NAME = /[[\]:*?/\\]/g;
+/** The part of one sheet. A cell is a word, a number or {f: formula, v: its result, style}. */
+function sheetXml({ rows, kinds = [] }) {
   const cell = (c, r, k) => {
     const at = `${letter(k)}${r + 1}`, kind = r ? kinds[k] : null, style = (c && typeof c === "object" ? c.style : null) ?? (r ? (kind === "date" || kind === "money" ? STYLE[kind] : 0) : STYLE.head), s = style ? ` s="${style}"` : ""; let v = c && typeof c === "object" ? c.v : c;
     if (c?.f) return `<c r="${at}"${s}><f>${xml(c.f)}</f>${v === undefined ? "" : `<v>${v}</v>`}</c>`;
@@ -92,14 +93,20 @@ export function workbook(rows, kinds = []) {
     return typeof v === "number" ? `<c r="${at}"${s}><v>${v}</v></c>` : `<c r="${at}"${s} t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
   };
   const wide = Math.max(1, ...rows.map((r) => r.length)), width = (k) => Math.min(60, Math.max(8, ...rows.map((r) => String(typeof r[k] === "object" ? r[k]?.v ?? "" : r[k] ?? "").length)) + 3);
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', OFF = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml", top = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  return `${top}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${Array.from({ length: wide }, (_, k) => `<col min="${k + 1}" max="${k + 1}" width="${width(k)}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, k) => cell(c, i, k)).join("")}</row>`).join("")}</sheetData></worksheet>`;
+}
+const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', top = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+/** An Excel file with these sheets, in their order: [{ name, rows, kinds }]. Until 28 Dec 2026 there was only ever one, and a timetable for four classes was put
+ * together by hand out of four unpacked files: 120 s, and nothing could open it. */
+function bookFile(list) {
+  const OFF = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const rel = (list) => `${top}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map(([t, to], i) => `<Relationship Id="rId${i + 1}" Type="${OFF}/${t}" Target="${to}"/>`).join("")}</Relationships>`, xf = (n, font, fill = 0) => `<xf numFmtId="${n}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>`;
   return zip([
-    ["[Content_Types].xml", `${top}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TYPE}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${TYPE}.styles+xml"/></Types>`],
-    ["_rels/.rels", rel([["officeDocument", "xl/workbook.xml"]])], ["xl/_rels/workbook.xml.rels", rel([["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"]])],
-    ["xl/workbook.xml", `${top}<workbook ${NS} xmlns:r="${OFF}"><sheets><sheet name="Table" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
+    ["[Content_Types].xml", `${top}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/>${list.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${TYPE}.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="${TYPE}.styles+xml"/></Types>`],
+    ["_rels/.rels", rel([["officeDocument", "xl/workbook.xml"]])], ["xl/_rels/workbook.xml.rels", rel([...list.map((_, i) => ["worksheet", `worksheets/sheet${i + 1}.xml`]), ["styles", "styles.xml"]])],
+    ["xl/workbook.xml", `${top}<workbook ${NS} xmlns:r="${OFF}"><sheets>${list.map((s, i) => `<sheet name="${xml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>`],
     ["xl/styles.xml", `${top}<styleSheet ${NS}><fonts count="2"><font><sz val="12"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF7"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">${xf(0, 0)}${xf(0, 1, 2)}${xf(14, 0)}${xf(4, 0)}${xf(0, 1)}${xf(4, 1)}</cellXfs></styleSheet>`],
-    ["xl/worksheets/sheet1.xml", `${top}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${Array.from({ length: wide }, (_, k) => `<col min="${k + 1}" max="${k + 1}" width="${width(k)}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${r.map((c, k) => cell(c, i, k)).join("")}</row>`).join("")}</sheetData></worksheet>`],
+    ...list.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
   ]);
 }
 
@@ -173,6 +180,22 @@ function byRules(from, { split, heading, columns, unique, sort, only, without })
 
 const isFormula = (v) => typeof v === "string" && v.startsWith("=");
 const finder = (heads) => (n) => { const k = heads.findIndex((h) => low(h) === low(n)); if (k < 0) throw new Error(`there is no column “${n}”, only ${heads.join(", ")}`); return k; };
+/** Rows that came ready, as { table, kinds, said }. */
+function ready(rows, args) {
+  if (!Array.isArray(rows) || rows.length < 2 || !rows.every(Array.isArray)) throw new Error("from (a list file) or rows (headings first) is needed");
+  const kinds = rows[0].map((_, k) => (rows.slice(1).every((r) => !r[k] || /^\d{4}-\d\d-\d\d$/.test(r[k])) && rows.slice(1).some((r) => r[k]) ? "date" : null)), done = finished(rows, args);
+  return { table: done.table, kinds, said: `${rows.length - 1} rows${done.said}` };
+}
+/** The sheets of a file with several, each { name, table, kinds, said }. */
+function severalSheets(list) {
+  if (!Array.isArray(list) || !list.length || list.length > SHEETS) throw new Error(`sheets is a list of {name, rows}, ${SHEETS} at most`);
+  const seen = new Set();
+  return list.map((s, i) => {
+    const name = tidy(s?.name || `Sheet ${i + 1}`).replace(NO_NAME, "-").replace(/^'+|'+$/g, "").slice(0, 31) || `Sheet ${i + 1}`;
+    if (seen.has(low(name))) throw new Error(`two sheets are called “${name}”`); seen.add(low(name));
+    try { return { name, ...ready(s?.rows, s ?? {}) }; } catch (e) { throw new Error(`sheet “${name}”: ${e.message}`); }
+  });
+}
 /** Sum and order for rows that came ready: what was asked for is done or refused, never left out without a word (28 Dec 2026: "with the sum below" was told and not there). */
 function finished(table, { sum, sort, unique }) {
   const [heads, ...body] = table, at = finder(heads);
@@ -203,8 +226,12 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
     if (args.change || args.add) return runChangeTable(args, { home });
     const to = resolveHomePath(args.to, { home });
     if (existsSync(to) && !isOwnFile(to)) return { text: `error: ${args.to} is there already and is the user's: take another name` };
-    let table, kinds = [], said;
-    if (args.files) {
+    let table, kinds = [], said, book = null;
+    if (args.sheets) {
+      if (args.from || args.files || args.rows) return { text: "error: sheets holds the rows of each sheet itself: leave rows, from and files out" };
+      if (!/\.xlsx$/i.test(to)) return { text: "error: only an .xlsx has several sheets" };
+      book = severalSheets(args.sheets); said = `${book.length} sheets: ${book.map((s) => `“${s.name}” ${s.said}`).join("; ")}`;
+    } else if (args.files) {
       if (!Array.isArray(args.files)) return { text: "error: files is a list of {from, columns}" };
       ({ table, kinds, said } = merged(args, home));
       if (args.sum) { const done = finished(table, { sum: args.sum }); table = done.table; said += done.said; }
@@ -221,17 +248,21 @@ export function runMakeTable(args = {}, { home = homedir() } = {}) {
         !up && `it begins: ${[columns.map((c) => c.name), ...r.rows.slice(0, 3)].map((x) => x.join(" | ")).join(" // ")}`].filter(Boolean).join(". ");
     } else {
       if (args.pivot) return { text: "error: pivot needs from, the file with the list" };
-      if (!Array.isArray(args.rows) || args.rows.length < 2 || !args.rows.every(Array.isArray)) return { text: "error: from (a list file) or rows (headings first) is needed" };
-      table = args.rows; kinds = table[0].map((_, k) => (table.slice(1).every((r) => !r[k] || /^\d{4}-\d\d-\d\d$/.test(r[k])) && table.slice(1).some((r) => r[k]) ? "date" : null)); said = `${table.length - 1} rows`;
-      const done = finished(table, args); table = done.table; said += done.said;
+      ({ table, kinds, said } = ready(args.rows, args));
     }
     mkdirSync(dirname(to), { recursive: true });
     const flat = (c) => String((c && typeof c === "object" ? c.v : c) ?? ""), quoted = (s) => (/[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-    writeFileSync(to, /\.csv$/i.test(to) ? `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n` : withResults(workbook(table, kinds))); rememberWritten(to);
+    book ??= [{ name: "Table", table, kinds }]; const excel = /\.xlsx$/i.test(to);
+    const save = () => { writeFileSync(to, excel ? withResults(bookFile(book.map((s) => ({ name: s.name, rows: s.table, kinds: s.kinds })))) : `\ufeff${table.map((r) => r.map((c) => quoted(flat(c))).join(",")).join("\n")}\n`); rememberWritten(to); };
+    const back = () => new Map(officeSheets(to).map((s) => [s.name, s.grid]));
+    save();
     // Results such as 862.9719376 are shown with two decimals; the cell keeps the whole number.
-    const long = args.rows && /\.xlsx$/i.test(to) ? unround(officeRows(to), kinds) : [];
-    if (long.length) { for (const k of long) kinds[k] = "money"; writeFileSync(to, withResults(workbook(table, kinds))); rememberWritten(to); }
-    if (/\.xlsx$/i.test(to) && officeRows(to).length < table.filter((r) => r.some((c) => flat(c))).length) return { text: `error: ${args.to} was written, but reading it back shows fewer rows` };
+    if (excel && (args.rows || args.sheets)) {
+      const got = back(), long = book.map((s) => unround(got.get(s.name) ?? [], s.kinds));
+      if (long.some((l) => l.length)) { book = book.map((s, i) => ({ ...s, kinds: s.table[0].map((_, k) => (long[i].includes(k) ? "money" : s.kinds[k])) })); save(); }
+    }
+    const there = excel ? back() : null;
+    if (there && book.some((s) => (there.get(s.name) ?? []).length < s.table.filter((r) => r.some((c) => flat(c))).length)) return { text: `error: ${args.to} was written, but reading it back shows fewer rows` };
     return { text: `ok: made ${to.replace(home, "~")}: ${said}. The file is saved and was read back; it is not open` };
   } catch (e) { return { text: `error: ${e.message}` }; }
 }
