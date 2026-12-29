@@ -23,9 +23,9 @@ function keep(note, name, picture) {
   try { mkdirSync(DIR(), { recursive: true }); const file = `${note.id}.${name}.jpg`; writeFileSync(join(DIR(), file), picture.data); note.pictures.push(file); } catch { /* as above */ }
 }
 
-/** A round is open: `pictures` as they were shown. */
+/** A round is open: `pictures` as they were shown; `map` only with the first round of a game. */
 export function beginNotes(x, { map = null, exact = false, pictures = [] } = {}, now = Date.now()) {
-  const before = open.get(x), n = before && (!map || map === before.map) && now - before.at < RECENT_MS ? before.round % 5 + 1 : 1;
+  const before = open.get(x), n = before && !map && now - before.at < RECENT_MS ? before.round % 5 + 1 : 1;
   const note = { id: String(now), at: now, map: map ?? before?.map ?? null, round: n, exact, thoughts: [], pictures: [] };
   pictures.slice(0, 3).forEach((p, i) => keep(note, `seen${i + 1}`, p));
   open.set(x, note);

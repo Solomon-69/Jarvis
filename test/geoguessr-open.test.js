@@ -7,7 +7,7 @@ import { runGeo } from "../src/agent/native-tools/geo.js";
 const site = () => {
   const s = { url: "https://www.geoguessr.com/game/old", went: [], pressed: 0, round: false };
   s.x = { go: async () => true, page: async () => ({ url: s.url }), click: async (_, n) => { assert.equal(n, 7); s.pressed++; s.url = "https://www.geoguessr.com/game/new"; setTimeout(() => { s.round = true; }, 60); },
-    ax: async () => (s.round ? "3 button (disabled) PLACE YOUR PIN ON THE MAP" : /maps/.test(s.url) ? "7 button PLAY" : "7 button PLAY AGAIN"), windowFrame: async () => ({ x: 0, y: 0, width: 1470, height: 800 }), capture: async () => ({ png: Buffer.from("p"), width: 1200 }), dragPoints: async () => {}, key: async () => {} };
+    ax: async () => (s.round ? "3 button (disabled) PLACE YOUR PIN ON THE MAP" : /maps/.test(s.url) ? "7 button PLAY" : "7 button PLAY AGAIN"), windowFrame: async () => ({ x: 0, y: 0, width: 1470, height: 800 }), capture: async () => ({ png: Buffer.from("p"), width: 1200 }), clickPoint: async () => {}, dragPoints: async () => {}, key: async () => {} };
   s.go = async ({ url }) => { s.went.push(url); setTimeout(() => { s.url = url; }, 60); return { text: "ok" }; };
   return s;
 };

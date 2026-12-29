@@ -2,13 +2,14 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
+import { driveAlong } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
 import { GUIDE, isExact, LEFT, NOT_YET } from "../geoguessr/exact.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, ENOUGH_S = 40, MATCHED_KM = 0.3;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, ENOUGH_S = 40, MATCHED_KM = 0.3;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -34,12 +35,15 @@ async function until(x, app, right, ms) {
 }
 
 async function turn(x, app, thirds) {
-  const w = await x.windowFrame(app), y = w.y + w.height * HEIGHT, half = (w.width * THIRD) / 2, mid = w.x + w.width / 2, way = Math.sign(thirds);
-  for (let i = 0; i < Math.abs(thirds); i++) await x.dragPoints(app, [mid + way * half, y], [mid - way * half, y]);
+  const w = await x.windowFrame(app), y = w.y + w.height * HEIGHT, mid = w.x + w.width / 2, way = Math.sign(thirds);
+  for (let left = Math.abs(thirds); left > 0; left--) { const half = (w.width * THIRD * Math.min(1, left)) / 2; await x.dragPoints(app, [mid + way * half, y], [mid - way * half, y]); }
   turned.set(x, (((turned.get(x) ?? 0) + thirds) % 3 + 3) % 3);
 }
 
 const shot = async (x, app) => { const r = await x.capture(app, false, WIDE, "jpeg", 0.72); return { data: r.png, mimeType: "image/jpeg", width: r.width }; };
+
+/** What is passed on the way, small: a sign at the roadside was driven past unseen (29 Dec 2026). */
+const small = async (x, app) => { const r = await x.capture(app, false, 760, "jpeg", 0.6); return { data: r.png, mimeType: "image/jpeg", width: r.width }; };
 
 /** Three pictures, a third of the circle to the right between them: together all there is to see. */
 async function around(x, app, stop) {
@@ -50,10 +54,10 @@ async function around(x, app, stop) {
 }
 
 /** Drives along the road, facing the way the round began. */
-async function drive(x, app, times, back, stop) {
+async function drive(x, app, times, back, stop, film = null) {
   const t = turned.get(x) ?? 0;
   if (t) { await turn(x, app, ((4 - t) % 3) - 1); await sleep(SETTLE_MS); }
-  for (let i = 0; i < times; i++) { stop(); await x.key(app, back ? "down" : "up"); await sleep(GO_MS); }
+  await driveAlong(x, app, times, { back, stop, turnBy: (n) => turn(x, app, n), seen: async (n) => { film?.push({ n, picture: await small(x, app) }); } });
 }
 
 /** What a round shows at once: the full circle where it began and, unless it is a race, once more some way along the road. Told to look longer the AI
@@ -146,7 +150,7 @@ async function writeDown(x, app, rt, pin, r, byClock) {
 }
 
 async function step(a, { rt, signal } = {}) {
-  const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [];
+  const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [], film = isExact(x) ? [] : null;
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
@@ -183,13 +187,14 @@ async function step(a, { rt, signal } = {}) {
       }
       if (a.go) {
         const times = Math.max(1, Math.min(MOST_STEPS, Math.round(Number(a.times) || 4)));
-        await drive(x, app, times, /back/i.test(a.go), stop);
-        said.push(`moved ${times} times ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
+        await drive(x, app, times, /back/i.test(a.go), stop, film);
+        said.push(`moved ${times} times (about ${times * 10} metres) ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
       }
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
       const o = await opening(x, app, a.quick || a.go, stop);
-      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images, ...(!a.go && { round: true, map }) };
+      const passed = film?.length ? ` Then, small, what lay ahead on the way after ${film.map((f) => f.n).join(", ")} moves; something to read there: go back so far and read it.` : "";
+      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}${passed}`, images: [...o.images, ...(film ?? []).map((f) => f.picture)], ...(!a.go && { round: true, map }) };
     }
     const looked = unsure.get(x) ?? 0;
     if (!a.quick && !byPicture && looked < looksFor(a.within)) {
@@ -219,7 +224,7 @@ async function step(a, { rt, signal } = {}) {
     stop();
     await x.key(app, "space");
     forgetView(x);
-    if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen.`, images: [await shot(x, app)], over: true }; }
+    if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen. The game is over: say the total; another game only when they asked for more than one.`, images: [await shot(x, app)], over: true }; }
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     await sleep(FRESH_MS);
     const o = await opening(x, app, a.quick, stop);

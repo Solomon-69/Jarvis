@@ -20,7 +20,7 @@ test("a pin called unsure is looked at again, a sure one is not", () => {
 test("an unsure pin brings three more pictures and sets no pin", async () => {
   const p = page(["1 button (disabled) PLACE YOUR PIN ON THE MAP"]);
   const r = await runGeo({ pin: [10, 20], within: 100 }, { rt: { engine: p } });
-  assert.match(r.text, /not guessed yet/); assert.equal(r.images.length, 3); assert.ok(!p.did.includes("click") && !p.did.includes("space")); assert.ok(p.did.includes("up"));
+  assert.match(r.text, /not guessed yet/); assert.equal(r.images.length, 3); assert.ok(!p.did.includes("space")); assert.equal(p.did.filter((d) => d === "click").length, 1, "one click far down the road");
 });
 
 test("no open round is said, and a stop ends it", async () => {
@@ -37,7 +37,14 @@ test("a further look goes to new road, and far when even the country is open", a
 test("a game against others is seen by its address: no second look, no drive", async () => {
   const at = (url) => { const p = page(["1 button (disabled) PLACE YOUR PIN ON THE MAP"]); p.x.page = async () => ({ url }); return p; };
   const race = at("https://www.geoguessr.com/duels/abc"), alone = at("https://www.geoguessr.com/game/abc");
-  assert.equal((await runGeo({ look: true }, { rt: { engine: race } })).images.length, 3); assert.ok(!race.did.includes("up"));
+  assert.equal((await runGeo({ look: true }, { rt: { engine: race } })).images.length, 3); assert.ok(!race.did.includes("up") && !race.did.includes("click"));
   assert.equal((await runGeo({ look: true }, { rt: { engine: alone } })).images.length, 6);
   assert.doesNotMatch((await runGeo({ pin: [10, 20], within: 900 }, { rt: { engine: race } })).text, /not guessed yet, you were not sure/);
+});
+
+test("a long way is clicked, a short one pressed, and where a click moves nothing the arrow does it", async () => {
+  const { driveAlong, differs } = await import("../src/agent/geoguessr/drive.js");
+  const p = page([]); await driveAlong(p.x, "Safari", 3, { turnBy: async () => {} }); assert.deepEqual(p.did, ["up", "up", "up"]);
+  const q = page([]); await driveAlong(q.x, "Safari", 17, { back: true, turnBy: async (n) => q.did.push(n) }); assert.deepEqual(q.did, [1.5, "click", "click", "up", -1.5]);
+  assert.ok(differs([10, 200, 30], [90, 20, 200]) && !differs([10, 200, 30], [11, 199, 33]));
 });
