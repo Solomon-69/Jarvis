@@ -3,14 +3,14 @@
 // the picture stood still for 8 to 9 s until the AI had thought, and theirs never does for more than about two.
 const REST_MS = 450, MOST_MS = 26_000, MOST_SEEN = 5, HOP = 8, HOPS = 3, VIEWS = 3, SIGNS_EACH = 2;
 /** The places of the page's own words (points, map's name, compass, buttons, small map): nothing there is a sign. */
-const OWN = [[0, 0, 1, 0.19], [0, 0, 0.09, 1], [0.7, 0.62, 1, 1], [0, 0.7, 1, 1]]; // below 0.7 lies the road, and on it Google's own pale mark: taken for a sign it turned the view to the asphalt (29 Dec 2026)
-const PAGE_WORDS = /^(?:.*\bg[o0]{2}g[l1i]e?\b.*|[©@(]? ?(?:19|20)\d{2}\b.*|guess|place your pin.*|report a problem|terms|keyboard shortcuts)$/i;
+const OWN = [[0, 0, 1, 0.17], [0, 0, 0.09, 1], [0.7, 0.66, 1, 1], [0, 0.93, 1, 1]];
+const PAGE_WORDS = /^(?:google|© ?\d{4}.*|\d{4} google.*|guess|place your pin.*|report a problem|terms|keyboard shortcuts)$/i;
 const key = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** What can be read in the street picture and is worth a closer look, the largest first: { text, at: [x, y] } as parts of the picture. */
 export function signsIn({ lines = [], width, height }, known = new Set()) {
   return lines.map((l) => ({ text: l.text, at: [(l.x + l.width / 2) / width, (l.y + l.height / 2) / height], size: l.width * l.height, sure: l.confidence ?? 1 }))
-    .filter((s) => key(s.text).length >= 3 && s.sure >= 0.5 && !PAGE_WORDS.test(s.text.trim()) && !known.has(key(s.text)) && !OWN.some(([l, t, r, b]) => s.at[0] >= l && s.at[0] < r && s.at[1] >= t && s.at[1] < b))
+    .filter((s) => key(s.text).length >= 3 && s.sure >= 0.3 && !PAGE_WORDS.test(s.text.trim()) && !known.has(key(s.text)) && !OWN.some(([l, t, r, b]) => s.at[0] >= l && s.at[0] < r && s.at[1] >= t && s.at[1] < b))
     .sort((a, b) => b.size - a.size);
 }
 

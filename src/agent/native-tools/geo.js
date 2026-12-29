@@ -65,7 +65,7 @@ const zoomBy = async (x, app, key) => { for (let i = 0; i < 3; i++) { await x.ke
 async function closer(x, app, [px, py], w, rest = sleep) {
   const mid = [w.width / 2, w.height * MIDDLE], on = ([a, b]) => [w.x + a, w.y + b], edge = (v, most) => Math.min(most - 40, Math.max(40, v)), from = [edge(px, w.width), Math.max(w.height * 0.2, Math.min(w.height * 0.9, py))];
   const aside = Math.hypot(from[0] - mid[0], from[1] - mid[1]) > 30;
-  await sleep(CALM_MS); // the view still glides after a turn, and a drag that begins then is lost
+  await rest(CALM_MS); // the view still glides after a turn, and a drag that begins then is lost
   for (let i = 0, was = null; aside && i < 3; i++) {
     was = await glance(x, app).catch(() => null);
     await x.dragPoints(app, on(from), on(mid), { ease: true });
