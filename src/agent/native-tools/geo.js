@@ -77,7 +77,14 @@ async function closer(x, app, [px, py], w, rest = sleep) {
   await rest(FRESH_MS);
   const picture = await shot(x, app);
   await zoomBy(x, app, "-");
-  if (aside) { await sleep(CALM_MS); await x.dragPoints(app, on(mid), on(from), { ease: true }); await sleep(SETTLE_MS); }
+  for (let i = 0; aside && i < 3; i++) { // a way back that is lost leaves the view on the asphalt for the rest of the round (film, 29 Dec 2026)
+    await sleep(CALM_MS);
+    const was = await glance(x, app).catch(() => null);
+    await x.dragPoints(app, on(mid), on(from), { ease: true });
+    await sleep(SETTLE_MS);
+    const now = await glance(x, app).catch(() => null);
+    if (!was || !now || differs(was, now)) break;
+  }
   return picture;
 }
 
