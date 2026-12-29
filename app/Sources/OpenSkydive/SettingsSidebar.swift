@@ -11,24 +11,24 @@ struct SettingsSidebar: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                search.padding(.bottom, 8)
-                if query.isEmpty { SidebarRow(selected: false, tall: true) { selection = .service } content: { appRow }.padding(.bottom, 6) }
-                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                    ForEach(group) { pane in
-                        SidebarRow(selected: selection == pane) { selection = pane } content: {
-                            HStack(spacing: 9) { SettingsIcon(pane: pane, size: 22); Text(pane.title).font(.system(size: 13, weight: selection == pane ? .semibold : .regular)) }
-                        }
-                        .accessibilityAddTraits(selection == pane ? .isSelected : [])
+        // No ScrollView: under the title bar of a split view it draws its rows a title bar's inset lower than it hit-tests them, so the line below the
+        // pointer lit up and opened (29 Dec 2026). All panes fit in the window, whose height is fixed.
+        VStack(alignment: .leading, spacing: 2) {
+            search.padding(.bottom, 8)
+            if query.isEmpty { SidebarRow(selected: false, tall: true) { selection = .service } content: { appRow }.padding(.bottom, 6) }
+            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                ForEach(group) { pane in
+                    SidebarRow(selected: selection == pane) { selection = pane } content: {
+                        HStack(spacing: 9) { SettingsIcon(pane: pane, size: 22); Text(pane.title).font(.system(size: 13, weight: selection == pane ? .semibold : .regular)) }
                     }
-                    if index < groups.count - 1 { Color.clear.frame(height: 9).accessibilityHidden(true) }
+                    .accessibilityAddTraits(selection == pane ? .isSelected : [])
                 }
-                if groups.isEmpty { Text("No results for “\(query)”").foregroundStyle(.secondary).padding(10) }
+                if index < groups.count - 1 { Color.clear.frame(height: 9).accessibilityHidden(true) }
             }
-            .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 12)
+            if groups.isEmpty { Text("No results for “\(query)”").foregroundStyle(.secondary).padding(10) }
         }
-        .scrollIndicators(.never)
+        .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 12)
+        .frame(maxHeight: .infinity, alignment: .top)
         .focusable().focused($focused).focusEffectDisabled()
         .onMoveCommand { way in
             let all = groups.flatMap { $0 }

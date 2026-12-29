@@ -1,5 +1,16 @@
 [
  {
+    "version": "2.2",
+    "line": "The settings open the line you point at, and \"wait\" stops it at once.",
+    "changes": [
+      "The list on the left of the settings answers exactly where it is drawn.",
+      "\"Wait\", \"pause\", \"hold on\", \"that's enough\" and the like end the task at once, without asking the AI.",
+      "Say \"guess\" in GeoGuessr and it guesses right away. When a round runs long, it always has a place to give.",
+      "\"Open Krillion\" opens the game at once, with the day's answers ready.",
+      "Check this Mac also shows what the Fn key does."
+    ]
+  },
+  {
   "version": "2.1",
   "line": "Your clicks always arrive, and \"Play GeoGuessr\" is enough.",
   "changes": [
