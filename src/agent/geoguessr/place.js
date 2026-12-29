@@ -15,7 +15,7 @@ export function judged(answer) {
   return { at, named: /^\W*NAMED\b/i.test(before), read: read ? read.slice(1).map(Number) : null, says: before.replace(/\bREAD\W+\d.*$/ims, "").replace(/^\W*(?:UN)?NAMED\W*/i, "").replace(/\s+/g, " ").trim().slice(0, 240) };
 }
 /** Asks for it; null when there is none within `most` ms, or no such model with this account. */
-export async function judge(placer, pictures, { most = 9000, log = () => {} } = {}) {
+export async function judge(placer, pictures, { most = 7000, log = () => {} } = {}) {
   if (!placer || pictures.length < 3) return null;
   const from = Date.now();
   let late;
@@ -26,12 +26,16 @@ export async function judge(placer, pictures, { most = 9000, log = () => {} } = 
   log(`geo: judgement on ${pictures.length} pictures: ${r ? `${r.at.join(", ")} (${r.named ? "named" : r.read ? "to read" : "unnamed"}: ${r.says.slice(0, 90)})` : "none"} after ${Date.now() - from} ms`);
   return r;
 }
+/** From the first picture of a round on: later than this it is not judged again, so that the round ends under a minute (two of ten took 63 s). */
+const LONGEST_MS = 24_000;
 /** Nothing named the place yet: what could be read is looked at closely, else it goes on along the road, and it is judged once more with all of it, as fast
  *  players do (they drive in 24 of 25 rounds). `closer([n, x, y])` -> picture; `onward()` -> three pictures. */
-export async function lookedFurther(placer, first, { here, further, closer, onward, log }) {
-  const six = await judge(placer, [...here, ...further], { log }), now = six ?? first;
-  if (!now || now.named) return { place: now, pictures: [] };
+export async function lookedFurther(placer, first, { here, further, closer, onward, log, since = Date.now(), now: clock = Date.now }) {
+  const left = () => LONGEST_MS - (clock() - since), most = () => Math.max(1000, Math.min(6000, left()));
+  if (left() < 4000) return { place: first, pictures: [] };
+  const six = await judge(placer, [...here, ...further], { log, most: most() }), now = six ?? first;
+  if (!now || now.named || left() < 6000) return { place: now, pictures: [] };
   const n = now.read?.[0], close = n > here.length && n <= here.length + further.length ? await closer([n - here.length, now.read[1], now.read[2]]).catch(() => null) : null;
-  const more = close ? [close] : await onward(), last = await judge(placer, [...here, ...(close ? further : []), ...more], { log });
+  const more = close ? [close] : await onward(), last = await judge(placer, [...here, ...(close ? further : []), ...more], { log, most: most() });
   return { place: last ?? now, pictures: more };
 }

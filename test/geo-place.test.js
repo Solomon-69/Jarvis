@@ -22,3 +22,10 @@ test("a sign that could name the place is read, else it drives on, and it is jud
   assert.deepEqual(await run(["UNNAMED x\n2, 2", null]), [[2, 2], [7, 8, 9], [6, "on", 6]]);
   assert.deepEqual(await run(["NAMED x\n2, 2"]), [[2, 2], [], [6]]);
 });
+test("it is not judged again when the round has lasted long enough", async () => {
+  let asked = 0; const io = { here: [1, 2, 3], further: [4, 5, 6], closer: async () => "c", onward: async () => [7, 8, 9], log: () => {} }, placer = { ask: async () => { asked++; return "UNNAMED x\n2, 2"; } };
+  assert.deepEqual(await lookedFurther(placer, { at: [1, 1] }, { ...io, since: Date.now() - 22_000 }), { place: { at: [1, 1] }, pictures: [] });
+  assert.equal(asked, 0);
+  assert.deepEqual((await lookedFurther(placer, { at: [1, 1] }, { ...io, since: Date.now() - 19_000 })).pictures, []);
+  assert.equal(asked, 1);
+});

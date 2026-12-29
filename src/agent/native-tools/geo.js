@@ -204,9 +204,9 @@ async function writeDown(x, app, rt, pin, r, byClock) {
 }
 
 /** Going for 5,000 the map opens at the first judgement at once, beside the pictures: see geoguessr/place.js. */
-const spot = (rt, x, app, { signal, now, stop }) => ({
+const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
   judgement: (pictures) => judge(rt.placer, pictures, { log: (m) => rt.log?.(m) }),
-  longer: (first, here, further) => lookedFurther(rt.placer, first, { here, further, log: (m) => rt.log?.(m),
+  longer: (first, here, further) => lookedFurther(rt.placer, first, { here, further, since, log: (m) => rt.log?.(m),
     closer: async ([n, px, py]) => { now("Looking closer"); const w = await x.windowFrame(app), k = w.width / WIDE; await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1); await sleep(SETTLE_MS); return closer(x, app, [px * k, py * k], w); },
     onward: async () => { now("Driving along the road"); await drive(x, app, FAR, false, stop); now("Looking around"); await sleep(SETTLE_MS); return around(x, app, stop); } }),
   onMap: async (place, text, images) => {
@@ -217,6 +217,13 @@ const spot = (rt, x, app, { signal, now, stop }) => ({
     mapZoom.set(x, zoom);
     return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. Does it fit what you see? Then find the very spot of picture 1 on it: closer {geo: {map: {at: [x, y]}, by: 3}}, and pin. Does it not: the map at your own place, {geo: {map: [lat, lon], zoom: 13}}.` };
   },
+});
+
+/** The usual way: the first judgement stands beside the pictures, no map and no second look, so that a round keeps its 15 seconds. */
+const hint = (rt) => ({
+  judgement: (pictures) => judge(rt.placer, pictures, { most: 6000, log: (m) => rt.log?.(m) }),
+  longer: async (place) => ({ place, pictures: [] }),
+  onMap: async (place, text, images) => ({ best: place.at, says: place.says, images, text: `${text} First judgement by a strong player: ${place.says} [${place.at}]. Unless you can read something that says otherwise, pin there now: {geo: {pin: [${place.at}], within: 40, because: "..."}}.` }),
 });
 
 async function step(a, { rt, signal, agent } = {}) {
@@ -266,7 +273,7 @@ async function step(a, { rt, signal, agent } = {}) {
       now("Looking around");
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
-      const o = await opening(x, app, a.quick || a.go, stop, exact && !a.go ? spot(rt, x, app, { signal, now, stop }) : {});
+      const o = await opening(x, app, a.quick || a.go, stop, a.go ? {} : exact ? spot(rt, x, app, { signal, now, stop }) : hint(rt));
       const passed = film?.length ? ` Then, small, what lay ahead on the way after ${film.map((f) => f.n).join(", ")} moves; something to read there: go back so far and read it.` : "";
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}${passed}`, images: [...o.images, ...(film ?? []).map((f) => f.picture)], ...(!a.go && { round: true, map, best: o.best, says: o.says }) };
     }
@@ -304,7 +311,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     now("Looking around");
     await sleep(FRESH_MS);
-    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : {}); // also when the clock gave the last guess
+    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt)); // also when the clock gave the last guess
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true, best: o.best, says: o.says };
   } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }
