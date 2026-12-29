@@ -33,3 +33,11 @@ test("a further look goes to new road, and far when even the country is open", a
   const { stretch } = await import("../src/agent/native-tools/geo.js");
   assert.equal(stretch(80, 0), 8); assert.ok(stretch(600, 0) > 12); assert.ok(stretch(80, 1) > 12);
 });
+
+test("a game against others is seen by its address: no second look, no drive", async () => {
+  const at = (url) => { const p = page(["1 button (disabled) PLACE YOUR PIN ON THE MAP"]); p.x.page = async () => ({ url }); return p; };
+  const race = at("https://www.geoguessr.com/duels/abc"), alone = at("https://www.geoguessr.com/game/abc");
+  assert.equal((await runGeo({ look: true }, { rt: { engine: race } })).images.length, 3); assert.ok(!race.did.includes("up"));
+  assert.equal((await runGeo({ look: true }, { rt: { engine: alone } })).images.length, 6);
+  assert.doesNotMatch((await runGeo({ pin: [10, 20], within: 900 }, { rt: { engine: race } })).text, /not guessed yet, you were not sure/);
+});

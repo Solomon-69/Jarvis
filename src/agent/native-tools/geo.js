@@ -15,6 +15,10 @@ const lines = async (x, app) => String(await x.ax(app)).split("\n").map((l) => l
 const has = (ls, re) => ls.some((l) => re.test(l));
 const TO_PIN = /button(?: \(disabled\))? (?:PLACE YOUR PIN|GUESS$)/i, GO_ON = /button (?:NEXT|VIEW RESULTS|SUMMARY)\b/i;
 
+/** Against others speed counts. The page's address says which kind of game it is, so nobody has to tell. */
+const RACE = /geoguessr\.com\/(?:[a-z]{2}(?:-[a-z]+)?\/)?(?:duels|team-duels|party|live-challenge|battle-royale|multiplayer|bullseye)\b/i;
+const races = async (x, app) => RACE.test(String((await x.page?.(app).catch(() => null))?.url ?? ""));
+
 async function until(x, app, right, ms) {
   for (const end = Date.now() + ms; ;) {
     const ls = await lines(x, app);
@@ -90,9 +94,10 @@ const ALL = "Three pictures, together the full circle: ahead, then each a third 
 export async function runGeo(args = {}, { rt, signal } = {}) {
   const x = rt?.engine?.x ?? rt?.executor;
   if (!x?.capture) return { text: "error: this works only with the browser on this Mac" };
-  const a = typeof args === "string" ? { look: args } : args, app = a.app ?? SITE, t0 = Date.now(), said = [];
+  const a = typeof args === "string" ? { look: args } : { ...args }, app = a.app ?? SITE, t0 = Date.now(), said = [];
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
+    a.quick ||= await races(x, app);
     if (!a.pin) {
       if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: "error: no round is open: open a map's page, press Play and wait for the street picture" };
       if (Array.isArray(a.read)) {
