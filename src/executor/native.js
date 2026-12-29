@@ -218,15 +218,16 @@ export class NativeExecutor extends NativeInput {
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
   async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
-  /** Remembers how the place at a point looks; likeNext says where that look is now (Follow.swift), or null. */
+  /** Remembers how the place at a point looks; likeNext says where the next one is (Follow.swift): {at, new, over}, at null when none came. */
   /** What lights up in an area, in its order, or the moment a place looks different (Watch.swift). */
   async watchStop(app) { return this.op("watch_stop", { app }, 2000); }
   async watch(app, { area, target, read, after, own, firstMs, waitMs = 15000 }) { return this.op("watch", { app, ...(read && { read }), ...(after && { after }), ...(own?.length && { own }), ...(firstMs && { first_ms: firstMs }), ...(area && { area }), ...(target && { target }), wait_ms: waitMs, ...this.measured(app, target ?? area.slice(0, 2)) }, waitMs + (read ? 15000 : 5000)); } // the first reading loads macOS's own reader
-  async like(app, target) { await this.op("like", { app, target, known: true, ...this.measured(app, target) }, 4000); }
+  /** game: targets that come and go; without it each place is pressed once. Gives back the middle of the thing, when the point lay beside it. */
+  async like(app, target, { game = false } = {}) { return (await this.op("like", { app, target, known: true, ...(game && { game }), ...this.measured(app, target) }, 4000)).at ?? null; }
   async likeNext(app, target, waitMs = 1500) {
     const r = await this.op("like_next", { app, target, wait_ms: waitMs, known: true, ...(TIMED && { timed: true }), ...this.measured(app, target) }, waitMs + 4000);
     if (r.timing) this.log(`like_next: ${r.timing}`);
-    return r.at ?? null;
+    return { at: r.at ?? null, new: r.new === true, over: r.over === true };
   }
   async page(app) { return this.op("page", { app }, 1500); } // {url, title, loaded} of the page in a browser's window, {} without one
   /** How many windows of an app stand on the screen. */

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<!-- Aim practice for tests on the real screen: no sound, nothing from outside, nothing is kept. ?n=100 begins at once; &pause=1 a rest of 3 s after every
+     25; &change=1 another look for the last tenth; &many=5 five at a time. The result stays on the page and in the title. -->
+<meta charset="utf-8"><title>Aim practice</title>
+<style>
+  body { margin: 0; font: 16px -apple-system, sans-serif; background: #f1f1ee; color: #222; user-select: none; }
+  header { display: flex; gap: 12px; align-items: center; padding: 12px 20px; height: 32px; }
+  button { font: inherit; padding: 4px 14px; } label { font-size: 14px; }
+  #count { margin-left: auto; font-variant-numeric: tabular-nums; }
+  #field { position: relative; height: calc(100vh - 56px); overflow: hidden; }
+  .t { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: radial-gradient(#fff 0 35%, #1f6f5c 36% 100%); }
+  .dark { background: #1c1f22; color: #ddd; } .dark .t { background: radial-gradient(#444 0 35%, #ffb03a 36% 100%); }
+  #end { display: none; padding: 40px; font-size: 20px; line-height: 1.7; }
+</style>
+<header>
+  <button data-n="10">10 targets</button><button data-n="100">100 targets</button><button data-n="1000">1,000 targets</button>
+  <label><input type="checkbox" id="pause"> pauses</label><label><input type="checkbox" id="change"> new look at the end</label><label><input type="checkbox" id="many"> five at a time</label>
+  <span id="count">0 hit, 0 missed</span>
+</header>
+<div id="field"></div><div id="end"></div>
+<script>
+  const $ = (id) => document.getElementById(id), field = $("field"), q = new URLSearchParams(location.search), SIZE = 56;
+  let left = 0, all = 0, hits = 0, misses = 0, began = 0, last = 0, longest = 0;
+  for (const k of ["pause", "change", "many"]) $(k).checked = q.has(k);
+  const tell = () => { $("count").textContent = `${hits} hit, ${misses} missed`; };
+  function add() {
+    const t = document.createElement("div"), r = SIZE / 2 + 6;
+    t.className = "t"; t.style.left = `${r + Math.random() * (field.clientWidth - 2 * r)}px`; t.style.top = `${r + Math.random() * (field.clientHeight - 2 * r)}px`;
+    field.append(t);
+  }
+  function fill() { while (field.children.length < Math.min($("many").checked ? 5 : 1, left)) add(); }
+  function finish() {
+    const s = (last - began) / 1000;
+    field.style.display = "none"; $("end").style.display = "block"; document.body.className = "";
+    $("end").innerText = `Finished: ${hits} of ${all} hit, ${misses} missed.\n${s.toFixed(1)} seconds from the first hit to the last, ${s ? Math.round((hits - 1) / s * 60) : 0} hits a minute.\nLongest wait between two hits: ${(longest / 1000).toFixed(2)} seconds.`;
+    document.title = `Aim practice: ${hits} of ${all} hit, ${misses} missed`;
+  }
+  function start(n) { all = left = n; hits = misses = longest = 0; field.replaceChildren(); field.style.display = "block"; $("end").style.display = "none"; document.body.className = ""; document.title = "Aim practice"; tell(); fill(); }
+  field.addEventListener("mousedown", (e) => {
+    if (!left) return;
+    if (!e.target.classList.contains("t")) { misses++; return tell(); }
+    const now = performance.now();
+    if (hits) longest = Math.max(longest, now - last); else began = now;
+    last = now; hits++; left--; e.target.remove(); tell();
+    if (!left) return finish();
+    if ($("change").checked && left <= all / 10) document.body.className = "dark";
+    if ($("pause").checked && hits % 25 === 0) setTimeout(fill, 3000); else fill();
+  });
+  for (const b of document.querySelectorAll("button")) b.onclick = () => start(Number(b.dataset.n));
+  if (q.has("n")) start(Number(q.get("n")) || 10);
+</script>
+</html>

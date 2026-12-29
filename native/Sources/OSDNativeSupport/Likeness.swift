@@ -52,12 +52,26 @@ public struct GreyPicture: Sendable {
         guard width > piece.width, height > piece.height else { return nil }
         func free(_ x: Int, _ y: Int) -> Bool { !taken.contains { abs($0.x - x) <= r && abs($0.y - y) <= r } }
         var best: (x: Int, y: Int, difference: Int)?
-        // Roughly first, every second place and pixel, with room for being half a place off; then exactly around the best one.
-        for y in stride(from: r, to: height - r, by: 2) {
-            for x in stride(from: r, to: width - r, by: 2) where free(x, y) {
-                if let d = difference(piece, atX: x, y, step: 3, giveUpAt: min(best?.difference ?? .max, limit * 2 + 6)), d < best?.difference ?? .max { best = (x, y, d) }
+        // Roughly first, every second place, with room for being half a place off; then exactly around the best one. A large piece is not looked at pixel by
+        // pixel. The rows from the middle outwards: at its edge a piece looks like the empty page, so most places are given up after one or two rows.
+        let side = piece.width, coarse = Swift.max(3, side / 12), cols = Array(stride(from: 0, to: side, by: coarse)), rows = cols.sorted { abs($0 - r) < abs($1 - r) }, all = cols.count * cols.count
+        pixels.withUnsafeBufferPointer { here in piece.pixels.withUnsafeBufferPointer { there in
+            search: for y in stride(from: r, to: height - r, by: 2) {
+                for x in stride(from: r, to: width - r, by: 2) {
+                    let most = Swift.min(best?.difference ?? .max, limit * 2 + 6) * all, corner = (y - r) * width + x - r
+                    var sum = 0
+                    for j in rows {
+                        let a = corner + j * width, b = j * side
+                        var i = 0
+                        while i < side { sum += abs(Int(here[a + i]) - Int(there[b + i])); i += coarse }
+                        if sum > most { break }
+                    }
+                    guard sum <= most, sum / all < best?.difference ?? .max, free(x, y) else { continue }
+                    best = (x, y, sum / all)
+                    if sum / all <= 1 { break search } // it cannot look more like it
+                }
             }
-        }
+        } }
         guard let rough = best else { return nil }
         best = nil
         for y in rough.y - 2 ... rough.y + 2 {

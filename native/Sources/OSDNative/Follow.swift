@@ -3,38 +3,44 @@ import Foundation
 import OSDNativeSupport
 
 /// The same thing, wherever it is now: `like` remembers how a place looks, `like_next` waits until that look is somewhere else and says where.
-/// The hands press a target that jumps away, or one identical box after the other, with no AI between two presses.
+/// The hands press a target that jumps away, or one identical box after the other, with no AI between two presses. What is pressed next is
+/// decided in Chase (OSDNativeSupport), from the pictures alone.
 final class Follow: @unchecked Sendable {
     static let shared = Follow()
-    private struct Kept { let piece: GreyPicture; var stays: [(x: Int, y: Int)] = [] }
+    private struct Row { var chase: Chase; let began: Date; var asked: Date? }
+    struct Next { let at: CGPoint?; let fresh: Bool, new: Bool, over: Bool }
     private let lock = NSLock()
-    private var kept: [pid_t: Kept] = [:]
-    private static let shrink = 2, reach = 11, same = 14, minContrast = 6.0
+    private var rows: [pid_t: Row] = [:]
+    private static let shrink = 2
 
-    /// `at` in points of the window.
-    func keep(pid: pid_t, window: WindowInfo, at: CGPoint) async throws {
-        let now = try await Self.look(pid: pid, window: window)
-        guard let piece = now.piece(around: Int(at.x) / Self.shrink, Int(at.y) / Self.shrink, reach: Self.reach) else { throw NativeError.invalidArgs("that point is outside the window") }
-        guard piece.contrast > Self.minContrast else { throw NativeError.invalidArgs("there is nothing at that point to know it by: point at the middle of the thing itself") }
-        lock.withLock { kept[pid] = Kept(piece: piece) }
+    /// `at` in points of the window. Gives back where the thing really is: the point may lie a little beside it.
+    func keep(pid: pid_t, window: WindowInfo, at: CGPoint, game: Bool) async throws -> CGPoint {
+        let now = try await Self.look(pid: pid, window: window), x = Int(at.x) / Self.shrink, y = Int(at.y) / Self.shrink
+        guard x >= 0, y >= 0, x < now.width, y < now.height else { throw NativeError.invalidArgs("that point is outside the window") }
+        guard var chase = Chase(now, x: x, y: y, game: game) else { throw NativeError.invalidArgs("there is nothing at that point to know it by: point at the middle of the thing itself") }
+        let there = chase.start
+        chase.begin(at: 0)
+        lock.withLock { rows[pid] = Row(chase: chase, began: Date()) }
+        return there == (x, y) ? at : CGPoint(x: there.x * Self.shrink, y: there.y * Self.shrink)
     }
 
-    /// Where it is now, in points of the window; nil when it is nowhere within `waitMs`.
-    func next(pid: pid_t, window: WindowInfo, after: CGPoint, waitMs: Int, note: LiveView.Note? = nil) async throws -> CGPoint? {
-        guard var k = lock.withLock({ kept[pid] }) else { throw NativeError.invalidArgs("nothing to follow yet") }
-        let old = (x: Int(after.x) / Self.shrink, y: Int(after.y) / Self.shrink), began = Date()
-        defer { let k = k; lock.withLock { kept[pid] = k } }
-        while Date().timeIntervalSince(began) * 1000 < Double(waitMs) {
+    /// Where the next one is, in points of the window; no place when none came within `waitMs`, or when the game is over.
+    func next(pid: pid_t, window: WindowInfo, waitMs: Int, note: LiveView.Note? = nil) async throws -> Next {
+        guard var row = lock.withLock({ rows[pid] }) else { throw NativeError.invalidArgs("nothing to follow yet") }
+        // A long wait is asked for in parts, so that a stop is heard: it counts from the first one after a press.
+        let asked = Date(), first = row.asked ?? asked
+        row.asked = first
+        defer { let row = row; lock.withLock { rows[pid] = row } }
+        while Date().timeIntervalSince(asked) * 1000 < Double(waitMs) {
             try Task.checkCancellation()
-            let now = try await Self.look(pid: pid, window: window, note: note)
-            k.stays.removeAll { now.difference(k.piece, atX: $0.x, $0.y) ?? .max > Self.same }
-            let still = (now.difference(k.piece, atX: old.x, old.y) ?? .max) <= Self.same
-            // It has not gone yet: what was pressed needs a moment. After that it is a thing that stays, and counts as done.
-            if still, Date().timeIntervalSince(began) < 0.25 { continue } // a look waits for the next change by itself
-            if still { k.stays.append(old) }
-            if let hit = now.find(k.piece, not: k.stays, limit: Self.same) { return CGPoint(x: hit.x * Self.shrink, y: hit.y * Self.shrink) }
+            let now = try await Self.look(pid: pid, window: window, note: note) // a look waits for the next change by itself
+            switch row.chase.see(now, at: Int(Date().timeIntervalSince(row.began) * 1000), since: Int(Date().timeIntervalSince(first) * 1000)) {
+            case .wait: continue
+            case .over: return Next(at: nil, fresh: false, new: false, over: true)
+            case let .press(x, y, fresh, new): row.asked = nil; return Next(at: CGPoint(x: x * Self.shrink, y: y * Self.shrink), fresh: fresh, new: new, over: false)
+            }
         }
-        return nil
+        return Next(at: nil, fresh: false, new: false, over: false)
     }
 
     private static func look(pid: pid_t, window: WindowInfo, note: LiveView.Note? = nil) async throws -> GreyPicture {
@@ -57,12 +63,13 @@ extension Router {
         if let known { (pid, win, size) = (known.pid, known.window, known.size) } else { let app = try await requireApp(req); pid = app.pid; (win, size) = try windowAndSize(app, req) }
         guard let t = req["target"] as? [Any], t.count == 2, let x = doubleVal(t[0]), let y = doubleVal(t[1]) else { throw NativeError.invalidArgs("follow needs a point of the last picture") }
         let scale = Double(win.frame.width) / Double(size.width), at = CGPoint(x: x * scale, y: y * scale)
-        if !next { try await Follow.shared.keep(pid: pid, window: win, at: at); return ["kept": true] }
+        if !next { let there = try await Follow.shared.keep(pid: pid, window: win, at: at, game: req["game"] as? Bool ?? false); return ["kept": true, "at": [(there.x / scale).rounded(), (there.y / scale).rounded()]] }
         // `timed` (the file time-ops, src/executor/native.js): which way each look took, and its ms.
         let timed = req["timed"] as? Bool == true, looks = Looks(), asked = Date().timeIntervalSince(began) * 1000
-        let there = try await Follow.shared.next(pid: pid, window: win, after: at, waitMs: min(max(intVal(req["wait_ms"]) ?? 1500, 100), 10_000), note: timed ? looks.add : nil)
+        let there = try await Follow.shared.next(pid: pid, window: win, waitMs: min(max(intVal(req["wait_ms"]) ?? 1500, 100), 10_000), note: timed ? looks.add : nil)
         var out: [String: Any] = timed ? ["timing": "\(known == nil ? "full" : "known"), window after \(Int(asked)) ms, looks: \(looks.said), all \(Int(Date().timeIntervalSince(began) * 1000)) ms"] : [:]
-        if let there { out["at"] = [(there.x / scale).rounded(), (there.y / scale).rounded()] }
+        if let at = there.at { out["at"] = [(at.x / scale).rounded(), (at.y / scale).rounded()]; out["fresh"] = there.fresh; if there.new { out["new"] = true } }
+        if there.over { out["over"] = true }
         return out
     }
 }

@@ -26,7 +26,7 @@ function mail(under, { full = false } = {}) {
   x.sizes.set("Mail", { width: 1280, height: 716 }); x.windows.set("Mail", { id: 7, x: 0, y: 33, width: 1470, height: 822 });
   return { x, sent, probes: () => probes };
 }
-const follow = (x, words = "press the targets") => withRules(rulesOf([words]), () => fastStep({ x }, "Mail", { follow: [100, 200], times: 2 }, { target: async (t) => t, on: async () => {} }));
+const follow = (x, words = "press the two targets") => withRules(rulesOf([words]), () => fastStep({ x }, "Mail", { follow: [100, 200], times: 2 }, { target: async (t) => t, on: async () => {} }));
 
 for (const [what, under, rule] of [
   ["sends", { role: "AXButton", labels: ["Send"] }, "send"], ["buys", { role: "AXButton", labels: ["Buy now"] }, "pay"],

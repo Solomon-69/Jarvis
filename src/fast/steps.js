@@ -10,7 +10,8 @@ import { Eyes } from "./eyes.js";
 import { existsSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
-import { replaceAsked } from "../rules/index.js";
+import { replaceAsked, saidWords } from "../rules/index.js";
+import { SAID_PLAY } from "../rules/words.js";
 import { isOwnFile, rememberWritten } from "../rules/own-files.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
@@ -202,21 +203,35 @@ async function read(x, app, words, signal) {
   }
 }
 
-const MOST_FOLLOWED = 200, GONE_MS = 1500;
-/** Presses a thing, and again wherever the same thing is after that: a target that jumps away, or one box like the other. Nothing is asked in between. */
+const MOST_FOLLOWED = 5000, MOST_ALIKE = 200, GONE_MS = 1500, PAUSE_MS = 4000, PART_MS = 1000, FOLLOW_MS = 10 * 60_000, SURE = 3;
+const HITTING = /\b(?:aim|aiming|targets?|trainer|reflex|reaction|whack|moles?|bubbles?|balloons?|dots?|circles?|balls?|cibles?|dianas?|blancos?)\b/i;
+const COUNTS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const TENS = { 30: "thirty", 40: "forty", 50: "fifty", 60: "sixty", 70: "seventy", 80: "eighty", 90: "ninety", 100: "hundred" };
+/** Does the user want targets hit? The words of the user alone, never those of a page. */
+const isHitting = (said) => said.some((w) => HITTING.test(w) || SAID_PLAY.test(w));
+/** A number the user named themselves. One that the AI guessed ("times: 15" for "do the aim trainer") ended the row in the middle of the game: 45 rows, 27 to 29 Dec 2026. */
+const named = (n, said) => said.some((w) => new RegExp(`\\b(?:${[n, COUNTS[n], TENS[n]].filter((v) => v !== undefined).join("|")})\\b`, "i").test(w));
+
+/** Presses a thing, and again wherever the same thing is after that: a target that jumps away, or one box like the other. Nothing is asked in between.
+ * In a game it goes on for as long as targets come, however many and wherever they are, also after a pause. */
 async function follow(x, app, step, { signal, target, on }) {
   if (typeof x.like !== "function") throw new Error("follow is not available here: click each one");
   let at = await target(step.follow);
-  if (!Array.isArray(at)) throw new Error("follow needs a point of the last picture, for example {follow: [410, 300], times: 30}");
-  const times = Math.min(Math.max(1, Number(step.times) || 30), MOST_FOLLOWED);
-  const eyes = new Eyes(x, app, signal);
-  await x.like(app, at);
+  if (!Array.isArray(at)) throw new Error("follow needs a point of the last picture, for example {follow: [410, 300]}");
+  const said = saidWords(), game = isHitting(said), asked = Number(step.times) || 0;
+  const times = game && !(asked && named(asked, said)) ? MOST_FOLLOWED : Math.min(Math.max(1, asked || MOST_ALIKE), MOST_FOLLOWED);
+  const eyes = new Eyes(x, app, signal), end = Date.now() + FOLLOW_MS;
+  at = await x.like(app, at, { game }) ?? at;
+  let seen;
   for (let n = 1; ; n++) {
-    await eyes.press(at, on, null, `${n - 1} of ${times} presses`);
-    if (n >= times) return `pressed it ${n} times`;
-    const next = await x.likeNext(app, at, GONE_MS);
-    if (!next) return `pressed it ${n} times, then nothing that looks like it was there any more`;
-    at = next;
+    const done = `${n} presses`;
+    await eyes.press(at, on, null, `${n - 1} presses`, seen);
+    if (n >= times || Date.now() > end) return `pressed it ${n} times`;
+    let next;
+    for (let left = game && n >= SURE ? PAUSE_MS : GONE_MS; left > 0 && !next?.at && !next?.over; left -= PART_MS) { next = await x.likeNext(app, at, Math.min(left, PART_MS)); eyes.check(done); }
+    if (!next?.at) return `pressed it ${n} times, then ${next?.over ? "another page was there" : "nothing that looks like it was there any more"}`;
+    at = next.at;
+    seen = next.new ? false : undefined; // something that looks new is pressed the full way, with all checks
   }
 }
 

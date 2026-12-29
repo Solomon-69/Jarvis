@@ -280,7 +280,7 @@ test("read: the rows with the words, as soon as they are there", async () => {
 
 test("follow: the same thing pressed wherever it is next, until it is gone or was pressed often enough", async () => {
   const way = [[10, 10], [50, 60], [90, 20]], did = []; let i = 0;
-  const x = { like: async () => {}, click: async (_a, p) => did.push(p), likeNext: async () => way[++i] ?? null };
+  const x = { like: async () => {}, click: async (_a, p) => did.push(p), likeNext: async () => ({ at: way[++i] ?? null }) };
   const opts = { target: async (t) => t, on: async () => {} };
   assert.match(await fastStep({ x }, "Safari", { follow: [10, 10], times: 30 }, opts), /pressed it 3 times, then nothing/);
   assert.deepEqual(did, way);
