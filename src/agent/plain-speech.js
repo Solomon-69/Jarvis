@@ -1,5 +1,5 @@
 // What a spoken request is once its wrapping is off. "What I want you to do is, I want you to open Safari" is "open Safari", and "Hey Java, it's
-import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js";
+import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js"; import { krillionName } from "./krillion-name.js";
 // open Safari and I want you to go to Wikipedia" is "open Safari and go to Wikipedia". On 26 Dec 2026 nearly every request the person made came
 // wrapped like that, missed the patterns that act at once (instant.js, live/) and waited 2 to 4 seconds for an AI instead. Only words that ask
 // for nothing are taken off, and never inside words that are to be written, sent or looked up.
@@ -64,5 +64,5 @@ let known = null;
 const apps = () => (known ??= process.platform === "darwin" ? darwinApps() : () => null);
 export const heardNames = (text) => {
   const all = ownName(String(text)), cut = DICTATES.exec(all)?.index ?? all.length; // never inside what is written, sent or said
-  return appNotPerson(HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut)) + all.slice(cut), apps());
+  return appNotPerson(krillionName(HEARD.reduce((s, [re, to]) => s.replace(re, to), all.slice(0, cut))) + all.slice(cut), apps());
 };

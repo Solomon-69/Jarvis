@@ -3,6 +3,7 @@
 // vision provider, request queue) is shared, so agents never fight over the same window.
 // The HUD drives the built-in agent through /agent, /agent/steer, /agent/stop and /events (SSE);
 // an MCP agent that takes over its decisions attaches through /channel/* (agent/channel.js).
+import { CheckMac, checkRoute } from "./telemetry/check-mac.js";
 import { skipAds } from "./popups/ads.js";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -117,6 +118,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const check = new CheckMac({ rt, runs, voice, version: VERSION });
   rt.voice = voice; // hears the names on the screen (agent/native-tools/press-here.js)
   voice.natural = runs.lines.natural = new NaturalVoice({ voices: voice, log: (m) => rt.log(m) });
   const started = new Date().toISOString();
@@ -165,6 +167,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
     if (url.pathname === "/brains" || url.pathname.startsWith("/brains/")) return brainsRoute(req, res, url, brains, { rt, runs });
+    if (url.pathname === "/check-mac") return checkRoute(req, res, check);
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);

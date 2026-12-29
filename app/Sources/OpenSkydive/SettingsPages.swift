@@ -13,6 +13,7 @@ struct ServiceSettings: View {
                 LabeledContent("Started", value: supervisor.health?.started.map(ConnectedAgents.display) ?? "—")
                 LabeledContent("Version", value: supervisor.health?.version ?? "—")
             }
+            Section { CheckMacRow(base: supervisor.baseURL) }
             Section("For other assistants") {
                 LabeledContent("Address") {
                     Text(verbatim: supervisor.baseURL.appendingPathComponent("mcp").absoluteString).textSelection(.enabled)
