@@ -7,7 +7,7 @@ const page = (lines) => ({ lines, width: 1000, height: 600 });
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 test("signs are what stands in the street picture, not the page's own words", () => {
-  const got = signsIn(page([line("A COMMUNITY WORLD", 100, 50), line("Google", 20, 580), line("GUESS", 850, 560), line("PORTNEUF", 500, 300), line("Bakery", 400, 320, 120, 30), line("x1", 300, 300)]));
+  const got = signsIn(page([line("A COMMUNITY WORLD", 100, 50), line("Google", 20, 580), line("© 2024 Google", 500, 300), line("Go0gle", 480, 330), line("SLOW", 500, 460), line("mumble", 450, 200, 60, 14, 0.3), line("GUESS", 850, 560), line("PORTNEUF", 500, 300), line("Bakery", 400, 320, 120, 30), line("x1", 300, 300)]));
   assert.deepEqual(got.map((s) => s.text), ["Bakery", "PORTNEUF"]);
 });
 test("it reads signs, turns and drives on while the AI thinks, and hands all of it over", async () => {
