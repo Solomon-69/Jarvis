@@ -50,3 +50,10 @@ test("a page that takes the key for itself is closed by the menu, and only a tab
     assert.deepEqual(t.did, did); assert.match(r.text, says);
   }
 });
+
+test("the only tab of a window goes with its window", async () => {
+  const did = []; let seen = true;
+  const x = { key: async () => did.push("key"), menu: async (a, p) => { did.push(p[1]); if (p[1] === "Close Tab") throw new Error("is switched off now"); if (p[1] === "Close Window") seen = false; }, opened: { look: async () => ({ windows: [{ id: 1, seen, bundle: "com.apple.Safari" }], tabs: [] }) } };
+  const go = () => runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x } }, os: "darwin" });
+  assert.match((await go()).text, /^ok/); assert.deepEqual(did, ["key", "Close Tab", "Close Window"]);
+});

@@ -48,10 +48,12 @@ const MENU_CLOSE = [["File", "Close Tab"], ["Fichier", "Fermer l’onglet"], ["F
 async function closeTab(rt, x, app) {
   const opened = x.opened ?? openedOf(rt);
   const look = async () => (BROWSER.test(app) && (await opened?.look?.([app]).catch(() => null))) || null;
-  const from = await look(), front = from?.windows?.find((w) => w.seen && is(w, app)), tab = from?.tabs?.find((t) => t.window === front?.id && t.active);
+  const from = await look(), front = from?.windows?.find((w) => w.seen && is(w, app)), row = (from?.tabs ?? []).filter((t) => t.window === front?.id), tab = row.find((t) => t.active);
   await x.key(app, "cmd+w");
-  if (!tab) return true; // nothing to compare with
-  const gone = async () => { for (let i = 0; i < 5; i++) { const now = await look(); if (!now || !now.tabs.some((t) => t.key === tab.key)) return true; await new Promise((k) => setTimeout(k, 90)); } return false; };
+  if (!front || (row.length && !tab)) return true; // nothing to compare with
+  // A window with one tab lists none: there the window itself has to go.
+  const there = (now) => (tab ? now.tabs.some((t) => t.key === tab.key) : now.windows.some((w) => w.id === front.id && w.seen));
+  const gone = async () => { for (let i = 0; i < 5; i++) { const now = await look(); if (!now || !there(now)) return true; await new Promise((k) => setTimeout(k, 90)); } return false; };
   if (await gone()) return true;
   for (const path of MENU_CLOSE) { try { await x.menu(app, path); return await gone(); } catch { /* not a command of this menu bar */ } }
   return false;
