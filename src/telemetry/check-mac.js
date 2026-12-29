@@ -5,6 +5,8 @@ import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, homedir, loadavg, tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
+import { limitFor, macFacts } from "../agent/app-limit.js";
+import { comparison, lightWays } from "./compare-mac.js";
 
 const LIMIT_MS = 45_000, TIMES = 5;
 const CALC = "Calculator", DICT = "Dictionary";
@@ -85,15 +87,17 @@ const sec = (ms) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(ms < 9950 ? 2 
 
 export function reportText(r) {
   const row = (a, b) => `${a.padEnd(34)}${b}`, q = r.requests ?? [], m = (k) => sec(middle(q.map((x) => x[k] ?? NaN)));
-  return [`Jarvis, check of this Mac, ${r.at}`, "",
+  const than = comparison(r), and = (s, more) => (more ? `${s}   [M3: ${more}]` : s);
+  return [`Jarvis, check of this Mac, ${r.at}`, "", ...than.words, ...(than.words.length ? [""] : []),
     row("Jarvis version", r.version), row("Mac", `${r.mac}, ${r.cores} cores, macOS ${r.macos}`), row("AI chosen", r.ai), row("It thinks", r.local ? "ON THIS MAC ITSELF, not in the cloud" : "in the cloud"), row("Effort", r.effort), row("On battery", r.battery ? "yes" : "no"), row("Low power mode", r.lowPower ? "ON" : "off"), row("Fn alone does (0 nothing, 1 input, 2 emoji, 3 dictation)", ` ${r.fn || "never set"}`), row("Key to talk", r.talkKey || "the usual one"), "",
     row("Memory", `${gb(r.before.all)}, free ${gb(r.before.free)} before, ${gb(r.after.free)} after`), row("Memory pressure", `${r.before.pressure} before, ${r.after.pressure} after`), row("Swapped out to the disk", `${gb(r.before.swap)} before, ${gb(r.after.swap)} after`), row("Jarvis itself uses", gb(r.after.jarvis)), row("Load", r.load.map((n) => n.toFixed(1)).join(", ")), "",
-    ...Object.entries(r.internet).map(([k, v]) => row(`Internet, ${k}`, sec(v))), "",
-    row("Hearing", r.hearing ? `${sec(r.hearing.first)} the first time, then ${sec(r.hearing.again)}, for ${sec(r.hearing.sound)} of speech` : "no answer within 3 s, or no speech model on this Mac"),
-    row("Reading the screen as text", sec(r.screen.text)), row("Picture of the screen", sec(r.screen.picture)), row("One click", sec(r.screen.click)),
+    ...Object.entries(r.internet).map(([k, v]) => and(row(`Internet, ${k}`, sec(v)), than.of(k, v))), "",
+    and(row("Hearing", r.hearing ? `${sec(r.hearing.first)} the first time, then ${sec(r.hearing.again)}, for ${sec(r.hearing.sound)} of speech` : "no answer within 3 s, or no speech model on this Mac"), than.of("hearing", r.hearing?.again)),
+    ...[["Reading the screen as text", "text"], ["Picture of the screen", "picture"], ["One click", "click"]].map(([name, k]) => and(row(name, sec(r.screen[k])), than.of(k, r.screen[k]))),
     row("Drawing", r.drawing ? `${Math.round(r.drawing.fps)} pictures a second, longest gap ${Math.round(r.drawing.worst)} ms` : "not measured"), "",
+    ...(r.light?.length ? ["Lighter ways on this Mac", ...r.light.map((l) => `  ${l}`), ""] : []),
     `Ten requests, the middle: ${m("all")} in all, ${m("waiting")} waiting for the AI, ${m("here")} work on this Mac, ${m("app")} waiting for the app; ${q.filter((x) => x.ok).length} of ${q.length} right`,
-    ...q.map((x) => `  ${x.words.padEnd(62)} ${sec(x.all).padStart(8)}  AI ${sec(x.waiting)}, Mac ${sec(x.here)}, app ${sec(x.app)}, by ${x.who ?? "Jarvis alone, no AI"}${x.ok ? "" : x.late ? "  STOPPED after 45 s" : "  NOT DONE"}`)].join("\n") + "\n";
+    ...q.map((x) => and(`  ${x.words.padEnd(62)} ${sec(x.all).padStart(8)}  AI ${sec(x.waiting)}, Mac ${sec(x.here)}, app ${sec(x.app)}, by ${x.who ?? "Jarvis alone, no AI"}${x.ok ? "" : x.late ? "  STOPPED after 45 s" : "  NOT DONE"}`, than.request(x)))].join("\n") + "\n";
 }
 
 export class CheckMac {
@@ -132,7 +136,7 @@ export class CheckMac {
       if (words === REQUESTS[3]) Object.assign(screen, await this.screen(x));
     }
     const r = { at: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace("T", " "), version: this.version, mac, macos, cores: cpus().length, battery: /Battery Power/.test(battery), lowPower: /lowpowermode\s+1/.test(low), fn, talkKey, ai: this.model(info), local: info.delegating !== true && info.providers?.find((p) => p.name === info.provider)?.kind === "local", effort: info.claude === "ready" && /claude/i.test(this.model(info)) ? info.claude_effort : info.codex_effort,
-      before, after: await memory(), load: loadavg(), internet, hearing: heard, screen, drawing: Number.isFinite(body.drawing?.fps) && Number.isFinite(body.drawing?.worst) ? body.drawing : null, requests };
+      light: lightWays({ memory: totalmem(), most: await macFacts().then(limitFor) }), before, after: await memory(), load: loadavg(), internet, hearing: heard, screen, drawing: Number.isFinite(body.drawing?.fps) && Number.isFinite(body.drawing?.worst) ? body.drawing : null, requests };
     const text = reportText(r), dir = this.place(), file = join(dir, `Jarvis check, ${mac}, ${r.at.replace(":", ".")}.txt`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(file, text);

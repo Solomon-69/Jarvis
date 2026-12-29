@@ -3,9 +3,10 @@
 // with the first task that lasts a moment and ends after some minutes without one, so that an idle Mac carries no second session.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { totalmem } from "node:os";
+import { talkerIdle } from "../telemetry/compare-mac.js";
 import { slimArgs } from "./launch.js";
 
-const IDLE_MS = 5 * 60_000;
 export const ANSWER_MS = 12_000, FRESH_AFTER = 30; // questions until it starts afresh: a long history only makes it slower
 
 export const TALK_PROMPT = `You are Jarvis, who works this Mac for the user by voice. At this moment you are carrying out a task: your hands work on while you talk. Each message has a <record> of what you are doing, perhaps a picture of what you saw last, and then the words the user has just said.
@@ -26,7 +27,7 @@ export class Talker {
   /** Ready before the first question comes. */
   warm() {
     this.timers.clearTimeout(this.idle);
-    this.idle = this.timers.setTimeout(() => this.stop(), IDLE_MS);
+    this.idle = this.timers.setTimeout(() => this.stop(), talkerIdle(totalmem()));
     this.idle.unref?.();
     if (this.child) return this.child;
     const bin = this.bin();

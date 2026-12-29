@@ -1,0 +1,37 @@
+Jarvis, check of this Mac, 2026-12-29 17:33
+
+Jarvis version                    2.1
+Mac                               Mac15,12, 8 cores, macOS 27.3.1
+AI chosen                         Claude Sonnet 5.6
+It thinks                         in the cloud
+Effort                            medium
+On battery                        yes
+Low power mode                    off
+
+Memory                            16.0 GB, free 4.7 GB before, 5.1 GB after
+Memory pressure                   normal before, normal after
+Swapped out to the disk           2.4 GB before, 2.4 GB after
+Jarvis itself uses                0.4 GB
+Load                              9.4, 5.9, 4.9
+
+Internet, Anthropic               0.16 s
+Internet, OpenAI                  0.06 s
+Internet, Apple                   0.07 s
+
+Hearing                           0.09 s the first time, then 0.08 s, for 4.85 s of speech
+Reading the screen as text        0.01 s
+Picture of the screen             0.09 s
+One click                         0.03 s
+Drawing                           60 pictures a second, longest gap 17 ms
+
+Ten requests, the middle: 0.79 s in all, 0.07 s waiting for the AI, 0.00 s work on this Mac, 0.00 s waiting for the app; 10 of 10 right
+  What time is it?                                                 0.07 s  AI 0.07 s, Mac 0.00 s, app 0.00 s, by Jarvis alone, no AI
+  What is 17 times 23?                                             0.04 s  AI 0.04 s, Mac 0.00 s, app 0.00 s, by Jarvis alone, no AI
+  Open Calculator                                                  0.79 s  AI 0.08 s, Mac 0.64 s, app 0.08 s, by Jarvis alone, no AI
+  In Calculator work out 48 times 12 by pressing the buttons       2.18 s  AI 1.63 s, Mac 0.52 s, app 0.03 s, by claude-code (Claude Sonnet 5.6)
+  What is the capital of Australia?                                2.07 s  AI 2.07 s, Mac 0.00 s, app 0.00 s, by claude-code (Claude Sonnet 5.6)
+  Say in one sentence why the sky is blue.                         1.31 s  AI 1.31 s, Mac 0.00 s, app 0.00 s, by claude-code (Claude Sonnet 5.6)
+  Open Dictionary and look up the word serendipity                 1.02 s  AI 0.05 s, Mac 0.88 s, app 0.10 s, by Jarvis alone, no AI
+  Say a rhyme of two lines about a fox.                            1.31 s  AI 1.31 s, Mac 0.00 s, app 0.00 s, by claude-code (Claude Sonnet 5.6)
+  Close Dictionary                                                 0.26 s  AI 0.03 s, Mac 0.15 s, app 0.08 s, by Jarvis alone, no AI
+  Close Calculator                                                 0.25 s  AI 0.01 s, Mac 0.18 s, app 0.06 s, by Jarvis alone, no AI
