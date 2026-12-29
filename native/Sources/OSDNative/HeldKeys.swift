@@ -7,6 +7,8 @@ final class HeldKeys: @unchecked Sendable {
     static let shared = HeldKeys()
     /// Seconds a key stays down without any new request about held keys.
     static let forgotten: TimeInterval = 600
+    /// The last part of a wait for the next key of a timeline is not slept but watched, so that the key goes to the millisecond.
+    private static let exact: TimeInterval = 0.0045
     private static let repeatAfter: TimeInterval = 0.4, repeatEvery: TimeInterval = 0.033
 
     private struct Key { let code: CGKeyCode, chars: String, plain: String, modifier: CGEventFlags? }
@@ -54,23 +56,26 @@ final class HeldKeys: @unchecked Sendable {
     func play(_ presses: [KeyTimeline.Press], pid: pid_t) throws -> [String: Any] {
         let keys = Dictionary(try presses.map { ($0.key, try Self.key($0.key)) }, uniquingKeysWith: { a, _ in a })
         let window = AppResolver.mainWindow(pid: pid)?.id ?? 0, began = Date()
+        var late: TimeInterval = 0
         defer { lock.withLock { for k in keys.values { release(k.code, pid: pid) } } }
         for b in KeyTimeline.beats(presses) {
             while true {
                 let left = began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow
                 if left <= 0 { break }
-                if Halt.rest(useconds_t(min(left, 0.02) * 1_000_000)) { break }
+                if left < Self.exact { if Halt.fired { break }; continue } // sleeping wakes 2 to 6 ms late (measured 29 Dec 2026); a race is lost by 1 ms
+                if Halt.rest(useconds_t(min(left - Self.exact * 0.9, 0.02) * 1_000_000)) { break }
                 if left > 0.05, NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { throw NativeError.failed("another app came to the front; the keys were let go") }
                 lock.withLock { repeatLast(pid: pid) }
             }
             try Halt.check()
             guard let k = keys[b.key] else { continue }
+            late = max(late, -began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow)
             lock.withLock {
                 asked = Date()
                 if b.down { press(k, pid: pid, window: window); startWatch() } else { release(k.code, pid: pid) }
             }
         }
-        return ["pressed": presses.count, "ms": Int(Date().timeIntervalSince(began) * 1000)]
+        return ["pressed": presses.count, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)]
     }
 
     @discardableResult func releaseAll() -> Int {

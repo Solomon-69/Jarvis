@@ -1,0 +1,22 @@
+// How good is the place of a car, held against the line of a known run?
+export const DEAD = 1e6;
+const MORE = 1.15, FAST = 60; // much faster than the known run is a gain now and the ditch in the next bend
+const LOST = 30, SPEED = 6, OFF = 15, TURN = 500, NOSE = 400; // metres from the line; ms for each km/h too slow, for metres off the line squared, for a radian
+
+const far = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+/** How far along the line this place is, looked for near the last one. */
+export function along(line, pos, was, { back = 10, ahead = 60 } = {}) {
+  let best = was, d = Infinity;
+  for (let i = Math.max(0, was - back); i < Math.min(line.length, was + ahead); i++) { const e = far(line[i].pos, pos); if (e < d) { d = e; best = i; } }
+  return { at: best, off: Math.sqrt(d) };
+}
+
+/** What a car at this place is worth, in ms against the known run; lower is better. `prev`: where it was a piece ago. */
+export function worth(line, s, ms, was, prev) {
+  const { at, off } = along(line, s.pos, was), here = line[at], next = line[Math.min(line.length - 1, at + 3)];
+  if (s.out || off > LOST || s.checkpoint < (line[Math.max(0, at - 25)]?.checkpoint ?? 0)) return { cost: DEAD, at };
+  const going = s.pos.map((x, i) => x - prev[i]), road = next.pos.map((x, i) => x - here.pos[i]), a = Math.hypot(...going), b = Math.hypot(...road);
+  const turn = a > 0.05 && b > 0.05 ? Math.acos(Math.max(-1, Math.min(1, going.reduce((n, x, i) => n + x * road[i], 0) / (a * b)))) : 0;
+  const nose = s.quat && here.quat ? 2 * Math.acos(Math.min(1, Math.abs(s.quat.reduce((n, x, i) => n + x * here.quat[i], 0)))) : 0;
+  return { cost: ms - here.ms + Math.max(0, here.kmh - s.kmh) * SPEED + Math.max(0, s.kmh - here.kmh * MORE - 5) * FAST + off ** 2 * OFF + turn * TURN + nose * NOSE, at };
+}
