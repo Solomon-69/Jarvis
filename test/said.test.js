@@ -23,3 +23,8 @@ test("the voice says times, prices, units, years and phone numbers", () => {
 test("plain numbers stay", () => {
   same(spoken, [["I sorted 2026 files.", "I sorted 2026 files."], ["a list of 1500 words", "a list of 1500 words"], ["2 of 3 are done", "2 of 3 are done"], ["version 1.9", "version 1.9"], ["10:15:30 left", "10:15:30 left"]]);
 });
+
+test("forms made for the eye are said as people say them", () => {
+  for (const [a, b] of [["It is on 2026-12-30.", "It is on 30th December twenty twenty-six."], ["due 21/12/2026", "due 21st December twenty twenty-six"], ["On 3/4/2026", "On 3/4/2026"], ["24,350 points in 3:40 min", "24,350 points in 3 minutes 40"],
+    ["Open 9:00–17:30, Mon–Fri.", "Open 9 am to 5:30 pm, Monday to Friday."], ["1.299,50 € in France", "1,299 euros 50 in France"], ["The score was 3:2", "The score was 3:2"], ["file 2026-12-30-notes", "file 2026-12-30-notes"]]) assert.equal(spoken(a), b);
+});

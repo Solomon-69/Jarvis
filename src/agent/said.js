@@ -43,10 +43,22 @@ const money = (sign, n, dec, big) => {
 const UNITS = { km: "kilometre", m: "metre", cm: "centimetre", mm: "millimetre", kg: "kilo", g: "gram", l: "litre", ml: "millilitre", MB: "megabyte", GB: "gigabyte", TB: "terabyte", KB: "kilobyte", kB: "kilobyte", ms: "millisecond", min: "minute", h: "hour", mi: "mile", ft: "foot", lb: "pound" };
 const plural = (n, u) => (+n === 1 ? u : u === "foot" ? "feet" : `${u}s`);
 
+const NAMES = MONTHS.split("|"), DAYS = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" }, D = Object.keys(DAYS).join("|");
+const dated = (s, y, m, d) => (day(d) && +m >= 1 && +m <= 12 ? `${+d} ${NAMES[m - 1]} ${y}` : s);
+/** Forms made for the eye, first turned into the usual ones: "2026-12-30", "21/12/2026", "3:40 min", "9:00–17:30", "Mon–Fri", "1.299,50 €". 3/4/2026 stays: it is April here
+ *  and March there. */
+const plainer = (text) => text
+  .replace(/(?<![\w./-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])/g, dated)
+  .replace(/(?<![\w./-])(\d{1,2})\/(\d{1,2})\/(\d{4})(?![\w/-])/g, (s, a, b, y) => (+a > 12 ? dated(s, y, b, a) : +b > 12 ? dated(s, y, a, b) : s))
+  .replace(/(?<![\d:.])(\d{1,3}):([0-5]\d) ?min(?:utes?)?\b/g, (_, m, s) => `${+m} ${plural(m, "minute")}${+s ? ` ${+s}` : ""}`)
+  .replace(/(?<![\d:.])(\d{1,2}:[0-5]\d) ?[–-] ?(\d{1,2}:[0-5]\d)(?![\d:])/g, "$1 to $2")
+  .replace(new RegExp(`\\b(${D}) ?[–-] ?(${D})\\b`, "g"), (_, a, b) => `${DAYS[a]} to ${DAYS[b]}`)
+  .replace(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+),(\d{2})(?= ?[€£])/g, (_, n, d) => `${n.replace(/\./g, ",")}.${d}`);
+
 /** What the voice is given. */
 export function spoken(text) {
   if (typeof text !== "string") return text;
-  return written(text)
+  return written(plainer(text))
     .replace(/(?<![\w.])(\+\d{1,3}[ .-]?)?(\(?0?\d{1,4}\)?(?:[ .-]\d{2,4}){2,5})(?![\w.,]*\d)/g, (s) => { const d = s.replace(/\D/g, ""); return d.length >= 9 && d.length <= 15 && (/^\+|^\(?0/.test(s)) ? s.replace(/^\+/, "plus ").replace(/[().-]/g, " ").trim().split(/\s+/).map((p) => (p === "plus" ? p : p.split("").join(" "))).join(", ").replace("plus, ", "plus ") : s; })
     .replace(/([€$£])\s?(\d[\d,]*)(?:\.(\d{1,2}))?(?!\d)(?: ?(million|billion|thousand))?/g, (_, c, n, d, big) => money(c, n.replace(/,$/, ""), d, big) + (/,$/.test(n) ? "," : ""))
     .replace(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{2}))? ?([€£])(?!\d)/g, (_, n, d, c) => money(c, n, d))
