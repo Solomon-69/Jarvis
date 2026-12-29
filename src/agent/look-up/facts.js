@@ -87,15 +87,19 @@ function listed(text, need, hours) {
   });
   return [...new Set(out)];
 }
+const PRICED_FACT = /\b(?:price|prices|cost|costs|fee|fees|fare|tickets?|admission)\b/i, AGE_WORD = /^(?:years?|old|aged?|ages)$/, WHO = /^(?:adults?|child(?:ren)?|kids?|students?|seniors?|youth|teen\w*)$/;
 /** What the page of one place, opened by its address, says of `fact`: up to EACH characters in the page's own words, or null. The name counts for
  * nothing here, since the whole page is about it; the fact's own words do ("child price": also the line with "Child"). */
 export function placesOn(text, fact, each = EACH) {
-  const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x));
+  const w = wanted(fact), need = w.need ? new RegExp(w.need, "iu") : null, price = PRICED_FACT.test(fact), own = plain(fact).split(" ").filter((x) => x.length > 2 && !FILLERS.has(x) && !(price && AGE_WORD.test(x)));
   const ticket = /\b(?:tickets?|admission|entry|entrance|fee|fare|adults?|child(?:ren)?)\b/.test(plain(fact)), large = (l) => ticket && MILLIONS.test(l); // a zoo that cost 3.5 million euros to build is no ticket
   const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)) && !large(l));
   const LIST = need && LISTED.test(plain(fact)) ? listed(text, need, /\b(?:hours|times)\b/.test(plain(fact))).filter((l) => !large(l)) : [];
   if (!lines.length && !LIST.length) return null;
-  const hits = (l) => { const low = ` ${plain(l)} `; return own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
+  // "Children (aged 3 to 15 years) CZK 250" is the answer to "adult and 9 year old child ticket price"; the family's ticket and the annual pass, whose lines
+  // hold more of these words, took its room (Prague Zoo, 29 Dec 2026).
+  const people = own.filter((x) => WHO.test(x)), whose = (low) => (!price || !people.length ? 0 : people.some((x) => low.startsWith(` ${x}`)) ? 3 : /^ (?:famil|group|school|annual|season|member)/.test(low) && !/\b(?:famil|group|school|annual|season|member)/.test(plain(fact)) ? -5 : 0);
+  const hits = (l) => { const low = ` ${plain(l)} `; return whose(low) + own.filter((x) => low.includes(` ${x}`)).length * 2 + w.strong.filter((x) => low.includes(` ${plain(x)} `)).length + (need && w.weak.some((x) => low.includes(` ${plain(x)} `)) ? 0.5 : 0); };
   // "10:00 - 18:00 daily" says little without the short line above it: "April to September".
   const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), above = (l) => { const i = l.length < 60 ? all.indexOf(l) : -1, b = all[i - 1]; return i > 0 && b.length < 40 && !lines.some((x) => x.startsWith(b)) ? `${b}: ${l}` : l; };
   for (const l of LIST) if (!lines.some((x) => x.includes(l) || (l.includes(x) && x.length > 12))) lines.push(l);

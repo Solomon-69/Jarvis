@@ -130,3 +130,10 @@ test("what the user says or stops while the pages are awaited gets through at on
   const b = waits(), t = Date.now(), second = b.run.call("reply", { text: "Done." }); await new Promise((r2) => { setTimeout(r2, 10); });
   b.run.stop(); assert.match((await second).content[0].text, /user stopped/); assert.ok(Date.now() - t < 1000); b.done("");
 });
+test("a value that stays in the table after it was named is named once more, and never a third time", () => on(() => {
+  const run = { said: [] }; readFor(run, [place("Gediminas Tower", "Daily 10:00-20:00, adults €8")]);
+  wrote(run, "textedit", { text: "| Place | Opening hours | Adult | Child |\n| Gediminas Tower | 10:00–20:00; last entry 19:30 | €8 | €3 |" });
+  assert.match(doubts(run, {}), /^These values[^]*B2: 19:30/); assert.equal(doubts(run, {}), "", "nothing was written since");
+  wrote(run, "textedit", { action: "edit_table", cells: { D2: "Not found" } }); assert.match(doubts(run, {}), /^Still there although no page says it: B2: 19:30\./);
+  wrote(run, "textedit", { action: "edit_table", cells: { C2: "€8" } }); assert.equal(doubts(run, {}), "");
+}));
