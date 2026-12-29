@@ -5,7 +5,7 @@ import { decodePng } from "../executor/native/png.js";
 import { isLand, onLand } from "./world/land.js";
 import { findView, isWater, placeAt, pointOf, samplesOf } from "./world/view.js";
 
-const LEVEL = 8, HALFWAY = [5, 7], CENTRED = 4, TURN_MS = 290, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
+const LEVEL = 8, HALFWAY = [5, 7], CENTRED = 4, TURN_MS = 290, GROW_MS = 320, AGAIN_MS = 560, LOAD_MS = 7000, KM_PER_DEGREE = 111.2;
 // TURN_MS: the map leaves out a turn of the wheel that comes too soon after the last one (29 Dec 2026: with 140 ms between them the fourth or fifth was lost, and the pin
 // stood where nobody had asked for it).
 const OPEN = 0.3; // of the window: the small map is a sixth of it, the open one more than a half
@@ -15,6 +15,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const whole = (size) => 256 * 2 ** Math.round(Math.log2(size / 256));
 
 /** Inhabited islands too thin for the land map's 5 km, with street pictures: a place there stays where it is. */
+const COAST = 0.02;
 const THIN = [[-15.12, -147.65], [48.04, -4.85], [-16.06, -145.62], [-14.96, -147.64], [4.23, 73.54], [-0.62, 73.09], [4.42, 73.5], [3.94, 73.49], [5.1, 73.07], [-0.69, 73.15], [59.98, 19.95], [54.32, 10.99]];
 const SAME_KM = 9;
 const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * KM_PER_DEGREE;
@@ -85,6 +86,13 @@ async function ringAt(x, app, box, view, at) {
   return out;
 }
 
+/** A map without any coast: nothing to go by (or not drawn at all: 29 Dec 2026, blue from edge to edge, and yet "recognised" with 0.96). */
+export function blank(samples) {
+  let wet = 0; const n = samples.length / 3;
+  for (let i = 2; i < samples.length; i += 3) if (samples[i] === 1) wet++;
+  return wet < n * COAST || wet > n * (1 - COAST);
+}
+
 /** The view with Google's exact size, its corner fitted to that. */
 function exact(samples, box, view) {
   const size = whole(view.size), k = size / view.size, cx = box.width / 2, cy = box.height / 2;
@@ -151,7 +159,18 @@ const nearest = (box, p, edge = 30) => ({ x: Math.min(box.width - edge, Math.max
 const across = (box, p) => ({ x: p.x < 60 || p.x > box.width - 60 ? box.width - p.x : p.x, y: p.y < 60 || p.y > box.height - 60 - FOOT ? box.height - p.y : p.y });
 
 /** Turns the wheel over a place until the map shows it at `level`. */
-async function reach(x, app, to, level, { signal, centre = false } = {}) {
+/** A map that stays blank comes back when the page is loaded anew; the round, its points and its clock stay as they are (tried 29 Dec 2026). */
+async function loadedAnew(x, app, stop) {
+  const line = String(await x.ax(app)).split("\n").find((l) => /^\s*\d+ button\b.*\breload/i.test(l)), button = Number(/^\s*(\d+)/.exec(line ?? "")?.[1]);
+  if (!button) return false;
+  stop();
+  await x.click(app, button);
+  await sleep(LOAD_MS);
+  stop();
+  return true;
+}
+
+async function reach(x, app, to, level, { signal, centre = false, again = false } = {}) {
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); };
   let box = await boxOf(x, app);
   const inside = (p) => within(box, p);
@@ -170,16 +189,17 @@ async function reach(x, app, to, level, { signal, centre = false } = {}) {
     if (i > 1) for (let k = 0; k < 4; k++) // the second look only gives the map time to draw itself
       await turn({ x: box.width / 2, y: box.height / 2 }, "down");
     if (i) box = await grown(x, app);
-    const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
+    const s = await seen(x, app, box), found = !blank(s) && findView(s, { width: box.width, height: box.height, sizes: WORLDS });
     if (found) view = exact(s, box, found);
   }
   const known = Date.now();
+  if (!view && !again && await loadedAnew(x, app, stop)) return reach(x, app, to, level, { signal, centre, again: true });
   if (!view) throw new Error("the map could not be recognised: zoom it out until coasts are to be seen, then again");
   let at = pointOf(view, to.lat, to.lon, box.width);
   for (let i = 0; i < 2 && !inside(at); i++) { // still zoomed in from an earlier look
     for (let k = 0; k < 6; k++) await turn({ x: box.width / 2, y: box.height / 2 }, "down");
     await sleep(GROW_MS);
-    const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
+    const s = await seen(x, app, box), found = !blank(s) && findView(s, { width: box.width, height: box.height, sizes: WORLDS });
     if (found) { view = exact(s, box, found); at = pointOf(view, to.lat, to.lon, box.width); }
   }
   // Beyond the edge (New Zealand, Patagonia): the map takes no drag from here, but in at one point and out at another moves it by half their distance.
@@ -208,6 +228,7 @@ async function reach(x, app, to, level, { signal, centre = false } = {}) {
       await sleep(GROW_MS);
       const s = await seen(x, app, box), { width, height } = box;
       let better = findView(s, { width, height, near: view, fixed: true, sure: 0.93 });
+      for (let i = 0; i < 2 && !better && !blank(s); i++) { await sleep(GROW_MS); better = findView(await seen(x, app, box), { width, height, near: view, fixed: true, sure: 0.93 }); } // drawn late
       if (!better && now === HALFWAY[0]) { // a turn may have been lost: which size is it?
         const found = findView(s, { width, height, sizes: [view.size / 2, view.size] });
         if (found) { better = exact(s, box, found); now = Math.round(Math.log2(better.size / 256)); if (now < HALFWAY[0]) checked--; }

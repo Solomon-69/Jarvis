@@ -32,3 +32,11 @@ test("a pin counts as set only when it is seen at the point", async () => {
   const { appeared } = await import("../src/maps/pin.js"), map = Array.from({ length: 300 }, () => 200), pin = map.map((v, i) => (i < 150 ? 60 : v));
   assert.equal(appeared(map, map), false); assert.equal(appeared(map, pin), true); assert.equal(appeared(map, map.map((v) => v - 6)), false);
 });
+
+test("a map without any coast is no map to go by", async () => {
+  const { blank } = await import("../src/maps/pin.js");
+  const picture = (wet) => Array.from({ length: 200 }, (_, i) => [i % 20, Math.floor(i / 20), i < wet ? 1 : -1]).flat();
+  assert.equal(blank(picture(200)), true);
+  assert.equal(blank(picture(0)), true);
+  assert.equal(blank(picture(120)), false);
+});
