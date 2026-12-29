@@ -2,7 +2,7 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
-import { judge, lookedFurther } from "../geoguessr/place.js";
+import { judge, lookedFurther, narrowed } from "../geoguessr/place.js";
 import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -213,8 +213,11 @@ const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
     const land = onLandNear(...place.at);
     if (land.sea) return { text: `${text} ${MORE}`, images };
     now("Looking at the map");
-    const { image, zoom, across } = await mapPicture(x, app, { pin: place.at, zoom: 13 }, { signal });
+    const { map, spot: found } = await narrowed(rt.placer, await mapPicture(x, app, { pin: place.at, zoom: 13 }, { signal }), { streets: images.slice(0, 3), says: place.says, since, log: (m) => rt.log?.(m),
+      closer: (at, by) => { stop?.(); now(by > 0 ? "Looking closer at the map" : "Looking at the map"); return mapPicture(x, app, { at, by }, { signal }); } });
+    const { image, zoom, across } = map;
     mapZoom.set(x, zoom);
+    if (found) return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. The spot of picture 1 on it: [${found.at}], ${found.says} Unless you see plainly that it is wrong, pin there now: {geo: {pin: {at: [${found.at}]}, because: "..."}}.` };
     return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. Does it fit what you see? Then find the very spot of picture 1 on it: closer {geo: {map: {at: [x, y]}, by: 3}}, and pin. Does it not: the map at your own place, {geo: {map: [lat, lon], zoom: 13}}.` };
   },
 });

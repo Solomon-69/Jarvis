@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { judge, judged, lookedFurther } from "../src/agent/geoguessr/place.js";
+import { judge, judged, lookedFurther, narrowed, spotted } from "../src/agent/geoguessr/place.js";
 
 test("the first judgement is the last line's coordinates, with its reason", () => {
   assert.deepEqual(judged("Route 9, 12 km sign: Bagakay near Ozamiz.\n8.1312, 123.8201"), { at: [8.1312, 123.8201], says: "Route 9, 12 km sign: Bagakay near Ozamiz.", named: false, read: null });
@@ -28,4 +28,15 @@ test("it is not judged again when the round has lasted long enough", async () =>
   assert.equal(asked, 0);
   assert.deepEqual((await lookedFurther(placer, { at: [1, 1] }, { ...io, since: Date.now() - 19_000 })).pictures, []);
   assert.equal(asked, 1);
+});
+test("the spot is found on the map, closer and once more", async () => {
+  assert.deepEqual(spotted("The bridge fits.\nSPOT 700 410"), { at: [700, 410], says: "The bridge fits." });
+  assert.equal(spotted("Nothing fits.\nOUT"), "out");
+  assert.equal(spotted("SPOT 4000 410"), null);
+  assert.equal(spotted(null), null);
+  const run = async (answers, more = {}) => { const did = []; const r = await narrowed({ ask: async () => answers.shift() }, { image: { width: 1470, height: 956 }, zoom: 13 }, { streets: [], says: "", closer: async (at, by) => { did.push([...at, by]); return { image: { width: 1470, height: 956 }, zoom: 13 + by }; }, ...more }); return [r.spot?.at ?? null, r.map.zoom, did]; };
+  assert.deepEqual(await run(["a\nSPOT 700 410", "b\nSPOT 720 400"]), [[720, 400], 16, [[700, 410, 3]]]);
+  assert.deepEqual(await run(["a\nSPOT 700 410", null]), [[700, 410], 16, [[700, 410, 3]]]);
+  assert.deepEqual(await run(["OUT", "OUT"]), [null, 11, [[735, 478, -2]]]);
+  assert.deepEqual(await run(["a\nSPOT 700 410"], { since: Date.now() - 36_000 }), [null, 13, []]);
 });

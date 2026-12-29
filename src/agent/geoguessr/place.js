@@ -3,7 +3,8 @@
 // 4,627 points in 4 s, the whole game with all its looking 4,609 after 20 to 140 s, the everyday model alone 4,504.
 export const PLACE_MODEL = "claude-opus-5-6";
 export const PLACE_PROMPT = "You are a world-class GeoGuessr player. You see street pictures of one spot, three for each full circle: ahead, then each a third further right; later ones are further along the road or closer looks. Weigh every clue: script and language, names, road lines, bollards, poles, plates, plants, soil, sun, houses, the camera car. Compare at least two candidate regions. A name you can read decides; then give the place of that very street or village as exactly as you know it. Answer in exactly this form: one line of at most 30 words with the deciding clue and the place's name, beginning with NAMED when something readable names the town, village, street or road, else with UNNAMED. "
-  + "Only when UNNAMED and one of the last three pictures shows a sign, board, plate or shop front too small to read that could name the place: a line READ n x y (picture's number among all, and the pixel of its middle, 1200 wide). Then a last line with nothing but latitude, longitude in degrees with four decimals.";
+  + "Only when UNNAMED and one of the last three pictures shows a sign, board, plate or shop front too small to read that could name the place: a line READ n x y (picture's number among all, and the pixel of its middle, 1200 wide). Then a last line with nothing but latitude, longitude in degrees with four decimals. "
+  + "When the question is instead where on the map the spot is, the last picture is the game's own map: find the very spot of picture 1 on it by what is written on both (street, shop, school, bridge, river), then by the shape of the road, its direction, junctions, bends, water and rails. Answer then with one line of at most 20 words with what fits, and a last line with nothing but SPOT x y (pixel on the map picture), or OUT when the spot must lie outside this map.";
 
 /** { at: [lat, lon], says, named, read: [n, x, y] | null } from its answer, or null. The coordinates stand last. */
 export function judged(answer) {
@@ -26,6 +27,36 @@ export async function judge(placer, pictures, { most = 7000, log = () => {} } = 
   log(`geo: judgement on ${pictures.length} pictures: ${r ? `${r.at.join(", ")} (${r.named ? "named" : r.read ? "to read" : "unnamed"}: ${r.says.slice(0, 90)})` : "none"} after ${Date.now() - from} ms`);
   return r;
 }
+/** Where on the picture of the map the spot is: { at: [x, y], says }, "out", or null. */
+export function spotted(answer, { width = 1470, height = 956 } = {}) {
+  const said = String(answer ?? ""), m = [...said.matchAll(/\bSPOT\W+(\d+(?:\.\d+)?)\W+(\d+(?:\.\d+)?)/gi)].at(-1);
+  if (!m) return /\bOUT\W*$/.test(said) ? "out" : null;
+  const at = [Number(m[1]), Number(m[2])];
+  return at[0] > 0 && at[1] > 0 && at[0] < width && at[1] < height ? { at, says: said.slice(0, m.index).replace(/\s+/g, " ").trim().slice(0, 240) } : null;
+}
+const SPOT_MS = 38_000; // later than this in a round the map is not asked about any more
+/** The map is open at the judged place: the strong model finds the spot on it, closer and once more. `closer(at, by)` -> the next picture of the map. The last
+ *  picture with the spot on it, or without one when it was not found: { map, spot }. */
+export async function narrowed(placer, map, { streets, says, closer, log = () => {}, since = Date.now(), now = Date.now }) {
+  let spot = null, wider = false;
+  for (let i = 0; i < 3 && placer; i++) {
+    const left = SPOT_MS - (now() - since), from = now();
+    if (left < 3000) break;
+    let late;
+    const said = await Promise.race([placer.ask("Where on the map is this?", `Judged so far: ${says}`, [...streets, map.image]).catch(() => null), new Promise((ok) => { late = setTimeout(ok, Math.min(6000, left), null); })]);
+    clearTimeout(late);
+    if (said) placer.renew?.();
+    const r = spotted(said, map.image);
+    log(`geo: on the map, zoom ${map.zoom}: ${r === "out" ? "outside" : r ? `${r.at.join(" ")} (${r.says.slice(0, 90)})` : "none"} after ${now() - from} ms`);
+    if (!r) break;
+    if (r === "out") { spot = null; if (wider) break; wider = true; map = await closer([Math.round(map.image.width / 2), Math.round(map.image.height / 2)], -2); continue; }
+    spot = r;
+    if (map.zoom >= STREET_ZOOM) break;
+    map = await closer(r.at, 3); // doubled about that point, so it stays where it was in the picture
+  }
+  return { map, spot };
+}
+const STREET_ZOOM = 16;
 /** From the first picture of a round on: later than this it is not judged again, so that the round ends under a minute (two of ten took 63 s). */
 const LONGEST_MS = 24_000;
 /** Nothing named the place yet: what could be read is looked at closely, else it goes on along the road, and it is judged once more with all of it, as fast
