@@ -102,3 +102,7 @@ test("your sounds are Jarvis's voice, the sound is the Mac's", () => {
   assert.deepEqual(first("Turn off your sounds."), { name: "change_settings", args: { speak_replies: false } }); assert.deepEqual(first("Turn your voice on again."), { name: "change_settings", args: { speak_replies: true } });
   assert.deepEqual(first("Turn off the sound."), { name: "mac_settings", args: { volume: "mute" } });
 });
+
+test("a correction skips no song, and to update a page is work on it", () => {
+  for (const t of ["not this one", "update this page"]) assert.equal(instantPlan(t, { find: () => null, os: "darwin" }), null, t);
+});

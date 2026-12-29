@@ -71,12 +71,12 @@ const REMARKS = [
   say("(?:get rid of|kill|shut|dismiss|ditch|lose|drop) (?:this|that|the|the current) (?:tab|page)|i(?:'m| am) (?:done|finished) with this (?:tab|page)|i don't need this (?:tab|page)(?: any ?more)?|close (?:the|the current|that) tab", "close this tab"),
   say("(?:get rid of|kill|shut|dismiss) (?:this|that|the|the current) window|i(?:'m| am) (?:done|finished) with this window|i don't need this window(?: any ?more)?", "close this window"),
   say("(?:bring back|reopen|restore|undo closing|get back|i want back|give me back) (?:the |that |my )?(?:last |closed )?tab(?: i (?:just )?closed)?|i (?:accidentally |didn't mean to |just )+closed? (?:that|a|the|my) tab(?: by (?:accident|mistake))?|oops,? i closed (?:the|that|my) tab", "reopen the last tab"),
-  say("(?:refresh|reload) (?:this|it)|(?:refresh|reload|update) (?:this|the) (?:page|site|website|tab)|(?:refresh|reload) the tab|(?:load|try) (?:this|it|the page) again|(?:this|the) page (?:is stuck|isn't loading|is not loading|won't load|froze)", "reload this tab"),
+  say("(?:refresh|reload) (?:this|it)|(?:refresh|reload) (?:this|the) (?:page|site|website|tab)|(?:refresh|reload) the tab|(?:load|try) (?:this|it|the page) again|(?:this|the) page (?:is stuck|isn't loading|is not loading|won't load|froze)", "reload this tab"),
   say("(?:go |scroll |take me |jump )?(?:all the way |right )?(?:back )?(?:up )?to the (?:very )?(?:top|beginning|start)(?: of (?:the|this) page)?|(?:the )?top of (?:the|this) page", "scroll to the top"),
   say("(?:go |scroll |take me |jump )?(?:all the way |right )?(?:down )?to the (?:very )?(?:bottom|end)(?: of (?:the|this) page)?", "scroll to the bottom"),
   say("(?:play|put on|start|resume|continue) (?:the |my |some )?(?:music|song)(?: again)?|(?:music|song) (?:on|please)", "play music"),
   say("(?:stop|pause|hold|quit) (?:the |this |my )?(?:music|song|video|film|movie|playing)|(?:hang on|wait),? pause (?:it|that|this)|hold it there", "pause it"),
-  say("(?:skip|next) (?:this |the |that )?(?:song|track)|skip (?:this|that) one|(?:i don't like|i hate|not) this (?:song|one|track)|(?:play |put on )?(?:the next|another|a different) (?:song|track)|change the song", "next song"),
+  say("(?:skip|next) (?:this |the |that )?(?:song|track)|skip (?:this|that) one|(?:i don't like|i hate) this (?:song|one|track)|not this (?:song|track)|(?:play |put on )?(?:the next|another|a different) (?:song|track)|change the song", "next song"),
   say("(?:play |put on |go back to )?(?:the )?(?:last|previous) (?:song|track)(?: again)?|(?:song|track) before(?: this(?: one)?)?", "previous song"),
   say("(?:get|put) (?:everything|all (?:of )?(?:this|these|the windows?)) (?:out of (?:the|my) way|away)|(?:clear|clean up|tidy(?: up)?) (?:the|my) screen|(?:too many|all these) windows(?: are)?(?: open)?", "hide everything"),
   say("(?:let me see|show(?: me)?|go to|back to|take me to) (?:the|my) desktop", "show the desktop"),
@@ -121,16 +121,17 @@ export function meaningOf(said, { find = () => null } = {}) {
 }
 
 const PLACE = "(school|uni(?:versity)?|college|campus|student|work|office|business|company|job|second|other)";
-const MAIL = "(?:g ?mail|google mail|google account|e-?mails?|mail|mails|inbox)";
-const OTHER_MAIL = new RegExp(`\\b${PLACE}(?:'s)? ${MAIL}\\b|\\b${MAIL} (?:of|for|from|at) (?:my |the )?${PLACE}\\b|\\b(?:gmail|email|mail) (?:account )?with (?:my |the )?${PLACE}\\b`, "i");
+const BOX = "(?:g ?mail|google mail|google account|inbox)"; // a box of its own, never one letter: "the email from work about my salary" is a letter
+const OTHER_MAIL = new RegExp(`\\b${PLACE}(?:'s)? ${BOX}\\b|\\bmy ${PLACE}(?:'s)? e?-?mail\\b|\\bmy ${PLACE.replace("|second|other", "")}(?:'s)? e?-?mails\\b`
+  + `|\\b(?:${BOX}(?: account)?|e?-?mail account) (?:of|for|from|at|with) (?:my |the )?${PLACE}\\b`, "i");
 const SCHOOL = /school|uni|college|campus|student/i;
 
 /** "My school Gmail" is an account, not a search: what the AI is told with the task, or "". */
 export function accountNote(text) {
   const m = OTHER_MAIL.exec(String(text ?? ""));
   if (!m) return "";
-  const which = m[1] ?? m[2] ?? m[3], school = SCHOOL.test(which);
+  const which = m.slice(1).find(Boolean), school = SCHOOL.test(which);
   return `[Account: "${m[0]}" means their Gmail with another account of theirs, never words to search for. Open https://accounts.google.com/AccountChooser?continue=https://mail.google.com/mail/ : Google's own list of their accounts, with no mail behind it (a click beside the list in Gmail opened a letter). Only read there the address ${school
-    ? "whose address ends in that of a school (.edu, .ac.uk, .net, or a name with school, college, lycee, univ or academy in it), not gmail.com" : `that is for ${which} (an address that does not end in gmail.com, or their own words tell which)`}; press nothing on that page. Then open https://mail.google.com/mail/?authuser=THAT_ADDRESS in the same tab: it shows that inbox, and you are done. Click no letter. `
+    ? "whose address ends in that of a school (.edu, .ac.uk, .net, or a name with school, college, lycee, univ or academy in it), not gmail.com" : `that is for ${which} (an address that does not end in gmail.com, or their own words tell which)`}; press nothing on that page. Then open https://mail.google.com/mail/?authuser=THAT_ADDRESS in the same tab: it shows that inbox. Do there what else they asked, and open no letter that was not asked for. `
     + "Keep to a rule of theirs that names the account. If the list has none, say which accounts are there; sign in to nothing and type no password.]";
 }

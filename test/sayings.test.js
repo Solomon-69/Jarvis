@@ -30,6 +30,8 @@ test("another mail account is an account, never words to search for", () => {
   assert.match(accountNote("Open my school Gmail"), /ends in that of a school/);
   assert.match(accountNote("open the inbox for work"), /for work/);
   assert.equal(accountNote("write a mail to the school"), "");
+  for (const t of ["find the email from work about my salary and reply", "send a second email to Tom", "summarise the mail from school about the trip", "delete the other emails"]) assert.equal(accountNote(t), "", t);
+  assert.match(accountNote("Open my school Gmail and read the newest mail"), /what else they asked/);
 });
 
 test("a complaint about no sound does not mute, and an update of a text reloads nothing", async () => {

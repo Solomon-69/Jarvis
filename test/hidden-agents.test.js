@@ -110,6 +110,24 @@ test("ChatGPT: words that come as a turn ends begin the next one, and none are l
   h.stop();
 });
 
+test("ChatGPT: Stop reaches a turn that has only just been asked for; the next words wait for its end", async () => {
+  let turn = 0, begun;
+  const f = fake({ answer: (c, m) => { if (m.method !== "turn/start") return server(c, m); const id = `u${++turn}`; if (turn > 1) return c.say({ id: m.id, result: { turn: { id } } }); begun = () => c.say({ id: m.id, result: { turn: { id } } }); } });
+  const { h, joined } = make(HiddenCodex, f, { hiddenAgent: "codex" });
+  await h.sync();
+  joined[0].write({ type: "task", run_id: "r1", text: "open Notes" });
+  await tick(20);
+  assert.equal(joined[0].stopTurn(), true); assert.equal(joined[0].owesReading(), true, "a call that comes now is the old one's");
+  joined[0].write({ type: "task", run_id: "r2", text: "open Mail" });
+  begun(); await tick(40);
+  const sent = (method) => f.sessions[0].sent.filter((m) => m.method === method);
+  assert.equal(sent("turn/interrupt")[0]?.params.turnId, "u1"); assert.equal(sent("turn/start").length, 1); assert.equal(sent("turn/steer").length, 0, "not into the turn that ends");
+  f.sessions[0].say({ method: "turn/completed", params: { turn: { id: "u1", status: "interrupted" } } });
+  await tick(60);
+  assert.match(sent("turn/start")[1].params.input[0].text, /open Mail/); assert.equal(joined[0].owesReading(), false);
+  h.stop();
+});
+
 test("An older Codex gets the same tools over MCP; an answer without reply is the reply", async () => {
   const f = fake({ answer: (c, m) => (m.method === "thread/start" && m.params.dynamicTools ? c.say({ id: m.id, error: { message: "unknown field" } }) : server(c, m)) });
   const { h, joined } = make(HiddenCodex, f, { hiddenAgent: "codex" }), ended = [];

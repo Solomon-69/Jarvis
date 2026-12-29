@@ -74,6 +74,7 @@ export const toolAnswer = (r) => ({ success: !r?.isError, contentItems: (r?.cont
 
 export const turnText = (msg) => channelTag(msg.type === "steer" ? { ...msg, text: `More from the user while you work on this: an addition or a correction. Do it as well before you answer:\n${msg.text}` } : msg);
 
+const CUT_MS = 2000; // so long new words wait for a stopped turn to end
 export class HiddenCodex extends HiddenAgent {
   static dir = () => join(process.env.OPENSKYDIVE_LOG_DIR ?? platform.stateDir(), "chatgpt");
   id = "codex";
@@ -101,7 +102,7 @@ export class HiddenCodex extends HiddenAgent {
   greet(child, s) {
     this.gone = new AbortController(); // a reply that waits for the next words stops waiting when the session goes away
     child.once("exit", ((gone) => () => gone.abort())(this.gone));
-    Object.assign(this, { asked: new Map(), thread: null, active: null, early: [], last: 0, words: "" });
+    Object.assign(this, { asked: new Map(), thread: null, active: null, early: [], last: 0, words: "", cut: 0 });
     this.effort = s.codexEffort && s.codexEffort !== "default" ? s.codexEffort : s.codexEffort ? null : "low";
     const opened = (r) => {
       this.thread = r.thread.id;
@@ -127,18 +128,29 @@ export class HiddenCodex extends HiddenAgent {
 
   /** The user pressed Stop: the turn that runs ends as well (HiddenClaude.stopTurn). */
   stopTurn(child) {
-    if (this.child !== child || !this.active || this.active === "asked") return false;
-    this.cut = true;
-    this.send(child, "turn/interrupt", { threadId: this.thread, turnId: this.active });
+    if (this.child !== child || !this.active || this.cut) return false;
+    this.cut = Date.now();
+    if (this.active !== "asked") this.interrupt(child); // else at once when the turn has its id: a thought just begun once went on after Stop
     return true;
   }
+
+  interrupt(child) {
+    this.send(child, "turn/interrupt", { threadId: this.thread, turnId: this.active });
+  }
+
+  /** Between Stop and the end of its turn a call still belongs to the task that was stopped. */
+  owesReading() { return !!this.cut; }
 
   /** Words into the turn that runs, or a turn of their own. One that ends in the same moment takes nothing more: then they begin the next. */
   say(child, text) {
     const input = [{ type: "text", text, text_elements: [] }];
-    const begin = () => { this.words = ""; this.active = "asked"; this.send(child, "turn/start", { threadId: this.thread, input, ...(this.effort && { effort: this.effort }) }, (r) => { if (this.active === "asked") this.active = r.turn?.id ?? null; }); };
+    const begin = () => { this.words = ""; this.active = "asked"; this.send(child, "turn/start", { threadId: this.thread, input, ...(this.effort && { effort: this.effort }) }, (r) => {
+      if (this.active === "asked") this.active = r.turn?.id ?? null;
+      if (this.cut && this.active) this.interrupt(child);
+    }, () => { this.active = null; this.cut = 0; }); };
     if (!this.active) return begin();
-    if (this.active === "asked") { setTimeout(() => { if (this.child === child) this.say(child, text); }, 20); return; }
+    if (this.cut && Date.now() - this.cut > CUT_MS) { this.cut = 0; this.active = null; return begin(); } // it never said that it ended
+    if (this.active === "asked" || this.cut) { setTimeout(() => { if (this.child === child) this.say(child, text); }, 20); return; }
     this.open = Math.max(0, this.open - 1);
     this.send(child, "turn/steer", { threadId: this.thread, expectedTurnId: this.active, input }, () => {}, () => { this.open++; this.active = null; begin(); });
   }
@@ -185,7 +197,7 @@ export class HiddenCodex extends HiddenAgent {
     if (p.turn?.error) this.failed(child, p.turn.error);
     const afresh = () => { if (this.child === child && this.state === "ready" && !this.open && !this.active && this.last > RENEW_TOKENS) this.renew(); };
     const wasCut = this.cut;
-    this.cut = false;
+    this.cut = 0;
     if (this.child !== child || this.open || p.turn?.error || wasCut) return afresh();
     this.plainEnd(child, this.words.trim()).then((more) => { if (!more) afresh(); }, () => {});
   }

@@ -74,12 +74,25 @@ struct HotkeyRecorder: View {
 
     var body: some View {
         Button(action: toggle) {
-            Text(recording ? String(ui: "Press a shortcut…") : combo.display)
-                .font(.system(.body, design: .rounded).weight(.medium))
-                .frame(minWidth: 120)
+            if recording { Text("Press a shortcut…").font(.system(size: 12.5, weight: .medium)).foregroundStyle(.secondary).frame(height: 26) } else {
+                HStack(spacing: 4) { ForEach(Array(Self.keys(combo.display).enumerated()), id: \.offset) { cap($1) } }.contentShape(Rectangle())
+            }
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
+        .accessibilityLabel(combo.display)
         .onDisappear(perform: stop)
+    }
+
+    /// "⌃⌥Esc" as its keys: ⌃, ⌥, Esc.
+    static func keys(_ display: String) -> [String] {
+        let marks = display.prefix { "⌃⌥⇧⌘".contains($0) }, rest = display.dropFirst(marks.count)
+        return marks.map(String.init) + (rest.isEmpty ? [] : [String(rest)])
+    }
+
+    private func cap(_ key: String) -> some View {
+        Text(key).font(.system(size: 12.5, weight: .medium, design: .rounded)).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
     }
 
     private func toggle() { recording ? stop() : start() }
