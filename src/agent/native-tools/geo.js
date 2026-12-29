@@ -2,7 +2,7 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
-import { judge } from "../geoguessr/place.js";
+import { judge, lookedFurther } from "../geoguessr/place.js";
 import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -89,14 +89,17 @@ async function drive(x, app, times, back, stop, film = null) {
 
 /** What a round shows at once: the full circle where it began and, unless it is a race, once more some way along the road. Told to look longer the AI
  *  pinned from the first pictures all the same, and lost up to 450 points a round (29 Dec 2026); so the second look comes by itself. */
-async function opening(x, app, quick, stop, { judgement, onMap } = {}) {
+async function opening(x, app, quick, stop, { judgement, onMap, longer } = {}) {
   const here = await around(x, app, stop), first = judgement?.(here);
   if (quick) return { text: ALL, images: here };
   await drive(x, app, FURTHER, false, stop);
   await sleep(FRESH_MS);
-  const further = await around(x, app, stop), text = `${ALL} Pictures 4 to 6: the same, ${FURTHER} moves further along the road.`, place = await first;
+  const further = await around(x, app, stop), text = `${ALL} Pictures 4 to 6: the same, ${FURTHER} moves further along the road.`;
+  let place = await first, more = [];
   stop();
-  if (place) return onMap(place, text, [...here, ...further]);
+  if (place && !place.named) ({ place, pictures: more } = await longer(place, here, further));
+  stop();
+  if (place) return onMap(place, more.length ? `${text} Then ${more.length > 1 ? "the full circle still further on" : "a closer look at what could be read"}.` : text, [...here, ...further, ...more]);
   return { text: `${text} ${MORE}`, images: [...here, ...further] };
 }
 
@@ -201,8 +204,11 @@ async function writeDown(x, app, rt, pin, r, byClock) {
 }
 
 /** Going for 5,000 the map opens at the first judgement at once, beside the pictures: see geoguessr/place.js. */
-const spot = (rt, x, app, { signal, now }) => ({
+const spot = (rt, x, app, { signal, now, stop }) => ({
   judgement: (pictures) => judge(rt.placer, pictures, { log: (m) => rt.log?.(m) }),
+  longer: (first, here, further) => lookedFurther(rt.placer, first, { here, further, log: (m) => rt.log?.(m),
+    closer: async ([n, px, py]) => { now("Looking closer"); const w = await x.windowFrame(app), k = w.width / WIDE; await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1); await sleep(SETTLE_MS); return closer(x, app, [px * k, py * k], w); },
+    onward: async () => { now("Driving along the road"); await drive(x, app, FAR, false, stop); now("Looking around"); await sleep(SETTLE_MS); return around(x, app, stop); } }),
   onMap: async (place, text, images) => {
     const land = onLandNear(...place.at);
     if (land.sea) return { text: `${text} ${MORE}`, images };
@@ -260,7 +266,7 @@ async function step(a, { rt, signal, agent } = {}) {
       now("Looking around");
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
-      const o = await opening(x, app, a.quick || a.go, stop, exact && !a.go ? spot(rt, x, app, { signal, now }) : {});
+      const o = await opening(x, app, a.quick || a.go, stop, exact && !a.go ? spot(rt, x, app, { signal, now, stop }) : {});
       const passed = film?.length ? ` Then, small, what lay ahead on the way after ${film.map((f) => f.n).join(", ")} moves; something to read there: go back so far and read it.` : "";
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}${passed}`, images: [...o.images, ...(film ?? []).map((f) => f.picture)], ...(!a.go && { round: true, map, best: o.best, says: o.says }) };
     }
@@ -298,7 +304,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     now("Looking around");
     await sleep(FRESH_MS);
-    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now }) : {}); // also when the clock gave the last guess
+    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : {}); // also when the clock gave the last guess
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true, best: o.best, says: o.says };
   } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }

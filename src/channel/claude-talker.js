@@ -70,5 +70,8 @@ export class Talker {
     });
   }
 
+  /** A new session, ready before the next question: starting one takes about a second. */
+  renew() { this.stop(); this.warm(); }
+
   stop() { this.timers.clearTimeout(this.idle); const c = this.child; this.child = null; c?.kill(); }
 }
