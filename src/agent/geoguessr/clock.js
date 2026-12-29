@@ -3,7 +3,8 @@
 // that guess is given, and the AI's next step gets the result and the next round. Never a pin without coordinates; nothing after the request is over.
 // While the AI has named no place yet, the one who talks is asked for one from the round's pictures (`ask`), early enough that it is there in time.
 // "Guess", said by the user, gives the best guess at once (`hurry`).
-const ROUND_MS = Number(process.env.JARVIS_ROUND_MS) || 60_000, ASK_AT = 0.6, CAREFUL_MS = 170_000, AGAIN_MS = 1500;
+export const CAREFUL_MS = 170_000;
+const ROUND_MS = Number(process.env.JARVIS_ROUND_MS) || 60_000, ASK_AT = 0.6, AGAIN_MS = 1500;
 const clocks = new WeakMap();
 const FIRST = "(?:ok|okay|and|just|now|please|hey|jarvis|come on|go on)", LAST = "(?:now|please|already|jarvis)";
 const GUESS = new RegExp(`^(?:${FIRST} )*(?:guess|guess it|guess here|(?:make|take|place|give) (?:a|the|your) (?:best )?guess|hurry(?: up)?)(?: ${LAST})*$`);

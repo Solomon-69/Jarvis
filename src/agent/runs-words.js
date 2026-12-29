@@ -10,7 +10,7 @@ import { answerTo, halves, mayBeMeant, onlySays, tellAside, addsToIt } from "./a
 import { RunBrains } from "./runs-brains.js";
 import { plainText } from "./live/split.js";
 import { haltsNow } from "./halt.js";
-import { clockOf, guessNow } from "./geoguessr/clock.js";
+import { clockOf, guessNow } from "./geoguessr/clock.js"; import { setExact, wantsExact } from "./geoguessr/exact.js";
 
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
 const ADOPT_MS = 80, delay = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -96,6 +96,7 @@ export class RunWords extends RunBrains {
     if (at0 && !at0.result && !at0.instant) { this.talkedAt = Date.now(); this.rt.log?.("agent: told to stop"); return this.stop(id); } // halt.js: no model is asked
     const x = this.rt.engine?.x ?? this.rt.executor;
     if (guessNow(text) && x && going(this.active) && clockOf(x).hurry()) { this.talkedAt = Date.now(); this.rt.log?.("agent: told to guess"); return this.active; }
+    if (x && going(this.active) && wantsExact(text) && clockOf(x).from) { setExact(x, true); this.rt.log?.("geo: going for 5,000 from now on"); }
     const live = typeof text === "string" ? goOn(this, text, { context }) : null; // parts of it were done while they spoke
     if (live?.run) return live.run;
     if (live) ({ instruction: text, context } = live);

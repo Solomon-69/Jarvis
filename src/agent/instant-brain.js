@@ -25,7 +25,7 @@ export class InstantBrain {
       for (const c of calls) req.onToolCall?.(c);
       return { text: "", toolCalls: calls, ms: Date.now() - t0 };
     }
-    const r = this.plan.check(this.texts);
+    const r = await this.plan.check(this.texts);
     return r.ok ? { text: r.text, toolCalls: [], ms: Date.now() - t0 } : this.handOver(req, "the result could not be confirmed on the screen");
   }
 

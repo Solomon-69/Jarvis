@@ -1,0 +1,59 @@
+// The notes of a round and what is answered from them; the profile for 5,000 points; the true place read after a guess.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+process.env.OPENSKYDIVE_LOG_DIR = mkdtempSync(join(tmpdir(), "geo-notes-"));
+const { answerWhy, asksWhy, asksWhyLater, beginNotes, endNotes, lookBack, NO_NOTES, noteText, roundAsked, savedRounds, think } = await import("../src/agent/geoguessr/notes.js");
+const { isExact, setExact, wantsExact } = await import("../src/agent/geoguessr/exact.js");
+const { acrossFrom, shownAfter } = await import("../src/maps/pin.js");
+const { runGeo } = await import("../src/agent/native-tools/geo.js");
+
+test("a round is written down while it is played, and the answer comes from those notes", async () => {
+  const x = {}, t = Date.now();
+  beginNotes(x, { map: "world", pictures: [{ data: Buffer.from("p") }] }, t);
+  think(x, { because: "Catalan sign and olive trees: the coast near Tarragona", best: [41.1, 1.2], within: 60 }, t + 9000);
+  const note = endNotes(x, { pin: [41.1, 1.2], points: "4,850", distance: "190", truth: [39.6, 2.9] }, t + 30_000);
+  assert.equal(note.points, 4850); assert.equal(savedRounds().length, 1); assert.ok(readdirSync(join(process.env.OPENSKYDIVE_LOG_DIR, "geoguessr-rounds")).some((f) => f.endsWith("seen1.jpg")));
+  assert.match(noteText(note), /after 9 s: Catalan sign.*best guess then 41\.100, 1\.200, sure within 60 km/); assert.match(noteText(note), /4850 points, 190 km away; the true place was near 39\.600, 2\.900/);
+  let asked; const talker = { ask: async (words, notes) => { asked = notes; return "I took the Catalan sign for Tarragona; it was Mallorca."; } };
+  assert.match(await answerWhy(talker, "Why didn't you get 5,000?"), /Mallorca/); assert.match(asked, /olive trees/);
+  await lookBack(talker, note, []); assert.match(savedRounds()[0].lesson, /Mallorca/);
+  assert.equal(beginNotes(x, {}, t + 40_000).round, 2);
+});
+
+test("without notes it says so, and nobody is asked to make something up", async () => {
+  assert.equal(await answerWhy({ ask: async () => { throw new Error("not to be asked"); } }, "why did you guess there", { rounds: [] }), NO_NOTES);
+});
+
+test("which round is meant", () => {
+  const now = 1e12, rounds = [4999, 5000, 3000, 5000].map((points, i) => ({ id: String(i), at: now - 1000 * (9 - i), round: i + 1, points, thoughts: [] })), one = (w) => roundAsked(w, { rounds, now })?.round;
+  assert.equal(one("why didn't you get 5,000?"), 3); assert.equal(one("why did you guess there?"), 4); assert.equal(one("why was round 1 not perfect"), 1); assert.equal(one("what went wrong in the second round"), 2);
+  assert.equal(roundAsked("why did you guess there", { rounds, now: now + 9e6 }), null);
+});
+
+test("questions about a round are told from others", () => {
+  for (const w of ["Why didn't you get 5,000?", "why did you guess there?", "how come you pinned it in Peru", "What went wrong in round 3?", "why not 5k"]) assert.ok(asksWhy(w) && asksWhyLater(w), w);
+  for (const w of ["why is this score wrong", "why is the sky blue", "guess the word", "get 5,000 points"]) assert.ok(!asksWhyLater(w), w);
+});
+
+test("the words that ask for full points switch the profile on, questions do not", () => {
+  for (const w of ["get 5k", "Play GeoGuessr and get 5,000 every round", "get the full points", "5000 in each round please", "I want a perfect score", "get 25k", "five thousand every time"]) assert.ok(wantsExact(w), w);
+  for (const w of ["play geoguessr", "why didn't you get 5,000?", "how many points is 5,000", "play five rounds"]) assert.ok(!wantsExact(w), w);
+});
+
+test("in that profile coordinates only show the map, and no pin is guessed from them", async () => {
+  const did = [], x = { ax: async () => "1 map Map\n2 button GUESS", windowFrame: async () => ({ x: 0, y: 0, width: 1470, height: 800 }), op: async () => { did.push("map"); throw new Error("no map here"); }, capture: async () => ({ png: Buffer.from("p"), width: 1200 }), key: async (_, k) => did.push(k), dragPoints: async () => {}, clickPoint: async () => did.push("click") };
+  setExact(x, true); assert.ok(isExact(x));
+  const r = await runGeo({ pin: [48.1, 2.2], because: "x" }, { rt: { engine: { x } } });
+  assert.ok(did.includes("map") && !did.includes("space")); assert.match(r.text, /no map here/);
+});
+
+test("the true place lies across from the pin about the middle of the map, and is only read after a guess", async () => {
+  const [lat, lon] = acrossFrom([46.5, 2.5], [48.109195, 8.231877]);
+  assert.ok(Math.abs(lat - 49.66) < 0.05 && Math.abs(lon - 13.964) < 0.01, `${lat}, ${lon}`);
+  const x = (ls) => ({ ax: async () => ls.join("\n"), op: async () => ({ url: "https://maps.google.com/maps?ll=48.109195,8.231877&z=7" }) });
+  assert.ok(await shownAfter(x(["3 map Map", "4 region Street View", "9 map Map", "12 link Open this area in Google Maps (opens a new window)"]), "Safari", [46.5, 2.5]));
+  assert.equal(await shownAfter(x(["3 map Map", "4 link Open this area in Google Maps", "9 map Map"]), "Safari", [46.5, 2.5]), null, "a link of the street picture is never read");
+});

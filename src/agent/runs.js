@@ -28,7 +28,7 @@ import { SoundRules } from "./sound-rules.js";
 import { HeldTake } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
-import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js"; import { beginKrillion } from "./krillion-open.js";
+import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js"; import { beginKrillion } from "./krillion-open.js"; import { answerWhy, asksWhyLater, roundAsked } from "./geoguessr/notes.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { gamePlan } from "./games/plan.js";
@@ -158,6 +158,10 @@ export class RunManager extends RunWords {
     if (dive) { ({ instruction } = dive); context = { ...context, did: [context?.did, dive.did].filter(Boolean).join("; ") }; }
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
+    if (!provider && !suite && this.talker && asksWhyLater(instruction) && roundAsked(instruction)) { // "Why didn't you get 5,000?": from the notes of the round
+      const why = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: async () => ({ ok: true, text: await answerWhy(this.talker, instruction) }) } });
+      if (why) return why;
+    }
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);

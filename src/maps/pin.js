@@ -5,8 +5,10 @@ import { decodePng } from "../executor/native/png.js";
 import { isLand, onLand } from "./world/land.js";
 import { findView, isWater, placeAt, pointOf, samplesOf } from "./world/view.js";
 
-const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
+const LEVEL = 8, HALFWAY = [5, 7], CENTRED = 4, TURN_MS = 290, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
 const MORE_PRESSES = 5;
+// TURN_MS: the map leaves out a turn of the wheel that comes too soon after the last one (29 Dec 2026: with 140 ms between them the fourth or fifth was lost, and the pin
+// stood where nobody had asked for it).
 const OPEN = 0.3; // of the window: the small map is a sixth of it, the open one more than a half
 const WORLDS = [512, 1024, 2048, 4096, 8192];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -101,14 +103,35 @@ export async function placePin(x, app, step, how = {}) {
   }
 }
 
-async function setPin(x, app, step, { signal, on = async () => {}, log = () => {}, took = null } = {}) {
-  const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
-  const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); }, t0 = Date.now();
+/** What the open map shows, per hand: known from one step to the next within a round, so that nothing has to be recognised twice. */
+const views = new WeakMap();
+/** A new round has a map of its own. */
+export const forgetView = (x) => views.delete(x);
+const MOVES = 8, SMALLEST = 1024; // Google's map does not get smaller than what fills its box
+const doubled = (view, at) => ({ size: view.size * 2, x: (view.x + at.x) * 2 - at.x, y: (view.y + at.y) * 2 - at.y });
+const halved = (view, at) => ({ size: view.size / 2, x: (view.x + at.x) / 2 - at.x, y: (view.y + at.y) / 2 - at.y });
+const FOOT = 24; // the line of small print along the bottom: the wheel and a click do nothing there, and Sydney lay under it (29 Dec 2026)
+const within = (box, p) => p.x > 4 && p.y > 4 && p.x < box.width - 4 && p.y < box.height - FOOT;
+/** The point of the map nearest to a place that the wheel reaches, and the one across from it. */
+const nearest = (box, p, edge = 30) => ({ x: Math.min(box.width - edge, Math.max(edge, p.x)), y: Math.min(box.height - FOOT - edge, Math.max(edge, p.y)) });
+const across = (box, p) => ({ x: p.x < 60 || p.x > box.width - 60 ? box.width - p.x : p.x, y: p.y < 60 || p.y > box.height - 60 - FOOT ? box.height - p.y : p.y });
+
+/** Turns the wheel over a place until the map shows it at `level`. */
+async function reach(x, app, to, level, { signal, centre = false } = {}) {
+  const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); };
   let box = await boxOf(x, app);
+  const inside = (p) => within(box, p);
   const turn = async (at, way) => { stop(); await x.scroll(app, [box.left + at.x, box.top + at.y], way, 0.1); await sleep(TURN_MS); };
   // A click on the small map opens it at once and it stays open (measured: 0.3 s; the wheel or a drag over it left it small). It sets a pin somewhere, which is moved below.
   for (let i = 0; i < 3 && box.width < box.window * OPEN; i++) { stop(); await press(x, app, box, { x: box.width / 2, y: box.height / 2 }); box = await grown(x, app); }
   let view = null;
+  const was = views.get(x);
+  if (was && was.box.width === box.width && was.box.height === box.height) { // seen a moment ago: out until the place is in it, then in
+    const mid = { x: box.width / 2, y: box.height / 2 };
+    for (view = was.view; view.size > SMALLEST * 4 && (view.size > 256 * 2 ** level || !inside(pointOf(view, to.lat, to.lon, box.width))); view = halved(view, mid)) await turn(mid, "down");
+    if (!inside(pointOf(view, to.lat, to.lon, box.width))) { view = null; for (let i = 0; i < 3; i++) await turn(mid, "down"); await sleep(GROW_MS); }
+  }
+  views.delete(x);
   for (let i = 0; i < 5 && !view; i++) {
     if (i > 1) for (let k = 0; k < 4; k++) // the second look only gives the map time to draw itself
       await turn({ x: box.width / 2, y: box.height / 2 }, "down");
@@ -119,28 +142,96 @@ async function setPin(x, app, step, { signal, on = async () => {}, log = () => {
   const known = Date.now();
   if (!view) throw new Error("the map could not be recognised: zoom it out until coasts are to be seen, then again");
   let at = pointOf(view, to.lat, to.lon, box.width);
-  const inside = (p) => p.x > 4 && p.y > 4 && p.x < box.width - 4 && p.y < box.height - 4;
   for (let i = 0; i < 2 && !inside(at); i++) { // still zoomed in from an earlier look
     for (let k = 0; k < 6; k++) await turn({ x: box.width / 2, y: box.height / 2 }, "down");
     await sleep(GROW_MS);
     const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
     if (found) { view = exact(s, box, found); at = pointOf(view, to.lat, to.lon, box.width); }
   }
+  // Beyond the edge (New Zealand, Patagonia): the map takes no drag from here, but in at one point and out at another moves it by half their distance.
+  for (let i = 0; i < MOVES && !inside(at); i++) {
+    const near = nearest(box, at), far = across(box, near);
+    await turn(near, "up"); view = doubled(view, near);
+    if (view.size > SMALLEST * 2) { await sleep(GROW_MS); await turn(far, "down"); view = halved(view, far); }
+    await sleep(GROW_MS);
+    const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: [view.size] });
+    if (found) view = exact(s, box, found);
+    at = pointOf(view, to.lat, to.lon, box.width);
+  }
   if (!inside(at)) throw new Error("the place is outside the part of the map that is shown: zoom the map out first");
-  let now = Math.log2(view.size / 256), checked = false;
+  let now = Math.log2(view.size / 256), checked = 0, middle = !centre;
   while (now < level) {
     await turn(at, "up"); now++;
-    // The world has doubled about the pointer.
-    view = { size: view.size * 2, x: (view.x + at.x) * 2 - at.x, y: (view.y + at.y) * 2 - at.y };
-    if (!checked && now >= HALFWAY) {
-      checked = true;
+    view = doubled(view, at); // the world has doubled about the pointer
+    if (!middle && now >= CENTRED && Math.hypot(at.x - box.width / 2, at.y - box.height / 2) > box.height / 5) { // in at the place and out across from it: the place is in the middle
+      middle = true;
+      const far = nearest(box, { x: box.width - at.x, y: box.height - at.y }, 10);
+      await turn(at, "up"); view = doubled(view, at); await turn(far, "down"); view = halved(view, far);
+      at = pointOf(view, to.lat, to.lon, box.width);
+    }
+    if (now >= HALFWAY[checked]) {
+      checked++;
       await sleep(GROW_MS);
-      const s = await seen(x, app, box), better = findView(s, { width: box.width, height: box.height, near: view, fixed: true, sure: 0.93 });
+      const s = await seen(x, app, box), { width, height } = box;
+      let better = findView(s, { width, height, near: view, fixed: true, sure: 0.93 });
+      if (!better && now === HALFWAY[0]) { // a turn may have been lost: which size is it?
+        const found = findView(s, { width, height, sizes: [view.size / 2, view.size] });
+        if (found) { better = exact(s, box, found); now = Math.round(Math.log2(better.size / 256)); if (now < HALFWAY[0]) checked--; }
+      }
       if (better) { view = better; const p = pointOf(view, to.lat, to.lon, box.width); if (inside(p)) at = p; }
     }
   }
   await sleep(GROW_MS);
   stop();
+  views.set(x, { box, view });
+  return { box, view, at, known, checked };
+}
+
+const picture = async (x, app, box) => { const r = await x.capture(app, false, Math.min(1470, box.window), "jpeg", 0.8); return { data: r.png, mimeType: "image/jpeg", width: r.width }; };
+
+/** The game's own map at a place, large, as a picture to read: names, roads, their shape. `at` [x, y] in the last picture of the map instead of
+ *  coordinates goes closer (or, `by` below 0, further out) about that point. A pin set by coordinates alone is one to two kilometres off (measured
+ *  29 Dec 2026: the Eiffel Tower landed in the Avenue Emile Zola), so the last bit is done on what is seen. */
+export async function mapPicture(x, app, { pin, at, by = 2, zoom = 12 }, how = {}) {
+  if (!at) {
+    const asked = coordinates(pin), { box } = await reach(x, app, onLandNear(asked.lat, asked.lon), Math.min(18, Math.max(3, Math.round(Number(zoom) || 12))), { ...how, centre: true });
+    return { image: await picture(x, app, box), zoom: Math.round(Math.log2(views.get(x).view.size / 256)) };
+  }
+  const { box, p } = onMap(x, at), steps = Math.max(-8, Math.min(8, Math.round(Number(by) || 2)));
+  for (let i = 0; i < Math.abs(steps); i++) {
+    const { view } = views.get(x);
+    if (steps < 0 && view.size <= SMALLEST) break;
+    await x.scroll(app, [box.left + p.x, box.top + p.y], steps > 0 ? "up" : "down", 0.1);
+    await sleep(TURN_MS);
+    views.set(x, { box, view: steps > 0 ? doubled(view, p) : halved(view, p) });
+  }
+  await sleep(GROW_MS * 2);
+  return { image: await picture(x, app, box), zoom: Math.round(Math.log2(views.get(x).view.size / 256)) };
+}
+
+/** A point of the last picture of the map, in the map's own points. */
+function onMap(x, at) {
+  const known = views.get(x);
+  if (!known) throw new Error("no map is open yet: {map: [lat, lon]} first");
+  const { box } = known, k = box.window / Math.min(1470, box.window), p = { x: Number(at[0]) * k - box.left, y: Number(at[1]) * k - box.top };
+  if (!within(box, p)) throw new Error("that point is not on the map in the picture");
+  return { box, p };
+}
+
+/** Sets the pin at a point of the last picture of the map. */
+export async function pinOnPicture(x, app, at, { took = null } = {}) {
+  const { box, p } = onMap(x, at), { lat, lon } = placeAt(views.get(x).view, p.x, p.y);
+  await press(x, app, box, p);
+  await sleep(AGAIN_MS);
+  for (let i = 0; took && i < MORE_PRESSES && !(await took()); i++) { await press(x, app, box, p); await sleep(AGAIN_MS); }
+  return { lat, lon, said: `pin on the map at x ${Math.round(at[0])}, y ${Math.round(at[1])}` };
+}
+
+async function setPin(x, app, step, how = {}) {
+  const { signal, on = async () => {}, log = () => {}, took = null } = how, t0 = Date.now();
+  const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
+  const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); };
+  const { box, view, at, known, checked } = await reach(x, app, to, level, how);
   await on("click", null, [box.left + at.x, box.top + at.y], "the map");
   await press(x, app, box, at);
   await sleep(AGAIN_MS); // just after a zoom the map may swallow a click; the second one lands on the same point, and late enough to be no double click
@@ -153,4 +244,29 @@ async function setPin(x, app, step, { signal, on = async () => {}, log = () => {
   log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
   const wrong = !to.sea && standsWrong(await ringAt(x, app, box, view, at).catch(() => []));
   return { wrong, said: `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}` };
+}
+
+/** Makes the map small again when it lies open over the street picture; true when it did. A click beside it is what closes it. */
+export async function closeMap(x, app) {
+  const box = await boxOf(x, app).catch(() => null);
+  if (!box || box.width < box.window * OPEN) return false;
+  const w = await x.windowFrame(app);
+  await x.clickPoint(app, [w.x + w.width * 0.2, w.y + w.height * 0.27]);
+  await sleep(GROW_MS);
+  return true;
+}
+
+const HALF = Math.PI / 180, toY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * HALF) / 2)), fromY = (y) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / HALF;
+/** The place across from the pin about the middle of the map that a result shows: that map is fitted round the two. */
+export function acrossFrom(pin, middle) {
+  const lon = ((2 * middle[1] - pin[1] + 540) % 360) - 180, lat = fromY(2 * toY(middle[0]) - toY(pin[0]));
+  return [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
+}
+/** After a guess: the true place, by the link under the map of the result, which names the middle of what it shows. Before the guess there is no such link. */
+export async function shownAfter(x, app, pin) {
+  const lines = String(await x.ax(app)).split("\n"), map = lines.findLastIndex((l) => /^\s*\d+ map\b/.test(l));
+  const at = /^\s*(\d+) link\b.*Google Maps/i.exec(lines.slice(map + 1).find((l) => /^\s*\d+ link\b.*Google Maps/i.test(l)) ?? "")?.[1];
+  if (map < 0 || !at || !pin) return null;
+  const { url } = await x.op("element", { app, index: Number(at) }, 3000), m = /[?&]ll=(-?[\d.]+),(-?[\d.]+)/.exec(url ?? "");
+  return m ? acrossFrom(pin, [Number(m[1]), Number(m[2])]) : null;
 }
