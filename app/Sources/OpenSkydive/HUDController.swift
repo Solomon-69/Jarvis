@@ -83,10 +83,10 @@ final class HUDController {
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         HUDPlacement.underOrb = { [weak self] in self?.blob.barTop ?? .zero }
         output.answerTop = { [weak self] in self?.blob.answerTop ?? .zero }
-        blob.onPill = { [weak self] in self?.output.barChanged() }
         blob = Blob(model: model, work: work, settings: settings, supervisor: supervisor, talk: { [weak self] in self?.toggleVoice() },
                     type: { [weak self] in self?.show(listen: false) },
                     openSettings: { [weak self] in self?.onOpenSettings?() })
+        blob.onPill = { [weak self] in self?.output.barChanged() }
         badge.blob = blob
         model.isBarUp = { [weak self] in self?.panel.isVisible ?? false }
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
