@@ -7,11 +7,11 @@ import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
-import { GUIDE, isExact, LEFT, NOT_YET } from "../geoguessr/exact.js";
+import { GUIDE, isExact, LEFT } from "../geoguessr/exact.js";
 import { styleOf } from "../geoguessr/styles.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130, ENOUGH_S = 40;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -143,31 +143,19 @@ export async function runGeo(args = {}, ctx = {}) {
   if (styleOf(x).explain) explain(x, a.because, ctx);
   think(x, { because: a.because ?? ctx.agent?.thought?.text, best: named, within: a.within });
   try {
-    const own = await clock.begin(standing.has(x) && !Array.isArray(a.pin) ? undefined : named); // a pin set on the map is better than any coordinates
+    const own = await clock.begin(named);
     if (own) return exact ? { ...own, text: `${own.text}${told(x, own)}${LEFT(CAREFUL_MS / 1000 - PIN_S)}` } : own;
-    if (a.guess === true && !a.pin && exact && early(clock)) return { text: `ok: not guessed yet. ${NOT_YET}${LEFT(secondsLeft(clock))}` };
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
     const r = await step(a, ctx);
     if (clock.from || r.round) r.text += r.round || !String(a.because ?? "").trim() ? BECAUSE : "";
     if (r.round) begun(x, clock, r); else if (r.over) clock.done();
     return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : r;
   } finally {
-    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); standing.delete(x); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
+    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
   }
 }
 
 const secondsLeft = (clock) => (CAREFUL_MS - (Date.now() - clock.from)) / 1000 - PIN_S;
-const early = (clock) => !!clock.from && secondsLeft(clock) > ENOUGH_S;
-const STREETS = 14; // from this zoom on the game's map shows single streets and bends
-/** The zoom of the map picture the AI saw last. */
-const mapZoom = new WeakMap();
-/** Is the spot matched? Two particular things, on a map that shows streets, and no word that it is a guess by region (it was called matched all the same, 183 km off: 29 Dec 2026). */
-export function isMatched({ matched, because }, zoom) {
-  const things = (Array.isArray(matched) ? matched : []).filter((m) => String(m).trim().length > 9);
-  return things.length > 1 && zoom >= STREETS && !/\b(?:regional|region only|not (?:a )?match|nothing (?:unique|to match)|no unique|unmatched)\b/i.test(String(because ?? ""));
-}
-/** Going for 5,000: the pin that was set on a picture of the map and not guessed yet, {pin, there}; `there`: it still stands on the map. */
-const standing = new WeakMap();
 
 /** How to go for 5,000: whole with the first step of that profile, in a word with each further round. */
 const guided = new WeakSet();
@@ -190,7 +178,6 @@ const BECAUSE = " With your next geo step give because: \"...\": what you saw, w
 /** A round has opened: its clock and its notes begin. */
 function begun(x, clock, r) {
   clock.round(r.images);
-  standing.delete(x);
   beginNotes(x, { map: r.map, exact: isExact(x), pictures: r.images });
 }
 
@@ -224,11 +211,10 @@ async function step(a, { rt, signal, agent } = {}) {
     if (a.map || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
       const { image, zoom, across } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
-      mapZoom.set(x, zoom);
       return { text: `ok: ${a.map ? "" : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide, 100 points are about ${across} km. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
     }
     if (!a.pin) {
-      if (await closeMap(x, app) && standing.has(x)) standing.get(x).there = false; // the click that opens the map again moves the pin
+      await closeMap(x, app);
       if (a.start || a.look === "start") { now("Going back to the start"); await x.key(app, "r"); turned.set(x, 0); await sleep(FRESH_MS); return { text: `ok: back where the round began. ${ALL}`, images: await around(x, app, stop) }; }
       if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: "error: no round is open: open a map's page, press Play and wait for the street picture" };
       if (Array.isArray(a.read)) {
@@ -261,21 +247,12 @@ async function step(a, { rt, signal, agent } = {}) {
       await sleep(FRESH_MS);
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
-    if (exact && early(clockOf(x)) && !isMatched(a, byPicture && mapZoom.get(x))) {
-      now("Placing the pin");
-      const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) });
-      clockOf(x).best = [p.lat, p.lon];
-      standing.set(x, { pin: [p.lat, p.lon], there: true });
-      return { text: `ok: the pin stands there and is guessed when the time is up; not guessed yet, the spot is not matched. ${NOT_YET}`, images: [await shot(x, app)] };
-    }
     unsure.set(x, 0);
     const at = byPicture ? null : coordinates(a.pin);
     if (at && onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
     let stands = at && [at.lat, at.lon];
-    const stood = standing.get(x);
     now("Placing the pin");
-    if (stood?.there && at && a.quick && stood.pin[0] === at.lat && stood.pin[1] === at.lon) said.push("the pin that stood on the map");
-    else if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) }); stands = [p.lat, p.lon]; said.push(p.said); }
+    if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) }); stands = [p.lat, p.lon]; said.push(p.said); }
     else said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };

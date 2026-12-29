@@ -3,7 +3,9 @@
 // that guess is given, and the AI's next step gets the result and the next round. Never a pin without coordinates; nothing after the request is over.
 // While the AI has named no place yet, the one who talks is asked for one from the round's pictures (`ask`), early enough that it is there in time.
 // "Guess", said by the user, gives the best guess at once (`hurry`).
-export const CAREFUL_MS = 170_000;
+/** Going for 5,000: the best spot is taken then, so that a round stays under a minute. With 170 s of looking there were 0 full rounds of 10, with about 80 s
+ * 5 of 10 (saved rounds, 29 Dec 2026); a fast player needs 20 s. */
+export const CAREFUL_MS = 46_000;
 const ROUND_MS = Number(process.env.JARVIS_ROUND_MS) || 60_000, ASK_AT = 0.6, AGAIN_MS = 1500;
 const clocks = new WeakMap();
 const FIRST = "(?:ok|okay|and|just|now|please|hey|jarvis|come on|go on)", LAST = "(?:now|please|already|jarvis)";

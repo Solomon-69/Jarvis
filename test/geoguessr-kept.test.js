@@ -18,11 +18,12 @@ test("own games, found maps and notes are written without OPENSKYDIVE_LOG_DIR", 
   } finally { platform.stateDir = was; }
 });
 
-test("a spot counts as matched only on a map that shows streets, with two things, and never as a guess by region", async () => {
-  const { isMatched } = await import("../src/agent/native-tools/geo.js"), two = ["the bend beside the chapel", "the bridge over the Orb"];
-  assert.equal(isMatched({ matched: two }, 16), true);
-  assert.equal(isMatched({ matched: two }, 9), false);
-  assert.equal(isMatched({ matched: two }, null), false);
-  assert.equal(isMatched({ matched: two.slice(1) }, 16), false);
-  assert.equal(isMatched({ matched: two, because: "Nothing unique to match, so this is a regional guess." }, 16), false);
+test("going for 5,000 a round ends under a minute, with the best spot there is", async () => {
+  const { CAREFUL_MS, Clock } = await import("../src/agent/geoguessr/clock.js");
+  let at = 0; const c = new Clock({ now: () => at });
+  c.round([]); c.slow = true; at = 40_000;
+  assert.equal(c.up, false);
+  at = 47_000;
+  assert.equal(c.up, true);
+  assert.ok(CAREFUL_MS + 10_000 < 60_000);
 });
