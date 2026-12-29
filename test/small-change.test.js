@@ -33,3 +33,13 @@ test("a mistake that was to be found: one number of a line may become the right 
   assert.ok(!smallChange(bill, bill.replace("14.00", ""), find)); assert.ok(!smallChange(bill, bill.replace("5 at 2.40   14.00", "4 at 3.00   12.00"), find));
   assert.ok(!smallChange(bill, "Rolls, 80 at 0.35   27.00\nPlates, 5 at 2.40   12.00\nTotal   39.00", find));
 });
+
+test("capital letters and \"write … instead\" are corrections too; nothing larger gets through by them", () => {
+  const old = "tomato\nsow: 7 April\nChecked: yes\n", file = "/x/01 Tomato.txt";
+  const may = (w, next) => asksForChange([w], file) && smallChange(old, next, [w]);
+  assert.equal(may("Change the file 01 Tomato.txt: the name with a capital letter.", old.replace("tomato", "Tomato")), true);
+  assert.equal(may("On the ones with an even number write Checked: no instead.", old.replace("yes", "no")), true);
+  assert.equal(may("On the ones with an even number write Checked: no instead.", "Checked: no\n"), false, "lines are lost");
+  assert.equal(may("Write a new letter instead of calling.", old.replace("yes", "no")), false);
+  assert.equal(may("Read 01 Tomato.txt to me.", old.replace("yes", "no")), false);
+});

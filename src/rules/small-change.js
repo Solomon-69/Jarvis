@@ -4,9 +4,9 @@
 import { basename, extname } from "node:path";
 
 const VERB = "(?:put (?:that|it|this|them|those) right|correct (?:it|that|this|them|the|my)|change|fix|amend|adjust|make (?:it|that|them)|corrige[rz]?|corrija|modifie[rz]?|changez|cambia|cambie|modifica)";
-const ASKED = new RegExp(`(?:^|[.,;:!?]\\s*|\\b(?:and|then|please|now|you|et|puis|y|por favor)\\s+)${VERB}\\b`, "i");
+const ASKED = new RegExp(`(?:^|[.,;:!?]\\s*|\\b(?:and|then|please|now|you|et|puis|y|por favor)\\s+)${VERB}\\b|\\b(?:write|put|set)\\b[^.!?]{1,60}\\binstead\\b(?! of)`, "i"); // "on the even ones write Checked: no instead" (28 Dec 2026)
 const NOT = new RegExp(`\\b(?:don['’]?t|do not|never|without|no need to|shouldn['’]?t|mustn['’]?t|ne)\\b[^.!?]{0,40}\\b(?:chang|fix|correct|amend|adjust|put|corrig|modifi)|\\bno (?:cambi|corri|modifi)`, "i");
-const KINDS = /\b(?:list|letter|file|page|document|text|note|recipe|plan|table|both|liste|lettre|fichier|texte|lista|carta|archivo|texto)s?\b/i;
+const KINDS = /\b(?:one|card|bill|list|letter|file|page|document|text|note|recipe|plan|table|both|liste|lettre|fichier|texte|lista|carta|archivo|texto)s?\b/i;
 const linesOf = (t) => String(t).replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
 const words = (l) => String(l).toLowerCase().match(/[\p{L}\p{N}]+(?:[.,:]\p{N}+)*/gu) ?? [];
 const LINES = 2, WORDS = 3, NEW_WORDS = 6;
@@ -24,6 +24,7 @@ export function smallChange(old, next, said = "") {
   let lines = 0, out = 0, came = 0;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue;
+    if (a[i].toLowerCase() === b[i].toLowerCase()) { lines++; continue; } // only capital letters
     const was = words(a[i]), now = words(b[i]), gone = missing(was, now), fresh = missing(now, was);
     if (!was.length || gone.length * 2 > was.length || (!gone.length && !fresh.length)) return false;
     const number = (w) => /^\p{N}+(?:[.,:]\p{N}+)*$/u.test(w), swapped = find && gone.length === 1 && fresh.length === 1 && number(gone[0]) && number(fresh[0]); // one number for one, the words beside it stay
