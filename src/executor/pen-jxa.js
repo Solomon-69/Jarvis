@@ -13,12 +13,29 @@ const EVENT_S = 0.004; // pause between drag events
 // "front" -> {pid, bundle} of the front app; "wait" (argv[1] = bundle id or name) -> whether
 // it became the front app within 3 s; "draw" (argv[1] = JSON lines) -> segments drawn; "point"
 // -> pointer location; "move" (argv[1] = JSON [x, y]); "raise" (argv[1] = pid) -> activates it.
+/** Programs of macOS that only show notices. A password box is none: work must wait for it. */
+export const NOTICES = /^com\.apple\.(?:UserNotificationCenter|notificationcenterui|coreservices\.uiagent|accessibility\.universalAccessAuthWarn|controlcenter)$/;
+
 export const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics'); ObjC.import('ApplicationServices');
 function front() { $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date); const a = $.NSWorkspace.sharedWorkspace.frontmostApplication; return { pid: a.processIdentifier, bundle: ObjC.unwrap(a.bundleIdentifier), name: ObjC.unwrap(a.localizedName) }; }
+// A system notice that took the focus is nobody's work ("Reload this tab" beside a notice was once refused: "that works in a browser only"): then
+// the app of the topmost ordinary window counts.
+function work() {
+  const f = front();
+  if (!${NOTICES}.test(f.bundle || '')) return f;
+  const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
+  for (const w of list) {
+    if (w.kCGWindowLayer !== 0 || !(w.kCGWindowAlpha > 0) || w.kCGWindowBounds.Height < 80) continue;
+    const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(w.kCGWindowOwnerPID), bundle = a.isNil() ? '' : ObjC.unwrap(a.bundleIdentifier) || '';
+    if (bundle && a.activationPolicy === 0 && !${NOTICES}.test(bundle)) return { pid: a.processIdentifier, bundle, name: ObjC.unwrap(a.localizedName) };
+  }
+  return f;
+}
 function post(type, p) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent($(), type, { x: p[0], y: p[1] }, $.kCGMouseButtonLeft)); }
 function run(argv) {
   const mode = argv[0];
   if (mode === 'front') return JSON.stringify(front());
+  if (mode === 'work') return JSON.stringify(work());
   if (mode === 'frame' || mode === 'lift') {
     const want = argv[1].toLowerCase(); const apps = [];
     const all = $.NSWorkspace.sharedWorkspace.runningApplications;

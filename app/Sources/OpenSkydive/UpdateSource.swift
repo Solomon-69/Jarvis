@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 enum UpdateSource {
-    struct Release { let version: String; let app: URL; let sums: URL }
+    struct Release { let version: String; let app: URL; let sums: URL; var news: String?; var page: URL { AppVersion.page(of: version) } }
 
     private static let github = URL(string: "https://api.github.com/repos/Solomon-69/Jarvis/releases/latest")!
     /// `--update-from <url>` answers in GitHub's place, for the check of the whole way; the developer's signature is asked for all the same.
@@ -15,6 +15,7 @@ enum UpdateSource {
     private struct Answer: Decodable {
         struct Asset: Decodable { let name: String; let browser_download_url: URL }
         let tag_name: String
+        let body: String?
         let assets: [Asset]
     }
 
@@ -24,7 +25,7 @@ enum UpdateSource {
             answer.assets.first { $0.name == name && [feed == github ? "github.com" : feed.host].contains($0.browser_download_url.host) }?.browser_download_url
         }
         guard let app = file("Jarvis.zip"), let sums = file("SHA256SUMS") else { throw UpdateFault.offline }
-        return Release(version: answer.tag_name.hasPrefix("v") ? String(answer.tag_name.dropFirst()) : answer.tag_name, app: app, sums: sums)
+        return Release(version: answer.tag_name.hasPrefix("v") ? String(answer.tag_name.dropFirst()) : answer.tag_name, app: app, sums: sums, news: answer.body.flatMap(News.firstLine))
     }
 
     /// Compares part by part as numbers: 1.0.1200 is newer than 1.0.999. Words are never newer.

@@ -9,7 +9,7 @@ import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
 import { providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
-import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT, claudeModelId, claudeName } from "./reasoning.js";
+import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, CODEX_EFFORTS, DEFAULT_CLAUDE_EFFORT, claudeModelId, claudeName } from "./reasoning.js";
 import { isLocal } from "../status.js";
 
 // Where a model runs, for the menu: local (a server on this computer), key (an API key the user gave: an official API
@@ -44,6 +44,9 @@ export function deciderInfo(runs) {
     claude_name: claudeName(runs.claude?.answers ?? claudeModelId(s.claudeModel)), // the model that really answers, as people write it
     claude: runs.claude?.state ?? "off", // the hidden Claude Code session (src/channel/claude-hidden.js)
     codex_model: s.codexModel ?? "", // "" while Jarvis picks the quickest
+    codex_effort: s.codexEffort ?? "low",
+    codex_efforts: CODEX_EFFORTS,
+    codex_name: runs.agents?.get("codex")?.uses?.name ?? "", // the model that really answers
     codex_models: runs.agents?.get("codex")?.choices ?? [], // what the person's ChatGPT account offers, known once it has started
     plan: runs.agents?.list.find((a) => a.plan && a.state !== "off")?.plan ?? null, // how full the person's plan is
     agents: runs.agents?.states() ?? {}, // every agent the service can keep out of sight (src/channel/hidden.js)
@@ -60,7 +63,7 @@ function livePick(s, all) {
 
 // reasoning: the thinking level of `provider` (or of the current planner provider).
 // realtime: live video on (with `provider` a realtime provider, else the one livePick names) or off.
-export function setDecider(runs, { decider, provider, bridge_id, claude_model, claude_effort, codex_model, reasoning, realtime } = {}) {
+export function setDecider(runs, { decider, provider, bridge_id, claude_model, claude_effort, codex_model, codex_effort, reasoning, realtime } = {}) {
   if (bridge_id !== undefined) runs.channel.select(bridge_id);
   if (realtime === true || (realtime === undefined && provider !== undefined)) addLiveService(runs, provider);
   const s = agentSettings(runs.rt);
@@ -69,6 +72,7 @@ export function setDecider(runs, { decider, provider, bridge_id, claude_model, c
   if (decider !== undefined) patch.decider = decider;
   if (claude_model !== undefined) patch.claudeModel = claude_model;
   if (codex_model !== undefined) patch.codexModel = codex_model;
+  if (codex_effort !== undefined) patch.codexEffort = codex_effort;
   if (claude_effort !== undefined) patch.claudeEffort = claude_effort;
   if (realtime === true) {
     const name = all.some((p) => p.name === provider && p.realtime) ? provider : livePick(s, all);

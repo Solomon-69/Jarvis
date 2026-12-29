@@ -153,11 +153,13 @@ struct BrandTile: View {
     var size: CGFloat = 46
 
     var body: some View {
+        let own = brand.map(Self.ownTiles.contains) ?? false
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
+            // An app's icon is a tile already and fills it; only a bare mark lies on white.
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(own ? .clear : .white)
             if let image = brand.flatMap(Self.image) {
-                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(size * 0.11)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.17, style: .continuous))
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(own ? 0 : size * 0.11)
+                    .clipShape(RoundedRectangle(cornerRadius: size * (own ? 0.24 : 0.17), style: .continuous))
             } else {
                 Image(systemName: symbol ?? "waveform").font(.system(size: size * 0.48, weight: .medium)).foregroundStyle(.black)
             }
@@ -167,6 +169,9 @@ struct BrandTile: View {
         .compositingGroup()
         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
     }
+
+    /// Icons that come with their own rounded tile (transparent corners, filled edges).
+    private static let ownTiles: Set<String> = ["cindy", "claude-code", "codex", "deepseek-harness", "doubao", "grok-bot", "k2-fsa", "oh-my-pi", "orca", "workbuddy"]
 
     private static func image(_ name: String) -> NSImage? {
         Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Brands").flatMap(NSImage.init(contentsOf:))

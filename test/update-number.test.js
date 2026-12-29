@@ -13,7 +13,7 @@ const hasSwift = process.platform === "darwin" && spawnSync("swiftc", ["--versio
 test("macOS: an update is offered only for a higher number", { skip: !hasSwift }, () => {
   const dir = mkdtempSync(join(tmpdir(), "osd-update-")), bin = join(dir, "update-number");
   try {
-    execFileSync("swiftc", ["-o", bin, join(root, "app/Sources/OpenSkydive/UpdateSource.swift"), join(root, "test/swift/update-number/main.swift")], { stdio: "pipe" });
+    execFileSync("swiftc", ["-o", bin, join(root, "app/Sources/OpenSkydive/UpdateSource.swift"), join(root, "app/Sources/OpenSkydive/News.swift"), join(root, "test/swift/update-number/main.swift")], { stdio: "pipe" });
     assert.equal(execFileSync(bin, { encoding: "utf8" }).trim(), "ok");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

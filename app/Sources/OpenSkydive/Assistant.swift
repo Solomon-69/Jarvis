@@ -11,7 +11,7 @@ enum Assistant: String, CaseIterable, Identifiable {
 
     /// Names, not translated.
     var title: String { self == .claude ? "Claude" : self == .codex ? "ChatGPT" : "Gemini" }
-    var brand: String? { self == .claude ? "claude-code" : self == .codex ? "openai" : nil }
+    var brand: String? { self == .claude ? "claude-code" : self == .codex ? "openai" : "gemini" }
     /// The program behind it and who makes it, for the line that says what Set up installs.
     var program: String { self == .claude ? "Claude Code" : self == .codex ? "Codex" : "Antigravity" }
     private var command: String { self == .claude ? "claude" : self == .codex ? "codex" : "agy" }

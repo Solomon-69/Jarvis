@@ -12,6 +12,7 @@ struct GeneralSettings: View {
 
     var body: some View {
         SettingsPage(pane: .general) {
+            UpdateSection()
             Section("App") {
                 SettingToggle("Show Jarvis in the Dock", "Off: Jarvis runs from the menu bar only and leaves the app switcher.", isOn: $settings.showInDock)
                 LanguagePicker()
@@ -55,7 +56,6 @@ struct GeneralSettings: View {
                               "Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.", isOn: $settings.resultsAtBar)
             }
             Section("About") {
-                UpdateRow()
                 LabeledContent {
                     Link("The original project", destination: AppVersion.original).foregroundStyle(Color.sky)
                 } label: {

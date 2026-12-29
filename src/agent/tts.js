@@ -12,6 +12,7 @@ import { Narrator, briefAnswer } from "./narrate.js";
 import { macVoice, voiceOf } from "./voiceconf.js";
 import { synthesize, RATE } from "./mac-voice.js";
 import { pieces } from "../voice/natural.js";
+import { spoken } from "./said.js";
 
 const MAX_CHARS = 600;
 const CHUNK_BYTES = RATE; // half a second of PCM16 per event
@@ -81,7 +82,8 @@ export class SpokenLines {
     if (this.missing(text)) return this.log(`tts: run ${run} silent until the natural voices are here`);
     const natural = this.natural?.speaks(text) ? this.natural : null, t0 = Date.now();
     let bytes = 0, first = 0;
-    for (const part of natural ? pieces(text) : [text]) {
+    const said = spokenLanguage(text) === "en" && !isChinese(text) ? spoken(text) : text;
+    for (const part of natural ? pieces(said) : [said]) {
       let pcm;
       try { pcm = await this.make(part, picked, natural); } catch (e) {
         this.log(`tts: ${e.message}`);

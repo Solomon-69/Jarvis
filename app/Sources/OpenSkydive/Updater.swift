@@ -13,6 +13,8 @@ final class Updater: ObservableObject {
     }
 
     @Published private(set) var state = State.idle
+    /// The newest release, once GitHub was asked.
+    private(set) var found: UpdateSource.Release?
 
     /// The state in words, under the button's name.
     var line: String {
@@ -32,6 +34,7 @@ final class Updater: ObservableObject {
         state = .checking
         do {
             let latest = try await UpdateSource.latest()
+            found = latest
             state = UpdateSource.isNewer(latest.version, than: AppVersion.current) ? .available(latest.version) : .current
         } catch { state = .failed(UpdateFault.words(error)) }
     }

@@ -13,6 +13,7 @@ import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js"; import { closesItself, manyPlan } from "./many-apps.js"; import { heardNames, plainSpeech } from "./plain-speech.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
+import { aboutAnswer } from "./about.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
 import { appsPlan } from "./instant-apps.js";
@@ -188,7 +189,7 @@ function planOf(instruction, { owner, find = installed, os = platform.name } = {
   if (many) return { rounds: [[many]], check: last("Done."), many: true };
   const apps = appsPlan(t, find, owner);
   if (apps) return { rounds: apps.calls.map((c) => [c]), check: last("Done."), app: apps.app };
-  const clock = clockAnswer(t);
+  const clock = clockAnswer(t) ?? aboutAnswer(instruction);
   if (clock) return { rounds: [], check: done(clock) };
   const other = instantWords(followUp(t, "", subject("app")), find);
   const whole = single(other, find);

@@ -61,6 +61,12 @@ enum AgentCatalog {
         let doubaoURL = P.url("doubao"), cindyURL = P.url("cindy")
         let doubaoForm = "服务器名称: jarvis\n传输类型: HTTP\n服务器 URL: \(doubaoURL)"
         return [
+            commandAgent("claude-code", "Claude Code", tile: brand("claude-code"), summary: String(ui: "Anthropic's coding agent, in the terminal or an editor."),
+                         aliases: ["claude-code"], guide: nil, command: { "claude mcp add --scope user --transport http jarvis '\($0)'" }),
+            commandAgent("codex", "Codex", tile: brand("codex"), summary: String(ui: "OpenAI's coding agent CLI."),
+                         aliases: ["codex"], guide: nil, command: { "codex mcp add jarvis --url '\($0)'" }),
+            commandAgent("gemini", "Gemini", tile: brand("gemini"), summary: String(ui: "Google's coding agent, in the terminal."),
+                         aliases: ["gemini"], guide: nil, command: { "gemini mcp add --scope user --transport http jarvis '\($0)'" }),
             fileAgent("deepseek-harness", "DeepSeek Harness", .cli, tile: brand("deepseek-harness"),
                       summary: String(ui: "DeepSeek's agent harness (dsh), in the terminal or its web UI."),
                       aliases: ["dsh-mcp-client"], guide: "deepseek-harness", path: "~/.dsh/cordis.patch.yml", lang: "yaml", snippet: P.dsh),
@@ -84,10 +90,6 @@ enum AgentCatalog {
                       pasteHint: String(ui: "Paste it into any Cindy chat: Cindy opens the form filled in; click Save."),
                       hand: [String(ui: "Settings → Tools → External tools → Add MCP server: name jarvis, transport HTTP, this URL, no token or headers. Save.")],
                       snippet: cindyURL),
-            commandAgent("claude-code", "Claude Code", tile: brand("claude-code"), summary: String(ui: "Anthropic's coding agent, in the terminal or an editor."),
-                         aliases: ["claude-code"], guide: nil, command: { "claude mcp add --scope user --transport http jarvis '\($0)'" }),
-            commandAgent("codex", "Codex", tile: brand("codex"), summary: String(ui: "OpenAI's coding agent CLI."),
-                         aliases: ["codex"], guide: nil, command: { "codex mcp add jarvis --url '\($0)'" }),
             fileAgent("opencode", "OpenCode", .cli, tile: brand("opencode"), summary: String(ui: "The open-source coding agent for the terminal."),
                       aliases: ["opencode"], guide: "opencode", path: "~/.config/opencode/opencode.json", lang: "json", snippet: P.opencode,
                       extra: [String(ui: "Run `opencode mcp list` and check that jarvis is connected.")]),

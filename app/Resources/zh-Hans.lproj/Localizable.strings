@@ -959,3 +959,8 @@
 "The download was damaged. Nothing was changed. Try again." = "下载已损坏。未做任何更改。请重试。";
 "The download could not be verified. Nothing was changed." = "无法验证下载内容。未做任何更改。";
 "GitHub could not be reached. Try again later." = "无法连接 GitHub。请稍后重试。";
+"Automatic (recommended)" = "自动（推荐）";
+"Low (recommended)" = "低（推荐）";
+"Google's coding agent, in the terminal." = "Google 的编程智能体，在终端中运行。";
+"New in %@" = "%@ 的新内容";
+"All changes" = "全部更改";

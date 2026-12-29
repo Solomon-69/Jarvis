@@ -83,7 +83,7 @@ extension Assistant {
     }
 }
 
-/// The maker's mark on the white tile of the model cards; Gemini's four-pointed star is a system symbol.
+/// The maker's mark, as on the model cards.
 struct AssistantTile: View {
     let assistant: Assistant
     var size: CGFloat = 46

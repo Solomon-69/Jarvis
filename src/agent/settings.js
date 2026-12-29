@@ -11,7 +11,7 @@ import { cleanVoice } from "./voiceconf.js";
 import { dirname, join } from "node:path";
 import { loadConfig } from "../config.js";
 import { SYSTEM_PROMPT } from "./tools.js";
-import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS } from "./reasoning.js";
+import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS, CODEX_EFFORTS } from "./reasoning.js";
 
 export const DECIDERS = ["auto", "mcp", "local"];
 export const HIDDEN_AGENTS = ["codex", "gemini"]; // besides Claude (channel/hidden.js)
@@ -92,6 +92,11 @@ export function saveAgentSettings(rt, patch = {}) {
     const m = String(patch.codexModel ?? "").trim();
     if (m && !/^[\w.:-]{2,60}$/.test(m)) throw new Error("that is no name of a ChatGPT model");
     if (m) next.codexModel = m; else delete next.codexModel;
+  }
+  if (patch.codexEffort !== undefined) { // "low" is Jarvis's choice: measured the quickest (channel/codex-hidden.js)
+    const e = String(patch.codexEffort ?? "").trim();
+    if (e && !CODEX_EFFORTS.includes(e)) throw new Error(`chatgpt effort must be one of ${CODEX_EFFORTS.join(", ")}`);
+    if (e && e !== "low") next.codexEffort = e; else delete next.codexEffort;
   }
   if (patch.claudeEffort !== undefined) {
     const e = String(patch.claudeEffort).trim();

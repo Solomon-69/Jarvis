@@ -199,7 +199,7 @@ export async function restore(was, { run = jxa, launch = open, resolve = resolve
   if (back !== "true" && was.bundle && was.bundle !== OWN_BUNDLE) await launch(was.bundle).catch(() => {});
 }
 
-// For front-input.js: the front app ({pid, bundle, name}), the pointer, and moving it back.
-export const frontApp = async () => JSON.parse(await jxa("front"));
+// For front-input.js: the app worked in ({pid, bundle, name}; never a system notice that took the focus), the pointer, and moving it back.
+export const frontApp = async () => JSON.parse(await jxa("work"));
 export const pointerAt = async () => JSON.parse(await jxa("point"));
 export const movePointer = (p) => jxa("move", JSON.stringify(p));

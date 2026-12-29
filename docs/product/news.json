@@ -1,0 +1,16 @@
+[
+  {
+    "version": "1.9",
+    "line": "A new order replaces the old one at once, Stop ends the running step, and any key can be held down.",
+    "changes": [
+      "The answer box has room round its text, and Choose and the X no longer lie on each other.",
+      "Dates, times, prices and units are written and said the way people say them.",
+      "The Model page shows only the options of the assistant in use."
+    ]
+  },
+  {
+    "version": "1.8",
+    "line": "Prices and hours in a table are compared with the pages they came from.",
+    "changes": ["Price lists in a PDF are read too.", "The ChatGPT model can be chosen in the Agent menu."]
+  }
+]

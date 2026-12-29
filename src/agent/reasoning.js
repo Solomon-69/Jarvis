@@ -22,6 +22,7 @@ export const STYLES = {
 };
 export const CLAUDE_MODELS = ["opus", "sonnet", "haiku"];
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+export const CODEX_EFFORTS = ["low", "medium", "high"];
 // The owner: first Sonnet 5.6 on high, then as fast as can be and little use of the plan. 20 hard jobs: low 6.3 s median, medium 7.4 s, high 8.6 s.
 export const DEFAULT_CLAUDE_MODEL = "sonnet";
 export const DEFAULT_CLAUDE_EFFORT = "medium"; // the owner: Sonnet at medium at least
