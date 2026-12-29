@@ -70,3 +70,12 @@ test("a file that a tool proved to be damaged is told, not counted as a job left
   assert.deepEqual(o.damaged, ["Trees.zip"]); assert.deepEqual(o.verdict(answer, false), { ok: true, text: answer, why: null });
   assert.equal(o.verdict("I couldn't make the folder.", false).ok, false, "an answer that does not speak of the damaged file");
 });
+
+test("a page that was made and saved is done, also when a fact on it is not certain (Liverpool and York, 28 Dec 2026)", () => {
+  const with_ = (tool, said) => { const o = new DelegateOutcome(); o.note(tool, {}, { content: [{ type: "text", text: said }] }); return o; }, saved = () => with_("textedit", "ok: saved the page to ~/Documents/York.rtf and opened it in TextEdit");
+  for (const s of ["Saved “Liverpool with the children” in Documents. The Maritime Museum is closed, and I can’t confirm the other visiting days without your travel dates and the attractions’ May hours.",
+    "Saved “York with the children” in Documents. The itinerary is provisional: the Dungeon’s child price and exact May opening dates still need checking, and JORVIK’s child price is unconfirmed."]) assert.deepEqual(saved().verdict(s, false, ["a table"]), { ok: true, text: s, why: null });
+  for (const s of ["Saved the table, but I couldn't open Maps; please check the way yourself.", "Saved two of the three letters; the third is missing, check the names.", "Saved the page. I haven't put the visits into the calendar, to be confirmed.", "The page still needs checking."]) assert.equal(saved().verdict(s, false, ["a table"]).ok, false, s);
+  assert.equal(new DelegateOutcome().verdict("Saved the page; a price is unconfirmed.", false, ["a table"]).ok, false, "nothing was made");
+  assert.equal(with_("textedit", "error: rule: writing over it was not done").verdict("Saved the page; a price is unconfirmed.", false, ["x"]).ok, false);
+});

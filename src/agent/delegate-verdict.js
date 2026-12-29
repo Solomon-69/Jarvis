@@ -15,17 +15,25 @@ const STOPS = /\bI(?:'m| am|'ve| have)? (?:stopping|stopped|giving up|given up|g
 
 const NOTHING = /^\W*nothing\W*$/i;
 
+// "Not done: Saved “York with the children” in Documents … the child's price is unconfirmed": the page was made and saved, and only a fact on it is not
+// certain (twice, 28 Dec 2026). That is a finding to tell, no job left undone. Anything else that did not work keeps it unfinished.
+const MADE_BY = /^(?:textedit|pages|numbers|keynote|notes|make_table|save_pdf|slides|files)$/, MADE = /^ok: (?:saved|made|wrote|created)\b/i;
+const SAYS_MADE = /^\W*(?:not done[:.]?\s*)?(?:I(?:['’]ve| have)? )?(?:saved|made|created|wrote|written)\b/i, UNSURE = /\b(?:confirm\w*|unconfirmed|provisional|verif\w+|not (?:yet )?(?:published|announced|stated|given)|(?:still )?need(?:s)? checking|check(?:ed)?)\b/i;
+const CANNOT = /\b(?:could not|couldn['’]?t|cannot|can['’]?t|unable to|(?:was|were|is|are)(?:n['’]?t| not) able to|did(?:n['’]?t| not)|have(?:n['’]?t| not)|has(?:n['’]?t| not)|failed|missing|blocked|refused)\b(?! (?:be )?(?:confirm|verif|find (?:a |an |the |any )?(?:[\p{L}’']+ ){0,3}(?:price|prices|hours|times|dates?)\b))/iu;
+const onlyUnsure = (text) => SAYS_MADE.test(text) && UNSURE.test(text) && !CANNOT.test(text.replace(/^\W*not done[:.]?\s*/i, ""));
+
 const textOf = (result) => result?.content?.find((c) => c.type === "text")?.text ?? "";
 
 /** Whether an answer says that the work was done. */
 export const claimsDone = (answer, done, said = []) => { const t = String(answer ?? "").trim(); return done !== false && done !== "false" && !NOTHING.test(t) && !FAILED.test(t) && !STOPS.test(t) && !notDoneClaim(t, said) && !t.endsWith("?"); };
 
 export class DelegateOutcome {
-  constructor() { this.refused = null; this.webOpened = false; this.damaged = []; }
+  constructor() { this.refused = null; this.webOpened = false; this.damaged = []; this.made = false; }
 
   // One answered tool call of the run.
   note(name, args = {}, result) {
     const said = textOf(result);
+    if (MADE_BY.test(name) && !result?.isError && MADE.test(said)) this.made = true;
     // A tool did the rest and proved that one file is damaged (unpack.js): that is a finding to tell, no job left undone, and nobody tries it again.
     const hurt = /^ok: [^]*?\nDAMAGED[^\n]*\n((?:[^\n]+: [^\n]+\n?)+)/.exec(said);
     if (hurt) this.damaged.push(...hurt[1].split("\n").map((l) => /^(.+?\.\w{2,4}): /.exec(l)?.[1]).filter(Boolean));
@@ -44,6 +52,7 @@ export class DelegateOutcome {
     if (NOTHING.test(text) && garbled(said.at(-1), [...before, ...said.slice(0, -1)])) return { ok: true, text: askAgain([...before, ...said.slice(0, -1)]), why: null }; // heard wrongly: asked, not passed over
     if (NOTHING.test(text)) return { ok: true, text: "", why: null, code: "nothing" }; // the words held no request (instructions.js)
     if ((done === false || done === "false") && this.damaged.length && this.damaged.every((n) => text.includes(n) || text.includes(n.replace(/\.\w+$/, "")))) return { ok: true, text: text.replace(/^\W*not done[:.]?\s*/i, ""), why: null };
+    if ((done === false || done === "false") && this.made && !this.refused && onlyUnsure(text)) return { ok: true, text: text.replace(/^\W*not done[:.]?\s*/i, ""), why: null };
     const own = notDoneClaim(text, said);
     if (own) return { ok: false, text: own, why: "said not done" };
     if (done === false || done === "false") return { ok: false, text: notDone(text || "—", said), why: "said not done" };
