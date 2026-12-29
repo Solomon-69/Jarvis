@@ -2,8 +2,8 @@
 // of the world it shows (world/view.js); one turn of the wheel doubles Google's world about the pointer; so the wheel is turned over the place
 // itself, the coasts are looked at once more half way, and the click lands where the coordinates are. A place in the water is moved to the nearest land.
 import { decodePng } from "../executor/native/png.js";
-import { isLand } from "./world/land.js";
-import { findView, pointOf, samplesOf } from "./world/view.js";
+import { isLand, onLand } from "./world/land.js";
+import { findView, isWater, placeAt, pointOf, samplesOf } from "./world/view.js";
 
 const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
 const MORE_PRESSES = 5;
@@ -13,14 +13,16 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Google's zoom is whole numbers: a world measured as 1022 points is 1024. */
 const whole = (size) => 256 * 2 ** Math.round(Math.log2(size / 256));
 
+/** Inhabited islands too thin for the land map's 5 km, with street pictures: a place there stays where it is. */
+const THIN = [[-15.12, -147.65], [48.04, -4.85], [-16.06, -145.62], [-14.96, -147.64], [4.23, 73.54], [-0.62, 73.09], [4.42, 73.5], [3.94, 73.49], [5.1, 73.07], [-0.69, 73.15], [59.98, 19.95], [54.32, 10.99]];
+const SAME_KM = 9;
+const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * KM_PER_DEGREE;
+
 /** The place itself, or the nearest land to it within about 300 km. */
 export function onLandNear(lat, lon) {
-  if (isLand(lat, lon)) return { lat, lon, moved: 0 };
-  for (let km = 5; km <= 300; km += 5) for (let a = 0; a < 360; a += 15) {
-    const p = { lat: lat + (km / KM_PER_DEGREE) * Math.cos(a * Math.PI / 180), lon: lon + (km / KM_PER_DEGREE / Math.max(0.1, Math.cos(lat * Math.PI / 180))) * Math.sin(a * Math.PI / 180) };
-    if (isLand(p.lat, p.lon)) return { ...p, moved: km };
-  }
-  return { lat, lon, moved: 0, sea: true };
+  if (isLand(lat, lon) || THIN.some((p) => kmApart(p, [lat, lon]) < SAME_KM)) return { lat, lon, moved: 0 };
+  const to = onLand(lat, lon);
+  return to ? { lat: to.lat, lon: to.lon, moved: Math.max(1, Math.round(to.moved)) } : { lat, lon, moved: 0, sea: true };
 }
 
 /** The coordinates of a pin step, or an error that says what is missing. */
@@ -62,6 +64,26 @@ async function seen(x, app, box) {
   return samplesOf({ data, width: w, height: h, channels: c });
 }
 
+const RING = [16, 24, 34, 46], AROUND = Array.from({ length: 24 }, (_, i) => (i / 24) * 2 * Math.PI), WET = 0.9, TALL = 60, WIDE_PIN = 24;
+/** Whether the place under a pin is water in the picture although the land map has land there: then the view was wrong, and the pin stands somewhere else.
+ *  (Solomon, 29 Dec 2026: "near the Catalan coast", and the pin stood between Valencia and Mallorca.) `ring`: [[water in the picture, land in the land map]]. */
+export function standsWrong(ring) {
+  const land = ring.filter(([, land]) => land).length;
+  return ring.length >= 20 && land / ring.length >= 0.5 && ring.filter(([wet, land]) => wet && land).length / land >= WET;
+}
+
+/** What the picture shows round a point, beside what should be there. The pin itself, drawn above its tip, is left out. */
+async function ringAt(x, app, box, view, at) {
+  const shot = await x.capture(app, false, box.window), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), k = im.width / box.window, out = [];
+  for (const r of RING) for (const a of AROUND) {
+    const px = at.x + r * Math.cos(a), py = at.y + r * Math.sin(a);
+    if (px < 1 || py < 1 || px > box.width - 2 || py > box.height - 2 || (Math.abs(px - at.x) < WIDE_PIN && py < at.y + 4 && py > at.y - TALL)) continue;
+    const i = (Math.floor((py + box.top) * k) * im.width + Math.floor((px + box.left) * k)) * c, p = placeAt(view, px, py);
+    out.push([isWater(im.data[i], im.data[i + 1], im.data[i + 2]), isLand(p.lat, p.lon)]);
+  }
+  return out;
+}
+
 /** The view with Google's exact size, its corner fitted to that. */
 function exact(samples, box, view) {
   const size = whole(view.size), k = size / view.size, cx = box.width / 2, cy = box.height / 2;
@@ -69,7 +91,17 @@ function exact(samples, box, view) {
   return fitted ?? { ...view, x: (view.x + cx) * k - cx, y: (view.y + cy) * k - cy, size };
 }
 
-export async function placePin(x, app, step, { signal, on = async () => {}, log = () => {}, took = null } = {}) {
+/** Sets the pin, and looks whether it stands where it should: one in the water that belongs on land is set again from a map seen afresh. */
+export async function placePin(x, app, step, how = {}) {
+  for (let turn = 0; ; turn++) {
+    const { said, wrong } = await setPin(x, app, step, how);
+    if (!wrong) return said;
+    how.log?.(`pin: it stood in the water instead of on land, ${turn ? "again" : "so it is set once more"}`);
+    if (turn) throw new Error("the pin stood in the water, not at the place asked for, and was not guessed: pin again");
+  }
+}
+
+async function setPin(x, app, step, { signal, on = async () => {}, log = () => {}, took = null } = {}) {
   const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); }, t0 = Date.now();
   let box = await boxOf(x, app);
@@ -119,5 +151,6 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   for (; took && more < MORE_PRESSES && !(await took()); more++) { stop(); await press(x, app, box, at); await sleep(AGAIN_MS); }
   if (more) log(`pin: pressed ${more} times more`);
   log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
-  return `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}`;
+  const wrong = !to.sea && standsWrong(await ringAt(x, app, box, view, at).catch(() => []));
+  return { wrong, said: `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}` };
 }

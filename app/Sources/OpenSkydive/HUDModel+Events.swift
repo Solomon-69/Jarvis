@@ -78,10 +78,11 @@ extension HUDModel {
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
-        case .aside(let run, let text):
+        case .aside(let run, let text, let beside):
             guard mine(run), phase == .running else { return }
             note(text)
             recall.record(text, ok: true)
+            asideBeside = beside
             aside = text
         case .final(let run, let ok, let text, let code):
             guard mine(run) else { return }

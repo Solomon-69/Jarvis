@@ -32,6 +32,8 @@ final class HUDModel: ObservableObject {
     @Published var activity = ""
     /// The answer to a question asked while a task runs. It has the card for as long as it takes to read; the task and its pill go on.
     @Published var aside: String?
+    /// The top of the screen belongs to a game (its clock stands under the orb): the answer shows at the left instead.
+    var asideBeside = false
     /// The words on the card.
     var words: String { aside ?? activity }
     /// What it does this moment, "Opening Photos": it changes with every action (HUDModel+Events). Empty between actions.

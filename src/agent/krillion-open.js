@@ -4,7 +4,7 @@ import { runWebGo } from "./live/web-tools.js";
 import { fetchAhead } from "./native-tools/krillion.js";
 import { krillionName } from "./krillion-name.js";
 
-const SITE = "https://krillion.io/", FRESH_MS = 20_000;
+const SITE = "https://krillion.io/", FRESH_MS = 5_000;
 const NAME = /\bkrillion\b/i;
 const STARTS = /\b(?:play|start|open|launch|begin|go (?:to|on)|let'?s|do|win|have a go|fire up|bring up|pull up|get me|solve|jouer?|joue|ouvre|lance|spiel\w*|juega|abre)\b/i;
 /** Not a wish to play now: a question about it, an end to it, or something to be written, sent or done later. */

@@ -37,6 +37,10 @@ final class OutputFloat {
     var barVisible: () -> Bool = { false }
     /// Right below the orb and its pill (Blob.answerTop).
     var answerTop: (() -> NSPoint)?
+    /// For CardCheck: the panel stands outside of the screen, and what it draws can be read.
+    var outside = false
+    var panelFrame: NSRect { panel.frame }
+    var shown: NSView? { panel.isVisible ? panel.contentView : nil }
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
@@ -49,11 +53,13 @@ final class OutputFloat {
     /// The closed card's height as SwiftUI laid it out, for that text; the estimate stands in until it comes.
     private var measured: (text: String, height: CGFloat)?
     /// Fades a finished result out after AppSettings.messageSeconds (issue #41).
-    private lazy var expiry = OutputExpiry(model: model, settings: settings, panel: panel,
+    private(set) lazy var expiry = OutputExpiry(model: model, settings: settings, panel: panel,
                                            margin: { [unowned self] in self.scaled(Self.margin) }, back: { [unowned self] in self.growth.out = $0 })
 
     /// Room around the card for the glass edge; also the gap left between the bar and a card under it.
     static let margin: CGFloat = 14
+    /// Beside a game: this far under the usual place, below the name of the map.
+    static let beside: CGFloat = 70
     /// The agent cursor's glyph reaches this far below its pointer tip (CursorCompanion: 64 pt, tip at 9).
     static let underTip: CGFloat = 60
     /// Clearance above the tip when the card has no room below it.
@@ -165,7 +171,7 @@ final class OutputFloat {
             f = barSlot(size)
         }
         quietUntil = Date().addingTimeInterval(0.3)
-        panel.setFrame(f, display: true)
+        panel.setFrame(outside ? f.offsetBy(dx: -9000, dy: 0) : f, display: true)
         panel.orderFrontRegardless()
         DispatchQueue.main.async { [weak self] in if self?.panel.isVisible == true { self?.growth.out = true } } // drawn once inside the orb, then out of it
         CheckLog.note("card \(model.words)")
@@ -176,6 +182,10 @@ final class OutputFloat {
     /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
     private func barSlot(_ size: NSSize) -> NSRect {
         // With the orb: always centred under it, the same place in every app (Skydive's black pill under its label).
+        if model.aside != nil, model.asideBeside, settings.blob, let s = Blob.screen.visibleFrame as NSRect?, let top = answerTop?() {
+            HangPlace.answer.orbX = nil
+            return NSRect(x: s.minX + scaled(6) - (size.width - (OutputCard.hung + 2 * Self.margin) * CGFloat(settings.hudScale)) / 2, y: top.y - scaled(Self.beside) - size.height, width: size.width, height: size.height)
+        }
         if settings.blob, !barVisible(), let top = answerTop?() {
             return HangPlace.answer.frame(size, orb: top, top: top, scale: CGFloat(settings.hudScale), screen: Blob.screen.frame)
         }

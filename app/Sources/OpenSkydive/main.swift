@@ -36,6 +36,11 @@ if let i = arguments.firstIndex(of: "--take-over"), i + 1 < arguments.count {
     print(Takeover.begin([URL(fileURLWithPath: arguments[i + 1])], downloaded: true, reopen: false) ? "takes over" : "stays")
     exit(0)
 }
+if let i = arguments.firstIndex(of: "--check-cards"), i + 1 < arguments.count {
+    MainActor.assumeIsolated { NSApplication.shared.setActivationPolicy(.accessory) }
+    Task { @MainActor in exit(await CardCheck.run(to: URL(fileURLWithPath: arguments[i + 1])) ? 0 : 1) }
+    NSApplication.shared.run()
+}
 // Opened by a person (no options): only one Jarvis on this Mac.
 if arguments.count == 1, Takeover.begin() { exit(0) }
 

@@ -8,6 +8,7 @@
 // Online (streaming) models: partials as the words come, is_final at the model's endpoint (a pause).
 // Offline models (Whisper, SenseVoice, Parakeet) read the utterance so far again and again (spoken.js): partials as the words come,
 // is_settled at the first quiet, is_final when it lasts. {type: "taken", sid, segment}: the app acted on the settled words.
+import { haltsNow } from "../agent/halt.js";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { Ear } from "./neural.js";
@@ -89,7 +90,12 @@ function decodeWhole(samples, { settled } = {}) {
 async function decodeTheirs(whose, samples, { settled, from }) {
   const own = await whose.only(samples, from), nothingLeft = own.theirs > 0.95;
   if (nothingLeft && !settled) return "";
-  const text = await decodeWhole(nothingLeft ? samples : own.samples, { settled });
+  let text = await decodeWhole(nothingLeft ? samples : own.samples, { settled });
+  if (settled && own.theirs > 0 && !nothingLeft && !text.trim()) { // a word too short to be told by its voice was cut away with somebody else's
+    const all = await decodeWhole(samples, { settled });
+    if (haltsNow(all)) { console.error("whose voice: not sure whose, but it means stop"); text = all; }
+  }
+  if (nothingLeft && haltsNow(text)) return text; // "wait": whoever says it, Jarvis stops (Solomon, 29 Dec 2026)
   if (nothingLeft && !Whose.named(text)) { console.error(`whose voice: ${(samples.length / SAMPLE_RATE).toFixed(1)} s of somebody else left out`); return ""; }
   if (isCalled(text)) whose.calledBy();
   if (settled) whose.read(text, from, from + samples.length);

@@ -22,7 +22,7 @@ enum AgentEvent {
     /// `code`: "no_model" when no brain is connected, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
     /// An answer to a question asked while a task runs: the task goes on.
-    case aside(runID: String?, text: String)
+    case aside(runID: String?, text: String, beside: Bool)
     /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
     case voice(VoiceChunk)
     /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
@@ -175,7 +175,7 @@ struct AgentClient {
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "aside":
-            return (o["text"] as? String).map { .aside(runID: run, text: $0) }
+            return (o["text"] as? String).map { .aside(runID: run, text: $0, beside: o["beside"] as? Bool == true) }
         case "final", "done", "answer":
             // code "no_model": no brain is connected;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
@@ -208,7 +208,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .doing(let r, _, _), .final(let r, _, _, _), .aside(let r, _), .mark(let r, _, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .doing(let r, _, _), .final(let r, _, _, _), .aside(let r, _, _), .mark(let r, _, _, _, _): return r
         case .voice(let v): return v.runID
         case .control, .sounds, .leave: return nil
         }

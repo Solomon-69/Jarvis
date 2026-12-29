@@ -33,10 +33,14 @@ final class OutputExpiry {
         self.back = back
     }
 
+    /// The words the countdown began with, and where the pointer is (CardCheck puts it elsewhere).
+    private var words = ""
+    var pointer: () -> NSPoint = { NSEvent.mouseLocation }
+
     /// The card has just appeared: its countdown starts.
     func arm() {
         disarm()
-        since = Date()
+        since = Date(); words = model.words
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
@@ -58,33 +62,42 @@ final class OutputExpiry {
         case .running where model.aside != nil: break
         default: return true // queued waits for the service; running and idle have no result card
         }
-        return model.offersModel || model.offersPermissions || model.offersBrowser != nil || model.outputOpen || panel.isKeyWindow
+        return model.offersModel || model.offersPermissions || model.offersBrowser != nil
     }
 
     private var hovered: Bool {
-        panel.frame.insetBy(dx: margin(), dy: margin()).contains(NSEvent.mouseLocation)
+        panel.frame.insetBy(dx: margin(), dy: margin()).contains(pointer())
     }
 
     private func tick() {
         guard panel.isVisible else { return disarm() }
-        if held || hovered { since = nil; return }
+        // It counts from the last change of the words, or from the end of the voice that says them.
+        if model.words != words { words = model.words; since = nil }
+        if held || hovered || SpeechOutput.shared.isSpeaking { since = nil; return }
         guard let start = since else { since = Date(); return }
         // Read each tick: a new value from Settings applies to the card already on screen.
-        guard Date().timeIntervalSince(start) >= TimeInterval(seconds) else { return }
+        guard Date().timeIntervalSince(start) >= seconds else { return }
         expire()
     }
 
     /// The setting, or longer for a reply the user asked to see again.
-    private var seconds: Int { max(settings.blob ? min(settings.messageSeconds, Self.reading(model.words)) : settings.messageSeconds, model.recall.hold) }
+    var seconds: TimeInterval {
+        let set = TimeInterval(settings.messageSeconds)
+        if model.outputOpen { return max(set, Self.opened) }
+        if model.words.hasSuffix("?") { return max(set, Self.asked) }
+        return max(settings.blob ? min(set, Self.reading(model.words)) : set, TimeInterval(model.recall.hold))
+    }
+    /// The whole transcript, once the pointer has left it; and a question of Jarvis's that nobody answers.
+    static let opened: TimeInterval = 30, asked: TimeInterval = 60
 
-    /// Long enough to read the answer twice, so a short "Notes is open." does not stay in the middle of the screen.
-    static func reading(_ text: String) -> Int { 3 + Int((Double(text.split(whereSeparator: \.isWhitespace).count) * 0.55).rounded(.up)) }
+    /// The time somebody needs to read it: a second to notice it and 0.3 for each word, 4 to 15 (Solomon, 29 Dec 2026).
+    static func reading(_ text: String) -> TimeInterval { min(max(1 + 0.3 * Double(text.split(whereSeparator: \.isWhitespace).count), 4), 15) }
 
     private func expire() {
         timer?.invalidate()
         timer = nil
         let run = generation
-        NSLog("Jarvis: result card goes after \(seconds) s")
+        NSLog("Jarvis: result card goes after \(Int(seconds.rounded())) s")
         if settings.blob, HangPlace.answer.orbX != nil {
             back(false)
             DispatchQueue.main.asyncAfter(deadline: .now() + GrowsOutOfOrb.time + 0.05) { [weak self] in

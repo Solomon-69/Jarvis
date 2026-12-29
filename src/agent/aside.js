@@ -1,5 +1,6 @@
 // What the user says while a task runs: a question is answered beside the task, which goes on without a pause; a change goes to the task.
 // Plain cases are told apart by their words; the rest the talker decides (channel/claude-talker.js), which answers or says that it is work.
+import { clockOf } from "./geoguessr/clock.js";
 import { slimRows, slimText } from "../fast/slim.js";
 import { asks, plainText } from "./live/split.js";
 import { corrects, SO_DO } from "./intent.js";
@@ -77,6 +78,8 @@ export function noteForTalk(run, args, result, now = Date.now()) {
 }
 
 const ROOM = "\n(The microphone hears everybody in the room, and these words do not say that they are for you. When they fit the task or change what it is about, they are: WORK, or the answer. When they have nothing to do with it: NOTHING.)";
+/** A round of GeoGuessr is open: its clock stands where an answer would. */
+const inRound = (rt) => { const x = rt?.engine?.x ?? rt?.executor; return !!x && !!clockOf(x).from; };
 const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) }), lastPicture(run));
 
 /** A question that sounds finished is thought about at once, while the app still waits whether more comes (about a second): the same words
@@ -132,7 +135,7 @@ export const onlySays = (plan) => !!plan && plan.rounds.flat().every((c) => c.na
 
 /** Shows and speaks an answer beside the task at work (an `aside`: the task keeps its place, HUDModel+Events.swift); its next request is told of it. */
 export function tellAside(runs, run, words, answer) {
-  runs.publish({ type: "aside", run_id: run.id, text: answer, question: words, t: Date.now() });
+  runs.publish({ type: "aside", run_id: run.id, text: answer, ...(inRound(runs.rt) && { beside: true }), question: words, t: Date.now() });
   if (run.thread) (run.thread.localNotes ??= []).push(`the user asked “${words}” during the task; Jarvis answered: ${answer}`);
   runs.rt?.log?.(`aside: ${words.length} chars answered beside the task`);
 }

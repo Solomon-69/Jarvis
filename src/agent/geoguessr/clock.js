@@ -42,7 +42,7 @@ export class Clock {
     if (!this.given) return null;
     const r = await this.given.catch((e) => ({ text: `error: ${e.message}` }));
     this.given = null;
-    if (/^error/.test(r.text)) return null;
+    if (/^error/.test(r.text)) { this.from = this.givenFrom; return null; } // the clock goes on: the guess is tried again after this step
     if (r.round) this.round(r.images); else this.done();
     return { ...r, text: r.text.replace(/^ok: /, `ok: ${why}, so your best guess was given for you; what you wanted to do now was for that round and was not done. `) };
   }
@@ -68,6 +68,7 @@ export class Clock {
       if (!this.up || !this.best) { this.arm(check, this.up ? AGAIN_MS : Math.min(AGAIN_MS, this.span - (this.now() - this.from))); return; }
       const pin = this.best;
       log?.(`geo: ${Math.round((this.now() - this.from) / 1000)} s gone, the best guess so far is given: ${pin.join(", ")}`);
+      this.givenFrom = this.from;
       this.from = 0;
       this.check = null;
       this.given = give(pin);

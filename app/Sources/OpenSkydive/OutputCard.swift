@@ -6,6 +6,8 @@
 import AppKit
 import SwiftUI
 
+private struct LaidOut: Equatable { let text: String, height: CGFloat }
+
 struct OutputCard: View {
     @ObservedObject var model: HUDModel
     @ObservedObject var settings: AppSettings
@@ -132,8 +134,10 @@ struct OutputCard: View {
                             } else {
                                 TypewriterText(text: model.words, start: revealStart)
                                     .fixedSize(horizontal: false, vertical: true)
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-                                        onClosedHeight(model.words, max(Self.line, ceil(h) + 2 * Self.textInset))
+                                    // With the words, not the height alone: a new answer of equally many lines changes no height, and its box
+                                    // then kept the estimate, which knows nothing of the arrow (four lines in a box for three, 29 Dec 2026).
+                                    .onGeometryChange(for: LaidOut.self) { [words = model.words] in LaidOut(text: words, height: $0.size.height) } action: { l in
+                                        onClosedHeight(l.text, max(Self.line, ceil(l.height) + 2 * Self.textInset))
                                     }
                             }
                         }
