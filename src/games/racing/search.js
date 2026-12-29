@@ -3,7 +3,7 @@
 // exactly end beside the road as soon as one key is 1 ms late (29 Dec 2026, Summer 1 and Summer 2, 0 of 12).
 import { ACTIONS, bare, evaluate, keep, shortOf } from "./crew.js";
 import { drive } from "./drive.js";
-import { tidy } from "./schedule.js";
+import { dice, shaken, tidy } from "./schedule.js";
 
 export const DEFAULTS = {
   piece: 120, // ms between two decisions
@@ -94,7 +94,13 @@ export async function searchLegs(car, line, { start, say, have = [], done, tries
     }
     if (checkpoint === null) break;
     (plan.reset ??= []).push(at + end, at + end + RESET_MS);
-    do { drive(car, leg.plan, { from: memory, limit: end }); for (let i = 0; i < RESET_MS; i++) car.step({ reset: true }); } while (car.grown());
+    for (let n = 0; ; n++) { // the place after the reset, from a drive that reached the checkpoint: not every one does, and the others go back one too far
+      if (n > 60) return { plan: tidy(plan), legs, arrived: false, open: c };
+      drive(car, shaken(leg.plan, used.late, dice(n), { clock: 0 }), { from: memory, limit: end });
+      const there = car.state().checkpoint >= checkpoint;
+      for (let i = 0; i < RESET_MS; i++) car.step({ reset: true });
+      if (!car.grown() && there) break;
+    }
     memory = car.saveSmall();
     at += end + RESET_MS;
   }

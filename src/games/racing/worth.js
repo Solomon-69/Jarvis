@@ -1,6 +1,7 @@
 // How good is the place of a car, held against the line of a known run?
 export const DEAD = 1e6;
 const FAST = 60; // more than `more` times as fast as a careful known run is a gain now and the ditch in the next bend; a record run needs no such limit
+const WIDE = 12, DEEP = 25;
 const LOST = 30, SPEED = 6, OFF = 15, TURN = 500, NOSE = 400; // metres from the line; ms for each km/h too slow, for metres off the line squared, for a radian
 
 const far = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
@@ -19,5 +20,7 @@ export function worth(line, s, ms, was, prev, near = OFF, more = 1.15) {
   const going = s.pos.map((x, i) => x - prev[i]), road = next.pos.map((x, i) => x - here.pos[i]), a = Math.hypot(...going), b = Math.hypot(...road);
   const turn = a > 0.05 && b > 0.05 ? Math.acos(Math.max(-1, Math.min(1, going.reduce((n, x, i) => n + x * road[i], 0) / (a * b)))) : 0;
   const nose = s.quat && here.quat ? 2 * Math.acos(Math.min(1, Math.abs(s.quat.reduce((n, x, i) => n + x * here.quat[i], 0)))) : 0;
-  return { cost: ms - here.ms + Math.max(0, here.kmh - s.kmh) * SPEED + (more ? Math.max(0, s.kmh - here.kmh * more - 5) * FAST : 0) + off ** 2 * near + turn * TURN + nose * NOSE, at, side: b > 0.05 ? ((s.pos[0] - here.pos[0]) * road[2] - (s.pos[2] - here.pos[2]) * road[0]) / b : 0 };
+  const side = b > 0.05 ? ((s.pos[0] - here.pos[0]) * road[2] - (s.pos[2] - here.pos[2]) * road[0]) / b : 0, deep = Math.abs(s.pos[1] - here.pos[1]); // a slower jump flies lower and is no fault
+  const beside = b > 0.05 ? Math.min(Math.abs(side), WIDE) : off;
+  return { cost: ms - here.ms + Math.max(0, here.kmh - s.kmh) * SPEED + (more ? Math.max(0, s.kmh - here.kmh * more - 5) * FAST : 0) + beside ** 2 * near + deep * DEEP + turn * TURN + nose * NOSE, at, side };
 }
