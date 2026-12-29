@@ -106,6 +106,7 @@ export class RunManager extends RunWords {
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
     if (ev.type === "final" && ev.code === "nothing") this.room.heldNothing();
+    if (ev.run_id && (ev.type === "final" || (ev.type === "status" && ["stopped", "error"].includes(ev.state)))) this.rt.claude?.over?.(ev.run_id);
     if (ev.type === "final" && ev.run_id) { this.talkedAt = Date.now(); this.voice.end(ev.run_id); }
     this.lines.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);

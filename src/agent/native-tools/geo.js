@@ -1,6 +1,7 @@
 // A round of GeoGuessr in as few looks as a good player needs: `look` turns once around and brings three pictures; `pin` sets the pin by coordinates
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
+import { nowDoing, PLAYING } from "../doing.js";
 import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -151,7 +152,7 @@ export async function runGeo(args = {}, ctx = {}) {
     if (r.round) begun(x, clock, r); else if (r.over) clock.done();
     return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : r;
   } finally {
-    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); standing.delete(x); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
+    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); standing.delete(x); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
   }
 }
 
@@ -193,7 +194,8 @@ async function writeDown(x, app, rt, pin, r, byClock) {
   if (note) void lookBack(rt.talker, note, [...(clockOf(x).pictures ?? []).slice(0, 3), picture], (m) => rt.log?.(m)).catch(() => {});
 }
 
-async function step(a, { rt, signal } = {}) {
+async function step(a, { rt, signal, agent } = {}) {
+  const now = (words) => nowDoing(agent?.emit && ((e) => agent.emit(e)), "geo", words); // the bar says what is done at this moment, no more
   const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [], film = isExact(x) ? [] : null;
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
@@ -212,14 +214,16 @@ async function step(a, { rt, signal } = {}) {
     a.quick ||= styleOf(x).fast || await races(x, app);
     const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
     if (a.map || (exact && a.pin && !byPicture)) {
+      now("Looking at the map");
       const { image, zoom, across } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
       return { text: `ok: ${a.map ? "" : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide, 100 points are about ${across} km. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
     }
     if (!a.pin) {
       if (await closeMap(x, app) && standing.has(x)) standing.get(x).there = false; // the click that opens the map again moves the pin
-      if (a.start || a.look === "start") { await x.key(app, "r"); turned.set(x, 0); await sleep(FRESH_MS); return { text: `ok: back where the round began. ${ALL}`, images: await around(x, app, stop) }; }
+      if (a.start || a.look === "start") { now("Going back to the start"); await x.key(app, "r"); turned.set(x, 0); await sleep(FRESH_MS); return { text: `ok: back where the round began. ${ALL}`, images: await around(x, app, stop) }; }
       if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: "error: no round is open: open a map's page, press Play and wait for the street picture" };
       if (Array.isArray(a.read)) {
+        now("Looking closer");
         const [n, px, py] = a.read.map(Number), w = await x.windowFrame(app), k = w.width / WIDE;
         await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1);
         await sleep(SETTLE_MS);
@@ -227,10 +231,12 @@ async function step(a, { rt, signal } = {}) {
         return { text: `ok: picture ${n}, closer`, images: [picture] };
       }
       if (a.go) {
+        now("Driving along the road");
         const times = Math.max(1, Math.min(MOST_STEPS, Math.round(Number(a.times) || 4)));
         await drive(x, app, times, /back/i.test(a.go), stop, film);
         said.push(`moved ${times} times (about ${times * 10} metres) ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
       }
+      now("Looking around");
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
       const o = await opening(x, app, a.quick || a.go, stop);
@@ -240,11 +246,14 @@ async function step(a, { rt, signal } = {}) {
     const looked = unsure.get(x) ?? 0;
     if (!a.quick && !byPicture && looked < looksFor(a.within)) {
       unsure.set(x, looked + 1);
+      now("Driving along the road");
       await drive(x, app, stretch(a.within, looked), false, stop);
+      now("Looking around");
       await sleep(FRESH_MS);
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
     if (exact && early(clockOf(x)) && !(Array.isArray(a.matched) && a.matched.filter((m) => String(m).trim().length > 9).length > 1)) {
+      now("Placing the pin");
       const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) });
       clockOf(x).best = [p.lat, p.lon];
       standing.set(x, { pin: [p.lat, p.lon], there: true });
@@ -255,12 +264,14 @@ async function step(a, { rt, signal } = {}) {
     if (at && onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
     let stands = at && [at.lat, at.lon];
     const stood = standing.get(x);
+    now("Placing the pin");
     if (stood?.there && at && a.quick && stood.pin[0] === at.lat && stood.pin[1] === at.lon) said.push("the pin that stood on the map");
     else if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) }); stands = [p.lat, p.lon]; said.push(p.said); }
     else said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };
     stop();
+    now("Guessing");
     await x.key(app, "space");
     const r = await points(x, app);
     if (!r) return { text: `ok: ${said[0]}, guessed; the page shows no result yet (others may still be guessing)`, images: [await shot(x, app)], over: true };
@@ -273,6 +284,7 @@ async function step(a, { rt, signal } = {}) {
     forgetView(x);
     if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen. The game is over: finish now and say the total. Press nothing here (space would begin another game); another game only when they asked for more than one, with {geo: {play: \"...\"}}.`, images: [await shot(x, app)], over: true }; }
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
+    now("Looking around");
     await sleep(FRESH_MS);
     const o = await opening(x, app, a.quick, stop);
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true };

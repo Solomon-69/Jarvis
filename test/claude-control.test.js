@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ClaudeControl, isClaude } from "../src/claude-control.js";
+import { fromClaude, underClaude } from "../src/claude-caller.js";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -32,4 +33,28 @@ test("release ends it at once, a failed call still ends, and other agents never 
   await assert.rejects(c.during("claude-ai", "act", async () => { throw new Error("no"); }));
   await wait(60);
   assert.deepEqual(told, [true, false, true, false]);
+});
+
+test("a task Claude started keeps it on until that task is over, without any call", async () => {
+  const told = [], c = new ClaudeControl((e) => told.push(e.on), { quietMs: 10 });
+  c.task("a"); c.task("a");
+  await c.during("claude-code", "observe", async () => {});
+  await wait(40);
+  assert.equal(c.on, true, "the quiet does not end a task");
+  c.over("another");
+  assert.equal(c.on, true);
+  c.over("a");
+  assert.deepEqual([c.on, told.at(-1)], [false, false]);
+});
+
+test("a script under Claude Code is Claude's; Jarvis's own hidden Claude, the app and others are not", async () => {
+  const table = "  1 0 /sbin/launchd\n 10 1 /Applications/Claude.app/Contents/MacOS/Claude\n 11 10 /Users/a/.local/bin/claude\n 12 11 /bin/zsh\n 13 12 node\n 20 1 node\n 21 20 claude\n 22 21 node\n 30 1 /bin/zsh\n 31 30 codex\n";
+  assert.equal(underClaude(13, table, 20), true);
+  assert.equal(underClaude(22, table, 20), false, "started by the service itself");
+  assert.equal(underClaude(31, table, 20), false);
+  const run = async (cmd) => (cmd.endsWith("lsof") ? "p20\np13\n" : table), from = (headers) => fromClaude({ headers, socket: { remotePort: 5 } }, { run, own: 20 });
+  assert.equal(await from({ "x-jarvis-client": "claude-code" }), true);
+  assert.equal(await from({ "x-jarvis-client": "codex" }), false);
+  assert.equal(await from({ "user-agent": "OpenSkydive/2.3 CFNetwork/3" }), false);
+  if (process.platform === "darwin") assert.equal(await from({ "user-agent": "node" }), true);
 });

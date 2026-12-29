@@ -33,9 +33,10 @@ extension HUDModel {
         if case .leave = event { return NSApp.terminate(nil) } // the pointer and the Dock go back in applicationWillTerminate
         if case .sounds(let rules) = event { return SoundEar.shared.set(rules) }
         if case .doing(let run, let words, let app) = event {
-            if run == nil || run == runID || !ended.contains(run ?? "") { now(words.replacingOccurrences(of: "{app}", with: app.map(Self.appName) ?? String(ui: "the app"))) }
+            if run == nil || run == runID || !ended.contains(run ?? "") { now(words.replacingOccurrences(of: "{app}", with: app.map(Self.appName) ?? String(ui: "the app")), told: run.map { !$0.hasPrefix("mcp:") } ?? false) }
             return
         }
+        if case .final(let run, _, _, _) = event, run == runID || run == otherRun { now("", told: true) } // the task is over, and so is its last action
         followOther(event)
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
@@ -93,16 +94,20 @@ extension HUDModel {
         }
     }
 
-    /// How long an action is told of when no other follows: then the pill says "Working", or that it listens.
-    static let tellsFor = 3.5
+    /// An action whose end nobody tells (another program's step) is told of this long; an action of a run stands until its own end.
+    static let tellsFor = 3.5, atEnd = 0.25
 
-    /// The action that has just begun, for the pill at the orb.
-    private func now(_ words: String) {
-        doing = words
-        onAct()
+    /// The action that has just begun, for the pill at the orb; no words: it is over. `told`: its end will be told as well.
+    private func now(_ words: String, told: Bool) {
         doingOver?.cancel()
+        if !words.isEmpty {
+            doing = words
+            onAct()
+            if told { return }
+        }
+        let rest = words.isEmpty ? Self.atEnd : Self.tellsFor // one action after another: no flicker in between
         doingOver = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.tellsFor))
+            try? await Task.sleep(for: .seconds(rest))
             if !Task.isCancelled { self?.doing = "" }
         }
     }

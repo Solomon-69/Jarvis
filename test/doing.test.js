@@ -1,7 +1,7 @@
 // The words for what is being done, for the pill at the orb (src/agent/doing.js).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { doingStep, doingTool, placeOf, withDoing } from "../src/agent/doing.js";
+import { doingStep, doingTool, nowDoing, placeOf, withDoing } from "../src/agent/doing.js";
 
 test("every kind of action says what it does, in a few words", () => {
   const cases = [
@@ -28,7 +28,7 @@ test("a step names the button, never the words that are typed", () => {
 test("events carry the words and the app they are about", () => {
   const e = withDoing({ type: "tool", state: "started", name: "show_app", args: { app: "com.apple.Photos" } });
   assert.deepEqual([e.doing, e.app], ["Opening {app}", "com.apple.Photos"]);
-  assert.equal(withDoing({ type: "tool", state: "done", name: "show_app" }).doing, undefined);
+  assert.equal(withDoing({ type: "tool", state: "done", name: "show_app" }).doing, "");
   assert.equal(withDoing({ type: "text", delta: "x" }).doing, undefined);
   assert.deepEqual(placeOf("not a url at all"), null);
 });
@@ -49,4 +49,14 @@ test("the pill never repeats the request and never cuts anything off", () => {
     }
   }
   assert.equal(n, 30 * 21);
+});
+
+test("the end of an action takes its words away; between the moves of a game it says that it plays", () => {
+  assert.equal(withDoing({ type: "tool", name: "act", state: "done" }).doing, "");
+  assert.equal(withDoing({ type: "tool", name: "observe", state: "failed" }).doing, "");
+  assert.equal(withDoing({ type: "tool", name: "geo", state: "started", args: { read: [1, 2, 3], pin: [1, 2] } }).doing, "Playing GeoGuessr", "never told from the plan: the moves say it as they begin");
+  assert.equal(withDoing({ type: "tool", name: "geo", state: "done" }).doing, "Playing GeoGuessr");
+  const told = [];
+  nowDoing((e) => told.push(e), "geo", "Driving along the road");
+  assert.deepEqual(told.map((e) => withDoing(e).doing), ["Driving along the road"]);
 });

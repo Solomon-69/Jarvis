@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { fromClaude } from "../claude-caller.js";
 import { remembered, setRemembered } from "./native-tools/remember.js";
 import { onlyBegun } from "./intent.js";
 import { soundsLike } from "./own-sound.js";
@@ -68,6 +69,11 @@ async function readJson(req) {
 
 const NOW_MS = 600; // it is speaking, or was until a moment ago
 
+/** A task that Claude started, a test of it too: the app is orange until it is over (claude-control.js). */
+function byClaude(runs, run, req) {
+  void fromClaude(req).then((yes) => { if (yes && !run.result) runs.rt?.claude?.task?.(run.id); }).catch(() => {});
+}
+
 export async function agentRoute(req, res, url, runs) {
   if (req.headers.origin) return json(res, 403, { error: "browser requests are not accepted" });
   if (req.method === "GET" && url.pathname === "/events") return events(req, res, url, runs);
@@ -93,12 +99,14 @@ export async function agentRoute(req, res, url, runs) {
       const context = lookedUp ? { ...shots, lookedUp } : shots;
       const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       if (body.heard_ms > 0) { if (run.stages) run.stages.heard = Math.round(body.heard_ms); runs.rt.log?.(`voice: asked ${Math.round(body.heard_ms)} ms after the last word`); }
+      byClaude(runs, run, req);
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
       const client = String(req.headers["x-jarvis-client"] ?? "").trim().slice(0, 60) || "another app";
       await assertCanRun(runs);
       const run = runs.tasks.start(body, client);
+      byClaude(runs, run, req);
       return json(res, 200, { run_id: run.id });
     }
     if (url.pathname === "/agent/task/approve") {

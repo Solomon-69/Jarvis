@@ -3,6 +3,7 @@
 // name people know. Words written into something are not repeated: they could be private. A phrase is always whole: a name of more than two
 // words, or a long one, is left out ("Searching YouTube", not "Searching YouTube for cheap flights to…"), so nothing of the request stands there.
 const LONG = 20;
+const ENDS = new Set(["done", "failed"]);
 const SECRET = /[@\d]{4,}|[€$£]/;
 /** A name short enough to stand whole in the pill, else "". */
 const short = (s, n = LONG) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length <= n && t.split(" ").length <= 2 && !SECRET.test(t) ? t : ""; };
@@ -42,7 +43,7 @@ const TOOLS = {
   first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m && /^(?:open|go to)/i.test(a.act) ? withName("Opening", m[1], "Opening a page") : withName("Clicking", m?.[1]); },
   press_here: (a) => withName("Clicking", a.name), press_named: (a) => (a.on === undefined ? withName("Clicking", a.name) : withName("Turning", a.name, a.on ? "Turning it on" : "Turning it off", a.on ? " on" : " off")),
   close_opened: () => "Closing what I opened",
-  play_game: () => "Playing", save_pdf: () => "Saving a PDF", krillion: () => "Finding the rarest answers", geo: (a) => (a.pin ? "Zooming in on the map" : a.read ? "Reading a sign" : a.go ? "Driving along the road" : "Looking around"), two_windows: () => "Placing two windows", look_up: (a) => withName("Looking up", [a.names].flat()[0], "Looking that up"),
+  play_game: () => "Playing", save_pdf: () => "Saving a PDF", krillion: () => "Finding the rarest answers", geo: (a) => (a.play ? "Opening GeoGuessr" : PLAYING), two_windows: () => "Placing two windows", look_up: (a) => withName("Looking up", [a.names].flat()[0], "Looking that up"),
   which_ones: (a) => ({ close: "Closing them", reload: "Reloading", show: "Going there" })[a.steps?.at(-1)?.do] ?? "Closing them",
   in_front: (a) => IN_FRONT[a.action] ?? "Working",
   mac_settings: (a) => (a.page ? withName("Opening", big(a.page), "Opening Settings", " settings") : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),
@@ -75,8 +76,15 @@ export function doingStep({ action, label, app } = {}) {
   return verb ? (app && !verb.includes("{app}") ? `${verb} in {app}` : verb) : null;
 }
 
-/** An event with the words for it, if it has any. */
+/** Between two moves of a game nothing is done but thinking: the words of the last move would be untrue then (29 Dec 2026). */
+export const PLAYING = "Playing GeoGuessr";
+const BETWEEN = { geo: PLAYING };
+/** The words of a move inside a tool, told when that move begins. */
+export const nowDoing = (emit, name, words) => emit?.({ type: "live", name, state: "now", doing: words });
+
+/** An event with the words for it, if it has any. The end of a tool takes them away again: empty words, or what goes on between its moves. */
 export function withDoing(e) {
+  if (e.type === "tool" && ENDS.has(e.state)) return { ...e, doing: BETWEEN[e.name] ?? "" };
   const words = e.type === "step" ? doingStep(e) : e.type === "tool" || e.type === "live" ? (e.state === "started" ? doingTool(e.name, e.args) : null) : null;
   return words ? { ...e, doing: words, ...(!e.app && e.args?.app && words.includes("{app}") && { app: e.args.app }) } : e;
 }

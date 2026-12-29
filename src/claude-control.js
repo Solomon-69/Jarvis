@@ -22,19 +22,31 @@ export class ClaudeControl {
     this.calls = 0;
     this.on = false;
     this.timer = null;
+    this.tasks = new Set(); // the tasks Claude gave Jarvis that still run
   }
+
+  /** A task of Jarvis's own that Claude has started: the Mac is Claude's until that task is over, however long nobody calls. */
+  task(run, client = "claude") {
+    if (this.tasks.has(run)) return;
+    this.tasks.add(run);
+    clearTimeout(this.timer);
+    this.on = true;
+    this.say(client);
+  }
+
+  over(run) { if (this.tasks.delete(run) && !this.tasks.size && this.calls === 0) this.end(); }
 
   /** Runs one call of `client`; the Mac is Claude's from its start until a while after its end. */
   async during(client, name, call) {
     if (!isClaude(client)) return call();
-    if (name === RELEASE_TOOL.name) { this.end(); return call(); }
+    if (name === RELEASE_TOOL.name) { if (!this.tasks.size) this.end(); return call(); }
     this.calls += 1;
     clearTimeout(this.timer);
     this.on = true;
     this.say(client); // at every call, so an app that opened late knows too
     try { return await call(); } finally {
       this.calls -= 1;
-      if (this.calls === 0 && this.on) {
+      if (this.calls === 0 && this.on && !this.tasks.size) {
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.end(), this.quietMs);
         this.timer.unref?.();
