@@ -52,5 +52,9 @@ test("a page that takes the key for itself is closed by its own button, and only
   let r = await go({ byKey: true }); assert.deepEqual(r.did, ["key"]); assert.match(r.text, /^ok/);
   r = await go({ byButton: true }); assert.deepEqual(r.did, ["key", { tabs: ["a"] }]); assert.match(r.text, /^ok/);
   r = await go({ byButton: true, only: true }); assert.deepEqual(r.did, ["key", { windows: [1] }]); assert.match(r.text, /^ok/);
-  assert.match((await go({ says: "asks" })).text, /^error/);
+  assert.match((await go({ says: "asks" })).text, /asks first/); assert.match((await go({ says: "stays" })).text, /^error/);
+  // Safari with its box open answers no look: that is not "gone".
+  let n = 0; const look = async () => { if (n++) throw new Error("timed out"); return { windows: [{ id: 1, seen: true, bundle: "com.apple.Safari" }], tabs: [] }; };
+  const mute = await runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x: { key: async () => {}, opened: { look, shut: async () => assert.fail("nothing is pressed under a box") } } } }, os: "darwin" });
+  assert.match(mute.text, /asks first/);
 });

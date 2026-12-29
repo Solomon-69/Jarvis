@@ -42,21 +42,26 @@ const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboar
 /** The window itself, read back: a key said "full screen" of a window that cannot be. */
 const whole = async (rt, app, on) => { try { return await helper(rt)("fullscreen", { app, on }); } catch (e) { return { ok: false, why: e.message }; } };
 
+const CLOSED = { gone: "ok: Closed the tab.", asks: "ok: The page asks first whether you want to leave it. What you did there may be lost.", there: "error: the tab is still there" };
 const TRIES = 5, LATE_TRIES = 22, LOOK_AGAIN_MS = 90; // a heavy page needs a second or two to go
 /** Closes the tab in front and looks whether it is gone: a game took ⌘W for itself, and Jarvis said "Closed the tab" all the same (29 Dec 2026). A page
- *  cannot keep the tab's or window's own close button. Only the very tab that was in front counts, so that never a second one goes. False: it is still there. */
+ *  cannot keep the tab's or window's own close button. Only the very tab that was in front counts, so that never a second one goes. "gone", "there",
+ *  or "asks": while Safari's box "Are you sure you want to leave this page?" is open, it answers no look at all; no answer is never taken for gone. */
 async function closeTab(rt, x, app) {
   const opened = x.opened ?? openedOf(rt);
   const look = async () => (BROWSER.test(app) && (await opened?.look?.([app]).catch(() => null))) || null;
   const from = await look(), front = from?.windows?.find((w) => w.seen && is(w, app)), row = (from?.tabs ?? []).filter((t) => t.window === front?.id), tab = row.find((t) => t.active);
   await x.key(app, "cmd+w");
-  if (!front || (row.length && !tab)) return true; // nothing to compare with
+  if (!front || (row.length && !tab)) return "gone"; // nothing to compare with
   // A window with one tab lists none: there the window itself has to go.
   const there = (now) => (tab ? now.tabs.some((t) => t.key === tab.key) : now.windows.some((w) => w.id === front.id && w.seen));
-  const gone = async (tries) => { for (let i = 0; i < tries; i++) { const now = await look(); if (!now || !there(now)) return true; await new Promise((k) => setTimeout(k, LOOK_AGAIN_MS)); } return false; };
-  if (await gone(TRIES)) return true;
+  let dumb = false;
+  const gone = async (tries) => { for (let i = 0; i < tries; i++) { const now = await look(); dumb = !now; if (dumb) return false; if (!there(now)) return true; await new Promise((k) => setTimeout(k, LOOK_AGAIN_MS)); } return false; };
+  if (await gone(TRIES)) return "gone";
+  if (dumb && !(await gone(1)) && dumb) return "asks";
   const { said = {} } = (await opened.shut?.(tab ? { tabs: [tab.key] } : { windows: [front.id] }).catch(() => null)) ?? {};
-  return !/^(?:asks|unsaved)$/.test(Object.values(said)[0] ?? "") && gone(LATE_TRIES);
+  if (/^(?:asks|unsaved)$/.test(Object.values(said)[0] ?? "")) return "asks";
+  return (await gone(LATE_TRIES)) ? "gone" : dumb ? "asks" : "there";
 }
 
 export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec } = {}) {
@@ -109,7 +114,7 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       await x.key(app, "cmd+d"); await new Promise((k) => setTimeout(k, 350)); await x.key(app, "Return");
       return { app, text: "ok: The page is bookmarked." };
     }
-    if (action === "close_tab") return (await closeTab(rt, x, app)) ? { app, text: "ok: Closed the tab." } : { app, text: "error: the tab is still there; the page may be asking whether to leave it" };
+    if (action === "close_tab") return { app, text: CLOSED[await closeTab(rt, x, app)] };
     const k = KEYS[action];
     if (!k) return { text: `error: unknown action ${action}` };
     if (k[2] && !BROWSER.test(app)) {
