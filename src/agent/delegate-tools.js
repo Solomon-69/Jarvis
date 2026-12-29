@@ -22,7 +22,7 @@ import { forwardPoints } from "../point/agent-tool.js";
 import { markScreen } from "../point/mark.js";
 import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
-import { togetherPlans, drawsIn, actTogether } from "./together.js";
+import { togetherPlans, byPlace, drawsIn, actTogether } from "./together.js";
 import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
@@ -56,6 +56,7 @@ export class DelegateTools {
     let result;
     try {
       if (name === "act" && args.app && !draws) await stageOf(this).enter(args.app); // the user sees the app that is worked in (stage.js)
+      if (together && !draws) await stageOf(this).together(together.plans.map((p) => p.plan.app), { fixed: byPlace(together.plans) });
       const job = async () => (name === "open_app" ? await this.open(args, signal) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : isNativeTool(name) ? await this.direct(name, args, signal)

@@ -41,6 +41,7 @@ export function showsAt(name, args = {}, out = {}) {
   return SHOWN_IN[name] ? { app: SHOWN_IN[name] } : null;
 }
 
+const SIDE_BY_SIDE = 3, PLACED_MS = 1500;
 const quiet = (cmd, args, run) => new Promise((ok) => run(cmd, args, { timeout: 8000 }, (e) => ok(!e)));
 const NOTE = "function run([id]) { const n = Application('Notes'); n.notes.byId(id).show(); n.activate(); }";
 
@@ -60,6 +61,22 @@ export class Stage {
     if (this.hands.apart) return false;
     tidyOf(this.rt).opened(name);
     return this.raise(name);
+  }
+
+  /** Before parts that run at the same time: their apps are seen beside each other. `fixed`: a step names a place in a window by numbers, so no window may move now. */
+  async together(names, { fixed = false } = {}) {
+    const apps = [...new Map(names.map((a) => String(a ?? "").trim()).filter(Boolean).map((a) => [a.toLowerCase(), a])).values()];
+    if (!this.on || apps.length < 2) return apps.length ? this.enter(apps[0]) : false;
+    for (const app of apps) this.hands.unseen?.worked({ app });
+    const key = apps.map((a) => a.toLowerCase()).sort().join("|");
+    if (this.pairs === key && apps.some((a) => a.toLowerCase() === this.app)) return false; // they stand already
+    this.pairs = key; this.app = this.hands.work = apps.at(-1).toLowerCase();
+    if (this.hands.apart) return false;
+    await this.clear(apps);
+    for (const app of apps) await this.raise(app);
+    const tidy = this.tidy ?? tidyOf(this.rt);
+    if (!fixed && apps.length <= SIDE_BY_SIDE && tidy.pair) await Promise.race([tidy.pair(...apps).catch(() => null), new Promise((ok) => setTimeout(ok, PLACED_MS).unref())]);
+    return true;
   }
 
   /** How a web page opens (weblink.js openWeb): in the browser in front, or as before without the stage. */
@@ -93,7 +110,7 @@ export class Stage {
   }
 
   /** The screen is made free for these apps together. */
-  clear(apps) { return clearStageOf(this.rt).for(apps, "show me what you did").catch(() => false); }
+  async clear(apps) { return clearStageOf(this.rt).for(apps, heardText() || "show me what you did").catch(() => false); }
 
   /** Brings up what `at` names: a note, a folder, or an app. */
   async bringPlace(at, { clear = true } = {}) {

@@ -49,6 +49,9 @@ export function togetherPlans(args = {}) {
 
 export const drawsIn = (plans) => plans.some(({ plan }) => plan.steps.some((s) => s && typeof s === "object" && "draw" in s));
 
+/** Does a step name a place in a window by its numbers ([x, y])? Then no window may be moved before it. */
+export const byPlace = (plans) => plans.some(({ plan }) => /\[\s*-?\d+(?:\.\d+)?\s*,\s*-?\d/.test(JSON.stringify(plan.steps)));
+
 // Runs every plan at once through runOne(plan, cursor) (an MCP act result) and joins the results:
 // one text block per plan, headed by its cursor name, then any screenshots.
 export async function actTogether(plans, runOne) {

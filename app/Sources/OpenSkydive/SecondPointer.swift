@@ -13,6 +13,13 @@ final class SecondPointer: NSObject {
     private var working = false
     private var stretch = PointerStretch()
     private static let scale: CGFloat = 1.15
+    /// Its own colours, for a part that runs beside another (SecondPointers); nil: those of the app now.
+    private let paint: BrandPalette.Mark?
+    /// Where it is, while it can be seen.
+    var spot: CGPoint? { at }
+
+    init(paint: BrandPalette.Mark? = nil) { self.paint = paint; super.init() }
+
     private var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     func work(_ on: Bool) {
@@ -22,16 +29,16 @@ final class SecondPointer: NSObject {
     }
 
     func recolour() {
-        let size = BluePointer.size, paint = BrandTheme.shared.isClaude ? BrandPalette.orangeMark : BrandPalette.blueMark
+        let size = BluePointer.size, paint = paint ?? (BrandTheme.shared.isClaude ? BrandPalette.orangeMark : BrandPalette.blueMark)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         drop.contents = BrandMark.pointerImage(size: CGSize(width: size.width * 2, height: size.height * 2), tip: CGPoint(x: BluePointer.tip.x * 2, y: BluePointer.tip.y * 2), paint: paint)
         CATransaction.commit()
     }
 
-    /// `point` in top-left global screen points, as the service reports it.
-    func glide(to point: CGPoint, speed: Double = 1) {
+    /// `point` in top-left global screen points, as the service reports it; `from`: where it comes from when it was not to be seen.
+    func glide(to point: CGPoint, speed: Double = 1, from start0: CGPoint? = nil) {
         guard working, let screen = Self.screen(of: point) else { return }
-        let from = at ?? CGEvent(source: nil)?.location ?? point
+        let from = at ?? start0 ?? CGEvent(source: nil)?.location ?? point
         lay(on: screen)
         if at == nil { fade(out: false) }
         path = PointerPath(from: from, to: point, speed: speed)
