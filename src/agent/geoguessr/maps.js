@@ -30,7 +30,8 @@ export function learnMap(name, slug) {
   try { mkdirSync(dirname(FILE()), { recursive: true }); writeFileSync(FILE(), JSON.stringify({ ...learned(), [String(name).toLowerCase()]: slug })); return true; } catch { return false; }
 }
 
-const GAME = /\bgeo ?gues+e?r\b/i;
+/** With the ways the microphone writes the name: "jio guesser", "geo guessing", "Geo Guest". */
+const GAME = /\b(?:geo|jio|gio|geyo|jeo|deo)[ -]?(?:gues+e?rs?|gues+ing|guest|gas+er|gesser)\b/i;
 const STARTS = /\b(?:play|start|open|launch|begin|do|run|go (?:to|on|into)|let'?s|have|another|again|new|fire up|put on|jouer?|joue|lance|spiel\w*|juega|want|time for|up for)\b/i;
 /** Not a wish to play now: a question about it, an end to it, or a game against others, which the AI sets up. */
 const NOT = /^\W*(?:close|quit|leave|stop|exit|pause|how|what|why|who|when|where|which|explain|is|are|does|did|don'?t|never|write|note|remind|search|email|message|take a)\b|\b(?:about geo|duels?|party|parties|friends?|against|versus|battle royale|streaks?|quiz|daily challenge|(?:create|make) (?:a|me a|my own) map|settings|account|profile|leader ?boards?|website for|history|statistics|later|tomorrow|tonight|remind me|(?:don'?t|do not|never|without) (?:play|open|start))\b/i;
@@ -48,6 +49,6 @@ export function wantedMap(words) {
   if (hit) return { name: hit.name, slug: hit.slug };
   if (/\b(?:open|launch|start|go to)\b/i.test(t) && !/\b(?:play|round|game|another|again)\b/i.test(t) && !/\bstart\b/i.test(t)) return null; // "Open GeoGuessr" opens the site
   // Words after "on" that name no map known here: the AI looks for it, and the standard map would be the wrong one.
-  for (const m of t.replace(GAME, " ").matchAll(ON)) if (plain(m[1]) && !/^(?:safari|chrome|(?:my |this |the )?(?:mac|macbook|computer|screen|browser|laptop)|full ?screen|new tab|same tab|front|background|me|us|once|time|moving|move|no move|nmpz|fast|total|all rounds?|each round|every round|your best|.{0,20}\b(?:rounds?|points?|minutes?|seconds?|score|mode)\b.*)$/i.test(m[1].trim())) return null;
+  for (const m of t.replace(GAME, " ").matchAll(ON)) if (!/^(?:with|using)\b(?!.*\bmap\b)/i.test(m[0]) && plain(m[1]) && !/^(?:safari|chrome|(?:my |this |the )?(?:mac|macbook|computer|screen|browser|laptop)|full ?screen|new tab|same tab|front|background|me|us|once|time|moving|move|no move|nmpz|fast|total|all rounds?|each round|every round|your best|.{0,20}\b(?:rounds?|points?|minutes?|seconds?|score|mode)\b.*)$/i.test(m[1].trim())) return null;
   return { name: STANDARD, slug: KNOWN[STANDARD] };
 }
