@@ -15,6 +15,7 @@ import { agentSettings, moveToSonnet } from "./agent/settings.js";
 import { HiddenAgents } from "./channel/hidden.js";
 import { HiddenClaude } from "./channel/claude-hidden.js";
 import { Talker } from "./channel/claude-talker.js";
+import { PLACE_MODEL, PLACE_PROMPT } from "./agent/geoguessr/place.js";
 import { CodexTalker, Talkers } from "./channel/codex-talker.js";
 import { HiddenCodex } from "./channel/codex-hidden.js";
 import { HiddenGemini } from "./channel/gemini-hidden.js";
@@ -113,6 +114,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs.claude = runs.agents.get("claude");
   // Answers questions while the other session works; ready from the first step of a task on.
   runs.talker = new Talkers(new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "talk"), model: () => runs.claude.model(agentSettings(rt)), log: (m) => rt.log(m) }), new CodexTalker({ codex: runs.agents.get("codex"), log: (m) => rt.log(m) }));
+  rt.placer = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "place"), model: () => PLACE_MODEL, prompt: PLACE_PROMPT, effort: "medium", fresh: 1, log: (m) => rt.log(m) }); // the first judgement of a GeoGuessr round (geoguessr/place.js)
   rt.talker = runs.talker; // the clock of a GeoGuessr round asks it for a place (geoguessr/clock.js)
   runs.subscribe((e) => { if (e.type === "tool" && e.state === "started") runs.talker.warm(); });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
@@ -221,7 +223,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     runs.agents.sync();
     keepLearning(rt);
   });
-  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.talker.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.talker.stop(); rt.placer.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }
