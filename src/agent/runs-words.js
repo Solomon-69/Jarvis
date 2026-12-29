@@ -111,9 +111,9 @@ export class RunWords extends RunBrains {
     const busy = going(this.active) ? this.active : null;
     const doing = busy ? (busy.said ?? [busy.instruction]).join(" ") : "";
     if (busy && !busy.instant && typeof text === "string" && saidAlready(text, doing)) { this.rt.log?.("agent: heard twice, done once"); return busy; }
-    if (busy && !busy.instant && typeof text === "string" && replaces(text, doing)) { // a game never ends by itself: nothing waits for it
+    if (busy && !busy.instant && typeof text === "string" && replaces(text, doing)) { // the newest order counts
       this.talkedAt = Date.now();
-      this.rt.log?.("agent: something else instead of the game");
+      this.rt.log?.("agent: something else instead of the task at work");
       for (const n of this.line) n.stopped = true;
       return this.start(text, { context, thread: "same", speak: busy.speak });
     }

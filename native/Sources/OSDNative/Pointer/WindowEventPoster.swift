@@ -129,6 +129,7 @@ enum WindowEventPoster {
 
         let clicks = max(1, count)
         for idx in 1...clicks {
+            try Halt.check()
             let evNum = nextEventNumber()
             guard let down = makeEvent(
                 type: downType, windowID: windowID, localTopLeft: localTopLeft,
@@ -137,7 +138,7 @@ enum WindowEventPoster {
                 throw NativeError.failed("failed to construct mouse CGEvent")
             }
             down.postToPid(pid)
-            usleep(useconds_t(max(holdMs, 0)) * 1000)
+            if holdMs > 50 { Halt.rest(useconds_t(holdMs) * 1000) } else { usleep(useconds_t(max(holdMs, 0)) * 1000) }
             // Built after the hold: an event carries its creation time, and a receiver that measures
             // the press from the timestamps (Device Hub streaming a physical iPhone drops a press of
             // ~0 ms as noise) must see the hold.
@@ -183,6 +184,7 @@ enum WindowEventPoster {
         let n = max(2, steps)
         var prev = fromLocal
         for i in 1...n {
+            if Halt.fired { break } // the button is let go below, where the drag has got to
             let t = Double(i) / Double(n)
             let cur = CGPoint(
                 x: fromLocal.x + (toLocal.x - fromLocal.x) * t,
@@ -200,7 +202,7 @@ enum WindowEventPoster {
         }
 
         if let up = makeEvent(
-            type: .leftMouseUp, windowID: windowID, localTopLeft: toLocal,
+            type: .leftMouseUp, windowID: windowID, localTopLeft: prev,
             pid: pid, eventNumber: evNum, clickCount: 1, pressure: 0.0, flags: flags
         ) {
             up.postToPid(pid)

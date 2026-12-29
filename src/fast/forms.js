@@ -3,7 +3,7 @@
 // of a drawing (26 Dec 2026: 76 of 119 s). Each use is a step of the call, so it begins as soon as it is written. The steps are put in full
 // before anything looks at them: every rule sees them as if they had been written out.
 const NAME = /^[a-z][a-z0-9_]{1,23}$/i, MOST = 40;
-const TAKEN = new Set(["open", "app", "press", "click", "type", "into", "replace", "key", "keys", "repeat", "scroll", "drag", "save", "choose", "wait", "follow", "watch", "when", "each", "read", "draw", "shift", "menu", "search", "file", "again", "count", "button", "option", "times", "modifiers", "target", "locate_click", "write", "chart", "note", "icon", "as", "do", "front", "until", "say"]);
+const TAKEN = new Set(["open", "app", "press", "click", "type", "into", "replace", "key", "keys", "hold", "ms", "keydown", "keyup", "repeat", "scroll", "drag", "save", "choose", "wait", "follow", "watch", "when", "each", "read", "draw", "shift", "menu", "search", "file", "again", "count", "button", "option", "times", "modifiers", "target", "locate_click", "write", "chart", "note", "icon", "as", "do", "front", "until", "say"]);
 
 const fill = (v, values) => {
   if (typeof v === "string") {

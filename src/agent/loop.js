@@ -83,7 +83,7 @@ export class AgentRun extends LoopExec {
     this.ctl?.abort(new Error("steered"));
   }
 
-  stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
+  stop() { this.stopped = true; if (!this.result) this.rt?.executor?.halt?.(); this.ctl?.abort(new Error("stopped")); }
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
   finish(ok, text, state = ok ? "done" : "error", message) {

@@ -178,7 +178,8 @@ final class HUDModel: ObservableObject {
 
     func stopRun() {
         SpeechOutput.shared.stop()
-        guard phase == .running else { return }
+        // Between two parts of a task, or when Claude Code or a routine began it, the bar holds no run of its own: Stop still stops what works.
+        guard phase == .running else { Task { await client.stop(nil) }; return }
         let id = runID
         Task { await client.stop(id) }
         markEnded(id)

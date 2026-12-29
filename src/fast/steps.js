@@ -14,7 +14,9 @@ import { replaceAsked } from "../rules/index.js";
 import { isOwnFile, rememberWritten } from "../rules/own-files.js";
 import { findRows, readLine, slimRows } from "./slim.js";
 
-export const FAST_STEPS = ["menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each", "play"];
+import { HELD_STEPS, heldStep } from "./held.js";
+
+export const FAST_STEPS = [...HELD_STEPS, "menu", "save", "choose", "into", "keys", "read", "follow", "watch", "when", "each", "play"];
 const PANEL_MS = 5000;
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const full = (p) => String(p).replace(/^~(?=\/|$)/, homedir());
@@ -230,6 +232,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     try { return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`; } catch (e) { const so = signal?.aborted ? null : already(path, e.message); if (so) return so; throw e; }
   }
   if ("keys" in step) { await on("key", null, null, step.keys); return keys(x, app, step.keys, signal); }
+  if (HELD_STEPS.some((k) => k in step)) return heldStep(x, app, step, { signal, on });
   if ("read" in step) return read(x, app, step.read, signal);
   if ("follow" in step) return follow(x, app, step, { signal, target, on });
   if ("watch" in step) { const said = await watch(x, app, step, { signal, on }); if (step.press && step.until) await played(x, app, "pattern", goalOf(step.until)); return said; }

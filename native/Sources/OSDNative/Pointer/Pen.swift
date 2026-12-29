@@ -16,16 +16,16 @@ enum Pen {
         let hand = HumanHand()
         defer { hand.stop() }
         for line in lines where line.count > 1 {
-            if hand.touched { out.stopped = "hands"; return out }
+            if hand.touched || Halt.fired { out.stopped = Halt.fired ? "stopped" : "hands"; return out }
             guard owner(at: line[0]) == pid else { out.stopped = "covered"; return out }
             post(.mouseMoved, line[0]); usleep(settle)
             post(.leftMouseDown, line[0]); usleep(settle)
             for (a, b) in zip(line, line.dropFirst()) {
                 let n = max(1, Int((hypot(b.x - a.x, b.y - a.y) / step).rounded(.up)))
                 for i in 1...n {
-                    if hand.touched {
+                    if hand.touched || Halt.fired {
                         post(.leftMouseUp, CGEvent(source: nil)?.location ?? b)
-                        out.stopped = "hands"
+                        out.stopped = Halt.fired ? "stopped" : "hands"
                         return out
                     }
                     let t = CGFloat(i) / CGFloat(n)

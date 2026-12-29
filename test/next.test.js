@@ -21,7 +21,7 @@ function line() {
 
 test("requests said during a task are done one after the other, and a correction still goes to the task", async () => {
   const { runs, begun, task } = line(), first = task(RUNNING);
-  const weather = runs.said(first.id, "what is the weather in Paris"), jazz = runs.said(first.id, "open Spotify and play some jazz");
+  const weather = runs.said(first.id, "what is the weather in Paris"), jazz = runs.said(first.id, "and open Spotify and play some jazz");
   runs.said(first.id, "no, the cheaper ones");
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual([begun, runs.steered], [[], ["no, the cheaper ones"]]);
@@ -72,7 +72,7 @@ test("a game never ends by itself: a request for something else takes its place 
   const AIM = "Play the aim trainer until I tell you to stop";
   for (const t of ["Play GeoGuessr", "Open GeoGuessr and play it", "Can you do a round of GeoGuessr for me?", "Go to GeoGuessr", "No, play GeoGuessr instead", "Stop that and play chess", "Please open Notes and write a shopping list", "Search for cheap flights to Rome", "I want to play GeoGuessr now"]) assert.equal(replaces(t, AIM), true, t);
   for (const t of ["Faster please", "Play another round", "Go to level 8", "Start over", "Aim more to the left", "Play the aim trainer again", "Don't stop, but what's the weather", "When you're done, play GeoGuessr", "Click the start button", "Play it full screen"]) assert.equal(replaces(t, AIM), false, t);
-  for (const r of [RUNNING, "write a report about board games", "make a list of films and play lists", "tidy my downloads"]) assert.equal(replaces("Open GeoGuessr", r), false, r); // work is finished first, then comes the next
+  for (const r of [RUNNING, "write a report about board games", "make a list of films and play lists", "tidy my downloads"]) assert.deepEqual([replaces("Open GeoGuessr", r), replaces("Open GeoGuessr when you are done", r)], [true, false], r); // the newest order counts (29 Dec 2026)
 });
 
 test("twenty changes between tasks: what was asked last is always what runs", async () => {
@@ -84,4 +84,10 @@ test("twenty changes between tasks: what was asked last is always what runs", as
   for (const w of wants.slice(1)) { const before = now; now = await runs.said(before.id, w); assert.deepEqual([now.id, before.result?.state, runs.active.id, runs.steered.length], [w, "stopped", w, 0]); }
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual([begun, runs.line.length, runs.active.id], [wants.slice(1), 0, wants.at(-1)]);
+});
+
+test("the newest order replaces a task with an end too; what is added waits in line", () => {
+  const long = "Research four hotels in Lisbon and write a table of them in Pages";
+  for (const t of ["Open the weather", "Play some music", "Open YouTube"]) assert.equal(replaces(t, long), true, t);
+  for (const t of ["What's the news today?", "And remind me to call Dad", "Remind me to call Dad when you're done", "After that open the weather", "Also play some music", "Open the weather as well", "Make the first one bold", "Add a fifth hotel in Pages"]) assert.equal(replaces(t, long), false, t);
 });

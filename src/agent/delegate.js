@@ -152,6 +152,7 @@ export class DelegateRun extends DelegateTools {
   stop() {
     if (this.result) return;
     this.stopped = true;
+    this.rt.executor?.halt?.(); // first of all: what the helper is doing at this moment ends, and no key stays down
     this.halt("stopped by the user");
     this.finish(false, "Stopped.", "stopped");
   }
@@ -183,6 +184,7 @@ export class DelegateRun extends DelegateTools {
       t.busy = false;
       t.lastActive = Date.now();
     }
+    if (this.rt.executor?.holding) this.rt.executor.halt(); // no key outlives its task
     this.result = { ok, text: answer, state, ...(this.code && { code: this.code }), ...this.stats, ms };
     this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null, ...(this.stats.tool_calls && { stages: this.stages.summary() }) });
     this.status(state, message);

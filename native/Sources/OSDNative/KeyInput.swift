@@ -64,6 +64,7 @@ enum KeyInput {
         pid: pid_t, winID: CGWindowID, keyCode: CGKeyCode, flags: CGEventFlags, unicode: [UniChar]?,
         chars: String?, charsIgnoring: String?, paceUs: useconds_t
     ) throws {
+        try Halt.check()
         let evChars = unicode.map { String(utf16CodeUnits: $0, count: $0.count) } ?? chars ?? ""
         let evCharsIgnoring = unicode.map { String(utf16CodeUnits: $0, count: $0.count) } ?? charsIgnoring ?? evChars
         let nsFlags = toNSFlags(flags)
@@ -198,6 +199,8 @@ enum KeyInput {
         "f4": CGKeyCode(kVK_F4), "f5": CGKeyCode(kVK_F5), "f6": CGKeyCode(kVK_F6),
         "f7": CGKeyCode(kVK_F7), "f8": CGKeyCode(kVK_F8), "f9": CGKeyCode(kVK_F9),
         "f10": CGKeyCode(kVK_F10), "f11": CGKeyCode(kVK_F11), "f12": CGKeyCode(kVK_F12),
+        "f13": 105, "f14": 107, "f15": 113, "f16": 106, "f17": 64, "f18": 79, "f19": 80, "f20": 90, "clear": 71, "help": 114, "insert": 114, "capslock": 57, "caps_lock": 57,
+        "arrowleft": 123, "arrowright": 124, "arrowdown": 125, "arrowup": 126, "spacebar": 49, "pgup": 116, "pgdn": 121, "del": 51,
         "minus": CGKeyCode(kVK_ANSI_Minus), "equal": CGKeyCode(kVK_ANSI_Equal),
         "plus": CGKeyCode(kVK_ANSI_KeypadPlus), "slash": CGKeyCode(kVK_ANSI_Slash),
         "period": CGKeyCode(kVK_ANSI_Period), "comma": CGKeyCode(kVK_ANSI_Comma),

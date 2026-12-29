@@ -20,6 +20,7 @@ struct OutputCard: View {
     @State private var closing = false
     /// The pointer is on it: only then is there a cross to close it.
     @State private var pointed = false
+    @State private var overCross = false
     /// When the closed card's text started to type in (TypewriterText); reset by each new text.
     @State private var revealStart = Date()
 
@@ -38,15 +39,17 @@ struct OutputCard: View {
     /// The open transcript's most height; OutputFloat sizes its panel from it.
     static let transcriptHeight: CGFloat = 230
     /// Above and below the closed text, so one line sits centred in a Pill-high capsule.
-    static let textInset: CGFloat = 8
+    static let textInset: CGFloat = 11
+    /// Beside the text: it stays clear of the round corners.
+    static let side: CGFloat = 20
     /// The answer is only its words, white on black.
     static let words = Font.system(size: 14.5, weight: .medium)
     /// One line of it: lower than the bar's own rows.
-    static let line: CGFloat = 36
+    static let line: CGFloat = 40
     /// The closed card's height for `text`: one Pill row, plus a line for each line it wraps onto. The text's
     /// width leaves room for the close disc and the insets.
     static func closedHeight(_ text: String) -> CGFloat {
-        let width = AppSettings.shared.blob ? hung - 2 * Pill.inset : Self.width - disc - gap - 2 * Pill.inset 
+        let width = AppSettings.shared.blob ? hung - 2 * side : Self.width - disc - gap - 2 * Pill.inset 
         let font = NSFont.systemFont(ofSize: 14.5, weight: .medium)
         let rect = (text as NSString).boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude),
                                                    options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -63,6 +66,9 @@ struct OutputCard: View {
     private var closable: Bool { pointed && model.phase != .running && model.phase != .idle }
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
+    /// "Choose", "Allow" or "Turn on" stands behind the text.
+    private var offersButton: Bool { !model.outputOpen && (model.offersModel || model.offersPermissions || model.offersBrowser != nil) }
+
     /// The transcript, or the activity line alone when nothing was noted (a voice error never starts a run).
     private var lines: [String] { model.transcript.isEmpty ? [model.activity] : model.transcript }
 
@@ -72,15 +78,17 @@ struct OutputCard: View {
 
     /// On the orb: only the words, and a small cross in the corner while the pointer is on it.
     private var hanging: some View {
-        card.overlay(alignment: .trailing) {
-            if closable {
-                Button { model.dismissOutput() } label: {
+        card.overlay(alignment: .topTrailing) {
+            // Half outside the corner, where neither words nor a button ever stand: it lay on "Choose" and on the ends of the lines.
+            if closable || (overCross && model.phase != .running && model.phase != .idle) {
+                Button { overCross = false; model.dismissOutput() } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22)
                         .background(Circle().fill(Color(white: 0.28))).contentShape(Circle())
-                }.buttonStyle(.plain).padding(.trailing, 7).help("Close the output").transition(.opacity)
+                }.buttonStyle(.plain).offset(x: 7, y: -7).onHover { overCross = $0 }.help("Close the output").transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.12), value: closable)
+        .focusEffectDisabled() // a press on a button put a blue frame round the text
         .underOrb(.answer)
         .frame(maxWidth: Self.hung)
         .environment(\.colorScheme, .dark)
@@ -149,7 +157,7 @@ struct OutputCard: View {
             if model.outputOpen { transcript.padding(.bottom, Pill.inset) }
         }
         .font(Self.words)
-        .padding(.horizontal, Pill.inset)
+        .padding(.leading, settings.blob ? Self.side : Pill.inset).padding(.trailing, settings.blob ? (offersButton ? 8 : Self.side) : Pill.inset)
         .frame(maxWidth: model.outputOpen ? .infinity : nil, alignment: .leading)
         .background(shape.fill(Color.black.opacity(0.92)))
         .foregroundStyle(.white)

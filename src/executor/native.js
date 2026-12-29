@@ -19,7 +19,7 @@ import { NativeInput } from "./native/input.js";
 import { Unseen } from "../maps/unseen.js"; import { ageOf, nameOf } from "./native/age.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
-const ACTIONS = new Set(["click", "type", "key", "keys", "drag", "scroll", "menu"]);
+const ACTIONS = new Set(["click", "type", "key", "keys", "hold", "keydown", "drag", "scroll", "menu"]);
 const NO_LAUNCH = new Set(["pid", "reset", "quit"]);
 const PID_TTL_MS = 10000;
 

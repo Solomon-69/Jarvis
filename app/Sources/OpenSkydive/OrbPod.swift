@@ -34,6 +34,9 @@ final class PodState: ObservableObject {
     /// The body as drawn, for clicks and the pointer.
     var size: CGSize = .zero { didSet { if size != oldValue { changed?() } } }
     var changed: (() -> Void)?
+    /// The pill is under the orb, or on its way there.
+    var isOut = false { didSet { if isOut != oldValue { turned?() } } }
+    var turned: (() -> Void)?
 }
 
 struct PodActions { var talk, type, settings: () -> Void }
@@ -69,6 +72,11 @@ final class OrbPod {
             let on = p.flatMap { p in panel.flatMap { PodRow.button(at: p, pill: Self.drawn($0, state, scale.value), scale: scale.value) } }
             if state.lit != on { state.lit = on }
         })
+        solid.missed = { [weak self, weak panel] p in
+            guard let self, let panel, panel.isVisible, state.busy, Self.stopZone(self.area, scale.value).contains(p) else { return }
+            CheckLog.note("stop: caught a press that went through")
+            Self.stop(model)
+        }
         state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
@@ -81,6 +89,19 @@ final class OrbPod {
         guard state.size.height > 0 else { return .zero }
         let w = state.size.width * s, h = state.size.height * s, f = panel.frame
         return NSRect(x: f.midX - w / 2 + shift(state.orbX, w / s) * s, y: f.maxY - margin * s - h, width: w, height: h)
+    }
+
+    /// The end of the pill that holds the stop button, and a little beside it: the pill grows and shrinks with its words while a hand is on its way.
+    static func stopZone(_ area: NSRect, _ s: CGFloat) -> NSRect {
+        area.isEmpty ? .zero : NSRect(x: area.maxX - 34 * s, y: area.minY - 3 * s, width: 40 * s, height: area.height + 6 * s)
+    }
+
+    /// The stop button: ends listening for a sound when nothing else goes on, else the task and the listening.
+    static func stop(_ model: HUDModel) {
+        let ear = SoundEar.shared
+        if !ear.rules.isEmpty, model.phase != .running, !model.isListening, model.otherRun == nil { ear.stop(); return }
+        CheckLog.note("stop pressed")
+        model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything()
     }
 
     /// There as long as the orb is, right behind it.
@@ -103,7 +124,8 @@ final class OrbPod {
 
     /// The agent acts at `p` (AppKit coordinates): its click goes to the app under the pod.
     func letThrough(_ p: NSPoint) {
-        if panel.isVisible, panel.frame.contains(p) { solid.letThrough() }
+        // Only a click on the pill itself: letting go for every click near it left the stop button dead for as long as Jarvis worked up there.
+        if panel.isVisible, area.insetBy(dx: -2, dy: -2).contains(p) { solid.letThrough() }
     }
 }
 
@@ -123,6 +145,7 @@ private struct OrbPodView: View {
     @State private var shown: Face = .none
     @State private var out = false
     @State private var closed = Date.distantPast
+    @State private var pressed = false
 
     private static let widest: CGFloat = 280
     /// Corner within corner: the round light of a button lies as far from the end of the pill as from its top and bottom, so both curves share one centre.
@@ -166,6 +189,7 @@ private struct OrbPodView: View {
 
     /// Out of the orb, back into it, or from one content to the other while it is out.
     private func turn(to face: Face) {
+        state.isOut = face != .none
         guard face != .none else { closed = Date(); out = false; return }
         if !out, Date().timeIntervalSince(closed) > GrowsOutOfOrb.time { // in the orb: it holds the new content before anything of it shows
             var at = Transaction()
@@ -196,13 +220,21 @@ private struct OrbPodView: View {
                     .fixedSize(horizontal: Self.measure(words, 13) + 50 <= Self.widest, vertical: false)
                     .contentTransition(.opacity).animation(.easeOut(duration: 0.07), value: words)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
-                Button { onlyEar ? ear.stop() : model.isListening || model.phase == .running ? model.stopRunAndVoice() : model.stopEverything() } label: {
-                    Image(systemName: "stop.circle.fill").font(.system(size: 18, weight: .medium)).frame(width: 20, height: 20).contentShape(Circle())
-                }
-                .buttonStyle(.plain).help("Stop").accessibilityLabel("Stop")
+                // At the press and not at the release: the words change while the finger is down, the pill moves, and the button was gone from under it.
+                Image(systemName: "stop.circle.fill").font(.system(size: 18, weight: .medium)).frame(width: 20, height: 20)
+                    .contentShape(Rectangle().inset(by: -8))
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in press() }.onEnded { _ in pressed = false })
+                    .help("Stop").accessibilityElement().accessibilityLabel("Stop").accessibilityAddTraits(.isButton).accessibilityAction { OrbPod.stop(model) }
             }
             .padding(.leading, 12).padding(.trailing, 7)
         }
+    }
+
+    private func press() {
+        guard !pressed else { return }
+        pressed = true
+        OrbPod.stop(model)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { pressed = false } // the pill may go before the finger does
     }
 
     static func measure(_ s: String, _ size: CGFloat) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width) }

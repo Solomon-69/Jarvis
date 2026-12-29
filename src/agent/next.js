@@ -1,4 +1,4 @@
-// Words said while a task runs: do they correct it, or ask for something else? Something else waits in line and is done next, one task
+// Words said while a task runs: do they correct it, or ask for something else? Something else takes over; what is added ("and …") waits in line, one task
 // after the other, so the task that runs is finished first (runs.js said). Several at once would use up the user's plan faster.
 import { plainRequest, plainRequestElsewhere, corrects } from "./intent.js";
 
@@ -44,10 +44,18 @@ const OF_ANY_GAME = new Set(("a an the one two three four five six seven eight n
 // A number of one or two figures is a level; "2048" is a game.
 const own = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w && !/^\d{1,2}$/.test(w) && !OF_ANY_GAME.has(w));
 
-/** Do these words end a task that has no end of its own, because they begin something else? */
+// "And remind me to …", "… as well": one more thing beside the work, so the work is finished first.
+const ADDS = /^\W*(?:(?:oh|ok(?:ay)?|hey|jarvis|please)\b[\s,]*)*(?:and|also|plus|then|et|aussi|puis|y|tambi[eé]n)\b|\b(?:too|as well|aussi|tambi[eé]n)\W*$/i;
+
+/** A question ends no work: it is answered beside it, or after it. */
+const QUESTION = /^\W*(?:(?:hey|ok(?:ay)?|jarvis|so|by the way)\b[\s,]*)*(?:what|which|who|whose|when|where|why|how|is|are|was|were|do|does|did|has|have|had|qu\w+|combien|o[uù]|cu[aá]\w+)\b/i;
+
+/** Do these words end the task at work, because they ask for something else? The newest order counts (Solomon, 29 Dec 2026): "Open the weather", said
+ *  during a long task, is done at once. Only words that add something, or say that it can wait, stand in line. */
 export function replaces(text, running = "") {
   const t = String(text ?? "").replace(/\u2019/g, "'").trim();
-  if (!ENDLESS.test(running) || (HAS_END.test(running) && !/until i (?:say|tell|stop)/i.test(running)) || LATER.test(t)) return false;
+  if (LATER.test(t)) return false;
+  if (!ENDLESS.test(running) || (HAS_END.test(running) && !/until i (?:say|tell|stop)/i.test(running))) return !APART.test(t) && !ADDS.test(t) && !QUESTION.test(t) && apart(t, running);
   const what = BEGINS.exec(t)?.[1];
   if (!what) return apart(t, running);
   const names = own(what), here = new Set(own(running));

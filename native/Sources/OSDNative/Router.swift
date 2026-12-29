@@ -23,7 +23,7 @@ final class Router {
             return fail(id: id, error: NativeError.invalidArgs("missing op"))
         }
         do {
-            var payload = try await InputRoute.$requested.withValue(req["route"] as? String) { try await dispatch(op: op, req: req) }
+            var payload = try await Halt.$began.withValue(Halt.now) { try await InputRoute.$requested.withValue(req["route"] as? String) { try await dispatch(op: op, req: req) } }
             payload["ok"] = true
             if let id { payload["id"] = id }
             return payload
@@ -44,6 +44,8 @@ final class Router {
                 // "locked", "not-on-console" or "no-session" when observe and act would answer screen-locked.
                 "session": SessionProbe.current()?.reason ?? "active",
             ]
+        case "halt": return ["released": Halt.fire()]
+        case "hold", "keydown", "keyup": return try heldOp(op, app: try await requireApp(req), req: req)
         case "reset":
             axStore.prune { NSRunningApplication(processIdentifier: $0) != nil }
             if let q = req["app"] as? String, !q.isEmpty {

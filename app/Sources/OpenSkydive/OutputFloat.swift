@@ -194,7 +194,8 @@ final class OutputFloat {
         guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
         quietUntil = Date().addingTimeInterval(0.6)
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.25
+            ctx.duration = GrowsOutOfOrb.time + 0.06 // together with the pill that goes back into the orb
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             panel.animator().setFrame(f, display: true)
         }
     }

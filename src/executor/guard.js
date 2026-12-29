@@ -11,11 +11,11 @@ import { checkInput, checkRead } from "../rules/index.js";
 import { TERMINAL_BUTTON, TERMINAL_SHEET } from "../rules/boxes.js";
 
 // quit is not input: it asks the app to quit as its Quit menu does (highrisk.js), so it passes.
-export const INPUT_METHODS = ["click", "type", "key", "keys", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText", "menu", "popupPress"];
+export const INPUT_METHODS = ["click", "type", "key", "keys", "holdKeys", "keysDown", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText", "menu", "popupPress"];
 // Helper requests that send input: checked on the native helper's client itself, so an app found
 // on the way (a Windows Start menu name resolved to its .exe or AUMID, a macOS shared bundle id sent
 // as its .app path) is checked by what the helper is actually asked to drive.
-export const INPUT_OPS = new Set(["click", "type", "key", "keys", "drag", "scroll", "menu", "popup_press"]);
+export const INPUT_OPS = new Set(["click", "type", "key", "keys", "hold", "keydown", "drag", "scroll", "menu", "popup_press"]);
 
 /** The one thing pressed in a terminal: its question whether running programs may end. */
 const terminalSheet = (p, button) => /^com\.(?:apple\.terminal|googlecode\.iterm2)$/i.test(p.app) && TERMINAL_SHEET.test(`${p.title} ${p.text}`) && TERMINAL_BUTTON.test(button);

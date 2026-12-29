@@ -6,6 +6,7 @@ import { ownYes, safeButton } from "./boxes.js";
 import { isWorkingIn } from "./working.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { knownHighRisk } from "../executor/highrisk.js";
+import { chords } from "../fast/held.js";
 import { asked, REPLY, SAID_NOTICE, SAID_REPLACE } from "./words.js";
 import { judgeKey, judgePress, judgeType, RuleError, ruleText, runsCommands } from "./judge.js";
 
@@ -75,6 +76,12 @@ export async function checkInput(x, app, method, args) {
     if (method === "key") { p = await probe(x, app); return judgeKey(args[0], p, said(), app); }
     // Several keys at once: only the first may be one that depends on what has the focus (fast/steps.js cuts the row there).
     if (method === "keys") { p = await probe(x, app); return (args[0] ?? []).map((k) => judgeKey(k, p, said(), app)).find(Boolean) ?? null; }
+    if (method === "holdKeys" || method === "keysDown") { // held together they work as one: cmd and q is cmd+q
+      p = await probe(x, app);
+      if (method === "keysDown") x.heldNow = [...new Set([...(x.holding ? x.heldNow ?? [] : []), ...args[0]])];
+      const keys = [...(x.holding ? x.heldNow ?? [] : []), ...(method === "keysDown" ? args[0] : args[0].map((h) => h.key))];
+      return chords([...new Set(keys)]).map((k) => judgeKey(k, p, said(), app)).find(Boolean) ?? null;
+    }
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }
     return null;
   };

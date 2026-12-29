@@ -36,6 +36,7 @@ enum SkyLightScroll {
         }
 
         for (idx, tick) in ticks.enumerated() {
+            if Halt.fired { return true }
             guard let ev = CGEvent(
                 scrollWheelEvent2Source: source,
                 units: .pixel,

@@ -53,6 +53,12 @@ export class NativeInput {
   async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   /** Different keys in a row, in one call; without this method (another executor) they are pressed one by one. */
   async keys(app, list) { return (await this.op("keys", { app, keys: list }))?.pressed ?? list.length; }
+  /** Keys that stay down (native HeldKeys.swift). holdKeys: [{key, at, ms}] in one request; to how long it took. */
+  async holdKeys(app, presses) { const last = Math.max(...presses.map((p) => p.at + p.ms)); return (await this.op("hold", { app, presses }, last + this.timeoutMs)).ms; }
+  async keysDown(app, keys) { this.holding = true; return (await this.op("keydown", { app, keys })).held; }
+  async keysUp(app, keys) { const { held } = await this.op("keyup", { app, ...(keys && { keys }) }); this.holding = held > 0; return held; }
+  /** Stop, in the middle of a step: the helper ends what it is doing and lets go of every key. Never waits its turn. */
+  halt() { this.holding = false; return this.client.call("halt", {}, { timeoutMs: 2000, launch: false }).catch((e) => { this.log?.(`halt: ${e.message}`); return null; }); }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 
   // Polylines: each segment is one background drag. Returns the number of segments drawn.
