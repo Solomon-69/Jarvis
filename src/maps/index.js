@@ -10,14 +10,14 @@ import { appMap, installed, mapDir } from "./apps.js";
 import { routesFor } from "./routes.js";
 import { bundleOf } from "./bundles.js";
 import { bestKnow, knowOf } from "./know.js";
-import { knowOfSite } from "./know-sites.js";
+import { NAMED, knowOfSite } from "./know-sites.js";
 import { frenchMenus, frenchWords } from "./french.js";
 import { best, tokens, wanted } from "./words.js";
 
 const MOST = 3; // apps and sites in one task
 let sites = null, names = null;
 const allSites = () => (sites ??= (() => { try { return JSON.parse(readFileSync(new URL("./sites.json", import.meta.url), "utf8")); } catch { return {}; } })());
-export const siteMap = (host) => allSites()[host] ?? allSites()[String(host).replace(/^(?:www|m|en)\./, "")] ?? null;
+export const siteMap = (host) => allSites()[host] ?? allSites()[String(host).replace(/^(?:www|m|en)\./, "")] ?? (Object.hasOwn(NAMED, host) ? {} : null);
 
 // Site names that are ordinary words too count only when something says a site is meant: "on Medium", "target.com".
 const PLAIN = new Set("target next time times wish indeed medium notion chess max x fool discover change here shop who boots argos wise linear zoom ring slack signal discord threads monday stripe claude messenger weather maps translate news windy live office support salon slate vice wired variety fortune people nature science cell play music video photos drive books mail calendar docs meet figma canva miro steam epic path square bible quizlet genius vogue apple adobe intel oracle dell orange free".split(" "));
@@ -25,6 +25,7 @@ function siteNames() {
   if (names) return names;
   names = [];
   for (const [host, m] of Object.entries(allSites())) for (const n of m.n ?? []) names.push({ n: n.toLowerCase(), host, plain: PLAIN.has(n.toLowerCase()) || n.length < 4 });
+  for (const [host, all] of Object.entries(NAMED)) for (const n of all) if (!names.some((k) => k.n === n)) names.push({ n, host, plain: false });
   names.sort((a, b) => b.n.length - a.n.length);
   return names;
 }

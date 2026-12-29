@@ -46,5 +46,7 @@ const KRILLION = {
   lines: [["play game question answer rare score wrong refused", "if an answer is refused, type it again in the spelling the page suggests, without accents or with the full name; no list for that question: the rarest right thing you surely know. At the end tell the score"]],
 };
 const ALL = [GEOGUESSR, KRILLION, ONSHAPE, EXCALIDRAW];
+/** The same by the names people say: a site without a map of its own was not known in "open krillion.io" (29 Dec 2026: played without its answers, 495 of 700). */
+export const NAMED = { "krillion.io": ["krillion.io", "krillion"], "excalidraw.com": ["excalidraw.com", "excalidraw"], "cad.onshape.com": ["onshape.com", "onshape"] };
 /** What is known about working on this site, or null. */
 export const knowOfSite = (host) => ALL.find((k) => k.of.test(String(host))) ?? null;

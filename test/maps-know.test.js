@@ -32,3 +32,8 @@ test("how Premiere is worked: only the lines the request is about, whatever its 
 });
 
 test("Notes: what is bought is ticked, never deleted", () => { assert.match(knowOf("com.apple.Notes").always, /cmd\+shift\+u/); assert.equal(knowOf("com.apple.NotesX"), null); });
+
+test("a site that has a note but no map is known by its name", async () => {
+  const { mapsFor } = await import("../src/maps/index.js");
+  for (const s of ["Open krillion.io in Safari and play today's game.", "play Krillion"]) assert.match(mapsFor(s).text, /\{krillion: "answers"\}/, s);
+});
