@@ -15,7 +15,9 @@ const EMPTY = /^(?:|about:blank|favorites:.*|topsites:.*|chrome:\/\/(?:newtab|ne
 const FRONT = /^\/(?:(?:wiki\/)?Main_Page|home|index\.\w+|[a-z]{2}(?:-[a-z]{2})?)?\/?$/i, LIST = /\/(?:search|results?|find|sch)\b|\/wiki\/Special:Search/i, ASKS = ["q", "query", "search", "search_query", "k", "_nkw", "searchTerm"];
 /** Two of these at once would play into each other. */
 const PLAYS = /(?:^|\.)(?:youtube|vimeo|dailymotion|twitch|netflix|spotify|soundcloud|deezer|bandcamp|tiktok)\.\w+$/i;
-export const passing = (u) => { try { const { pathname, searchParams, host } = new URL(u); return FRONT.test(pathname) || LIST.test(pathname) || ASKS.some((k) => searchParams.has(k)) || PLAYS.test(host); } catch { return false; } };
+/** One round of GeoGuessr after the other, each with its globe: 29 of them filled the memory of the Mac (29 Dec 2026). A match against others is never left. */
+const GLOBE = /^(?:www\.)?geoguessr\.com\/(?:maps|game)\//i;
+export const passing = (u) => { try { const { pathname, searchParams, host } = new URL(u); return GLOBE.test(host + pathname) || FRONT.test(pathname) || LIST.test(pathname) || ASKS.some((k) => searchParams.has(k)) || PLAYS.test(host); } catch { return false; } };
 
 /** A map that was opened is what was asked for, not a list one passes through: the next search wrote over Rossio Square (speak-more, 27 Dec 2026). The way there goes on in it. */
 const path = (u) => { try { return new URL(u).pathname; } catch { return ""; } };

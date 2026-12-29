@@ -43,3 +43,9 @@ test("what Jarvis only passed through is used again", async () => {
   assert.equal(await tabFor(own("https://duckduckgo.com/?q=otter", true), "Safari", "https://duckduckgo.com/?q=otter+breath", { words: "" }), "same");
   assert.equal(await tabFor(own("https://www.google.com/maps/search/cafe", true), "Safari", "https://www.google.com/maps/dir/a/b", { words: "" }), "same");
 });
+
+test("the next round of GeoGuessr takes the tab of the last one, never the user's own and never a match against others", async () => {
+  const next = "https://www.geoguessr.com/maps/world", go = (from, mine = true) => tabFor(own(`https://www.geoguessr.com/${from}`, mine), "Safari", next, { words: "play one game" });
+  assert.equal(await go("game/abc"), "same"); assert.equal(await go("maps/world"), "same");
+  assert.equal(await go("game/abc", false), "new"); assert.equal(await go("duels/abc"), "new");
+});
