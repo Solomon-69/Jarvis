@@ -9,6 +9,12 @@ export function goOn(rt, run, job) {
 }
 /** Over when nothing is being read any more. For whoever looks at the tabs: they come and go until then. */
 export const quietAgain = (rt) => rt?.meanwhile?.promise ?? null;
+const STILL_MS = 7000;
+/** Waits for what is still being read for this task. A file made in 0.3 s was told as done before the places' own pages had been seen (29 Dec 2026). */
+export async function allRead(rt, run, ms = STILL_MS) {
+  if (!rt?.meanwhile || rt.meanwhile.run !== run || rt.meanwhile.over) return;
+  let t; await Promise.race([rt.meanwhile.promise, new Promise((r) => { t = setTimeout(r, ms); })]); clearTimeout(t);
+}
 /** What has come for this task and was not told yet, "" when there is nothing (or not yet). */
 export const waiting = (rt, run) => (rt?.meanwhile?.over && rt.meanwhile.run === run ? rt.meanwhile.text : "");
 /** The same, and it counts as told. */

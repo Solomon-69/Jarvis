@@ -32,7 +32,8 @@ import { frontApp } from "../executor/pen.js";
 import { afterRun } from "../maps/after.js";
 import { text } from "./delegate-common.js";
 import { DelegateTools } from "./delegate-tools.js";
-import { told, waiting } from "./look-up/meanwhile.js";
+import { allRead, told, waiting } from "./look-up/meanwhile.js";
+import { alsoRead, doubts, wrote } from "./look-up/against-pages.js";
 
 const STEER_PUSH_MS = Number(process.env.OPENSKYDIVE_STEER_MS ?? 250); // was 4 s, which the user waited out after every addition
 const STOPPED = "(Stopped by the user before finishing.)";
@@ -234,19 +235,19 @@ export class DelegateRun extends DelegateTools {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
     if (name === "reply" && this.rules.speaking?.open) { await this.rules.speaking.over; this.arm(); } // the answer comes after the question
-    if (name === "reply") { this.pagesAfter = args.pages; const r = this.reply(String(args.text ?? ""), args.done); told(this.rt, this); return r; }
+    if (name === "reply") { await allRead(this.rt, this); this.arm(); this.pagesAfter = args.pages; const r = this.reply(String(args.text ?? ""), args.done); told(this.rt, this); return r; }
     if (view && name === "own") {
       if (!args.args || !OWN[args.topic]) return text(ownHelp(args.topic));
       [name, args] = [OWN[args.topic], args.args];
     }
     heard(this.instruction, this.context, this.said);
-    const made = guessed(args);
-    if (made.length && !(name === "act" && this.live)) return text(GUESSED(made), true); // steps that were read along are looked at one by one
+    const made = guessed(args); if (made.length && !(name === "act" && this.live)) return text(GUESSED(made), true); // steps that were read along are looked at one by one
     const before = this.latest.get(args.app) ?? (this.latest.size === 1 ? [...this.latest.values()][0] : null);
     const result = await (this.atWork = view && name === "act" ? this.act(args, view) : view && name === "observe" ? fastObserve(this, args, view) : view ? this.withSay(name, args) : this.execute(name, args));
     heard(result.content?.map((c) => c.text));
     noteStep(this, name, args, result, before);
-    const news = result.said ? "" : told(this.rt, this);
+    alsoRead(this, name, args, result);
+    const news = result.said ? "" : [told(this.rt, this), this.rt?.meanwhile ? "" : doubts(this, this.rt)].filter(Boolean).join("\n");
     if (news) result.content.push({ type: "text", text: news });
     const rule = result.isError ? "" : this.kept.saw(name, args);
     if (rule) result.content.push({ type: "text", text: rule });
@@ -261,7 +262,10 @@ export class DelegateRun extends DelegateTools {
   // The words for the user come with the call and go out by themselves when it worked: one round trip to the agent less.
   async withSay(name, { say, ...args }) {
     const result = await this.execute(name, args);
+    if (!result.isError) { wrote(this, name, args); if (say) await allRead(this.rt, this); }
     if (!say || result.isError || this.stopped || this.inbox.length || waiting(this.rt, this)) return result; // what was read meanwhile comes first
+    const doubt = doubts(this, this.rt);
+    if (doubt) return { ...result, content: [...result.content, text(doubt).content[0]] };
     this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     const shown = this.reply(String(say), true);
@@ -277,7 +281,7 @@ export class DelegateRun extends DelegateTools {
       if (answer) this.thread?.push({ role: "assistant", content: answer }, { kind: "note", run: this.id });
       return this.withInbox(text("Not shown as final yet."));
     }
-    if (waiting(this.rt, this)) return text(`Not shown as final yet. ${waiting(this.rt, this)}`);
+    const unseen = [waiting(this.rt, this), doubts(this, this.rt)].filter(Boolean).join("\n"); if (unseen) return text(`Not shown as final yet. ${unseen}`);
     const first = this.kept.missing();
     if (first && claimsDone(answer, done, this.said)) return text(first, true);
     const against = this.proof.against(claimsDone(answer, done, this.said));
