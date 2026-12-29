@@ -38,13 +38,15 @@ async function learn() {
   const best = readRecording(track.recordings[0]), line = lineOf(car, best, { from: start, limit: 600_000 }), begun = Date.now();
   console.log(`fastest run on the list: ${s(track.best[0])}, driven again here: ${s(drive(car, best, { from: start, limit: 600_000 }).finish)}`);
   car.grown();
+  const part = `${planFile(dir)}.part`, have = existsSync(part) ? JSON.parse(readFileSync(part, "utf8")) : [];
+  mkdirSync(join(dir, "plans"), { recursive: true });
+  if (have.length) console.log(`goes on after ${have.length} legs that are known`);
   const team = await openTeam({ dir, track: name, line, members: opts.threads && Number(opts.threads) });
   let r;
-  try { r = await searchLegs(car, line, { start, team, more: 0, say: (leg, ms, b) => { if (ms % 1800 < 120) console.log(`leg ${leg + 1}, ${s(ms)}, cost ${Math.round(b.cost)}, ${Math.round((Date.now() - begun) / 1000)} s of search`); } }); } finally { await team.close(); }
+  try { r = await searchLegs(car, line, { start, team, more: 0, have, done: (legs) => writeFileSync(part, JSON.stringify(legs)), say: (leg, ms, b) => { if (ms % 1800 < 120) console.log(`leg ${leg + 1}, ${s(ms)}, cost ${Math.round(b.cost)}, ${Math.round((Date.now() - begun) / 1000)} s of search`); } }); } finally { await team.close(); }
   for (const [i, l] of r.legs.entries()) console.log(`leg ${i + 1}: ${l.plan ? `arrives after ${s(Math.max(...l.ends))}` : "no plan that brings every drive there"}`);
   if (!r.arrived) { process.exitCode = 1; return; }
   const limit = r.legs.at(-1).from + Math.max(...r.legs.at(-1).ends) + 5000, e = expected(car, r.plan, { from: start, limit }), proofs = [3, 6, 10].map((late) => proof(car, r.plan, start, limit, { late }));
-  mkdirSync(join(dir, "plans"), { recursive: true });
   writeFileSync(planFile(dir), JSON.stringify({ name, keys: KEYS, best: track.best[0], plan: r.plan, legs: r.legs.map(({ from, ends, lost, plan, end, checkpoint }) => ({ from, ends, lost, plan, end, checkpoint })), expect: e.expect, end: e.end, proofs }));
   console.log(`plan: ${s(e.end)} (best on the list ${s(track.best[0])}); ${proofs.map((p) => `keys up to ${p.late} ms late: ${p.arrived} of ${p.of}`).join("; ")}`);
 }

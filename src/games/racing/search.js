@@ -18,6 +18,8 @@ export const DEFAULTS = {
   gone: 2000, // ms: when the best plan gets so much worse than it was, it hangs somewhere
   seed: 1,
 };
+// Measured on the real page (29 Dec 2026): eight keys of ten arrive within 2 ms of each other. A leg that ends beside the road is driven again (player.js).
+const TRIES = [{ late: 4, beam: 16, lose: 1 }, { late: 3, seed: 2, beam: 20, lose: 2 }, { late: 3, seed: 3, beam: 26, lose: 3 }, { late: 2, seed: 4, beam: 30, lose: 4 }];
 const RESET_MS = 60, STARTER = { key: "left", ms: 30 }; // a short turn of the wheels while the car stands: it starts the game's clock and nothing else
 
 /** The line of a known run, from its states every `ms`. */
@@ -43,12 +45,20 @@ export async function search(car, line, { start, begin = 0, checkpoint = null, l
     if (!next.length) break;
     const chosen = apart(next, o.beam), memories = await team.keep(chosen.map((c) => [c.n, beam[c.n], c.a]), job);
     beam = chosen.map((c, i) => ({ cost: c.cost, crew: c.crew.map((m, k) => ({ ...m, memory: memories[i][k] })), keys: ACTIONS[c.a].filter((k) => bare(k) === k), steps: [...beam[c.n].steps, c.a] }));
-    if (beam[0].crew.every((m) => m.done !== null || m.lost)) return { plan: planOf(beam[0].steps.map((a) => ACTIONS[a]), o, starter), ends: beam[0].crew.filter((m) => !m.lost).map((m) => m.done), lost: beam[0].crew.filter((m) => m.lost).length };
+    const over = beam.find((n) => finished(n, ms + o.piece, o.lose));
+    if (over) return { plan: planOf(over.steps.map((a) => ACTIONS[a]), o, starter), ends: over.crew.filter((m) => m.done !== null).map((m) => m.done), lost: over.crew.filter((m) => m.done === null).length };
     say?.(ms + o.piece, beam[0]);
     least = Math.min(least, beam[0].cost);
-    if (beam[0].cost > least + o.gone + 2 * 6000 * o.lose / o.crew) break;
+    if (beam[0].cost > least + o.gone * (1 + 2 * o.lose)) break;
   }
   return { plan: null, at: ms, reached: beam[0].crew.map((m) => line[m.at].ms) };
+}
+
+/** Is every drive of this plan there? Those that `lose` allows may be beside the road, or hang somewhere while the others have long arrived. */
+const WAIT_MS = 600;
+function finished(node, ms, lose) {
+  const there = node.crew.filter((m) => m.done !== null), open = node.crew.length - there.length;
+  return there.length > 0 && open <= lose && (node.crew.every((m) => m.done !== null || m.lost) || ms > Math.max(...there.map((m) => m.done)) + WAIT_MS);
 }
 
 /** The best plans of a sorted list, but only one for each place on the road and direction: the cheapest ones are all alike, and when a wall comes the
@@ -64,18 +74,20 @@ function apart(nodes, many) {
 }
 
 /** A plan for the whole track in legs: after each checkpoint the car goes back to it with the game's own key and stands still there, so what the keys
- * were late by until then is wiped out. Slower than one drive in one go, but it arrives. `tries`: [settings that a harder leg gets one after the other]. */
-export async function searchLegs(car, line, { start, say, tries = [{}, { seed: 2, beam: 20, lose: 1 }, { seed: 3, beam: 24, lose: 2, near: 30 }, { seed: 4, beam: 30, lose: 2, piece: 100 }], ...o }) {
+ * were late by until then is wiped out. Slower than one drive in one go, but it arrives. `tries`: [settings that a harder leg gets one after the other];
+ * `have`: legs of an earlier search, `done(legs)` after each new one. */
+export async function searchLegs(car, line, { start, say, have = [], done, tries = TRIES, ...o }) {
   const last = Math.max(...line.map((l) => l.checkpoint)), legs = [], plan = {};
   let memory = start, at = 0;
   for (let c = 0; c <= last; c++) {
     const begin = line.findIndex((l) => l.checkpoint >= c), checkpoint = c < last ? c + 1 : null;
-    let leg = null, used;
-    for (const t of tries) { used = { ...DEFAULTS, ...o, ...t }; leg = await search(car, line, { ...used, start: memory, begin, checkpoint, starter: c === 0, say: (ms, b) => say?.(c, ms, b) }); if (leg.plan) break; }
-    legs.push({ from: at, checkpoint, ...leg, settings: used });
+    let leg = have[c] ?? null, used = { ...DEFAULTS, ...o };
+    for (const t of leg ? [] : tries) { used = { ...DEFAULTS, ...o, ...t }; leg = await search(car, line, { ...used, start: memory, begin, checkpoint, starter: c === 0, say: (ms, b) => say?.(c, ms, b) }); if (leg.plan) break; }
+    legs.push({ from: at, checkpoint, ...leg, ...(!have[c] && { settings: used }) });
     if (!leg.plan) return { plan: tidy(plan), legs, arrived: false, open: c };
-    const end = Math.max(...leg.ends) + (checkpoint === null ? 0 : 2 * used.piece);
+    const end = leg.end ?? Math.max(...leg.ends) + (checkpoint === null ? 0 : 2 * used.piece);
     legs.at(-1).end = end;
+    done?.(legs);
     for (const [k, l] of Object.entries(leg.plan)) { // what is still down is let go at the end of the leg
       const some = l.filter((t) => t < end);
       (plan[k] ??= []).push(...some.map((t) => t + at), ...(checkpoint !== null && some.length % 2 ? [end + at] : []));
