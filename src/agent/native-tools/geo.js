@@ -10,6 +10,7 @@ import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
 import { GUIDE, isExact, LEFT } from "../geoguessr/exact.js";
 import { styleOf } from "../geoguessr/styles.js";
+import { beside, roundOpened, roundScored, SPARED, wouldBeRecord } from "../geoguessr/records.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
 const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130;
@@ -197,6 +198,7 @@ const BECAUSE = " With your next geo step give because: \"...\": what you saw, w
 /** A round has opened: its clock and its notes begin. */
 function begun(x, clock, r) {
   clock.round(r.images);
+  roundOpened(x, !!r.map);
   clock.best = r.best ?? null; // the first judgement stands until the AI names a better place
   beginNotes(x, { map: r.map, exact: isExact(x), pictures: r.images });
   if (r.best) think(x, { because: r.says, best: r.best });
@@ -303,6 +305,12 @@ async function step(a, { rt, signal, agent } = {}) {
     now("Placing the pin");
     if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) }); stands = [p.lat, p.lon]; said.push(p.said); }
     else said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
+    if (stands && wouldBeRecord(x)) {
+      stands = beside(stands, onLandNear);
+      await placePin(x, app, { pin: stands }, { signal, log: (m) => rt.log?.(m) });
+      said.push(SPARED);
+      rt.log?.("geo: points given away in the last round, no place among the best");
+    }
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };
     stop();
@@ -310,6 +318,7 @@ async function step(a, { rt, signal, agent } = {}) {
     await x.key(app, "space");
     const r = await points(x, app);
     if (!r) return { text: `ok: ${said[0]}, guessed; the page shows no result yet (others may still be guessing)`, images: [await shot(x, app)], over: true };
+    roundScored(x, r.points, r.last);
     said.push(`${r.points} points${r.distance ? `, distance ${r.distance}` : ""}`);
     rt.log?.(`geo: ${said.join("; ")} in ${Date.now() - t0} ms`);
     await writeDown(x, app, rt, stands, r, a.byClock);
