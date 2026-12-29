@@ -17,3 +17,12 @@ test("own games, found maps and notes are written without OPENSKYDIVE_LOG_DIR", 
     assert.ok(learnMap("a map of my own street", "abc123")); beginNotes({}, {}); assert.ok(existsSync(join(dir, "geoguessr-rounds")));
   } finally { platform.stateDir = was; }
 });
+
+test("a spot counts as matched only on a map that shows streets, with two things, and never as a guess by region", async () => {
+  const { isMatched } = await import("../src/agent/native-tools/geo.js"), two = ["the bend beside the chapel", "the bridge over the Orb"];
+  assert.equal(isMatched({ matched: two }, 16), true);
+  assert.equal(isMatched({ matched: two }, 9), false);
+  assert.equal(isMatched({ matched: two }, null), false);
+  assert.equal(isMatched({ matched: two.slice(1) }, 16), false);
+  assert.equal(isMatched({ matched: two, because: "Nothing unique to match, so this is a regional guess." }, 16), false);
+});

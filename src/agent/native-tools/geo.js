@@ -158,6 +158,14 @@ export async function runGeo(args = {}, ctx = {}) {
 
 const secondsLeft = (clock) => (CAREFUL_MS - (Date.now() - clock.from)) / 1000 - PIN_S;
 const early = (clock) => !!clock.from && secondsLeft(clock) > ENOUGH_S;
+const STREETS = 14; // from this zoom on the game's map shows single streets and bends
+/** The zoom of the map picture the AI saw last. */
+const mapZoom = new WeakMap();
+/** Is the spot matched? Two particular things, on a map that shows streets, and no word that it is a guess by region (it was called matched all the same, 183 km off: 29 Dec 2026). */
+export function isMatched({ matched, because }, zoom) {
+  const things = (Array.isArray(matched) ? matched : []).filter((m) => String(m).trim().length > 9);
+  return things.length > 1 && zoom >= STREETS && !/\b(?:regional|region only|not (?:a )?match|nothing (?:unique|to match)|no unique|unmatched)\b/i.test(String(because ?? ""));
+}
 /** Going for 5,000: the pin that was set on a picture of the map and not guessed yet, {pin, there}; `there`: it still stands on the map. */
 const standing = new WeakMap();
 
@@ -216,6 +224,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (a.map || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
       const { image, zoom, across } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
+      mapZoom.set(x, zoom);
       return { text: `ok: ${a.map ? "" : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide, 100 points are about ${across} km. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
     }
     if (!a.pin) {
@@ -252,7 +261,7 @@ async function step(a, { rt, signal, agent } = {}) {
       await sleep(FRESH_MS);
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
-    if (exact && early(clockOf(x)) && !(Array.isArray(a.matched) && a.matched.filter((m) => String(m).trim().length > 9).length > 1)) {
+    if (exact && early(clockOf(x)) && !isMatched(a, byPicture && mapZoom.get(x))) {
       now("Placing the pin");
       const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) });
       clockOf(x).best = [p.lat, p.lon];
