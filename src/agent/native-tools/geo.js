@@ -122,6 +122,7 @@ export async function runGeo(args = {}, ctx = {}) {
     if (own) return exact ? { ...own, text: `${own.text}${told(x, own)}${LEFT(CAREFUL_MS / 1000 - PIN_S)}` } : own;
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
     const r = await step(a, ctx);
+    if (clock.from || r.round) r.text += r.round || !String(a.because ?? "").trim() ? BECAUSE : "";
     if (r.round) begun(x, clock, r); else if (r.over) clock.done();
     return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT((CAREFUL_MS - (Date.now() - clock.from)) / 1000 - PIN_S)}` } : r;
   } finally {
@@ -146,6 +147,7 @@ function explain(x, because, { agent }) {
   agent.emit({ type: "aside", text, beside: true });
 }
 
+const BECAUSE = " With your next geo step give because: \"...\": what you saw, what it means, what else it could be.";
 /** A round has opened: its clock and its notes begin. */
 function begun(x, clock, r) {
   clock.round(r.images);
