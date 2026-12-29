@@ -162,7 +162,8 @@ enum WindowEventPoster {
         toLocal: CGPoint,
         steps: Int = 14,
         stepDelayUs: useconds_t = 12_000,
-        flags: UInt64 = 0
+        flags: UInt64 = 0,
+        ease: Bool = false // slower towards the end, as a hand does: what is dragged then stays where it was let go and does not glide on
     ) throws {
         let evNum = nextEventNumber()
         if let mv = makeEvent(
@@ -185,7 +186,7 @@ enum WindowEventPoster {
         var prev = fromLocal
         for i in 1...n {
             if Halt.fired { break } // the button is let go below, where the drag has got to
-            let t = Double(i) / Double(n)
+            let t = ease ? 1 - pow(1 - Double(i) / Double(n), 3) : Double(i) / Double(n)
             let cur = CGPoint(
                 x: fromLocal.x + (toLocal.x - fromLocal.x) * t,
                 y: fromLocal.y + (toLocal.y - fromLocal.y) * t
@@ -201,6 +202,7 @@ enum WindowEventPoster {
             usleep(stepDelayUs)
         }
 
+        if ease { usleep(70_000) } // held still for a moment
         if let up = makeEvent(
             type: .leftMouseUp, windowID: windowID, localTopLeft: prev,
             pid: pid, eventNumber: evNum, clickCount: 1, pressure: 0.0, flags: flags

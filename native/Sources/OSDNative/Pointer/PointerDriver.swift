@@ -80,7 +80,8 @@ final class PointerDriver: NSObject, BackgroundPointer {
         frameSize: CGSize,
         from: CGPoint,
         to: CGPoint,
-        flags: UInt64
+        flags: UInt64,
+        ease: Bool
     ) throws {
         let fromResolved = WindowEventPoster.resolvePoints(
             pixelPoint: from,
@@ -98,7 +99,8 @@ final class PointerDriver: NSObject, BackgroundPointer {
                 windowID: windowID,
                 fromLocal: fromResolved.localTopLeft,
                 toLocal: toResolved.localTopLeft,
-                flags: flags
+                flags: flags,
+                ease: ease
             )
         }
     }

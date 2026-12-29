@@ -43,7 +43,7 @@ extension Router {
         }
         let (win, size) = try windowAndSize(app, req)
         try gestures.with(app.pid) {
-            try PointerLocator.shared.drag(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, from: from, to: to, flags: WindowEventPoster.modifierFlags(req["modifiers"] as? [String], bundleID: app.bundleID))
+            try PointerLocator.shared.drag(pid: app.pid, windowID: win.id, windowFrame: win.frame, frameSize: size, from: from, to: to, flags: WindowEventPoster.modifierFlags(req["modifiers"] as? [String], bundleID: app.bundleID), ease: req["ease"] as? Bool ?? false)
         }
         return [:]
     }

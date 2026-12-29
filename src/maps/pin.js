@@ -223,13 +223,20 @@ async function reach(x, app, to, level, { signal, centre = false } = {}) {
 
 const picture = async (x, app, box) => { const r = await x.capture(app, false, Math.min(1470, box.window), "jpeg", 0.8); return { data: r.png, mimeType: "image/jpeg", width: r.width }; };
 
+/** The picture of the map with its zoom and what a hundred points of it are in kilometres. */
+async function shown(x, app, box) {
+  const { view } = views.get(x), { lat } = placeAt(view, box.width / 2, box.height / 2), image = await picture(x, app, box);
+  const km = (40_075 * Math.cos((lat * Math.PI) / 180) * 100 * (box.window / image.width)) / view.size;
+  return { image, zoom: Math.round(Math.log2(view.size / 256)), across: km < 10 ? km.toFixed(1 + (km < 1)) : Math.round(km) };
+}
+
 /** The game's own map at a place, large, as a picture to read: names, roads, their shape. `at` [x, y] in the last picture of the map instead of
  *  coordinates goes closer (or, `by` below 0, further out) about that point. A pin set by coordinates alone is one to two kilometres off (measured
  *  29 Dec 2026: the Eiffel Tower landed in the Avenue Emile Zola), so the last bit is done on what is seen. */
 export async function mapPicture(x, app, { pin, at, by = 2, zoom = 12 }, how = {}) {
   if (!at) {
     const asked = coordinates(pin), { box } = await reach(x, app, onLandNear(asked.lat, asked.lon), Math.min(18, Math.max(3, Math.round(Number(zoom) || 12))), { ...how, centre: true });
-    return { image: await picture(x, app, box), zoom: Math.round(Math.log2(views.get(x).view.size / 256)) };
+    return shown(x, app, box);
   }
   const { box, p } = onMap(x, at), steps = Math.max(-8, Math.min(8, Math.round(Number(by) || 2)));
   for (let i = 0; i < Math.abs(steps); i++) {
@@ -240,7 +247,7 @@ export async function mapPicture(x, app, { pin, at, by = 2, zoom = 12 }, how = {
     views.set(x, { box, view: steps > 0 ? doubled(view, p) : halved(view, p) });
   }
   await sleep(GROW_MS * 2);
-  return { image: await picture(x, app, box), zoom: Math.round(Math.log2(views.get(x).view.size / 256)) };
+  return shown(x, app, box);
 }
 
 /** A point of the last picture of the map, in the map's own points. */

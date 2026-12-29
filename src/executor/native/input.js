@@ -122,10 +122,10 @@ export class NativeInput {
     await this.op("click", { app, target: [point[0] - w.x, point[1] - w.y], window: w.windowId, size: { width: w.width, height: w.height } });
     return "ok";
   }
-  async dragPoints(app, from, to, { modifiers } = {}) {
+  async dragPoints(app, from, to, { modifiers, ease } = {}) {
     const w = await this.op("window", { app }, 5000);
     const rel = (p) => [p[0] - w.x, p[1] - w.y];
-    await this.op("drag", { app, from: rel(from), to: rel(to), window: w.windowId, size: { width: w.width, height: w.height }, ...(modifiers && { modifiers }) });
+    await this.op("drag", { app, from: rel(from), to: rel(to), window: w.windowId, size: { width: w.width, height: w.height }, ...(modifiers && { modifiers }), ...(ease && { ease }) });
     return "ok";
   }
 

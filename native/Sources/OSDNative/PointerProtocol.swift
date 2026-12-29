@@ -34,7 +34,8 @@ public protocol BackgroundPointer: AnyObject {
         frameSize: CGSize,
         from: CGPoint,
         to: CGPoint,
-        flags: UInt64
+        flags: UInt64,
+        ease: Bool
     ) throws
 
     /// Scroll at `point` in window-local pixel coordinates in `direction` ("up"|"down"|"left"|"right") by `pages`.
@@ -54,7 +55,7 @@ final class UnimplementedPointer: BackgroundPointer {
         throw NativeError.unimplemented("coordinate pointer driver not installed (NAT·指针)")
     }
 
-    func drag(pid: pid_t, windowID: CGWindowID, windowFrame: CGRect, frameSize: CGSize, from: CGPoint, to: CGPoint, flags: UInt64) throws {
+    func drag(pid: pid_t, windowID: CGWindowID, windowFrame: CGRect, frameSize: CGSize, from: CGPoint, to: CGPoint, flags: UInt64, ease: Bool) throws {
         throw NativeError.unimplemented("coordinate pointer driver not installed (NAT·指针)")
     }
 

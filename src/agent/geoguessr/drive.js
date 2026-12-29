@@ -7,7 +7,7 @@ const PRESS_MS = 420, HOP_MS = 780, HOP = 8, FAR_AHEAD = 0.58, HALF = 1.5, MOVED
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** The street picture as a few grey points, to see whether it changed. */
-async function glance(x, app) {
+export async function glance(x, app) {
   const shot = await x.capture(app, false, SIDE), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), out = [];
   for (let y = Math.round(im.height * 0.25); y < im.height * 0.75; y += 2) for (let px = 12; px < im.width * 0.72; px += 2) { const i = (y * im.width + px) * c; out.push((im.data[i] + im.data[i + 1] + im.data[i + 2]) / 3); }
   return out;
