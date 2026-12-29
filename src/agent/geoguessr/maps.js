@@ -3,7 +3,7 @@
 // others (29 Dec 2026). An address found later is kept in <state>/geoguessr-maps.json.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import * as platform from "../../platform/index.js";
+import { platform } from "../../platform/index.js";
 
 const KNOWN = JSON.parse(readFileSync(new URL("../../maps/geoguessr-maps.json", import.meta.url), "utf8"));
 export const STANDARD = "a community world";

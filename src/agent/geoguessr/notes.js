@@ -3,7 +3,7 @@
 // with its pictures, the last 60.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import * as platform from "../../platform/index.js";
+import { platform } from "../../platform/index.js";
 
 const KEPT = 60, FULL = 5000, RECENT_MS = 45 * 60_000, LONGEST = 700;
 const DIR = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "geoguessr-rounds");

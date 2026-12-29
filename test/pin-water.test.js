@@ -27,3 +27,8 @@ test("a pin that stands in the water of the picture is noticed, one at a coast o
   assert.equal(standsWrong([...ring(50, true, true), ...ring(30, false, true)]), false, "a lake");
   assert.equal(standsWrong([]), false);
 });
+
+test("a pin counts as set only when it is seen at the point", async () => {
+  const { appeared } = await import("../src/maps/pin.js"), map = Array.from({ length: 300 }, () => 200), pin = map.map((v, i) => (i < 150 ? 60 : v));
+  assert.equal(appeared(map, map), false); assert.equal(appeared(map, pin), true); assert.equal(appeared(map, map.map((v) => v - 6)), false);
+});

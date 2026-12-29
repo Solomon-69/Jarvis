@@ -6,7 +6,6 @@ import { isLand, onLand } from "./world/land.js";
 import { findView, isWater, placeAt, pointOf, samplesOf } from "./world/view.js";
 
 const LEVEL = 8, HALFWAY = [5, 7], CENTRED = 4, TURN_MS = 290, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
-const MORE_PRESSES = 5;
 // TURN_MS: the map leaves out a turn of the wheel that comes too soon after the last one (29 Dec 2026: with 140 ms between them the fourth or fifth was lost, and the pin
 // stood where nobody had asked for it).
 const OPEN = 0.3; // of the window: the small map is a sixth of it, the open one more than a half
@@ -101,6 +100,41 @@ export async function placePin(x, app, step, how = {}) {
     how.log?.(`pin: it stood in the water instead of on land, ${turn ? "again" : "so it is set once more"}`);
     if (turn) throw new Error("the pin stood in the water, not at the place asked for, and was not guessed: pin again");
   }
+}
+
+const PIN_WIDE = 11, PIN_TALL = 34, CHANGED = 0.3, ASIDE = 90, TRIES = 6;
+/** What the map shows just above a point, where a pin would stand. */
+async function above(x, app, box, at) {
+  const shot = await x.capture(app, false, box.window), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), k = im.width / box.window, out = [];
+  for (let dy = 6; dy < PIN_TALL; dy += 2) for (let dx = -PIN_WIDE; dx <= PIN_WIDE; dx += 2) {
+    const i = (Math.floor((at.y + box.top - dy) * k) * im.width + Math.floor((at.x + box.left + dx) * k)) * c;
+    out.push(im.data[i] ?? 0, im.data[i + 1] ?? 0, im.data[i + 2] ?? 0);
+  }
+  return out;
+}
+/** Whether something new stands there: a third of the points in another colour. */
+export function appeared(before, after) {
+  let n = 0;
+  for (let i = 0; i < before.length; i += 3) if (Math.abs(before[i] - after[i]) + Math.abs(before[i + 1] - after[i + 1]) + Math.abs(before[i + 2] - after[i + 2]) > 60) n++;
+  return n / (before.length / 3) >= CHANGED;
+}
+/** Clicks until the pin is seen to stand at the point. The page's button GUESS says nothing about it: the click that opens the map has already set a pin
+ *  somewhere, and one lost click left it there, 13,594 km from the place that had been found (29 Dec 2026). */
+async function setDown(x, app, box, at, { stop = () => {}, log = () => {} } = {}) {
+  let was = await above(x, app, box, at);
+  for (let i = 1; i <= TRIES; i++) {
+    stop();
+    await press(x, app, box, at);
+    await sleep(AGAIN_MS);
+    const now = await above(x, app, box, at);
+    if (appeared(was, now)) { if (i > 1) log(`pin: pressed ${i} times`); return; }
+    if (i === 3) { // perhaps it stands there already: set aside once, then back
+      await press(x, app, box, { x: at.x > box.width / 2 ? at.x - ASIDE : at.x + ASIDE, y: Math.max(40, Math.min(box.height - 60, at.y)) });
+      await sleep(AGAIN_MS);
+      was = await above(x, app, box, at);
+    }
+  }
+  throw new Error("the map did not take the pin, so nothing was guessed: pin again");
 }
 
 /** What the open map shows, per hand: known from one step to the next within a round, so that nothing has to be recognised twice. */
@@ -213,34 +247,26 @@ export async function mapPicture(x, app, { pin, at, by = 2, zoom = 12 }, how = {
 function onMap(x, at) {
   const known = views.get(x);
   if (!known) throw new Error("no map is open yet: {map: [lat, lon]} first");
-  const { box } = known, k = box.window / Math.min(1470, box.window), p = { x: Number(at[0]) * k - box.left, y: Number(at[1]) * k - box.top };
+  const { box } = known, k = box.window / Math.min(1470, box.window), raw = { x: Number(at[0]) * k - box.left, y: Number(at[1]) * k - box.top };
+  const p = raw.x > 0 && raw.y > 0 && raw.x < box.width && raw.y < box.height ? nearest(box, raw, 6) : raw; // at the very edge: just inside it
   if (!within(box, p)) throw new Error("that point is not on the map in the picture");
   return { box, p };
 }
 
 /** Sets the pin at a point of the last picture of the map. */
-export async function pinOnPicture(x, app, at, { took = null } = {}) {
+export async function pinOnPicture(x, app, at, how = {}) {
   const { box, p } = onMap(x, at), { lat, lon } = placeAt(views.get(x).view, p.x, p.y);
-  await press(x, app, box, p);
-  await sleep(AGAIN_MS);
-  for (let i = 0; took && i < MORE_PRESSES && !(await took()); i++) { await press(x, app, box, p); await sleep(AGAIN_MS); }
+  await setDown(x, app, box, p, how);
   return { lat, lon, said: `pin on the map at x ${Math.round(at[0])}, y ${Math.round(at[1])}` };
 }
 
 async function setPin(x, app, step, how = {}) {
-  const { signal, on = async () => {}, log = () => {}, took = null } = how, t0 = Date.now();
+  const { signal, on = async () => {}, log = () => {} } = how, t0 = Date.now();
   const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); };
   const { box, view, at, known, checked } = await reach(x, app, to, level, how);
   await on("click", null, [box.left + at.x, box.top + at.y], "the map");
-  await press(x, app, box, at);
-  await sleep(AGAIN_MS); // just after a zoom the map may swallow a click; the second one lands on the same point, and late enough to be no double click
-  stop();
-  await press(x, app, box, at);
-  // Behind the window the user is clicking in, Safari now and then swallows a click: two pins in a row were lost so (29 Dec 2026). The same point again until the page has it.
-  let more = 0;
-  for (; took && more < MORE_PRESSES && !(await took()); more++) { stop(); await press(x, app, box, at); await sleep(AGAIN_MS); }
-  if (more) log(`pin: pressed ${more} times more`);
+  await setDown(x, app, box, at, { stop, log });
   log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
   const wrong = !to.sea && standsWrong(await ringAt(x, app, box, view, at).catch(() => []));
   return { wrong, said: `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}` };

@@ -2,7 +2,7 @@
 // a restart. Titles do not tell: two games on the map "World" are called alike, and a tab too many was opened for it (29 Dec 2026).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import * as platform from "../../platform/index.js";
+import { platform } from "../../platform/index.js";
 
 const KEPT = 60, FILE = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "geoguessr-own.json");
 const idOf = (url) => /geoguessr\.com\/(?:[a-z-]{2,5}\/)?game\/([\w-]{8,})/i.exec(String(url ?? ""))?.[1] ?? null;

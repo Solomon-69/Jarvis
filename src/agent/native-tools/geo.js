@@ -163,7 +163,7 @@ async function step(a, { rt, signal } = {}) {
     a.quick ||= await races(x, app);
     const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
     if (a.map || (exact && a.pin && !byPicture)) {
-      const { image, zoom } = await mapPicture(x, app, a.map?.at ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
+      const { image, zoom } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
       return { text: `ok: ${a.map ? "" : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
     }
     if (!a.pin) {
@@ -200,10 +200,9 @@ async function step(a, { rt, signal } = {}) {
     unsure.set(x, 0);
     const at = byPicture ? null : coordinates(a.pin);
     if (at && onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
-    const took = async () => !!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 400));
     let stands = at && [at.lat, at.lon];
-    if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { took }); stands = [p.lat, p.lon]; said.push(p.said); }
-    else said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m), took }));
+    if (byPicture) { const p = await pinOnPicture(x, app, byPicture, { stop, log: (m) => rt.log?.(m) }); stands = [p.lat, p.lon]; said.push(p.said); }
+    else said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };
     stop();
@@ -222,5 +221,5 @@ async function step(a, { rt, signal } = {}) {
     await sleep(FRESH_MS);
     const o = await opening(x, app, a.quick, stop);
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true };
-  } catch (e) { return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
+  } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }
