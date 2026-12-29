@@ -268,7 +268,7 @@ export class RunManager extends RunWords {
 
   setDecider(body = {}) {
     setDecider(this, body);
-    this.claude?.sync();
+    (this.agents ?? this.claude)?.sync();
     return this.deciderInfo();
   }
 

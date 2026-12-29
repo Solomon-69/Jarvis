@@ -102,6 +102,10 @@ struct DeciderStatus: Decodable, Equatable {
     var claude_efforts: [String]?
     /// The Claude that answers, as people write it: "Claude Sonnet 5.6".
     var claude_name: String?
+    /// ChatGPT's model as the user chose it ("" while Jarvis picks), and what their account offers.
+    var codex_model: String?
+    var codex_models: [Named]?
+    struct Named: Decodable, Equatable, Identifiable { var id: String; var name: String }
     /// The hidden Claude session: off, starting, ready…
     var claude: String?
     var delegating: Bool

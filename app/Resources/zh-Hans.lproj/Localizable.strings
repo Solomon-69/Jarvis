@@ -317,6 +317,7 @@
 "Extra high" = "超高";
 "Max" = "最高";
 "Claude Code model · next start" = "Claude Code 模型 · 下次启动生效";
+"ChatGPT model" = "ChatGPT 模型";
 
 /* Update check (UpdateCheck.swift, UpdateBanner.swift, SettingsView.swift) */
 "Check for Updates…" = "检查更新…";

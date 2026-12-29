@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HiddenCodex, codexArgs, codexBin, olderThreadParams, pickModel, threadParams, toolAnswer } from "../src/channel/codex-hidden.js";
+import { HiddenCodex, choicesOf, codexArgs, codexBin, olderThreadParams, pickModel, threadParams, toolAnswer } from "../src/channel/codex-hidden.js";
 import { HiddenGemini } from "../src/channel/gemini-hidden.js";
 import { HiddenAgents } from "../src/channel/hidden.js";
 import { saveAgentSettings } from "../src/agent/settings.js";
@@ -133,6 +133,8 @@ test("The model for ChatGPT: the user's choice, else the first of ours the accou
   assert.equal(pickModel(all, "gpt-6.2-sol").model, "gpt-6.2-sol");
   assert.equal(pickModel(all, "plain").tier, null);
   assert.deepEqual(pickModel([]), { model: "", name: "", tier: null });
+  assert.equal(pickModel(all, "gone-from-the-account").model, "gpt-6.1-terra");
+  assert.equal(pickModel([], "gpt-6.2-sol").model, "gpt-6.2-sol");
 });
 
 test("ChatGPT signed out: before it starts, and while it runs", async () => {
@@ -196,3 +198,13 @@ test("one agent at a time: picking one stops the other", async () => {
   all.stop();
 });
 
+
+test("ChatGPT's model is chosen in the menu: kept, taken back, and shown with what the account offers", () => {
+  const list = [{ model: "plain", displayName: "Plain" }, { model: "old", hidden: true }, { model: "gpt-6.2-sol", displayName: "Sol" }, { model: "gpt-6.1-terra", displayName: "Terra" }];
+  assert.deepEqual(choicesOf(list), [{ id: "gpt-6.1-terra", name: "Terra" }, { id: "gpt-6.2-sol", name: "Sol" }, { id: "plain", name: "Plain" }]);
+  const file = join(mkdtempSync(join(tmpdir(), "codex-model-")), "config.json"); writeFileSync(file, "{}");
+  const rt = { cfg: { file, agent: {} } }, saved = () => JSON.parse(readFileSync(file, "utf8")).agent;
+  saveAgentSettings(rt, { codexModel: "gpt-6.2-sol" }); assert.equal(saved().codexModel, "gpt-6.2-sol");
+  assert.throws(() => saveAgentSettings(rt, { codexModel: "x; rm" }), /no name/);
+  saveAgentSettings(rt, { codexModel: "" }); assert.equal(saved().codexModel, undefined);
+});

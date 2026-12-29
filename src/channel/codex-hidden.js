@@ -45,9 +45,14 @@ const QUICK = "priority"; // the level "Fast" of the user's own plan; it buys no
 /** The model and its quick level: the user's own choice, else the first of ours that this account has, else what Codex itself would take. */
 export function pickModel(models = [], wanted = "") {
   const has = (id) => models.find((m) => m.model === id);
-  const m = wanted ? has(wanted) : FIRST_CHOICES.map(has).find(Boolean);
+  const m = has(wanted) ?? FIRST_CHOICES.map(has).find(Boolean); // a chosen model that the account no longer has is no reason to stand still
   return { model: m?.model ?? wanted, name: m?.displayName ?? wanted, tier: m?.serviceTiers?.some((t) => t.id === QUICK) ? QUICK : null };
 }
+
+/** What this account may choose from, ours first: [{ id, name }]. */
+export const choicesOf = (models = []) => models.filter((m) => m.model && !m.hidden).map((m) => ({ id: m.model, name: m.displayName || m.model }))
+  .sort((a, b) => rank(a.id) - rank(b.id));
+const rank = (id) => { const i = FIRST_CHOICES.indexOf(id); return i < 0 ? FIRST_CHOICES.length : i; };
 
 const tools = () => fastTools().map((t) => ({ type: "function", name: t.name, description: t.description, inputSchema: t.inputSchema }));
 
@@ -105,6 +110,7 @@ export class HiddenCodex extends HiddenAgent {
     };
     const open = (models) => {
       this.uses = pickModel(models, s.codexModel);
+      this.choices = choicesOf(models);
       this.send(child, "thread/start", threadParams(this.uses), opened, () =>
         this.send(child, "thread/start", olderThreadParams({ ...this.uses, port: this.port(), dir: this.dir }), opened));
     };

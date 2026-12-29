@@ -67,6 +67,14 @@ struct AgentMenu: View {
                 item(Text(verbatim: MenuNames.label(m)), decider.claude_model == m, dismiss) { ["claude_model": m] }
             }
         }
+        if chatgptAttached, let names = decider.codex_models, names.count > 1 {
+            separator
+            header("ChatGPT model")
+            item(Text("Automatic"), (decider.codex_model ?? "").isEmpty, dismiss) { ["codex_model": ""] }
+            ForEach(names) { m in
+                item(Text(verbatim: m.name), decider.codex_model == m.id, dismiss) { ["codex_model": m.id] }
+            }
+        }
         if !brains.installed.isEmpty {
             separator
             header("Brains on this Mac")
@@ -120,6 +128,8 @@ struct AgentMenu: View {
     private var planners: [DeciderStatus.Provider] { decider.providers.filter { $0.kind != "streaming" && $0.name != "on-this-mac" } }
 
     private var claudeAttached: Bool { decider.bridges.contains { $0.client.lowercased().contains("claude") } }
+
+    private var chatgptAttached: Bool { decider.bridges.contains { $0.client.lowercased().contains("chatgpt") } }
 
     private var thinking: Thinking? {
         if decider.delegating, claudeAttached, let efforts = decider.claude_efforts, !efforts.isEmpty {

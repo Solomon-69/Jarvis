@@ -88,6 +88,11 @@ export function saveAgentSettings(rt, patch = {}) {
     if (!m) delete next.claudeModel;
     else next.claudeModel = m;
   }
+  if (patch.codexModel !== undefined) { // ChatGPT's model, by its own id (channel/codex-hidden.js); "" is Jarvis's choice
+    const m = String(patch.codexModel ?? "").trim();
+    if (m && !/^[\w.:-]{2,60}$/.test(m)) throw new Error("that is no name of a ChatGPT model");
+    if (m) next.codexModel = m; else delete next.codexModel;
+  }
   if (patch.claudeEffort !== undefined) {
     const e = String(patch.claudeEffort).trim();
     if (!e) delete next.claudeEffort;
