@@ -62,8 +62,8 @@ export const ACT = {
 {look_up: {pages: ["https://…", "https://…"], facts: ["opening hours", "child price"]}} up to 8 pages by addresses you have seen (never guessed: use names), at once; their tabs close again (keep: true if the user wants them open). Never read pages one after another
 {as: "box", do: [{key: "r"}, {drag: {from: "$1", to: "$2"}}, {type: "$3"}]} names a row of steps (any free word), and {box: [[x, y], [x, y], "Fridge"]} does it with these values, as often as you like, in later acts too: the quick way for whatever is done three times or more alike (shapes, labels, cards, form rows, files)
 {draw: [[[x, y], …], …]} lines with the real pen, only for a drawing asked for; {shift: {target, by, px_per_unit}} moves a clip or slider
-A step with app: "Other" goes on in that app. say: your final words, shown if every step worked.`,
-  inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),
+A step with app: "Other" goes on in that app. say: your final words, shown if every step worked. why (last, only when you guess or judge): your thought and next move, 12 words.`,
+  inputSchema: obj({ app: S("name or bundle id; the app in front when left out"), steps: { type: "array", items: { type: "object" } }, say: S(), why: S(), until: obj({ ax_contains: S(), ax_absent: S() }), picture: { type: "boolean", description: "also return a picture" }, front: { type: "boolean" } }, ["steps"]),
 };
 export const OBSERVE = {
   name: "observe",

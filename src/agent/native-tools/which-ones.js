@@ -38,6 +38,7 @@ async function seen(x, app, first = null) {
   const [at, w] = await Promise.all([first?.asked?.some((a) => low(a) === low(app.id)) ? first : x.op("opened", { tabs: [app.id] }, LOOK_MS), x.op("window", { app: app.id }, LOOK_MS).catch(() => ({}))]);
   return { at, app, front: { id: w.windowId ?? null, titles: [w.title].flat().filter(Boolean) } };
 }
+const AGAIN_LOOK_MS = 700;
 const open = (now, step) => things(now.at, now.app, step.kind, now.front);
 const count = (xs, title) => xs.filter((t) => (t.title ?? t) === title).length; // the title of a page that stays may change meanwhile
 
@@ -66,7 +67,10 @@ async function save(x, hands, app, item, files) {
   return !!item.window; // no question came: the file was there already
 }
 
-async function close(x, hands, now, step, files) {
+async function close(x, hands, first, step, files) {
+  // While a page loads anew Safari may tell of no other tab for a moment: "nothing else was open" is said only when a later look agrees (29 Dec 2026).
+  const none = (at) => { const p = pick(step, open(at, step), at.front.id); return !p.why && !p.hit.length; };
+  const now = none(first) ? (await until(x, first, step, (_, next) => !none(next), AGAIN_LOOK_MS)).next : first;
   const all = open(now, step), p = pick(step, all, now.front.id), { app } = now;
   if (p.why) throw new Unclear(p.why);
   if (!p.hit.length) return `Nothing else was open.`;

@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { remembered, setRemembered } from "./native-tools/remember.js";
 import { onlyBegun } from "./intent.js";
 import { soundsLike } from "./own-sound.js";
 import { askAhead } from "./aside.js";
@@ -71,6 +72,7 @@ export async function agentRoute(req, res, url, runs) {
   if (req.headers.origin) return json(res, 403, { error: "browser requests are not accepted" });
   if (req.method === "GET" && url.pathname === "/events") return events(req, res, url, runs);
   if (req.method === "GET" && url.pathname === "/agent/thread") return json(res, 200, runs.threadInfo());
+  if (req.method === "GET" && url.pathname === "/agent/rules") return json(res, 200, { rules: remembered() });
   if (req.method === "GET" && url.pathname === "/agent/decider") return json(res, 200, runs.deciderInfo());
   if (req.method === "GET" && url.pathname === "/agent/voice") {
     return json(res, 200, voiceState(agentSettings(runs.rt)));
@@ -113,6 +115,7 @@ export async function agentRoute(req, res, url, runs) {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
+    if (url.pathname === "/agent/rules") { const r = setRemembered(body.rules); return json(res, r.error ? 400 : 200, r); }
     if (url.pathname === "/agent/onshape") return json(res, 200, await connectOnshape(body));
     if (url.pathname === "/agent/clear-stage") return json(res, 200, { on: saveAgentSettings(runs.rt, { clearStage: body.on !== false })?.clearStage !== false });
     if (url.pathname === "/agent/app-limit") return json(res, 200, { most: saveAgentSettings(runs.rt, { appLimit: Number(body.most) || 0 })?.appLimit ?? 0 });

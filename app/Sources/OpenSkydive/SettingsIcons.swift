@@ -52,6 +52,12 @@ struct SettingsIcon: View {
             line(Path(roundedRect: CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.6), cornerRadius: 0.13, style: .continuous), 0.065)
             line(Path { $0.move(to: CGPoint(x: 0.37, y: 0.55)); $0.addLine(to: CGPoint(x: 0.5, y: 0.41))
                 $0.addLine(to: CGPoint(x: 0.63, y: 0.55)) }, 0.07)
+        case .rules:
+            // Three lines of a list, each with its mark.
+            for y in [0.29, 0.5, 0.71] {
+                ctx.fill(circle(0.26, y, 0.055), with: white)
+                line(Path { $0.move(to: CGPoint(x: 0.42, y: y)); $0.addLine(to: CGPoint(x: 0.76, y: y)) }, 0.075)
+            }
         case .voice:
             for (i, h) in [0.2, 0.42, 0.58, 0.42, 0.2].enumerated() {
                 let x = 0.24 + Double(i) * 0.13

@@ -14,6 +14,7 @@ import { agentSettings, moveToSonnet } from "./agent/settings.js";
 import { HiddenAgents } from "./channel/hidden.js";
 import { HiddenClaude } from "./channel/claude-hidden.js";
 import { Talker } from "./channel/claude-talker.js";
+import { CodexTalker, Talkers } from "./channel/codex-talker.js";
 import { HiddenCodex } from "./channel/codex-hidden.js";
 import { HiddenGemini } from "./channel/gemini-hidden.js";
 import { agentRoute } from "./agent/http.js";
@@ -110,8 +111,8 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs.agents = new HiddenAgents([new HiddenClaude(own), new HiddenCodex(own), new HiddenGemini(own)]);
   runs.claude = runs.agents.get("claude");
   // Answers questions while the other session works; ready from the first step of a task on.
-  runs.talker = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "talk"), model: () => runs.claude.model(agentSettings(rt)), log: (m) => rt.log(m) });
-  runs.subscribe((e) => { if (e.type === "tool" && e.state === "started" && runs.claude.child) runs.talker.warm(); });
+  runs.talker = new Talkers(new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "talk"), model: () => runs.claude.model(agentSettings(rt)), log: (m) => rt.log(m) }), new CodexTalker({ codex: runs.agents.get("codex"), log: (m) => rt.log(m) }));
+  runs.subscribe((e) => { if (e.type === "tool" && e.state === "started") runs.talker.warm(); });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));
   if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }

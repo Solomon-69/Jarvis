@@ -3,6 +3,8 @@
 // run at once through the same tools, guards and events as a planned task (AgentRun), with a scripted planner in place
 // of a model. They work with no brain connected. A request the patterns do not take whole goes to the brain as usual,
 // and so does one whose first action fails, when a built-in brain is there to take over.
+import { meaningOf } from "./sayings.js";
+import { senseOf } from "./sayings-sense.js";
 import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { parts } from "./live/split.js";
 import { soundPlan } from "./sound-rules.js"; import { onshapeCall } from "../onshape/tool.js";
@@ -169,12 +171,30 @@ const namesApp = (words, find) => {
 };
 
 /** The plan for a whole instruction, one or several instant actions joined by "and" / "then", or null. */
+/** Short orders that are plain already, said with a reason behind them: "go back, I clicked the wrong thing". */
+const PLAIN_DEEDS = /^(?:turn it (?:up|down)(?: a bit)?|mute it|zoom in|zoom out|go back|pause it|lock it)$/i;
+const TURNS = { "turn it up": "turn the volume up", "turn it down": "turn the volume down", "turn it up a bit": "turn the volume up", "turn it down a bit": "turn the volume down", "mute it": "mute", "lock it": "lock my Mac" };
+const IN_BROWSER = /\b(?:in|on|with|using) (?:safari|(?:google )?chrome|firefox|edge|arc|brave)\b/i;
+
 export function instantPlan(said, options = {}) {
   const instruction = typeof said === "string" ? heardNames(plainSpeech(said)) : said;
+  const inBrowser = IN_BROWSER.test(String(instruction ?? "")) && (options.os ?? platform.name) === "darwin" ? meaningOf(instruction, { find: options.find ?? installed }) : null;
+  if (inBrowser?.plan) return { rounds: [inBrowser.plan], check: last("Done.") }; // "geoguessr in Safari": once read as a file of that name
   const exact = planOf(instruction, options);
   if (exact) return doubtful(exact) ? null : exact;
   const plain = plainWords(instruction), found = plain && plain !== instruction ? planOf(plain, options) : null;
   if (found) return doubtful(found) ? null : found;
+  const meant = (options.os ?? platform.name) === "darwin" ? meaningOf(instruction, { find: options.find ?? installed }) : null;
+  if (meant?.plan) return { rounds: [meant.plan], check: last("Done.") };
+  const wish = meant && planOf(meant, options);
+  if (wish) return wish;
+  if ((options.os ?? platform.name) === "darwin" && typeof instruction === "string") {
+    const sense = senseOf(instruction, (c) => { const m = meaningOf(c, { find: options.find ?? installed }), own = PLAIN_DEEDS.exec(c.trim())?.[0].toLowerCase(); return typeof m === "string" ? m : own ? TURNS[own] ?? own : null; });
+    const deed = sense && (meaningOf(sense, { find: () => null }) ?? sense);
+    if (deed?.plan) return { rounds: [deed.plan], check: last("Done.") };
+    const known = deed && planOf(deed, options);
+    if (known) return known;
+  }
   const heard = (options.os ?? platform.name) === "darwin" && typeof instruction === "string" ? pressHeard(plain || instruction) : null;
   return heard ? { rounds: [[heard]], check: last("Done.") } : null;
 }

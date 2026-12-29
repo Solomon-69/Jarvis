@@ -6,6 +6,7 @@
 //   currentTask    the observer's view of what the user wants now
 // Observations, the current task and the last activity time are persisted with the agent memory
 // (agent-memory.json), so a service restart keeps them; the raw log is not.
+import { accountNote } from "./sayings.js";
 import { settled } from "./settled.js";
 import { askNote, takeAsk } from "./clarify.js";
 export { ASK_LEAD } from "./clarify.js";
@@ -175,7 +176,7 @@ const closeNote = (text) => (closesOwn(String(text ?? "")) ? "[close_opened does
 const SPEAKING = "[The user is still speaking: this is the beginning of what they ask, and the rest comes with your next tool results. Begin at once with what these words already make certain (open the app or page, find, read, compute). Leave what the rest could change. Numbers, names or a list they have not said yet are about to come: never look for them in the user's files, notes or mail, unless their words point there (\"the folder …\", \"my note about …\"). Prepare what sends, deletes or buys, and leave its last press for the end of the sentence.]";
 
 export function withContext(text, context) {
-  const lines = [context?.speaking?.open ? SPEAKING : "", context?.live?.() ?? "", rememberedNote(), rulesNote(context?.rules), teachNote(text), whereNote(text), playNote(text), closeNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
+  const lines = [context?.speaking?.open ? SPEAKING : "", context?.live?.() ?? "", rememberedNote(), rulesNote(context?.rules), teachNote(text), whereNote(text), accountNote(text), playNote(text), closeNote(text), typeof context?.recent === "string" ? context.recent : "", nowLine(text), renderContext(context), pointLine(context), earlyNote(context?.early), context?.suite ? `(This is one test of a test run the user started; do just this one. The user's rules for the run: ${String(context.suite).replace(/\s+/g, " ").slice(0, 3000)})` : "", context?.did ? `(Done already, while the user was still speaking: ${context.did}.)` : "", context?.tried ? `(Tried directly first, without you, and it did not work: ${String(context.tried).slice(0, 200)}. Do it another way.)` : "", askNote(takeAsk(text))].filter(Boolean);
   const body = withPlaybooks(settled(text));
   const said = lines.length ? `${lines.join("\n")}\n${body}` : body;
   return typeof context?.lookedUp?.text === "string" ? `${context.lookedUp.text}\n\n${said}` : said; // lookahead.js: before the words, which then decide what is done with it

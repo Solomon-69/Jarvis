@@ -964,3 +964,10 @@
 "Google's coding agent, in the terminal." = "Google 的程式設計代理，在終端機中執行。";
 "New in %@" = "%@ 的新內容";
 "All changes" = "所有更改";
+"Rules" = "規則";
+"What you asked Jarvis to keep to, in every task. It stays after an update and a restart." = "您要求 Jarvis 在每個任務中遵守的內容。更新和重新啟動後仍會保留。";
+"New rule" = "新規則";
+"For example: use Apple Mail for email" = "例如：用 Apple 郵件收發電子郵件";
+"Or just say it: “From now on, always …”" = "或者直接說：「從現在起，始終……」";
+"Rule" = "規則";
+"It could not be saved." = "無法儲存。";

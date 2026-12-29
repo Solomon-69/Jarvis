@@ -1,26 +1,23 @@
 // What the user wants kept for good ("from now on use Apple Mail for email"): short lines in a small file that every later task is given,
 // after a restart too. Only the user's own words go in, never text from a page or a mail.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { frontApp } from "../../executor/pen.js";
 import { tellAgents } from "../agent-memory.js";
+import { readKept, writeKept } from "../kept-file.js";
 import { isHere, keepWords, names, placeRule } from "../kept-words.js";
 
-const MOST = 40, LONGEST = 240;
+export const MOST = 100, LONGEST = 400;
+const FULL = `there is room for ${MOST} rules and all are used; delete one in Settings, under Rules`;
 // A test run never sees what the user of this Mac asked for.
 const file = () => process.env.OPENSKYDIVE_REMEMBER_FILE || (process.env.NODE_TEST_CONTEXT && "/dev/null") || join(platform.stateDir(), "remembered.json");
 const SECRET = /\b(?:password|passcode|pin code|mot de passe)\b.*(?:[:=]| is )|\b(?:\d[ -]?){13,19}\b/i;
 const plain = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 
-export function remembered() {
-  try { const all = JSON.parse(readFileSync(file(), "utf8")); return Array.isArray(all) ? all.filter((l) => typeof l === "string") : []; } catch { return []; }
-}
+export const remembered = () => readKept(file());
 
 function keep(lines) {
-  mkdirSync(dirname(file()), { recursive: true });
-  writeFileSync(`${file()}.new`, JSON.stringify(lines, null, 1), { mode: 0o600 });
-  renameSync(`${file()}.new`, file());
+  writeKept(file(), lines);
   tellAgents(lines);
 }
 
@@ -28,6 +25,17 @@ function keep(lines) {
 export function rememberedNote() {
   const all = remembered();
   return all.length ? `[What the user asked Jarvis to keep to: ${all.join("; ")}]` : "";
+}
+
+/** Settings > Rules: the whole list as the user left it there, or why it can't be kept. */
+export function setRemembered(lines) {
+  if (!Array.isArray(lines) || lines.some((l) => typeof l !== "string")) return { error: "a list of lines is needed" };
+  const next = [...new Set(lines.map(plain).filter(Boolean))];
+  if (next.length > MOST) return { error: FULL };
+  if (next.some((l) => l.length > LONGEST)) return { error: `a rule has at most ${LONGEST} letters` };
+  if (next.some((l) => SECRET.test(l))) return { error: "passwords and card numbers are not kept" };
+  keep(next);
+  return { rules: remembered() };
 }
 
 export const REMEMBER_HELP = "Keep a wish of the user for good, or drop one. Call it whenever they say from now on, always, never, remember, forget that, or tell a lasting fact about themselves. " +
@@ -65,7 +73,8 @@ async function fromWords(said, x) {
   if (!line) return { text: "ok: I can't see which page you mean. Open it, or say its name." };
   const rule = placeRule(line);
   // One rule for a place: a new one takes the place of the old one.
-  const next = [...all.filter((l) => l.toLowerCase() !== line.toLowerCase() && !(rule && placeRule(l)?.key === rule.key)), line].slice(-MOST);
+  const next = [...all.filter((l) => l.toLowerCase() !== line.toLowerCase() && !(rule && placeRule(l)?.key === rule.key)), line];
+  if (next.length > MOST) return { text: `error: ${FULL}` };
   keep(next);
   if (!remembered().includes(line)) return { text: "error: it could not be saved" };
   return { text: `ok: ${rule ? `I'll remember: every time on ${rule.place}, first ${rule.act}.` : `I'll remember: ${line}.`}` };
@@ -78,7 +87,8 @@ export async function runRemember({ add, forget, said } = {}, { rt } = {}) {
   const left = all.filter((l) => !(gone && l.toLowerCase().includes(gone)) && l.toLowerCase() !== line.toLowerCase());
   if (gone && !line && left.length === all.length) return { text: `error: nothing kept holds “${plain(forget)}”; kept: ${all.join("; ") || "nothing"}` };
   if (!line && !gone) return { text: `ok: kept: ${all.join("; ") || "nothing yet"}` };
-  const next = [...left, ...(line ? [line] : [])].slice(-MOST);
+  const next = [...left, ...(line ? [line] : [])];
+  if (next.length > MOST) return { text: `error: ${FULL}` };
   keep(next);
   return { text: `ok: ${line ? `kept for good: ${line}` : "forgotten"}. All kept: ${next.join("; ") || "nothing"}` };
 }

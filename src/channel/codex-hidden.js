@@ -168,6 +168,7 @@ export class HiddenCodex extends HiddenAgent {
       if (!this.thread) child.kill();
       return;
     }
+    if (this.talker?.event(e)) return;
     if (e.id !== undefined && e.method === "item/tool/call") return void this.tool(child, e.id, e.params ?? {});
     // It has nothing to ask the person: whatever it requests besides the app's tools is declined.
     if (e.id !== undefined) { child.stdin.write(`${JSON.stringify({ id: e.id, error: { code: -32601, message: "not available" } })}\n`); return; }

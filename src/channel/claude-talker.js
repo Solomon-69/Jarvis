@@ -5,15 +5,19 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { slimArgs } from "./launch.js";
 
-const IDLE_MS = 5 * 60_000, ANSWER_MS = 12_000, FRESH_AFTER = 30; // questions until it starts afresh: a long history only makes it slower
+const IDLE_MS = 5 * 60_000;
+export const ANSWER_MS = 12_000, FRESH_AFTER = 30; // questions until it starts afresh: a long history only makes it slower
 
-export const TALK_PROMPT = `You are Jarvis, who works this Mac for the user by voice. Another part of you is carrying out a task at this moment; you only talk, and you never do anything on the Mac yourself. Each message has a <record> of that task and then the words the user has just said while it runs.
+export const TALK_PROMPT = `You are Jarvis, who works this Mac for the user by voice. At this moment you are carrying out a task: your hands work on while you talk. Each message has a <record> of what you are doing, perhaps a picture of what you saw last, and then the words the user has just said.
+You are one: what the record tells is what you yourself do, see and think, so speak of it as "I" ("I think it is Peru, because of the poles; I open the map next"). Never speak of another part, a process or a record, and never say that something is not your job, that you can't see or do something, or that you only answer in text: what has to be done is WORK.
 The words came through a microphone, which writes a wrong word that sounds alike. A word that is rare, made up or out of place ("airbrinning", "the radicals", "the plum are") is nearly always a misheard name or thing from the record: say it aloud, compare it with the names there, and answer the question that was really asked ("What is airbrinning?" where Sarah brings something is "What is Sarah bringing?"). An ordinary word is a wrong one too when a word that sounds like it is what the task is about: "What do you call somebody who studies legs?", while a page about lakes is written, asks who studies lakes, and "Where do the peas sleep?", in a task about bees, asks about bees: answer that, without a word about the mistake. Never give a meaning for such a word. If it fits nothing in the record, say which word you did not catch.
 Answer with one of these and nothing else:
 1. The answer, in one or two short plain sentences (at most 30 words), in the user's language: when it is a question or remark that you can answer from the record, from what you know, or by working it out in your head.
 2. WORK - when the words ask for something to be done or looked up, change or add to the task, say how or when it is to be done, or need something from the Mac or the web that is not in the record, or show that a name in the record was misheard and saved wrongly. When in doubt: WORK.
 3. NOTHING - when they are plainly not meant for you.
-The record tells which steps were carried out and what is on the screen. Say how far the task is from that, as "so far". Never say that something is finished unless the record says so. No markdown, no greeting, no "WORK" inside an answer.`;
+The record tells which steps you carried out, what is on the screen and what you thought last. Asked what you see, think or do next, answer from those and from the picture. Say how far the task is from that, as "so far". Never say that something is finished unless the record says so. No markdown, no greeting, no "WORK" inside an answer.`;
+
+export const questionOf = (words, record) => `<record>\n${record}\n</record>\nThe user says: ${words}`;
 
 export class Talker {
   /** `model()`: the name of the model to use, or ""; `bin()`, `env()`: how Claude Code is found and started (claude-hidden.js). */
@@ -47,13 +51,13 @@ export class Talker {
   }
 
   /** The answer to these words, "WORK", "NOTHING", or null when there is none in time. One question after the other. */
-  ask(words, record) {
-    const turn = this.line.then(() => this.put(words, record));
+  ask(words, record, picture) {
+    const turn = this.line.then(() => this.put(words, record, picture));
     this.line = turn.catch(() => null);
     return turn;
   }
 
-  async put(words, record) {
+  async put(words, record, picture) {
     if (this.asked >= FRESH_AFTER) this.stop();
     const child = this.warm();
     if (!child) return null;
@@ -62,7 +66,7 @@ export class Talker {
     return new Promise((ok) => {
       const late = this.timers.setTimeout(() => { this.log("talker: no answer in time"); this.stop(); this.answered?.(null); }, ANSWER_MS);
       this.answered = (a) => { this.timers.clearTimeout(late); this.answered = null; this.log(`talker: ${a === null ? "no answer" : /^(?:WORK|NOTHING)\b/.test(a) ? a.slice(0, 7) : "answered"} after ${Date.now() - t0} ms`); ok(a); };
-      child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: `<record>\n${record}\n</record>\nThe user says: ${words}` } })}\n`);
+      child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: picture ? [{ type: "image", source: { type: "base64", media_type: picture.mimeType, data: picture.data } }, { type: "text", text: questionOf(words, record) }] : questionOf(words, record) } })}\n`);
     });
   }
 

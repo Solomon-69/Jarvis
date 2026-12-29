@@ -964,3 +964,10 @@
 "Google's coding agent, in the terminal." = "Google 的编程智能体，在终端中运行。";
 "New in %@" = "%@ 的新内容";
 "All changes" = "全部更改";
+"Rules" = "规则";
+"What you asked Jarvis to keep to, in every task. It stays after an update and a restart." = "您要求 Jarvis 在每个任务中遵守的内容。更新和重启后仍会保留。";
+"New rule" = "新规则";
+"For example: use Apple Mail for email" = "例如：用 Apple 邮件收发电子邮件";
+"Or just say it: “From now on, always …”" = "或者直接说：“从现在起，始终……”";
+"Rule" = "规则";
+"It could not be saved." = "无法保存。";

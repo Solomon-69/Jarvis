@@ -45,7 +45,7 @@ export function halves(words) {
 
 // What the user said earlier is asked for again ("which day did I say the rubbish goes out?", 27 Dec 2026: it stood after the 300 letters
 // that were kept, and the answer took half a minute): their words are kept whole, as far as anybody speaks in one go.
-const STEPS = 14, SCREEN = 1800, SAID = 1600, EARLIER = 6;
+const STEPS = 14, SCREEN = 1800, SAID = 1600, EARLIER = 6, THOUGHT = 300;
 const brief = (s) => { const v = JSON.stringify(s); return v.length > 110 ? `${v.slice(0, 107)}…` : v; };
 const cut = (s, n) => { const t = String(s ?? ""); return t.length > n ? `${t.slice(0, n)}…` : t; };
 
@@ -60,12 +60,24 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
     `${run.result ? "The last task, which is finished" : `The task, running for ${Math.round((now - (run.stats?.started ?? now)) / 1000)} s and not finished`}: ${(run.told ?? run.said ?? [run.instruction]).map((s) => `“${s}”`).join(" Then: ")}`,
     run.result?.text ? `What Jarvis said at its end: “${cut(run.result.text, 400)}”` : "",
     steps.length ? `Steps carried out so far (${steps.length}${steps.length > most ? `, the last ${most}` : ""}):\n${steps.slice(-most).join("\n")}` : "No step was carried out yet.",
+    run.thought ? `What you thought ${Math.round((now - run.thought.at) / 1000)} s ago: ${cut(run.thought.text, THOUGHT)}` : "",
     screen ? `On the screen of ${last[0]} when it last looked:\n${screen}` : "",
   ].filter(Boolean).join("\n");
 }
 
+const PICTURE_MS = 90_000;
+/** The newest picture the task got, while it still shows what is there. */
+export const lastPicture = (run, now = Date.now()) => (run.seen && now - run.seen.at < PICTURE_MS ? { data: run.seen.data, mimeType: run.seen.mimeType } : undefined);
+
+/** What a call of the task leaves for the one who talks: its thought, and the picture it came back with. */
+export function noteForTalk(run, args, result, now = Date.now()) {
+  if (typeof args?.why === "string" && args.why.trim()) run.thought = { text: args.why.trim(), at: now };
+  const p = result?.content?.findLast?.((c) => c.type === "image" && c.data);
+  if (p) run.seen = { data: p.data, mimeType: p.mimeType ?? "image/png", at: now };
+}
+
 const ROOM = "\n(The microphone hears everybody in the room, and these words do not say that they are for you. When they fit the task or change what it is about, they are: WORK, or the answer. When they have nothing to do with it: NOTHING.)";
-const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) }));
+const put = (runs, run, words, doubted) => runs.talker.ask(doubted ? words + ROOM : words, record(run, { before: (runs.memory?.load?.() ?? []).slice(-EARLIER) }), lastPicture(run));
 
 /** A question that sounds finished is thought about at once, while the app still waits whether more comes (about a second): the same words
  *  then find their answer on the way. One guess at a time; other words are asked anew. */
