@@ -94,6 +94,8 @@ function single(t, find, prev) {
   if (/^(?:toggle|switch) (?:the )?appearance$/i.test(t)) return { rounds: [[call("system_appearance", { mode: "toggle" })]], check: last("Done.") };
   const vol = (v) => ({ rounds: [[call("mac_settings", { volume: String(v) })]], check: last("Done.") });
   if ((m = /^(?:set |turn |change |put )?(?:the )?(?:sound )?volume (?:to |at )?(\d{1,3})\s*(?:%|per ?cent)?$/i.exec(t)) && Number(m[1]) <= 100) return vol(m[1]);
+  // "your": Jarvis's own voice, not the sound of the Mac.
+  if ((m = /^(?:turn|switch) (?:(off|on) your (?:sounds?|voice|speech)|your (?:sounds?|voice|speech) (off|on))(?: again)?$/i.exec(t))) return { rounds: [[call("change_settings", { speak_replies: /on/i.test(m[1] ?? m[2]) })]], check: last("Done.") };
   if (/^(?:turn (?:the )?(?:volume|sound) up|turn up (?:the )?(?:volume|sound)|(?:make it )?louder|volume up)$/i.test(t)) return vol("up");
   if (/^(?:turn (?:the )?(?:volume|sound) down|turn down (?:the )?(?:volume|sound)|(?:make it )?quieter|volume down)$/i.test(t)) return vol("down");
   if (/^(?:mute|mute (?:the |my )?(?:mac|sound|volume|computer)|turn (?:the )?sound off|turn off (?:the )?sound)$/i.test(t)) return vol("mute");

@@ -96,3 +96,9 @@ test("the bar's own settings are not something the user pointed at, and a readab
     assert.equal(readsAsRequest({ ...runs, rt: { cfg: { agent: { instant: false } } } }, "Open calculator and add 12 and 44"), false);
   } finally { if (was !== undefined) process.env.OPENSKYDIVE_INSTANT = was; }
 });
+
+test("your sounds are Jarvis's voice, the sound is the Mac's", () => {
+  const first = (t) => instantPlan(t, { find: () => null, os: "darwin" })?.rounds[0][0];
+  assert.deepEqual(first("Turn off your sounds."), { name: "change_settings", args: { speak_replies: false } }); assert.deepEqual(first("Turn your voice on again."), { name: "change_settings", args: { speak_replies: true } });
+  assert.deepEqual(first("Turn off the sound."), { name: "mac_settings", args: { volume: "mute" } });
+});

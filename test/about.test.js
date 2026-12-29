@@ -16,3 +16,9 @@ test("the version to be built is in the list or the one before is", () => {
   const v = /^VERSION=([\d.]+)/m.exec(readFileSync(new URL("../tools/version.sh", import.meta.url), "utf8"))[1];
   assert.ok(news().some((n) => n.version === v));
 });
+
+test("the version and what is new, asked in one sentence", () => {
+  const all = [{ version: "1.9", line: "A pointer.", changes: ["A name."] }];
+  assert.equal(aboutAnswer("What version are you, and what is new in it?", "1.9", all), "I am version 1.9. New in version 1.9: A pointer. A name.");
+  assert.equal(aboutAnswer("What version are you and what is the weather?", "1.9", all), null);
+});

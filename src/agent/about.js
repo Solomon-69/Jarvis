@@ -17,6 +17,8 @@ const VERSION = /^(?:(?:what|which) version (?:are you|of (?:jarvis|you) (?:is t
 /** The answer, or null when that is not the question. `version` is the running one. */
 export function aboutAnswer(text, version = RUNNING, all = news()) {
   const p = plain(text), mine = all.find((n) => n.version === version) ?? all[0];
+  const two = /^(.+?) and (.+?)(?: in it)?$/.exec(p); // "which version are you, and what is new in it?" took 25 s of searching (29 Dec 2026)
+  if (two && VERSION.test(two[1]) && NEW.test(two[2])) return [aboutAnswer(two[1], version, all), aboutAnswer(two[2], version, all)].filter(Boolean).join(" ") || null;
   if (VERSION.test(p)) return version ? `I am version ${version}.` : null;
   if (!NEW.test(p) || !mine) return null;
   return `New in version ${mine.version}: ${[mine.line, ...mine.changes].slice(0, 4).join(" ")}`;

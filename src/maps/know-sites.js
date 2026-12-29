@@ -2,7 +2,7 @@
 // own keys (their help pages, 26 Dec 2026): no finished task, no answers, nothing about a person. Used like know.js.
 const GEOGUESSR = {
   of: /(?:^|\.)geoguessr\.com$/,
-  always: "Start a game by its address: geoguessr.com/maps/world (or geoguessr.com/maps/<name>), press PLAY, all in one act that ends with {geo: \"look\"}. geo is the step for a round: "
+  always: "Start a game by its address: geoguessr.com/maps/world (A Community World: geoguessr.com/maps/62a44b22040f04bd36e8a914, An Arbitrary World: geoguessr.com/maps/6089bfcff6a0770001f645dd), press PLAY, all in one act that ends with {geo: \"look\"}. geo is the step for a round: "
     + "{geo: \"look\"} brings the full circle in three pictures, and three more from further along the road; {geo: {read: [2, 640, 300]}} the same place closer: picture 2 at x 640, y 300 (they are 1200 wide), for a sign; {geo: {go: \"ahead\", times: 6}} drives along the road and looks around again (or \"back\"); "
     + "{geo: {pin: [-34.21, 116.14], within: 60}} (within: how many km you may honestly be off) puts the pin at latitude, longitude, guesses, tells the points, opens the next round and brings its pictures (if you are unsure it first shows you more): then answer with the next geo at once. Never scroll, drag or click the map yourself. "
     + "Play from the pictures alone: no search, no Maps, no other page, nothing the page says in words about the place. Only single player and private games with friends; never ranked games.",
