@@ -122,6 +122,18 @@ enum AppResolver {
         if let app = pick(byID) {
             return ResolvedApp(pid: app.processIdentifier, name: displayName(for: app, fallback: query), bundleID: app.bundleIdentifier ?? query, runningApp: app)
         }
+        if let known = nameLock.withLock({ byName[query] }), Date().timeIntervalSince(known.at) < nameLife, !known.app.runningApp.isTerminated { return known.app }
+        guard let found = findByName(query) else { return nil }
+        nameLock.withLock { byName = byName.filter { Date().timeIntervalSince($0.value.at) < nameLife }; byName[query] = (found, Date()) }
+        return found
+    }
+
+    /// Looking through every running app and its Info.plist took 45 ms, and every click asked again: 50 clicks in an app called by its name took 3.6 s, by its id
+    /// 1.4 (29 Dec 2026). An answer is good for a second, as long as that app runs.
+    private static let nameLock = NSLock(), nameLife: TimeInterval = 1
+    private static var byName: [String: (app: ResolvedApp, at: Date)] = [:]
+
+    private static func findByName(_ query: String) -> ResolvedApp? {
         let lower = query.lowercased()
         let matches = NSWorkspace.shared.runningApplications.filter { app in
             let name = app.localizedName ?? ""
