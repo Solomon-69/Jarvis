@@ -3,7 +3,7 @@
 import { runWebGo } from "../live/web-tools.js";
 import { addressOf, wantedMap } from "./maps.js";
 import { startedGame } from "./own-games.js";
-import { setExact, wantsExact } from "./exact.js";
+import { applyStyle, freshStyle, styleIn } from "./styles.js";
 
 const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, PRESS_AGAIN_MS = 900;
 const SITE = "Safari";
@@ -52,8 +52,8 @@ export const beginning = (rt) => { const it = opening.get(rt?.engine?.x ?? rt?.e
 export function beginGame(rt, words) {
   const x = rt?.engine?.x ?? rt?.executor;
   if (typeof x?.go !== "function") return null;
-  const map = wantedMap(words), exact = wantsExact(words);
-  if (map || exact) setExact(x, exact); // for this game; said without a map it counts for the one that is open
+  const map = wantedMap(words);
+  if (map) freshStyle(x, words); else applyStyle(x, styleIn(words)); // said without a map it counts for the game that is open
   if (!map) return null;
   openGame(rt, map);
   return `GeoGuessr is opening on the map “${map.name}” and Play is pressed for you. Your first step is {geo: "look"}: it waits for the round`;

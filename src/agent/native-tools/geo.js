@@ -7,9 +7,10 @@ import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
 import { GUIDE, isExact, LEFT, NOT_YET } from "../geoguessr/exact.js";
+import { styleOf } from "../geoguessr/styles.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, ENOUGH_S = 40, MATCHED_KM = 0.3;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, ENOUGH_S = 40;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -114,6 +115,7 @@ export async function runGeo(args = {}, ctx = {}) {
   if (!x?.capture) return { text: "error: this works only with the browser on this Mac" };
   const a = typeof args === "string" ? (/^guess$/i.test(args) ? { guess: true } : /^start$/i.test(args) ? { start: true } : { look: args }) : { ...args };
   const clock = clockOf(x), exact = isExact(x), named = Array.isArray(a.pin) ? a.pin : a.best ?? (Array.isArray(a.map) && !clock.best ? a.map : undefined);
+  if (styleOf(x).explain) explain(x, a.because, ctx);
   think(x, { because: a.because ?? ctx.agent?.thought?.text, best: named, within: a.within });
   try {
     const own = await clock.begin(named);
@@ -133,6 +135,15 @@ function told(x, r) {
   if (guided.has(x)) return r.round ? " Going for 5,000 as before: the exact spot, by what exists only once and by the shape of the roads on the game's map." : "";
   guided.add(x);
   return ` ${GUIDE}`;
+}
+
+/** "Explain as you go": each new clue, what it means and what else it could be, in a box beside the game (and spoken when answers are spoken). */
+const explained = new WeakMap();
+function explain(x, because, { agent }) {
+  const text = String(because ?? "").trim();
+  if (!text || explained.get(x) === text || !agent?.emit) return;
+  explained.set(x, text);
+  agent.emit({ type: "aside", text, beside: true });
 }
 
 /** A round has opened: its clock and its notes begin. */
@@ -165,7 +176,7 @@ async function step(a, { rt, signal } = {}) {
     } else { const it = beginning(rt); if (it) { it.used = true; await it.done; map = it.name; said.push(`${map} is open`); } }
     if (map) { guided.delete(x); forgetView(x); }
     stop();
-    a.quick ||= await races(x, app);
+    a.quick ||= styleOf(x).fast || await races(x, app);
     const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
     if (a.map || (exact && a.pin && !byPicture)) {
       const { image, zoom } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
@@ -204,7 +215,7 @@ async function step(a, { rt, signal } = {}) {
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
     const left = (CAREFUL_MS - (Date.now() - clockOf(x).from)) / 1000;
-    if (exact && clockOf(x).from && left > ENOUGH_S && !(Number(a.within) <= MATCHED_KM)) return { text: `ok: not guessed yet, there is time and the spot is not matched. ${NOT_YET}` };
+    if (exact && clockOf(x).from && left > ENOUGH_S && !(Array.isArray(a.matched) && a.matched.filter((m) => String(m).trim().length > 9).length > 1)) return { text: `ok: not guessed yet, there is time and the spot is not matched. ${NOT_YET}` };
     unsure.set(x, 0);
     const at = byPicture ? null : coordinates(a.pin);
     if (at && onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
