@@ -12,9 +12,24 @@ function wanted(words) {
   return heading ? new RegExp(`^\\s*heading\\b.*${esc(said)}`, "m") : said;
 }
 
+/** Spaces that look like one and are another (a French "26 301" has a narrow one), and marks that nobody sees. */
+const SPACES = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, UNSEEN = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+const seenAs = (s) => String(s).replace(UNSEEN, "").replace(SPACES, " ");
+/** A number of a million or more, or one written with spaces: its groups stand with spaces, commas, points or apostrophes, as the app likes. */
+const GROUPED = /^\s*(?:\d{1,3}(?:[ ,.'’]\d{3}){2,}|\d{1,3}(?: \d{3})+)\s*$/;
+
+/** The same words in another dress, or one of several ("DESCEND|SURFACE|RESULT", as in read). A wait for them ended after 3 s and more with the words on the
+ * screen, and Claude had to look again (28 and 29 Dec 2026). */
+function isThereOtherwise(tree, words) {
+  const text = seenAs(withoutNumbers(tree)), said = seenAs(words);
+  if (GROUPED.test(said)) return new RegExp(`(?<![\\d.,:])${said.trim().split(/[ ,.'’]/).join("[ ,.'’]?")}(?![\\d]|[.,:]\\d)`, "m").test(text);
+  if (said.includes("|")) { const each = said.split("|").map((w) => w.trim()); return each.length > 1 && each.every((w) => w.length > 1) && each.some((w) => isOnScreen(tree, w)); }
+  return said !== words || text !== withoutNumbers(tree) ? text.includes(said) : false;
+}
+
 export function isOnScreen(tree, words) {
   const text = withoutNumbers(tree), w = wanted(String(words));
   if (typeof w !== "string") return w.test(text) || (/^#/.test(words) && text.includes(words)); // a page may really say "# 25"
   // The words as the raw tree has them count too: a step may name a line with its number.
-  return text.includes(w) || String(tree).includes(w);
+  return text.includes(w) || String(tree).includes(w) || (!/^#/.test(words) && isThereOtherwise(tree, String(words)));
 }

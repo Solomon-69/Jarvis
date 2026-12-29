@@ -25,3 +25,15 @@ test("a heading that counts is waited for", () => {
   const c = countingTowards("# 25"); c(page(3));
   assert.equal(c(page(4)), true);
 });
+
+test("the same words in another dress are on the screen too, and nothing else is", () => {
+  assert.equal(isOnScreen("\t3 text \u200e26\u202f301\u202f282\u202f034", "26 301 282 034"), true, "narrow spaces of a French number");
+  assert.equal(isOnScreen("\t3 text 26,301,282,034", "26 301 282 034"), true);
+  assert.equal(isOnScreen("\t3 text 126,301,282,034", "26 301 282 034"), false);
+  assert.equal(isOnScreen("\t3 text 26,301,282,034,5", "26 301 282 034"), false);
+  assert.equal(isOnScreen("\t3 text 1.234", "1,234"), false, "a decimal is no thousand");
+  assert.equal(isOnScreen("\t3 text From SEK\u00a0240", "SEK 2"), true);
+  assert.equal(isOnScreen("\t3 button SURFACE", "DESCEND|SURFACE|RESULT|SEE "), true, "one of several, as in read");
+  assert.equal(isOnScreen("\t3 button Dive", "DESCEND|SURFACE|RESULT|SEE "), false);
+  assert.equal(isOnScreen("\t3 text a|b", "x|"), false);
+});
