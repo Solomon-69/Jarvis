@@ -3,7 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { placePin } from "../../maps/pin.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12, FURTHER = 8;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -38,6 +38,23 @@ async function around(x, app, stop) {
   return all;
 }
 
+/** Drives along the road, facing the way the round began. */
+async function drive(x, app, times, back, stop) {
+  const t = turned.get(x) ?? 0;
+  if (t) { await turn(x, app, ((4 - t) % 3) - 1); await sleep(SETTLE_MS); }
+  for (let i = 0; i < times; i++) { stop(); await x.key(app, back ? "down" : "up"); await sleep(GO_MS); }
+}
+
+/** What a round shows at once: the full circle where it began and, unless it is a race, once more some way along the road. Told to look longer the AI
+ *  pinned from the first pictures all the same, and lost up to 450 points a round (29 Dec 2026); so the second look comes by itself. */
+async function opening(x, app, quick, stop) {
+  const here = await around(x, app, stop);
+  if (quick) return { text: ALL, images: here };
+  await drive(x, app, FURTHER, false, stop);
+  await sleep(FRESH_MS);
+  return { text: `${ALL} Pictures 4 to 6: the same, ${FURTHER} moves further along the road. ${MORE}`, images: [...here, ...await around(x, app, stop)] };
+}
+
 /** After the guess: the points, once they no longer count up. */
 async function points(x, app) {
   const after = (ls, name) => { const i = ls.findIndex((l) => new RegExp(`Value: ${name}$`).test(l)); return i < 0 ? null : /Value: ([\d.,\s]+)/.exec(ls.slice(i + 1, i + 5).find((l) => /Value: [\d.,\s]+$/.test(l)) ?? "")?.[1].trim() ?? null; };
@@ -53,6 +70,7 @@ async function points(x, app) {
   return { points: was, distance: null, last: false };
 }
 
+const MORE = "Read a sign, a plate or a shop closer (pictures 4 to 6 are what is in front now, numbered 1 to 3) or drive on when the region is not sure; then pin.";
 const ALL = "Three pictures, together the full circle: ahead, then each a third further right.";
 
 export async function runGeo(args = {}, { rt, signal } = {}) {
@@ -75,12 +93,12 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
       }
       if (a.go) {
         const times = Math.max(1, Math.min(MOST_STEPS, Math.round(Number(a.times) || 4)));
-        if (turned.get(x)) { await turn(x, app, ((4 - turned.get(x)) % 3) - 1); await sleep(SETTLE_MS); }
-        for (let i = 0; i < times; i++) { stop(); await x.key(app, /back/i.test(a.go) ? "down" : "up"); await sleep(GO_MS); }
+        await drive(x, app, times, /back/i.test(a.go), stop);
         said.push(`moved ${times} times ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
       }
       await sleep(FRESH_MS);
-      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${ALL}`, images: await around(x, app, stop) };
+      const o = await opening(x, app, a.quick || a.go, stop);
+      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images };
     }
     said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
@@ -97,6 +115,7 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
     if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen.`, images: [await shot(x, app)] }; }
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)] };
     await sleep(FRESH_MS);
-    return { text: `ok: ${said.join("; ")}. Next round. ${ALL}`, images: await around(x, app, stop) };
+    const o = await opening(x, app, a.quick, stop);
+    return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images };
   } catch (e) { return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }
