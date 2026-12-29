@@ -28,7 +28,7 @@ struct UpdateSection: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("New in \(version)").font(.system(size: 13, weight: .semibold))
                         Spacer(minLength: 8)
-                        Link("All changes", destination: page).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.sky)
+                        Link("All changes", destination: page).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.link)
                     }
                     Text(verbatim: line).font(.system(size: 12.5)).foregroundStyle(.secondary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
                 }

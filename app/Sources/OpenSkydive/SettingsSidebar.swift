@@ -1,6 +1,6 @@
-// The Settings sidebar, laid out like System Settings: the app row on top, then the panes in groups with
-// their drawn icons. Also the page frame every pane uses: a header card (large icon, title, one sentence)
-// above the pane's grouped form.
+// The Settings sidebar: the app row on top, close under it the panes in groups with their drawn icons (rows of our own, because a List
+// keeps a whole empty row between groups). Also the page frame every pane uses: a large heading (icon, title, one sentence) above the
+// pane's grouped form.
 import SwiftUI
 
 struct SettingsSidebar: View {
@@ -8,35 +8,33 @@ struct SettingsSidebar: View {
     @Binding var selection: SettingsPane
     let query: String
 
+    @FocusState private var focused: Bool
+
     var body: some View {
-        List(selection: Binding(get: { selection }, set: { if let p = $0 { selection = p } })) {
-            if query.isEmpty {
-                // Not a tagged row: a second selectable row for Service would highlight with it.
-                Button { selection = .service } label: { appRow }.buttonStyle(.plain)
-            }
-            // One list with an empty row between the meaning groups, as in System Settings: a section per
-            // group would add the sidebar's own section spacing, wider still.
-            ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                if index > 0 || query.isEmpty { groupGap }
-                ForEach(group) { pane in
-                    row(pane).tag(pane)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                if query.isEmpty { SidebarRow(selected: false, tall: true) { selection = .service } content: { appRow }.padding(.bottom, 6) }
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    ForEach(group) { pane in
+                        SidebarRow(selected: selection == pane) { selection = pane } content: {
+                            HStack(spacing: 9) { SettingsIcon(pane: pane, size: 22); Text(pane.title).font(.system(size: 13, weight: selection == pane ? .semibold : .regular)) }
+                        }
+                        .accessibilityAddTraits(selection == pane ? .isSelected : [])
+                    }
+                    if index < groups.count - 1 { Color.clear.frame(height: 9).accessibilityHidden(true) }
                 }
+                if groups.isEmpty { Text("No results for “\(query)”").foregroundStyle(.secondary).padding(10) }
             }
-            if groups.isEmpty {
-                Text("No results for “\(query)”").foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 12)
         }
-        .listStyle(.sidebar)
-    }
-
-    /// An empty, unselectable row. The sidebar keeps every row at its minimum row height (about 28 pt; neither
-    /// defaultMinListRowHeight nor sidebarRowSize lowers it), so the gap is one blank row.
-    private var groupGap: some View {
-        Color.clear.frame(height: 1).selectionDisabled().accessibilityHidden(true)
-    }
-
-    private func row(_ pane: SettingsPane) -> some View {
-        Label { Text(pane.title) } icon: { SettingsIcon(pane: pane, size: 22) }.labelStyle(SidebarRowLabel())
+        .scrollIndicators(.never)
+        .focusable().focused($focused).focusEffectDisabled()
+        .onMoveCommand { way in
+            let all = groups.flatMap { $0 }
+            guard let i = all.firstIndex(of: selection), way == .up || way == .down else { return }
+            selection = all[min(max(i + (way == .down ? 1 : -1), 0), all.count - 1)]
+        }
+        .animation(.snappy(duration: 0.22), value: selection)
     }
 
     private var groups: [[SettingsPane]] {
@@ -66,14 +64,27 @@ struct SettingsSidebar: View {
     }
 }
 
-/// Icon and title with System Settings' spacing.
-private struct SidebarRowLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 8) { configuration.icon; configuration.title }.padding(.vertical, 1)
+/// One line of the sidebar: a rounded field that answers the pointer and is filled while its page is open.
+private struct SidebarRow<Content: View>: View {
+    let selected: Bool
+    var tall = false
+    let action: () -> Void
+    @ViewBuilder var content: Content
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            content.frame(maxWidth: .infinity, minHeight: tall ? 40 : 32, alignment: .leading).padding(.horizontal, 8)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(selected ? Color(hex: BrandPalette.azure).opacity(0.28) : Color.primary.opacity(hover ? 0.07 : 0)))
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover)
     }
 }
 
-/// A pane's page: the header card, then the pane's sections in one grouped form on the window glass.
+/// A pane's page: the heading, then the pane's sections in one grouped form on the window glass.
 struct SettingsPage<Content: View>: View {
     let pane: SettingsPane
     @ViewBuilder var content: Content
@@ -81,8 +92,8 @@ struct SettingsPage<Content: View>: View {
     var body: some View {
         ScrollViewReader { proxy in
             Form {
-                Section { SettingsPageHeader(pane: pane) }
-                content
+                Section { SettingsPageHeader(pane: pane).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 4, trailing: 2)) }
+                content.buttonStyle(PillStyle())
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
@@ -106,10 +117,10 @@ struct SettingsPageHeader: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            SettingsIcon(pane: pane, size: 44)
+            SettingsIcon(pane: pane, size: 54)
             VStack(alignment: .leading, spacing: 2) {
-                Text(pane.title).font(.system(size: 19, weight: .bold))
-                Text(pane.summary).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(pane.title).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(pane.summary).font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

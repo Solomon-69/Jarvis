@@ -121,3 +121,26 @@ struct PillButton: View {
         }
     }
 }
+
+/// Every button in Settings: the same capsule, grey, blue for the step to take next, red words for what deletes.
+struct PillStyle: ButtonStyle {
+    /// The step to take next: blue.
+    var accent = false
+    func makeBody(configuration: Configuration) -> some View { Pill(configuration: configuration, accent: accent) }
+
+    private struct Pill: View {
+        let configuration: Configuration, accent: Bool
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+
+        var body: some View {
+            configuration.label.font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                .foregroundStyle(accent ? Color.white : configuration.role == .destructive ? Color.red : Color.primary)
+                .padding(.horizontal, 13).frame(minHeight: 28)
+                .background(Capsule().fill(accent ? Color(hex: BrandPalette.accent).opacity(hover && enabled ? 0.86 : 1) : Color.primary.opacity(hover && enabled ? 0.17 : 0.1))).contentShape(Capsule())
+                .scaleEffect(configuration.isPressed ? 0.96 : 1).opacity(enabled ? 1 : 0.45)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed).animation(.easeOut(duration: 0.12), value: hover)
+                .onHover { hover = $0 }
+        }
+    }
+}

@@ -92,7 +92,7 @@ struct RelayCardsSection: View {
                 if testing.contains(p.name) { ProgressView().controlSize(.small) }
                 Button("Test") { Task { await test(p) } }.disabled(testing.contains(p.name))
                 Button("Edit") { editing = RelayEdit(p, others: names) }
-                if !serving || p.in_use.count < 2 { Button("Use") { Task { await use(p) } }.buttonStyle(.borderedProminent) }
+                if !serving || p.in_use.count < 2 { Button("Use") { Task { await use(p) } }.buttonStyle(PillStyle(accent: true)) }
                 Menu {
                     Button("Remove", role: .destructive) { Task { await remove(p) } }
                 } label: { Image(systemName: "ellipsis") }

@@ -132,7 +132,7 @@ struct RelaySheet: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Save") { Task { await save(use: false) } }.disabled(!ready || busy)
-                Button("Save and use") { Task { await save(use: true) } }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button("Save and use") { Task { await save(use: true) } }.buttonStyle(PillStyle(accent: true)).keyboardShortcut(.defaultAction)
                     .disabled(!ready || busy)
             }
         }

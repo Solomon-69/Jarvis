@@ -71,4 +71,8 @@ struct StateDot: View {
 extension Color {
     /// Switches, sliders, ticks and links in Settings: the logo's colour.
     static var sky: Color { Color(hex: BrandPalette.azure) }
+    /// Words that open something: light enough to read on a dark page.
+    static let link = Color(nsColor: NSColor(name: nil) { look in
+        NSColor(Color(hex: look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? BrandPalette.mark.tip : BrandPalette.azure))
+    })
 }

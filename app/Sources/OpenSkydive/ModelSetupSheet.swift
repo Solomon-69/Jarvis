@@ -72,7 +72,7 @@ struct ModelSetupSheet: View {
                     SetupStep(n: 3, title: "Use it") {
                         Text("Jarvis adds this model, makes it the active one and restarts its service.").foregroundStyle(.secondary)
                         Button("Use this model") { use(); dismiss() }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(PillStyle(accent: true))
                             .disabled(found??.isEmpty != false)
                     }
                 }

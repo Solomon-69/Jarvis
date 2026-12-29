@@ -57,7 +57,7 @@ struct GeneralSettings: View {
             }
             Section("About") {
                 LabeledContent {
-                    Link("The original project", destination: AppVersion.original).foregroundStyle(Color.sky)
+                    Link("The original project", destination: AppVersion.original).foregroundStyle(Color.link)
                 } label: {
                     SettingLabel("Free and open", "A free, navy-blue copy of OpenSkydive by the OpenSkydive contributors, used under the MIT licence. Not affiliated with OpenAI.")
                 }

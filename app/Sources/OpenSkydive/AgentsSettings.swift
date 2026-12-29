@@ -82,7 +82,7 @@ struct AgentsSettings: View {
             if used != nil {
                 Button("Set up again") { opened = spec }
             } else {
-                Button { opened = spec } label: { Label("Connect", systemImage: "link") }.buttonStyle(.borderedProminent)
+                Button { opened = spec } label: { Label("Connect", systemImage: "link") }.buttonStyle(PillStyle(accent: true))
             }
         } extra: { EmptyView() }
     }

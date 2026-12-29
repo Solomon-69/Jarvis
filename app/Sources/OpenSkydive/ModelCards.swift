@@ -91,7 +91,7 @@ struct ModelCardsSection: View {
             if up[p.id] == true {
                 if !inUse { Button("Use") { use(p) } }
             } else {
-                Button { setup = p } label: { Label("Set up", systemImage: "wand.and.stars") }.buttonStyle(.borderedProminent)
+                Button { setup = p } label: { Label("Set up", systemImage: "wand.and.stars") }.buttonStyle(PillStyle(accent: true))
             }
         } extra: { EmptyView() }
     }

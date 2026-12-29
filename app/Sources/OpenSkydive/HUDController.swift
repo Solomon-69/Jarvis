@@ -159,12 +159,16 @@ final class HUDController {
     }
 
     var isVisible: Bool { panel.isVisible }
+    private lazy var leaves = BarLeave(area: { [weak self] in self.map { $0.panel.frame.union(NSRect(origin: $0.blob.centre, size: .zero).insetBy(dx: -44, dy: -44)) } ?? .zero },
+                                       idle: { [weak self] in self.map { $0.settings.blob && $0.model.text.isEmpty && !$0.model.isListening && !$0.model.isBusy && !$0.model.outputOpen } ?? false },
+                                       hide: { [weak self] in self?.hide() })
 
     /// A run starts or takes a correction: the bar steps aside for RunBadge (our mark and a talk capsule), in
     /// voice mode too: listening goes on, the capsule shows what is heard, and its stop control stays in reach.
     /// Summoning the bar again brings the field back, listening (listenOnOpen) and ready for typing.
     private func collapse() {
         guard panel.isVisible else { badge.sync(running: true); return }
+        leaves.end()
         panel.orderOut(nil)
         blob.barOpen(false)
         badge.sync(running: true)
@@ -201,12 +205,14 @@ final class HUDController {
         badge.sync()
         blob.barOpen(true)
         output.barChanged()
+        if takeKey, settings.blob { leaves.begin() }
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
         if takeKey, listen ?? settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
 
     /// Closes the bar; one opened from the Dock flies back into the Dock tile.
     func hide() {
+        leaves.end()
         flight.land(panel) { [panel, weak self] in
             panel.orderOut(nil)
             self?.blob.barOpen(false)

@@ -13,7 +13,7 @@ struct ClaudeCodeSection: View {
                     switch link.state {
                     case .looking: HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Looking…").foregroundStyle(.secondary) }
                     case .missing:
-                        Button("Install Claude Code") { note = Assistant.claude.useTerminal() }.buttonStyle(.borderedProminent)
+                        Button("Install Claude Code") { note = Assistant.claude.useTerminal() }.buttonStyle(PillStyle(accent: true))
                         Text("Its maker's own installer opens in Terminal, and you sign in there.").foregroundStyle(.secondary)
                     case .apart, .connected: good("Found")
                     }
@@ -26,7 +26,7 @@ struct ClaudeCodeSection: View {
                             Button("Disconnect") { Task { await link.disconnect() } }.controlSize(.small)
                         }
                     } else {
-                        Button { Task { await link.connect() } } label: { Label("Connect", systemImage: "link") }.buttonStyle(.borderedProminent)
+                        Button { Task { await link.connect() } } label: { Label("Connect", systemImage: "link") }.buttonStyle(PillStyle(accent: true))
                         Text("Adds Jarvis to Claude Code for all your projects. You can take it out again here.").foregroundStyle(.secondary)
                     }
                 }

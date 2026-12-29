@@ -106,7 +106,7 @@ struct CopyButton: View {
         } label: {
             Label(copied ? "Copied" : title, systemImage: copied ? "checkmark" : "doc.on.doc")
         }
-        if prominent { button.buttonStyle(.borderedProminent) } else { button }
+        if prominent { button.buttonStyle(PillStyle(accent: true)) } else { button }
     }
 }
 
