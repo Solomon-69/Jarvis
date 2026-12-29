@@ -86,7 +86,7 @@ const sec = (ms) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(ms < 9950 ? 2 
 export function reportText(r) {
   const row = (a, b) => `${a.padEnd(34)}${b}`, q = r.requests ?? [], m = (k) => sec(middle(q.map((x) => x[k] ?? NaN)));
   return [`Jarvis, check of this Mac, ${r.at}`, "",
-    row("Jarvis version", r.version), row("Mac", `${r.mac}, ${r.cores} cores, macOS ${r.macos}`), row("AI chosen", r.ai), row("It thinks", r.local ? "ON THIS MAC ITSELF, not in the cloud" : "in the cloud"), row("Effort", r.effort), row("On battery", r.battery ? "yes" : "no"), row("Low power mode", r.lowPower ? "ON" : "off"), "",
+    row("Jarvis version", r.version), row("Mac", `${r.mac}, ${r.cores} cores, macOS ${r.macos}`), row("AI chosen", r.ai), row("It thinks", r.local ? "ON THIS MAC ITSELF, not in the cloud" : "in the cloud"), row("Effort", r.effort), row("On battery", r.battery ? "yes" : "no"), row("Low power mode", r.lowPower ? "ON" : "off"), row("Fn alone does (0 nothing, 1 input, 2 emoji, 3 dictation)", ` ${r.fn || "never set"}`), row("Key to talk", r.talkKey || "the usual one"), "",
     row("Memory", `${gb(r.before.all)}, free ${gb(r.before.free)} before, ${gb(r.after.free)} after`), row("Memory pressure", `${r.before.pressure} before, ${r.after.pressure} after`), row("Swapped out to the disk", `${gb(r.before.swap)} before, ${gb(r.after.swap)} after`), row("Jarvis itself uses", gb(r.after.jarvis)), row("Load", r.load.map((n) => n.toFixed(1)).join(", ")), "",
     ...Object.entries(r.internet).map(([k, v]) => row(`Internet, ${k}`, sec(v))), "",
     row("Hearing", r.hearing ? `${sec(r.hearing.first)} the first time, then ${sec(r.hearing.again)}, for ${sec(r.hearing.sound)} of speech` : "no answer within 3 s, or no speech model on this Mac"),
@@ -115,6 +115,7 @@ export class CheckMac {
   async work(body) {
     const { signal } = this.abort, x = this.rt.engine?.x ?? this.rt.executor, next = () => { if (signal.aborted) throw new Error("stopped"); this.state = { ...this.state, step: this.state.step + 1 }; };
     const [mac, macos, battery, low, before] = await Promise.all([sh("/usr/sbin/sysctl", ["-n", "hw.model"]), sh("/usr/bin/sw_vers", ["-productVersion"]), sh("/usr/bin/pmset", ["-g", "batt"]), sh("/usr/bin/pmset", ["-g"]), memory()]);
+    const [fn, talkKey] = await Promise.all([["com.apple.HIToolbox", "AppleFnUsageType"], ["com.solomon.macpilot", "voiceKey"]].map(async (k) => (await sh("/usr/bin/defaults", ["read", ...k]).catch(() => "")).trim())); // the emoji panel that opens by itself
     const open = new Set((await sh("/bin/ps", ["-axo", "comm="])).split("\n").map((l) => l.split("/").pop()));
     next();
     const internet = {};
@@ -130,7 +131,7 @@ export class CheckMac {
       next();
       if (words === REQUESTS[3]) Object.assign(screen, await this.screen(x));
     }
-    const r = { at: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace("T", " "), version: this.version, mac, macos, cores: cpus().length, battery: /Battery Power/.test(battery), lowPower: /lowpowermode\s+1/.test(low), ai: this.model(info), local: info.delegating !== true && info.providers?.find((p) => p.name === info.provider)?.kind === "local", effort: info.claude === "ready" && /claude/i.test(this.model(info)) ? info.claude_effort : info.codex_effort,
+    const r = { at: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace("T", " "), version: this.version, mac, macos, cores: cpus().length, battery: /Battery Power/.test(battery), lowPower: /lowpowermode\s+1/.test(low), fn, talkKey, ai: this.model(info), local: info.delegating !== true && info.providers?.find((p) => p.name === info.provider)?.kind === "local", effort: info.claude === "ready" && /claude/i.test(this.model(info)) ? info.claude_effort : info.codex_effort,
       before, after: await memory(), load: loadavg(), internet, hearing: heard, screen, drawing: Number.isFinite(body.drawing?.fps) && Number.isFinite(body.drawing?.worst) ? body.drawing : null, requests };
     const text = reportText(r), dir = this.place(), file = join(dir, `Jarvis check, ${mac}, ${r.at.replace(":", ".")}.txt`);
     mkdirSync(dir, { recursive: true });

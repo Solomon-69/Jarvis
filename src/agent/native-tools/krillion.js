@@ -19,8 +19,11 @@ export function dayOf(date, now = new Date()) {
 }
 
 const NAMED = { amp: "&", quot: '"', apos: "'", nbsp: " ", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', ndash: "-", mdash: "-", eacute: "é" };
+const MARKS = { acute: "\u0301", grave: "\u0300", uml: "\u0308", circ: "\u0302", tilde: "\u0303", cedil: "\u0327", caron: "\u030c", ring: "\u030a" };
+/** "&eacute;", "&oslash;" and the like as the letter. */
+const letter = (n) => { const m = /^([a-z])(slash|acute|grave|uml|circ|tilde|cedil|caron|ring)$/i.exec(n); return !m ? null : m[2] === "slash" ? { o: "ø", O: "Ø" }[m[1]] : (m[1] + MARKS[m[2]]).normalize("NFC"); };
 const linesOf = (html) => String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<\/?(?:em|i|b|strong|a|span)\b[^>]*>/gi, "").replace(/<[^>]+>/g, "\n")
-  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ""; }).replace(/&(\w+);/g, (all, n) => NAMED[n] ?? all)
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ""; }).replace(/&(\w+);/g, (all, n) => NAMED[n] ?? letter(n) ?? all)
   .replace(/[‘’]/g, "'").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 const QUESTION = /^(?:prompt \d+ ?[:.)-] ?|\d+ ?[).:] ?)?(name (?:an?|the|some|something|someone|one|any)\b.{4,160})$/i, BEST = /^one in a krillion\b(?!.*(?:hint|answers? for))/i;
 
@@ -58,7 +61,22 @@ async function read(url, signal) {
   return r.ok ? (await r.text()).slice(0, MOST) : "";
 }
 
-export async function krillion(args = {}, { signal, get = read, now = new Date() } = {}) {
+const AHEAD_MS = 10 * 60_000;
+let ahead = null;
+/** Today's answers, fetched before a step asks for them. A fetch that brought none is not kept. */
+export function fetchAhead({ fetch = answers, now = Date.now } = {}) {
+  if (ahead && now() - ahead.at < AHEAD_MS) return ahead.done;
+  const mine = ahead = { at: now(), done: fetch({}, {}).then((t) => { if (/^error/.test(t) && ahead === mine) ahead = null; return t; }, (e) => { if (ahead === mine) ahead = null; throw e; }) };
+  mine.done.catch(() => {});
+  return mine.done;
+}
+
+export async function krillion(args = {}, ctx = {}) {
+  if (!args?.date && !ctx.get && ahead && Date.now() - ahead.at < AHEAD_MS) { const t = await ahead.done.catch(() => ""); if (/^ok/.test(t)) return t; }
+  return answers(args, ctx);
+}
+
+async function answers(args = {}, { signal, get = read, now = new Date() } = {}) {
   const day = dayOf(args?.date, now), today = dayOf(undefined, now), isToday = JSON.stringify(day) === JSON.stringify(today), month = day.month[0].toUpperCase() + day.month.slice(1);
   const lists = (await Promise.all(PAGES.filter((p) => isToday || !p.today).map(async (p) => {
     const html = await get(p.url(day), signal).catch(() => "");

@@ -28,7 +28,7 @@ import { SoundRules } from "./sound-rules.js";
 import { HeldTake } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
-import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js";
+import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js"; import { beginKrillion } from "./krillion-open.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { gamePlan } from "./games/plan.js";
@@ -154,6 +154,8 @@ export class RunManager extends RunWords {
     if (kept.length) { context = { ...context, rules: kept }; this.rt.log?.(`rule: ${kept.map((r) => r.key).join(", ")}`); }
     const game = provider || suite ? null : beginGame(this.rt, instruction); // "Play GeoGuessr": the map opens and Play is pressed while the AI still thinks
     if (game) context = { ...context, did: [context?.did, game].filter(Boolean).join("; ") };
+    const dive = provider || suite || game ? null : beginKrillion(this.rt, instruction); // "Open Krillion": the same, with the day's answers
+    if (dive) { ({ instruction } = dive); context = { ...context, did: [context?.did, dive.did].filter(Boolean).join("; ") }; }
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
