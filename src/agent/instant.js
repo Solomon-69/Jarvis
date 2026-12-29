@@ -178,8 +178,10 @@ const PLAIN_DEEDS = /^(?:turn it (?:up|down)(?: a bit)?|mute it|zoom in|zoom out
 const TURNS = { "turn it up": "turn the volume up", "turn it down": "turn the volume down", "turn it up a bit": "turn the volume up", "turn it down a bit": "turn the volume down", "mute it": "mute", "lock it": "lock my Mac" };
 const IN_BROWSER = /\b(?:in|on|with|using) (?:safari|(?:google )?chrome|firefox|edge|arc|brave)\b/i;
 
+const NUDGE = /^(?:move|shift|push|nudge)\b.*\b(?:a (?:little|tiny)? ?bit|a little|slightly)\b/i;
 export function instantPlan(said, options = {}) {
   const instruction = typeof said === "string" ? heardNames(plainSpeech(said)) : said;
+  if (NUDGE.test(String(instruction ?? ""))) return null; // a few points, not the left half of the screen
   const inBrowser = IN_BROWSER.test(String(instruction ?? "")) && (options.os ?? platform.name) === "darwin" ? meaningOf(instruction, { find: options.find ?? installed }) : null;
   if (inBrowser?.plan) return { rounds: [inBrowser.plan], check: last("Done.") }; // "geoguessr in Safari": once read as a file of that name
   const exact = planOf(instruction, options);

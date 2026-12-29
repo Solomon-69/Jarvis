@@ -104,5 +104,5 @@ test("your sounds are Jarvis's voice, the sound is the Mac's", () => {
 });
 
 test("a correction skips no song, and to update a page is work on it", () => {
-  for (const t of ["not this one", "update this page"]) assert.equal(instantPlan(t, { find: () => null, os: "darwin" }), null, t);
+  for (const t of ["not this one", "update this page", "move it to the left a bit"]) assert.equal(instantPlan(t, { find: () => null, os: "darwin" }), null, t);
 });
