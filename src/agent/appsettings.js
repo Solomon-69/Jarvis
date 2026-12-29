@@ -156,7 +156,7 @@ export async function changeSettings(args, open = platform.openAppLink) {
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|图标|圖示|圖像|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(icon|click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
+const WORDS = /\byour (?:sounds?|speech)\b|声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|图标|圖示|圖像|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(icon|click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
 // A voice named by itself ("换成极光", "use Atlas") also counts.
 const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
 export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));

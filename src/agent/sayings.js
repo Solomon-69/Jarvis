@@ -130,7 +130,7 @@ export function accountNote(text) {
   const m = OTHER_MAIL.exec(String(text ?? ""));
   if (!m) return "";
   const which = m[1] ?? m[2] ?? m[3], school = SCHOOL.test(which);
-  return `[Account: "${m[0]}" means their Gmail with another account of theirs, never words to search for. Open https://mail.google.com, press the round picture at the top right and choose from the list there the account ${school
+  return `[Account: "${m[0]}" means their Gmail with another account of theirs, never words to search for. Open https://accounts.google.com/AccountChooser?continue=https://mail.google.com/mail/ : Google's own list of their accounts, with no mail behind it (a click beside the list in Gmail opened somebody's letter, 29 Dec 2026). Click there the account ${school
     ? "whose address ends in that of a school (.edu, .ac.uk, .net, or a name with school, college, lycee, univ or academy in it), not gmail.com" : `that is for ${which} (an address that does not end in gmail.com, or their own words tell which)`}. `
     + "Keep to a rule of theirs that names the account. If the list has none, say which accounts are there; sign in to nothing and type no password.]";
 }
