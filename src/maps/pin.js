@@ -6,6 +6,7 @@ import { isLand } from "./world/land.js";
 import { findView, pointOf, samplesOf } from "./world/view.js";
 
 const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
+const MORE_PRESSES = 5;
 const OPEN = 0.3; // of the window: the small map is a sixth of it, the open one more than a half
 const WORLDS = [512, 1024, 2048, 4096, 8192];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -68,7 +69,7 @@ function exact(samples, box, view) {
   return fitted ?? { ...view, x: (view.x + cx) * k - cx, y: (view.y + cy) * k - cy, size };
 }
 
-export async function placePin(x, app, step, { signal, on = async () => {}, log = () => {} } = {}) {
+export async function placePin(x, app, step, { signal, on = async () => {}, log = () => {}, took = null } = {}) {
   const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); }, t0 = Date.now();
   let box = await boxOf(x, app);
@@ -113,6 +114,10 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   await sleep(AGAIN_MS); // just after a zoom the map may swallow a click; the second one lands on the same point, and late enough to be no double click
   stop();
   await press(x, app, box, at);
+  // Behind the window the user is clicking in, Safari now and then swallows a click: two pins in a row were lost so (29 Dec 2026). The same point again until the page has it.
+  let more = 0;
+  for (; took && more < MORE_PRESSES && !(await took()); more++) { stop(); await press(x, app, box, at); await sleep(AGAIN_MS); }
+  if (more) log(`pin: pressed ${more} times more`);
   log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
   return `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}`;
 }

@@ -28,7 +28,7 @@ import { SoundRules } from "./sound-rules.js";
 import { HeldTake } from "./intent.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
-import { deciderInfo, setDecider } from "./decider.js";
+import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { gamePlan } from "./games/plan.js";
@@ -152,6 +152,8 @@ export class RunManager extends RunWords {
     if (early.did.length) { this.rt.log?.(`voice early: ${early.did.length} parts were done already`); instruction = early.rest; context = { ...context, did: early.did.join("; ") }; }
     const kept = provider ? [] : rulesFor(instruction);
     if (kept.length) { context = { ...context, rules: kept }; this.rt.log?.(`rule: ${kept.map((r) => r.key).join(", ")}`); }
+    const game = provider || suite ? null : beginGame(this.rt, instruction); // "Play GeoGuessr": the map opens and Play is pressed while the AI still thinks
+    if (game) context = { ...context, did: [context?.did, game].filter(Boolean).join("; ") };
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });

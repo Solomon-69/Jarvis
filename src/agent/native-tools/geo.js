@@ -1,7 +1,10 @@
 // A round of GeoGuessr in as few looks as a good player needs: `look` turns once around and brings three pictures; `pin` sets the pin by coordinates
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
-import { placePin } from "../../maps/pin.js";
+import { coordinates, onLandNear, placePin } from "../../maps/pin.js";
+import { beginning, openGame } from "../geoguessr/open.js";
+import { mapNamed } from "../geoguessr/maps.js";
+import { clockOf } from "../geoguessr/clock.js";
 
 const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -91,12 +94,37 @@ async function points(x, app) {
 const MORE = "Read a sign, a plate or a shop closer (pictures 4 to 6 are what is in front now, numbered 1 to 3) or drive on when the region is not sure; then pin.";
 const ALL = "Three pictures, together the full circle: ahead, then each a third further right.";
 
-export async function runGeo(args = {}, { rt, signal } = {}) {
-  const x = rt?.engine?.x ?? rt?.executor;
+/** One step of a round, with the clock of the round beside it: a round never ends without a guess because the AI is slow (geoguessr/clock.js). */
+export async function runGeo(args = {}, ctx = {}) {
+  const { rt } = ctx, x = rt?.engine?.x ?? rt?.executor;
   if (!x?.capture) return { text: "error: this works only with the browser on this Mac" };
-  const a = typeof args === "string" ? { look: args } : { ...args }, app = a.app ?? SITE, t0 = Date.now(), said = [];
+  const a = typeof args === "string" ? (/^guess$/i.test(args) ? { guess: true } : { look: args }) : { ...args };
+  const clock = clockOf(x);
+  try {
+    const own = await clock.begin(a.pin ?? a.best);
+    if (own) return own;
+    if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
+    const r = await step(a, ctx);
+    if (r.round) clock.round();
+    return r;
+  } finally {
+    clock.end({ slow: !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: (pin) => step({ pin, quick: true }, { ...ctx, signal: null }), log: (m) => rt.log?.(m) });
+  }
+}
+
+async function step(a, { rt, signal } = {}) {
+  const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [];
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
+    if (a.play) {
+      const map = mapNamed(a.play);
+      if (!map) return { text: `error: the address of the map “${a.play}” is not known here: open geoguessr.com/search?query=${encodeURIComponent(a.play)} in the same tab, open the map there and press Play` };
+      const it = openGame(rt, map, { signal });
+      it.used = true;
+      await it.done;
+      said.push(`${map.name} is open`);
+    } else { const it = beginning(rt); if (it) { it.used = true; await it.done; said.push(`${it.name} is open`); } }
+    stop();
     a.quick ||= await races(x, app);
     if (!a.pin) {
       if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: "error: no round is open: open a map's page, press Play and wait for the street picture" };
@@ -118,7 +146,7 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
       const o = await opening(x, app, a.quick || a.go, stop);
-      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images };
+      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images, ...(!a.go && { round: true }) };
     }
     const looked = unsure.get(x) ?? 0;
     if (!a.quick && looked < looksFor(a.within)) {
@@ -128,7 +156,9 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
     unsure.set(x, 0);
-    said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
+    const at = coordinates(a.pin);
+    if (onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
+    said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m), took: async () => !!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 400)) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };
     stop();
@@ -144,6 +174,6 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)] };
     await sleep(FRESH_MS);
     const o = await opening(x, app, a.quick, stop);
-    return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images };
+    return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true };
   } catch (e) { return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }
