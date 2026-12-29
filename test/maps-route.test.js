@@ -100,3 +100,8 @@ test("the places Maps took are named, and another kind of way than was asked for
   for (const ax of [at("Walk", walk), at("Transit", walk)]) assert.match(takenAs(ax, url), /Public transport was asked for, but Maps shows a way on foot: say that plainly/);
   assert.doesNotMatch(takenAs(at("Transit", bus, walk), url), /was asked for/); assert.doesNotMatch(takenAs(at("Walk", walk), url.replace("=r", "=w")), /was asked for/); assert.equal(takenAs("", url), "");
 });
+test("the town alone is not the station in it", () => {
+  const way = (from, to, s) => takenAs(names(from, to, [["text", "Description: 20 min, Bus, ID: TitleLabel-SubtitleLabel"]]), `https://maps.apple.com/?saddr=${encodeURIComponent(s)}&daddr=Castle&dirflg=r`);
+  for (const s of ["Ljubljana railway station, Ljubljana, Slovenia", "Ljubljana railway station"]) assert.match(way("Ljubljana", "Ljubljana Castle", s), /“Ljubljana” is probably the town itself and not “Ljubljana railway station”: open the way once more/);
+  for (const [took, s] of [["Vilnius Railway Station", "Vilnius railway station, Vilnius"], ["Centrs", "Riga Central Station, Riga"], ["Ljubljana", "Ljubljana, Slovenia"]]) assert.doesNotMatch(way(took, "Castle", s), /town itself/);
+});

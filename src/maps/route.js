@@ -45,11 +45,17 @@ export function waysIn(ax) {
 const MODES = { r: ["TransitButton", "public transport"], w: ["WalkButton", "a way on foot"], d: ["DriveButton", "a way by car"], c: ["CyclingButton", "a way by bicycle"] };
 /** What Maps took the two places for, and whether it shows another kind of way than was asked for. "Central" once became a place in America, a castle the
  *  "Argyle Battery", and a way on foot stood there for public transport; nobody was told (28 Dec 2026). */
+const plain = (t) => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+/** The town alone for a place in it: "Ljubljana" for "Ljubljana railway station, Ljubljana, Slovenia" began the way 1 km off, unsaid (29 Dec 2026). Some
+ *  stations are called like their town, so it is asked for once more and not refused. */
+const onlyTown = (asked, took) => { const [place, ...towns] = String(asked ?? "").split(",").map(plain); return !!took && plain(took) !== place && (towns.includes(plain(took)) || place.startsWith(`${plain(took)} `)); };
 export function takenAs(ax, url) {
   const all = parts(ax), names = all.filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says), want = MODES[/[?&]dirflg=(\w)/.exec(String(url ?? ""))?.[1]];
   const tabs = all.filter((p) => p.role === "tab" && /^(?:Drive|Walk|Transit|Cycling)Button$/.test(p.id)), on = tabs.find((p) => p.state === "selected"), ways = all.filter((p) => isWay(p) && /\d/.test(p.says));
   const foot = want === MODES.r && ways.length > 0 && ways.every((p) => /ElevationChart/.test(p.id)), other = want && on && on.id !== want[0] ? Object.values(MODES).find((m) => m[0] === on.id)?.[1] : foot ? MODES.w[1] : null;
-  return `${names.length > 1 ? ` Maps took the places for “${names[0]}” and “${names.at(-1)}”: is one of them not what was meant, open it again with its full name, city and country, or say so plainly.` : ""}${other ? ` ${want[1][0].toUpperCase()}${want[1].slice(1)} was asked for, but Maps shows ${other}: say that plainly.` : ""}`;
+  let q; try { q = new URL(String(url)).searchParams; } catch { q = new URLSearchParams(); }
+  const towns = names.length > 1 ? [[q.get("saddr"), names[0]], [q.get("daddr"), names.at(-1)]].filter(([a, t]) => onlyTown(a, t)).map(([a, t]) => ` “${t}” is probably the town itself and not “${a.split(",")[0]}”: open the way once more with its local name or its street; comes the same again, say it plainly.`).join("") : "";
+  return `${towns}${names.length > 1 && !towns ? ` Maps took the places for “${names[0]}” and “${names.at(-1)}”: is one of them not what was meant, open it again with its full name, city and country, or say so plainly.` : ""}${other ? ` ${want[1][0].toUpperCase()}${want[1].slice(1)} was asked for, but Maps shows ${other}: say that plainly.` : ""}`;
 }
 /** Can these ways belong to the hour that was set? For some seconds Maps still shows those of now: "Tram scheduled at 01:21" after ten o'clock was set. */
 export function fits(way, { h, m }, arrive) {
@@ -147,5 +153,5 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   // A palace in Vilnius became one in Luxembourg, and Maps went on "loading": five more steps by hand, 30 s (29 Dec 2026).
   if (!list.length && (none >= 3 || (loads && names0))) return told(`Maps found no way${names0 ? ` from “${names0}”` : ""}. It may not know a name, or have taken another place of that name: give both once more, exactly, the place by its full official or local name or its street, with the city and the country, a station by its local name (Wien Hauptbahnhof, not Vienna Central Station).${note}`);
   if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
-  return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\n${takenAs(seen, route.url).trim()}${seen && takenAs(seen, route.url) ? " " : ""}No further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
+  return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\n${takenAs(seen, route.url).trim()}${seen && takenAs(seen, route.url) ? " " : ""}${/probably the town itself/.test(takenAs(seen, route.url)) ? "" : "No further look at Maps is needed for the time it takes; "} the numbers of the lines stand only in its picture.`);
 }
