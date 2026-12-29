@@ -2,8 +2,7 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
-import { findOnMap } from "../../maps/find-name.js";
-import { closeMap, coordinates, forgetView, mapNow, mapPicture, namesOnMap, nextPiece, onLandNear, pinOnPicture, placeOnMap, placePin, shownAfter } from "../../maps/pin.js";
+import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
@@ -162,7 +161,7 @@ const secondsLeft = (clock) => (CAREFUL_MS - (Date.now() - clock.from)) / 1000 -
 const early = (clock) => !!clock.from && secondsLeft(clock) > ENOUGH_S;
 const STREETS = 14; // from this zoom on the game's map shows single streets and bends
 /** The zoom of the map picture the AI saw last. */
-const mapZoom = new WeakMap(), FIND_MS = 40_000;
+const mapZoom = new WeakMap();
 /** Is the spot matched? Two particular things, on a map that shows streets, and no word that it is a guess by region (it was called matched all the same, 183 km off: 29 Dec 2026). */
 export function isMatched({ matched, because }, zoom) {
   const things = (Array.isArray(matched) ? matched : []).filter((m) => String(m).trim().length > 9);
@@ -225,20 +224,6 @@ async function step(a, { rt, signal, agent } = {}) {
     stop();
     a.quick ||= styleOf(x).fast || await races(x, app);
     const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
-    if (a.find) {
-      const names = [a.find].flat().map(String).filter((n) => n.trim().length > 2).slice(0, 4), about = Array.isArray(a.map) ? a.map : a.best ?? clockOf(x).best;
-      if (!names.length || !about) return { text: "error: find needs a name of three letters or more and the likeliest place: {geo: {find: \"Portneuf\", map: [46.7, -71.9]}}" };
-      now(`Looking for ${names[0]} on the map`);
-      const { zoom, across } = await mapPicture(x, app, { pin: about, zoom: a.zoom ?? 12 }, { signal }), from = Date.now(), most = Math.min(FIND_MS, clockOf(x).from ? secondsLeft(clockOf(x)) * 1000 - 20_000 : FIND_MS);
-      const r = await findOnMap(names, { read: () => namesOnMap(x, app), move: (way) => nextPiece(x, app, way), where: (at) => placeOnMap(x, at), left: () => most - (Date.now() - from), stop });
-      const image = (await mapNow(x, app)).image, others = r.names.slice(-40).join(", ");
-      mapZoom.set(x, zoom);
-      rt.log?.(`geo: looked for ${names.join(" / ")}: ${r.hits.map((h) => `“${h.read}” ${h.sure} at ${h.place}`).join(", ") || "not found"}, ${r.pieces} pieces at zoom ${zoom}, ${((Date.now() - from) / 1000).toFixed(1)} s`);
-      const here = r.hits.find((h) => h.piece === r.pieces), far = r.hits.filter((h) => h !== here).slice(0, 3).map((h) => `“${h.read}” near [${h.place}]`).join("; ");
-      return { text: r.hits.length
-        ? `ok: ${here ? `“${here.read}” stands at [${here.at}] in this picture of the map. Closer: {geo: {map: {at: [${here.at}]}, by: 3}}.` : ""}${far ? ` ${here ? "Also read" : "Only within a longer name"}: ${far} (up to 7 km off: {geo: {map: [lat, lon], zoom: 12}}).` : ""} A name can stand in several places: compare the road's shape before the pin.`
-        : `ok: ${names.join(", ")} not found in ${r.pieces} pieces of the map at zoom ${zoom} about there (100 points are about ${across} km). Names there: ${others}. Another place, or zoom 14 for hamlets, streams and streets, 10 for a whole region.`, images: [image] };
-    }
     if (a.map || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
       const { image, zoom, across } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });

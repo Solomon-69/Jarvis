@@ -271,24 +271,6 @@ export async function mapPicture(x, app, { pin, at, by = 2, zoom = 12 }, how = {
   return shown(x, app, box);
 }
 
-const PAGE = { right: ["end", 0.75, 0], left: ["home", -0.75, 0], down: ["pagedown", 0, 0.75], up: ["pageup", 0, -0.75] }, DRAWN_MS = 520;
-/** The names that stand on the map now, each with its place in a picture of the window (as mapPicture gives it). */
-export async function namesOnMap(x, app) {
-  const { box } = views.get(x), wide = Math.min(1470, box.window), r = await x.op("frame", { app, ocr: true, max_width: wide, format: "jpeg", quality: 0.4 }, 9000), k = r.width / box.window;
-  return (r.text ?? []).filter((l) => l.x >= box.left * k && l.y >= box.top * k && l.x + l.width <= (box.left + box.width) * k + 2 && l.y + l.height <= (box.top + box.height - FOOT) * k);
-}
-/** The next piece of the map: Google's own keys move it by exactly three quarters (measured 29 Dec 2026: 0.1 s; a drag moves nothing here). */
-export async function nextPiece(x, app, way) {
-  const { box, view } = views.get(x), [key, dx, dy] = PAGE[way];
-  await x.key(app, key);
-  views.set(x, { box, view: { ...view, x: view.x + dx * box.width, y: view.y + dy * box.height } });
-  await sleep(DRAWN_MS);
-}
-/** The coordinates of a point in the picture of the map as it stands. */
-export function placeOnMap(x, at) { const { box, p } = onMap(x, at), { lat, lon } = placeAt(views.get(x).view, p.x, p.y); return [Number(lat.toFixed(4)), Number(lon.toFixed(4))]; }
-/** The picture of the map as it stands. */
-export const mapNow = async (x, app) => shown(x, app, views.get(x).box);
-
 /** A point of the last picture of the map, in the map's own points. */
 function onMap(x, at) {
   const known = views.get(x);
