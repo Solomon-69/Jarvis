@@ -41,3 +41,12 @@ test("a new document and bold are one key", () => {
   for (const [t, a] of [["New document.", "new_document"], ["open a new file", "new_document"], ["make it bold", "bold"], ["make this italic", "italic"], ["underline that", "underline"]]) assert.equal(inFront(t.replace(".", ""))?.action, a, t);
   for (const t of ["make a new document about whales", "make it bolder", "open the new document"]) assert.equal(inFront(t), null, t);
 });
+
+test("a page that takes the key for itself is closed by the menu, and only a tab that is gone counts as closed", async () => {
+  const make = (byKey, byMenu) => { const did = []; let tabs = [{ window: 1, key: "a", active: true }, { window: 1, key: "b" }]; const drop = () => { tabs = [{ window: 1, key: "b", active: true }]; };
+    return { did, x: { key: async () => { did.push("key"); if (byKey) drop(); }, menu: async (a, p) => { did.push(p); if (byMenu) drop(); }, opened: { look: async () => ({ windows: [{ id: 1, seen: true, bundle: "com.apple.Safari" }], tabs }) } } }; };
+  for (const [k, m, did, says] of [[true, true, ["key"], /^ok/], [false, true, ["key", "File > Close Tab"], /^ok/], [false, false, ["key", "File > Close Tab"], /^error/]]) {
+    const t = make(k, m), r = await runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x: t.x } }, os: "darwin" });
+    assert.deepEqual(t.did, did); assert.match(r.text, says);
+  }
+});
