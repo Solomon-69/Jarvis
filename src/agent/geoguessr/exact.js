@@ -10,8 +10,9 @@ export const setExact = (x, yes) => { if (x) on.set(x, !!yes); };
 export const isExact = (x) => on.get(x) === true;
 
 /** What the AI is told with the first pictures of each round. */
-export const GUIDE = "GOING FOR 5,000 (the user asked for it; say at most \"Going for 5,000\", promise nothing and excuse nothing), and fast: a round takes under 50 seconds, three or four steps. "
-  + "1. From the first pictures decide the place at once, as exactly as you can: name, road, bend. 2. Go straight there on the game's own map: {geo: {map: [lat, lon], zoom: 14}}, zoom 12 when only the town is known. 3. Find the spot on it by the names and the way the road runs (compass at the top of the street pictures), one step closer if needed: {geo: {map: {at: [x, y]}, by: 3}}. "
+export const GUIDE = "GOING FOR 5,000 (the user asked for it; say at most \"Going for 5,000\", promise nothing and excuse nothing), and fast: a round takes 25 to 45 seconds, four to six steps. "
+  + "1. From the first pictures decide the place at once, as exactly as you can: name, road, bend. Nothing there that names the place or its road? Then drive on once, {geo: {go: \"ahead\", times: 16}}, as fast players do in nearly every round, and decide. "
+  + "2. Go straight there on the game's own map: {geo: {map: [lat, lon], zoom: 13}}, zoom 11 when only the region is known. 3. Zoom in on the spot, {geo: {map: {at: [x, y]}, by: 3}}, until single streets and names show, and find where you stand: the street's or village's name, a junction, a bend, water, which way the road runs (compass at the top of the street pictures). A name you know but don't see there: look a little beside it, coordinates are up to 7 km off. "
   + "4. Pin it on that picture, which guesses: {geo: {pin: {at: [x, y]}, because: \"...\"}}. The pin belongs where the round began. When a sign, a road name or a town gives the place, pin there at once. "
   + "Read something closer, {geo: {read: [picture, x, y]}}, only when it can be read and decides the place; drive on, {geo: {go: \"ahead\", times: 8}}, only when nothing at all names the region. Give best: [lat, lon] with every step: it is taken when the time is up.";
 /** The same beside each further step. */

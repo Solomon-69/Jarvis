@@ -155,6 +155,11 @@ export async function runGeo(args = {}, ctx = {}) {
   }
 }
 
+const STREETS = 14, CLOSER = 4, CLOSER_S = 14; // from this zoom on the game's map shows single streets and bends
+/** The zoom of the map picture the AI saw last. */
+const mapZoom = new WeakMap();
+/** Going for 5,000, a pin on a map that shows no streets yet goes closer there first, while there is time: Kyiv's street was known and missed by 5 km (29 Dec 2026). */
+export const closerFirst = (zoom, left) => zoom < STREETS && left > CLOSER_S;
 const secondsLeft = (clock) => (CAREFUL_MS - (Date.now() - clock.from)) / 1000 - PIN_S;
 
 /** How to go for 5,000: whole with the first step of that profile, in a word with each further round. */
@@ -208,10 +213,12 @@ async function step(a, { rt, signal, agent } = {}) {
     stop();
     a.quick ||= styleOf(x).fast || await races(x, app);
     const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
-    if (a.map || (exact && a.pin && !byPicture)) {
+    const first = exact && byPicture && closerFirst(mapZoom.get(x) ?? STREETS, secondsLeft(clockOf(x)));
+    if (a.map || first || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
-      const { image, zoom, across } = await mapPicture(x, app, Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
-      return { text: `ok: ${a.map ? "" : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide, 100 points are about ${across} km. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
+      const { image, zoom, across } = await mapPicture(x, app, first ? { at: byPicture, by: Math.min(CLOSER, STREETS + 1 - mapZoom.get(x)) } : Array.isArray(a.map?.at) ? { at: a.map.at, by: a.by } : { pin: a.map ?? a.pin, zoom: a.zoom ?? 13 }, { signal });
+      mapZoom.set(x, zoom);
+      return { text: `ok: ${a.map ? "" : first ? "not guessed yet, closer there first: find the very spot, then pin it: " : "not guessed yet: "}the game's map, zoom ${zoom}, ${image.width} wide, 100 points are about ${across} km. Closer: {map: {at: [x, y]}, by: 3}; the pin there: {pin: {at: [x, y]}}.`, images: [image] };
     }
     if (!a.pin) {
       await closeMap(x, app);

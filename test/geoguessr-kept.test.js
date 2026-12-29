@@ -27,3 +27,10 @@ test("going for 5,000 a round ends under a minute, with the best spot there is",
   assert.equal(c.up, true);
   assert.ok(CAREFUL_MS + 10_000 < 60_000);
 });
+
+test("going for 5,000 a pin on a map without streets goes closer first, while there is time", async () => {
+  const { closerFirst } = await import("../src/agent/native-tools/geo.js");
+  assert.equal(closerFirst(11, 25), true);
+  assert.equal(closerFirst(11, 8), false);
+  assert.equal(closerFirst(15, 25), false);
+});
