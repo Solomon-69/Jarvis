@@ -36,10 +36,10 @@ test("the spot is found on the map, closer and once more", async () => {
   assert.equal(spotted("Nothing fits.\nOUT"), "out");
   assert.equal(spotted("SPOT 4000 410"), null);
   assert.equal(spotted(null), null);
-  const run = async (answers, more = {}) => { const did = []; const r = await narrowed({ ask: async () => answers.shift() }, { image: { width: 1470, height: 956 }, zoom: 13 }, { streets: [], says: "", closer: async (at, by) => { did.push([...at, by]); return { image: { width: 1470, height: 956 }, zoom: 13 + by }; }, ...more }); return [r.spot?.at ?? null, r.map.zoom, did]; };
+  const run = async (answers, more = {}) => { const did = []; const r = await narrowed({ ask: async () => answers.shift() }, { image: { width: 1470, height: 956 }, zoom: 13 }, { streets: [], says: "", closer: async (at, by) => { did.push([...(at ?? []), by]); return { image: { width: 1470, height: 956 }, zoom: 13 + by }; }, ...more }); return [r.spot?.at ?? null, r.map.zoom, did]; };
   assert.deepEqual(await run(["a\nSPOT 700 410", "b\nSPOT 720 400"]), [[720, 400], 16, [[700, 410, 3]]]);
   assert.deepEqual(await run(["a\nSPOT 700 410", null]), [[700, 410], 16, [[700, 410, 3]]]);
-  assert.deepEqual(await run(["OUT", "OUT"]), [null, 11, [[735, 478, -2]]]);
+  assert.deepEqual(await run(["OUT", "OUT"]), [null, 11, [[-2]]]);
   assert.deepEqual(await run(["a\nSPOT 700 410"], { since: Date.now() - 36_000 }), [null, 13, []]);
 });
 test("a question that is too late does not hold up the next one", async () => {

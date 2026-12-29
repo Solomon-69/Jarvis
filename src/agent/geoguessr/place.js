@@ -35,7 +35,7 @@ export function spotted(answer, { width = 1470, height = 956 } = {}) {
   return at[0] > 0 && at[1] > 0 && at[0] < width && at[1] < height ? { at, says: said.slice(0, m.index).replace(/\s+/g, " ").trim().slice(0, 240) } : null;
 }
 const SPOT_MS = 38_000; // later than this in a round the map is not asked about any more
-/** The map is open at the judged place: the strong model finds the spot on it, closer and once more. `closer(at, by)` -> the next picture of the map. The last
+/** The map is open at the judged place, which something readable names (without a name it is guesswork: 5 rounds on 30 Dec 2026, none better for it): the strong model finds the spot on it, closer and once more. `closer(at, by)` -> the next picture of the map, wider about the place without `at`. The last
  *  picture with the spot on it, or without one when it was not found: { map, spot }. */
 export async function narrowed(placer, map, { streets, says, closer, log = () => {}, since = Date.now(), now = Date.now }) {
   let spot = null, wider = false;
@@ -49,7 +49,7 @@ export async function narrowed(placer, map, { streets, says, closer, log = () =>
     const r = spotted(said, map.image);
     log(`geo: on the map, zoom ${map.zoom}: ${r === "out" ? "outside" : r ? `${r.at.join(" ")} (${r.says.slice(0, 90)})` : "none"} after ${now() - from} ms`);
     if (!r) break;
-    if (r === "out") { spot = null; if (wider) break; wider = true; map = await closer([Math.round(map.image.width / 2), Math.round(map.image.height / 2)], -2); continue; }
+    if (r === "out") { spot = null; if (wider) break; wider = true; map = await closer(null, -2); continue; }
     spot = r;
     if (map.zoom >= STREET_ZOOM) break;
     map = await closer(r.at, 3); // doubled about that point, so it stays where it was in the picture
@@ -67,6 +67,6 @@ export async function lookedFurther(placer, first, { here, further, closer, onwa
   const six = await judge(placer, [...here, ...further], { log, most: most() }), now = six ?? first;
   if (!now || now.named || left() < 6000) return { place: now, pictures: [] };
   const n = now.read?.[0], close = n > here.length && n <= here.length + further.length ? await closer([n - here.length, now.read[1], now.read[2]]).catch(() => null) : null;
-  const more = close ? [close] : await onward(), last = await judge(placer, [...here, ...(close ? further : []), ...more], { log, most: most() });
+  const more = close ? [close] : await onward(), last = left() < 3000 ? null : await judge(placer, [...here, ...(close ? further : []), ...more], { log, most: most() });
   return { place: last ?? now, pictures: more };
 }

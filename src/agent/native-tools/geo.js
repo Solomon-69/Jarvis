@@ -213,8 +213,8 @@ const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
     const land = onLandNear(...place.at);
     if (land.sea) return { text: `${text} ${MORE}`, images };
     now("Looking at the map");
-    const { map, spot: found } = await narrowed(rt.placer, await mapPicture(x, app, { pin: place.at, zoom: 13 }, { signal }), { streets: images.slice(0, 3), says: place.says, since, log: (m) => rt.log?.(m),
-      closer: (at, by) => { stop?.(); now(by > 0 ? "Looking closer at the map" : "Looking at the map"); return mapPicture(x, app, { at, by }, { signal }); } });
+    const { map, spot: found } = await narrowed(place.named ? rt.placer : null, await mapPicture(x, app, { pin: place.at, zoom: 13 }, { signal }), { streets: images.slice(0, 3), says: place.says, since, log: (m) => rt.log?.(m),
+      closer: (at, by) => { stop?.(); now(by > 0 ? "Looking closer at the map" : "Looking at the map"); return mapPicture(x, app, at ? { at, by } : { pin: place.at, zoom: 13 + by }, { signal }); } });
     const { image, zoom, across } = map;
     mapZoom.set(x, zoom);
     if (found) return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. The spot of picture 1 on it: [${found.at}], ${found.says} Unless you see plainly that it is wrong, pin there now: {geo: {pin: {at: [${found.at}]}, because: "..."}}.` };
