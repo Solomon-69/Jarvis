@@ -3,6 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { laidOut } from "./table-widths.js";
 
 const KINDS = { ".rtf": "rtf", ".docx": "docx", ".doc": "doc", ".odt": "odt" }, MS = 15_000;
 export const isRich = (file) => Object.hasOwn(KINDS, extname(String(file)).toLowerCase());
@@ -61,12 +62,12 @@ export async function textIn(file, run) {
 const ROOM = 240; // twentieths of a point
 /** textutil makes a column exactly as wide as its longest word, and TextEdit then breaks that word: "Danub-e" (L08, 28 Dec 2026). A little more for each. */
 const roomy = (rtf) => rtf.replace(/\\clwWidth(\d+)/g, (_, w) => `\\clwWidth${Number(w) + ROOM}`);
-export async function writeText(file, text, run) {
+export async function writeText(file, text, run, like = text) {
   if (!isRich(file)) return writeFileSync(file, text, "utf8");
   const dir = mkdtempSync(join(tmpdir(), "jarvis-text-")), page = isPage(text), plain = join(dir, page ? "text.html" : "text.txt");
   try {
     writeFileSync(plain, page ? whole(text) : text, "utf8");
     await run("/usr/bin/textutil", ["-convert", KINDS[extname(file).toLowerCase()], ...(page ? ["-format", "html"] : ["-font", "Helvetica", "-fontsize", "12"]), "-inputencoding", "UTF-8", plain, "-output", file], { timeout: MS });
-    if (page && extname(file).toLowerCase() === ".rtf") writeFileSync(file, roomy(readFileSync(file, "latin1")), "latin1");
+    if (page && extname(file).toLowerCase() === ".rtf") writeFileSync(file, laidOut(roomy(readFileSync(file, "latin1")), text, like), "latin1");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

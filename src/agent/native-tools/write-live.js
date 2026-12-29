@@ -27,7 +27,7 @@ export async function writeLive(target, texts, { rt, run, write, app = APP }) {
   if (texts.length < 2) return false;
   const dir = mkdtempSync(join(tmpdir(), "jarvis-live-")), files = texts.map((_, i) => join(dir, `${i}${extname(target)}`));
   try {
-    await Promise.all(files.map((f, i) => write(f, texts[i], run)));
+    await Promise.all(files.map((f, i) => write(f, texts[i], run, texts.at(-1))));
     copyFileSync(files[0], target);
     await run("/usr/bin/open", ["-b", app, target], { timeout: 15_000 });
     const r = await rt.executor.op("grow_file", { path: target, parts: files.slice(1), app, gap: GAP_MS }, OP_MS);

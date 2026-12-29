@@ -42,6 +42,15 @@ export function waysIn(ax) {
   }
   return out.map((w) => `${w.says}${w.walks.length ? `; on foot ${w.walks.join(" + ")} min` : ""}`);
 }
+const MODES = { r: ["TransitButton", "public transport"], w: ["WalkButton", "a way on foot"], d: ["DriveButton", "a way by car"], c: ["CyclingButton", "a way by bicycle"] };
+/** What Maps took the two places for, and whether it shows another kind of way than was asked for. "Central" once became a place in America, a castle the
+ *  "Argyle Battery", and a way on foot stood there for public transport; nobody was told (28 Dec 2026). */
+export function takenAs(ax, url) {
+  const all = parts(ax), names = all.filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says), want = MODES[/[?&]dirflg=(\w)/.exec(String(url ?? ""))?.[1]];
+  const tabs = all.filter((p) => p.role === "tab" && /^(?:Drive|Walk|Transit|Cycling)Button$/.test(p.id)), on = tabs.find((p) => p.state === "selected"), ways = all.filter((p) => isWay(p) && /\d/.test(p.says));
+  const foot = want === MODES.r && ways.length > 0 && ways.every((p) => /ElevationChart/.test(p.id)), other = want && on && on.id !== want[0] ? Object.values(MODES).find((m) => m[0] === on.id)?.[1] : foot ? MODES.w[1] : null;
+  return `${names.length > 1 ? ` Maps took the places for “${names[0]}” and “${names.at(-1)}”: is one of them not what was meant, open it again with its full name, city and country, or say so plainly.` : ""}${other ? ` ${want[1][0].toUpperCase()}${want[1].slice(1)} was asked for, but Maps shows ${other}: say that plainly.` : ""}`;
+}
 /** Can these ways belong to the hour that was set? For some seconds Maps still shows those of now: "Tram scheduled at 01:21" after ten o'clock was set. */
 export function fits(way, { h, m }, arrive) {
   const c = [...way.split("; on foot")[0].matchAll(/\b(\d{1,2})[:.](\d\d)(?:\s?([ap])\.?m)?/gi)].at(-1);
@@ -102,8 +111,8 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   const begun = now(), told = (s) => { log?.(`maps route ${((now() - begun) / 1000).toFixed(1)} s: ${s.replace(/\n/g, " / ").slice(0, 400)}`); return s; };
   const x = engine?.x;
   if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
-  let none = 0, names0 = "", loads = false, setting = false; // how often in a row Maps has said that there is no way, and between which places
-  const look = async () => { signal?.throwIfAborted?.(); const ax = await x.ax(APP).catch(() => ""); none = NO_WAY.test(ax) ? none + 1 : 0; loads = LOADS.test(ax);
+  let none = 0, seen = "", names0 = "", loads = false, setting = false; // how often in a row Maps has said that there is no way, and between which places
+  const look = async () => { signal?.throwIfAborted?.(); const ax = seen = await x.ax(APP).catch(() => ""); none = NO_WAY.test(ax) ? none + 1 : 0; loads = LOADS.test(ax);
     if (none || loads) names0 = parts(ax).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("” to “");
     if (setting && none >= 3) throw new Error("there is no way to set it for"); // the hour took 9 s more before it was said (28 Dec 2026)
     return ax;
@@ -138,5 +147,5 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   // A palace in Vilnius became one in Luxembourg, and Maps went on "loading": five more steps by hand, 30 s (29 Dec 2026).
   if (!list.length && (none >= 3 || (loads && names0))) return told(`Maps found no way${names0 ? ` from “${names0}”` : ""}. It may not know a name, or have taken another place of that name: give both once more, exactly, the place by its full official or local name or its street, with the city and the country, a station by its local name (Wien Hauptbahnhof, not Vienna Central Station).${note}`);
   if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
-  return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
+  return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\n${takenAs(seen, route.url).trim()}${seen && takenAs(seen, route.url) ? " " : ""}No further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
 }

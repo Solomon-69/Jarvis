@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.OPENSKYDIVE_MAPS_ROUTE = "1";
-const { fits, readRoute, routeOf, waysIn, whenOf } = await import("../src/maps/route.js");
+const { fits, readRoute, routeOf, takenAs, waysIn, whenOf } = await import("../src/maps/route.js");
 
 const TAIL = ", Secondary Actions: Scroll To Visible, Cancel", NOW = new Date();
 const monthOf = (k) => new Date(NOW.getFullYear(), NOW.getMonth() + k, 1), dayName = (d) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
@@ -92,4 +92,11 @@ test("a way that goes on loading names the places Maps took; one that comes afte
 test("no hour is set for a way that does not exist", async () => {
   const m = screen(() => names("Riga railway station", "Black Heads", BROKEN)), said = await read(m, { leave: "10:00" });
   assert.match(said, /^Maps found no way from “Riga railway station” to “Black Heads”/); assert.ok(m.reads <= 14, `${m.reads} reads`);
+});
+test("the places Maps took are named, and another kind of way than was asked for is said", async () => {
+  const tabs = (on) => ["Drive", "Walk", "Transit"].map((n) => [`tab${n === on ? " (selected)" : ""}`, `Description: ${n}, ID: ${n}Button, Value: ${+(n === on)}`]), bus = ["text", "Description: 22 min, Bus scheduled at 10:17 · 10:39 ETA, ID: TitleLabel-SubtitleLabel"], walk = ["generic element", "Description: 22 min, 02:26 ETA · 1,3 km, 80 m climb, ID: TitleLabel-SubtitleLabel-ElevationChart-SubtitleLabel"];
+  const at = (on, ...ways) => names("Bristol Temple Meads", "Argyle Battery", [...tabs(on), ...ways]), url = "https://maps.apple.com/?saddr=a&daddr=b&dirflg=r";
+  const good = await read(screen(() => at("Transit", bus)), { url }); assert.match(good, /took the places for “Bristol Temple Meads” and “Argyle Battery”/); assert.doesNotMatch(good, /was asked for/);
+  for (const ax of [at("Walk", walk), at("Transit", walk)]) assert.match(takenAs(ax, url), /Public transport was asked for, but Maps shows a way on foot: say that plainly/);
+  assert.doesNotMatch(takenAs(at("Transit", bus, walk), url), /was asked for/); assert.doesNotMatch(takenAs(at("Walk", walk), url.replace("=r", "=w")), /was asked for/); assert.equal(takenAs("", url), "");
 });
