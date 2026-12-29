@@ -62,6 +62,7 @@ const zoomBy = async (x, app, key) => { for (let i = 0; i < 3; i++) { await x.ke
 /** Looks at a thing as a person does: brings it to the middle, goes close, and back again. The street picture grows about its middle, so what lay at the
  *  edge was gone when it was made larger. */
 async function closer(x, app, [px, py], w) {
+  if (styleOf(x).still === "all") throw new Error("this game is played without turning or zooming: judge from the one picture and pin");
   const mid = [w.width / 2, w.height * MIDDLE], on = ([a, b]) => [w.x + a, w.y + b], edge = (v, most) => Math.min(most - 40, Math.max(40, v)), from = [edge(px, w.width), Math.max(w.height * 0.2, Math.min(w.height * 0.9, py))];
   const aside = Math.hypot(from[0] - mid[0], from[1] - mid[1]) > 30;
   await sleep(CALM_MS); // the view still glides after a turn, and a drag that begins then is lost
@@ -82,6 +83,7 @@ async function closer(x, app, [px, py], w) {
 
 /** Drives along the road, facing the way the round began. */
 async function drive(x, app, times, back, stop, film = null) {
+  if (styleOf(x).still) throw new Error("this game is played without moving: judge from what is seen here and pin");
   const t = turned.get(x) ?? 0;
   if (t) { await turn(x, app, ((4 - t) % 3) - 1); await sleep(SETTLE_MS); }
   await driveAlong(x, app, times, { back, stop, turnBy: (n) => turn(x, app, n), seen: async (n) => { film?.push({ n, picture: await small(x, app) }); } });
@@ -90,7 +92,12 @@ async function drive(x, app, times, back, stop, film = null) {
 /** What a round shows at once: the full circle where it began and, unless it is a race, once more some way along the road. Told to look longer the AI
  *  pinned from the first pictures all the same, and lost up to 450 points a round (29 Dec 2026); so the second look comes by itself. */
 async function opening(x, app, quick, stop, { judgement, onMap, longer } = {}) {
-  const here = await around(x, app, stop), first = judgement?.(here);
+  const { still } = styleOf(x), here = still === "all" ? [await shot(x, app)] : await around(x, app, stop), first = judgement?.(here);
+  if (still) {
+    const text = still === "all" ? "One picture: this game is played without moving, turning or zooming." : `${ALL} This game is played without moving.`, place = await first;
+    stop();
+    return place ? onMap(place, text, here) : { text: `${text} Judge from this and pin.`, images: here };
+  }
   if (quick) return { text: ALL, images: here };
   await drive(x, app, FURTHER, false, stop);
   await sleep(FRESH_MS);
@@ -281,7 +288,7 @@ async function step(a, { rt, signal, agent } = {}) {
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}${passed}`, images: [...o.images, ...(film ?? []).map((f) => f.picture)], ...(!a.go && { round: true, map, best: o.best, says: o.says }) };
     }
     const looked = unsure.get(x) ?? 0;
-    if (!a.quick && !byPicture && looked < looksFor(a.within)) {
+    if (!a.quick && !byPicture && !styleOf(x).still && looked < looksFor(a.within)) {
       unsure.set(x, looked + 1);
       now("Driving along the road");
       await drive(x, app, stretch(a.within, looked), false, stop);

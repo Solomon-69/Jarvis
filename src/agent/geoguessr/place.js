@@ -17,7 +17,7 @@ export function judged(answer) {
 }
 /** Asks for it; null when there is none within `most` ms, or no such model with this account. */
 export async function judge(placer, pictures, { most = 7000, log = () => {} } = {}) {
-  if (!placer || pictures.length < 3) return null;
+  if (!placer || !pictures.length) return null;
   const from = Date.now();
   let late;
   const said = await Promise.race([placer.ask("Where is this?", "A round of GeoGuessr has just opened.", pictures).catch(() => null), new Promise((ok) => { late = setTimeout(ok, most, null); })]);

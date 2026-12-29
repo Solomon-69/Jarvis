@@ -4,6 +4,14 @@ import { setExact, wantsExact } from "./exact.js";
 
 const of = new WeakMap();
 export const styleOf = (x) => of.get(x) ?? { fast: false, explain: false };
+/** "No Move" and "NMPZ" (no moving, panning or zooming), the two rules players set themselves: `still` is "move" or "all". Kept by the hands, not left to
+ *  the AI: told so in words, it drove on all the same, because a round opens with a drive (30 Dec 2026). */
+const NO = "(?:no|without|don'?t|do not|not)", MOVING = "(?:mov(?:e|es|ing)|driv(?:e|ing))", TURNING = "(?:pan(?:ning)?|turn(?:ing)?(?: around)?|look(?:ing)? around|zoom(?:ing)?)";
+const STILL = [
+  { re: new RegExp(`\\bnmpz\\b|\\b${NO} ${MOVING}(?:,| and| or)* (?:${NO} )?${TURNING}(?:(?:,| and| or)* (?:${NO} )?${TURNING})*\\b`, "i"), still: "all" },
+  { re: new RegExp(`\\b(?:nm|${NO}[- ]${MOVING})\\b(?: (?:along|down) the (?:road|street))?`, "i"), still: "move" },
+  { re: /\b(?:you (?:can|may)|with) (?:move|moving|drive|driving)(?: again)?\b/i, still: false },
+];
 const NOT = "(?:don'?t|do not|stop|no more|without|quit)";
 const EXPLAIN = "(?:explain(?:ing)?(?: (?:it|everything|yourself|your (?:thinking|guesses|clues)|what you (?:see|think|do|are doing)|the clues))?(?: to me)?(?: (?:as|while) (?:you|we) (?:go|play|do it))?|think(?:ing)? (?:out loud|aloud)|(?:tell|show) me (?:what you see|the clues|your thinking)(?: (?:as|while) you (?:go|play))?|walk me through (?:it|your thinking))";
 const RULES = [
@@ -20,6 +28,8 @@ export function styleIn(words) {
   const set = {};
   if (/^\W*(?:why|how|what|did|do you|does|is|was|were|when|who)\b/i.test(rest)) return null;
   if (wantsExact(rest)) { exact = true; set.fast = false; rest = rest.replace(/\b(?:get |score |make )?(?:the )?(?:5[,. ]?000|5 ?k|25[,. ]?000|25 ?k|(?:twenty[- ]?)?five thousand|full (?:points|score)|perfect score)\b/gi, " "); }
+  const still = STILL.find((r) => r.re.test(rest));
+  if (still) { set.still = still.still; rest = rest.replace(still.re, " "); }
   for (const r of RULES) { // the first that fits takes its words away, so "don't explain" is not read as "explain" as well
     if (!r.re.test(rest)) continue;
     rest = rest.replace(r.re, " ");
@@ -38,4 +48,4 @@ export function applyStyle(x, style) {
 export function freshStyle(x, words) { of.delete(x); setExact(x, false); applyStyle(x, styleIn(words)); }
 
 /** What is said when only the style was changed. */
-export const styleSaid = ({ set, exact }) => [exact ? "Going for 5,000." : set.fast ? "Playing fast." : set.fast === false && set.explain === false ? "Playing normally." : "", set.explain ? "I'll explain as I go." : set.explain === false && set.fast === undefined ? "No more explaining." : ""].filter(Boolean).join(" ");
+export const styleSaid = ({ set, exact }) => [exact ? "Going for 5,000." : set.fast ? "Playing fast." : set.fast === false && set.explain === false ? "Playing normally." : "", set.still === "all" ? "Without moving, turning or zooming." : set.still ? "Without moving." : set.still === false ? "Moving again." : "", set.explain ? "I'll explain as I go." : set.explain === false && set.fast === undefined ? "No more explaining." : ""].filter(Boolean).join(" ");

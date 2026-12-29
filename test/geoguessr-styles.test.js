@@ -22,3 +22,11 @@ test("a change stays for the game, the last one counts, and a new game begins th
   freshStyle(x, "play geoguessr"); assert.deepEqual([styleOf(x), isExact(x)], [{ fast: false, explain: false }, false]);
   assert.equal(styleSaid(styleIn("play normally")), "Playing normally."); assert.equal(styleSaid(styleIn("get 5k and explain as you go")), "Going for 5,000. I'll explain as I go.");
 });
+
+test("No Move and NMPZ are rules of the game, kept by the hands", () => {
+  const still = (w) => styleIn(w)?.set.still;
+  for (const w of ["Play GeoGuessr, no moving", "play geoguessr no move", "Play GeoGuessr without moving", "play a no-move game of geoguessr", "play geoguessr but don't move"]) assert.equal(still(w), "move", w);
+  for (const w of ["play geoguessr nmpz", "Play GeoGuessr without moving, panning or zooming", "play geoguessr, no moving, no panning, no zooming", "play GeoGuessr without moving or turning around"]) assert.equal(still(w), "all", w);
+  for (const w of ["play geoguessr", "play geoguessr and get 5k", "play geoguessr fast", "play the moving map in geoguessr"]) assert.ok(!still(w), w);
+  assert.equal(still("you can move again"), false);
+});
