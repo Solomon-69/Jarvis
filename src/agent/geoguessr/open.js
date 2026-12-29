@@ -2,6 +2,7 @@
 // begins to think. One way in for every wording (Solomon, 29 Dec 2026: only a certain sentence led to a good game).
 import { runWebGo } from "../live/web-tools.js";
 import { addressOf, wantedMap } from "./maps.js";
+import { startedGame } from "./own-games.js";
 
 const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, PRESS_AGAIN_MS = 2500;
 const SITE = "Safari";
@@ -19,7 +20,7 @@ async function press(x, slug, stop) {
     const url = await here();
     if (url && !url.includes(`/maps/${slug}`) && !/geoguessr\.com\/(?:[a-z-]{2,5}\/)?game\//.test(url)) continue; // the page from before is still there
     const ls = await lines();
-    if (pressed && ls.some((l) => ROUND.test(l))) return;
+    if (pressed && ls.some((l) => ROUND.test(l))) return startedGame(url);
     const at = PLAY.exec(ls.find((l) => PLAY.test(l)) ?? "")?.[1];
     if (at && url.includes(`/maps/${slug}`) && Date.now() - pressed > PRESS_AGAIN_MS) { await x.click(SITE, Number(at)); pressed = Date.now(); }
   }

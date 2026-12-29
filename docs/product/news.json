@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.1",
+  "line": "Your clicks always arrive, and \"Play GeoGuessr\" is enough.",
+  "changes": [
+   "What Jarvis opens stays behind the window you are clicking in.",
+   "\"Play GeoGuessr\" opens the map by its address, in one tab, and starts. Say another map and it goes straight there.",
+   "A round of GeoGuessr has its own clock: the best guess is given when time runs out, never in the open sea.",
+   "Settings > Service > Check this Mac shows in one press where the seconds go, and which AI really answered.",
+   "The command bar opens in its place at the top. In Settings you can choose the middle instead.",
+   "It understands the name Krillion, also when it is heard as another word."
+  ]
+ },
+ {
   "version": "2.0",
   "line": "Stop is surer, and your accounts open without a wrong click.",
   "changes": [

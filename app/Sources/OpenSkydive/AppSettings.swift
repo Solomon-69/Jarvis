@@ -134,7 +134,18 @@ final class AppSettings: ObservableObject {
 
     /// Regular apps get a Dock tile; accessory apps live in the menu bar only.
     func applyDockPolicy() {
+        // macOS puts another app in front when an app leaves the Dock: the settings, in which this was just switched, went behind Safari, and every
+        // click after it landed there (29 Dec 2026). So the window that was in use comes back in front.
+        let inUse = NSApp.isActive ? NSApp.keyWindow : nil
         NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+        guard let inUse else { return }
+        for wait in [0.0, 0.15, 0.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                guard inUse.isVisible, !NSApp.isActive || !inUse.isKeyWindow else { return }
+                NSApp.activate(ignoringOtherApps: true)
+                inUse.makeKeyAndOrderFront(nil)
+            }
+        }
     }
 
     func restoreDefaultShortcuts() {

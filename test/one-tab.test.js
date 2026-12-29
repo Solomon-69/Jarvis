@@ -1,6 +1,9 @@
 // One tab for one site (src/agent/one-tab.js): the number of tabs does not go up from game to game.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Opened } from "../src/agent/opened.js";
 import { tabFor } from "../src/agent/same-tab.js";
 
@@ -37,4 +40,13 @@ test("a later request takes the earlier page's tab; two pages of one request sta
   assert.equal(await both.go(wiki("Tide"), "open the page about otters and the one about tides"), "new");
   const theirs = safari([["Otter - Wikipedia", wiki("Otter"), null]]);
   assert.equal(await theirs.go(wiki("Tide"), "show me the page about tides"), "new");
+});
+
+test("a game Jarvis started itself gives its tab away, though the user has one of the same name", async () => {
+  process.env.OPENSKYDIVE_LOG_DIR = mkdtempSync(join(tmpdir(), "own-"));
+  const { startedGame } = await import("../src/agent/geoguessr/own-games.js"), game = (n) => `https://www.geoguessr.com/game/abcdefgh${n}`;
+  const s = safari([["World - Game - GeoGuessr", game(1), null], ["World - Game - GeoGuessr", game(2), null]]);
+  assert.equal(await s.go(geo(5), "play France"), "new", "nobody knows whose it is");
+  const t = safari([["World - Game - GeoGuessr", game(1), null], ["World - Game - GeoGuessr", game(2), null]]);
+  startedGame(game(2)); assert.equal(await t.go(geo(5), "play France"), "same"); assert.equal(t.closed.length, 0, "the user's stays");
 });
