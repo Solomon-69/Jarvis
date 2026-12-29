@@ -70,3 +70,7 @@ export class Hands {
 
 /** One Mac, one pair of hands. `work`: the app Jarvis works in now (agent/stage.js). */
 export const hands = new Hands();
+
+/** The arguments for macOS's `open`: while the person works in an app of their own, what Jarvis opens stays behind it. A word looked up in
+ * Dictionary once came up over the buttons they were pressing (29 Dec 2026). */
+export const openBehind = (args) => (hands.apart && !args.includes("-g") ? ["-g", ...args] : args);

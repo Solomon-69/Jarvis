@@ -1,7 +1,7 @@
 // The base of DelegateRun that runs the agent's tool calls here, and tells the HUD their steps.
 import { EXCEL_ASKED, excelNotNumbers } from "./native-tools/iwork.js";
 import { callsUnasked } from "./app-not-person.js";
-import { hands } from "../hands.js";
+import { hands, openBehind } from "../hands.js";
 import { fileShown, shownWords } from "./file-shown.js";
 import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
@@ -104,7 +104,7 @@ export class DelegateTools {
     if (mail) {
       const by = app && app !== mail ? app : "Mail";
       stageOf(this).is(by);
-      await this.queued(() => new Promise((done, fail) => execFile("/usr/bin/open", ["-a", by, mail], (e) => (e ? fail(e) : done()))), { reset: false, exclusive: true, label: `${CLIENT} open draft (foreground)` });
+      await this.queued(() => new Promise((done, fail) => execFile("/usr/bin/open", openBehind(["-a", by, mail]), (e) => (e ? fail(e) : done()))), { reset: false, exclusive: true, label: `${CLIENT} open draft (foreground)` });
       return text(`ok: a draft with this address, subject and text is open in ${by}, not sent. That is all of it: it stays open, do not save or check it`);
     }
     if (!app && !file) return text("error: app is required", true);
@@ -121,12 +121,12 @@ export class DelegateTools {
         for (const from = Date.now(); Date.now() - from < STARTS_MS;) { const c = await card(); if (c && c !== old) break; await new Promise((r) => setTimeout(r, 100)); }
         await new Promise((r) => setTimeout(r, PLACE_MS));
       }
-      await this.queued(() => withRules(this.rules, () => openApp(by, { front: stageOf(this).on || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+      await this.queued(() => withRules(this.rules, () => openApp(by, { front: (stageOf(this).on && !hands.apart) || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
       if (way && placed) { // the card of the place may come late and lie over the ways (Vienna, 28 Dec 2026): the address once more then
         const from = Date.now(), there = async () => { const ax = await mapsSays(); return !ax || (/WaypointNameText/.test(ax) && !cardOf(ax)); };
         let seen = false;
         while (!(seen = await there()) && Date.now() - from < COVERED_MS) await new Promise((r) => setTimeout(r, 150));
-        if (!seen) await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
+        if (!seen) await this.queued(() => withRules(this.rules, () => openApp(by, { front: !hands.apart, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });
       }
       const ways = way && await readRoute(way, { engine: this.rt.engine, cfg: this.rt.cfg, log: this.rt.log, signal, onStep: (e) => this.stepped?.(e) });
       if (ways?.startsWith("Maps found no way")) return text(`error: ${ways}`, true);

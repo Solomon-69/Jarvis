@@ -15,6 +15,7 @@ import { exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { against } from "./direction.js";
 import { runTwoWindows } from "./two-windows.js";
 import { saidWords } from "../../rules/index.js";
+import { openBehind } from "../../hands.js";
 
 const OWN = "com.solomon.macpilot";
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -266,11 +267,11 @@ const sleepNow = async ({ what }, { run, rt }) => {
   return ok(what === "display" ? "The screen is off." : "The Mac goes to sleep.");
 };
 const time = ({ place }) => { const t = placeTime(place); return t ? ok(t) : { text: `error: the time zone of ${place} is not known here` }; };
-const lookup = async ({ word }, { run }) => { await run("/usr/bin/open", [`dict://${encodeURIComponent(word)}`]); return ok(`Dictionary shows ${word}.`); };
+const lookup = async ({ word }, { run }) => { await run("/usr/bin/open", openBehind([`dict://${encodeURIComponent(word)}`])); return ok(`Dictionary shows ${word}.`); };
 const WAY = { walking: "w", driving: "d", transit: "r" };
 const route = async ({ from, to, by }, { run }) => {
   const q = new URLSearchParams({ saddr: from, daddr: to, ...(WAY[by] && { dirflg: WAY[by] }) });
-  await run("/usr/bin/open", [`maps://?${q}`]);
+  await run("/usr/bin/open", openBehind([`maps://?${q}`]));
   return ok(`Maps shows the way from ${from} to ${to}.`);
 };
 const font = async ({ name }, { run }) => {

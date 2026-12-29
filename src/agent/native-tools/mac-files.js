@@ -11,6 +11,7 @@ import { setSubject, subject } from "../subject.js";
 import { compare, doubles } from "./folders.js";
 import { freshPath, helper, toClipboard } from "./mac.js";
 import { exec, jxa, osascript, resolveHomePath, openFileArgs } from "./sh.js";
+import { openBehind } from "../../hands.js";
 
 const short = (p) => p.replace(homedir(), "~");
 const ok = (text, more = {}) => ({ text: `ok: ${text}`, ...more });
@@ -138,13 +139,13 @@ const open = async ({ path, app, latest }, { run }) => {
   const dir = join(homedir(), "Downloads");
   const f = latest ? readdirSync(dir).filter((n) => !n.startsWith(".") && !/\.(?:crdownload|download|part)$/.test(n)).map((n) => join(dir, n)).sort((a, b) => statSync(b).birthtimeMs - statSync(a).birthtimeMs)[0] ?? fail("Downloads is empty") : await find(path, run);
   if (latest && /\.(?:app|pkg|dmg|command|sh|mpkg|workflow|scpt)$/i.test(f)) return ok(`Your last download is ${basename(f)}. It is an installer or a program, so it was not started.`);
-  await run("/usr/bin/open", await openFileArgs(f, { app }));
+  await run("/usr/bin/open", openBehind(await openFileArgs(f, { app })));
   setSubject({ file: f });
   return ok(`${basename(f)} is open${app ? ` in ${app}` : ""}.`);
 };
 const preview = async ({ path }, { run, rt }) => {
   const f = await find(path, run);
-  await run("/usr/bin/open", ["-R", f]); // shown and selected in the Finder
+  await run("/usr/bin/open", openBehind(["-R", f])); // shown and selected in the Finder
   await new Promise((k) => setTimeout(k, 350));
   await helper(rt)("key", { app: "com.apple.finder", key: "cmd+y" });
   return ok(`A preview of ${basename(f)} shows.`);

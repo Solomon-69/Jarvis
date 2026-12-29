@@ -4,7 +4,7 @@
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
-import { hands } from "../../hands.js";
+import { hands, openBehind } from "../../hands.js";
 
 const STEPS = 4, GAP_MS = 120, FIRST_LINES = 3, OP_MS = 15_000;
 const APP = "com.apple.TextEdit";
@@ -29,7 +29,7 @@ export async function writeLive(target, texts, { rt, run, write, app = APP }) {
   try {
     await Promise.all(files.map((f, i) => write(f, texts[i], run, texts.at(-1))));
     copyFileSync(files[0], target);
-    await run("/usr/bin/open", ["-b", app, target], { timeout: 15_000 });
+    await run("/usr/bin/open", openBehind(["-b", app, target]), { timeout: 15_000 });
     const r = await rt.executor.op("grow_file", { path: target, parts: files.slice(1), app, gap: GAP_MS }, OP_MS);
     rt.log?.(`write: seen in ${texts.length} steps${r?.aside ? `; ${r.aside} other windows into the Dock` : ""}`);
     return true;

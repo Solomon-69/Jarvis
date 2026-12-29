@@ -2,7 +2,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { frontApp } from "../../executor/pen.js";
-import { hands } from "../../hands.js";
+import { hands, openBehind } from "../../hands.js";
 import { whichBrowser } from "../browser.js";
 import { exec } from "../native-tools/sh.js";
 import { tidyOf } from "../tidy.js";
@@ -33,5 +33,5 @@ const openChecked = async (...a) => (await import("../tools.js")).openApp(...a);
 /** A folder of the user in Finder, or a place on the map of Maps. */
 export async function runShowPlace({ folder, map } = {}, { rt } = {}) {
   const target = folder === "Applications" ? "/Applications" : folder ? join(homedir(), folder) : `maps://?q=${encodeURIComponent(String(map ?? ""))}`;
-  try { await exec("/usr/bin/open", [target], { timeout: 6000 }); tidyOf(rt).opened(folder ? "Finder" : "Maps"); return { app: folder ? "Finder" : "Maps", text: folder ? `ok: the ${folder} folder is open` : `ok: Maps shows ${map}` }; } catch (e) { return { text: `error: ${e.message}` }; }
+  try { await exec("/usr/bin/open", openBehind([target]), { timeout: 6000 }); tidyOf(rt).opened(folder ? "Finder" : "Maps"); return { app: folder ? "Finder" : "Maps", text: folder ? `ok: the ${folder} folder is open` : `ok: Maps shows ${map}` }; } catch (e) { return { text: `error: ${e.message}` }; }
 }

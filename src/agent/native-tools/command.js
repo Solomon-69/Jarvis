@@ -10,6 +10,7 @@ import { exec } from "./sh.js";
 import { safePath } from "./command-paths.js";
 import { appOfAddress, throughApp } from "../../maps/app-links.js";
 import { saidWords } from "../../rules/index.js";
+import { openBehind } from "../../hands.js";
 
 const MOST = 6000, LONGEST_MS = 20_000, FIND_MS = 5000;
 /** What an empty answer of these means. */
@@ -140,10 +141,10 @@ export function commandOf({ program, args = [] } = {}, { said = [], home = homed
 export async function runCommand(asked = {}, { run = exec, said = saidWords(), home } = {}) {
   try {
     const link = asked.program === "open" && asked.args?.length === 1 && appOfAddress(asked.args[0]) ? throughApp({ url: asked.args[0] }) : null;
-    if (link) { await run("/usr/bin/open", ["-a", link.app, link.file], { timeout: LONGEST_MS }); return { text: `ok: ${link.app} shows it: look at ${link.app} next` }; }
+    if (link) { await run("/usr/bin/open", openBehind(["-a", link.app, link.file]), { timeout: LONGEST_MS }); return { text: `ok: ${link.app} shows it: look at ${link.app} next` }; }
     const { at, args } = commandOf(asked, { said, ...(home && { home }) });
     const slow = asked.program === "find"; // the whole of Documents took 20 s, and then nothing of it was shown (hall, 27 Dec 2026)
-    const out = await run(at, args, { timeout: slow ? FIND_MS : LONGEST_MS, ...((asked.program === "grep" || asked.program === "diff") && { partly: "(some of it could not be read)" }), ...(slow && { part: `… stopped after ${FIND_MS / 1000} s, there may be more: mdfind -name finds a name at once` }) });
+    const out = await run(at, asked.program === "open" ? openBehind(args) : args, { timeout: slow ? FIND_MS : LONGEST_MS, ...((asked.program === "grep" || asked.program === "diff") && { partly: "(some of it could not be read)" }), ...(slow && { part: `… stopped after ${FIND_MS / 1000} s, there may be more: mdfind -name finds a name at once` }) });
     const text = String(out ?? "").trim();
     return { text: `ok: ${text ? (text.length > MOST ? `${text.slice(0, MOST)}\n… (${text.length - MOST} more characters)` : text) : NOTHING[asked.program] ?? "done, nothing to show"}` };
   } catch (e) { return { text: `error: ${String(e.message).slice(0, 400)}${asked.program === "open" ? ". Nothing is lost: do it now with open_app {app, file} or open_app {app, url}" : ""}` }; }
