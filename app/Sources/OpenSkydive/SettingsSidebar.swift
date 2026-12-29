@@ -136,11 +136,12 @@ struct SettingsPageHeader: View {
             SettingsIcon(pane: pane, size: 54)
             VStack(alignment: .leading, spacing: 2) {
                 Text(pane.title).font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(pane.summary).font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(pane.summary).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(2)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 5)
+        .frame(height: 74) // a fixed height: a sentence that asks for its own made the page taller than the window, and all of it slid up
     }
 }
 

@@ -32,7 +32,8 @@ struct SettingsView: View {
         } detail: {
             page
                 .id(pane)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+                .frame(maxWidth: .infinity)
         }
         .onChange(of: pane) { _, p in Self.shownPane = p }
         .onReceive(NotificationCenter.default.publisher(for: Self.paneRequested)) { n in
