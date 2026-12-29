@@ -25,7 +25,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            SettingsSidebar(supervisor: supervisor, selection: $pane, query: query)
+            SettingsSidebar(supervisor: supervisor, selection: $pane, query: $query)
                 .frame(minWidth: 230)
                 .navigationSplitViewColumnWidth(min: 230, ideal: 230, max: 230)
                 .toolbar(removing: .sidebarToggle)
@@ -34,7 +34,6 @@ struct SettingsView: View {
                 .id(pane)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .searchable(text: $query, placement: .sidebar, prompt: "Search")
         .onChange(of: pane) { _, p in Self.shownPane = p }
         .onReceive(NotificationCenter.default.publisher(for: Self.paneRequested)) { n in
             if let p = n.object as? SettingsPane { query = ""; pane = p }

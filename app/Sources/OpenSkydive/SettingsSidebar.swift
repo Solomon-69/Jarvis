@@ -6,13 +6,14 @@ import SwiftUI
 struct SettingsSidebar: View {
     @ObservedObject var supervisor: ServiceSupervisor
     @Binding var selection: SettingsPane
-    let query: String
+    @Binding var query: String
 
     @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
+                search.padding(.bottom, 8)
                 if query.isEmpty { SidebarRow(selected: false, tall: true) { selection = .service } content: { appRow }.padding(.bottom, 6) }
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                     ForEach(group) { pane in
@@ -35,6 +36,19 @@ struct SettingsSidebar: View {
             selection = all[min(max(i + (way == .down ? 1 : -1), 0), all.count - 1)]
         }
         .animation(.snappy(duration: 0.22), value: selection)
+    }
+
+    /// A field of our own: the system's one needs a List.
+    private var search: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            TextField("Search", text: $query).textFieldStyle(.plain).font(.system(size: 13))
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel("Clear")
+            }
+        }
+        .padding(.horizontal, 10).frame(height: 30)
+        .background(Capsule().fill(Color.primary.opacity(0.08)))
     }
 
     private var groups: [[SettingsPane]] {
@@ -90,25 +104,27 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ScrollViewReader { proxy in
-            Form {
-                Section { SettingsPageHeader(pane: pane).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 4, trailing: 2)) }
-                content.buttonStyle(PillStyle())
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            // The window is glass; behind the words the page is nearly solid, so they read well over any wallpaper.
-            .background(PageSky().ignoresSafeArea())
-            .task {
-                // `--settings-section <id>` scrolls to that section once (scripted screenshots, e.g. "voices").
-                guard let i = CommandLine.arguments.firstIndex(of: "--settings-section"), i + 1 < CommandLine.arguments.count else { return }
-                // Again as the page fills in (model cards and the voice list load after the window opens).
-                for delay in [1, 2, 2, 3] {
-                    try? await Task.sleep(for: .seconds(delay))
-                    proxy.scrollTo(CommandLine.arguments[i + 1], anchor: .top)
+        VStack(spacing: 0) {
+            SettingsPageHeader(pane: pane).padding(.horizontal, 26).padding(.bottom, 4)
+            ScrollViewReader { proxy in
+                Form {
+                    content.buttonStyle(PillStyle())
+                }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .task {
+                    // `--settings-section <id>` scrolls to that section once (scripted screenshots, e.g. "voices").
+                    guard let i = CommandLine.arguments.firstIndex(of: "--settings-section"), i + 1 < CommandLine.arguments.count else { return }
+                    // Again as the page fills in (model cards and the voice list load after the window opens).
+                    for delay in [1, 2, 2, 3] {
+                        try? await Task.sleep(for: .seconds(delay))
+                        proxy.scrollTo(CommandLine.arguments[i + 1], anchor: .top)
+                    }
                 }
             }
         }
+        // The window is glass; behind the words the page is nearly solid, so they read well over any wallpaper.
+        .background(PageSky().ignoresSafeArea())
     }
 }
 
