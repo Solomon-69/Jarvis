@@ -141,6 +141,7 @@ export async function runGeo(args = {}, ctx = {}) {
   const a = typeof args === "string" ? (/^guess$/i.test(args) ? { guess: true } : /^start$/i.test(args) ? { start: true } : { look: args }) : { ...args };
   const clock = clockOf(x), exact = isExact(x), named = Array.isArray(a.pin) ? a.pin : a.best ?? (Array.isArray(a.map) && !clock.best ? a.map : undefined);
   if (styleOf(x).explain) explain(x, a.because, ctx);
+  if (a.quick && !mayHurry(exact, clock)) a.quick = undefined; // the AI's own hurry: it guessed after 20 s and was 65 km off (29 Dec 2026)
   think(x, { because: a.because ?? ctx.agent?.thought?.text, best: named, within: a.within });
   try {
     const own = await clock.begin(standing.has(x) && !Array.isArray(a.pin) ? undefined : named); // a pin set on the map is better than any coordinates
@@ -166,6 +167,8 @@ export function isMatched({ matched, because }, zoom) {
   const things = (Array.isArray(matched) ? matched : []).filter((m) => String(m).trim().length > 9);
   return things.length > 1 && zoom >= STREETS && !/\b(?:regional|region only|not (?:a )?match|nothing (?:unique|to match)|no unique|unmatched)\b/i.test(String(because ?? ""));
 }
+/** Going for 5,000 there is no hurry before the time is nearly up. */
+export const mayHurry = (exact, clock) => !exact || (!!clock.from && !early(clock));
 /** Going for 5,000: the pin that was set on a picture of the map and not guessed yet, {pin, there}; `there`: it still stands on the map. */
 const standing = new WeakMap();
 
