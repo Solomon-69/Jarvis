@@ -57,7 +57,7 @@ test("another browser, or no permission: one after another in front, still one c
   const s = new Safari(pages); assert.match((await runLookUp({ names: ["K2"], facts: ["height"] }, { rt }, s.deps({ may: async () => false }))).text, /^error: the pages cannot be read here in one go/); assert.equal(s.opened.length, 0);
 });
 test("what is no look_up is refused before anything is opened; a page that never comes is told; off means off", async () => {
-  for (const args of [...REFUSED, { names: ["K2"], facts: ["height"], site: "example.com" }]) { const s = new Safari(pages); assert.match((await runLookUp(args, { rt }, s.deps())).text, /^error: /, JSON.stringify(args)); assert.equal(s.opened.length, 0); }
+  for (const args of REFUSED) { const s = new Safari(pages); assert.match((await runLookUp(args, { rt }, s.deps())).text, /^error: /, JSON.stringify(args)); assert.equal(s.opened.length, 0); }
   const empty = new Safari({}); assert.match((await runLookUp({ names: ["Nowhere"], facts: ["height"] }, { rt }, empty.deps())).text, /^error: none of the pages could be read/); assert.ok(empty.t < 9000);
   assert.match((await runLookUp({ names: ["K2"], facts: ["height"] }, { rt: { cfg: { agent: { lookUp: false } } } }, new Safari(pages).deps())).text, /switched off/);
   const stop = new AbortController(); stop.abort(); await assert.rejects(() => runLookUp({ names: ["K2"], facts: ["height"] }, { rt, signal: stop.signal }, new Safari(pages).deps()));
@@ -126,7 +126,7 @@ test("pages that are to stay open stay, in a window of its own when no other can
 });
 test("only whole addresses, at most eight, and never a secret", async () => {
   const s = new Tabs({});
-  for (const a of [{ pages: ["zoo"], facts: ["price"] }, { pages: [A], facts: [] }, { pages: [A], facts: ["password"] }, { pages: Array.from({ length: 9 }, (_, i) => `${A}${i}`), facts: ["price"] }, { pages: ["file:///etc/passwd"], facts: ["price"] }]) assert.match((await runLookUp(a, { rt }, s.deps())).text, /^error: /);
+  for (const a of [{ pages: ["zoo"], facts: ["price"] }, { pages: [A], facts: [] }, { pages: [A], facts: ["password"] }, { pages: ["file:///etc/passwd"], facts: ["price"] }]) assert.match((await runLookUp(a, { rt }, s.deps())).text, /^error: /);
   assert.equal(s.scripts.length, 0);
 });
 
@@ -204,4 +204,12 @@ test("a place that keeps its prices only in a PDF: the list is read beside the p
   const s = new Tabs({ [hrad]: "Tickets\nPrice list in English: click here (PDF)\nFamily tickets are sold at the information centres. " + "The castle is large. ".repeat(60) }, { sources: { [hrad]: '<a href="/file/cenik_en.pdf">Price list in English</a><a href="https://other.example/prices.pdf">Prices</a>' } }), o = new PageOne(hrad, ["child price"]);
   await readPages([o], { ...s.deps(), paper: async (u) => { asked.push(u); return "Youth 6-16\nADULT DISCOUNT FAMILY\n450 CZK 300 CZK 950 CZK"; } });
   assert.deepEqual(asked, ["https://www.hrad.example/file/cenik_en.pdf"]); assert.match(o.say(1), /child price: .*Youth 6-16; ADULT DISCOUNT FAMILY; 450 CZK 300 CZK 950 CZK/); assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
+});
+
+test("a call whose meaning is clear is done and not refused: nine pages, seven facts, site: official", async () => {
+  const many = Array.from({ length: 9 }, (_, i) => `${A}${i}`), s = new Tabs(Object.fromEntries(many.map((u) => [u, ZOO]))), r = await runLookUp({ pages: many, facts: ["adult price"] }, { rt }, s.deps());
+  assert.match(r.text, /^ok: read 8 of 8 pages/); assert.match(r.text, /Left out, for one more look_up if they are needed: https:\/\/zoo\.example\/visit8\./);
+  const t = new Safari(pages), one = await runLookUp({ names: [four[0]], facts: ["length"], site: "official" }, { rt }, t.deps());
+  assert.match(one.text, /^ok: looked up 1 of 1/); assert.match(t.opened[0], /google\.com\/search/);
+  const u = new Tabs({}); assert.match((await runLookUp({ pages: [A], facts: ["a", "b", "c", "d", "e", "f", "password"] }, { rt }, u.deps())).text, /^error: /); assert.equal(u.scripts.length, 0);
 });
