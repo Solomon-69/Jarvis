@@ -41,7 +41,7 @@ const EXCALIDRAW = {
 };
 const KRILLION = {
   of: /(?:^|\.)krillion\.io$/,
-  always: "Seven questions a day, 25 seconds each; the rarest right answer (One in a Krillion) is worth 100. BEFORE you press play, do the step {krillion: \"answers\"}: it brings today's rarest answer for each question, fetched out of sight and compared between pages ({krillion: {date: \"2026-12-28\"}} for a day in the archive). "
+  always: "Seven questions a day, 25 seconds each; the rarest right answer (One in a Krillion) is worth 100. BEFORE you press play, do the step {krillion: \"answers\"}: it brings today's rarest answer for each question, fetched out of sight and compared between pages ({krillion: {date: \"2026-12-28\"}} for another day). The archive on the site costs money: never buy it. "
     + "Then play: read the question on the page, type its answer, Return, and the next one at once. Accept the page's own spelling when it offers one. Never sign in or make an account.",
   lines: [["play game question answer rare score wrong refused", "if an answer is refused, type it again in the spelling the page suggests, without accents or with the full name; no list for that question: the rarest right thing you surely know. At the end tell the score"]],
 };

@@ -23,3 +23,9 @@ test("the day is New York's, and a page that still shows yesterday is left out",
 });
 
 test("a broken sign on a page does no harm", () => assert.deepEqual(pairsIn("<p>&#99999999;&#a;</p>" + A).length, 2));
+
+test("called the way Jarvis calls it, it gives a text", async () => {
+  const { runNativeTool } = await import("../src/agent/native-tools/index.js"), was = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("no net in a test"); };
+  try { const r = await runNativeTool("krillion", { date: "2026-12-28" }, { rt: {} }); assert.match(r.text, /^error: no page has the answers/); } finally { globalThis.fetch = was; }
+});
