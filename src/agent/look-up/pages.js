@@ -3,6 +3,7 @@
 import { brief } from "./brief.js";
 import { place, placesOn } from "./facts.js";
 import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
+import { asSaid, paperText, priceList } from "./papers.js";
 
 const FIRST_MS = 500, AGAIN_MS = 150, PAGE_AGAIN_MS = 450, SEARCH_AGAIN_MS = 900, LAST_MS = 7000, STANDS_MS = 1500, LITTLE = 200, READY = 800, EACH_NAME = 2, MOST = 8, OWN_PAGE = 450, MORE_MS = 4000, WHOLE_MS = 8500, LEAD = 10, HANGS_MS = 1200, READ_MS = 5500;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -196,10 +197,20 @@ export function walk(every, window, { script, show, now = Date.now, wait = (ms) 
 
 /** Pages all loading at once, each read as soon as it stands, and closed again unless they are to stay. Each leads on by itself, without waiting for the
  * others: a search to the best pages about its name, and a page that is gone or does not say the hours or prices to the page of its site that does. */
-export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log, soon, show = null }) {
+export async function readPages(all, { script, now, pause, signal, keep, last = LAST_MS, more = MORE_MS, whole = WHOLE_MS, log, soon, show = null, paper = paperText }) {
   const at = await openAll(all.map((o) => o.url), { script }), from = now(), every = [...all], seen = new Set(all.map((o) => o.url));
   all.forEach((o, i) => { o.index = at.first + i; o.from = from; });
-  let searches = 0;
+  let searches = 0; const papers = [];
+  /** A price list kept as a PDF: read beside the pages, without a tab. */
+  const list = (o, url, missing) => {
+    seen.add(url);
+    papers.push(paper(url, { signal }).then((words) => {
+      if (!words) return;
+      const p = Object.assign(new PageOne(url, missing), { of: o, text: words, done: true, at: url });
+      p.found = missing.map((f) => (/\b(?:hours|opening|times|open)\b/i.test(f) ? p.find(words)[missing.indexOf(f)] : asSaid(words)));
+      rootOf(o).pages.push(p); log?.(`look_up: price list ${url.replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 90)}`);
+    }).catch(() => {}));
+  };
   const common = shared(all.filter((o) => !(o instanceof PageOne)).map((o) => o.name));
   const open = () => every.filter((o) => !o.done && now() - from < whole && now() - o.from < (o.of ? more : last) && !(o.of && settled(o, every)));
   const facts = (o) => o.facts.filter((f, k) => OFFICIAL.test(f) || !o.found[k]);
@@ -213,6 +224,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
       const links = isPage ? nextLinks(html[i], o.at ?? o.url, missing, seen) : bestLinks(html[i] ?? "", o.name, common).slice(0, all.length > MOST / EACH_NAME ? 1 : EACH_NAME);
       const way = links.length ? links : isPage && !o.of && isGone(o.title, o.text) && searches < 3 ? [searchSite(o.at ?? o.url, missing)].filter(Boolean) : [];
       if (!links.length && way.length) searches++;
+      const pdf = isPage && papers.length < 3 ? priceList(html[i], o.at ?? o.url, missing, seen) : null; if (pdf) list(o, pdf, missing);
       for (const u of way) if (!seen.has(u) && every.length + fresh.length < all.length + LEAD) { seen.add(u); const p = Object.assign(new PageOne(u, missing), { of: o }); if (!isPage) o.top ??= p; fresh.push(p); }
     }
     if (!fresh.length) return;
@@ -239,6 +251,7 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
       if (over.length && now() - from < whole - 1500) await lead(over);
       if (soon && all.every(says) && open().length) { soon(); soon = null; }
     }
+    if (papers.length) await Promise.race([Promise.all(papers), pause(Math.max(0, whole - (now() - from)))]);
   } finally {
     await parade?.end();
     log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);

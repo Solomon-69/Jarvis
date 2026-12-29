@@ -199,3 +199,9 @@ test("hours and prices are searched for in few words, everything else in the wor
   assert.equal(searchWords(["opening hours in May 2027", "adult ticket price", "child ticket price age 11"]), "opening hours May tickets adult child");
   assert.equal(searchWords(["price"]), "tickets"); assert.equal(searchWords(["height", "year opened"]), "height year opened"); assert.equal(searchWords(["closed days"]), "opening hours");
 });
+test("a place that keeps its prices only in a PDF: the list is read beside the pages, and counts for that place", async () => {
+  const { PageOne, readPages } = await import("../src/agent/look-up/pages.js"), hrad = "https://www.hrad.example/en/tickets", asked = [];
+  const s = new Tabs({ [hrad]: "Tickets\nPrice list in English: click here (PDF)\nFamily tickets are sold at the information centres. " + "The castle is large. ".repeat(60) }, { sources: { [hrad]: '<a href="/file/cenik_en.pdf">Price list in English</a><a href="https://other.example/prices.pdf">Prices</a>' } }), o = new PageOne(hrad, ["child price"]);
+  await readPages([o], { ...s.deps(), paper: async (u) => { asked.push(u); return "Youth 6-16\nADULT DISCOUNT FAMILY\n450 CZK 300 CZK 950 CZK"; } });
+  assert.deepEqual(asked, ["https://www.hrad.example/file/cenik_en.pdf"]); assert.match(o.say(1), /child price: .*Youth 6-16; ADULT DISCOUNT FAMILY; 450 CZK 300 CZK 950 CZK/); assert.deepEqual(s.tabs.map((t) => t.url), ["https://user.example/"]);
+});
