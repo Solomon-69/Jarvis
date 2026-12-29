@@ -29,8 +29,12 @@ const INNER = /^(?:turn \d+|steered|verifying|wrapping up)$/; // where a request
 /** The brain inside Jarvis that had the request; nothing for a fixed command, and for Claude or ChatGPT, who name themselves. */
 const brainOf = (run) => (run?.brain?.model && run.brain.model !== "instant" ? `${run.brain.name} (${run.brain.model})`.slice(0, 60) : null);
 
-/** One request: seconds in all, until the first thing it does, spent acting, and the rest, which is waiting for the AI. */
-async function ask(runs, words, signal) {
+/** What of the first spans lies inside the second ones. */
+export const inside = (spans, outer) => covered(spans.flatMap(([a, b]) => outer.map(([c, d]) => [Math.max(a, c), Math.min(b, d)]).filter(([x, y]) => y > x)));
+
+/** One request, split in three: waiting for the AI; work on this Mac (its helper reads the screen, clicks, types: a slower Mac loses here); and the rest
+ * of the steps, which is waiting for the app or the website. */
+async function ask(runs, words, signal, x) {
   const began = new Map(), spans = [], t0 = Date.now();
   let first = null, id = null, who = null;
   const see = (e) => {
@@ -41,6 +45,8 @@ async function ask(runs, words, signal) {
     if (e.state === "started") { first ??= t - t0; began.set(e.name, t); } else if (began.has(e.name)) { spans.push([began.get(e.name), t]); began.delete(e.name); }
   };
   runs.subs.add(see);
+  const mac = [], own = x && Object.hasOwn(x, "op"), op = x?.op;
+  if (typeof op === "function") x.op = async function timedOp(...a) { const t = Date.now(); try { return await op.apply(this, a); } finally { mac.push([t, Date.now()]); } };
   try {
     const run = runs.start(words, { thread: "new", speak: false });
     id = run.id;
@@ -48,10 +54,10 @@ async function ask(runs, words, signal) {
     const now = () => runs.runs?.get(id) ?? run, over = () => { const r = now(); return r.result && !r.brain?.left ? r.result : null; };
     for (const end = t0 + LIMIT_MS; !over() && Date.now() < end && !signal.aborted;) await new Promise((ok) => setTimeout(ok, 20));
     const result = over();
-    const all = Date.now() - t0, acting = covered(spans);
+    const all = Date.now() - t0, acting = covered(spans), here = inside(mac, spans);
     if (!result) runs.stop();
-    return { words, all, first, acting, waiting: all - acting, ok: result?.ok === true, late: !result, who: brainOf(now()) ?? who };
-  } catch { return { words, all: null, ok: false }; } finally { runs.subs.delete(see); }
+    return { words, all, first, acting, here, app: acting - here, waiting: all - acting, ok: result?.ok === true, late: !result, who: brainOf(now()) ?? who };
+  } catch { return { words, all: null, ok: false }; } finally { runs.subs.delete(see); if (typeof op === "function") { if (own) x.op = op; else delete x.op; } }
 }
 
 async function memory() {
@@ -86,8 +92,8 @@ export function reportText(r) {
     row("Hearing", r.hearing ? `${sec(r.hearing.first)} the first time, then ${sec(r.hearing.again)}, for ${sec(r.hearing.sound)} of speech` : "no answer within 3 s, or no speech model on this Mac"),
     row("Reading the screen as text", sec(r.screen.text)), row("Picture of the screen", sec(r.screen.picture)), row("One click", sec(r.screen.click)),
     row("Drawing", r.drawing ? `${Math.round(r.drawing.fps)} pictures a second, longest gap ${Math.round(r.drawing.worst)} ms` : "not measured"), "",
-    `Ten requests, the middle: ${m("all")} in all, ${m("waiting")} waiting for the AI, ${m("acting")} acting; ${q.filter((x) => x.ok).length} of ${q.length} right`,
-    ...q.map((x) => `  ${x.words.padEnd(62)} ${sec(x.all).padStart(8)}  AI ${sec(x.waiting)}, acting ${sec(x.acting)}, by ${x.who ?? "Jarvis alone, no AI"}${x.ok ? "" : x.late ? "  STOPPED after 45 s" : "  NOT DONE"}`)].join("\n") + "\n";
+    `Ten requests, the middle: ${m("all")} in all, ${m("waiting")} waiting for the AI, ${m("here")} work on this Mac, ${m("app")} waiting for the app; ${q.filter((x) => x.ok).length} of ${q.length} right`,
+    ...q.map((x) => `  ${x.words.padEnd(62)} ${sec(x.all).padStart(8)}  AI ${sec(x.waiting)}, Mac ${sec(x.here)}, app ${sec(x.app)}, by ${x.who ?? "Jarvis alone, no AI"}${x.ok ? "" : x.late ? "  STOPPED after 45 s" : "  NOT DONE"}`)].join("\n") + "\n";
 }
 
 export class CheckMac {
@@ -120,7 +126,7 @@ export class CheckMac {
     for (const words of REQUESTS) {
       const app = /^Close (.+)$/.exec(words)?.[1];
       if (app && open.has(app)) { next(); continue; }
-      requests.push(await ask(this.runs, words, signal));
+      requests.push(await ask(this.runs, words, signal, x));
       next();
       if (words === REQUESTS[3]) Object.assign(screen, await this.screen(x));
     }
