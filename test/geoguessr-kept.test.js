@@ -20,10 +20,10 @@ test("own games, found maps and notes are written without OPENSKYDIVE_LOG_DIR", 
 
 test("going for 5,000 a round ends under a minute, with the best spot there is", async () => {
   const { CAREFUL_MS, Clock } = await import("../src/agent/geoguessr/clock.js");
-  let at = 0; const c = new Clock({ now: () => at });
-  c.round([]); c.slow = true; at = 40_000;
+  let at = 1000; const c = new Clock({ now: () => at });
+  c.round([]); c.slow = true; at = 41_000;
   assert.equal(c.up, false);
-  at = 47_000;
+  at = 48_000;
   assert.equal(c.up, true);
   assert.ok(CAREFUL_MS + 10_000 < 60_000);
 });
