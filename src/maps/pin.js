@@ -5,7 +5,8 @@ import { decodePng } from "../executor/native/png.js";
 import { isLand } from "./world/land.js";
 import { findView, pointOf, samplesOf } from "./world/view.js";
 
-const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, TAKEN_MS = 260, KM_PER_DEGREE = 111.2;
+const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, AGAIN_MS = 560, KM_PER_DEGREE = 111.2;
+const OPEN = 0.3; // of the window: the small map is a sixth of it, the open one more than a half
 const WORLDS = [512, 1024, 2048, 4096, 8192];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Google's zoom is whole numbers: a world measured as 1022 points is 1024. */
@@ -37,13 +38,16 @@ async function boxOf(x, app) {
   return { left: Math.round(e.left - w.x), top: Math.round(e.top - w.y), width: Math.floor(e.width), height: Math.floor(e.height), window: w.width };
 }
 
+/** Straight to the page: a press by its element does nothing on a drawn map. */
+async function press(x, app, box, at) { const w = await x.windowFrame(app); await x.clickPoint(app, [w.x + box.left + at.x, w.y + box.top + at.y]); }
+
 /** Its box once it has stopped growing: it was measured half grown on every first pin of a round, and no coast fitted. */
 async function grown(x, app) {
   let was = await boxOf(x, app);
   for (let i = 0; i < 12; i++) {
     await sleep(90);
     const now = await boxOf(x, app);
-    if (now.width === was.width && now.height === was.height && now.top === was.top && (now.width > now.window * 0.3 || i > 4)) return now;
+    if (now.width === was.width && now.height === was.height && now.top === was.top && (now.width > now.window * OPEN || i > 4)) return now;
     was = now;
   }
   return was;
@@ -51,7 +55,7 @@ async function grown(x, app) {
 
 /** The map's own part of a picture of the window, as points of water and land. */
 async function seen(x, app, box) {
-  const shot = await x.capture(app, false, box.window), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), { width: w, height: h } = box, data = Buffer.alloc(w * h * c);
+  const shot = await x.capture(app, false, box.window); const im = decodePng(shot.png), c = im.data.length / (im.width * im.height), { width: w, height: h } = box, data = Buffer.alloc(w * h * c);
   for (let y = 0; y < h; y++) im.data.copy(data, y * w * c, ((y + box.top) * im.width + box.left) * c, ((y + box.top) * im.width + box.left + w) * c);
   return samplesOf({ data, width: w, height: h, channels: c });
 }
@@ -68,8 +72,8 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); }, t0 = Date.now();
   let box = await boxOf(x, app);
   const turn = async (at, way) => { stop(); await x.scroll(app, [box.left + at.x, box.top + at.y], way, 0.1); await sleep(TURN_MS); };
-  await turn({ x: box.width / 2, y: box.height / 2 }, "down"); // the pointer on it makes it grow
-  box = await grown(x, app);
+  // A click on the small map opens it at once and it stays open (measured: 0.3 s; the wheel or a drag over it left it small). It sets a pin somewhere, which is moved below.
+  for (let i = 0; i < 3 && box.width < box.window * OPEN; i++) { stop(); await press(x, app, box, { x: box.width / 2, y: box.height / 2 }); box = await grown(x, app); }
   let view = null;
   for (let i = 0; i < 5 && !view; i++) {
     if (i > 1) for (let k = 0; k < 4; k++) // the second look only gives the map time to draw itself
@@ -82,6 +86,12 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   if (!view) throw new Error("the map could not be recognised: zoom it out until coasts are to be seen, then again");
   let at = pointOf(view, to.lat, to.lon, box.width);
   const inside = (p) => p.x > 4 && p.y > 4 && p.x < box.width - 4 && p.y < box.height - 4;
+  for (let i = 0; i < 2 && !inside(at); i++) { // still zoomed in from an earlier look
+    for (let k = 0; k < 6; k++) await turn({ x: box.width / 2, y: box.height / 2 }, "down");
+    await sleep(GROW_MS);
+    const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
+    if (found) { view = exact(s, box, found); at = pointOf(view, to.lat, to.lon, box.width); }
+  }
   if (!inside(at)) throw new Error("the place is outside the part of the map that is shown: zoom the map out first");
   let now = Math.log2(view.size / 256), checked = false;
   while (now < level) {
@@ -98,14 +108,10 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   await sleep(GROW_MS);
   stop();
   await on("click", null, [box.left + at.x, box.top + at.y], "the map");
-  const w = await x.windowFrame(app);
-  // Straight to the page: a press by its element does nothing on a drawn map. Just after a zoom the map swallows a click, so it is looked at whether it took it.
-  for (let i = 0; i < 4; i++) {
-    stop();
-    await x.clickPoint(app, [w.x + box.left + at.x, w.y + box.top + at.y]);
-    await sleep(TAKEN_MS);
-    if (!/PLACE YOUR PIN/i.test(String(await x.ax(app)))) break;
-  }
+  await press(x, app, box, at);
+  await sleep(AGAIN_MS); // just after a zoom the map may swallow a click; the second one lands on the same point, and late enough to be no double click
+  stop();
+  await press(x, app, box, at);
   log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
   return `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}`;
 }
