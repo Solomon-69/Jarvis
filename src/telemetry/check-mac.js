@@ -25,13 +25,17 @@ export function covered(spans) {
   return sum;
 }
 
+const INNER = /^(?:turn \d+|steered|verifying|wrapping up)$/; // where a request stands, not who thinks about it
+/** The brain inside Jarvis that had the request; nothing for a fixed command, and for Claude or ChatGPT, who name themselves. */
+const brainOf = (run) => (run?.brain?.model && run.brain.model !== "instant" ? `${run.brain.name} (${run.brain.model})`.slice(0, 60) : null);
+
 /** One request: seconds in all, until the first thing it does, spent acting, and the rest, which is waiting for the AI. */
 async function ask(runs, words, signal) {
   const began = new Map(), spans = [], t0 = Date.now();
   let first = null, id = null, who = null;
   const see = (e) => {
     if (id !== null && e.run_id !== id) return;
-    if (e.type === "status" && e.state === "planning" && e.message) who = String(e.message).slice(0, 60); // the brain that really has this request, whatever Settings says
+    if (e.type === "status" && e.state === "planning" && e.message && !INNER.test(e.message)) who = String(e.message).slice(0, 60); // the brain that really has this request, whatever Settings says
     if (e.type !== "tool") return;
     const t = Date.now();
     if (e.state === "started") { first ??= t - t0; began.set(e.name, t); } else if (began.has(e.name)) { spans.push([began.get(e.name), t]); began.delete(e.name); }
@@ -46,7 +50,7 @@ async function ask(runs, words, signal) {
     const result = over();
     const all = Date.now() - t0, acting = covered(spans);
     if (!result) runs.stop();
-    return { words, all, first, acting, waiting: all - acting, ok: result?.ok === true, late: !result, who };
+    return { words, all, first, acting, waiting: all - acting, ok: result?.ok === true, late: !result, who: brainOf(now()) ?? who };
   } catch { return { words, all: null, ok: false }; } finally { runs.subs.delete(see); }
 }
 
@@ -120,7 +124,7 @@ export class CheckMac {
       next();
       if (words === REQUESTS[3]) Object.assign(screen, await this.screen(x));
     }
-    const r = { at: new Date().toISOString().slice(0, 16).replace("T", " "), version: this.version, mac, macos, cores: cpus().length, battery: /Battery Power/.test(battery), lowPower: /lowpowermode\s+1/.test(low), ai: this.model(info), local: info.delegating !== true && info.providers?.find((p) => p.name === info.provider)?.kind === "local", effort: info.claude === "ready" && /claude/i.test(this.model(info)) ? info.claude_effort : info.codex_effort,
+    const r = { at: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace("T", " "), version: this.version, mac, macos, cores: cpus().length, battery: /Battery Power/.test(battery), lowPower: /lowpowermode\s+1/.test(low), ai: this.model(info), local: info.delegating !== true && info.providers?.find((p) => p.name === info.provider)?.kind === "local", effort: info.claude === "ready" && /claude/i.test(this.model(info)) ? info.claude_effort : info.codex_effort,
       before, after: await memory(), load: loadavg(), internet, hearing: heard, screen, drawing: Number.isFinite(body.drawing?.fps) && Number.isFinite(body.drawing?.worst) ? body.drawing : null, requests };
     const text = reportText(r), dir = this.place(), file = join(dir, `Jarvis check, ${mac}, ${r.at.replace(":", ".")}.txt`);
     mkdirSync(dir, { recursive: true });
