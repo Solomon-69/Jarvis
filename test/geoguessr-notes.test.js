@@ -14,7 +14,7 @@ test("a round is written down while it is played, and the answer comes from thos
   const x = {}, t = Date.now();
   beginNotes(x, { map: "world", pictures: [{ data: Buffer.from("p") }] }, t);
   think(x, { because: "Catalan sign and olive trees: the coast near Tarragona", best: [41.1, 1.2], within: 60 }, t + 9000);
-  const note = endNotes(x, { pin: [41.1, 1.2], points: "4,850", distance: "190", truth: [39.6, 2.9] }, t + 30_000);
+  const note = endNotes(x, { pin: [41.1, 1.2], points: "4,850", distance: "190 km", truth: [39.6, 2.9] }, t + 30_000);
   assert.equal(note.points, 4850); assert.equal(savedRounds().length, 1); assert.ok(readdirSync(join(process.env.OPENSKYDIVE_LOG_DIR, "geoguessr-rounds")).some((f) => f.endsWith("seen1.jpg")));
   assert.match(noteText(note), /after 9 s: Catalan sign.*best guess then 41\.100, 1\.200, sure within 60 km/); assert.match(noteText(note), /4850 points, 190 km away; the true place was near 39\.600, 2\.900/);
   let asked; const talker = { ask: async (words, notes) => { asked = notes; return "I took the Catalan sign for Tarragona; it was Mallorca."; } };

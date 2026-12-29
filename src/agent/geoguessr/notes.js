@@ -67,7 +67,7 @@ export function noteText(note) {
   return [
     `Round ${note.round}${note.map ? ` on ${note.map}` : ""}, ${over ? `finished ${new Date(note.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "still open"}:`,
     ...(note.thoughts.length ? note.thoughts.map((t) => `after ${t.s} s: ${t.because ?? "(no reason written down)"}${t.best ? ` | best guess then ${place(t.best)}` : ""}${t.within !== undefined ? `, sure within ${t.within} km` : ""}`) : ["No reason was written down during this round."]),
-    over ? `Guessed ${place(note.pin)}${note.byClock ? ", given by the clock because the time was up" : ""}: ${note.points} points, ${note.distance ?? "?"} km away; the true place was near ${place(note.truth)}.` : "",
+    over ? `Guessed ${place(note.pin)}${note.byClock ? ", given by the clock because the time was up" : ""}: ${note.points} points, ${note.distance ?? "an unknown distance"} away; the true place was near ${place(note.truth)}.` : "",
     note.lesson ? `Looked back on right after the round: ${note.lesson}` : "",
   ].filter(Boolean).join("\n");
 }

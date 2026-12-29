@@ -5,10 +5,10 @@ import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
-import { GUIDE, isExact, LEFT } from "../geoguessr/exact.js";
+import { GUIDE, isExact, LEFT, NOT_YET } from "../geoguessr/exact.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, ENOUGH_S = 40, MATCHED_KM = 0.3;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -81,12 +81,13 @@ export const stretch = (within, looked) => (looked || Number(within) > LOST_KM ?
 /** After the guess: the points, once they no longer count up. */
 async function points(x, app) {
   const after = (ls, name) => { const i = ls.findIndex((l) => new RegExp(`Value: ${name}$`).test(l)); return i < 0 ? null : /Value: ([\d.,\s]+)/.exec(ls.slice(i + 1, i + 5).find((l) => /Value: [\d.,\s]+$/.test(l)) ?? "")?.[1].trim() ?? null; };
+  const unit = (ls) => { const i = ls.findIndex((l) => /Value: DISTANCE$/.test(l)); return i < 0 ? "km" : /Value: (km|m|miles|mi|yd|yards|ft)$/.exec(ls.slice(i + 1, i + 5).find((l) => /Value: [a-z]+$/.test(l)) ?? "")?.[1] ?? "km"; };
   const there = await until(x, app, (ls) => has(ls, GO_ON), 6000);
   if (!there) return null;
   let was = null;
   for (let i = 0; i < 14; i++) {
     const ls = await lines(x, app), now = after(ls, "SCORE");
-    if (now && now === was) return { points: now, distance: after(ls, "DISTANCE"), last: has(ls, /button (?:VIEW RESULTS|SUMMARY)\b/i) };
+    if (now && now === was) return { points: now, distance: after(ls, "DISTANCE") && `${after(ls, "DISTANCE")} ${unit(ls)}`, last: has(ls, /button (?:VIEW RESULTS|SUMMARY)\b/i) };
     was = now;
     await sleep(POLL_MS * 1.5);
   }
@@ -197,6 +198,8 @@ async function step(a, { rt, signal } = {}) {
       await sleep(FRESH_MS);
       return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
+    const left = (CAREFUL_MS - (Date.now() - clockOf(x).from)) / 1000;
+    if (exact && clockOf(x).from && left > ENOUGH_S && !(Number(a.within) <= MATCHED_KM)) return { text: `ok: not guessed yet, there is time and the spot is not matched. ${NOT_YET}` };
     unsure.set(x, 0);
     const at = byPicture ? null : coordinates(a.pin);
     if (at && onLandNear(at.lat, at.lon).sea) return { text: `error: ${at.lat}, ${at.lon} lies in the open sea, no land within 300 km, so nothing was guessed: check the signs of latitude and longitude and pin again` };
