@@ -1,5 +1,5 @@
 // Puts live.js to work in the service: who acts, who thinks, and what becomes of the whole sentence when it comes.
-import { worksInFront } from "../stage.js"; import { clearStageOf } from "../clear-stage.js";
+import { worksInFront } from "../stage.js"; import { clearStageOf } from "../clear-stage.js"; import { sightOf, unseenAsked } from "../out-of-sight.js";
 import { isOff } from "../switches.js";
 import { plainRequest } from "../intent.js";
 import { agentSettings } from "../settings.js";
@@ -34,14 +34,16 @@ const notWhich = (runs, u) => u && { peek: (words) => (whichOn(runs) && whichBeg
 
 export function makeLive(runs) {
   const act = actor(runs), log = (s) => runs.rt?.log?.(s), ahead = aheadOf(runs, { act, log });
-  return new Live({ log, act, ahead, begins: (words) => { if (worksInFront(runs.rt)) void clearStageOf(runs.rt).begin(words); }, understand: runs.rt ? notWhich(runs, understandOf(runs.rt)) : null, agent: (words, { live, speaking, after, first }) => {
+  return new Live({ log, act, ahead, begins: (words) => { if (unseenAsked(words)) sightOf(runs.rt).begin(words); if (worksInFront(runs.rt)) void clearStageOf(runs.rt).begin(words); }, understand: runs.rt ? notWhich(runs, understandOf(runs.rt)) : null, agent: (words, { live, speaking, after, first }) => {
     if (!first && runs.room?.some) return null; // others are talking: nobody thinks about it before the sentence is known to be for Jarvis
     const busy = runs.active && !runs.active.result;
     if (instantPlan(words) || keepPlan(words) || (whichOn(runs) && whichBegun(words)) || (gamesOn(runs) && gamePlan(words)) || (deskOn(runs) && deskPlan(words))) return null; // answered by Jarvis itself once it is whole
+    if (sightOf(runs.rt).asks(words)) return null; // "show me what you did": its windows are brought up at the end of the sentence
     if (busy || POINTS.test(words) || (!first && !plainRequest(words)) || (runs.resident.edit && Date.now() - runs.resident.edit.at < EDIT_MS)) return null;
     try {
-      const settings = agentSettings(runs.rt), context = { live, speaking };
-      return runs.channel.delegates(settings) ? runs.delegate(words, { context, settings, after, speak: runs.voiceWanted }) : runs.start(words, { context, after, speak: runs.voiceWanted, begun: true });
+      const settings = agentSettings(runs.rt), context = { live, speaking, ...(sightOf(runs.rt).begin(words) && { unseen: true }) };
+      if (runs.channel.delegates(settings)) { const run = runs.delegate(words, { context, settings, after, speak: runs.voiceWanted }); sightOf(runs.rt).takes(run); return run; }
+      return runs.start(words, { context, after, speak: runs.voiceWanted, begun: true });
     } catch (e) { runs.rt.log?.(`voice live: no agent yet: ${e.message}`); return null; }
   } });
 }

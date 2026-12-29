@@ -7,7 +7,7 @@ const STALE_MS = 3000; // no word from the app for this long: it has gone, and n
 const APART_MS = 60000; // how long an app the person went to themselves stays theirs
 
 export class Hands {
-  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; this.pressedAt = 0; this.until = 0; this.kind = "type"; this.front = []; this.work = null; this.touched = new Set(); this.frontAt = 0; }
+  constructor({ now = Date.now } = {}) { this.now = now; this.at = 0; this.on = false; this.waiting = new Set(); this.theirs = null; this.left = 0; this.touches = 0; this.pressedAt = 0; this.until = 0; this.kind = "type"; this.front = []; this.work = null; this.touched = new Set(); this.frontAt = 0; this.unseen = null; }
 
   get busy() { return this.on && this.now() - this.at < STALE_MS && this.now() >= this.until; }
 
@@ -61,11 +61,11 @@ export class Hands {
     return this.now() - from;
   }
 
-  /** The person went to an app of their own a moment ago: the work goes on behind it. */
-  get apart() { return this.firm || (!!this.theirs && this.now() - this.left < APART_MS); }
+  /** The person went to an app of their own a moment ago, or wants a task done out of sight (`unseen`, agent/out-of-sight.js): the work goes on behind it. */
+  get apart() { return !!this.unseen || this.firm || (!!this.theirs && this.now() - this.left < APART_MS); }
 
   /** A new request: whatever they did before it no longer counts. */
-  fresh() { this.theirs = null; }
+  fresh() { this.theirs = null; this.unseen = null; }
 }
 
 /** One Mac, one pair of hands. `work`: the app Jarvis works in now (agent/stage.js). */

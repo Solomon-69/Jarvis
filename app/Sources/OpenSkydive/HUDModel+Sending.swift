@@ -4,7 +4,7 @@ import Foundation
 extension HUDModel {
     /// Whether a run's end needs the card: always for a failure, typed words or an open bar; a spoken task shows only what is worth reading.
     func shows(_ ok: Bool, _ reply: String) -> Bool {
-        guard settings.blob, ok, let spoken, !isBarUp() else { return true }
+        guard settings.blob, ok, !offersShow, let spoken, !isBarUp() else { return true }
         return SpokenReply.isWorthReading(asked: spoken, reply: reply)
     }
 
@@ -47,6 +47,12 @@ extension HUDModel {
         }
     }
 
+    /// The button "Show me": the same as saying it, so there is one way only.
+    func showWork() {
+        offersShow = false
+        submit("Show me what you did")
+    }
+
     /// Starts a new task on the next message; the current thread's history is left behind, and so
     /// is any text left in the field (an earlier, unsent instruction): a new task starts empty.
     func newTask() {
@@ -74,6 +80,7 @@ extension HUDModel {
         offersModel = false
         offersPermissions = false
         offersBrowser = nil
+        offersShow = false
         phase = .idle
         activity = ""
         outputOpen = false
@@ -85,6 +92,7 @@ extension HUDModel {
         offersModel = false
         offersPermissions = false
         offersBrowser = nil
+        offersShow = false
         activity = line
         transcript = [line]
         outputOpen = false
@@ -101,6 +109,7 @@ extension HUDModel {
         offersModel = false
         offersPermissions = false
         offersBrowser = nil
+        offersShow = false
         phase = .running
         runID = nil
         activity = line

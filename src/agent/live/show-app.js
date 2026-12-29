@@ -19,7 +19,7 @@ export async function runShowApp({ app, behind = false } = {}, { rt, front = fro
     if (is(before) && behind) return { app: name, text: `ok: ${name} is open` };
     if (is(before) && await x?.raise?.(name).catch(() => false)) return { app: name, text: `ok: ${name} is open` };
     await open(name, { front: !busy.apart });
-    if (!busy.apart) tidyOf(rt).opened(name);
+    if (!busy.apart) tidyOf(rt).opened(name); else hands.unseen?.worked({ app: name });
     if (busy.apart) return { app: name, text: `ok: ${name} is open behind what you are doing` };
     let now = null;
     for (const end = Date.now() + UP_MS; Date.now() < end; await wait(50)) { now = await front().catch(() => null); if (is(now) || (now?.bundle && now.bundle !== before?.bundle)) return { app: name, text: `ok: ${name} is open` }; }

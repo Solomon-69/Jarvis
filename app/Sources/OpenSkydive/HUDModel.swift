@@ -22,6 +22,8 @@ final class HUDModel: ObservableObject {
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
     var openPermissions: (() -> Void)?
+    /// A task done out of sight is finished (code "show_me", src/agent/out-of-sight.js): the card offers to bring its windows up.
+    @Published var offersShow = false
     /// The conversation closed (nobody went on, or "thanks"): the app rests again (HUDController).
     var onConversationEnded: (() -> Void)?
     @Published var isListening = false

@@ -14,7 +14,7 @@ import { watchFirstOpen } from "./first-open.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { agentSettings, recentTasks, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
-import { Threads } from "./thread.js"; import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js"; import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js";
+import { Threads } from "./thread.js"; import { appNotPerson } from "./app-not-person.js"; import { darwinApps } from "./early-apps.js"; import { worksInFront } from "./stage.js"; import { SHOW_ME, sightOf } from "./out-of-sight.js"; import { clearStageOf } from "./clear-stage.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
@@ -98,6 +98,11 @@ export class RunManager extends RunWords {
   }
 
   publish(e) {
+    const sight = this.rt?.sight;
+    if (sight?.hides(e)) {
+      if (e.type === "step") { const { point: _p, x: _x, y: _y, ...rest } = e; e = rest; } // no pointer over what is not to be seen
+      if (e.type === "final" && sight.ended(e.run_id, e.ok) && !e.code) e = { ...e, code: SHOW_ME };
+    }
     const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) + this.short.line() }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.short.see(ev);
     this.latency.see(ev);
@@ -128,7 +133,13 @@ export class RunManager extends RunWords {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false, begun = false } = {}) {
+  start(instruction, options = {}) {
+    const run = this.begin(instruction, options);
+    if (!options.provider) sightOf(this.rt).takes(run);
+    return run;
+  }
+
+  begin(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false, begun = false } = {}) {
     if (typeof instruction === "string") instruction = appNotPerson(instruction, darwinApps()); // "phone Asaf and play GeoGuessr": Safari was meant
     hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
@@ -138,6 +149,10 @@ export class RunManager extends RunWords {
       if (tests) return tests;
       this.suite?.stop("Something else was asked.");
     }
+    // "Show me what you did", after a task that was done out of sight; and such a task itself.
+    const sight = provider || suite ? null : sightOf(this.rt);
+    if (sight?.asks(instruction)) { const shown = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: () => sight.show() } }); if (shown) return shown; }
+    if (sight?.begin(instruction)) context = { ...context, unseen: true };
     // "Again": what was asked last, also when that began while it was still being said (such a request was not noted here, and "again" after a game did the
     // calendar entry from before it: mem-again, 27 Dec 2026). Right after a game it is the game (games/plan.js).
     if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
