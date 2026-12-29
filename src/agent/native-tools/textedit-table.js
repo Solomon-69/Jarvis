@@ -94,17 +94,33 @@ function looks(style) {
   return rows.length ? Object.fromEntries(rows) : null;
 }
 
+/** Sentences next to the table that the new cells made wrong: { "old": "new" }; "" takes one out. Gives back those that are not on the page.
+ * With the page's own search box it took three steps and 8 s, and one of them pressed the wrong thing (Budapest, 29 Dec 2026). */
+const reword = async (name, sentences, run) => JSON.parse(await jxa(`const t = Application(${JSON.stringify(APP)}), d = t.documents().find((x) => x.name() === ${JSON.stringify(name)}), missing = [];
+  if (!d) throw new Error("the page is gone");
+  for (const [from, to] of ${JSON.stringify(sentences)}) {
+    const all = d.paragraphs(), i = all.findIndex((p) => p.includes(from));
+    if (i < 0) { missing.push(from); continue; }
+    const now = all[i].split(from).join(to), tidy = to ? now : now.replace(/ {2,}/g, " ").replace(/^ +/, "");
+    d.paragraphs[i] = tidy;
+  }
+  JSON.stringify(missing)`, 8000, run));
+const pairs = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).map(([k, to]) => [k.trim(), String(to ?? "").trim()]).filter(([k]) => k) : []);
+
 async function edit(args, { run, rt }) {
-  const { cells, add_rows, remove_rows, sort_by, descending, table } = args, style = looks(args.style);
+  const { cells, add_rows, remove_rows, sort_by, descending, table } = args, style = looks(args.style), sentences = pairs(args.sentences);
   if (add_rows !== undefined && !isRows(add_rows)) return { text: "error: add_rows must be a list of rows" };
   if (args.style && !style) return { text: 'error: style names rows, as {"4": {"bold": true, "color": "red"}}' };
-  if (!cells && !add_rows && !remove_rows?.length && !sort_by && !style) return { text: "error: edit_table needs cells, add_rows, remove_rows, sort_by or style" };
+  const inTable = cells || add_rows || remove_rows?.length || sort_by || style;
+  if (!inTable && !sentences.length) return { text: "error: edit_table needs cells, add_rows, remove_rows, sort_by, style or sentences" };
   const at = await page(args.document, run), own = at.path && isOwnFile(at.path);
-  const r = await op(rt, { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
+  const r = await op(rt, !inTable ? { do: "read", ...(table && { table }) } : { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
     ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(style && { style }), ...(table && { table }) });
+  // The table first: what goes wrong with a sentence must not cost the cells.
+  const missing = sentences.length ? await reword(at.name, sentences, run).catch((e) => { rt?.log?.(`textedit: sentences not changed: ${e.message}`); return sentences.map(([k]) => k); }) : [];
   const saved = await save(at, { run, rt });
   if (saved && own) rememberWritten(at.path);
-  return { text: `ok: the table on “${at.name}” is now${saved ? ", saved" : at.path ? "" : " (the page was never saved)"}:\n${shown(r.rows)}${style ? `\nlook changed: ${Object.entries(style).map(([k, v]) => `row ${k} ${[v.bold === true && "bold", v.bold === false && "not bold", v.color].filter(Boolean).join(" and ")}`).join("; ")}` : ""}` };
+  return { text: `ok: the table on “${at.name}” is now${saved ? ", saved" : at.path ? "" : " (the page was never saved)"}:\n${shown(r.rows)}${style ? `\nlook changed: ${Object.entries(style).map(([k, v]) => `row ${k} ${[v.bold === true && "bold", v.bold === false && "not bold", v.color].filter(Boolean).join(" and ")}`).join("; ")}` : ""}${sentences.length > missing.length ? `\nsentences changed: ${sentences.length - missing.length}` : ""}${missing.length ? `\nnot on the page in these words, so not changed: ${missing.map((m) => `“${m}”`).join(", ")}` : ""}` };
 }
 
 export async function runTextTable(args = {}, { run = exec, rt, home } = {}) {

@@ -66,3 +66,18 @@ test("a new table never lands on another page: the new page is found by its name
   const named = deps({ name: "Plots", path: null }); await runTextEdit({ action: "create_table", rows, document: "Plots" }, named);
   assert.equal(named.seen.find((s) => s.op).blank, undefined); // a page that was named may have words
 });
+
+test("sentences beside the table are changed in the same step, after the cells; what is not on the page is said", async () => {
+  const d = deps({ name: "Budapest.rtf", path: "/Users/x/Budapest.rtf" }), run = d.run; let script = "";
+  d.run = async (bin, a) => { if (/paragraphs/.test(a.join(" "))) { script = a.at(-1); d.seen.push("sentences"); return JSON.stringify(["Nobody wrote this."]); } return run(bin, a); };
+  const r = await runTextEdit({ action: "edit_table", document: "Budapest", cells: { A2: "Yusuf" }, sentences: { "Prices “unknown”.": "For citizens.", "Nobody wrote this.": "x" } }, d);
+  assert.match(r.text, /is now, saved:[^]*\nsentences changed: 1\nnot on the page in these words, so not changed: “Nobody wrote this\.”$/);
+  assert.doesNotThrow(() => new Function("Application", script), "the script for TextEdit can be read"); assert.match(script, /\["Prices “unknown”\.","For citizens\."\]/);
+  assert.ok(d.seen.findIndex((s) => s.do === "change") < d.seen.indexOf("sentences")); assert.ok(d.seen.indexOf("sentences") < d.seen.findIndex((s) => /save document/.test(s)));
+});
+test("sentences alone leave the cells as they are; a page that does not answer keeps its cells", async () => {
+  const d = deps({ name: "Budapest.rtf", path: "/Users/x/Budapest.rtf" }), run = d.run;
+  d.run = async (bin, a) => { if (/paragraphs/.test(a.join(" "))) throw new Error("no answer"); return run(bin, a); };
+  assert.match((await runTextEdit({ action: "edit_table", sentences: { "Old.": "" } }, d)).text, /^ok: [^]*so not changed: “Old\.”$/);
+  assert.equal(d.seen.find((s) => s.op).do, "read"); assert.match((await runTextEdit({ action: "edit_table", sentences: {} }, d)).text, /^error: edit_table needs/);
+});

@@ -57,6 +57,7 @@ export const TEXTEDIT_PROPERTIES = {
   title: { type: "string", description: "create_table: a heading over it" },
   document: { type: "string", description: "The open page meant, when not the front one" },
   cells: { type: "object", description: "{\"A4\": \"Yusuf\"}" },
+  sentences: { type: "object", description: 'Text beside the table to correct: {"old": "new"}' },
   remove_rows: { type: "array", description: "By first cell or number", items: { type: "string" } },
   add_rows: { type: "array", items: { type: "array", items: { type: "string" } } },
   sort_by: { type: "string", description: "A heading" },
