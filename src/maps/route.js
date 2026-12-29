@@ -55,7 +55,7 @@ export function takenAs(ax, url) {
   const foot = want === MODES.r && ways.length > 0 && ways.every((p) => /ElevationChart/.test(p.id)), other = want && on && on.id !== want[0] ? Object.values(MODES).find((m) => m[0] === on.id)?.[1] : foot ? MODES.w[1] : null;
   let q; try { q = new URL(String(url)).searchParams; } catch { q = new URLSearchParams(); }
   const towns = names.length > 1 ? [[q.get("saddr"), names[0]], [q.get("daddr"), names.at(-1)]].filter(([a, t]) => onlyTown(a, t)).map(([a, t]) => ` “${t}” is probably the town itself and not “${a.split(",")[0]}”: open the way once more with its local name or its street; comes the same again, say it plainly.`).join("") : "";
-  return `${towns}${names.length > 1 && !towns ? ` Maps took the places for “${names[0]}” and “${names.at(-1)}”: is one of them not what was meant, open it again with its full name, city and country, or say so plainly.` : ""}${other ? ` ${want[1][0].toUpperCase()}${want[1].slice(1)} was asked for, but Maps shows ${other}: say that plainly.` : ""}`;
+  return `${towns}${names.length > 1 && !towns ? ` Maps took the places for “${names[0]}” and “${names.at(-1)}”: its street or its name in the country's language is the same place and good. Only when one is plainly another place, say so in your answer.` : ""}${other ? ` ${want[1][0].toUpperCase()}${want[1].slice(1)} was asked for, but Maps shows ${other}: say that plainly.` : ""}`;
 }
 /** Can these ways belong to the hour that was set? For some seconds Maps still shows those of now: "Tram scheduled at 01:21" after ten o'clock was set. */
 export function fits(way, { h, m }, arrive) {
