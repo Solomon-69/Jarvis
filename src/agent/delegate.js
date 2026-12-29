@@ -155,6 +155,7 @@ export class DelegateRun extends DelegateTools {
     this.rt.executor?.halt?.(); // first of all: what the helper is doing at this moment ends, and no key stays down
     this.halt("stopped by the user");
     this.finish(false, "Stopped.", "stopped");
+    this.hub?.attached?.()?.stopTurn?.(); // and the thought that has not become a step yet
   }
 
   takeInbox() { return this.inbox.splice(0).join("\n"); }

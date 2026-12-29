@@ -203,8 +203,8 @@ export class Channel {
 
   // An agent that takes tasks: over the stream above, or inside this process (claude-hidden.js). Returns how it leaves.
   // view: what this session has been told of the screen (src/fast/view.js); such a session has the short tools.
-  join({ id = ++this.ids, client, bridge, model, write, view, alive, net }) {
-    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view, alive, net };
+  join({ id = ++this.ids, client, bridge, model, write, view, alive, net, stopTurn, owesReading }) {
+    const b = { id, client: client.slice(0, 60), bridge: bridge.slice(0, 80), ...(model && { model }), write, view, alive, net, stopTurn, owesReading };
     this.bridges.push(b);
     this.rt.log?.(`channel attach ${b.id} ${b.client}`);
     for (const w of [...this.waiters]) w(b);
@@ -282,6 +282,7 @@ export class Channel {
       return { content: [{ type: "text", text: run.stopped ? "The user stopped this task. Do not continue it and do not call more tools for it."
         : "This command-bar task has ended. Do not act further; wait for the next task." }], isError: true };
     }
+    if (run instanceof DelegateRun && this.attached()?.owesReading?.()) return note("The user stopped the task this call belongs to. It was not run. Their next words follow.", true);
     if (run instanceof DelegateRun) return run.call(name, args, view);
     if (view) return note("No task is open now: end your turn with no words.", true);
     if ((name === "act" && Array.isArray(args.steps) && args.steps.some((s) => s && "draw" in s)) || isDrawAction(name, args)) {

@@ -74,9 +74,23 @@ export class HiddenClaude extends HiddenAgent {
 
   write(child, msg) {
     if (this.open <= 1) { this.tools = 0; this.asked = 0; this.lost = false; this.heardAt = Date.now(); }
-    child.stdin.write(userLine(msg, this.sent()));
+    const id = this.sent();
+    if (msg?.type === "task") this.taskWords = id;
+    child.stdin.write(userLine(msg, id));
     this.heard(child);
   }
+
+  /** The user pressed Stop: the thought that runs ends as well. It once went on, and its action came when the next request was already open:
+   *  told to hold a key, Jarvis typed the text of the task before (29 Dec 2026). */
+  stopTurn(child) {
+    if (this.child !== child || !this.open || this.held === child) return false;
+    this.reader = null; this.tools = 0; this.cut = (this.cut ?? 0) + 1;
+    child.stdin.write(`${JSON.stringify({ type: "control_request", request_id: `stop-${this.cut}`, request: { subtype: "interrupt" } })}\n`);
+    return true;
+  }
+
+  /** The words of the task now open have not been read yet: a call that comes now belongs to the one before. */
+  owesReading() { return !!this.taskWords && !!this.unread?.has(this.taskWords); }
 
   /** Words sent and not yet read by Claude, which confirms each one by its id. Words said during a task join the turn that runs: counting ends of turns
    *  alone left one "still owed" after them, and the session was asked again after 8 s and killed after 16, in the middle of the next task. */
@@ -175,7 +189,9 @@ export class HiddenClaude extends HiddenAgent {
     this.log(`claude turn ${e.is_error ? "failed" : "done"} ${e.duration_ms ?? "?"}ms, ${e.num_turns ?? "?"} steps, ${this.used} tokens read (${u.cache_read_input_tokens ?? 0} kept, ${u.cache_creation_input_tokens ?? 0} new, ${u.output_tokens ?? 0} written), $${Number(e.total_cost_usd ?? 0).toFixed(4)} so far${this.plan ? `, plan ${Math.round((this.plan.hours ?? 0) * 100)} % of 5 h, ${Math.round((this.plan.week ?? 0) * 100)} % of the week` : ""}`);
     if (e.is_error && /(?:hit|reached) your .{0,30}limit|usage limit/i.test(String(e.result ?? ""))) return this.spent(child, this.plan?.resetsAt ?? undefined);
     if (e.is_error && /not logged in|\/login|authenticat/i.test(String(e.result ?? ""))) return this.signedOut(child);
-    if (this.child === child && !this.open && !e.is_error) this.plainEnd(child, String(e.result ?? "").trim()).then(() => this.afresh(child, e), () => {});
+    const wasCut = this.cut > 0;
+    this.cut = 0;
+    if (this.child === child && !this.open && !e.is_error && !wasCut) this.plainEnd(child, String(e.result ?? "").trim()).then(() => this.afresh(child, e), () => {});
     else this.afresh(child, e);
   }
 

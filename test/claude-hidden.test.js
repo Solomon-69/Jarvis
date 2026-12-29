@@ -192,3 +192,28 @@ test("while the last row of a lost answer comes to its end, Claude has nothing t
   let_go("Already carried out: x"); await tick(5);
   assert.match(c.sent.at(-1).message.content, /was lost on the way.*Already carried out: x/s); h.stop();
 });
+
+test("Stop ends the thought as well, and an action of the task before never counts for the next", async () => {
+  const f = fake(), { h, joined } = make(f);
+  await h.sync();
+  const c = f.sessions[0], b = joined[0], say = (o) => c.stdout.write(`${JSON.stringify(o)}\n`);
+  b.write({ type: "task", run_id: "1", text: "write a long text" });
+  await tick();
+  say({ type: "user", isReplay: true, uuid: c.sent.at(-1).uuid });
+  await tick();
+  assert.equal(b.owesReading(), false);
+  assert.equal(b.stopTurn(), true);
+  await tick();
+  assert.equal(c.sent.at(-1).request.subtype, "interrupt");
+  b.write({ type: "task", run_id: "2", text: "hold a key" });
+  await tick();
+  assert.equal(b.owesReading(), true, "a call that comes now is the old one's");
+  say({ type: "result", is_error: false, result: "", num_turns: 1, usage: {} });
+  say({ type: "user", isReplay: true, uuid: c.sent.at(-1).uuid });
+  await tick();
+  assert.equal(b.owesReading(), false);
+  say({ type: "result", is_error: false, result: "", num_turns: 1, usage: {} });
+  await tick();
+  assert.equal(b.stopTurn(), false, "nothing runs: nothing to end");
+  h.stop();
+});

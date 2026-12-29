@@ -125,6 +125,14 @@ export class HiddenCodex extends HiddenAgent {
     this.say(child, turnText(msg));
   }
 
+  /** The user pressed Stop: the turn that runs ends as well (HiddenClaude.stopTurn). */
+  stopTurn(child) {
+    if (this.child !== child || !this.active || this.active === "asked") return false;
+    this.cut = true;
+    this.send(child, "turn/interrupt", { threadId: this.thread, turnId: this.active });
+    return true;
+  }
+
   /** Words into the turn that runs, or a turn of their own. One that ends in the same moment takes nothing more: then they begin the next. */
   say(child, text) {
     const input = [{ type: "text", text, text_elements: [] }];
@@ -175,7 +183,9 @@ export class HiddenCodex extends HiddenAgent {
     this.log(`codex turn ${p.turn?.status ?? "done"} ${p.turn?.durationMs ?? "?"}ms, ${this.last} tokens read`);
     if (p.turn?.error) this.failed(child, p.turn.error);
     const afresh = () => { if (this.child === child && this.state === "ready" && !this.open && !this.active && this.last > RENEW_TOKENS) this.renew(); };
-    if (this.child !== child || this.open || p.turn?.error) return afresh();
+    const wasCut = this.cut;
+    this.cut = false;
+    if (this.child !== child || this.open || p.turn?.error || wasCut) return afresh();
     this.plainEnd(child, this.words.trim()).then((more) => { if (!more) afresh(); }, () => {});
   }
 
