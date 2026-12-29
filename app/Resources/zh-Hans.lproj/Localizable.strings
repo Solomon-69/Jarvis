@@ -688,8 +688,6 @@
 "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones." = "当你的话语提到某项任务时，代理会遵循的分步指南：包括你自己的和内置的。";
 "About" = "关于";
 "The original project" = "原始项目";
-"On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent." = "开启：显示一个小圆点，指针移上去时展开，由你自己的指针完成点按。关闭：使用顶部的命令栏，并为每个代理显示一个带名称的光标。";
-"How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land." = "圆点开启时，指针前往每一步的速度。你自己移动鼠标时，指针归你；点按依然会落在正确位置。";
 "Small blob at the top of the screen" = "屏幕顶部的小圆点";
 "Reading…" = "正在读取…";
 "A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over the built-in ones of the same name." = "只有当你的话语包含某个技能的触发词时，该技能才会进入任务，因此代理只读取该任务需要的指南。你自己的操作手册优先于同名的内置手册。";
@@ -977,3 +975,18 @@
 "The name works, but its sound could not be learned. Try again later." = "名字可以使用，但没能学会它的读音。请稍后再试。";
 "Type a name to call it by. “Jarvis” goes on working, and the app keeps its name." = "输入一个用来叫它的名字。“Jarvis”仍然有效，应用名称不变。";
 "Say the name or “Jarvis”, both work." = "说这个名字或“Jarvis”都可以。";
+"A pointer of its own" = "自己的指针";
+"Jarvis shows where it works with its own pointer, and your mouse stays yours. Off: it moves the Mac's pointer." = "Jarvis 用自己的指针显示操作位置，您的鼠标不受影响。关闭后，它会移动 Mac 的指针。";
+"On: a small dot that opens when you point at it. Off: the command bar at the top and a named cursor for each agent." = "开启：一个小圆点，指向它时展开。关闭：顶部的命令栏，以及每个代理带名称的光标。";
+"How fast the pointer goes to each step while the blob is on." = "小圆点开启时，指针移动到每一步的速度。";
+"as you always do" = "像平常一样";
+"quickly" = "快速地";
+"softly" = "轻声地";
+"with your head turned away" = "把头转开";
+"How well does it hear me?" = "它能听清我吗？";
+"Start the test" = "开始测试";
+"Turn on listening for its name first." = "请先开启名字唤醒。";
+"Say each line when it appears. It takes a minute." = "每行出现时照着说。大约一分钟。";
+"%lld of %lld" = "第 %lld 次，共 %lld 次";
+"Say the name ten times and see how often it is heard. Nothing is kept but the count." = "说十次名字，看看听到几次。只保留次数。";
+"It heard you %lld of %lld times." = "听到了 %lld 次，共 %lld 次。";

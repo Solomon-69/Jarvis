@@ -118,7 +118,7 @@ final class WakeWord: ObservableObject {
     }
 
     private func woke(_ at: Date) {
-        guard wanted, !busy() else { return }
+        guard wanted, !busy(), !HearingTest.shared.took() else { return }
         ListeningLog.note("called")
         onWake?(at)
     }

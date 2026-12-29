@@ -30,6 +30,8 @@ final class AppSettings: ObservableObject {
     /// An icon click starts voice input.
     var iconClickListens: Bool { iconClick.map { $0 == .voice } ?? listenOnOpen }
     /// "Hey Jarvis" opens a conversation while the app rests (WakeWord); it listens on this Mac only.
+    /// Jarvis shows its own pointer and leaves the person's mouse where it is; off: it moves the Mac's pointer.
+    @Published var ownPointer: Bool { didSet { d.set(ownPointer, forKey: "ownPointer") } }
     @Published var wakeWord: Bool { didSet { d.set(wakeWord, forKey: "wakeWord") } }
     /// Voice input language: a locale identifier such as "zh-CN", or "" (SpeechLanguage.automatic).
     @Published var speechLanguage: String { didSet { d.set(speechLanguage, forKey: "speechLanguage") } }
@@ -94,6 +96,7 @@ final class AppSettings: ObservableObject {
         // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
         listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
+        ownPointer = d.object(forKey: "ownPointer") as? Bool ?? true
         wakeWord = d.object(forKey: "wakeWord") as? Bool ?? true
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"

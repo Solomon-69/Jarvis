@@ -17,6 +17,7 @@ struct VoiceSettingsSection: View {
             SettingToggle("Listen for “Jarvis” and “Hey Jarvis”",
                           "Say either one any time, then what you want. Only this Mac listens, for its name alone, and nothing is kept or sent.", isOn: $settings.wakeWord)
             if !wake.line.isEmpty { Text(verbatim: wake.line).font(.callout).foregroundStyle(.secondary) }
+            HearingTestRow(settings: settings)
             if #available(macOS 26, *) { OwnNameRow() }
             SettingToggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
             SettingToggle("Voice feedback",

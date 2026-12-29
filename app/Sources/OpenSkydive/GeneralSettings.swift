@@ -19,9 +19,11 @@ struct GeneralSettings: View {
             }
             Section("On the screen") {
                 SettingToggle("Small blob at the top of the screen",
-                              "On: a small dot that opens when you point at it, and your own pointer does the clicking. Off: the command bar at the top and a named cursor for each agent.",
+                              "On: a small dot that opens when you point at it. Off: the command bar at the top and a named cursor for each agent.",
                               isOn: $settings.blob)
-                SettingSlider(title: "Mouse speed", note: "How fast the pointer goes to each step while the blob is on. Move the mouse yourself and the pointer is yours; the clicks still land.") {
+                SettingToggle("A pointer of its own", "Jarvis shows where it works with its own pointer, and your mouse stays yours. Off: it moves the Mac's pointer.", isOn: $settings.ownPointer)
+                    .disabled(!settings.blob)
+                SettingSlider(title: "Mouse speed", note: "How fast the pointer goes to each step while the blob is on.") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).disabled(!settings.blob)
                 }
                 SettingSlider(title: "Command bar size", note: "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\".",

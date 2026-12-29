@@ -9,7 +9,7 @@ final class HUDController {
     let model: HUDModel
     let companion = CursorCompanion()
     /// The Mac's own pointer, which goes to each step while the blob is on (no agent cursor, no glow).
-    let pointer = RealPointer()
+    let pointer = RealPointer(), second = SecondPointer()
     let work = WorkState()
     /// "Hey Jarvis" while the app rests (HUDController+Wake).
     let wake = WakeWord.shared
@@ -116,7 +116,7 @@ final class HUDController {
         watchWakeWord()
         // The blue pointer and the orb's arrow go by the same state. While a task runs (one another agent started too), the person's
         // clicks and keys hold back what would press or type in the same app (Hands).
-        work.onChange = { [weak self] on in self?.pointer.work(on && settings.blob) }
+        work.onChange = { [weak self] on in self?.pointer.work(on && settings.blob && !settings.ownPointer); self?.second.work(on && settings.blob && settings.ownPointer) }
         work.onUnderWay = { Hands.shared.watch("work", $0) }
         listenSub = model.$isListening.removeDuplicates().sink { Hands.shared.watch("listening", $0) }
         Hands.shared.onFirmTouch = { [weak model] in model?.touched() }
@@ -131,7 +131,7 @@ final class HUDController {
             guard let self else { return }
             if settings.blob {
                 self.work.stepped()
-                if let point { self.blob.letThrough(point); self.pointer.glide(to: point, speed: settings.mouseSpeed) }
+                if let point { self.blob.letThrough(point); settings.ownPointer ? self.second.glide(to: point, speed: settings.mouseSpeed) : self.pointer.glide(to: point, speed: settings.mouseSpeed) }
             } else {
                 self.companion.follow(id: id, agent: agent, point: point, label: label)
             }
@@ -147,6 +147,7 @@ final class HUDController {
         model.onControl = { [weak self] on in
             BrandTheme.shared.isClaude = on // first, so that the pointer puts the right colour on
             self?.pointer.recolour()
+            self?.second.recolour()
             self?.work.claude = on
         }
         model.onTyping = { [weak self] in self?.pointer.typing() }

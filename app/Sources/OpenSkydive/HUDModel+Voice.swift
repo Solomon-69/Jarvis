@@ -137,7 +137,7 @@ extension HUDModel {
         pointMarks.begin()
         text = ""
         voice.takeStarted = Date()
-        voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary)
+        voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary + (OwnName.current.map { [$0.name] } ?? []))
         voice.early.newTake()
         let fixes = settings.vocabulary, since = voice.calledAt
         voice.calledAt = nil
