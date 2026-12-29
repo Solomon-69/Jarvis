@@ -3,6 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
 import { findOnMap } from "../../maps/find-name.js";
+import { haltLook, lookOn } from "../geoguessr/look-on.js";
 import { closeMap, coordinates, forgetView, mapNow, mapPicture, namesOnMap, nextPiece, onLandNear, pinOnPicture, placeOnMap, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -12,7 +13,7 @@ import { GUIDE, isExact, LEFT, NOT_YET } from "../geoguessr/exact.js";
 import { styleOf } from "../geoguessr/styles.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130, ENOUGH_S = 40;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130, ENOUGH_S = 40, LOOK_WIDE = 1470;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -61,10 +62,10 @@ const zoomBy = async (x, app, key) => { for (let i = 0; i < 3; i++) { await x.ke
 
 /** Looks at a thing as a person does: brings it to the middle, goes close, and back again. The street picture grows about its middle, so what lay at the
  *  edge was gone when it was made larger. */
-async function closer(x, app, [px, py], w) {
+async function closer(x, app, [px, py], w, rest = sleep) {
   const mid = [w.width / 2, w.height * MIDDLE], on = ([a, b]) => [w.x + a, w.y + b], edge = (v, most) => Math.min(most - 40, Math.max(40, v)), from = [edge(px, w.width), Math.max(w.height * 0.2, Math.min(w.height * 0.9, py))];
   const aside = Math.hypot(from[0] - mid[0], from[1] - mid[1]) > 30;
-  await sleep(CALM_MS); // the view still glides after a turn, and a drag that begins then is lost
+  await rest(CALM_MS); // the view still glides after a turn, and a drag that begins then is lost
   for (let i = 0, was = null; aside && i < 3; i++) {
     was = await glance(x, app).catch(() => null);
     await x.dragPoints(app, on(from), on(mid), { ease: true });
@@ -73,7 +74,7 @@ async function closer(x, app, [px, py], w) {
     if (!was || !now || differs(was, now)) break;
   }
   await zoomBy(x, app, "=");
-  await sleep(FRESH_MS);
+  await rest(FRESH_MS);
   const picture = await shot(x, app);
   await zoomBy(x, app, "-");
   if (aside) { await sleep(CALM_MS); await x.dragPoints(app, on(mid), on(from), { ease: true }); await sleep(SETTLE_MS); }
@@ -144,17 +145,25 @@ export async function runGeo(args = {}, ctx = {}) {
   if (styleOf(x).explain) explain(x, a.because, ctx);
   if (a.quick && !mayHurry(exact, clock)) a.quick = undefined; // the AI's own hurry: it guessed after 20 s and was 65 km off (29 Dec 2026)
   think(x, { because: a.because ?? ctx.agent?.thought?.text, best: named, within: a.within });
+  const since = await haltLook(x), gone = since.moved; // what was seen while the AI thought
+  if (gone && /ahead/i.test(a.go ?? "")) a.times = Math.max(4, (Number(a.times) || 4) - gone);
   try {
     const own = await clock.begin(standing.has(x) && !Array.isArray(a.pin) ? undefined : named); // a pin set on the map is better than any coordinates
     if (own) return exact ? { ...own, text: `${own.text}${told(x, own)}${LEFT(CAREFUL_MS / 1000 - PIN_S)}` } : own;
     if (a.guess === true && !a.pin && exact && early(clock)) return { text: `ok: not guessed yet. ${NOT_YET}${LEFT(secondsLeft(clock))}` };
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
-    const r = await step(a, ctx);
+    const r = gone && Array.isArray(a.read) ? { text: `ok: Jarvis has driven ${gone} moves on since that picture; these are newer. Is it not among them: {geo: {go: "back", times: ${gone}}}.`, images: [] } : await step(a, ctx);
+    if (since.seen.length && !r.round && !r.over && !a.pin) {
+      const n = r.images?.length ?? 0;
+      r.text += ` Seen while you thought, ${n ? `pictures ${n + 1} to ${n + since.seen.length}` : "in this order"}: ${since.seen.map((s) => s.what).join("; ")}.`;
+      r.images = [...(r.images ?? []), ...since.seen.map((s) => s.picture)];
+    }
     if (clock.from || r.round) r.text += r.round || !String(a.because ?? "").trim() ? BECAUSE : "";
     if (r.round) begun(x, clock, r); else if (r.over) clock.done();
+    if (clock.from && r.images?.length && !r.over && !a.quick && !a.map && !a.find && (r.round || !a.pin || /full circle/.test(r.text)) && !styleOf(x).fast) goOnLooking(x, a.app ?? SITE, ctx);
     return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : r;
   } finally {
-    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); standing.delete(x); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
+    clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { await haltLook(x); const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); standing.delete(x); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
   }
 }
 
@@ -204,6 +213,18 @@ async function writeDown(x, app, rt, pin, r, byClock) {
   const [picture, truth] = await Promise.all([shot(x, app).catch(() => null), shownAfter(x, app, pin).catch(() => null)]);
   const note = endNotes(x, { pin, ...r, truth, picture, byClock });
   if (note) void lookBack(rt.talker, note, [...(clockOf(x).pictures ?? []).slice(0, 3), picture], (m) => rt.log?.(m)).catch(() => {});
+}
+
+/** What a player does while thinking: see geoguessr/look-on.js. */
+function goOnLooking(x, app, { rt, signal, agent }) {
+  const over = () => !!agent?.result || !!agent?.stopped || !!signal?.aborted, stop = () => { if (over()) throw new Error("the task is over"); };
+  lookOn(x, {
+    read: async () => { const f = await x.op("frame", { app, ocr: true, max_width: LOOK_WIDE, format: "jpeg", quality: 0.4 }, 9000); return { lines: f.text ?? [], width: f.width, height: f.height }; },
+    closer: async ([px, py], rest) => { const w = await x.windowFrame(app); return closer(x, app, [px * w.width, py * w.height], w, rest); },
+    turn: (thirds) => turn(x, app, thirds),
+    ahead: async (moves) => { await drive(x, app, moves, false, stop); return small(x, app); },
+    now: (words) => nowDoing(agent?.emit && ((e) => agent.emit(e)), "geo", words || PLAYING),
+  }, { over, log: (m) => rt.log?.(m) });
 }
 
 async function step(a, { rt, signal, agent } = {}) {
