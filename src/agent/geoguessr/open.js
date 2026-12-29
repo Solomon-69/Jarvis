@@ -4,7 +4,7 @@ import { runWebGo } from "../live/web-tools.js";
 import { addressOf, wantedMap } from "./maps.js";
 import { startedGame } from "./own-games.js";
 
-const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, PRESS_AGAIN_MS = 2500;
+const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, PRESS_AGAIN_MS = 900;
 const SITE = "Safari";
 const PLAY = /^(\d+) (?:button|link)(?: \([^)]*\))? (?:PLAY|JOUER|SPIELEN)\b(?! (?:AGAIN|WITH))/i, ROUND = /button(?: \(disabled\))? (?:PLACE YOUR PIN|GUESS$)/i;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
