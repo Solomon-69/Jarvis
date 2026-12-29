@@ -54,7 +54,7 @@ export class Stage {
   async enter(app) {
     const name = String(app ?? "").trim();
     if (!this.on || !name || this.app === name.toLowerCase()) return false;
-    this.app = name.toLowerCase();
+    this.app = this.hands.work = name.toLowerCase();
     // The person is busy, or went to an app of their own a moment ago: the work goes on behind it.
     if (this.hands.apart) return false;
     tidyOf(this.rt).opened(name);
@@ -76,7 +76,7 @@ export class Stage {
   }
 
   /** `app` was opened in front already. */
-  is(app) { this.app = String(app ?? "").toLowerCase(); if (this.on && !this.hands.apart) tidyOf(this.rt).opened(app); }
+  is(app) { this.app = String(app ?? "").toLowerCase(); if (this.app) this.hands.work = this.app; if (this.on && !this.hands.apart) tidyOf(this.rt).opened(app); }
 
   /** After a direct tool: shows what it made or looked at. Not waited for; in the order the tools ran. */
   show(name, args, out) {

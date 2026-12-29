@@ -40,3 +40,11 @@ test("the executor presses nothing meanwhile, but reads", async () => {
 test("a drawing is sent in pieces of about the same length, never none", () => {
   const l = (n) => [[0, 0], [n, 0]]; assert.equal(nextLines([l(9000), l(5)], 0, 1500).length, 1); assert.equal(nextLines([l(700), l(700), l(700), l(700)], 0, 1500).length, 3);
 });
+
+test("clicks in an app they were in all along keep Jarvis behind it; clicks in Jarvis's own app do not", () => {
+  let t = 1e6; const h = new Hands({ now: () => t }); h.fresh(); h.work = "safari";
+  h.set({ on: true, kind: "click", front: ["Mail", "com.apple.mail"] }); h.set({ on: false }); t += 5000;
+  assert.equal(h.apart, true); t += 61000; assert.equal(h.apart, false);
+  h.set({ on: true, kind: "click", front: ["Safari", "com.apple.Safari"] }); h.set({ on: false }); t += 1000; assert.equal(h.apart, false);
+  h.set({ on: true, kind: "move", front: ["Mail", "com.apple.mail"] }); h.set({ on: false }); assert.equal(h.apart, false);
+});
