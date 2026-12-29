@@ -70,8 +70,8 @@ async function readJson(req) {
 const NOW_MS = 600; // it is speaking, or was until a moment ago
 
 /** A task that Claude started, a test of it too: the app is orange until it is over (claude-control.js). */
-function byClaude(runs, run, req) {
-  void fromClaude(req).then((yes) => { if (yes && !run.result) runs.rt?.claude?.task?.(run.id); }).catch(() => {});
+async function byClaude(runs, run, req) {
+  if (await fromClaude(req).catch(() => false) && !run.result) runs.rt?.claude?.task?.(run.id);
 }
 
 export async function agentRoute(req, res, url, runs) {
@@ -99,14 +99,14 @@ export async function agentRoute(req, res, url, runs) {
       const context = lookedUp ? { ...shots, lookedUp } : shots;
       const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       if (body.heard_ms > 0) { if (run.stages) run.stages.heard = Math.round(body.heard_ms); runs.rt.log?.(`voice: asked ${Math.round(body.heard_ms)} ms after the last word`); }
-      byClaude(runs, run, req);
+      await byClaude(runs, run, req); // before the answer: a script that has it hangs up, and nobody is there to be looked at
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
       const client = String(req.headers["x-jarvis-client"] ?? "").trim().slice(0, 60) || "another app";
       await assertCanRun(runs);
       const run = runs.tasks.start(body, client);
-      byClaude(runs, run, req);
+      await byClaude(runs, run, req); // before the answer: a script that has it hangs up, and nobody is there to be looked at
       return json(res, 200, { run_id: run.id });
     }
     if (url.pathname === "/agent/task/approve") {

@@ -126,7 +126,8 @@ final class OrbView: NSView {
 
     @objc private func tick(_ l: CADisplayLink) {
         guard window?.occlusionState.contains(.visible) == true else { return }
-        if mood == .rest, l.timestamp - looked > 5 {
+        let turned = abs(warm - (claude ? 1 : 0)) < 0.01 && stir < 0.02 // it dozed off in Claude's orange while nobody was there (29 Dec 2026)
+        if mood == .rest, turned, l.timestamp - looked > 5 {
             looked = l.timestamp
             if Self.away > Self.awaySeconds { return doze() }
         }
