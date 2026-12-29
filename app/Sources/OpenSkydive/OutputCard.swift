@@ -84,7 +84,7 @@ struct OutputCard: View {
                 Button { overCross = false; model.dismissOutput() } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 22, height: 22)
                         .background(Circle().fill(Color(white: 0.28))).contentShape(Circle())
-                }.buttonStyle(.plain).offset(x: 7, y: -7).onHover { overCross = $0 }.help("Close the output").transition(.opacity)
+                }.buttonStyle(.plain).offset(x: 9, y: -9).onHover { overCross = $0 }.help("Close the output").transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.12), value: closable)
