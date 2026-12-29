@@ -65,7 +65,7 @@ export function appText(m, all) {
   const own = new Set(tokens(`${m.name ?? ""} ${(m.menus?.[0]?.[0] ?? "").split(" > ")[0]}`)), want = new Map([...all].filter(([w]) => !own.has(w)));
   const menus = best(want, m.menus ?? [], (r) => r[0], 12), controls = best(want, m.controls ?? [], (c) => c.replace(/^\S+ /, ""), 8), pages = best(want, m.pages ?? [], (p) => p[0], 4);
   const know = knowOf(m.id), how = know ? bestKnow(all, know.lines).map((l) => l[1]) : [];
-  const rows = [linksText(m.id), know && `where things are: ${know.always}`, how.length && `how: ${how.join(".\n  how: ")}`, menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
+  const rows = [linksText(m.id), know?.always && `where things are: ${know.always}`, how.length && `how: ${how.join(".\n  how: ")}`, menus.length && `menu commands that may fit: ${menus.map(key).join("; ")}`, controls.length && `controls: ${controls.join("; ")}`, pages.length && `pages: ${pages.map((p) => `${p[0]} (${p[1]})`).join("; ")}`].filter(Boolean);
   return rows.length ? `${m.name}: ${rows.join("\n  ")}` : "";
 }
 

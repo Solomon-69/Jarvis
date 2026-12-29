@@ -37,3 +37,8 @@ test("a site that has a note but no map is known by its name", async () => {
   const { mapsFor } = await import("../src/maps/index.js");
   for (const s of ["Open krillion.io in Safari and play today's game.", "play Krillion"]) assert.match(mapsFor(s).text, /\{krillion: "answers"\}/, s);
 });
+
+test("Safari's small sound menu is told only when sound is meant", async () => {
+  const { mapsFor } = await import("../src/maps/index.js"), at = (w) => mapsFor(w, { app: "com.apple.Safari" }).text;
+  assert.match(at("open a game in Safari with the sound off"), /press escape/); assert.doesNotMatch(at("open the news in Safari"), /press escape|undefined/);
+});

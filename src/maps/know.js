@@ -61,7 +61,13 @@ const NOTES = {
     ["ticked checked done bottom down clear away remove delete all", "all ticked ones: Format > More > Move Checked to Bottom, Delete Checked, Uncheck All"],
   ],
 };
-const ALL = [PREMIERE, MUSIC, QUICKTIME, NOTES], MOST = 7;
+/** Safari is in most tasks, so nothing of it goes with every one. */
+const SAFARI = {
+  of: /^com\.apple\.Safari$/,
+  lines: [["sound mute unmute silent quiet volume loud off", "silence a page by its own sound button. The speaker in the address bar opens a small menu: choose in it, then press escape; while it stays open Safari answers nothing"]],
+};
+
+const ALL = [SAFARI, PREMIERE, MUSIC, QUICKTIME, NOTES], MOST = 7;
 /** The lines about what the request speaks of: a line counts by its words that were said, the ones few lines have most. */
 export function bestKnow(want, lines) {
   const sets = lines.map((l) => new Set(tokens(l[0]))), held = (w) => sets.filter((s) => s.has(w)).length;
