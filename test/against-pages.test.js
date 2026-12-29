@@ -57,7 +57,7 @@ test("it is told once with the page's words, followed through a correction, and 
   wrote(run, "textedit", { text: table("| Edinburgh Zoo | 10:00–18:00 | £31 | £22 | Day 1 |") }); assert.equal(doubts(run, {}), "");
   readFor(run, [zoo]); wrote(run, "textedit", { text: table("| Edinburgh Zoo | 10:00–18:00 | £31 | £22 | Day 1 |") });
   const first = doubts(run, {}); assert.match(first, /C2: 31 \(Edinburgh Zoo\)\. Read there: Adult £30\.50/); assert.equal(doubts(run, {}), "");
-  wrote(run, "textedit", { action: "edit_table", cells: { C2: "£30.50" } }); assert.equal(run.written.rows[1][2], "£30.50"); assert.equal(doubts(run, {}), "");
+  wrote(run, "textedit", { action: "edit_table", cells: { C2: "£30.50" } }); assert.equal(run.tables[0].rows[1][2], "£30.50"); assert.equal(doubts(run, {}), "");
   wrote(run, "textedit", { action: "edit_table", cells: { D2: "£19" } }); assert.match(doubts(run, {}), /D2: 19/);
   wrote(run, "textedit", { action: "edit_table", cells: { D2: "£18" } }); assert.equal(doubts(run, {}), "", "twice at most");
 }));
@@ -86,5 +86,47 @@ test("a day the user asked for is not left open", () => on(() => {
   const ask = "a table with opening hours, the price and the day on which we go there", rows = rowsOf("textedit", { text: table("| Zoo | 9:00–17:00 | £30 | Free | To decide |", "| Castle | 9:00–17:00 | £30 | Free | Day 2 |", "| Total | | £60 | | |") });
   assert.deepEqual(undecided(rows, ask), ["E2"]); assert.deepEqual(undecided(rows, "a table with the opening hours"), []);
   const run = { said: [ask] }; readFor(run, [place("Zoo", "Adult £30, children free, 9:00-17:00"), place("Castle", "Adult £30, children free, 9:00-17:00")]);
-  run.written = { rows }; assert.match(doubts(run, {}), /^E2: the user asked for the day/); assert.equal(doubts(run, {}), "");
+  run.tables = [{ name: "", rows }]; assert.match(doubts(run, {}), /^E2: the user asked for the day/); assert.equal(doubts(run, {}), "");
 }));
+
+// What somebody who had not built it found wrong (29 Dec 2026).
+test("prices, free entry and times in eight languages", () => {
+  for (const [s, n] of [["Biglietto intero: 25", 25], ["General: 12", 12], ["Precio: 12", 12], ["Voksne: 120,-", 120], ["Dospělí 250,-", 250], ["Základní vstupné 250", 250]]) assert.ok(possiblePrices(s).has(n * 100), s);
+  for (const s of ["Entrada gratuita", "Vstup volný", "Der Eintritt ist frei.", "Ingresso libero", "Admission: none"]) assert.ok(saysFree(s), s);
+  for (const [s, h] of [["de 9 heures à 21 h 45", 9], ["dalle 9 alle 19", 19], ["od 9 do 17 hodin", 17], ["from 9 until 5", 17], ["Open 24 hours", 0]]) assert.ok(possibleTimes(s).has(h * 60), s);
+  for (const s of ["about 2 h", "allow 2–3 hours", "closed 24.12.", "from 01.11."]) assert.equal(timesIn(s).size, 0, s);
+  assert.ok(!possiblePrices("Tickets from 29 Dec").has(2900)); assert.ok(!possiblePrices("Adults €25, under 18 free").has(1800));
+});
+test("free for children, wifi or a cancellation is not free for grown-ups", () => {
+  for (const t of ["Adults €25. Free cancellation", "Adults €25. Free wifi", "Adults €25. Under 18s free"]) assert.deepEqual(said("| Place | Adult |\n| Louvre | Free |", place("Louvre", t)), ["B2 free"], t);
+  assert.deepEqual(said("| Place | Adult |\n| Louvre | Gratis |", place("Louvre", "Adults €25")), ["B2 free"]);
+  assert.deepEqual(said("| Place | Adult | Child |\n| Louvre | €25 | Free |\n| Tate | Free | Free |", place("Louvre", "Adults €25. Under 18s free"), place("Tate", "Admission is free for everyone, exhibitions £18")), []);
+});
+test("a bare number under a price heading is a price; one worked out from a price that was read is none of the page's", () => {
+  assert.deepEqual(said("| Place | Price (€) |\n| Louvre | 26 |", place("Louvre", "Adults €25")), ["B2 26"]);
+  assert.deepEqual(said("| Place | Adult | Two adults |\n| Louvre | €29 (about £25) | 2 × €29 = €58 |", place("Louvre", "Adults €29")), []);
+});
+test("a page read by its address belongs to its place, and a second search for a place does not hide the first", () => {
+  assert.deepEqual(said("| Place | Adult |\n| Prado Museum | €15 |", place("Prado Museum", "10:00-20:00"), { ...place("museodelprado.es", "General admission €15") }), []);
+  assert.deepEqual(said("| Place | Adult | Child |\n| JORVIK Viking Centre | £17.50 | £12 |\n| York Dungeon | £17.50 | £9 |", place("Jorvik Viking Centre York", "Adult £17.50"), place("JORVIK Viking Centre tickets prices", "Child £12"), place("York Dungeon", "Adult £22, child £9")), ["B3 17.50"]);
+});
+test("every table of a task is held against the pages, also beyond column Z, and seeing it again proves nothing", () => on(() => {
+  const run = { said: [] }; readFor(run, [place("Louvre", "Adults €25"), place("Orsay", "Adults €16")]);
+  wrote(run, "textedit", { save_path: "~/A.rtf", text: "| Place | Adult |\n| Louvre | €30 |" }); alsoRead(run, "observe", { app: "TextEdit" }, { content: [{ text: "Louvre €30" }] }); alsoRead(run, "files", { path: "~/A.rtf" }, { content: [{ text: "Louvre €30" }] });
+  wrote(run, "textedit", { save_path: "~/B.rtf", text: "| Place | Adult |\n| Orsay | €16 |" });
+  assert.match(doubts(run, {}), /In “a” B2: 30 \(Louvre\)/);
+  const wide = { said: [] }; readFor(wide, [place("Louvre", "Adults €25")]); wrote(wide, "make_table", { rows: [["Place", ...Array(27).fill("Adult")], ["Louvre", ...Array(27).fill("€25")]] });
+  assert.equal(doubts(wide, {}), ""); wrote(wide, "make_table", { action: "edit_table", cells: { AB2: "€99" } }); assert.match(doubts(wide, {}), /AB2: 99/);
+}));
+const waits = () => {
+  const rt = { log() {}, cfg: {} }, run = new DelegateRun({ id: "r", instruction: "a table of the zoo", hub: { send() { run.pushed = true; } }, rt, emit() {} }); let done;
+  run.arm = () => {}; readFor(run, [place("Zoo", "")]); goOn(rt, run, new Promise((r) => { done = r; }));
+  return { rt, run, done };
+};
+test("what the user says or stops while the pages are awaited gets through at once", async () => {
+  const a = waits(), first = a.run.call("reply", { text: "Done." }); await new Promise((r) => { setTimeout(r, 10); });
+  a.run.steer("also add the castle"); const r = await first; assert.match(r.content[0].text, /also add the castle/); assert.equal(a.run.result, undefined); assert.ok(!a.run.pushed);
+  a.done("news of the zoo"); await a.rt.meanwhile.promise; assert.match((await a.run.call("reply", { text: "Done." })).content[0].text, /news of the zoo/, "kept for the next answer");
+  const b = waits(), t = Date.now(), second = b.run.call("reply", { text: "Done." }); await new Promise((r2) => { setTimeout(r2, 10); });
+  b.run.stop(); assert.match((await second).content[0].text, /user stopped/); assert.ok(Date.now() - t < 1000); b.done("");
+});
