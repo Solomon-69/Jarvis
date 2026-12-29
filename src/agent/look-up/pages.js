@@ -6,6 +6,9 @@ import { enough, isGone, nextLinks, searchSite } from "./next-links.js";
 import { asSaid, paperText, priceList } from "./papers.js";
 
 const FIRST_MS = 500, AGAIN_MS = 150, PAGE_AGAIN_MS = 450, SEARCH_AGAIN_MS = 900, LAST_MS = 7000, STANDS_MS = 1500, LITTLE = 200, READY = 800, EACH_NAME = 2, MOST = 8, OWN_PAGE = 450, MORE_MS = 4000, WHOLE_MS = 8500, LEAD = 10, HANGS_MS = 1200, READ_MS = 5500;
+/** Of 348 searches 82 never counted as arrived, and a run with such a search took 10.8 s instead of 2.7 s (28 and 29 Dec 2026). The same search is there after
+ * 1.6 s alone and after 5.2 s beside three others: each page that hangs held up the reading of all for a second, and text that ticks never stood still. */
+const QUIET_MS = 1200, GROWN = 0.05, AT_ONCE = 4, ASIDE = 2, ASIDE_S = 3, SOURCE_MS = 2500, BLANK_MS = 4500;
 const quoted = (s) => `"${String(s).replace(/["\\\r\n]/g, "")}"`, host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Facts that have several values (an adult and a child, summer and winter), and that the place itself knows best. */
@@ -22,12 +25,15 @@ export class One {
   read(text, tab, since) {
     const t = String(text ?? "");
     if (!t.trim()) return;
-    const same = t === this.text;
+    const same = t === this.text, before = this.found, grown = Math.abs(t.length - this.text.length) > this.text.length * GROWN;
     this.still = same ? this.still + 1 : 0;
     if (!same) { this.text = t; const found = this.find(t); this.stays = found.every((f, i) => f && f === this.found[i]); this.found = found; }
     if (tab) this.at = tab.url;
-    this.done = this.stays || (same && (this.found.every(Boolean) || ((t.length > LITTLE || this.still > 2) && since >= STANDS_MS)));
+    if (this.newAt === undefined || grown || this.found.some((f, i) => f !== before[i])) this.newAt = since;
+    this.done = this.nothingNew(since) || (since >= STANDS_MS && t.length > READY && this.facts.every((f, i) => enough(f, this.found[i]))) || this.stays || (same && (this.found.every(Boolean) || ((t.length > LITTLE || this.still > 2) && since >= STANDS_MS)));
   }
+  /** A clock, a counter or changing advertisements: the text is another one each time, but it says nothing more about what was asked. */
+  nothingNew(since) { return this.text.length > LITTLE && since >= STANDS_MS && since - this.newAt >= QUIET_MS; }
   /** `search`: only what the search itself says, while the pages are still being read. */
   say(n, search = false) {
     const where = /\/\/(?:www\.)?google\./.test(this.at ?? "") || !this.at ? this.url : this.at, more = search ? [] : this.pages.filter((p) => p.text && p.found.some(Boolean)).map((p) => p.say(" "));
@@ -98,17 +104,19 @@ make new tab at end of tabs of window id ${window} with properties {URL:(content
 end repeat
 return f as text
 end tell`;
-/** One page that hangs is left out after a second: it held up the reading of all of them for 11 s, and nothing at all was read (Bristol, 28 Dec 2026). */
-const READ = (window, at) => `set o to ""
+/** The address and the title come before the text, so that of a page that hangs it is known at least which one it is.
+ * One page that hangs is left out after a second: it held up the reading of all of them for 11 s, and nothing at all was read (Bristol, 28 Dec 2026). */
+const READ = (window, at, seconds = 1) => `set o to ""
 tell application "Safari"
 ${at.map((i) => `try
-with timeout of 1 seconds
+with timeout of ${seconds} seconds
 set t to tab ${i} of window id ${window}
 set u to URL of t
 if u is missing value then set u to ""
+set o to o & u & (character id 2) & (name of t)
 set x to text of t
 if x is missing value then set x to ""
-set o to o & u & (character id 2) & (name of t) & (character id 2) & x
+set o to o & (character id 2) & x
 end timeout
 end try
 set o to o & (character id 1)`).join("\n")}
@@ -176,6 +184,14 @@ const settled = (o, all) => { const top = rootOf(o).top; return !!top && top.don
 /** Has the search itself said everything well enough to begin with? */
 const says = (o) => o.done || (o.text.length > READY && o.facts.every((f, i) => enough(f, o.found[i])));
 
+/** The words of a page from its source, for one that Safari gives no text of. */
+export function sourceWords(html) {
+  return String(html ?? "").slice(0, 900_000).replace(/<!--[\s\S]*?-->|<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<(?:br|\/?(?:p|div|li|ul|ol|tr|table|h[1-6]|section|article|dt|dd|header|footer))\b[^>]*>/gi, "\n").replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&(?:pound|#163);/g, "£").replace(/&(?:euro|#8364);/g, "€").replace(/&(?:ndash|#8211);/g, "–").replace(/&#(\d{2,6});/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&(?:quot|#39|apos);/g, "'").replace(/&amp;/g, "&").replace(/&\w+;/g, " ")
+    .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+const isSearch = (url) => /\/\/(?:www\.)?google\.[\w.]+\/search/.test(url);
+
 const EACH_SEEN_MS = 550, END_MS = 1700, LOOK_MS = 60;
 /** Brings each page that has something to say to the front of its window, about half a second each; the places' own pages before the searches.
  * At the end those that were not seen yet still get their turn, for END_MS at most. */
@@ -212,7 +228,8 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
     }).catch(() => {}));
   };
   const common = shared(all.filter((o) => !(o instanceof PageOne)).map((o) => o.name));
-  const open = () => every.filter((o) => !o.done && now() - from < whole && now() - o.from < (o.of ? more : last) && !(o.of && settled(o, every)));
+  const blank = (o) => all.length === 1 && !(o instanceof PageOne) && !o.text; // alone a search is there after 3.0 s at the latest (14 of 14)
+  const open = () => every.filter((o) => !o.done && now() - from < whole && now() - o.from < (o.of ? more : blank(o) ? Math.min(last, BLANK_MS) : last) && !(o.of && settled(o, every)));
   const facts = (o) => o.facts.filter((f, k) => OFFICIAL.test(f) || !o.found[k]);
   /** The pages these ones lead to are opened at once, while the others are still loading. */
   const lead = async (some) => {
@@ -233,28 +250,73 @@ export async function readPages(all, { script, now, pause, signal, keep, last = 
     fresh.forEach((p, i) => { p.index = Number(got) + i; p.from = now(); rootOf(p).pages.push(p); every.push(p); });
   };
   const parade = show ? walk(every, at.window, { script, show }) : null; // the pages that are used are seen one after the other, while the rest still loads
+  let leading = null, ended = false; const aside = new Set();
+  /** What one script brought of these pages. */
+  const take = (some, raw) => {
+    const got = String(raw).split("\u0001");
+    some.forEach((o, i) => {
+      if (ended || o.done) return;
+      const [url, title, text] = (got[i] ?? "").split("\u0002"), since = now() - o.from;
+      if (text === undefined) { if (got.length > 1 || some.length > 1 || !raw) { o.hung = true; o.why = "hangs"; o.next = now() + (aside.has(o) ? HANGS_MS : 0); } return; }
+      o.hung = false;
+      if (!(o instanceof PageOne) && /^https?:/.test(url) && !isSearch(url)) { // a search that asks for a consent first says nothing, and behind the others nobody answers it
+        o.why = `is at ${host(url)}`;
+        if (o.elsewhere && since >= STANDS_MS) o.done = o.gone = true;
+        o.elsewhere = true;
+        return;
+      }
+      if (!url || !text) { o.why = "has no text"; return; }
+      o.why = "goes on changing"; o.title = title; o.read(text, { url }, since); seen.add(url);
+      if (o.still && isGone(title, text)) o.done = o.gone = true;
+      if (o.done) o.over = now() - from;
+      else o.next = now() + (o instanceof PageOne ? PAGE_AGAIN_MS : SEARCH_AGAIN_MS); // reading twelve tabs takes Safari 1.5 s: none is read again before it can have changed
+    });
+  };
+  /** A page that hung, or has no text, by itself beside the others: with more time, and then by its source. */
+  const alone = async (o) => {
+    if (o.hung) take([o], await script(READ(at.window, [o.index], ASIDE_S), { timeout: ASIDE_S * 1000 + 1000 }).catch(() => ""));
+    if (ended || o.text || o.done || o.elsewhere || o.sourced || now() - o.from < SOURCE_MS) return;
+    o.sourced = true;
+    const words = sourceWords(String(await script(SOURCES(at.window, [o.index]), { timeout: 2000 }).catch(() => "")).split("\u0001")[0]), found = words.length > READY ? o.find(words) : [];
+    if (ended || o.text || !found.some(Boolean)) return;
+    Object.assign(o, { text: words, found, done: true, over: now() - from });
+  };
+  const besides = () => {
+    for (const o of open()) {
+      if (aside.size >= ASIDE) return;
+      if (aside.has(o) || o.text || o.next > now() || !(o.hung || (!o.sourced && now() - o.from >= SOURCE_MS))) continue;
+      aside.add(o);
+      alone(o).catch(() => {}).finally(() => aside.delete(o));
+    }
+  };
+  /** The links of a search stand there before its text is at rest. Nobody waits for what leads on: the others are read meanwhile. */
+  const leadOn = () => {
+    if (now() - from >= whole - 1500) return;
+    const over = every.filter((o) => !o.led && o.text && !(o.of && settled(o, every)) && (o.done || now() - o.from >= last || (!(o instanceof PageOne) && o.text.length > READY)));
+    for (const o of over) o.led = true;
+    if (!over.length) return;
+    const mine = (leading ?? Promise.resolve()).then(() => lead(over)).catch(() => {}).finally(() => { if (leading === mine) leading = null; }); // one after the other: where new tabs stand is counted
+    leading = mine;
+  };
   try {
-    for (let ms = FIRST_MS; open().length; ms = AGAIN_MS) {
-      await pause(ms); signal?.throwIfAborted?.();
-      const due = open().filter((o) => !(o.next > now())), some = due.length ? due : open().slice(0, 1), got = String(await script(READ(at.window, some.map((o) => o.index)), { timeout: READ_MS }).catch(() => "")).split("\u0001");
-      some.forEach((o, i) => {
-        const [url, title, text] = (got[i] ?? "").split("\u0002");
-        if (!url && got.length > 1) o.next = now() + HANGS_MS;
-        if (!url || !text || (!(o instanceof PageOne) && !/\/\/(?:www\.)?google\.[\w.]+\/search/.test(url))) return; // a search that asks for a consent first says nothing yet
-        o.title = title; o.read(text, { url }, now() - o.from); seen.add(url);
-        if (o.still && isGone(title, text)) o.done = o.gone = true;
-        if (o.done) o.over = now() - from;
-        else o.next = now() + (o instanceof PageOne ? PAGE_AGAIN_MS : SEARCH_AGAIN_MS); // reading twelve tabs takes Safari 1.5 s: none is read again before it can have changed
-      });
-      const over = some.filter((o) => !o.led && o.text && (o.done || now() - o.from >= last || (!(o instanceof PageOne) && o.text.length > READY))); // the links of a search stand there before its text is at rest
-      for (const o of over) o.led = true;
-      if (over.length && now() - from < whole - 1500) await lead(over);
+    for (let ms = FIRST_MS; open().length || (leading && now() - from < whole); ms = AGAIN_MS) {
+      await (open().length ? pause(ms) : leading); signal?.throwIfAborted?.();
+      besides();
+      const free = open().filter((o) => !o.hung && !aside.has(o)), due = free.filter((o) => !(o.next > now())), some = due.length ? due : free.slice(0, 1);
+      for (let i = 0; i < some.length; i += AT_ONCE) { // a few at a time: twelve that hang would take longer than the whole reading may, and then nothing of any is there
+        const part = some.slice(i, i + AT_ONCE).filter((o) => !o.done && !aside.has(o));
+        if (part.length) take(part, await script(READ(at.window, part.map((o) => o.index)), { timeout: READ_MS }).catch(() => ""));
+        leadOn();
+      }
+      leadOn();
       if (soon && all.every(says) && open().length) { soon(); soon = null; }
     }
     if (papers.length) await Promise.race([Promise.all(papers), pause(Math.max(0, whole - (now() - from)))]);
   } finally {
+    ended = true;
+    await leading; // tabs that are being opened at this moment are closed with the others
     await parade?.end();
-    log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : "never"}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
+    log?.(`look_up: ${every.map((o) => `${o instanceof PageOne ? (o.at ?? o.url).replace(/^https?:\/\/(?:www\.)?/, "").slice(0, 60) : o.name} ${((o.from - from) / 1000).toFixed(1)}-${o.over ? (o.over / 1000).toFixed(1) : o.of && settled(o, every) ? "unneeded" : `never (${o.why ?? "was not read"})`}${missingOn(o, every).length ? ` without ${missingOn(o, every).join(", ")}` : ""}`).join("; ")}`);
     if (keep && show && Number(every[0]?.index) > 0) await script(`tell application "Safari" to set current tab of window id ${at.window} to tab ${every[0].index} of window id ${at.window}`, { timeout: 1500 }).catch(() => {}); // the page they asked for, in front
     const away = every.filter((o) => !keep || o.of); // a page nobody asked for never stays
     if (away.length) await closeAll(at, away.map((o) => ({ index: o.index, url: o.at ?? o.url })), { script }); // before the answer: Jarvis's book of what it opened looks at the tabs right after it
