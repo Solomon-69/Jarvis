@@ -42,18 +42,15 @@ test("a new document and bold are one key", () => {
   for (const t of ["make a new document about whales", "make it bolder", "open the new document"]) assert.equal(inFront(t), null, t);
 });
 
-test("a page that takes the key for itself is closed by the menu, and only a tab that is gone counts as closed", async () => {
-  const make = (byKey, byMenu) => { const did = []; let tabs = [{ window: 1, key: "a", active: true }, { window: 1, key: "b" }]; const drop = () => { tabs = [{ window: 1, key: "b", active: true }]; };
-    return { did, x: { key: async () => { did.push("key"); if (byKey) drop(); }, menu: async (a, p) => { did.push(p.join(" > ")); if (byMenu) drop(); }, opened: { look: async () => ({ windows: [{ id: 1, seen: true, bundle: "com.apple.Safari" }], tabs }) } } }; };
-  for (const [k, m, did, says] of [[true, true, ["key"], /^ok/], [false, true, ["key", "File > Close Tab"], /^ok/], [false, false, ["key", "File > Close Tab"], /^error/]]) {
-    const t = make(k, m), r = await runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x: t.x } }, os: "darwin" });
-    assert.deepEqual(t.did, did); assert.match(r.text, says);
-  }
-});
-
-test("the only tab of a window goes with its window", async () => {
-  const did = []; let seen = true;
-  const x = { key: async () => did.push("key"), menu: async (a, p) => { did.push(p[1]); if (p[1] === "Close Tab") throw new Error("is switched off now"); if (p[1] === "Close Window") seen = false; }, opened: { look: async () => ({ windows: [{ id: 1, seen, bundle: "com.apple.Safari" }], tabs: [] }) } };
-  const go = () => runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x } }, os: "darwin" });
-  assert.match((await go()).text, /^ok/); assert.deepEqual(did, ["key", "Close Tab", "Close Window"]);
+test("a page that takes the key for itself is closed by its own button, and only what is gone counts as closed", async () => {
+  const go = async ({ byKey, byButton, only = false, says = "closed" }) => {
+    const did = []; let open = true;
+    const look = async () => ({ windows: [{ id: 1, seen: open || !only, bundle: "com.apple.Safari" }], tabs: only ? [] : [...(open ? [{ window: 1, key: "a", active: true }] : []), { window: 1, key: "b", active: !open }] });
+    const x = { key: async () => { did.push("key"); if (byKey) open = false; }, opened: { look, shut: async (o) => { did.push(o); if (byButton) open = false; return { said: { a: says } }; } } };
+    return { did, ...(await runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x } }, os: "darwin" })) };
+  };
+  let r = await go({ byKey: true }); assert.deepEqual(r.did, ["key"]); assert.match(r.text, /^ok/);
+  r = await go({ byButton: true }); assert.deepEqual(r.did, ["key", { tabs: ["a"] }]); assert.match(r.text, /^ok/);
+  r = await go({ byButton: true, only: true }); assert.deepEqual(r.did, ["key", { windows: [1] }]); assert.match(r.text, /^ok/);
+  assert.match((await go({ says: "asks" })).text, /^error/);
 });

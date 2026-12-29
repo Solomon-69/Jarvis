@@ -42,9 +42,9 @@ const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboar
 /** The window itself, read back: a key said "full screen" of a window that cannot be. */
 const whole = async (rt, app, on) => { try { return await helper(rt)("fullscreen", { app, on }); } catch (e) { return { ok: false, why: e.message }; } };
 
-const MENU_CLOSE = [["File", "Close Tab"], ["Fichier", "Fermer l’onglet"], ["File", "Close Window"], ["Fichier", "Fermer la fenêtre"]];
+const TRIES = 5, LATE_TRIES = 22, LOOK_AGAIN_MS = 90; // a heavy page needs a second or two to go
 /** Closes the tab in front and looks whether it is gone: a game took ⌘W for itself, and Jarvis said "Closed the tab" all the same (29 Dec 2026). A page
- *  cannot take the menu's own command. Only the very tab that was in front counts, so that never a second one goes. False: it is still there. */
+ *  cannot keep the tab's or window's own close button. Only the very tab that was in front counts, so that never a second one goes. False: it is still there. */
 async function closeTab(rt, x, app) {
   const opened = x.opened ?? openedOf(rt);
   const look = async () => (BROWSER.test(app) && (await opened?.look?.([app]).catch(() => null))) || null;
@@ -53,10 +53,10 @@ async function closeTab(rt, x, app) {
   if (!front || (row.length && !tab)) return true; // nothing to compare with
   // A window with one tab lists none: there the window itself has to go.
   const there = (now) => (tab ? now.tabs.some((t) => t.key === tab.key) : now.windows.some((w) => w.id === front.id && w.seen));
-  const gone = async () => { for (let i = 0; i < 5; i++) { const now = await look(); if (!now || !there(now)) return true; await new Promise((k) => setTimeout(k, 90)); } return false; };
-  if (await gone()) return true;
-  for (const path of MENU_CLOSE) { try { await x.menu(app, path); return await gone(); } catch { /* not a command of this menu bar */ } }
-  return false;
+  const gone = async (tries) => { for (let i = 0; i < tries; i++) { const now = await look(); if (!now || !there(now)) return true; await new Promise((k) => setTimeout(k, LOOK_AGAIN_MS)); } return false; };
+  if (await gone(TRIES)) return true;
+  const { said = {} } = (await opened.shut?.(tab ? { tabs: [tab.key] } : { windows: [front.id] }).catch(() => null)) ?? {};
+  return !/^(?:asks|unsaved)$/.test(Object.values(said)[0] ?? "") && gone(LATE_TRIES);
 }
 
 export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec } = {}) {

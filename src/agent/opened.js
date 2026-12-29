@@ -70,6 +70,8 @@ export class Opened {
   }
   doubtful(t) { return this.theirs.has(t.title) && !this.mine.find((m) => m.tab === t.key)?.titles?.has(t.title); }
 
+  /** Closes just these, by their own close button; says of each what became of it. */
+  shut({ windows = [], tabs = [] }) { return this.op("close_these", { windows, tabs }, 8000); }
   look(names = [], ms = LOOK_MS) { return this.op("opened", { tabs: [...new Set(names.filter(isBrowser))] }, ms); }
 
   add(entry) {
