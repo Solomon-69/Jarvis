@@ -72,11 +72,14 @@ final class OrbPod {
             let on = p.flatMap { p in panel.flatMap { PodRow.button(at: p, pill: Self.drawn($0, state, scale.value), scale: scale.value) } }
             if state.lit != on { state.lit = on }
         })
-        solid.missed = { [weak self, weak panel] p in
-            guard let self, let panel, panel.isVisible, state.busy, Self.stopZone(self.area, scale.value).contains(p) else { return }
-            CheckLog.note("stop: caught a press that went through")
+        let onStop: (NSPoint, String) -> Bool = { [weak self, weak panel] p, way in
+            guard let self, let panel, panel.isVisible, state.busy, Self.stopZone(self.area, scale.value).contains(p) else { return false }
+            CheckLog.note("stop: \(way)")
             Self.stop(model)
+            return true
         }
+        solid.missed = { _ = onStop($0, "caught a press that went through") }
+        solid.pressed = { onStop($0, "pressed") }
         state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)

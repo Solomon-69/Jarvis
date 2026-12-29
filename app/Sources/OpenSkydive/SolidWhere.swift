@@ -8,7 +8,9 @@ final class SolidWhere {
     private let panel: NSPanel, body: (NSPoint) -> Bool, over: (Bool) -> Void, at: (NSPoint?) -> Void
     /// A press by a hand that went to the window underneath: the pointer came so fast, or the body changed so late, that the panel was not solid yet.
     var missed: ((NSPoint) -> Void)?
-    private var inside = false, monitor: Any?, presses: Any?, timer: Timer?, subs: [NSObjectProtocol] = []
+    /// A press on the panel itself, before its views get it: true when it is dealt with. A view that is just being drawn anew can lose a press.
+    var pressed: ((NSPoint) -> Bool)?
+    private var inside = false, monitor: Any?, presses: Any?, own: Any?, timer: Timer?, subs: [NSObjectProtocol] = []
     /// Jarvis acts here itself: until then nothing of the panel is solid, and after that not before the pointer has left the place of the click.
     private var freeUntil = Date.distantPast, rest: NSPoint?
     private static let click: TimeInterval = 0.7, away: CGFloat = 4
@@ -22,6 +24,9 @@ final class SolidWhere {
         presses = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard let sender = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID), PressSender.isHand(pid_t(sender)) else { return } // Jarvis's own clicks go to the window underneath
             MainActor.assumeIsolated { self?.missed?(NSEvent.mouseLocation) }
+        }
+        own = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            MainActor.assumeIsolated { self.map { $0.panel === event.window && $0.pressed?(NSEvent.mouseLocation) == true } ?? false } ? nil : event
         }
         // While Jarvis is the app in front (Settings), macOS tells nobody of a pointer over the windows of others.
         for (name, on) in [(NSApplication.didBecomeActiveNotification, true), (NSApplication.didResignActiveNotification, false)] {
