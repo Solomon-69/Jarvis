@@ -29,6 +29,7 @@ export function spokenSum(text) {
     }
   }
   let s = ` ${nums(text)} `.toLowerCase();
+  s = s.replace(new RegExp(`\\b(?:the )?sum of ${N} and ${N}(?![\\d.])`), "$1+$2").replace(new RegExp(`\\bhalf of ${N}(?![\\d.])`), "$1/2").replace(new RegExp(`${N} squared\\b`), "$1*$1").replace(new RegExp(`${N}\\s*(?:%|per ?cent) off ${N}(?![\\d.])`), "$2-$2*$1/100");
   // "15 times 12 and then take away 30": each "then" works on the result so far, as the = key does.
   s = s.replace(/,?\s*(?:\band\s+)?\bthen\b\s*(?=(?:add|plus|take away|subtract|minus|times|multiply|divide|over)\b)/g, "=");
   s = s.replace(/\badd\b/g, "+").replace(/\b(?:take away|subtract|take off)\b/g, "-").replace(/\b(?:multiply|times)(?: (?:it|that))? by\b/g, "*").replace(/\bdivide(?: (?:it|that))? by\b/g, "/");

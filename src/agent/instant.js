@@ -58,6 +58,8 @@ const calculator = (expr) => ({
     return { ok: true, text: `${pretty(expr)} = ${v}${seen.includes(String(v).replace("-", "")) ? ", in Calculator" : ""}.` };
   },
 });
+/** "tell me what 45 plus 67 is", "what does 6 times 7 make", "quick sum: 14 times 3": the sum alone. Whether it is one says spokenSum. */
+const sumIn = (s) => s.replace(/^(?:quick (?:sum|question)|(?:tell me|let me know|work out|calculate|find out)(?=\s+(?:what|how much)\b))[\s,:]+/i, "").replace(/^(?:what|how much)(?:'s| is| are| does| do)?\s+/i, "").replace(/\s+(?:is|are|makes?|equals?|comes? to|adds? up to)$/i, "");
 const TELL = /,?\s*(?:and\s+)?(?:(?:tell|show|give|read)(?:\s+me)?|say|what is|what's)\s+(?:the\s+)?(?:answer|result|total)(?:\s+(?:shown|there|out loud|it shows))?$/i;
 const pretty = (e) => e.split("=").reduce((a, part) => `(${a})${part}`).replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/([\d)])-/g, "$1 − ");
 const done = (text) => () => ({ ok: true, text });
@@ -79,7 +81,7 @@ function single(t, find, prev) {
   else if (direct) return { rounds: direct.calls.map((c) => [c]), check: last("Done."), app: direct.calls.find((c) => c.name === "open_app")?.args.app };
   // Sums, in Calculator when it is named or was just opened, else answered straight away.
   if ((m = /^(?:(?:what(?:'s| is| are)|calculate|compute|work out|do|how much is|type|enter)\s+)?(.+?)(?:\s+(?:in|on|using|with)\s+(?:the\s+)?calculator)?$/i.exec(t))) {
-    const expr = spokenSum(m[1]);
+    const expr = spokenSum(m[1]) ?? spokenSum(sumIn(m[1]));
     if (expr) {
       const v = evaluate(expr);
       if (v === null) return null;
