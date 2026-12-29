@@ -13,6 +13,8 @@ export const DEFAULTS = {
   beam: 14, // plans that go on
   settle: 200, // ms the car stands before the gas: the clock starts up to a frame after the first key, and then nothing moves yet
   spread: 1, // how much the worst drive counts beside the average
+  near: 15, // how dear a metre beside the line is (worth.js)
+  gone: 2000, // ms: when the best plan gets so much worse than it was, it hangs somewhere
   seed: 1,
 };
 const RESET_MS = 60, STARTER = { key: "left", ms: 30 }; // a short turn of the wheels while the car stands: it starts the game's clock and nothing else
@@ -34,7 +36,7 @@ export async function search(car, line, { start, begin = 0, checkpoint = null, l
   const goal = (checkpoint === null ? line.at(-1) : line.find((l) => l.checkpoint >= checkpoint)).ms - zero, most = limit ?? goal * 2 + 4000;
   let first;
   do { car.load(start); for (let i = 0; i < o.settle; i++) car.step({ [STARTER.key]: starter && i < STARTER.ms }); first = { memory: car.saveSmall(), at: begin, done: null, pos: car.state().pos }; } while (car.grown());
-  let beam = [{ crew: Array(o.crew).fill(first), keys: [], steps: [] }], ms = o.settle;
+  let beam = [{ crew: Array(o.crew).fill(first), keys: [], steps: [] }], ms = o.settle, least = Infinity;
   for (; ms < most; ms += o.piece) {
     const job = { o, ms, zero, goal, checkpoint }, next = (await team.evaluate(beam, job)).sort((a, b) => a.cost - b.cost || a.n - b.n || a.a - b.a);
     if (!next.length) break;
@@ -42,6 +44,8 @@ export async function search(car, line, { start, begin = 0, checkpoint = null, l
     beam = chosen.map((c, i) => ({ cost: c.cost, crew: c.crew.map((m, k) => ({ ...m, memory: memories[i][k] })), keys: ACTIONS[c.a].filter((k) => bare(k) === k), steps: [...beam[c.n].steps, c.a] }));
     if (beam[0].crew.every((m) => m.done !== null)) return { plan: planOf(beam[0].steps.map((a) => ACTIONS[a]), o, starter), ends: beam[0].crew.map((m) => m.done) };
     say?.(ms + o.piece, beam[0]);
+    least = Math.min(least, beam[0].cost);
+    if (beam[0].cost > least + o.gone) break;
   }
   return { plan: null, at: ms, reached: beam[0].crew.map((m) => line[m.at].ms) };
 }
@@ -59,7 +63,7 @@ function apart(nodes, many) {
 
 /** A plan for the whole track in legs: after each checkpoint the car goes back to it with the game's own key and stands still there, so what the keys
  * were late by until then is wiped out. Slower than one drive in one go, but it arrives. `tries`: [settings that a harder leg gets one after the other]. */
-export async function searchLegs(car, line, { start, say, tries = [{}, { seed: 2, beam: 30 }, { seed: 3, beam: 30, spread: 2, piece: 90 }], ...o }) {
+export async function searchLegs(car, line, { start, say, tries = [{}, { seed: 2, spread: 2, near: 30 }, { seed: 3, beam: 24, spread: 2, near: 30, piece: 100 }, { seed: 4, beam: 30, crew: 8, spread: 3, near: 60 }], ...o }) {
   const last = Math.max(...line.map((l) => l.checkpoint)), legs = [], plan = {};
   let memory = start, at = 0;
   for (let c = 0; c <= last; c++) {

@@ -30,7 +30,7 @@ function one(car, line, node, n, a, i, job) {
   if (m.done !== null) return { ...m, cost: m.done - goal };
   car.load(m.memory);
   const done = stretch(car, node.keys, ACTIONS[a], o, rollOf(o, ms, n, a, i), ms), s = car.state(), there = checkpoint !== null && s.checkpoint >= checkpoint ? ms + o.piece : done;
-  const w = there !== null ? { cost: there - goal, at: m.at } : worth(line, s, ms + o.piece + zero, m.at, m.pos);
+  const w = there !== null ? { cost: there - goal, at: m.at } : worth(line, s, ms + o.piece + zero, m.at, m.pos, o.near, o.more);
   return { cost: w.cost, at: w.at, done: there, pos: s.pos, quat: s.quat };
 }
 
