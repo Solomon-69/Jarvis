@@ -44,11 +44,27 @@ export function think(x, { because, best, within, did } = {}, now = Date.now()) 
   save(note);
 }
 
+const KM = 111.2;
+/** "132 km", "9 m", "1,881 km", in kilometres; null when the page did not say. */
+export function kmOf(distance) {
+  const m = /([\d.,]+)\s*(km|m|mi|miles|yd|ft)\b/i.exec(String(distance ?? ""));
+  return m ? Number(m[1].replace(/,/g, "")) * ({ m: 0.001, mi: 1.609, miles: 1.609, yd: 0.000914, ft: 0.000305 }[m[2].toLowerCase()] ?? 1) : null;
+}
+/** The true place is read from how the page frames its result, which is up to 27 km off (29 Dec 2026: a pin 1 m away counted as 26 km). The page names
+ *  the distance exactly: so the place is put at that distance, in the direction that was read. */
+export function atDistance(pin, truth, distance) {
+  const km = kmOf(distance);
+  if (!pin || !truth || km === null) return truth ?? null;
+  const wide = Math.cos((pin[0] * Math.PI) / 180), north = (truth[0] - pin[0]) * KM, east = (truth[1] - pin[1]) * wide * KM, far = Math.hypot(north, east);
+  if (!far || km > FAR_KM) return truth; // over half the earth a straight line is no measure
+  return [pin[0] + (north * km) / far / KM, pin[1] + (east * km) / far / wide / KM].map((n) => Math.round(n * 1e4) / 1e4);
+}
+const FAR_KM = 1500;
 /** The end of a round. `truth`: the real place as the page shows it after the guess. */
 export function endNotes(x, { pin, points, distance, truth, picture, byClock } = {}, now = Date.now()) {
   const note = open.get(x);
   if (!note || note.points !== undefined) return null;
-  Object.assign(note, { pin, points: Number(String(points ?? "").replace(/\D/g, "")) || 0, distance: distance ?? null, truth: truth ?? null, took: Math.round((now - note.at) / 1000), ...(byClock && { byClock: true }) });
+  Object.assign(note, { pin, points: Number(String(points ?? "").replace(/\D/g, "")) || 0, distance: distance ?? null, truth: atDistance(pin, truth, distance), took: Math.round((now - note.at) / 1000), ...(byClock && { byClock: true }) });
   keep(note, "result", picture);
   save(note);
   return note;
@@ -98,7 +114,7 @@ export async function answerWhy(talker, words, { rounds, now } = {}) {
   return said && !/^(?:WORK|NOTHING)\b/.test(said) ? said : note.lesson || (note.thoughts.findLast((t) => t.because)?.because ? `I went by this: ${note.thoughts.findLast((t) => t.because).because}` : NO_NOTES);
 }
 
-const LESSON = "The round is over; look back on it for your own notes. In at most three short sentences, as \"I\": which clue I relied on and what I took it to mean (only what the notes say), what the pictures show that I missed or mixed up, where the true place is (the last picture is the map of the result: my pin and the flag at the true place; name the nearest town or region), and what I do differently next time. If the notes name no clue, say so. Invent nothing. Never WORK.";
+const LESSON = "My pin stood exactly where I meant it: never explain a miss by a pin that was misplaced or by numbers mixed up; what was wrong was the place I had in mind. The round is over; look back on it for your own notes. In at most three short sentences, as \"I\": which clue I relied on and what I took it to mean (only what the notes say), what the pictures show that I missed or mixed up, where the true place is (the last picture is the map of the result: my pin and the flag at the true place; name the nearest town or region), and what I do differently next time. If the notes name no clue, say so. Invent nothing. Never WORK.";
 /** Right after a round that was not full: what it teaches, written beside the next round. */
 export async function lookBack(talker, note, pictures, log = () => {}) {
   if (!talker?.ask || !note || note.points >= FULL) return null;

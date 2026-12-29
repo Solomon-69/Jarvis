@@ -16,7 +16,7 @@ test("a round is written down while it is played, and the answer comes from thos
   think(x, { because: "Catalan sign and olive trees: the coast near Tarragona", best: [41.1, 1.2], within: 60 }, t + 9000);
   const note = endNotes(x, { pin: [41.1, 1.2], points: "4,850", distance: "190 km", truth: [39.6, 2.9] }, t + 30_000);
   assert.equal(note.points, 4850); assert.equal(savedRounds().length, 1); assert.ok(readdirSync(join(process.env.OPENSKYDIVE_LOG_DIR, "geoguessr-rounds")).some((f) => f.endsWith("seen1.jpg")));
-  assert.match(noteText(note), /after 9 s: Catalan sign.*best guess then 41\.100, 1\.200, sure within 60 km/); assert.match(noteText(note), /4850 points, 190 km away; the true place was near 39\.600, 2\.900/);
+  assert.match(noteText(note), /after 9 s: Catalan sign.*best guess then 41\.100, 1\.200, sure within 60 km/); assert.match(noteText(note), /4850 points, 190 km away; the true place was near 39\.801, 2\.672/);
   let asked; const talker = { ask: async (words, notes) => { asked = notes; return "I took the Catalan sign for Tarragona; it was Mallorca."; } };
   assert.match(await answerWhy(talker, "Why didn't you get 5,000?"), /Mallorca/); assert.match(asked, /olive trees/);
   await lookBack(talker, note, []); assert.match(savedRounds()[0].lesson, /Mallorca/);
@@ -56,4 +56,13 @@ test("the true place lies across from the pin about the middle of the map, and i
   const x = (ls) => ({ ax: async () => ls.join("\n"), op: async () => ({ url: "https://maps.google.com/maps?ll=48.109195,8.231877&z=7" }) });
   assert.ok(await shownAfter(x(["3 map Map", "4 region Street View", "9 map Map", "12 link Open this area in Google Maps (opens a new window)"]), "Safari", [46.5, 2.5]));
   assert.equal(await shownAfter(x(["3 map Map", "4 link Open this area in Google Maps", "9 map Map"]), "Safari", [46.5, 2.5]), null, "a link of the street picture is never read");
+});
+
+test("the true place lies at the distance the page names, not where its frame seems to put it", async () => {
+  const { atDistance, kmOf } = await import("../src/agent/geoguessr/notes.js");
+  assert.deepEqual(["132 km", "500 m", "1,881 km", null].map(kmOf), [132, 0.5, 1881, null]);
+  const near = atDistance([55.2196, 40.7167], [55.0731, 40.3855], "1 m");
+  assert.ok(Math.abs(near[0] - 55.2196) < 0.001 && Math.abs(near[1] - 40.7167) < 0.001);
+  assert.deepEqual(atDistance([1, 1], [2, 2], null), [2, 2]);
+  assert.equal(atDistance([1, 1], null, "5 km"), null);
 });
