@@ -48,15 +48,17 @@ final class PointerDriver: NSObject, BackgroundPointer {
 
         // Primary for AppKit, SwiftUI, and Mac Catalyst: window-targeted NSEvent -> CGEventPostToPid.
         do {
-            try WindowEventPoster.click(
-                pid: pid,
-                windowID: windowID,
-                localTopLeft: resolved.localTopLeft,
-                button: button,
-                count: count,
-                holdMs: holdMs,
-                flags: flags
-            )
+            try Behind.work(pid: pid, windowID: windowID) {
+                try WindowEventPoster.click(
+                    pid: pid,
+                    windowID: windowID,
+                    localTopLeft: resolved.localTopLeft,
+                    button: button,
+                    count: count,
+                    holdMs: holdMs,
+                    flags: flags
+                )
+            }
         } catch {
             if AXPointerFallback.performClick(
                 pid: pid,
@@ -90,13 +92,15 @@ final class PointerDriver: NSObject, BackgroundPointer {
             windowFrame: windowFrame,
             frameSize: frameSize
         )
-        try WindowEventPoster.drag(
-            pid: pid,
-            windowID: windowID,
-            fromLocal: fromResolved.localTopLeft,
-            toLocal: toResolved.localTopLeft,
-            flags: flags
-        )
+        try Behind.work(pid: pid, windowID: windowID) {
+            try WindowEventPoster.drag(
+                pid: pid,
+                windowID: windowID,
+                fromLocal: fromResolved.localTopLeft,
+                toLocal: toResolved.localTopLeft,
+                flags: flags
+            )
+        }
     }
 
     func scroll(
