@@ -35,10 +35,14 @@ enum UpdateSwap {
     }
 
     /// Waits for the old app to end, changes the Contents and opens the app. Whatever goes wrong the old Contents return and the app is opened: macOS
-    /// can refuse to open an app whose old process has ended only just now, so it is asked again until the app is there. What it did is in update.log.
+    /// can refuse to open an app whose old process has ended only just now, so it is asked again until the app is there. The guard of the
+    /// pointer (PointerGuard.swift) lives a moment longer and is "Jarvis" to macOS: `open` then only turned to it, and 1.8 stayed closed after every update. What it did is in update.log.
     static let script = """
     app=$1; new=$2; work=$3; pids=$4; reopen=$5; log=${6:-/dev/null}
     say() { echo "$(date '+%F %T') $*" >> "$log"; }
+    real=$(cd "$app" && pwd -P)
+    every() { ps -axo pid=,command= | grep -F " $real/Contents/MacOS/" | grep -vF grep; }
+    main() { every | grep -vF -- "--pointer-guard" | awk '{print $1}'; }
     say "waits for $pids"
     for pid in $pids; do
       for i in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
@@ -50,11 +54,11 @@ enum UpdateSwap {
       else say "not changed, the old one returns"; [ -e "$app/Contents" ] && mv "$app/Contents" "$work/bad"; mv "$work/old" "$app/Contents"; fi
     else say "could not be moved"; fi
     touch "$app"
-    real=$(cd "$app" && pwd -P)
     if [ "$reopen" = 1 ]; then
+      for i in $(seq 1 40); do [ -z "$(every)" ] && break; sleep 0.1; done
       for i in $(seq 1 20); do
         /usr/bin/open -g "$app" 2>> "$log"
-        for k in $(seq 1 10); do sleep 0.3; /usr/bin/pgrep -f "^$real/Contents/MacOS/" >/dev/null && { say "open again after try $i"; break 2; }; done
+        for k in $(seq 1 10); do sleep 0.3; [ -n "$(main)" ] && { sleep 1; [ -n "$(main)" ] && { say "open again after try $i"; break 2; }; }; done
       done
     fi
     rm -rf "$work"

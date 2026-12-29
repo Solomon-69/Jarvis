@@ -3,7 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { placePin } from "../../maps/pin.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12, FURTHER = 8, SURE_KM = 40;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
@@ -62,8 +62,12 @@ async function opening(x, app, quick, stop) {
 export function looksFor(within) {
   if (within === undefined || within === null) return 1;
   const km = Number(within);
-  return !Number.isFinite(km) || km > 150 ? 2 : km > SURE_KM ? 1 : 0;
+  return !Number.isFinite(km) || km > LOST_KM ? 2 : km > SURE_KM ? 1 : 0;
 }
+
+/** How far on the next look goes: always to road not seen yet, and a good way when even the country is open. (The second look went back over the first
+ *  stretch until 29 Dec 2026, and showed what had been seen.) */
+export const stretch = (within, looked) => (looked || Number(within) > LOST_KM ? FAR : FURTHER);
 
 /** After the guess: the points, once they no longer count up. */
 async function points(x, app) {
@@ -114,9 +118,9 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
     const looked = unsure.get(x) ?? 0;
     if (!a.quick && looked < looksFor(a.within)) {
       unsure.set(x, looked + 1);
-      await drive(x, app, looked ? MOST_STEPS : FURTHER, looked > 0, stop);
+      await drive(x, app, stretch(a.within, looked), false, stop);
       await sleep(FRESH_MS);
-      return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "the other way along the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
+      return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "still more of the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
     }
     unsure.set(x, 0);
     said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));

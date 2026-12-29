@@ -28,3 +28,8 @@ test("no open round is said, and a stop ends it", async () => {
   assert.match((await runGeo({ look: true }, { rt: { engine: p }, signal: c.signal })).text, /stopped by the user/);
   assert.match((await runGeo({ look: true }, {})).text, /only with the browser/);
 });
+
+test("a further look goes to new road, and far when even the country is open", async () => {
+  const { stretch } = await import("../src/agent/native-tools/geo.js");
+  assert.equal(stretch(80, 0), 8); assert.ok(stretch(600, 0) > 12); assert.ok(stretch(80, 1) > 12);
+});
