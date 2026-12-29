@@ -75,3 +75,21 @@ test("what does not work is said and the ways stay; nothing to read gives nothin
   assert.equal(await readRoute({}, { engine: new Maps().engine, cfg: { agent: { mapsRoute: false } } }), null); assert.deepEqual(waysIn("0 standard window Maps"), []);
   assert.deepEqual(waysIn("\t72 tab group ID: TransportTypePicker\n\t89 generic element Description: 22 min, 02:26 ETA · 1,3 km, 80 m climb, ID: TitleLabel-SubtitleLabel-ElevationChart-SubtitleLabel\n\t92 text Description: Create a Custom Route, Get there another way by building your own walking route., ID: TitleLabel-SubtitleLabel"), ["22 min, 02:26 ETA · 1,3 km, 80 m climb"]);
 });
+
+// The two windows of 29 Dec 2026: a name Maps does not know, and a palace in Vilnius that became the one in Luxembourg.
+const names = (from, to, below) => [["tab group", "ID: TransportTypePicker"], ["container", "ID: RoutePlanningWaypointList"], ["button", `Description: ${from}, ID: IconImage-WaypointNameText`], ["button", `Description: ${to}, ID: IconImage-WaypointNameText`], ...below].map(([r, s], i) => `\t\t${i + 5} ${r} ${s}${TAIL}`).join("\n");
+const BROKEN = [["button", "Description: Time and Options, ID: SubtitleLabel"], ["container", "ID: ErrorScreenView"], ["text", "Description: Ein Problem mit dem Server., ID: TitleLabel"]], LOADING = [["container", "ID: LoadingScreenView"], ["generic element", "Description: Loading routes…, Value: 1"]];
+const screen = (show, done = []) => { let reads = 0; return { get reads() { return reads; }, done, engine: { x: { ax: async () => show(++reads) }, plan: async ({ steps }) => { done.push(...steps); return { ok: true }; } } }; };
+test("a name Maps does not know is said within a second, in every language, and asks for the place's full name", async () => {
+  const m = screen(() => names("Riga railway station", "House of the Black Heads Museum Riga", BROKEN)), said = await read(m, {});
+  assert.match(said, /^Maps found no way from “Riga railway station” to “House of the Black Heads Museum Riga”\. It may not know a name/); assert.match(said, /full official or local name or its street/); assert.ok(m.reads <= 4, `${m.reads} reads`);
+});
+test("a way that goes on loading names the places Maps took; one that comes after a moment is given as always", async () => {
+  assert.match(await read(screen(() => names("Vilnius Railway Station", "Grand Ducal Palace", LOADING)), {}), /^Maps found no way from “Vilnius Railway Station” to “Grand Ducal Palace”/);
+  const late = screen((n) => names("A", "B", n < 6 ? LOADING : [["text", "Description: 22 min, Bus scheduled at 10:17 · 10:39 ETA, ID: TitleLabel-SubtitleLabel"]]));
+  assert.match(await read(late, {}), /^Maps shows the way[^]*1\. 22 min, Bus/);
+});
+test("no hour is set for a way that does not exist", async () => {
+  const m = screen(() => names("Riga railway station", "Black Heads", BROKEN)), said = await read(m, { leave: "10:00" });
+  assert.match(said, /^Maps found no way from “Riga railway station” to “Black Heads”/); assert.ok(m.reads <= 14, `${m.reads} reads`);
+});

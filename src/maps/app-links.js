@@ -1,7 +1,7 @@
 // Addresses the Mac's own apps answer to: straight to a search or a route, without a click in the app. Capitals are what to fill in.
 // Only ones that show something; none that sends, calls, buys or starts anything.
 export const APP_LINKS = {
-  "com.apple.Maps": [["find a place", "https://maps.apple.com/?q=PLACE"], ["directions", "https://maps.apple.com/?saddr=FROM&daddr=TO&dirflg=w (w walking, d driving, r public transport; &leave=2026-12-29T10:00 or &arrive=… sets the time, or the hour alone: leave=10:00). It answers with the ways and how long they take"]],
+  "com.apple.Maps": [["find a place", "https://maps.apple.com/?q=PLACE"], ["directions", "https://maps.apple.com/?saddr=FROM&daddr=TO&dirflg=w (w walking, d driving, r public transport; FROM and TO with city and country, a sight by its full official name; &leave=2026-12-29T10:00 or &arrive=… sets the time, or the hour alone: leave=10:00). It answers with the ways and how long they take"]],
   "com.apple.Dictionary": [["look up", "dict://WORD"]],
   "com.apple.Music": [["search", "music://music.apple.com/search?term=WORDS"]],
   "com.apple.podcasts": [["search", "podcasts://podcasts.apple.com/search?term=WORDS"]],

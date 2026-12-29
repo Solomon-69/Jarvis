@@ -4,15 +4,17 @@
 // Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
 import { isOff } from "../agent/switches.js";
 
-const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, KEY_MS = 60, TRIES = 3, MONTHS = 3;
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, LOADING_MS = 5500, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, KEY_MS = 60, TRIES = 3, MONTHS = 3;
 const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
 const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
 /** The lines of the window: { n, role, state, says, id, value }. */
 const parts = (ax) => String(ax).split("\n").map((l) => LINE.exec(l.replace(/[\u00a0\u202f]/g, " "))).filter(Boolean).map((m) => ({ n: Number(m[1]), role: m[2].trim(), state: m[3], says: m[4]?.trim() ?? "", id: m[5] ?? "", value: m[6] ?? "" }));
 
+/** What Maps says when it finds no way, in English, French and Spanish; its error screen has an id of its own in every language. For a name it does not
+ *  know it says "a problem connecting to the server" and keeps the words as they were given (Riga, 29 Dec 2026). */
+const NO_WAY = /directions (?:are )?not available|itin[ée]raires? (?:non|in)disponibles?|indicaciones no disponibles|\bID: ErrorScreenView\b/i;
+const LOADS = /\bID: LoadingScreenView\b/;
 /** An address for a route, without the words of our own in it: { url, leave, arrive }, or null when it is no route. */
-/** What Maps says when it finds no way, in English, French and Spanish. */
-const NO_WAY = /directions (?:are )?not available|itin[ée]raires? (?:non|in)disponibles?|indicaciones no disponibles/i;
 export function routeOf(address) {
   let u; try { u = new URL(String(address).replace(/^maps:\/\/\/?(?=\?)/i, "https://maps.apple.com/")); } catch { return null; }
   if (u.hostname !== "maps.apple.com" || !u.searchParams.get("daddr")) return null;
@@ -100,11 +102,15 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   const begun = now(), told = (s) => { log?.(`maps route ${((now() - begun) / 1000).toFixed(1)} s: ${s.replace(/\n/g, " / ").slice(0, 400)}`); return s; };
   const x = engine?.x;
   if (cfg?.agent?.mapsRoute === false || isOff("OPENSKYDIVE_MAPS_ROUTE") || typeof x?.ax !== "function") return null;
-  let none = 0, names0 = ""; // how often in a row Maps has said that there is no way, and between which places
-  const look = async () => { signal?.throwIfAborted?.(); const ax = await x.ax(APP).catch(() => ""); if (NO_WAY.test(ax)) { none++; names0 = parts(ax).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("” to “"); } else none = 0; return ax; };
+  let none = 0, names0 = "", loads = false, setting = false; // how often in a row Maps has said that there is no way, and between which places
+  const look = async () => { signal?.throwIfAborted?.(); const ax = await x.ax(APP).catch(() => ""); none = NO_WAY.test(ax) ? none + 1 : 0; loads = LOADS.test(ax);
+    if (none || loads) names0 = parts(ax).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("” to “");
+    if (setting && none >= 3) throw new Error("there is no way to set it for"); // the hour took 9 s more before it was said (28 Dec 2026)
+    return ax;
+  };
   const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
   /** The ways as soon as they are at rest; after the hour was set not the old ones, unless they stay (by car they may be the same). */
-  const ways = async (before = null, fit = () => true) => { const end = now() + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS && none < 3; n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
+  const ways = async (before = null, fit = () => true) => { const from = now(), end = from + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS && none < 3 && !(loads && !last && now() - from > LOADING_MS); n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
   const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
   let list = at ? [] : await ways(), note = "", before = null;
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
@@ -113,22 +119,24 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
       const hands = { look, pause, click: (n) => steps([{ click: n }]), key: (k) => steps([{ key: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) };
       const names = async () => parts(await look()).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("|");
       // With a way on the screen already, the new one comes a moment later and shuts the box that was just opened: once more then (Cologne, c26, 28 Dec 2026).
+      setting = true;
       let day; const was = await names();
       try { before = waysIn(await look()).join("\n"); ({ day } = await setTime(at, !!route.arrive, hands)); } catch (e) {
         if (signal?.aborted || (await leaveBox(hands).catch(() => {}), await names()) === was) throw e;
         before = waysIn(await look()).join("\n"); ({ day } = await setTime(at, !!route.arrive, hands));
       }
       const fit = (w) => fits(w, at, !!route.arrive);
-      await pause(SETTLE_MS); list = await ways(before, fit);
+      setting = false; await pause(SETTLE_MS); list = await ways(before, fit);
       const said = `${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} at ${two(at.h)}:${two(at.m)}`;
       note = ` Set to ${route.arrive ? "arrive by" : "leave at"} ${said}${day - at.day ? ", because Maps does not plan as far ahead as the day asked for: tell the user" : ""}.${list.every(fit) ? "" : " But the ways below may still be those of now: look at Maps once more."}`;
-    } catch (e) { if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`;
+    } catch (e) { setting = false; if (signal?.aborted) throw e; note = ` The time could not be set (${e.message}); these are the ways as of now.`;
       // The open box hides the ways: "no way there yet" was said twice, after 7 s of looking behind it (c20, 28 Dec 2026).
       await leaveBox({ look, pause, click: (n) => steps([{ click: n }]) }).catch(() => {});
       list = await ways();
     }
   }
-  if (!list.length && none >= 3) return told(`Maps found no way${names0 ? ` from “${names0}”` : ""}. It may have taken another place of that name: give both once more, exactly, with the city and the country, a station by its local name (Wien Hauptbahnhof, not Vienna Central Station).${note}`);
+  // A palace in Vilnius became one in Luxembourg, and Maps went on "loading": five more steps by hand, 30 s (29 Dec 2026).
+  if (!list.length && (none >= 3 || (loads && names0))) return told(`Maps found no way${names0 ? ` from “${names0}”` : ""}. It may not know a name, or have taken another place of that name: give both once more, exactly, the place by its full official or local name or its street, with the city and the country, a station by its local name (Wien Hauptbahnhof, not Vienna Central Station).${note}`);
   if (!list.length) return note ? told(`Maps shows no way there yet: look at it.${note}`) : null;
   return told(`Maps shows the way, and it stays open.${note} The ways it offers (its own words; the first one is chosen):\n${list.map((w, i) => `${i + 1}. ${w}`).join("\n")}\nNo further look at Maps is needed for the time it takes; the numbers of the lines stand only in its picture.`);
 }
