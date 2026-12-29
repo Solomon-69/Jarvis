@@ -11,6 +11,8 @@ const BUSY = /IsPageLoaded=false|progress indicator|busy indicator|\bLoading\b/i
 const PRESS = /button|link|field|area|combo box|check ?box|switch|slider|stepper|triangle|^tab$|menu item|option|row|cell|image/;
 const FIELD = /field|text (?:entry )?area|combo box|search/;
 const OVER = /^(?:sheet|dialog|system dialog|popover|alert)$/;
+/** A window or a whole page bears the name of its tab. To click it is to click whatever lies in its middle: that opened a letter in Gmail (29 Dec 2026). */
+const WHOLE = /window$|^html content$|^split group$|^application$/;
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[\u200b-\u200f\u2060]/g, "").replace(/\.\.\./g, "…").replace(/…$/, "").replace(/\s+/g, " ").trim();
 const ROLE_WORD = /^(button|link|field|text field|search field|check ?box|switch|tab|row|menu button|pop up button|radio button|image|slider)\s+(.+)$/i;
 
@@ -32,14 +34,14 @@ export function findNamed(tree, want, { field = false, popup = false } = {}) {
   const all = [];
   for (const l of String(tree ?? "").split("\n")) { const e = readLine(l); if (!e) continue; if (e.role === "menu bar") break; all.push(e); }
   const m = ROLE_WORD.exec(String(want).trim()), wants = [{ w: norm(want), role: null }, ...(m ? [{ w: norm(m[2]), role: m[1].toLowerCase().replace("checkbox", "check box") }] : [])];
-  const front = inFront(all);
+  const front = inFront(all), whole = field ? null : all.find((e) => WHOLE.test(e.role) && norm(e.name) === norm(want));
   if (field && /^(?:the )?search(?: (?:field|box|bar))?$/.test(norm(want))) {
     const box = (front ?? all).filter((e) => /search/.test(e.role) && FIELD.test(e.role));
     if (box.length === 1) return { n: box[0].n, el: box[0] };
   }
   for (const els of front ? [front, all] : [all]) for (const { w, role } of wants) {
     if (!w) continue;
-    const pool = els.filter((e) => (field ? FIELD.test(e.role) : popup ? /pop ?up|menu button|combo/.test(e.role) : true) && (!role || e.role.includes(role)));
+    const pool = els.filter((e) => !WHOLE.test(e.role) && (field ? FIELD.test(e.role) : popup ? /pop ?up|menu button|combo/.test(e.role) : true) && (!role || e.role.includes(role)));
     const names = (e) => [e.name, e.id, e.help, FIELD.test(e.role) || !/button|link/.test(e.role) ? e.value : ""].map(norm).filter(Boolean);
     for (const fits of [(n) => n === w, (n) => n.startsWith(w), (n) => w.length > 2 && n.includes(w)]) {
       const hits = pool.filter((e) => names(e).some(fits));
@@ -62,7 +64,7 @@ export function findNamed(tree, want, { field = false, popup = false } = {}) {
     const f = (front ?? all).filter((e) => FIELD.test(e.role) && !e.states.includes("disabled"));
     if (f.length === 1) return { n: f[0].n, el: f[0] };
   }
-  return { none: true, near: near(front ?? all, norm(want)) };
+  return { none: true, near: near(front ?? all, norm(want)), ...(whole && { whole: true }) };
 }
 
 function within(els, outer, inner) {
@@ -95,6 +97,7 @@ export function namedTargets(x, app, { signal, waitMs = WAIT_MS, now = Date.now,
         last = findNamed(tree, target, { field, popup });
       } catch (e) { if (now() >= end) throw e; last = null; }
       if (last?.n !== undefined) return last.n;
+      if (last?.whole) throw new TargetError(`"${target}" is the window or page itself, and it is in front already: there is nothing to click for it.`);
       if (last?.many) throw new TargetError(`"${target}" fits ${last.many.length} things: ${last.many.join("; ")}. Give the number of the one you mean.`);
       const still = last && now() - since >= STILL_MS;
       if (still || now() >= end) throw new TargetError(`nothing called "${target}" came up in ${app}${still ? ", and the screen has stopped changing" : ` within ${Math.round(waitMs / 1000)} s`}.${last?.near?.length ? ` There is: ${last.near.join("; ")}.` : ""}${/in all, those in view follow\)/.test(seen ?? "") ? " A long list there is only read where it is in view: scroll in it, or use its search." : ""} Use one of these, a menu step, or observe with find.`);

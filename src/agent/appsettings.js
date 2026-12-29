@@ -130,6 +130,7 @@ export const settingsLink = (c) => `jarvis://set?${new URLSearchParams(c.query)}
 export function settingsNote(c, os = platform.name) {
   const shows = os === "win32" ? "; Jarvis shows the new language once it is opened again (Quit from the tray icon, then start it)" : "; the interface shows the new language now";
   const live = "language" in c.query ? shows : "";
+  if (c.said.length === 1 && /^speak_replies: /.test(c.said[0])) return `ok: My voice is ${/on$/.test(c.said[0]) ? "on" : "off"}.${live}`;
   return `ok: Jarvis settings changed (${c.said.join(", ")})${live}`;
 }
 

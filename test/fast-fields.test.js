@@ -18,3 +18,10 @@ test("a name is given up on once the screen is still, and waited for while the p
   assert.ok(t < 1100, String(t));
   assert.equal(await look((at) => (at < 3000 ? `${FORM}\n\t\t6 progress indicator` : `${FORM}\n\t\t7 button Pay`)), 7);
 });
+
+test("a window or page is never clicked by the name it shares with its tab", async () => {
+  const { findNamed: find } = await import("../src/fast/targets.js"), name = "(362) - me@school.net - Mail";
+  const page = `0 standard window ${name}, ID: w\n\t1 html content Description: ${name}\n\t\t2 row A letter`;
+  assert.equal(find(`${page}\n\t3 tab ${name}`, name).n, 3);
+  const only = find(page, name); assert.equal(only.n, undefined); assert.equal(only.whole, true);
+});

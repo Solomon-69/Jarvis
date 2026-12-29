@@ -130,7 +130,7 @@ export function accountNote(text) {
   const m = OTHER_MAIL.exec(String(text ?? ""));
   if (!m) return "";
   const which = m[1] ?? m[2] ?? m[3], school = SCHOOL.test(which);
-  return `[Account: "${m[0]}" means their Gmail with another account of theirs, never words to search for. Open https://accounts.google.com/AccountChooser?continue=https://mail.google.com/mail/ : Google's own list of their accounts, with no mail behind it (a click beside the list in Gmail opened somebody's letter, 29 Dec 2026). Click there the account ${school
-    ? "whose address ends in that of a school (.edu, .ac.uk, .net, or a name with school, college, lycee, univ or academy in it), not gmail.com" : `that is for ${which} (an address that does not end in gmail.com, or their own words tell which)`}. `
+  return `[Account: "${m[0]}" means their Gmail with another account of theirs, never words to search for. Open https://accounts.google.com/AccountChooser?continue=https://mail.google.com/mail/ : Google's own list of their accounts, with no mail behind it (a click beside the list in Gmail opened a letter). Only read there the address ${school
+    ? "whose address ends in that of a school (.edu, .ac.uk, .net, or a name with school, college, lycee, univ or academy in it), not gmail.com" : `that is for ${which} (an address that does not end in gmail.com, or their own words tell which)`}; press nothing on that page. Then open https://mail.google.com/mail/?authuser=THAT_ADDRESS in the same tab: it shows that inbox, and you are done. Click no letter. `
     + "Keep to a rule of theirs that names the account. If the list has none, say which accounts are there; sign in to nothing and type no password.]";
 }
