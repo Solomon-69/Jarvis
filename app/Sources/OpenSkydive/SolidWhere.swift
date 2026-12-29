@@ -20,7 +20,7 @@ final class SolidWhere {
         guard !QuietHarness.on else { return }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseUp]) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
         presses = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            guard event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) == 0 else { return } // 0: from the hardware; Jarvis's own clicks have a sender
+            guard let sender = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID), PressSender.isHand(pid_t(sender)) else { return } // Jarvis's own clicks go to the window underneath
             MainActor.assumeIsolated { self?.missed?(NSEvent.mouseLocation) }
         }
         // While Jarvis is the app in front (Settings), macOS tells nobody of a pointer over the windows of others.

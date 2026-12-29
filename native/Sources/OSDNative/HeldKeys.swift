@@ -123,6 +123,7 @@ final class HeldKeys: @unchecked Sendable {
             ?? CGEvent(keyboardEventSource: nil, virtualKey: k.code, keyDown: down)
         guard let event else { return }
         event.flags = all
+        event.setIntegerValueField(.keyboardEventAutorepeat, value: again ? 1 : 0)
         if InputRoute.useSkyLight(for: pid) { SkyLight.post(event, to: pid, keyboard: true) } else { event.postToPid(pid) }
     }
 
