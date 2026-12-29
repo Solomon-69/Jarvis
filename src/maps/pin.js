@@ -5,7 +5,7 @@ import { decodePng } from "../executor/native/png.js";
 import { isLand } from "./world/land.js";
 import { findView, pointOf, samplesOf } from "./world/view.js";
 
-const LEVEL = 9, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, TAKEN_MS = 260, KM_PER_DEGREE = 111.2;
+const LEVEL = 8, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, TAKEN_MS = 260, KM_PER_DEGREE = 111.2;
 const WORLDS = [512, 1024, 2048, 4096, 8192];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** Google's zoom is whole numbers: a world measured as 1022 points is 1024. */
@@ -37,6 +37,18 @@ async function boxOf(x, app) {
   return { left: Math.round(e.left - w.x), top: Math.round(e.top - w.y), width: Math.floor(e.width), height: Math.floor(e.height), window: w.width };
 }
 
+/** Its box once it has stopped growing: it was measured half grown on every first pin of a round, and no coast fitted. */
+async function grown(x, app) {
+  let was = await boxOf(x, app);
+  for (let i = 0; i < 12; i++) {
+    await sleep(90);
+    const now = await boxOf(x, app);
+    if (now.width === was.width && now.height === was.height && now.top === was.top && (now.width > now.window * 0.3 || i > 4)) return now;
+    was = now;
+  }
+  return was;
+}
+
 /** The map's own part of a picture of the window, as points of water and land. */
 async function seen(x, app, box) {
   const shot = await x.capture(app, false, box.window), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), { width: w, height: h } = box, data = Buffer.alloc(w * h * c);
@@ -57,15 +69,16 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
   let box = await boxOf(x, app);
   const turn = async (at, way) => { stop(); await x.scroll(app, [box.left + at.x, box.top + at.y], way, 0.1); await sleep(TURN_MS); };
   await turn({ x: box.width / 2, y: box.height / 2 }, "down"); // the pointer on it makes it grow
-  await sleep(GROW_MS);
-  box = await boxOf(x, app);
+  box = await grown(x, app);
   let view = null;
-  for (let i = 0; i < 4 && !view; i++) {
-    if (i) for (let k = 0; k < 4; k++) await turn({ x: box.width / 2, y: box.height / 2 }, "down");
-    if (i) await sleep(GROW_MS);
+  for (let i = 0; i < 5 && !view; i++) {
+    if (i > 1) for (let k = 0; k < 4; k++) // the second look only gives the map time to draw itself
+      await turn({ x: box.width / 2, y: box.height / 2 }, "down");
+    if (i) box = await grown(x, app);
     const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
     if (found) view = exact(s, box, found);
   }
+  const known = Date.now();
   if (!view) throw new Error("the map could not be recognised: zoom it out until coasts are to be seen, then again");
   let at = pointOf(view, to.lat, to.lon, box.width);
   const inside = (p) => p.x > 4 && p.y > 4 && p.x < box.width - 4 && p.y < box.height - 4;
@@ -93,6 +106,6 @@ export async function placePin(x, app, step, { signal, on = async () => {}, log 
     await sleep(TAKEN_MS);
     if (!/PLACE YOUR PIN/i.test(String(await x.ax(app)))) break;
   }
-  log(`pin: ${Date.now() - t0} ms, zoom ${level}${checked ? "" : ", not checked half way"}`);
+  log(`pin: ${Date.now() - t0} ms, recognised after ${known - t0}, zoom ${level}${checked ? "" : ", not checked half way"}`);
   return `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}`;
 }
