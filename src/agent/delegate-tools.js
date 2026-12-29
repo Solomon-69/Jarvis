@@ -11,7 +11,7 @@ import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { appOfAddress, throughApp } from "../maps/app-links.js";
-import { readRoute, routeOf } from "../maps/route.js";
+import { readRoute, routeOf } from "../maps/route.js"; import { cardOf, cardThere } from "../maps/place.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js";
 import { placeBar } from "./barplace.js";
@@ -27,9 +27,7 @@ import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
 
-/** The line of the card that shows one place in Maps, or "". */
-const cardOf = (ax) => ax.split("\n").find((l) => l.includes("PlaceHeaderView"))?.replace(/^\W*\d*\W*/, "") ?? "";
-const STARTS_MS = 3500, COVERED_MS = 1500, PLACE_MS = 600; // how long the place itself is seen in Maps before the ways there
+const COVERED_MS = 1500, PLACE_MS = 600; // how long the place itself is seen in Maps before the ways there
 
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
@@ -114,12 +112,12 @@ export class DelegateTools {
       const by = app ?? appFor(file);
       stageOf(this).is(by);
       const placed = way && stageOf(this).on && !hands.apart;
-      const mapsSays = async () => String(await this.rt.engine?.x?.ax?.("Maps").catch(() => "") ?? ""), card = async () => cardOf(await mapsSays());
+      const mapsSays = async () => String(await this.rt.engine?.x?.ax?.("Maps").catch(() => "") ?? "");
       if (placed) {
-        const old = await card(); // first the place is looked up in Maps, then the ways there: both are to be seen
+        const before = await mapsSays(); // first the place is looked up in Maps, then the ways there: both are to be seen
         await this.queued(() => withRules(this.rules, () => openApp(by, { front: true, file: `https://maps.apple.com/?q=${encodeURIComponent(new URL(way.url).searchParams.get("daddr"))}` })), { reset: false, exclusive: true, label: `${CLIENT} open place (foreground)` }).catch(() => {});
         // The card of the place has to be there before the ways are asked for: it came late and lay over them (Vienna, 28 Dec 2026).
-        for (const from = Date.now(); Date.now() - from < STARTS_MS;) { const c = await card(); if (c && c !== old) break; await new Promise((r) => setTimeout(r, 100)); }
+        await cardThere(mapsSays, before);
         await new Promise((r) => setTimeout(r, PLACE_MS));
       }
       await this.queued(() => withRules(this.rules, () => openApp(by, { front: (stageOf(this).on && !hands.apart) || front, file })), { reset: false, exclusive: true, label: `${CLIENT} open file (foreground)` });

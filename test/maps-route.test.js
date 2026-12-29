@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.OPENSKYDIVE_MAPS_ROUTE = "1";
-const { fits, readRoute, routeOf, takenAs, waysIn, whenOf } = await import("../src/maps/route.js");
+const { fits, readRoute, routeOf, takenAs, waysIn, whenOf } = await import("../src/maps/route.js"), { cardThere } = await import("../src/maps/place.js");
 
 const TAIL = ", Secondary Actions: Scroll To Visible, Cancel", NOW = new Date();
 const monthOf = (k) => new Date(NOW.getFullYear(), NOW.getMonth() + k, 1), dayName = (d) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
@@ -30,6 +30,12 @@ class Maps {
       return { ok: true };
     } };
 }
+/** The same window with a clock: what each thing costs, as measured in the log of 28 Dec 2026 (a reading 60 ms, a press 60, the reading after a step 300). */
+async function timed(m, route) {
+  let t = 0; const { x, plan } = m.engine, ax = x.ax;
+  const engine = { x: { ax: async () => { t += 60; return ax(); } }, plan: async (a, hooks) => { t += 60; if (!hooks.skipState?.()) t += 300; return plan(a); } };
+  return { said: await readRoute({ url: "", ...route }, { engine, pause: async (ms) => { t += ms; }, now: () => t }), ms: t };
+}
 const pause = async () => {}, read = (m, route) => readRoute({ url: "", ...route }, { engine: m.engine, pause }), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const inDays = (n) => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + n);
 
@@ -51,6 +57,17 @@ test("leave at: tomorrow at ten, also when the field lies under a button of a lo
     assert.match(said, /Set to leave at .* at 10:00\.[^]*1\. 37 min/); assert.deepEqual([m.set.tab, m.set.clock, +m.set.day], [1, clock, +inDays(1)]); assert.doesNotMatch(said, /tell the user/);
   }
   const m = new Maps(); assert.match(await read(m, { arrive: `${iso(inDays(1))}T18:30` }), /arrive by .* 18:30/); assert.equal(m.set.tab, 2);
+});
+test("the hour is set without reading the window after each key and click: under 7 s, and nothing of the answer is lost", async () => {
+  const { said, ms } = await timed(new Maps(), { leave: `${iso(inDays(1))}T10:00` });
+  assert.match(said, /Set to leave at .* at 10:00\.[^]*1\. 37 min, Scheduled every 10 min · 10:38 ETA; on foot 12 \+ 14 min/); assert.ok(ms < 7000, `${ms} ms`);
+});
+test("the card of the same place again is there at once, another one is waited for", async () => {
+  const run = async (before, windows) => { let t = 0; const yes = await cardThere(async () => windows.findLast(([from]) => t >= from)[1], before, { now: () => t, pause: async (ms) => { t += ms; } }); return [yes, t]; };
+  const card = "\t7 container Description: Castle, ID: PlaceHeaderView", other = card.replace("Castle", "Zoo"), ways = "\t9 button Description: Castle, ID: IconImage-WaypointNameText";
+  assert.deepEqual(await run(`${card}\n${ways}`, [[0, `${card}\n${ways}`], [300, card]]), [true, 300], "the ways have gone, its card is there");
+  assert.deepEqual(await run(card, [[0, card]]), [true, 900], "nothing will change any more");
+  assert.deepEqual(await run(other, [[0, other], [500, card]]), [true, 500]); assert.deepEqual(await run("", [[0, ""], [1500, card]]), [true, 1500]); assert.deepEqual(await run("", [[0, ""]]), [false, 3500]);
 });
 test("an hour that Maps did not take is typed again; if it never does, the box is left and the ways of now are told", async () => {
   const again = Object.assign(new Maps(), { deaf: 2 }); assert.match(await read(again, { leave: `${iso(inDays(1))}T10:00` }), /Set to leave at .* at 10:00\./);

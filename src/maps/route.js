@@ -4,7 +4,7 @@
 // Off: agent.mapsRoute: false or OPENSKYDIVE_MAPS_ROUTE=0; then the address is only opened.
 import { isOff } from "../agent/switches.js";
 
-const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, LOADING_MS = 5500, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, KEY_MS = 60, TRIES = 3, MONTHS = 3;
+const APP = "Maps", READ_MS = 250, ROUTES_MS = 7000, LOADING_MS = 5500, PANEL_MS = 2500, TRY_MS = 1000, SAME = 8, SETTLE_MS = 600, KEY_MS = 90, TRIES = 3, MONTHS = 3;
 const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms)), two = (n) => String(n).padStart(2, "0");
 const LINE = /^\s*(\d+) ([a-z ]+?)(?: \((disabled|selected)\))?(?: Description: (.*?))?(?:, Help: .*?)?(?:,? ?ID: ([\w.-]+))?(?:, Value: (.*?))?(?:,? ?Secondary Actions: .*)?$/i;
 /** The lines of the window: { n, role, state, says, id, value }. */
@@ -92,9 +92,9 @@ async function setTime({ day, h, m }, arrive, { look, click, key, scroll, pause 
   for (let i = 0; i < TRIES && !is(hit.clock.says); i++) {
     await scroll(hit.clock.n); await pause(READ_MS); // the field lies under a button when the window is low, and a click there does nothing
     ({ hit } = await until((all) => { const s = shown(all); return s && s.clock && s; }));
-    await click(hit.clock.n); await pause(2 * KEY_MS);
+    await click(hit.clock.n, true); await pause(2 * KEY_MS);
     // One by one: as a row 2 ms apart, Maps lost one of the three noughts of 10:00 in every second try and set 01:00 (c18 and c20, 28 Dec 2026).
-    for (const k of [...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : []), "Return"]) { await key(k); await pause(KEY_MS); }
+    for (const k of [...`${two(half ? h % 12 || 12 : h)}${two(m)}`, ...(half ? [h < 12 ? "a" : "p"] : []), "Return"]) { await key(k, i > 0); await pause(KEY_MS); } // a second try is typed slowly
     for (let k = 0; k < 5; k++) { await pause(READ_MS); await fresh(); if (is(hit.clock.says)) break; } // the field tells the new hour a moment later
   }
   if (!is(hit.clock.says)) throw new Error(`the time stayed at ${hit.clock.says}`);
@@ -123,7 +123,9 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
     if (setting && none >= 3) throw new Error("there is no way to set it for"); // the hour took 9 s more before it was said (28 Dec 2026)
     return ax;
   };
-  const steps = async (list) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
+  // After every single click and key the whole window was read once more, and nobody used it: 11 times for one hour, 0.3 s each (28 Dec 2026). `read` where it has
+  // to come to rest first.
+  const steps = async (list, read = false) => { const r = await engine.plan({ app: APP, steps: list }, { signal, onStep, skipState: () => !read }); if (r?.ok === false) throw new Error(r.failed?.error ?? "a step in Maps did not go through"); };
   /** The ways as soon as they are at rest; after the hour was set not the old ones, unless they stay (by car they may be the same). */
   const ways = async (before = null, fit = () => true) => { const from = now(), end = from + ROUTES_MS; let last = ""; for (let n = 0; now() < end && n < ROUTES_MS / READ_MS && none < 3 && !(loads && !last && now() - from > LOADING_MS); n++) { const s = waysIn(await look()).join("\n"); if (s && s === last && s.split("\n").every(fit) && (s !== before || n > SAME)) break; last = s; await pause(READ_MS); } return last ? last.split("\n") : []; };
   const asked = route.arrive ?? route.leave, at = asked ? whenOf(asked) : null;
@@ -131,7 +133,7 @@ export async function readRoute(route, { engine, signal, onStep, cfg, log, pause
   if (asked && !at) note = " The time was not understood: give leave or arrive as 2026-12-29T10:00.";
   else if (at) {
     try {
-      const hands = { look, pause, click: (n) => steps([{ click: n }]), key: (k) => steps([{ key: k }]), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }]) };
+      const hands = { look, pause, click: (n, rest) => steps([{ click: n }], rest), key: (k, rest) => steps([{ key: k }], rest), scroll: (n) => steps([{ scroll: { target: n, direction: "down", pages: 1 } }], true) };
       const names = async () => parts(await look()).filter((p) => /WaypointNameText$/.test(p.id)).map((p) => p.says).join("|");
       // With a way on the screen already, the new one comes a moment later and shuts the box that was just opened: once more then (Cologne, c26, 28 Dec 2026).
       setting = true;
