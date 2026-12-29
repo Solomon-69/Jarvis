@@ -8,7 +8,7 @@ import { isBrowser } from "./weblink.js";
 
 const LOOK_MS = 700, CLOSE_LOOK_MS = 3000, SOON = [0, 600], LATER = [0, 600, 2500, 6000], KEPT = 200, LATE_MS = 1500;
 const low = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "");
-const is = (w, name) => !!low(name) && [w.app, w.bundle, w.name, w.id].some((v) => typeof v === "string" && low(v) === low(name));
+export const is = (w, name) => !!low(name) && [w.app, w.bundle, w.name, w.id].some((v) => typeof v === "string" && low(v) === low(name));
 const tabsOf = (at, window) => (at?.tabs ?? []).filter((t) => t.window === window);
 
 /** What is there in `after` and was not in `before`: { windows, tabs, apps }. `names`: the apps the step was about; `any`: it may have been any app. */

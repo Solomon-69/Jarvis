@@ -5,6 +5,7 @@ import { frontApp } from "../../executor/pen.js";
 import { platform } from "../../platform/index.js";
 import { controls } from "./press-named.js";
 import { helper } from "./mac.js";
+import { is, openedOf } from "../opened.js";
 
 const BROWSER = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\.browser|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
 /** action -> [key, what was done, only in a browser]. */
@@ -41,12 +42,13 @@ const PLAY = /^(?:play|pause|play\/pause|lecture)(?: video)?(?: \(?k\)?| keyboar
 /** The window itself, read back: a key said "full screen" of a window that cannot be. */
 const whole = async (rt, app, on) => { try { return await helper(rt)("fullscreen", { app, on }); } catch (e) { return { ok: false, why: e.message }; } };
 
-const MENU_CLOSE = [["File", "Close Tab"], ["Fichier", "Fermer l’onglet"], ["File", "Close Window"], ["Fichier", "Fermer la fenêtre"]].map((p) => p.join(" > "));
+const MENU_CLOSE = [["File", "Close Tab"], ["Fichier", "Fermer l’onglet"], ["File", "Close Window"], ["Fichier", "Fermer la fenêtre"]];
 /** Closes the tab in front and looks whether it is gone: a game took ⌘W for itself, and Jarvis said "Closed the tab" all the same (29 Dec 2026). A page
  *  cannot take the menu's own command. Only the very tab that was in front counts, so that never a second one goes. False: it is still there. */
-async function closeTab(x, app) {
-  const look = async () => (BROWSER.test(app) && (await x.opened?.look?.([app]).catch(() => null))) || null;
-  const from = await look(), front = from?.windows?.find((w) => w.seen && String(w.bundle).toLowerCase() === app.toLowerCase()), tab = from?.tabs?.find((t) => t.window === front?.id && t.active);
+async function closeTab(rt, x, app) {
+  const opened = x.opened ?? openedOf(rt);
+  const look = async () => (BROWSER.test(app) && (await opened?.look?.([app]).catch(() => null))) || null;
+  const from = await look(), front = from?.windows?.find((w) => w.seen && is(w, app)), tab = from?.tabs?.find((t) => t.window === front?.id && t.active);
   await x.key(app, "cmd+w");
   if (!tab) return true; // nothing to compare with
   const gone = async () => { for (let i = 0; i < 5; i++) { const now = await look(); if (!now || !now.tabs.some((t) => t.key === tab.key)) return true; await new Promise((k) => setTimeout(k, 90)); } return false; };
@@ -105,7 +107,7 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       await x.key(app, "cmd+d"); await new Promise((k) => setTimeout(k, 350)); await x.key(app, "Return");
       return { app, text: "ok: The page is bookmarked." };
     }
-    if (action === "close_tab") return (await closeTab(x, app)) ? { app, text: "ok: Closed the tab." } : { app, text: "error: the tab is still there; the page may be asking whether to leave it" };
+    if (action === "close_tab") return (await closeTab(rt, x, app)) ? { app, text: "ok: Closed the tab." } : { app, text: "error: the tab is still there; the page may be asking whether to leave it" };
     const k = KEYS[action];
     if (!k) return { text: `error: unknown action ${action}` };
     if (k[2] && !BROWSER.test(app)) {
