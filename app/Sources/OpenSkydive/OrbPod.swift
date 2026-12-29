@@ -73,18 +73,25 @@ final class OrbPod {
             if state.lit != on { state.lit = on }
         })
         let onStop: (NSPoint, String) -> Bool = { [weak self, weak panel] p, way in
-            guard let self, let panel, panel.isVisible, state.busy, Self.stopZone(self.area, scale.value).contains(p) else { return false }
+            guard let self, let panel, panel.isVisible, state.busy, self.stops.contains(p, now: Self.stopZone(self.area, scale.value)) else { return false }
             CheckLog.note("stop: \(way)")
             Self.stop(model)
             return true
         }
         solid.missed = { _ = onStop($0, "caught a press that went through") }
         solid.pressed = { onStop($0, "pressed") }
-        state.changed = { [weak self] in DispatchQueue.main.async { self?.solid.look() } }
+        state.changed = { [weak self] in DispatchQueue.main.async {
+            guard let self else { return }
+            self.stops.note(Self.stopZone(self.area, scale.value))
+            self.solid.look()
+        } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
     }
+
+    /// Where the stop button was during the last moments.
+    private var stops = RecentPlaces()
 
     /// The body on the screen; empty while it is in the orb.
     var area: NSRect { panel.isVisible ? Self.drawn(panel, state, scale.value) : .zero }
