@@ -37,7 +37,7 @@ export async function voiceRoute(req, res, url, voice) {
     const act = /^\/voice\/natural\/(install|cancel|remove)$/.exec(url.pathname)?.[1];
     if (act) { voice.natural[act](); return json(res, 200, voice.natural.state()); }
     const b = await body(req);
-    if (url.pathname === "/voice/called") { const text = await voice.hearOnce(samplesOf(b.pcm)); return json(res, 200, { called: isCalled(text) }); }
+    if (url.pathname === "/voice/called") { const text = await voice.hearOnce(samplesOf(b.pcm)); return json(res, 200, b.read === true ? { text } : { called: isCalled(text, b) }); }
     switch (url.pathname) {
       case "/voice/models/install": voice.install(b.id); break;
       case "/voice/models/cancel": voice.cancel(b.id); break;

@@ -89,6 +89,9 @@ final class WakeWord: ObservableObject {
         }
     }
 
+    /// The user gave it another name: the recognizers are told.
+    func namesChanged() { restart("another name") }
+
     private func close() {
         if let id { Microphone.shared.remove(id) }
         id = nil

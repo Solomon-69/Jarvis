@@ -99,7 +99,12 @@ struct AgentClient {
     func windDown() async { _ = try? await post("agent/wind-down", [:]) }
 
     /// Whether these first moments of sound (16 bit, 16 kHz) hold the call "Hey Jarvis".
-    func called(_ sound: Data) async -> Bool { (try? await post("voice/called", ["pcm": sound.base64EncodedString()], timeout: 3))?.1["called"] as? Bool ?? false }
+    func called(_ sound: Data) async -> Bool {
+        let own = OwnName.current
+        return (try? await post("voice/called", ["pcm": sound.base64EncodedString(), "names": own.map { [$0.name] + $0.alike } ?? [], "greeted": own?.greeted ?? []], timeout: 3))?.1["called"] as? Bool ?? false
+    }
+    /// What the voice model of the service writes for this sound (NameTraining: how it spells a new name).
+    func reads(_ sound: Data) async -> String { (try? await post("voice/called", ["pcm": sound.base64EncodedString(), "read": true], timeout: 20))?.1["text"] as? String ?? "" }
 
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
         var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)

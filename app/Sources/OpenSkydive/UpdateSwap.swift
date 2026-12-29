@@ -34,26 +34,39 @@ enum UpdateSwap {
         return SecStaticCodeCheckValidity(new, flags, rule) == errSecSuccess
     }
 
-    /// Starts the script that waits for these processes to end, changes the Contents and opens the app; if anything fails the old ones return.
+    /// Waits for the old app to end, changes the Contents and opens the app. Whatever goes wrong the old Contents return and the app is opened: macOS
+    /// can refuse to open an app whose old process has ended only just now, so it is asked again until the app is there. What it did is in update.log.
+    static let script = """
+    app=$1; new=$2; work=$3; pids=$4; reopen=$5; log=${6:-/dev/null}
+    say() { echo "$(date '+%F %T') $*" >> "$log"; }
+    say "waits for $pids"
+    for pid in $pids; do
+      for i in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+      kill -0 "$pid" 2>/dev/null && { say "$pid does not end by itself"; kill "$pid" 2>/dev/null; sleep 2; kill -9 "$pid" 2>/dev/null; sleep 0.5; }
+    done
+    mkdir -p "$app/Contents"
+    if mv "$app/Contents" "$work/old"; then
+      if mv "$new/Contents" "$app/Contents" && /usr/bin/codesign --verify --deep --strict "$app"; then say "changed"
+      else say "not changed, the old one returns"; [ -e "$app/Contents" ] && mv "$app/Contents" "$work/bad"; mv "$work/old" "$app/Contents"; fi
+    else say "could not be moved"; fi
+    touch "$app"
+    real=$(cd "$app" && pwd -P)
+    if [ "$reopen" = 1 ]; then
+      for i in $(seq 1 20); do
+        /usr/bin/open -g "$app" 2>> "$log"
+        for k in $(seq 1 10); do sleep 0.3; /usr/bin/pgrep -f "^$real/Contents/MacOS/" >/dev/null && { say "open again after try $i"; break 2; }; done
+      done
+    fi
+    rm -rf "$work"
+    """
+
+    private static var log: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/state/jarvis/update.log") }
+
+    /// Starts the script above. It works on after this process has ended.
     static func replaceAfterQuit(_ app: URL, with new: URL, folder: URL, waitFor pids: [pid_t] = [getpid()], reopen: Bool) throws {
-        let script = """
-        app=$1; new=$2; work=$3; pids=$4; reopen=$5
-        for pid in $pids; do
-          for i in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-          kill -0 "$pid" 2>/dev/null && { rm -rf "$work"; exit 1; }
-        done
-        mkdir -p "$app/Contents"
-        if mv "$app/Contents" "$work/old"; then
-          if mv "$new/Contents" "$app/Contents" && /usr/bin/codesign --verify --deep --strict "$app"; then :
-          else [ -e "$app/Contents" ] && mv "$app/Contents" "$work/bad"; mv "$work/old" "$app/Contents"; fi
-        fi
-        touch "$app"
-        [ "$reopen" = 1 ] && /usr/bin/open -g "$app"
-        rm -rf "$work"
-        """
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", script, "jarvis-update", app.path, new.path, folder.path, pids.map(String.init).joined(separator: " "), reopen ? "1" : "0"]
+        task.arguments = ["-c", script, "jarvis-update", app.path, new.path, folder.path, pids.map(String.init).joined(separator: " "), reopen ? "1" : "0", log.path]
         try task.run()
     }
 

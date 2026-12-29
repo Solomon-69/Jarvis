@@ -4,7 +4,7 @@ const GEOGUESSR = {
   of: /(?:^|\.)geoguessr\.com$/,
   always: "Start a game by its address: geoguessr.com/maps/world (or geoguessr.com/maps/<name>), press PLAY, all in one act that ends with {geo: \"look\"}. geo is the step for a round: "
     + "{geo: \"look\"} brings the full circle in three pictures, and three more from further along the road; {geo: {read: [2, 640, 300]}} the same place closer: picture 2 at x 640, y 300 (they are 1200 wide), for a sign; {geo: {go: \"ahead\", times: 6}} drives along the road and looks around again (or \"back\"); "
-    + "{geo: {pin: [-34.21, 116.14]}} puts the pin at latitude, longitude, guesses, tells the points, opens the next round and brings its pictures: then answer with the next geo at once. Never scroll, drag or click the map yourself. "
+    + "{geo: {pin: [-34.21, 116.14], within: 60}} (within: how many km you may honestly be off) puts the pin at latitude, longitude, guesses, tells the points, opens the next round and brings its pictures (if you are unsure it first shows you more): then answer with the next geo at once. Never scroll, drag or click the map yourself. "
     + "Play from the pictures alone: no search, no Maps, no other page, nothing the page says in words about the place. Only single player and private games with friends; never ranked games.",
   lines: [
     ["play game round guess points find spot location look around move clues country region", "work out the place like an expert, in this order: which side of the road, script and language, plates, road lines, poles, bollards, signs, soil, plants, sun (north or south), camera car and its generation; then the region within the country; then the most likely town or road. Give the pin real coordinates with two or three decimals, in the middle of what is likely, on land. A name on a sign or shop, a road number or a phone code is worth a read: they settle the town"],
@@ -39,6 +39,12 @@ const EXCALIDRAW = {
     ["move swap copy delete group align", "v selects; drag moves, alt+drag copies, delete removes, cmd+g groups, cmd+z undoes"],
   ],
 };
-const ALL = [GEOGUESSR, ONSHAPE, EXCALIDRAW];
+const KRILLION = {
+  of: /(?:^|\.)krillion\.io$/,
+  always: "Seven questions a day, 25 seconds each; the rarest right answer (One in a Krillion) is worth 100. BEFORE you press play, do the step {krillion: \"answers\"}: it brings today's rarest answer for each question, fetched out of sight and compared between pages ({krillion: {date: \"2026-12-28\"}} for a day in the archive). "
+    + "Then play: read the question on the page, type its answer, Return, and the next one at once. Accept the page's own spelling when it offers one. Never sign in or make an account.",
+  lines: [["play game question answer rare score wrong refused", "if an answer is refused, type it again in the spelling the page suggests, without accents or with the full name; no list for that question: the rarest right thing you surely know. At the end tell the score"]],
+};
+const ALL = [GEOGUESSR, KRILLION, ONSHAPE, EXCALIDRAW];
 /** What is known about working on this site, or null. */
 export const knowOfSite = (host) => ALL.find((k) => k.of.test(String(host))) ?? null;

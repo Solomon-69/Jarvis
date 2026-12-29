@@ -14,7 +14,7 @@ test("the name, the restarts of the listening, and the end of a conversation", {
   const dir = mkdtempSync(path.join(tmpdir(), "listening-"));
   try {
     const exe = path.join(dir, "checks");
-    execFileSync("xcrun", ["swiftc", "-parse-as-library", at("../app/Sources/OpenSkydive/WakePhrase.swift"), at("../app/Sources/OpenSkydive/ListeningCheck.swift"), at("fixtures/listening-checks.swift"), "-o", exe], { stdio: "pipe" });
+    execFileSync("xcrun", ["swiftc", "-parse-as-library", at("../app/Sources/OpenSkydive/WakePhrase.swift"), at("../app/Sources/OpenSkydive/OwnName.swift"), at("../app/Sources/OpenSkydive/NameSpellings.swift"), at("../app/Sources/OpenSkydive/ListeningCheck.swift"), at("fixtures/listening-checks.swift"), "-o", exe], { stdio: "pipe" });
     const r = spawnSync(exe, { encoding: "utf8" });
     assert.match(r.stdout, /all checks passed/, r.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }

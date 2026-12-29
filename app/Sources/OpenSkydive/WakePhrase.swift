@@ -4,14 +4,36 @@ import Foundation
 /// The wake phrase in a line of recognized speech.
 enum WakePhrase {
     static let name = "Jarvis"
-    private static let names = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|charvis"
+    private static let builtIn = "jarvis|jervis|jarvi|jarves|jarvus|javis|jarviss|jarvys|garvis|charvis"
     /// What a greeting is heard as when the name follows: with an accent "hey" becomes "a", "et" or "play".
     private static let calls = "hey|hay|hi|hello|ok|okay|yo|ey|ay|eh|hé|et|oye|salut|dis|a|play|nee|nay"
     private static let um = "(?:(?:um|uh|euh)\\W+)?"
-    /// The name, greeted or alone, opens the line.
-    private static let opening = regex("^\\W*\(um)(?:(?:\(calls))\\W+){0,2}(?:\(names))\\b\\W*")
-    /// The same further on: after the end of a sentence, or with a clear greeting. In a room that is never quiet a line does not start with the call.
-    private static let later = regex("(?:[.!?…]\\s+\(um)(?:(?:\(calls))\\W+){0,2}|\\b(?:hey|hi|hello|ok|okay|hé|salut)\\W+)(?:\(names))\\b\\W*")
+    /// The two patterns, made again when the user gives it another name (OwnName).
+    private struct Patterns {
+        /// The name, greeted or alone, opens the line.
+        let opening: NSRegularExpression
+        /// The same further on: after the end of a sentence, or with a clear greeting. In a room that is never quiet a line does not start with the call.
+        let later: NSRegularExpression
+
+        init(_ own: OwnName?) {
+            let mine = own.map { OwnName.pattern([$0.name] + $0.alike) } ?? "", names = mine.isEmpty ? builtIn : "\(builtIn)|\(mine)"
+            let words = own.map { OwnName.pattern($0.greeted) } ?? "", hey = "hey|hay|hi|hello|ok|okay|hé|salut"
+            let greeted = words.isEmpty ? "" : "|(?:\(hey))\\W+(?:\(words))"
+            opening = regex("^\\W*\(um)(?:(?:(?:\(calls))\\W+){0,2}(?:\(names))\(greeted))\\b\\W*")
+            later = regex("(?:(?:[.!?…]\\s+\(um)(?:(?:\(calls))\\W+){0,2}|\\b(?:hey|hi|hello|ok|okay|hé|salut)\\W+)(?:\(names))\(words.isEmpty ? "" : "|\\b(?:\(hey))\\W+(?:\(words))"))\\b\\W*")
+        }
+    }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var made: Patterns?
+    private static var patterns: Patterns {
+        if let have = lock.withLock({ made }) { return have }
+        let new = Patterns(OwnName.current)
+        lock.withLock { made = new }
+        return new
+    }
+    static func namesChanged() { lock.withLock { made = nil } }
+    /// What the recognizers are told to expect.
+    static var vocabulary: [String] { ([name] + (OwnName.current.map { [$0.name] } ?? [])).flatMap { ["Hey \($0)", $0] } }
 
     private static func regex(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p, options: .caseInsensitive) }
     private static func end(of re: NSRegularExpression, in text: String) -> String.Index? {
@@ -31,13 +53,13 @@ enum WakePhrase {
     /// How often the name is called in a line.
     static func callCount(in text: String) -> Int {
         let all = NSRange(text.startIndex..., in: text)
-        return Set([opening, later].flatMap { $0.matches(in: text, range: all).map { NSMaxRange($0.range) } }).count
+        return Set([patterns.opening, patterns.later].flatMap { $0.matches(in: text, range: all).map { NSMaxRange($0.range) } }).count
     }
-    static func calls(in text: String) -> Bool { end(of: opening, in: text) != nil || end(of: later, in: text) != nil }
+    static func calls(in text: String) -> Bool { end(of: patterns.opening, in: text) != nil || end(of: patterns.later, in: text) != nil }
 
     /// The line without the call in front of it. `first`: the line that opened the conversation, whose words before the call were for somebody else.
     static func strip(_ text: String, first: Bool = false) -> String {
-        guard let from = end(of: opening, in: text) ?? (first ? end(of: later, in: text) : nil) else { return text }
+        guard let from = end(of: patterns.opening, in: text) ?? (first ? end(of: patterns.later, in: text) : nil) else { return text }
         return String(text[from...])
     }
 

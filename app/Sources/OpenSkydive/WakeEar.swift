@@ -114,7 +114,7 @@ final class WakeEar: @unchecked Sendable {
         recognizers = locales.map { locale in
             let me = Slot()
             let check: (String) -> Void = { [weak self] in self?.check($0, mine, me, over: false) }, end: (String) -> Void = { [weak self] in self?.check($0, mine, me, over: true) }
-            let r = AppleASR(locale: locale, vocabulary: ["Hey \(WakePhrase.name)", WakePhrase.name], onPartial: check, onUtterance: end, onFinished: {},
+            let r = AppleASR(locale: locale, vocabulary: WakePhrase.vocabulary, onPartial: check, onUtterance: end, onFinished: {},
                              onError: { [weak self] _ in self?.lost(me, locale, mine) })
             me.recognizer = r
             return r

@@ -3,11 +3,13 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { placePin } from "../../maps/pin.js";
 
-const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12, FURTHER = 8;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12, FURTHER = 8, SURE_KM = 40;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
 const turned = new WeakMap();
+/** How often a round was looked at again because its pin was not sure. */
+const unsure = new WeakMap();
 
 const lines = async (x, app) => String(await x.ax(app)).split("\n").map((l) => l.trim());
 const has = (ls, re) => ls.some((l) => re.test(l));
@@ -55,6 +57,14 @@ async function opening(x, app, quick, stop) {
   return { text: `${ALL} Pictures 4 to 6: the same, ${FURTHER} moves further along the road. ${MORE}`, images: [...here, ...await around(x, app, stop)] };
 }
 
+/** How many more looks a pin deserves that may be this many kilometres off: 40 km cost about 100 points, so a surer pin goes straight in. A game of five
+ *  rounds has five minutes and was over in two (29 Dec 2026), with 500 to 1,200 points lost on a pin the AI itself called a guess. */
+export function looksFor(within) {
+  if (within === undefined || within === null) return 1;
+  const km = Number(within);
+  return !Number.isFinite(km) || km > 150 ? 2 : km > SURE_KM ? 1 : 0;
+}
+
 /** After the guess: the points, once they no longer count up. */
 async function points(x, app) {
   const after = (ls, name) => { const i = ls.findIndex((l) => new RegExp(`Value: ${name}$`).test(l)); return i < 0 ? null : /Value: ([\d.,\s]+)/.exec(ls.slice(i + 1, i + 5).find((l) => /Value: [\d.,\s]+$/.test(l)) ?? "")?.[1].trim() ?? null; };
@@ -100,6 +110,14 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
       const o = await opening(x, app, a.quick || a.go, stop);
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images };
     }
+    const looked = unsure.get(x) ?? 0;
+    if (!a.quick && looked < looksFor(a.within)) {
+      unsure.set(x, looked + 1);
+      await drive(x, app, looked ? MOST_STEPS : FURTHER, looked > 0, stop);
+      await sleep(FRESH_MS);
+      return { text: `ok: not guessed yet, you were not sure within ${SURE_KM} km and there is time. Here is ${looked ? "the other way along the road" : "more of the road"}, full circle. ${ALL} What speaks for and against your place? Then pin again, with "within" in km as you now judge it.`, images: await around(x, app, stop) };
+    }
+    unsure.set(x, 0);
     said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
     if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
     if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };

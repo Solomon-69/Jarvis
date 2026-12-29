@@ -15,3 +15,10 @@ test("sound over the wire keeps its shape", () => {
   assert.deepEqual([...samplesOf(b.toString("base64"))], [0.5, -1]);
   assert.equal(samplesOf("").length, 0);
 });
+
+test("another name the user gave it is heard, everyday words only after hey", () => {
+  const own = { names: ["Zephyr", "seffer"], greeted: ["never"] };
+  for (const s of ["Hey Zephyr, open Safari", "zephyr what time is it", "Hey seffer open my notes", "Hey, never open Safari", "Hey Jarvis"]) assert.equal(isCalled(s, own), true, s);
+  for (const s of ["never open that", "the zephyr blows", "Zephyrs are winds", "open Safari"]) assert.equal(isCalled(s, own), false, s);
+  assert.equal(isCalled("Zephyr, stop"), false); assert.equal(isCalled("(anything", { names: ["(.*"] }), false);
+});

@@ -971,3 +971,9 @@
 "Or just say it: “From now on, always …”" = "或者直接說：「從現在起，始終……」";
 "Rule" = "規則";
 "It could not be saved." = "無法儲存。";
+"Another name for it" = "給它另取一個名字";
+"Learning how the name sounds. You can go on meanwhile." = "正在學習這個名字的讀音，您可以繼續使用。";
+"Learned. Say the name or “Jarvis”, both work." = "已學會。說這個名字或「Jarvis」都可以。";
+"The name works, but its sound could not be learned. Try again later." = "名字可以使用，但沒能學會它的讀音。請稍後再試。";
+"Type a name to call it by. “Jarvis” goes on working, and the app keeps its name." = "輸入一個用來叫它的名字。「Jarvis」仍然有效，應用程式名稱不變。";
+"Say the name or “Jarvis”, both work." = "說這個名字或「Jarvis」都可以。";

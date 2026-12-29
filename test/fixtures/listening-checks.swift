@@ -56,6 +56,16 @@ import Foundation
         expect(k.over(t + 119, running: false, speaking: false, talking: false), false, "the task ends")
         expect(k.over(t + 230, running: false, speaking: false, talking: false), false, "and the next request needs no name")
         expect(k.over(t + 300 + 119, running: false, speaking: false, talking: false), true, "five minutes later it does")
+        // Another name, and what the recognizers make of it.
+        let own = NameSpellings.sort(["zefir", "zefir", "siri", "siri", "siri", "zipper", "elephant", "ze"], name: "Zephyr") { ["zipper", "elephant"].contains($0) }
+        expect(own.alike.contains("zefir") && own.greeted == ["zipper"] && !own.alike.contains("siri") && !own.alike.contains("ze"), true, "\(own)")
+        expect(NameSpellings.name(in: "Hey Zefir, open Safari", before: "open") ?? "", "zefir", "the name in a line")
+        expect(OwnName.clean(" Mister   Blue ") ?? "", "Mister Blue", "two words"); expect(OwnName.clean("a (.*) b") == nil, true, "no signs")
+        OwnName.current = own
+        for (line, calls) in [("Zephyr, open Notes", true), ("hey zefir open Notes", true), ("Hey zipper, open Notes", true), ("zipper is broken", false), ("Jarvis, open Notes", true), ("the zephyr blows", false)] { expect(WakePhrase.calls(in: line), calls, line) }
+        expect(WakePhrase.strip("Hey Zephyr, open Notes"), "open Notes", "stripped")
+        OwnName.current = nil
+        expect(WakePhrase.calls(in: "Zephyr, open Notes"), false, "forgotten")
         print(failed == 0 ? "all checks passed" : "\(failed) failed")
     }
 }

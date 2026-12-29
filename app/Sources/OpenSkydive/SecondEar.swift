@@ -34,6 +34,9 @@ final class SecondEar {
         return open && Double(sound.count) > 0.5 * Self.rate ? whole : nil
     }
 
+    /// All that was given with `begin` (NameTraining).
+    var everything: Data { whole }
+
     private var whole: Data { sound.withUnsafeBufferPointer { Data(buffer: $0) } }
 
     private func add(_ buffer: AVAudioPCMBuffer) {

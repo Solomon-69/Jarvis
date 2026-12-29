@@ -1,0 +1,30 @@
+// A round of GeoGuessr (native-tools/geo.js): what it does without a screen.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { looksFor, runGeo } from "../src/agent/native-tools/geo.js";
+
+/** A page that notes what is done with it. */
+function page(ls) {
+  const did = [];
+  return { did, x: {
+    ax: async () => (typeof ls === "function" ? ls(did) : ls).join("\n"), windowFrame: async () => ({ x: 0, y: 0, width: 1470, height: 800 }), capture: async () => ({ png: Buffer.from("p"), width: 1200 }),
+    dragPoints: async () => did.push("turn"), key: async (_, k) => did.push(k), scroll: async () => did.push("scroll"), clickPoint: async () => did.push("click"),
+  } };
+}
+
+test("a pin called unsure is looked at again, a sure one is not", () => {
+  assert.equal(looksFor(10), 0); assert.equal(looksFor(40), 0); assert.equal(looksFor(90), 1); assert.equal(looksFor(600), 2);
+  assert.equal(looksFor(undefined), 1); assert.equal(looksFor("no idea"), 2);
+});
+
+test("an unsure pin brings three more pictures and sets no pin", async () => {
+  const p = page(["1 button (disabled) PLACE YOUR PIN ON THE MAP"]);
+  const r = await runGeo({ pin: [10, 20], within: 100 }, { rt: { engine: p } });
+  assert.match(r.text, /not guessed yet/); assert.equal(r.images.length, 3); assert.ok(!p.did.includes("click") && !p.did.includes("space")); assert.ok(p.did.includes("up"));
+});
+
+test("no open round is said, and a stop ends it", async () => {
+  const p = page(["1 button (disabled) PLACE YOUR PIN ON THE MAP"]), c = new AbortController(); c.abort(new Error("stopped by the user"));
+  assert.match((await runGeo({ look: true }, { rt: { engine: p }, signal: c.signal })).text, /stopped by the user/);
+  assert.match((await runGeo({ look: true }, {})).text, /only with the browser/);
+});
