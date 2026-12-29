@@ -133,7 +133,10 @@ struct ModelSettings: View {
         alert.informativeText = String(ui: "Learned preferences and past task notes are deleted. Settings stay.")
         alert.addButton(withTitle: String(ui: "Reset"))
         alert.addButton(withTitle: String(ui: "Cancel"))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        alert.ask { yes in if yes { forget() } }
+    }
+
+    private func forget() {
         Task {
             var req = URLRequest(url: supervisor.baseURL.appendingPathComponent("agent/memory/reset"))
             req.httpMethod = "POST"

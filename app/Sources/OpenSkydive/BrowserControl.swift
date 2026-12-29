@@ -62,9 +62,9 @@ enum BrowserControl {
         String(ui: "Jarvis will be able to click, type and scroll in every \(name) window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn \(name) off again in Settings › Browsers at any time, and it applies at once.")
     }
 
-    /// Asks the user to confirm, then turns `id` on. Returns true when it is on afterwards.
-    @MainActor @discardableResult
-    static func confirmAndEnable(_ id: String, name: String) -> Bool {
+    /// Asks the user to confirm, then turns `id` on. `then` hears whether it is on afterwards.
+    @MainActor
+    static func confirmAndEnable(_ id: String, name: String, then: @escaping (Bool) -> Void) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(ui: "Let Jarvis control \(name)?")
@@ -72,7 +72,6 @@ enum BrowserControl {
         alert.addButton(withTitle: String(ui: "Turn On \(name)"))
         alert.addButton(withTitle: String(ui: "Cancel"))
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return false }
-        return set(id, on: true)
+        alert.ask { yes in then(yes && set(id, on: true)) }
     }
 }

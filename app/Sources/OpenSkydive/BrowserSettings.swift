@@ -47,7 +47,12 @@ struct BrowserSettings: View {
     }
 
     private func flip(_ b: Row, to on: Bool) {
-        if on { BrowserControl.confirmAndEnable(b.id, name: b.name) } else { BrowserControl.set(b.id, on: false) }
+        if on { return BrowserControl.confirmAndEnable(b.id, name: b.name) { _ in reread() } }
+        BrowserControl.set(b.id, on: false)
+        reread()
+    }
+
+    private func reread() {
         let now = BrowserControl.enabled()
         for i in browsers.indices { browsers[i].on = now.contains(browsers[i].id) }
     }

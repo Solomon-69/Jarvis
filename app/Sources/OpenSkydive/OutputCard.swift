@@ -192,7 +192,7 @@ struct OutputCard: View {
     /// Never on by itself; the user runs the task again afterwards.
     private func turnOn(_ id: String) -> some View {
         let name = BrowserControl.names[id] ?? id
-        return Button { if BrowserControl.confirmAndEnable(id, name: name) { model.offersBrowser = nil } } label: {
+        return Button { BrowserControl.confirmAndEnable(id, name: name) { if $0 { model.offersBrowser = nil } } } label: {
             Text("Turn On \(name)…").font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Capsule().fill(Color.white.opacity(0.18)))
