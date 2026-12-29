@@ -34,7 +34,7 @@ node tools/racing/race.mjs learn "Summer 2"                             a new tr
 - Copying a record exactly does not work from outside: with keys only up to 1 ms late, 0 of 12 runs arrived, for each of the six records.
 - On the page the keys arrive 9 to 18 ms early against the first key (the clock starts with the next picture), but eight of ten within 2 to 6 ms of each other (three runs). So a plan starts the clock with a short turn of the wheels while the car stands.
 - `R` puts the car back at the checkpoint, always in the same place and standing still. That wipes out all that has added up. So a plan has a leg for each checkpoint.
-- **On the real page, without a window: 4 of 4 rehearsals that ran to the end arrived** (32.5, 42.2, 65.1 and 93.2 s; best on the list 22.1 s). Drives for the four legs: 1,1,1,1 / 1,2,1,1 / 1,2,2,2 / 1,5,2,2. A fifth was cut off by a time limit of 90 s.
+- **On the real page, without a window: 5 of 5 rehearsals that ran to the end arrived** (32.5, 42.2, 42.8, 65.1 and 93.2 s; best on the list 22.1 s). Drives for the four legs: 1,1,1,1 / 1,2,1,1 / 1,1,2,1 / 1,2,2,2 / 1,5,2,2. One more was cut off by a time limit of 90 s.
 - All legs in one go, without a look: 3 of 40 in practice with keys up to 3 ms late, so use `--legs yes`.
 - Waiting for a key (the same loop as in the helper, measured by itself): before 2.4 ms late in the middle and 6.3 to 7.5 ms at worst; now 0.0 and 0.3 ms. Not measured in Safari.
 
