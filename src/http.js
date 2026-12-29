@@ -113,6 +113,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs.claude = runs.agents.get("claude");
   // Answers questions while the other session works; ready from the first step of a task on.
   runs.talker = new Talkers(new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "talk"), model: () => runs.claude.model(agentSettings(rt)), log: (m) => rt.log(m) }), new CodexTalker({ codex: runs.agents.get("codex"), log: (m) => rt.log(m) }));
+  rt.talker = runs.talker; // the clock of a GeoGuessr round asks it for a place (geoguessr/clock.js)
   runs.subscribe((e) => { if (e.type === "tool" && e.state === "started") runs.talker.warm(); });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));

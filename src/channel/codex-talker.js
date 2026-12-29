@@ -41,7 +41,7 @@ export class CodexTalker {
       const late = this.timers.setTimeout(() => { this.log("talker: no answer in time"); this.stop(); this.answered?.(null); }, ANSWER_MS);
       this.words = "";
       this.answered = (a) => { this.timers.clearTimeout(late); this.answered = null; this.log(`talker: ${a ? "answered" : "no answer"} after ${Date.now() - t0} ms`); ok(a || null); };
-      const input = [...(picture ? [{ type: "image", url: `data:${picture.mimeType};base64,${picture.data}` }] : []), { type: "text", text: questionOf(words, record), text_elements: [] }];
+      const input = [...(picture ? [picture].flat() : []).map((p) => ({ type: "image", url: `data:${p.mimeType};base64,${p.data}` })), { type: "text", text: questionOf(words, record), text_elements: [] }];
       this.codex.send(this.child, "turn/start", { threadId: thread, input, effort: "low" }, () => {}, () => this.answered?.(null));
     });
   }

@@ -31,6 +31,8 @@ final class VoiceSession {
     var hushed: Set<String> = []
     /// The words sent last and when, for a sentence that goes on after a pause.
     var lastSent: (text: String, at: Date)?
+    /// "Wait" ended the task before its utterance was finished: that utterance is not sent as a request of its own.
+    var halted: Date?
     /// The apps that had the microphone when the conversation opened.
     var othersBefore: Set<String> = []
     /// Takes sent since the conversation opened: the first is always for the app, later ones must sound like it.
@@ -156,6 +158,7 @@ extension HUDModel {
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if voice.turns == 0 || !elsewhere { voice.early.first = voice.turns == 0; voice.early.heard(text, quiet: voice.speech.isQuiet, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
+                haltAtOnce(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
@@ -181,12 +184,26 @@ extension HUDModel {
     /// One that already had the microphone then does not count: some keep it open all day, and every further word was lost to them.
     private var elsewhere: Bool { !Set(MicUsers.others()).subtracting(voice.othersBefore).isEmpty }
 
+    /// "Wait", "hold on", "stop": the task ends as soon as the voice falls quiet after them, not when the pause that ends an utterance is over
+    /// (two seconds after "wait", which could go on). Without the quiet "stop the music" would end it at its first word.
+    private func haltAtOnce(_ heard: String) {
+        guard voice.checksIntent, phase == .running, voice.speech.isQuiet, voice.turns == 0 || !elsewhere, WakePhrase.halts(heard) else { return }
+        voice.halted = Date()
+        voice.early.drop(client: client)
+        stopRun()
+    }
+
     /// "Stop" and "thanks, that's all" are for the app itself, at once and without a model.
     private func saidStop(_ heard: String) -> Bool {
+        if WakePhrase.halts(heard), phase == .running || voice.halted.map({ Date().timeIntervalSince($0) < 6 }) == true {
+            voice.halted = nil
+            voice.early.drop(client: client)
+            if phase == .running { stopRun() }
+            return true
+        }
         let stops = WakePhrase.stops(heard)
         guard stops || WakePhrase.endsConversation(heard) else { return false }
         voice.early.drop(client: client)
-        if stops, phase == .running { stopRun(); return true }
         if WakePhrase.stopsListening(heard) { Task { await client.windDown() } } // small tasks end with it, an important one is finished
         SpeechOutput.shared.stop()
         endVoice(send: false)

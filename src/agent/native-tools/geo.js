@@ -4,7 +4,7 @@
 import { coordinates, onLandNear, placePin } from "../../maps/pin.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
-import { clockOf } from "../geoguessr/clock.js";
+import { clockOf, placeIn } from "../geoguessr/clock.js";
 
 const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 30, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -94,6 +94,13 @@ async function points(x, app) {
 const MORE = "Read a sign, a plate or a shop closer (pictures 4 to 6 are what is in front now, numbered 1 to 3) or drive on when the region is not sure; then pin.";
 const ALL = "Three pictures, together the full circle: ahead, then each a third further right.";
 
+/** The likeliest place by the one who talks, from what the round has shown: for a round in which the AI has named none. */
+async function askPlace(rt, pictures = []) {
+  if (!rt.talker || !pictures.length) return null;
+  return placeIn(await rt.talker.ask(WHERE, "A round of GeoGuessr is open; the pictures show its surroundings.", pictures.slice(0, 3)));
+}
+const WHERE = "Where is this? Judge by the pictures and answer with nothing but the likeliest latitude and longitude in degrees, as: 48.1, 2.2";
+
 /** One step of a round, with the clock of the round beside it: a round never ends without a guess because the AI is slow (geoguessr/clock.js). */
 export async function runGeo(args = {}, ctx = {}) {
   const { rt } = ctx, x = rt?.engine?.x ?? rt?.executor;
@@ -105,10 +112,10 @@ export async function runGeo(args = {}, ctx = {}) {
     if (own) return own;
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
     const r = await step(a, ctx);
-    if (r.round) clock.round();
+    if (r.round) clock.round(r.images); else if (r.over) clock.done();
     return r;
   } finally {
-    clock.end({ slow: !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: (pin) => step({ pin, quick: true }, { ...ctx, signal: null }), log: (m) => rt.log?.(m) });
+    clock.end({ slow: !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: (pin) => step({ pin, quick: true }, { ...ctx, signal: null }), ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
   }
 }
 
@@ -164,14 +171,14 @@ async function step(a, { rt, signal } = {}) {
     stop();
     await x.key(app, "space");
     const r = await points(x, app);
-    if (!r) return { text: `ok: ${said[0]}, guessed; the page shows no result yet (others may still be guessing)`, images: [await shot(x, app)] };
+    if (!r) return { text: `ok: ${said[0]}, guessed; the page shows no result yet (others may still be guessing)`, images: [await shot(x, app)], over: true };
     said.push(`${r.points} points${r.distance ? `, distance ${r.distance}` : ""}`);
     rt.log?.(`geo: ${said.join("; ")} in ${Date.now() - t0} ms`);
-    if (a.next === false) return { text: `ok: ${said.join("; ")}` };
+    if (a.next === false) return { text: `ok: ${said.join("; ")}`, over: true };
     stop();
     await x.key(app, "space");
-    if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen.`, images: [await shot(x, app)] }; }
-    if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)] };
+    if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen.`, images: [await shot(x, app)], over: true }; }
+    if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     await sleep(FRESH_MS);
     const o = await opening(x, app, a.quick, stop);
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true };

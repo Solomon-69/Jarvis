@@ -88,6 +88,11 @@ enum WakePhrase {
         plain(text).range(of: "^(?:(?:ok|okay|no|wait|please) )?(?:stop|stop it|stop that|stop now|cancel|cancel it|cancel that|abort|arrete|arrete toi|annule|para|detente|cancela)(?: please| (?:\(called)))?$", options: .regularExpression) != nil
     }
 
+    /// While a task runs, every way of saying "stop" and nothing else: "wait", "pause", "hold on", "leave GeoGuessr". The service has the same words
+    /// (src/agent/halt.js; test/halt.test.js holds the two together): here they need no way to it and back.
+    static let halting = #"^(?:(?:ok|okay|no|hey|oh|please|now|right now|jarvis) )*(?:(?:stop|pause|freeze|halt|cancel|abort)(?: (?:it|that|this|everything|there|right there|the game|the task))?|(?:stop|quit) (?:playing|working|doing that|what you're doing)|(?:wait|hold on|hang on|hold up|hold it|one moment|just a moment)(?: (?:for )?(?:a|one|just a) (?:second|sec|moment|minute|bit))?|(?:that's |ok )?enough|leave (?:the game|geo ?guess+e?r)|arrete(?: toi| tout| ca)?|attends|annule|para|espera|detente|cancela|warte|halt an)(?: (?:(?:stop|pause|freeze|halt|cancel|abort)(?: (?:it|that|this|everything|there|right there|the game|the task))?|(?:stop|quit) (?:playing|working|doing that|what you're doing)|(?:wait|hold on|hang on|hold up|hold it|one moment|just a moment)(?: (?:for )?(?:a|one|just a) (?:second|sec|moment|minute|bit))?|(?:that's |ok )?enough|leave (?:the game|geo ?guess+e?r)|arrete(?: toi| tout| ca)?|attends|annule|para|espera|detente|cancela|warte|halt an|ok|okay|no|hey|oh|please|now|right now|jarvis))*$"#
+    static func halts(_ text: String) -> Bool { plain(text).range(of: halting, options: .regularExpression) != nil }
+
     private static func plain(_ text: String) -> String { bare(strip(text)) }
     private static func bare(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).replacingOccurrences(of: "’", with: "'")

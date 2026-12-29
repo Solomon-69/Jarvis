@@ -66,7 +66,7 @@ export class Talker {
     return new Promise((ok) => {
       const late = this.timers.setTimeout(() => { this.log("talker: no answer in time"); this.stop(); this.answered?.(null); }, ANSWER_MS);
       this.answered = (a) => { this.timers.clearTimeout(late); this.answered = null; this.log(`talker: ${a === null ? "no answer" : /^(?:WORK|NOTHING)\b/.test(a) ? a.slice(0, 7) : "answered"} after ${Date.now() - t0} ms`); ok(a); };
-      child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: picture ? [{ type: "image", source: { type: "base64", media_type: picture.mimeType, data: picture.data } }, { type: "text", text: questionOf(words, record) }] : questionOf(words, record) } })}\n`);
+      child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: picture ? [...[picture].flat().map((p) => ({ type: "image", source: { type: "base64", media_type: p.mimeType, data: p.data } })), { type: "text", text: questionOf(words, record) }] : questionOf(words, record) } })}\n`);
     });
   }
 

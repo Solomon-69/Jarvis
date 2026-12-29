@@ -22,6 +22,8 @@ import Foundation
         expect(WakePhrase.spelled("Open the Java site"), "Open the Java site", "another word")
         expect(WakePhrase.calls(in: "Java's open Safari"), false, "the waiting ear is stricter")
         expect(WakePhrase.stops("Jarvis, stop"), true, "stop")
+        for t in ["wait", "Hold on a moment.", "pause", "Hey Jarvis, leave GeoGuessr", "Stop what you’re doing", "attends"] { expect(WakePhrase.halts(t), true, t) }
+        for t in ["wait, make it blue", "stop the music", "wait until it has loaded", "no", "pause the video"] { expect(WakePhrase.halts(t), false, t) }
         expect(WakePhrase.endsConversation("thanks Jarvis"), true, "thanks")
 
         var c = ListeningCheck()
