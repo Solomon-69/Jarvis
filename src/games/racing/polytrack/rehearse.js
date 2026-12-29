@@ -66,7 +66,7 @@ export async function openRehearsal(version, name) {
       op: async (op, { presses }) => {
         const beats = presses.flatMap((p) => [{ at: p.at, key: p.key, down: true }, { at: p.at + p.ms, key: p.key, down: false }]).sort((a, b) => a.at - b.at || a.down - b.down), start = performance.now() + 5;
         let late = 0;
-        for (const b of beats) { await sharp(start + b.at); late = Math.max(late, performance.now() - start - b.at); page.key(`Key${b.key.toUpperCase()}`, b.down).catch(() => {}); }
+        for (const b of beats) { await sharp(start + b.at); late = Math.max(late, performance.now() - start - b.at); page.key(b.key.length === 1 ? `Key${b.key.toUpperCase()}` : `Arrow${b.key}`, b.down).catch(() => {}); }
         return { late_us: Math.round(late * 1000) };
       },
       screenText: async () => ({ text: JSON.parse(await page.run(`JSON.stringify([...document.querySelectorAll("#ui *")].filter((e) => e.offsetParent && /\\d/.test(e.innerText ?? "") && e.innerText.length < 24).map((e) => ({ text: e.innerText.replace(/\\n/g, ""), height: parseFloat(getComputedStyle(e).fontSize) })))`)) }),

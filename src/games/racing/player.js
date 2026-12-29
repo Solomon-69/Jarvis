@@ -32,14 +32,15 @@ export async function playUntil(x, app, made, { tries = 5, say = () => {}, ...o 
 
 const RESET_MS = 60, LOOKS = 8, LOOK_MS = 120;
 /** The surest way to the finish: leg by leg. After each leg the picture says whether the checkpoint was reached; if not, the car goes back to the
- * last one, where it always stands the same way, and the same leg is driven again. `made.legs`: [{plan, end, checkpoint}]. The clock runs on meanwhile.
+ * last one, where it always stands the same way, and the same leg is driven again. `made.legs`: [{plan, end, checkpoint}],
+ * checkpoint null for the leg to the finish. The clock runs on meanwhile.
  * To {finished, ms, checkpoint, legs: [how many drives each took], late_us}. */
 export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {} } = {}) {
   const took = [];
   let last = null, late = 0;
   const look = async () => { const r = await x.screenText(app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
   for (const [i, leg] of made.legs.entries()) {
-    const final = i === made.legs.length - 1, lead = i === 0 ? LEAD_MS : RESET_MS;
+    const final = leg.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS;
     let there = false, n = 0;
     while (!there && n < tries) {
       n++;
