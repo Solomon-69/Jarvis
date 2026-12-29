@@ -3,12 +3,13 @@
 //   race.mjs learn "Summer 1"                       reads the track once, looks for a plan (minutes, low priority)
 //   race.mjs rehearse "Summer 1" --tries 5          the plan on the real page in a browser without a window
 //   race.mjs play "Summer 1" --app Safari --tries 5 the plan in the real window, which has to be in front with the track open
+//   with --legs yes: leg by leg, a failed leg again from its checkpoint; the surest way to the finish
 //   race.mjs read --app Safari                      what the reader sees in the window now
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drive } from "../../src/games/racing/drive.js";
 import { expected } from "../../src/games/racing/expect.js";
-import { playUntil } from "../../src/games/racing/player.js";
+import { playLegs, playUntil } from "../../src/games/racing/player.js";
 import { openTrack } from "../../src/games/racing/polytrack/physics.js";
 import { readRecording } from "../../src/games/racing/polytrack/recording.js";
 import { openRehearsal } from "../../src/games/racing/polytrack/rehearse.js";
@@ -44,16 +45,18 @@ async function learn() {
   if (!r.arrived) { process.exitCode = 1; return; }
   const limit = r.legs.at(-1).from + Math.max(...r.legs.at(-1).ends) + 5000, e = expected(car, r.plan, { from: start, limit }), proofs = [3, 6, 10].map((late) => proof(car, r.plan, start, limit, { late }));
   mkdirSync(join(dir, "plans"), { recursive: true });
-  writeFileSync(planFile(dir), JSON.stringify({ name, keys: KEYS, best: track.best[0], plan: r.plan, legs: r.legs.map(({ from, ends }) => ({ from, ends })), expect: e.expect, end: e.end, proofs }));
+  writeFileSync(planFile(dir), JSON.stringify({ name, keys: KEYS, best: track.best[0], plan: r.plan, legs: r.legs.map(({ from, ends, lost, plan, end, checkpoint }) => ({ from, ends, lost, plan, end, checkpoint })), expect: e.expect, end: e.end, proofs }));
   console.log(`plan: ${s(e.end)} (best on the list ${s(track.best[0])}); ${proofs.map((p) => `keys up to ${p.late} ms late: ${p.arrived} of ${p.of}`).join("; ")}`);
 }
 
 const made = async () => { const f = planFile(await study([name])); if (!existsSync(f)) throw new Error(`no plan for ${name} yet: race.mjs learn "${name}"`); return JSON.parse(readFileSync(f, "utf8")); };
 
+const told = (r) => `${r.finished ? `arrived, ${s(r.ms)}` : `not arrived, checkpoint ${r.checkpoint}`}; drives for each leg: ${r.legs.join(", ")}; latest key ${r.late_us / 1000} ms late`;
 async function rehearse() {
   const m = await made(), stage = await openRehearsal(await version(), name);
   try {
-    for (let n = 1; n <= tries; n++) {
+    for (let n = 1; n <= tries && opts.legs; n++) console.log(`${n}: ${told(await playLegs(stage.x, "", m))}`);
+    for (let n = 1; n <= tries && !opts.legs; n++) {
       const r = await stage.play(m.plan, { limit: m.end + 5000 });
       const off = Object.entries(r.arrived).flatMap(([k, l]) => l.map((t, i) => t - (m.plan[k]?.[i] ?? t))).sort((a, b) => a - b);
       console.log(`${n}: ${r.end.finish !== null ? `arrived, ${s(r.end.finish)}` : `not arrived, checkpoint ${r.end.checkpoint}, clock ${s(r.end.ms)}`}; keys ${off[0]} to ${off.at(-1)} ms beside the plan`);
@@ -66,6 +69,7 @@ async function rehearse() {
 async function screen() { const { NativeExecutor } = await import("../../src/executor/native.js"); return new NativeExecutor(); }
 async function play() {
   const m = await made(), x = await screen();
+  if (opts.legs) return console.log(told(await playLegs(x, app, m, { tries: 12, say: (leg, n, there) => console.log(`leg ${leg}, drive ${n}: ${there ? "reached" : "again"}`) })));
   const all = await playUntil(x, app, m, { tries, say: (n, r) => console.log(`${n}: ${r.finished ? `arrived, ${s(r.ms)}` : `not arrived, checkpoint ${r.checkpoint}, clock ${s(r.ms)}${r.lostAt === null ? "" : `, off the plan from ${s(r.lostAt)}`}`}; ${r.seen.length} readings; latest key ${r.late_us === null ? "?" : r.late_us / 1000} ms late`) });
   if (opts.log) writeFileSync(opts.log, JSON.stringify(all));
 }

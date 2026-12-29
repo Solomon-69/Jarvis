@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { drive } from "../src/games/racing/drive.js";
 import { improve } from "../src/games/racing/improve.js";
-import { playOnce } from "../src/games/racing/player.js";
+import { playLegs, playOnce } from "../src/games/racing/player.js";
 import { readRecording, writeRecording } from "../src/games/racing/polytrack/recording.js";
 import { refuse } from "../src/games/racing/polytrack/study.js";
 import { judge, readHud } from "../src/games/racing/reader.js";
@@ -110,4 +110,27 @@ test("one drive in the window: one request with all keys, and the picture read b
   assert.equal(r.finished, true);
   assert.equal(r.ms, 5000);
   assert.equal(r.late_us, 300);
+});
+
+test("leg by leg: a leg that went wrong is driven again from its checkpoint, until the finish", async () => {
+  const points = road(), car = toyCar(points, [100, 200, 300]), start = car.save(), line = lineOf(car, guided(car, points), { from: start, limit: 90_000 });
+  const { legs } = await searchLegs(car, line, { start, beam: 6, crew: 3, settle: 60 }), random = dice(3), clock = (ms) => `0:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
+  const pass = (ms, on = {}) => { for (let i = 0; i < ms; i++) car.step(on); };
+  let calls = 0;
+  const x = {
+    op: async (_, { presses }) => {
+      calls++;
+      const spoiled = calls === 2, on = {}, beats = presses.flatMap((p) => [[p.at, p.key, true], [p.at + p.ms, p.key, false]].map(([t, k, d]) => [t + (k === "t" || k === "r" ? 0 : random() * 6), k, d])).sort((a, b) => a[0] - b[0]);
+      for (const [i, [t, key, down]] of beats.entries()) {
+        if (key === "t") { if (down) { car.load(start); } } else on[{ w: "up", a: "left", d: "right", s: "down", r: "reset" }[key]] = down && !(spoiled && key !== "r" && key !== "w"); // the second drive gets no steering
+        pass(Math.round((beats[i + 1]?.[0] ?? t) - t), on);
+      }
+      return { late_us: 200 };
+    },
+    screenText: async () => { const s = car.state(); return { text: [{ text: clock(s.finish ?? s.ms), height: 30 }, { text: `${s.checkpoint}/3`, height: 30 }] }; },
+  };
+  const r = await playLegs(x, "Safari", { legs, keys: { up: "w", left: "a", right: "d", down: "s", reset: "r", restart: "t" } }, { wait: async (ms) => pass(ms) });
+  assert.equal(r.finished, true);
+  assert.deepEqual(r.legs, [1, 2, 1, 1]);
+  assert.equal(r.checkpoint, 3);
 });

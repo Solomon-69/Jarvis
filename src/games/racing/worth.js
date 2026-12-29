@@ -11,12 +11,13 @@ export function along(line, pos, was, { back = 10, ahead = 60 } = {}) {
   return { at: best, off: Math.sqrt(d) };
 }
 
-/** What a car at this place is worth, in ms against the known run; lower is better. `prev`: where it was a piece ago. */
+/** What a car at this place is worth, in ms against the known run; lower is better. `prev`: where it was a piece ago. `side`: metres beside
+ * the line, below zero on the left. */
 export function worth(line, s, ms, was, prev, near = OFF, more = 1.15) {
   const { at, off } = along(line, s.pos, was), here = line[at], next = line[Math.min(line.length - 1, at + 3)];
   if (s.out || off > LOST || s.checkpoint < (line[Math.max(0, at - 25)]?.checkpoint ?? 0)) return { cost: DEAD, at };
   const going = s.pos.map((x, i) => x - prev[i]), road = next.pos.map((x, i) => x - here.pos[i]), a = Math.hypot(...going), b = Math.hypot(...road);
   const turn = a > 0.05 && b > 0.05 ? Math.acos(Math.max(-1, Math.min(1, going.reduce((n, x, i) => n + x * road[i], 0) / (a * b)))) : 0;
   const nose = s.quat && here.quat ? 2 * Math.acos(Math.min(1, Math.abs(s.quat.reduce((n, x, i) => n + x * here.quat[i], 0)))) : 0;
-  return { cost: ms - here.ms + Math.max(0, here.kmh - s.kmh) * SPEED + (more ? Math.max(0, s.kmh - here.kmh * more - 5) * FAST : 0) + off ** 2 * near + turn * TURN + nose * NOSE, at };
+  return { cost: ms - here.ms + Math.max(0, here.kmh - s.kmh) * SPEED + (more ? Math.max(0, s.kmh - here.kmh * more - 5) * FAST : 0) + off ** 2 * near + turn * TURN + nose * NOSE, at, side: b > 0.05 ? ((s.pos[0] - here.pos[0]) * road[2] - (s.pos[2] - here.pos[2]) * road[0]) / b : 0 };
 }

@@ -23,9 +23,39 @@ export async function playOnce(x, app, made, { wait = WAIT, now = Date.now } = {
   return { ...judge(seen, made.expect), seen, late_us: late };
 }
 
-/** Up to `tries` drives; stops at the first that arrives, or after `keep` better ones. */
+/** Up to `tries` drives; stops at the first that arrives. */
 export async function playUntil(x, app, made, { tries = 5, say = () => {}, ...o } = {}) {
   const all = [];
   for (let n = 1; n <= tries; n++) { const r = await playOnce(x, app, made, o); all.push(r); say(n, r); if (r.finished) break; }
   return all;
+}
+
+const RESET_MS = 60, LOOKS = 8, LOOK_MS = 120;
+/** The surest way to the finish: leg by leg. After each leg the picture says whether the checkpoint was reached; if not, the car goes back to the
+ * last one, where it always stands the same way, and the same leg is driven again. `made.legs`: [{plan, end, checkpoint}]. The clock runs on meanwhile.
+ * To {finished, ms, checkpoint, legs: [how many drives each took], late_us}. */
+export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {} } = {}) {
+  const took = [];
+  let last = null, late = 0;
+  const look = async () => { const r = await x.screenText(app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
+  for (const [i, leg] of made.legs.entries()) {
+    const final = i === made.legs.length - 1, lead = i === 0 ? LEAD_MS : RESET_MS;
+    let there = false, n = 0;
+    while (!there && n < tries) {
+      n++;
+      const keys = toPresses(leg.plan, made.keys, leg.end).map((p) => ({ ...p, ms: final ? p.ms : Math.min(p.ms, Math.max(1, leg.end - p.at)), at: p.at + lead }));
+      const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms));
+      late = Math.max(late, (await x.op("hold", { app, presses }, end + 30_000))?.late_us ?? 0);
+      let before = null;
+      for (let k = 0; k < LOOKS && !there; k++) {
+        const hud = await look();
+        if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (hud.checkpoint ?? -1) >= leg.checkpoint; before = hud.ms; }
+        if (!there) await wait(LOOK_MS);
+      }
+      say(i + 1, n, there, last);
+    }
+    took.push(n);
+    if (!there) return { finished: false, ms: last?.ms ?? null, checkpoint: last?.checkpoint ?? null, legs: took, late_us: late };
+  }
+  return { finished: true, ms: last.ms, checkpoint: last.checkpoint, legs: took, late_us: late };
 }
