@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { Ear } from "./neural.js";
 import { Spoken } from "./spoken.js";
 import { Known, Whose } from "./whose.js";
-import { isCalled } from "./called.js";
+import { isCalled, setOwn } from "./called.js";
 import { END, LONG, withEnd } from "./tail.js";
 
 const SAMPLE_RATE = 16000;
@@ -133,6 +133,9 @@ process.on("message", (m) => {
         break;
       case "once": // a piece of sound by itself (called.js)
         Promise.resolve(ear ? ear.decode(m.samples) : "").catch(() => "").then((text) => send({ type: "once", id: m.id, text }));
+        break;
+      case "own":
+        setOwn(m.own);
         break;
       case "names":
         ear?.names(m.list);

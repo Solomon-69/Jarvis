@@ -73,7 +73,7 @@ async function fromWords(said, x) {
   if (!line) return { text: "ok: I can't see which page you mean. Open it, or say its name." };
   const rule = placeRule(line);
   // One rule for a place: a new one takes the place of the old one.
-  const next = [...all.filter((l) => l.toLowerCase() !== line.toLowerCase() && !(rule && placeRule(l)?.key === rule.key)), line];
+  const next = [...remembered().filter((l) => l.toLowerCase() !== line.toLowerCase() && !(rule && placeRule(l)?.key === rule.key)), line];
   if (next.length > MOST) return { text: `error: ${FULL}` };
   keep(next);
   if (!remembered().includes(line)) return { text: "error: it could not be saved" };

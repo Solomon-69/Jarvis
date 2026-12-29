@@ -106,6 +106,7 @@ export async function runGeo(args = {}, { rt, signal } = {}) {
         await drive(x, app, times, /back/i.test(a.go), stop);
         said.push(`moved ${times} times ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
       }
+      if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
       const o = await opening(x, app, a.quick || a.go, stop);
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}`, images: o.images };

@@ -4,6 +4,7 @@
 // silenced before the words are read. What is uncertain or too short to tell stays in. Another person comes in by saying "Jarvis".
 // A voiceprint (192 numbers) is kept in memory only, never on disk and never sent. Measured on 26 real people: no piece of the user's own
 // voice lost, about nine of ten pieces of other people noticed (Notes/Voiceprint.md).
+import { saysOwn } from "./called.js";
 import { AVERAGE } from "./average-voice.js";
 
 const RATE = 16000;
@@ -149,5 +150,5 @@ export class Whose {
   }
 
   /** Words of somebody else count when they call Jarvis by its name. */
-  static named(text) { return NAMED.test(String(text ?? "")); }
+  static named(text) { return NAMED.test(String(text ?? "")) || saysOwn(text); }
 }

@@ -14,7 +14,7 @@ const WISHES = [
   wish("turn the volume down", ["loud", "too"], SOUND),
   wish("turn the volume up", ["up louder raise increase boost bump crank higher", `${SOUND} louder`], `loud ${SOUND}`, { no: set("down quieter lower shut") }),
   wish("turn the volume up", ["quiet", "too"], SOUND),
-  wish("mute", ["off mute silence kill cut no shut", SOUND], "everything out", { no: set("music up down") }),
+  wish("mute", ["off mute silence kill cut shut", SOUND], "everything out", { no: set("music up down") }),
   wish("mute", ["mute"], `everything ${SOUND}`), wish("mute", ["shut", "up"], ""),
   wish("turn the brightness down", ["down lower darker dim dimmer less reduce decrease", `${LIGHT} dim dimmer`], `bright ${LIGHT}`, { no: set("up brighter") }),
   wish("turn the brightness down", ["bright", "too"], LIGHT),

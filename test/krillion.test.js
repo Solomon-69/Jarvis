@@ -21,3 +21,5 @@ test("the day is New York's, and a page that still shows yesterday is left out",
   assert.match(r, /from Mashable\./); assert.match(r, /1\. Name a seafood dish -> Christmas carp \(only Mashable\)/); assert.equal(seen.length, 4);
   assert.match(await krillion({ date: "2026-12-01" }, { get: async () => "" }), /^error: no page has the answers for December 1/);
 });
+
+test("a broken sign on a page does no harm", () => assert.deepEqual(pairsIn("<p>&#99999999;&#a;</p>" + A).length, 2));

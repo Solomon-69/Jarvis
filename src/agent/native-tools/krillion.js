@@ -20,7 +20,7 @@ export function dayOf(date, now = new Date()) {
 
 const NAMED = { amp: "&", quot: '"', apos: "'", nbsp: " ", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', ndash: "-", mdash: "-", eacute: "é" };
 const linesOf = (html) => String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<\/?(?:em|i|b|strong|a|span)\b[^>]*>/gi, "").replace(/<[^>]+>/g, "\n")
-  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10))).replace(/&(\w+);/g, (all, n) => NAMED[n] ?? all)
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ""; }).replace(/&(\w+);/g, (all, n) => NAMED[n] ?? all)
   .replace(/[‘’]/g, "'").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 const QUESTION = /^(?:prompt \d+ ?[:.)-] ?|\d+ ?[).:] ?)?(name (?:an?|the|some|something|someone|one|any)\b.{4,160})$/i, BEST = /^one in a krillion\b(?!.*(?:hint|answers? for))/i;
 

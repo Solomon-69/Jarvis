@@ -64,6 +64,7 @@ import Foundation
         OwnName.current = own
         for (line, calls) in [("Zephyr, open Notes", true), ("hey zefir open Notes", true), ("Hey zipper, open Notes", true), ("zipper is broken", false), ("Jarvis, open Notes", true), ("the zephyr blows", false)] { expect(WakePhrase.calls(in: line), calls, line) }
         expect(WakePhrase.strip("Hey Zephyr, open Notes"), "open Notes", "stripped")
+        expect(WakePhrase.stops("stop, Zephyr") && WakePhrase.endsConversation("thanks Zephyr") && WakePhrase.stops("stop Jarvis"), true, "stopped by its other name")
         OwnName.current = nil
         expect(WakePhrase.calls(in: "Zephyr, open Notes"), false, "forgotten")
         print(failed == 0 ? "all checks passed" : "\(failed) failed")

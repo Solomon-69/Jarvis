@@ -24,7 +24,8 @@ export function onLandNear(lat, lon) {
 
 /** The coordinates of a pin step, or an error that says what is missing. */
 export function coordinates(pin) {
-  const [lat, lon] = Array.isArray(pin) ? pin.map(Number) : pin && typeof pin === "object" ? [Number(pin.lat), Number(pin.lon ?? pin.lng)] : String(pin ?? "").split(/[,\s]+/).map(Number);
+  const num = (v) => (v === null || v === undefined || String(v).trim() === "" ? NaN : Number(v));
+  const [lat, lon] = Array.isArray(pin) ? pin.map(num) : pin && typeof pin === "object" ? [num(pin.lat), num(pin.lon ?? pin.lng)] : String(pin ?? "").trim().split(/[,\s]+/).map(num);
   if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) throw new Error("pin needs latitude and longitude: {pin: [48.85, 2.35]}");
   return { lat, lon };
 }

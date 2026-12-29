@@ -60,7 +60,7 @@ const say = (re, to) => [new RegExp(`^(?:${re})$`), to];
 const REMARKS = [
   say(`${SOUND}${TOO}loud|too loud|(?:not so|less) loud|(?:make|turn) ${SOUND} (?:quieter|softer|less loud)|quieter|softer|(?:lower|reduce|decrease) (?:the )?(?:sound|volume)|bring the (?:sound|volume) down`, "turn the volume down"),
   say(`${SOUND}${TOO}(?:quiet|soft|low)|too quiet|louder|i (?:can't|cannot|can hardly|can barely|don't) hear (?:it|anything|a thing|that|this|the (?:music|video))|(?:make|turn) ${SOUND} (?:louder|more loud)|(?:raise|increase|boost) (?:the )?(?:sound|volume)|bring the (?:sound|volume) up`, "turn the volume up"),
-  say(`(?:turn|switch|shut) (?:off )?(?:the )?(?:sound|audio|noise)(?: off)?|(?:no|kill the|cut the) (?:sound|audio)|silence(?: (?:it|the mac|my mac))?|shut (?:it|that) up`, "mute"),
+  say(`(?:turn|switch|shut) (?:off )?(?:the )?(?:sound|audio|noise)(?: off)?|(?:kill the|cut the) (?:sound|audio)|silence(?: (?:it|the mac|my mac))?|shut (?:it|that) up`, "mute"),
   say(`(?:turn|switch) (?:on )?(?:the )?(?:sound|audio)(?: back)?(?: on)?|sound (?:back )?on|(?:bring|give me) (?:the )?sound back`, "unmute"),
   say(`${LIGHT}${TOO}bright|too bright|(?:make|turn) ${LIGHT} (?:darker|dimmer|less bright)|dim (?:it|the (?:screen|display)|my screen)|(?:my eyes hurt|this hurts my eyes)|(?:lower|reduce|decrease) the brightness`, "turn the brightness down"),
   say(`${LIGHT}${TOO}(?:dark|dim)|too dark|i (?:can't|cannot|can hardly|can barely) see (?:the screen|my screen)|(?:make|turn) ${LIGHT} brighter|brighten (?:it|the (?:screen|display)|my screen)|(?:raise|increase) the brightness`, "turn the brightness up"),
@@ -71,7 +71,7 @@ const REMARKS = [
   say("(?:get rid of|kill|shut|dismiss|ditch|lose|drop) (?:this|that|the|the current) (?:tab|page)|i(?:'m| am) (?:done|finished) with this (?:tab|page)|i don't need this (?:tab|page)(?: any ?more)?|close (?:the|the current|that) tab", "close this tab"),
   say("(?:get rid of|kill|shut|dismiss) (?:this|that|the|the current) window|i(?:'m| am) (?:done|finished) with this window|i don't need this window(?: any ?more)?", "close this window"),
   say("(?:bring back|reopen|restore|undo closing|get back|i want back|give me back) (?:the |that |my )?(?:last |closed )?tab(?: i (?:just )?closed)?|i (?:accidentally |didn't mean to |just )+closed? (?:that|a|the|my) tab(?: by (?:accident|mistake))?|oops,? i closed (?:the|that|my) tab", "reopen the last tab"),
-  say("(?:refresh|reload|update) (?:this|it|the (?:page|site|website|tab))|(?:load|try) (?:this|it|the page) again|(?:this|the) page (?:is stuck|isn't loading|is not loading|won't load|froze)", "reload this tab"),
+  say("(?:refresh|reload) (?:this|it)|(?:refresh|reload|update) (?:this|the) (?:page|site|website|tab)|(?:refresh|reload) the tab|(?:load|try) (?:this|it|the page) again|(?:this|the) page (?:is stuck|isn't loading|is not loading|won't load|froze)", "reload this tab"),
   say("(?:go |scroll |take me |jump )?(?:all the way |right )?(?:back )?(?:up )?to the (?:very )?(?:top|beginning|start)(?: of (?:the|this) page)?|(?:the )?top of (?:the|this) page", "scroll to the top"),
   say("(?:go |scroll |take me |jump )?(?:all the way |right )?(?:down )?to the (?:very )?(?:bottom|end)(?: of (?:the|this) page)?", "scroll to the bottom"),
   say("(?:play|put on|start|resume|continue) (?:the |my |some )?(?:music|song)(?: again)?|(?:music|song) (?:on|please)", "play music"),

@@ -8,14 +8,24 @@ const PLAIN = new RegExp(`^\\W*(?:(?:um|uh|euh)\\W+)?${CALL}(?:${NAMES})\\b`, "i
 // A word that sounds like the name counts only after a greeting, and never when it is somebody's name.
 const FAST = /^\W*(?:(?:hey|hay|ey|ay|hej)\W+(?!georges\b)(?:ch|j|g|dr)[aeiou]{1,2}(?:r?[vfgjb]|rd)[aeiou]{1,2}r?[sz]\b|page\W?(?:office|artists|ar[vg]?[ie]s)\b)/i;
 
+const GAP = "[^\\p{L}\\p{N}]";
 /** Names as a piece of a pattern: only letters and digits of them, and any marks between the words. */
 const piece = (names) => (Array.isArray(names) ? names : []).slice(0, 80).map((n) => (String(n).slice(0, 40).match(/[\p{L}\p{N}]+/gu) ?? []).join("\\W*")).filter(Boolean).join("|");
 
+/** The other name anywhere in a sentence. */
+export const saysOwn = (text) => { const mine = piece(given.names); return mine !== "" && new RegExp(`(?<![\\p{L}\\p{N}])(?:${mine})(?![\\p{L}\\p{N}])`, "iu").test(String(text ?? "")); };
+
+let given = {};
+/** The user's other name for this process; without `own` the checks use it. */
+export const setOwn = (own) => { given = { names: own?.names ?? [], greeted: own?.greeted ?? [] }; };
+export const ownName = () => given;
+
 /** `own`: the other name the user gave it (OwnName.swift): `names` count like Jarvis, `greeted` are everyday words and need a "hey". */
-export function isCalled(text, { names, greeted } = {}) {
+export function isCalled(text, { names, greeted } = given) {
   const t = String(text ?? ""), mine = piece(names), words = piece(greeted);
-  return PLAIN.test(t) || FAST.test(t) || (mine !== "" && new RegExp(`^\\W*(?:(?:um|uh|euh)\\W+)?${CALL}(?:${mine})(?![\\p{L}\\p{N}])`, "iu").test(t))
-    || (words !== "" && new RegExp(`^\\W*(?:hey|hay|hi|hello|ok|okay|hé|salut)\\W+(?:${words})(?![\\p{L}\\p{N}])`, "iu").test(t));
+  // \W knows no letters but a to z: with a name in another script it would swallow whole words.
+  const hey = (one) => new RegExp(`^${GAP}*(?:(?:um|uh|euh)${GAP}+)?${one}(?![\\p{L}\\p{N}])`, "iu");
+  return PLAIN.test(t) || FAST.test(t) || (mine !== "" && hey(`${CALL.replaceAll("\\W", GAP)}(?:${mine})`).test(t)) || (words !== "" && hey(`(?:hey|hay|hi|hello|ok|okay|hé|salut)${GAP}+(?:${words})`).test(t));
 }
 
 /** Sound as it comes over the wire (16 bit, 16 kHz, one channel, base64), for the recogniser. */

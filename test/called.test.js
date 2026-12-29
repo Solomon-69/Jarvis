@@ -22,3 +22,10 @@ test("another name the user gave it is heard, everyday words only after hey", ()
   for (const s of ["never open that", "the zephyr blows", "Zephyrs are winds", "open Safari"]) assert.equal(isCalled(s, own), false, s);
   assert.equal(isCalled("Zephyr, stop"), false); assert.equal(isCalled("(anything", { names: ["(.*"] }), false);
 });
+
+test("a name in another script swallows no words, and the process keeps the name", async () => {
+  const { setOwn, saysOwn } = await import("../src/voice/called.js");
+  assert.equal(isCalled("Это был хороший день Макс", { names: ["Макс"] }), false); assert.equal(isCalled("Hey Макс, привет", { names: ["Макс"] }), true);
+  setOwn({ names: ["Zephyr"] }); assert.equal(isCalled("Hey Zephyr"), true); assert.equal(saysOwn("open it, Zephyr"), true);
+  setOwn(null); assert.equal(isCalled("Hey Zephyr"), false); assert.equal(saysOwn("Zephyr"), false);
+});

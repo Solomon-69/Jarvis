@@ -4,6 +4,7 @@
 //   runtime/<id>/node_modules/…   the sherpa-onnx addon (downloaded with the first model)
 //   models/<id>/…                 a downloaded model, unpacked
 //   custom.json                   the models the user added
+import { ownName } from "./called.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fork } from "node:child_process";
@@ -246,7 +247,7 @@ export class VoiceModels {
 
   /** What a task does: the names of its files, folders and notes are listened for too (task-names.js). */
   saw(ev) { if (this.ofTask.see(ev)) this.tellNames(); }
-  tellNames() { const w = this.worker; if (w?.child.connected) w.child.send({ type: "names", list: [...new Set([...this.ofTask.list, ...(this.onScreen ?? [])])] }); }
+  tellNames() { const w = this.worker; if (w?.child.connected) w.child.send({ type: "own", own: ownName() }); if (w?.child.connected) w.child.send({ type: "names", list: [...new Set([...this.ofTask.list, ...(this.onScreen ?? [])])] }); }
 
   /** `text` was a request that is carried out: its voice is the user's (whose.js). */
   meant(text) { const w = this.worker; if (w?.child.connected) w.child.send({ type: "meant", text: String(text ?? "") }); }

@@ -42,7 +42,7 @@ final class NameTraining: ObservableObject {
         await withTaskGroup(of: [String].self) { group in
             func add() { if next < clips.count, !Task.isCancelled { let c = clips[next]; next += 1; group.addTask { await Self.hear(c, name, locale) } } }
             for _ in 0..<Self.workers { add() }
-            for await heard in group { found += heard; over += 1; state = .learning(Double(over) / Double(clips.count)); add() }
+            for await heard in group { found += heard; over += 1; if !Task.isCancelled { state = .learning(Double(over) / Double(clips.count)) }; add() }
         }
         guard !Task.isCancelled else { return }
         guard !found.isEmpty else { state = .failed; return }
@@ -107,7 +107,7 @@ enum SpokenClip {
             got.lock.withLock { got.all.append(p); got.last = Date() }
         }
         // The end is not told by every voice: it is there when nothing more has come for a moment (the sound is made far faster than it lasts).
-        while Date().timeIntervalSince(began) < 6 {
+        while Date().timeIntervalSince(began) < 6, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(40))
             if got.lock.withLock({ !got.all.isEmpty && Date().timeIntervalSince(got.last) > 0.25 }) { break }
         }
