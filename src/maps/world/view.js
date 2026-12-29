@@ -15,7 +15,7 @@ export function pointOf(view, lat, lon, width) {
 export const placeAt = (view, x, y) => toPlace((x + view.x) / view.size, (y + view.y) / view.size);
 
 /** Google's blue for water, in the older and the newer style. */
-export const isWater = (r, g, b) => b > 205 && b - r > 40 && g > 185 && b >= g - 2;
+export const isWater = (r, g, b) => b > 205 && b - r > 40 && g > 165 && b >= g - 2;
 
 /** Points of the picture with what is there: 1 water, -1 land, evenly spread. `pixels`: {data, width, height, channels}, `scale` pixels to a point. */
 export function samplesOf(pixels, scale = 1, across = 64) {
@@ -40,11 +40,12 @@ export function fit(samples, x, y, size, every = 1) {
   return wet && dry ? (wetOk / wet + dryOk / dry) / 2 : 0;
 }
 
-function refine(samples, start, { moves, rounds }) {
+function refine(samples, start, { moves, rounds, fixed }) {
   let best = { ...start, score: fit(samples, start.x, start.y, start.size) }, step = moves;
   for (let r = 0; r < rounds; r++) {
     let better = false;
     for (const [dx, dy, ds] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 1, 0], [-1, -1, 0], [1, -1, 0], [-1, 1, 0]]) {
+      if (ds && fixed) continue; // the size is known
       const size = best.size * (1 + ds * step.size), k = size / best.size, cx = start.w / 2, cy = start.h / 2;
       const x = (best.x + cx) * k - cx + dx * step.at, y = (best.y + cy) * k - cy + dy * step.at, score = fit(samples, x, y, size);
       if (score > best.score) { best = { ...best, x, y, size, score }; better = true; }
@@ -56,9 +57,10 @@ function refine(samples, start, { moves, rounds }) {
 }
 
 /** The view of a picture, or null when its coasts don't settle it. `near`: a view it cannot be far from (after a zoom). `sizes`: how wide the world may be. */
-export function findView(samples, { width: w, height: h, near, sizes, sure = 0.9 } = {}) {
+export function findView(samples, { width: w, height: h, near, sizes, fixed, sure = 0.9 } = {}) {
   const tries = [];
-  if (near) for (const k of [0.8, 0.9, 1, 1.1, 1.25]) tries.push({ x: (near.x + (near.at?.x ?? w / 2)) * k - (near.at?.x ?? w / 2), y: (near.y + (near.at?.y ?? h / 2)) * k - (near.at?.y ?? h / 2), size: near.size * k, w, h });
+  if (near && fixed) tries.push({ x: near.x, y: near.y, size: near.size, w, h });
+  else if (near) for (const k of [0.8, 0.9, 1, 1.1, 1.25]) tries.push({ x: (near.x + (near.at?.x ?? w / 2)) * k - (near.at?.x ?? w / 2), y: (near.y + (near.at?.y ?? h / 2)) * k - (near.at?.y ?? h / 2), size: near.size * k, w, h });
   else {
     const found = [];
     for (const size of sizes ?? Array.from({ length: 13 }, (_, i) => 256 * 2 ** (i / 4))) {
@@ -71,6 +73,6 @@ export function findView(samples, { width: w, height: h, near, sizes, sure = 0.9
     tries.push(...found.sort((a, b) => b.score - a.score).slice(0, 24));
   }
   let best = null;
-  for (const t of tries) { const r = refine(samples, t, { moves: { at: near ? 8 : 10, size: 0.06 }, rounds: 60 }); if (!best || r.score > best.score) best = r; }
+  for (const t of tries) { const r = refine(samples, t, { moves: { at: near ? 8 : 10, size: 0.06 }, rounds: 60, fixed }); if (!best || r.score > best.score) best = r; }
   return best && best.score >= sure ? { x: best.x, y: best.y, size: best.size, score: best.score } : null;
 }

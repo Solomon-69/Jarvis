@@ -1,0 +1,102 @@
+// A round of GeoGuessr in as few looks as a good player needs: `look` turns once around and brings three pictures; `pin` sets the pin by coordinates
+// (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
+// It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
+import { placePin } from "../../maps/pin.js";
+
+const WIDE = 1000, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const SITE = "Safari";
+/** Which third of the circle is in front, counted from where the round began. */
+const turned = new WeakMap();
+
+const lines = async (x, app) => String(await x.ax(app)).split("\n").map((l) => l.trim());
+const has = (ls, re) => ls.some((l) => re.test(l));
+const TO_PIN = /button(?: \(disabled\))? (?:PLACE YOUR PIN|GUESS$)/i, GO_ON = /button (?:NEXT|VIEW RESULTS|SUMMARY)\b/i;
+
+async function until(x, app, right, ms) {
+  for (const end = Date.now() + ms; ;) {
+    const ls = await lines(x, app);
+    if (right(ls)) return ls;
+    if (Date.now() > end) return null;
+    await sleep(POLL_MS);
+  }
+}
+
+async function turn(x, app, thirds) {
+  const w = await x.windowFrame(app), y = w.y + w.height * HEIGHT, half = (w.width * THIRD) / 2, mid = w.x + w.width / 2, way = Math.sign(thirds);
+  for (let i = 0; i < Math.abs(thirds); i++) await x.dragPoints(app, [mid + way * half, y], [mid - way * half, y]);
+  turned.set(x, (((turned.get(x) ?? 0) + thirds) % 3 + 3) % 3);
+}
+
+const shot = async (x, app) => { const r = await x.capture(app, false, WIDE, "jpeg", 0.72); return { data: r.png, mimeType: "image/jpeg", width: r.width }; };
+
+/** Three pictures, a third of the circle to the right between them: together all there is to see. */
+async function around(x, app, stop) {
+  turned.set(x, 0);
+  const all = [await shot(x, app)];
+  for (let i = 1; i < 3; i++) { stop(); await turn(x, app, 1); await sleep(SETTLE_MS); all.push(await shot(x, app)); }
+  return all;
+}
+
+/** After the guess: the points, once they no longer count up. */
+async function points(x, app) {
+  const after = (ls, name) => { const i = ls.findIndex((l) => new RegExp(`Value: ${name}$`).test(l)); return i < 0 ? null : /Value: ([\d.,\s]+)/.exec(ls.slice(i + 1, i + 5).find((l) => /Value: [\d.,\s]+$/.test(l)) ?? "")?.[1].trim() ?? null; };
+  const there = await until(x, app, (ls) => has(ls, GO_ON), 6000);
+  if (!there) return null;
+  let was = null;
+  for (let i = 0; i < 14; i++) {
+    const ls = await lines(x, app), now = after(ls, "SCORE");
+    if (now && now === was) return { points: now, distance: after(ls, "DISTANCE"), last: has(ls, /button (?:VIEW RESULTS|SUMMARY)\b/i) };
+    was = now;
+    await sleep(POLL_MS * 1.5);
+  }
+  return { points: was, distance: null, last: false };
+}
+
+const ALL = "Three pictures, together the full circle: ahead, then each a third further right.";
+
+export async function runGeo(args = {}, { rt, signal } = {}) {
+  const x = rt?.engine?.x ?? rt?.executor;
+  if (!x?.capture) return { text: "error: this works only with the browser on this Mac" };
+  const a = typeof args === "string" ? { look: args } : args, app = a.app ?? SITE, t0 = Date.now(), said = [];
+  const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
+  try {
+    if (!a.pin) {
+      if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: "error: no round is open: open a map's page, press Play and wait for the street picture" };
+      if (Array.isArray(a.read)) {
+        const [n, px, py] = a.read.map(Number), w = await x.windowFrame(app), k = w.width / WIDE;
+        await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1);
+        await sleep(SETTLE_MS);
+        for (let i = 0; i < 3; i++) await x.scroll(app, [px * k, py * k], "up", 0.1);
+        await sleep(FRESH_MS);
+        const picture = await shot(x, app);
+        for (let i = 0; i < 3; i++) await x.scroll(app, [px * k, py * k], "down", 0.1);
+        return { text: `ok: picture ${n}, closer`, images: [picture] };
+      }
+      if (a.go) {
+        const times = Math.max(1, Math.min(MOST_STEPS, Math.round(Number(a.times) || 4)));
+        if (turned.get(x)) { await turn(x, app, ((4 - turned.get(x)) % 3) - 1); await sleep(SETTLE_MS); }
+        for (let i = 0; i < times; i++) { stop(); await x.key(app, /back/i.test(a.go) ? "down" : "up"); await sleep(GO_MS); }
+        said.push(`moved ${times} times ${/back/i.test(a.go) ? "back" : "ahead"} along the road`);
+      }
+      await sleep(FRESH_MS);
+      return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${ALL}`, images: await around(x, app, stop) };
+    }
+    said.push(await placePin(x, app, { pin: a.pin, zoom: a.zoom }, { signal, log: (m) => rt.log?.(m) }));
+    if (!(await until(x, app, (ls) => has(ls, /button GUESS$/i), 1500))) return { text: `error: ${said[0]}, but the page did not take it` };
+    if (a.guess === false) return { text: `ok: ${said.join("; ")}; not guessed yet`, images: [await shot(x, app)] };
+    stop();
+    await x.key(app, "space");
+    const r = await points(x, app);
+    if (!r) return { text: `ok: ${said[0]}, guessed; the page shows no result yet (others may still be guessing)`, images: [await shot(x, app)] };
+    said.push(`${r.points} points${r.distance ? `, distance ${r.distance}` : ""}`);
+    rt.log?.(`geo: ${said.join("; ")} in ${Date.now() - t0} ms`);
+    if (a.next === false) return { text: `ok: ${said.join("; ")}` };
+    stop();
+    await x.key(app, "space");
+    if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen.`, images: [await shot(x, app)] }; }
+    if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)] };
+    await sleep(FRESH_MS);
+    return { text: `ok: ${said.join("; ")}. Next round. ${ALL}`, images: await around(x, app, stop) };
+  } catch (e) { return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
+}

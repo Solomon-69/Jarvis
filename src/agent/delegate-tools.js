@@ -89,6 +89,7 @@ export class DelegateTools {
     stageOf(this).show(name, args, r);
     const out = text(r.text, r.text.startsWith("error"));
     if (r.image) out.content.push({ type: "image", data: r.image.toString("base64"), mimeType: imageSize(r.image)?.mime ?? "image/png" }); // slides: a look at its own work
+    for (const i of r.images ?? []) out.content.push({ type: "image", data: i.data.toString("base64"), mimeType: i.mimeType });
     return out;
   }
 

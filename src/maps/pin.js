@@ -1,0 +1,98 @@
+// {pin: [lat, lon]}: a place on the small map of a game page, computed instead of searched for. The coasts in a picture of the map tell which part
+// of the world it shows (world/view.js); one turn of the wheel doubles Google's world about the pointer; so the wheel is turned over the place
+// itself, the coasts are looked at once more half way, and the click lands where the coordinates are. A place in the water is moved to the nearest land.
+import { decodePng } from "../executor/native/png.js";
+import { isLand } from "./world/land.js";
+import { findView, pointOf, samplesOf } from "./world/view.js";
+
+const LEVEL = 9, HALFWAY = 5, TURN_MS = 140, GROW_MS = 320, TAKEN_MS = 260, KM_PER_DEGREE = 111.2;
+const WORLDS = [512, 1024, 2048, 4096, 8192];
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** Google's zoom is whole numbers: a world measured as 1022 points is 1024. */
+const whole = (size) => 256 * 2 ** Math.round(Math.log2(size / 256));
+
+/** The place itself, or the nearest land to it within about 300 km. */
+export function onLandNear(lat, lon) {
+  if (isLand(lat, lon)) return { lat, lon, moved: 0 };
+  for (let km = 5; km <= 300; km += 5) for (let a = 0; a < 360; a += 15) {
+    const p = { lat: lat + (km / KM_PER_DEGREE) * Math.cos(a * Math.PI / 180), lon: lon + (km / KM_PER_DEGREE / Math.max(0.1, Math.cos(lat * Math.PI / 180))) * Math.sin(a * Math.PI / 180) };
+    if (isLand(p.lat, p.lon)) return { ...p, moved: km };
+  }
+  return { lat, lon, moved: 0, sea: true };
+}
+
+/** The coordinates of a pin step, or an error that says what is missing. */
+export function coordinates(pin) {
+  const [lat, lon] = Array.isArray(pin) ? pin.map(Number) : pin && typeof pin === "object" ? [Number(pin.lat), Number(pin.lon ?? pin.lng)] : String(pin ?? "").split(/[,\s]+/).map(Number);
+  if (!(Math.abs(lat) <= 85 && Math.abs(lon) <= 180)) throw new Error("pin needs latitude and longitude: {pin: [48.85, 2.35]}");
+  return { lat, lon };
+}
+
+/** Where the game's map lies in the window: the last map of the page (the first is the street picture). */
+async function boxOf(x, app) {
+  const at = String(await x.ax(app)).split("\n").map((l) => /^\s*(\d+) map\b/.exec(l)?.[1]).filter(Boolean).map(Number).at(-1);
+  if (at === undefined) throw new Error("there is no map on this page");
+  const [e, w] = await Promise.all([x.op("element", { app, index: at }, 3000), x.windowFrame(app)]);
+  if (!(e.width > 0)) throw new Error("the map could not be measured");
+  return { left: Math.round(e.left - w.x), top: Math.round(e.top - w.y), width: Math.floor(e.width), height: Math.floor(e.height), window: w.width };
+}
+
+/** The map's own part of a picture of the window, as points of water and land. */
+async function seen(x, app, box) {
+  const shot = await x.capture(app, false, box.window), im = decodePng(shot.png), c = im.data.length / (im.width * im.height), { width: w, height: h } = box, data = Buffer.alloc(w * h * c);
+  for (let y = 0; y < h; y++) im.data.copy(data, y * w * c, ((y + box.top) * im.width + box.left) * c, ((y + box.top) * im.width + box.left + w) * c);
+  return samplesOf({ data, width: w, height: h, channels: c });
+}
+
+/** The view with Google's exact size, its corner fitted to that. */
+function exact(samples, box, view) {
+  const size = whole(view.size), k = size / view.size, cx = box.width / 2, cy = box.height / 2;
+  const fitted = findView(samples, { width: box.width, height: box.height, near: { x: (view.x + cx) * k - cx, y: (view.y + cy) * k - cy, size }, fixed: true, sure: 0.85 });
+  return fitted ?? { ...view, x: (view.x + cx) * k - cx, y: (view.y + cy) * k - cy, size };
+}
+
+export async function placePin(x, app, step, { signal, on = async () => {}, log = () => {} } = {}) {
+  const asked = coordinates(step.pin), to = onLandNear(asked.lat, asked.lon), level = Math.min(16, Math.max(3, Math.round(Number(step.zoom) || LEVEL)));
+  const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("aborted"); }, t0 = Date.now();
+  let box = await boxOf(x, app);
+  const turn = async (at, way) => { stop(); await x.scroll(app, [box.left + at.x, box.top + at.y], way, 0.1); await sleep(TURN_MS); };
+  await turn({ x: box.width / 2, y: box.height / 2 }, "down"); // the pointer on it makes it grow
+  await sleep(GROW_MS);
+  box = await boxOf(x, app);
+  let view = null;
+  for (let i = 0; i < 4 && !view; i++) {
+    if (i) for (let k = 0; k < 4; k++) await turn({ x: box.width / 2, y: box.height / 2 }, "down");
+    if (i) await sleep(GROW_MS);
+    const s = await seen(x, app, box), found = findView(s, { width: box.width, height: box.height, sizes: WORLDS });
+    if (found) view = exact(s, box, found);
+  }
+  if (!view) throw new Error("the map could not be recognised: zoom it out until coasts are to be seen, then again");
+  let at = pointOf(view, to.lat, to.lon, box.width);
+  const inside = (p) => p.x > 4 && p.y > 4 && p.x < box.width - 4 && p.y < box.height - 4;
+  if (!inside(at)) throw new Error("the place is outside the part of the map that is shown: zoom the map out first");
+  let now = Math.log2(view.size / 256), checked = false;
+  while (now < level) {
+    await turn(at, "up"); now++;
+    // The world has doubled about the pointer.
+    view = { size: view.size * 2, x: (view.x + at.x) * 2 - at.x, y: (view.y + at.y) * 2 - at.y };
+    if (!checked && now >= HALFWAY) {
+      checked = true;
+      await sleep(GROW_MS);
+      const s = await seen(x, app, box), better = findView(s, { width: box.width, height: box.height, near: view, fixed: true, sure: 0.93 });
+      if (better) { view = better; const p = pointOf(view, to.lat, to.lon, box.width); if (inside(p)) at = p; }
+    }
+  }
+  await sleep(GROW_MS);
+  stop();
+  await on("click", null, [box.left + at.x, box.top + at.y], "the map");
+  const w = await x.windowFrame(app);
+  // Straight to the page: a press by its element does nothing on a drawn map. Just after a zoom the map swallows a click, so it is looked at whether it took it.
+  for (let i = 0; i < 4; i++) {
+    stop();
+    await x.clickPoint(app, [w.x + box.left + at.x, w.y + box.top + at.y]);
+    await sleep(TAKEN_MS);
+    if (!/PLACE YOUR PIN/i.test(String(await x.ax(app)))) break;
+  }
+  log(`pin: ${Date.now() - t0} ms, zoom ${level}${checked ? "" : ", not checked half way"}`);
+  return `pin at ${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}${to.moved ? ` (moved ${to.moved} km out of the water)` : to.sea ? " (open sea: no land near)" : ""}`;
+}

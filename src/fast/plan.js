@@ -232,7 +232,7 @@ export async function fastAct(run, args = {}, view, live = null, done = []) {
       continue;
     }
     if (next.look) {
-      const r = await lookStep(run, row.take().look, ++n); said.push(r.said); ended = null; looked = true; ok = r.ok; if (ok) feed.ran = next.raw + 1; continue;
+      const r = await lookStep(run, row.take().look, ++n); said.push(r.said); more.push(...(r.pictures ?? [])); ended = null; looked = true; ok = r.ok; if (ok) feed.ran = next.raw + 1; continue;
     }
     const app = next.app, g = new Group(run, row, app, feed);
     if (!g.fill()) { ok = false; said.push(g.veto); break; }
