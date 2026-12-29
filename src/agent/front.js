@@ -6,6 +6,7 @@
 // app it opened to the front before it answers, as activate_app does: a window raise where the
 // executor has one (Windows), else the platform's foreground open (macOS `open`).
 import { openApp } from "./tools.js";
+import { hands } from "../hands.js";
 
 const OPEN = /打开|开启|启动|打開|開啟|啟動|\b(open|launch|start)\b/i;
 export const asksOpen = (said = []) => said.some((s) => typeof s === "string" && OPEN.test(s));
@@ -25,7 +26,7 @@ export function toShow(said, verifier) {
 // answer stands even when the raise fails. Returns the app shown, or null.
 export async function showOpened(run) {
   const app = toShow(run.said, run.verifier);
-  if (!app) return null;
+  if (!app || hands.unseen) return null; // asked for out of sight (out-of-sight.js)
   const x = run.rt.engine?.x;
   try {
     await run.rt.run(async () => {

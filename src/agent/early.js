@@ -15,7 +15,7 @@
 //   - undo closes only an app this opened whose window the user has not touched since (its accessibility text
 //     is unchanged), the way its close button does; it never kills a process.
 import { openApp } from "./tools.js";
-import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js"; import { watched } from "./opened.js";
+import { worksInFront } from "./stage.js"; import { clearStageOf } from "./clear-stage.js"; import { unseenAsked } from "./out-of-sight.js"; import { watched } from "./opened.js";
 import { darwinApps } from "./early-apps.js";
 
 const POLITE = String.raw`(?:请你?|帮我|帮忙|麻烦你?|给我|你)*`;
@@ -139,12 +139,12 @@ export class EarlyActions {
 
   async open(action) {
     const x = this.rt.engine?.x;
-    const t0 = this.now();
+    const t0 = this.now(), front = worksInFront(this.rt) && !unseenAsked(action.text);
     try {
-      if (worksInFront(this.rt)) void clearStageOf(this.rt).for(action.app, action.text);
+      if (front) void clearStageOf(this.rt).for(action.app, action.text);
       action.launched = !(await this.running(action.app));
       await this.rt.run(async () => {
-        await watched(this.rt, "open_app", { app: action.app }, () => this.launch(action.app, { front: worksInFront(this.rt) }));
+        await watched(this.rt, "open_app", { app: action.app }, () => this.launch(action.app, { front }));
         // Windows starts a background app on its first read; the text read is what an untouched window shows (undo).
         action.seen = await x?.ax?.(action.app).catch(() => null);
       }, { reset: false, app: action.app, label: `Jarvis early open_app ${action.app}` });

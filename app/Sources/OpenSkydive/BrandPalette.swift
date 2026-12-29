@@ -15,6 +15,14 @@ enum BrandPalette {
     // The mark (BrandRing.swift), from its lit side to its deep side.
     static let blueMark = Mark(tip: 0xa9c3ff, sky: 0x3c68dc, azure: 0x2149b8, tail: 0x17348c, shadow: 0x040c2c)
     static let orangeMark = Mark(tip: 0xffd3bd, sky: 0xe88a68, azure: 0xd97757, tail: 0xc6552f, shadow: 0x431a08)
+    /// The pointers of parts that run at the same time (SecondPointers): apart from each other and from the two above.
+    static let parts = [
+        Mark(tip: 0xb8f5d3, sky: 0x35c47e, azure: 0x1fa566, tail: 0x12784a, shadow: 0x04281a),
+        Mark(tip: 0xffc6e4, sky: 0xee5fae, azure: 0xd83f94, tail: 0xa32a6e, shadow: 0x360a23),
+        Mark(tip: 0xfff0b0, sky: 0xf5c431, azure: 0xdfa912, tail: 0xa87c08, shadow: 0x382903),
+        Mark(tip: 0xdccbff, sky: 0x9a6cf0, azure: 0x7d4bdc, tail: 0x5a31aa, shadow: 0x1c0c3c),
+        Mark(tip: 0xd2f8ff, sky: 0x5cdcf2, azure: 0x33c0da, tail: 0x1b8499, shadow: 0x03272b),
+    ]
     static var mark: Mark { BrandTheme.shared.isClaude ? orangeMark : blueMark }
     static var sky: UInt32 { mark.sky }
     static var azure: UInt32 { mark.azure }

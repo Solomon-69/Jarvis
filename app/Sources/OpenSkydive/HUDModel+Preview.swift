@@ -70,6 +70,11 @@ extension HUDModel {
             activity = String(ui: "Allow Screen Recording and Accessibility first: without them Jarvis cannot see or click.")
             phase = .failed(activity)
             offersPermissions = true
+        case "showme":
+            // A task done out of sight (code show_me): the card offers Show me.
+            activity = Self.launchValue("--preview-result") ?? String(ui: "The list is in Notes.")
+            phase = .finished(true)
+            offersShow = true
         case "nomodel":
             // No brain is connected (code no_model): the card offers Choose.
             let line = AgentClient.noModelText

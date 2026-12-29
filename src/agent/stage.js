@@ -41,6 +41,7 @@ export function showsAt(name, args = {}, out = {}) {
   return SHOWN_IN[name] ? { app: SHOWN_IN[name] } : null;
 }
 
+const SIDE_BY_SIDE = 3, PLACED_MS = 1500;
 const quiet = (cmd, args, run) => new Promise((ok) => run(cmd, args, { timeout: 8000 }, (e) => ok(!e)));
 const NOTE = "function run([id]) { const n = Application('Notes'); n.notes.byId(id).show(); n.activate(); }";
 
@@ -53,12 +54,29 @@ export class Stage {
   /** Before a step in `app`: brings it up when the task was working elsewhere. */
   async enter(app) {
     const name = String(app ?? "").trim();
+    if (this.on && name) this.hands.unseen?.worked({ app: name });
     if (!this.on || !name || this.app === name.toLowerCase()) return false;
     this.app = this.hands.work = name.toLowerCase();
     // The person is busy, or went to an app of their own a moment ago: the work goes on behind it.
     if (this.hands.apart) return false;
     tidyOf(this.rt).opened(name);
     return this.raise(name);
+  }
+
+  /** Before parts that run at the same time: their apps are seen beside each other. `fixed`: a step names a place in a window by numbers, so no window may move now. */
+  async together(names, { fixed = false } = {}) {
+    const apps = [...new Map(names.map((a) => String(a ?? "").trim()).filter(Boolean).map((a) => [a.toLowerCase(), a])).values()];
+    if (!this.on || apps.length < 2) return apps.length ? this.enter(apps[0]) : false;
+    for (const app of apps) this.hands.unseen?.worked({ app });
+    const key = apps.map((a) => a.toLowerCase()).sort().join("|");
+    if (this.pairs === key && apps.some((a) => a.toLowerCase() === this.app)) return false; // they stand already
+    this.pairs = key; this.app = this.hands.work = apps.at(-1).toLowerCase();
+    if (this.hands.apart) return false;
+    await this.clear(apps);
+    for (const app of apps) await this.raise(app);
+    const tidy = this.tidy ?? tidyOf(this.rt);
+    if (!fixed && apps.length <= SIDE_BY_SIDE && tidy.pair) await Promise.race([tidy.pair(...apps).catch(() => null), new Promise((ok) => setTimeout(ok, PLACED_MS).unref())]);
+    return true;
   }
 
   /** How a web page opens (weblink.js openWeb): in the browser in front, or as before without the stage. */
@@ -71,33 +89,42 @@ export class Stage {
   /** Whether an app that is opened now comes to the front: not while the person has their hands on the Mac, nor, unless it was asked for, over an app they went to themselves. */
   async bring(asked = false) {
     if (!this.on) return asked;
+    if (this.hands.unseen) return false; // out of sight: also when the agent asks for the front
     await this.hands.pause();
     return asked || !this.hands.apart;
   }
 
   /** `app` was opened in front already. */
-  is(app) { this.app = String(app ?? "").toLowerCase(); if (this.app) this.hands.work = this.app; if (this.on && !this.hands.apart) tidyOf(this.rt).opened(app); }
+  is(app) { if (this.on && app) this.hands.unseen?.worked({ app: String(app) }); this.app = String(app ?? "").toLowerCase(); if (this.app) this.hands.work = this.app; if (this.on && !this.hands.apart) tidyOf(this.rt).opened(app); }
 
   /** After a direct tool: shows what it made or looked at. Not waited for; in the order the tools ran. */
   show(name, args, out) {
     const at = this.on ? showsAt(name, args, out) : null;
     if (!at) return false;
+    this.hands.unseen?.worked(at);
     this.last = this.last.then(async () => {
       this.app = at.app.toLowerCase();
-      if (this.hands.apart) return false;
-      // Something new on the desktop is seen on the desktop itself, with nothing before it.
-      if (at.folder && dirname(at.folder) === join(homedir(), "Desktop")) { if (await clearStageOf(this.rt).for(null, heardText())) return true; }
-      else void clearStageOf(this.rt).for(at.app, heardText());
-      if (at.note) return (await quiet("osascript", ["-l", "JavaScript", "-e", NOTE, at.note], this.run)) || this.raise(at.app);
-      if (at.folder) {
-        const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;
-        const r = typeof this.rt?.executor?.op === "function" ? await this.rt.executor.op("showfolder", { path: dir }, 4000).catch(() => null) : null; // one window for all its folders
-        if (r?.window) openedOf(this.rt).made({ window: r.window });
-        return (r && !r.error) || watched(this.rt, "show", { app: "Finder" }, () => quiet("open", [dir], this.run));
-      }
-      return this.raise(at.app);
+      return this.hands.apart ? false : this.bringPlace(at);
     }).catch(() => false);
     return true;
+  }
+
+  /** The screen is made free for these apps together. */
+  async clear(apps) { return clearStageOf(this.rt).for(apps, heardText() || "show me what you did").catch(() => false); }
+
+  /** Brings up what `at` names: a note, a folder, or an app. */
+  async bringPlace(at, { clear = true } = {}) {
+    // Something new on the desktop is seen on the desktop itself, with nothing before it.
+    if (clear && at.folder && dirname(at.folder) === join(homedir(), "Desktop")) { if (await clearStageOf(this.rt).for(null, heardText())) return true; }
+    else if (clear) void clearStageOf(this.rt).for(at.app, heardText());
+    if (at.note) return (await quiet("osascript", ["-l", "JavaScript", "-e", NOTE, at.note], this.run)) || this.raise(at.app);
+    if (at.folder) {
+      const dir = existsSync(at.folder) && !statSync(at.folder).isDirectory() ? dirname(at.folder) : at.folder;
+      const r = typeof this.rt?.executor?.op === "function" ? await this.rt.executor.op("showfolder", { path: dir }, 4000).catch(() => null) : null; // one window for all its folders
+      if (r?.window) openedOf(this.rt).made({ window: r.window });
+      return (r && !r.error) || watched(this.rt, "show", { app: "Finder" }, () => quiet("open", [dir], this.run));
+    }
+    return this.raise(at.app);
   }
 }
 

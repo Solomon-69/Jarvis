@@ -90,6 +90,7 @@ extension HUDModel {
             if code == "nothing" { rest(run); return } // the words asked for nothing: nothing shows
             offersModel = code == "no_model" // fixed under Settings › Model
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
+            offersShow = ok && code == "show_me" // before the end is drawn: a card with a button always comes (shows)
             finish(run, ok: ok, text: text)
         }
     }

@@ -683,6 +683,9 @@
 "Connect a brain" = "连接大脑";
 "Stopped listening" = "已停止聆听";
 "Open Settings > Model" = "打开“设置 › 模型”";
+"Show me" = "给我看";
+"Show the windows of this task" = "显示这项任务的窗口";
+"The list is in Notes." = "清单在备忘录里。";
 "Choose" = "选择";
 "Pick another model under Settings › Model." = "请在“设置 › 模型”中选择另一个模型。";
 "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones." = "当你的话语提到某项任务时，代理会遵循的分步指南：包括你自己的和内置的。";

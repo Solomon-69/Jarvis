@@ -9,7 +9,7 @@ final class HUDController {
     let model: HUDModel
     let companion = CursorCompanion()
     /// The Mac's own pointer, which goes to each step while the blob is on (no agent cursor, no glow).
-    let pointer = RealPointer(), second = SecondPointer()
+    let pointer = RealPointer(), second = SecondPointers()
     let work = WorkState()
     /// "Hey Jarvis" while the app rests (HUDController+Wake).
     let wake = WakeWord.shared
@@ -131,7 +131,7 @@ final class HUDController {
             guard let self else { return }
             if settings.blob {
                 self.work.stepped()
-                if let point { self.blob.letThrough(point); settings.ownPointer ? self.second.glide(to: point, speed: settings.mouseSpeed) : self.pointer.glide(to: point, speed: settings.mouseSpeed) }
+                if let point { self.blob.letThrough(point); settings.ownPointer ? self.second.glide(id: id, to: point, speed: settings.mouseSpeed) : self.pointer.glide(to: point, speed: settings.mouseSpeed) }
             } else {
                 self.companion.follow(id: id, agent: agent, point: point, label: label)
             }

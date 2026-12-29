@@ -83,11 +83,11 @@ final class OutputExpiry {
     /// The setting, or longer for a reply the user asked to see again.
     var seconds: TimeInterval {
         let set = TimeInterval(settings.messageSeconds)
-        if model.outputOpen { return max(set, Self.opened) }
+        if model.outputOpen || model.offersShow { return max(set, Self.opened) }
         if model.words.hasSuffix("?") { return max(set, Self.asked) }
         return max(settings.blob ? min(set, Self.reading(model.words)) : set, TimeInterval(model.recall.hold))
     }
-    /// The whole transcript, once the pointer has left it; and a question of Jarvis's that nobody answers.
+    /// The whole transcript, once the pointer has left it, and an answer with "Show me" beside it; and a question of Jarvis's that nobody answers.
     static let opened: TimeInterval = 30, asked: TimeInterval = 60
 
     /// The time somebody needs to read it: a second to notice it and 0.3 for each word, 4 to 15 (Solomon, 29 Dec 2026).

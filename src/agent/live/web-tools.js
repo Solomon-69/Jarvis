@@ -18,7 +18,7 @@ export async function runWebGo(args = {}, { rt } = {}) {
   const url = there.url ?? args.url, heard = there.was ? ` (heard as ${there.was}, which does not exist)` : "";
   const x = rt?.engine?.x, app = (await whichBrowser("open_app")).app, target = webTarget(app, { url });
   if (target.error) return { text: `error: ${target.error}` };
-  if (!hands.apart) tidyOf(rt).opened(app);
+  if (!hands.apart) tidyOf(rt).opened(app); else hands.unseen?.worked({ app });
   if (typeof x?.go !== "function") return { app, text: await openWeb(app, target, { x }) };
   openedOf(rt); // from the first page on it is known whose it is
   const tab = await tabFor(x, app, url, { asked: args.tab });

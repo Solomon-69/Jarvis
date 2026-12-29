@@ -69,7 +69,7 @@ struct OutputCard: View {
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// "Choose", "Allow" or "Turn on" stands behind the text.
-    private var offersButton: Bool { !model.outputOpen && (model.offersModel || model.offersPermissions || model.offersBrowser != nil) }
+    private var offersButton: Bool { !model.outputOpen && (model.offersModel || model.offersPermissions || model.offersBrowser != nil || model.offersShow) }
 
     /// The transcript, or the activity line alone when nothing was noted (a voice error never starts a run).
     private var lines: [String] { model.transcript.isEmpty ? [model.activity] : model.transcript }
@@ -154,6 +154,7 @@ struct OutputCard: View {
                 if model.offersModel && !model.outputOpen { chooseModel }
                 if model.offersPermissions && !model.outputOpen { allow }
                 if let id = model.offersBrowser, !model.outputOpen { turnOn(id) }
+                if model.offersShow && !model.outputOpen { showWork }
                 if model.phase == .running {
                     PillChevron(open: model.outputOpen).foregroundStyle(.secondary)
                 }
@@ -190,6 +191,18 @@ struct OutputCard: View {
         .buttonStyle(.plain)
         .fixedSize()
         .help("Open the permissions page")
+    }
+
+    /// A task was done out of sight: one press brings its windows up, laid out.
+    private var showWork: some View {
+        Button { model.showWork() } label: {
+            Text("Show me").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Show the windows of this task")
     }
 
     /// A task refused in a browser that is off (issue #65): one press asks to confirm, then turns that browser on.
