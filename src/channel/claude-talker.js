@@ -71,8 +71,8 @@ export class Talker {
     });
   }
 
-  /** A new session, ready before the next question: starting one takes about a second. */
-  renew() { this.stop(); this.warm(); }
+  /** A new session, ready before the next question: starting one takes about a second. A question still open ends without an answer, so that the next one never waits behind it. */
+  renew() { this.stop(); this.answered?.(null); this.warm(); }
 
   stop() { this.timers.clearTimeout(this.idle); const c = this.child; this.child = null; c?.kill(); }
 }

@@ -1,4 +1,6 @@
 import test from "node:test";
+import { EventEmitter } from "node:events";
+import { Talker } from "../src/channel/claude-talker.js";
 import assert from "node:assert/strict";
 import { judge, judged, lookedFurther, narrowed, spotted } from "../src/agent/geoguessr/place.js";
 
@@ -39,4 +41,14 @@ test("the spot is found on the map, closer and once more", async () => {
   assert.deepEqual(await run(["a\nSPOT 700 410", null]), [[700, 410], 16, [[700, 410, 3]]]);
   assert.deepEqual(await run(["OUT", "OUT"]), [null, 11, [[735, 478, -2]]]);
   assert.deepEqual(await run(["a\nSPOT 700 410"], { since: Date.now() - 36_000 }), [null, 13, []]);
+});
+test("a question that is too late does not hold up the next one", async () => {
+  const children = [], run = () => { const c = new EventEmitter(); c.stdin = { on() {}, write() { c.asked = true; } }; c.stdout = Object.assign(new EventEmitter(), { setEncoding() { return this; } }); c.kill = () => {}; children.push(c); return c; };
+  const t = new Talker({ bin: () => "claude", env: () => ({}), dir: "/tmp", fresh: 1, run });
+  const first = t.ask("a", "b"); await new Promise((ok) => setTimeout(ok, 5)); t.renew();
+  assert.equal(await first, null);
+  const second = t.ask("c", "d"); await new Promise((ok) => setTimeout(ok, 5));
+  const c = children.at(-1); assert.equal(c.asked, true);
+  c.stdout.emit("data", `${JSON.stringify({ type: "result", result: "x" })}\n`);
+  assert.equal(await second, "x"); t.stop();
 });

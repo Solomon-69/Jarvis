@@ -22,7 +22,7 @@ export async function judge(placer, pictures, { most = 7000, log = () => {} } = 
   let late;
   const said = await Promise.race([placer.ask("Where is this?", "A round of GeoGuessr has just opened.", pictures).catch(() => null), new Promise((ok) => { late = setTimeout(ok, most, null); })]);
   clearTimeout(late);
-  if (said) placer.renew?.();
+  placer.renew?.();
   const r = judged(said);
   log(`geo: judgement on ${pictures.length} pictures: ${r ? `${r.at.join(", ")} (${r.named ? "named" : r.read ? "to read" : "unnamed"}: ${r.says.slice(0, 90)})` : "none"} after ${Date.now() - from} ms`);
   return r;
@@ -43,9 +43,9 @@ export async function narrowed(placer, map, { streets, says, closer, log = () =>
     const left = SPOT_MS - (now() - since), from = now();
     if (left < 3000) break;
     let late;
-    const said = await Promise.race([placer.ask("Where on the map is this?", `Judged so far: ${says}`, [...streets, map.image]).catch(() => null), new Promise((ok) => { late = setTimeout(ok, Math.min(6000, left), null); })]);
+    const said = await Promise.race([placer.ask("Where on the map is this?", `Judged so far: ${says}`, [...streets, map.image]).catch(() => null), new Promise((ok) => { late = setTimeout(ok, Math.min(9000, left), null); })]);
     clearTimeout(late);
-    if (said) placer.renew?.();
+    placer.renew?.();
     const r = spotted(said, map.image);
     log(`geo: on the map, zoom ${map.zoom}: ${r === "out" ? "outside" : r ? `${r.at.join(" ")} (${r.says.slice(0, 90)})` : "none"} after ${now() - from} ms`);
     if (!r) break;
