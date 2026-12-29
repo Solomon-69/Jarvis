@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.0",
+  "line": "Stop is surer, and your accounts open without a wrong click.",
+  "changes": [
+   "Stop also ends a ChatGPT thought that has only just begun.",
+   "Say \"open my school Gmail\": it reads the account from Google's list and opens that inbox.",
+   "It never clicks the middle of a page because a tab has the same name.",
+   "\"Turn off your sounds\" means its own voice, not the sound of the Mac.",
+   "Settings show a shortcut key by key.",
+   "Dates like 2026-12-30 and times like 9:00-17:30 are said as people say them."
+  ]
+ },
+ {
   "version": "1.9",
   "line": "Jarvis has its own pointer, so your mouse stays yours while it works.",
   "changes": [
