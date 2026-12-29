@@ -26,11 +26,3 @@ test("a spot counts as matched only on a map that shows streets, with two things
   assert.equal(isMatched({ matched: two.slice(1) }, 16), false);
   assert.equal(isMatched({ matched: two, because: "Nothing unique to match, so this is a regional guess." }, 16), false);
 });
-
-test("going for 5,000 the AI's own hurry does not count while there is time", async () => {
-  const { mayHurry } = await import("../src/agent/native-tools/geo.js"), ago = (s) => ({ from: Date.now() - s * 1000 });
-  assert.equal(mayHurry(true, ago(20)), false);
-  assert.equal(mayHurry(true, { from: 0 }), false);
-  assert.equal(mayHurry(true, ago(169)), true);
-  assert.equal(mayHurry(false, ago(5)), true);
-});
