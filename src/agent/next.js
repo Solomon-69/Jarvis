@@ -50,7 +50,7 @@ const ADDS = /^\W*(?:(?:oh|ok(?:ay)?|hey|jarvis|please)\b[\s,]*)*(?:and|also|plu
 /** A question ends no work: it is answered beside it, or after it. */
 const QUESTION = /^\W*(?:(?:hey|ok(?:ay)?|jarvis|so|by the way)\b[\s,]*)*(?:what|which|who|whose|when|where|why|how|is|are|was|were|do|does|did|has|have|had|qu\w+|combien|o[uù]|cu[aá]\w+)\b/i;
 
-/** Do these words end the task at work, because they ask for something else? The newest order counts (Solomon, 29 Dec 2026): "Open the weather", said
+/** Do these words end the task at work, because they ask for something else? The newest order counts (29 Dec 2026): "Open the weather", said
  *  during a long task, is done at once. Only words that add something, or say that it can wait, stand in line. */
 export function replaces(text, running = "") {
   const t = String(text ?? "").replace(/\u2019/g, "'").trim();
