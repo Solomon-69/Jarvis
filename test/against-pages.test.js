@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cents, possiblePrices, possibleTimes, pricesIn, saysFree, timesIn } from "../src/agent/look-up/amounts.js";
-import { alsoRead, doubts, notRead, readFor, rowsOf, sourcesOf, wrote } from "../src/agent/look-up/against-pages.js";
+import { alsoRead, doubts, notRead, readFor, rowsOf, sourcesOf, undecided, wrote } from "../src/agent/look-up/against-pages.js";
 import { allRead, goOn } from "../src/agent/look-up/meanwhile.js";
 import { DelegateRun } from "../src/agent/delegate.js";
 
@@ -81,4 +81,10 @@ test("the words for the user wait until the pages are read, and then for the dou
   setTimeout(() => { zoo.text = "Adult £30, children free, 9:00-17:00"; done(""); }, 20);
   const r = await answer; assert.ok(!r.said); assert.match(r.content.at(-1).text, /C2: 77/); assert.equal(run.result, undefined);
   await allRead(rt, {}); // another task waits for nothing
+}));
+test("a day the user asked for is not left open", () => on(() => {
+  const ask = "a table with opening hours, the price and the day on which we go there", rows = rowsOf("textedit", { text: table("| Zoo | 9:00–17:00 | £30 | Free | To decide |", "| Castle | 9:00–17:00 | £30 | Free | Day 2 |", "| Total | | £60 | | |") });
+  assert.deepEqual(undecided(rows, ask), ["E2"]); assert.deepEqual(undecided(rows, "a table with the opening hours"), []);
+  const run = { said: [ask] }; readFor(run, [place("Zoo", "Adult £30, children free, 9:00-17:00"), place("Castle", "Adult £30, children free, 9:00-17:00")]);
+  run.written = { rows }; assert.match(doubts(run, {}), /^E2: the user asked for the day/); assert.equal(doubts(run, {}), "");
 }));
