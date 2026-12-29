@@ -3,7 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { placePin } from "../../maps/pin.js";
 
-const WIDE = 1000, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, GO_MS = 420, MOST_STEPS = 12;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
