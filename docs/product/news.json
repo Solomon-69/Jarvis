@@ -1,16 +1,22 @@
 [
-  {
-    "version": "1.9",
-    "line": "A new order replaces the old one at once, Stop ends the running step, and any key can be held down.",
-    "changes": [
-      "The answer box has room round its text, and Choose and the X no longer lie on each other.",
-      "Dates, times, prices and units are written and said the way people say them.",
-      "The Model page shows only the options of the assistant in use."
-    ]
-  },
-  {
-    "version": "1.8",
-    "line": "Prices and hours in a table are compared with the pages they came from.",
-    "changes": ["Price lists in a PDF are read too.", "The ChatGPT model can be chosen in the Agent menu."]
-  }
+ {
+  "version": "1.9",
+  "line": "Jarvis has its own pointer, so your mouse stays yours while it works.",
+  "changes": [
+   "Give it another name in Settings > Voice. It learns how the name sounds in half a minute.",
+   "A new order replaces the old one at once, and Stop ends the running step.",
+   "Your rules have their own page in Settings and survive a restart.",
+   "Test how well it hears you: ten calls, and it shows how many were heard.",
+   "It plays GeoGuessr and Krillion, and it can hold any key down in a game.",
+   "Dates, times, prices and units are written and said the way people say them."
+  ]
+ },
+ {
+  "version": "1.8",
+  "line": "Prices and hours in a table are compared with the pages they came from.",
+  "changes": [
+   "Price lists in a PDF are read too.",
+   "The ChatGPT model can be chosen in the Agent menu."
+  ]
+ }
 ]
