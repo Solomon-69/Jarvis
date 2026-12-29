@@ -1,5 +1,16 @@
 [
  {
+    "version": "2.3",
+    "line": "The answer box goes away once you have read it, and its words sit evenly.",
+    "changes": [
+      "An answer stays about as long as it takes to read, 4 to 15 seconds, and longer while your pointer is on it.",
+      "The words have the same space above and below, however many lines there are.",
+      "In a round of GeoGuessr an answer stands at the left, not over the clock.",
+      "A pin in GeoGuessr that ends up in the water is noticed and set again on land.",
+      "A short \"wait\" is no longer lost when the voice is hard to tell."
+    ]
+  },
+  {
     "version": "2.2",
     "line": "The settings open the line you point at, and \"wait\" stops it at once.",
     "changes": [
