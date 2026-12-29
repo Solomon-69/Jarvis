@@ -244,8 +244,8 @@ export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
   if (args.save_path) {
     let target;
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
-    const steps = stepsOf(args.text).map((s) => (isRich(target) ? fromMarks(s) : s)); // before its marks are turned into a page: rows are lines only there
-    if (isRich(target)) args = { ...args, text: fromMarks(args.text) };
+    const steps = stepsOf(args.text).map((s) => (isRich(target) ? fromMarks(s, { heading: true }) : s)); // before its marks are turned into a page: rows are lines only there
+    if (isRich(target)) args = { ...args, text: fromMarks(args.text, { heading: true }) };
     checkWrite(target);
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });

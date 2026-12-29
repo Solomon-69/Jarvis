@@ -26,9 +26,10 @@ const inline = (s) => coloured(s.trim().replace(/&/g, "&amp;").replace(/</g, "&l
 const cells = (line) => ROW.exec(line)[1].split(/(?<!\\)\|/).map((c) => inline(c.replace(/\\\|/g, "|")));
 /** A page written with the short marks "# title" and "| cell | cell |" as HTML; every other text as it was. A third of what Claude writes for a table in HTML
  * is tags, and each second it writes is waited for (28 Dec 2026). Only a text with a real table is taken for one: at least two rows with as many cells. */
-export function fromMarks(text) {
+export function fromMarks(text, { heading = false } = {}) {
   const lines = String(text).replace(/\r\n/g, "\n").split("\n"), rows = lines.filter((l) => ROW.test(l) && !RULE.test(l));
-  if (isPage(text) || rows.length < 2 || cells(rows[0]).length < 2 || cells(rows[0]).length !== cells(rows[1]).length) return text;
+  const table = rows.length >= 2 && cells(rows[0]).length >= 2 && cells(rows[0]).length === cells(rows[1]).length;
+  if (isPage(text) || (!table && !(heading && HEAD.test(lines.find((l) => l.trim()) ?? "") && lines.filter((l) => l.trim()).length > 1))) return text; // begins with a heading: a page too: "# Otter Facts" stood there with its mark (30 Dec 2026)
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i], h = HEAD.exec(l);

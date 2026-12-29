@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.5",
+  "line": "GeoGuessr in under a minute, aim games without a stop, and work that stays out of your way.",
+  "changes": [
+   "Going for 5,000 in GeoGuessr now takes about 25 to 60 seconds a round instead of minutes, and lands closer.",
+   "Aim games: Jarvis goes on until the last target, also with 1,000 of them.",
+   "Say \"in the background\" and nothing comes to the front. \"Show me what you did\" brings it up.",
+   "Looking things up no longer waits for web pages that never load.",
+   "Sums are answered at once, without opening Calculator.",
+   "Routes in Maps at a set hour are ready sooner."
+  ]
+ },
+ {
   "version": "2.4",
   "line": "GeoGuessr for full points, with real reasons, and the top tells only what is being done.",
   "changes": [
