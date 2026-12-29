@@ -18,7 +18,7 @@ export const DEFAULTS = {
   gone: 2000, // ms: when the best plan gets so much worse than it was, it hangs somewhere
   seed: 1,
 };
-// Measured on the real page (29 Dec 2026): eight keys of ten arrive within 2 ms of each other. A leg that ends beside the road is driven again (player.js).
+// Measured on the real page (29 Dec 2026): eight keys of ten arrive within 2 to 6 ms of each other. A leg that ends beside the road is driven again (player.js).
 const TRIES = [{ late: 4, beam: 16, lose: 1 }, { late: 3, seed: 2, beam: 20, lose: 2 }, { late: 3, seed: 3, beam: 26, lose: 3 }, { late: 2, seed: 4, beam: 30, lose: 4 }];
 const RESET_MS = 60, STARTER = { key: "left", ms: 30 }; // a short turn of the wheels while the car stands: it starts the game's clock and nothing else
 

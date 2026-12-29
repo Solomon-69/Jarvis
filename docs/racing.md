@@ -32,7 +32,7 @@ node tools/racing/race.mjs learn "Summer 2"                             a new tr
 
 - The game reckons 1000 fixed steps a second. The same key times give the same run: the best runs of the public list, driven again in Node with the game's own physics, end to the millisecond (Summer 1: 22.123, 22.223, 22.236 s; Summer 2: 15.178, 15.204, 15.218 s). 22 s of driving take 0.3 s.
 - Copying a record exactly does not work from outside: with keys only up to 1 ms late, 0 of 12 runs arrived, for each of the six records.
-- On the page the keys arrive 9 to 18 ms early against the first key (the clock starts with the next picture), but eight of ten within 1 to 5 ms of each other. So a plan starts the clock with a short turn of the wheels while the car stands.
+- On the page the keys arrive 9 to 18 ms early against the first key (the clock starts with the next picture), but eight of ten within 2 to 6 ms of each other (three runs). So a plan starts the clock with a short turn of the wheels while the car stands.
 - `R` puts the car back at the checkpoint, always in the same place and standing still. That wipes out all that has added up. So a plan has a leg for each checkpoint.
 - **On the real page, without a window: 4 of 4 rehearsals that ran to the end arrived** (32.5, 42.2, 65.1 and 93.2 s; best on the list 22.1 s). Drives for the four legs: 1,1,1,1 / 1,2,1,1 / 1,2,2,2 / 1,5,2,2. A fifth was cut off by a time limit of 90 s.
 - All legs in one go, without a look: 3 of 40 in practice with keys up to 3 ms late, so use `--legs yes`.
