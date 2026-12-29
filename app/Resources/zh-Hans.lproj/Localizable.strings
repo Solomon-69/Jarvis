@@ -990,3 +990,7 @@
 "%lld of %lld" = "第 %lld 次，共 %lld 次";
 "Say the name ten times and see how often it is heard. Nothing is kept but the count." = "说十次名字，看看听到几次。只保留次数。";
 "It heard you %lld of %lld times." = "听到了 %lld 次，共 %lld 次。";
+"At the top" = "在顶部";
+"In the middle" = "在中间";
+"Where I asked for it" = "在我指定的位置";
+"It always opens in the same place, also after you dragged it." = "它总在同一位置打开，即使你拖动过它。";

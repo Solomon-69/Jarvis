@@ -71,6 +71,9 @@ final class AppSettings: ObservableObject {
     /// The command bar's size, text and layout together: 1 is the design size (HUDScale.range).
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
     /// The command bar's position is locked: a drag does not move it (HUDController.lock). Off by default.
+    /// Where the command bar opens while the orb is on: "top" (partly under the orb), "middle" of the screen, or "own", a place the user asked for in words.
+    /// A drag moves it for that once only: kept for ever, one slip left it in the middle of the screen (29 Dec 2026).
+    @Published var barPlace: String { didSet { d.set(barPlace, forKey: "barPlace") } }
     @Published var barLocked: Bool { didSet { d.set(barLocked, forKey: "barLocked") } }
     /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
     @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
@@ -125,6 +128,7 @@ final class AppSettings: ObservableObject {
         orbSide = d.string(forKey: "orbSide").flatMap { ["left", "right"].contains($0) ? $0 : nil } ?? "centre"
         blob = d.object(forKey: "blob") == nil ? true : d.bool(forKey: "blob") // also reads a launch argument (-blob NO)
         barLocked = d.bool(forKey: "barLocked")
+        barPlace = d.string(forKey: "barPlace").flatMap { ["middle", "own"].contains($0) ? $0 : nil } ?? "top"
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 

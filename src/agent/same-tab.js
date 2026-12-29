@@ -3,6 +3,7 @@
 // Only an empty tab is used up, and in a tab of Jarvis's own what one merely passes through (a list of results, a front page) or what would go
 // on playing behind. The user's words come first: "in this tab", "in a new tab".
 import { heardText } from "../rules/index.js";
+import { oneTab } from "./one-tab.js";
 import { related } from "./weblink.js";
 
 const ASKED = /\b(?:new|another|separate|different|second|own|next) (?:browser )?tabs?\b|\bnouvel onglet\b|\bautre onglet\b|\b(?:nueva|otra) pesta[ñn]a\b/i;
@@ -29,13 +30,14 @@ const decoded = (u) => { try { return decodeURIComponent(u.replace(/\+/g, " "));
 export async function tabFor(x, app, url, { asked = null, words = heardText() } = {}) {
   if (ASKED.test(words)) return "new";
   if (typeof x?.page !== "function") return asked ?? "new";
+  const mine = await oneTab(x, app, url, words).catch(() => false); // a tab of its own for this site, from an earlier request
   const page = await x.page(app).catch(() => null), at = String(page?.url ?? "");
   if (page && !page.none && EMPTY.test(at)) return "same";
   if (!/^https?:/.test(at)) return asked ?? "new";
   const here = asked === "same" || HERE.test(words);
-  if (!here && (!related(at, url) || !passing(at) || leavesMap(at, url))) return "new";
+  if (!here && !mine && (!related(at, url) || !passing(at) || leavesMap(at, url))) return "new";
   if (WORK.test(at)) return "new";
-  if (!here && !(await x.opened?.ownInFront?.(app).catch(() => false))) return "new"; // the user's, or nobody knows whose
+  if (!here && !mine && !(await x.opened?.ownInFront?.(app).catch(() => false))) return "new"; // the user's, or nobody knows whose
   const draft = await x.draft?.(app).catch(() => null);
   return draft && !bare(decoded(at)).includes(bare(draft)) ? "new" : "same"; // the words of a search are in its address: nobody's draft
 }

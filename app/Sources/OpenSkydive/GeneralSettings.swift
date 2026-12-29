@@ -30,8 +30,16 @@ struct GeneralSettings: View {
                               value: "\(Int((settings.hudScale * 100).rounded()))%") {
                     Slider(value: $settings.hudScale, in: HUDScale.range, step: HUDScale.step)
                 }
-                LabeledContent("Command bar position") {
-                    Button("Reset to center") { HUDPlacement.move(.to("default")) }
+                if settings.blob {
+                    Picker(selection: $settings.barPlace) {
+                        Text("At the top").tag("top")
+                        Text("In the middle").tag("middle")
+                        if settings.barPlace == "own" { Text("Where I asked for it").tag("own") }
+                    } label: { SettingLabel("Command bar position", "It always opens in the same place, also after you dragged it.") }
+                } else {
+                    LabeledContent("Command bar position") {
+                        Button("Reset to center") { HUDPlacement.move(.to("default")) }
+                    }
                 }
                 SettingToggle("Lock position", "On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\".",
                               isOn: $settings.barLocked)

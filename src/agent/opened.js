@@ -3,6 +3,7 @@
 // before a step, was there after it, belongs to the app the step was about, and nobody clicked or typed on the Mac in between; or when the
 // helper opened it with its own hands (an address, a folder). Everything else counts as the user's and stays (native Opened.swift).
 import { hands as theHands } from "../hands.js";
+import { heardText } from "../rules/index.js";
 import { quietAgain } from "./look-up/meanwhile.js";
 import { isBrowser } from "./weblink.js";
 
@@ -75,12 +76,15 @@ export class Opened {
   look(names = [], ms = LOOK_MS) { return this.op("opened", { tabs: [...new Set(names.filter(isBrowser))] }, ms); }
 
   add(entry) {
-    const e = { ...entry, talk: this.talk(), at: this.now() }, same = (m) => m.window === e.window && m.tab === e.tab && m.launched === e.launched;
+    const e = { ...entry, talk: this.talk(), at: this.now(), words: heardText() }, same = (m) => m.window === e.window && m.tab === e.tab && m.launched === e.launched;
     if (!this.mine.some(same)) this.mine = [...this.mine, e].slice(-KEPT);
   }
 
   /** The helper opened it with its own hands: { tab, in } or { window, tab }. */
   made(m, url = null) { if (m?.window) this.add({ window: m.window }); if (m?.tab) this.add({ tab: m.tab, in: m.in ?? m.window, ...(url && { url }) }); }
+
+  /** The window of this browser that is in front of its others. */
+  frontWindow(at, browser) { return at.windows.find((w) => w.seen && is(w, browser))?.id ?? null; }
 
   /** The tab of this conversation, in the browser's front window, that Jarvis opened for an address `fits` says yes to: { key, title, active }, or null. */
   async again(browser, fits) {

@@ -17,7 +17,7 @@ extension HUDController {
     /// moved is kept where it is now, instead of opening on whichever screen the pointer is on.
     private func lock(_ locked: Bool) {
         panel.isMovableByWindowBackground = !locked
-        if locked, HUDPlacement.saved == nil { HUDPlacement.save(topLeft: barCorner()) }
+        if locked, !settings.blob, HUDPlacement.saved == nil { HUDPlacement.save(topLeft: barCorner()) }
     }
 
     /// Moves the bar on the screen it is on, also while it is locked or put away (its mark and result card follow).
@@ -26,6 +26,7 @@ extension HUDController {
         let from = barCorner()
         guard let screen = HUDPlacement.screen(overlapping: HUDPlacement.rect(from, size)) ?? NSScreen.main else { return }
         let corner = move.corner(from: from, size: size, in: screen.visibleFrame)
+        if settings.blob { settings.barPlace = move == .to("default") ? "top" : move == .to("middle") ? "middle" : "own" }
         if move == .to("default"), !settings.barLocked { HUDPlacement.forget() } else { HUDPlacement.save(topLeft: corner) }
         if panel.isVisible {
             // An open menu makes the panel wider around the bar and longer below it.

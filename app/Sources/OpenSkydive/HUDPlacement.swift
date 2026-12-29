@@ -1,5 +1,6 @@
 // Where the command bar opens. By default at the top centre of the screen under the pointer; once the
 // user drags the bar, its top-left corner is stored and every later open uses it, kept on screen.
+// With the orb on it opens where Settings say, at the top or in the middle, and a drag counts for that once.
 // "Reset to center" in Settings, or asking for it in the bar, goes back to the default placement (HUDController.place).
 import AppKit
 
@@ -9,6 +10,7 @@ enum HUDPlacement {
 
     /// The stored top-left corner (AppKit global coordinates), if the user has moved the bar.
     static var saved: NSPoint? {
+        if AppSettings.shared.blob, AppSettings.shared.barPlace != "own" { return nil }
         // Numbers when the app stored them; strings when set by hand with `defaults write ... -array x y`.
         let v = (UserDefaults.standard.array(forKey: key) ?? []).compactMap { ($0 as? NSNumber)?.doubleValue ?? Double($0 as? String ?? "") }
         guard v.count == 2 else { return nil }
@@ -37,6 +39,11 @@ enum HUDPlacement {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
         // With the orb on, the bar hangs right under it, as Skydive's typing field does.
+        if AppSettings.shared.blob, AppSettings.shared.barPlace == "middle" {
+            HangPlace.bar.orbX = nil
+            let area = Blob.screen.visibleFrame
+            return rect(NSPoint(x: (area.midX - size.width / 2).rounded(), y: (area.midY + size.height / 2).rounded()), size)
+        }
         if AppSettings.shared.blob {
             let under = underOrb?() ?? NSPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.maxY - 40)
             return HangPlace.bar.frame(size, orb: under, top: under, scale: CGFloat(AppSettings.shared.hudScale), screen: Blob.screen.frame)

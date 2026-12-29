@@ -51,6 +51,7 @@ extension HUDController {
         if settings.barLocked { return } // not a drag: macOS moved the panel, such as off a display that went away
         placedTopLeft = corner
         HangPlace.bar.orbX = nil
+        if settings.blob, settings.barPlace != "own" { return } // for this once: the next time it opens in its place again
         HUDPlacement.save(topLeft: corner)
     }
 }
