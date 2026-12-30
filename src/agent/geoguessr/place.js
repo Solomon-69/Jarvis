@@ -69,7 +69,8 @@ const LONGEST_MS = 24_000;
  *  players do (they drive in 24 of 25 rounds). `closer([n, x, y])` -> picture; `onward()` -> three pictures. */
 export async function lookedFurther(placer, first, { here, further, closer, log, since = Date.now(), now: clock = Date.now }) {
   const left = () => LONGEST_MS - (clock() - since), most = () => Math.max(1000, Math.min(WAIT_USUAL_MS, left()));
-  if (left() < 4000) return { place: first, pictures: [] };
+  // A second look only when the first one saw something to read: otherwise it took 5 to 9 s and changed the points by about nothing (17 rounds of 29 Dec 2026: 3 better, 3 worse).
+  if (left() < 4000 || (first && !first.named && !first.read)) return { place: first, pictures: [] };
   const six = await judge(placer, [...here, ...further], { log, most: most() }), now = six ?? first;
   if (!now || now.named || left() < 6000) return { place: now, pictures: [] };
   const n = now.read?.[0], close = n > here.length && n <= here.length + further.length ? await closer([n - here.length, now.read[1], now.read[2]]).catch(() => null) : null;
