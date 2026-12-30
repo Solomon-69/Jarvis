@@ -216,8 +216,7 @@ async function writeDown(x, app, rt, pin, r, byClock) {
 const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
   judgement: (pictures) => judge(rt.placer, pictures, { log: (m) => rt.log?.(m) }),
   longer: (first, here, further) => lookedFurther(rt.placer, first, { here, further, since, log: (m) => rt.log?.(m),
-    closer: async ([n, px, py]) => { now("Looking closer"); const w = await x.windowFrame(app), k = w.width / WIDE; await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1); await sleep(SETTLE_MS); return closer(x, app, [px * k, py * k], w); },
-    onward: async () => { now("Driving along the road"); await drive(x, app, FAR, false, stop); now("Looking around"); await sleep(SETTLE_MS); return around(x, app, stop); } }),
+    closer: async ([n, px, py]) => { now("Looking closer"); const w = await x.windowFrame(app), k = w.width / WIDE; await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1); await sleep(SETTLE_MS); return closer(x, app, [px * k, py * k], w); }, }),
   onMap: async (place, text, images) => {
     const land = onLandNear(...place.at);
     if (land.sea) return { text: `${text} ${MORE}`, images };

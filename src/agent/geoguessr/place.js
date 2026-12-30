@@ -67,12 +67,15 @@ const STREET_ZOOM = 16;
 const LONGEST_MS = 24_000;
 /** Nothing named the place yet: what could be read is looked at closely, else it goes on along the road, and it is judged once more with all of it, as fast
  *  players do (they drive in 24 of 25 rounds). `closer([n, x, y])` -> picture; `onward()` -> three pictures. */
-export async function lookedFurther(placer, first, { here, further, closer, onward, log, since = Date.now(), now: clock = Date.now }) {
+export async function lookedFurther(placer, first, { here, further, closer, log, since = Date.now(), now: clock = Date.now }) {
   const left = () => LONGEST_MS - (clock() - since), most = () => Math.max(1000, Math.min(WAIT_USUAL_MS, left()));
   if (left() < 4000) return { place: first, pictures: [] };
   const six = await judge(placer, [...here, ...further], { log, most: most() }), now = six ?? first;
   if (!now || now.named || left() < 6000) return { place: now, pictures: [] };
   const n = now.read?.[0], close = n > here.length && n <= here.length + further.length ? await closer([n - here.length, now.read[1], now.read[2]]).catch(() => null) : null;
-  const more = close ? [close] : await onward(), last = left() < 3000 ? null : await judge(placer, [...here, ...(close ? further : []), ...more], { log, most: most() });
-  return { place: last ?? now, pictures: more };
+  // Without a sign to go close to, the round ends here: driving on took about 20 s, and then no time was left to judge what it saw (30 Dec 2026: 102 first
+  // judgements, 68 second ones, 8 third ones; the same points, 52 s a round instead of 30).
+  if (!close) return { place: now, pictures: [] };
+  const last = left() < 3000 ? null : await judge(placer, [...here, ...further, close], { log, most: most() });
+  return { place: last ?? now, pictures: [close] };
 }
