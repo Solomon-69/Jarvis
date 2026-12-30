@@ -4,6 +4,7 @@ import { DrawingBoard, drawProgram } from "../../drawing/board.js";
 import { fetchPicture, findPictures } from "../../drawing/pictures.js";
 import { isClaude } from "../../claude-control.js";
 import { searchWords, UNFIT } from "../../drawing/words.js";
+import { changeDrawing, laterChanges } from "../../drawing/change.js";
 
 /** The pointer's colours while Claude or Codex has the Mac, as everywhere (BrandPalette.orangeMark, blackMark); empty is Jarvis's blue. */
 const ORANGE = "ffd3bd,e88a68,d97757,c6552f,431a08", BLACK = "c9c9d0,4a4a52,26262b,0e0e11,000000";
@@ -47,19 +48,43 @@ export async function choose(board, subject, { signal, find = findPictures, get 
 }
 
 /** Waits for the drawing's end. A stop pauses it, so that "go on" has something to go on with. */
-async function finish(rt, it, signal) {
-  const stop = () => { it.paused = true; it.board.tell({ pause: true }); }, ended = it.board.next("done", "stopped");
+async function finish(rt, it, signal, at = null) {
+  const stop = () => { it.paused = true; it.board.tell({ pause: true }); };
+  let ended = it.board.next("done", "stopped");
   if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true });
   const gone = new Promise((ok) => signal?.addEventListener("abort", () => ok({ event: "paused" }), { once: true }));
-  const e = signal?.aborted ? { event: "paused" } : await Promise.race([ended, gone]);
+  let e = signal?.aborted ? { event: "paused" } : at ?? await Promise.race([ended, gone]);
+  while (e.event === "done") { // wishes said meanwhile: the picture is ready when they are painted too
+    ended = it.board.next("done", "stopped");
+    it.whole = true;
+    const waited = await Promise.race([Promise.resolve(it.changes).then(() => laterChanges(rt, it)), gone]);
+    if (waited?.event) { e = waited; break; }
+    if (!it.paints) break;
+    it.paints = false;
+    e = await Promise.race([ended, gone]);
+  }
   signal?.removeEventListener("abort", stop);
   if (e.event === "paused") return { app: "Drawing", text: "stopped by the user" };
   if (rt.drawing === it) rt.drawing = null;
+  if (e.event === "done") { rt.drawn = Object.assign(it, { at: Date.now() }); if (it.failed) return { app: "Drawing", text: it.asked && it.other ? `error: ${it.failed}` : `ok: ${it.asked ? (it.did ? "Done." : "") : `Here is ${spoken(it.subject)}.`} ${it.failed}` }; if (it.asked) return { app: "Drawing", text: "ok: Done." }; }
   if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}.` };
   return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : `error: the drawing could not be finished (${e.why ?? e.event})` };
 }
 
-export async function runDraw({ subject, place = "full" } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+/** "Give him a hat", said when the drawing was finished: only that part is drawn again. */
+async function again(rt, words, signal) {
+  const it = rt.drawing?.paused ? rt.drawing : rt.drawn;
+  if (!it || it.board.closed) return { text: "error: there is no drawing on the screen any more" };
+  const more = it.paused; // stopped in the middle: it goes on with the change
+  Object.assign(it, { paused: false, asked: true, did: false, other: false, failed: null });
+  rt.drawing = it;
+  if (it.wish !== words) { it.wish = words; void changeDrawing(rt, it, words); }
+  if (more) { const end = finish(rt, it, signal); it.board.tell({ go: true }); return end; }
+  return finish(rt, it, signal, { event: "done" }); // nothing is painted until the change is known
+}
+
+export async function runDraw({ subject, place = "full", change } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+  if (change) return again(rt, String(change), signal);
   subject = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };

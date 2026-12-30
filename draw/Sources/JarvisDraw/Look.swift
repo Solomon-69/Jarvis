@@ -2,7 +2,7 @@
 import AppKit
 import Vision
 
-struct Subject {
+struct Subject: @unchecked Sendable {
     let width: Int, height: Int
     let rgb: [UInt8]
     /// How much people look at each place, 0 to 255: faces and what stands out.
@@ -27,6 +27,15 @@ struct Subject {
         height = h
         rgb = (0..<w * h * 3).map { pixels[$0 / 3 * 4 + $0 % 3] }
         (focus, last) = Self.look(image, w, h)
+    }
+
+    /// The same picture with something changed in it.
+    init?(sheet: Sheet) {
+        guard let i = sheet.image else { return nil }
+        width = sheet.w
+        height = sheet.h
+        rgb = sheet.c
+        (focus, last) = Self.look(i, sheet.w, sheet.h)
     }
 
     private static func look(_ image: CGImage, _ w: Int, _ h: Int) -> ([UInt8], [UInt8]) {

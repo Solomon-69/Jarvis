@@ -135,25 +135,35 @@ void near(vector<Stroke> &ink, float &x, float &y) {
 }
 
 void painter_plan(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last, int W, int H, int total, int layers, int colours, int (*give)(void *, const PainterStroke *, int), void *context, uint8_t *result) {
+  painter_change(rgb, focus, last, nullptr, nullptr, W, H, total, layers, colours, BIGGEST, SMALLEST, give, context, result);
+}
+void painter_lay(uint8_t *rgb, int W, int H, const PainterStroke *p) {
+  const Stroke s{ p->kind, p->x0, p->y0, p->x1, p->y1, p->kind == 'l' ? PEN * (1 << p->wide) : 0, p->opacity / 100.f }; const float to[3] = { (float)(p->rgb >> 16), (float)(p->rgb >> 8 & 255), (float)(p->rgb & 255) };
+  vector<Cell> px; cover(s, 1, W, H, px, nullptr); for (auto &q : px) for (int c = 0; c < 3; c++) { uint8_t &v = rgb[q.i * 3 + c]; v = (uint8_t)clip(roundf(v + q.a * (to[c] - v)), 0, 255); }
+}
+void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last, const uint8_t *board, const uint8_t *where, int W, int H, int total, int layers, int colours, float biggest, float smallest, int (*give)(void *, const PainterStroke *, int), void *context, uint8_t *result) {
   const int N = W * H, T = (int)clip(std::thread::hardware_concurrency() - 2, 2, 8);
   vector<float> want(rgb, rgb + N * 3), cur(N * 3, 255), light(N);
   for (int i = 0; i < N; i++) light[i] = .3f * want[i * 3] + .59f * want[i * 3 + 1] + .11f * want[i * 3 + 2];
-  vector<float> calm(N), weight = weights(light, focus, W, H, calm);
+  if (board) cur.assign(board, board + N * 3);
+  vector<float> calm(N), weight = weights(light, focus, W, H, calm), place(where ? N : 0);
+  for (int i = 0; i < (int)place.size(); i++) place[i] = where[i] / 255.f;
   vector<PainterStroke> out; int done = 0, inksUsed = 0; float handX = 0, handY = 0;
   auto put = [&](const Stroke &s, int layer) {
     vector<Cell> px; cover(s, 1, W, H, px, nullptr); for (auto &q : px) for (int c = 0; c < 3; c++) cur[q.i * 3 + c] += q.a * (s.c[c] - cur[q.i * 3 + c]);
     out.push_back({ s.kind, (uint8_t)(s.kind == 'l' ? lroundf(log2f(s.wide / PEN)) : 0), (uint8_t)lroundf(s.op * 100), (uint8_t)layer, (uint32_t)s.c[0] << 16 | (uint32_t)s.c[1] << 8 | (uint32_t)s.c[2], s.ink, s.x0, s.y0, s.x1, s.y1, (float)s.gain }); done++; };
   auto hand = [&] { const int now = give(context, out.data(), (int)out.size()); out.clear(); if (now >= 0) total = now; return now >= 0; };
-  { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return; }
+  if (!board) { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return; }
   double shares = 0; for (int L = 0; L < layers; L++) shares += pow(GROWTH, L);
   if (last) shares += pow(GROWTH, layers) * ENDING;
   for (int L = 0; L < layers + (last ? 1 : 0); L++) {
     const bool ending = L == layers; if (ending) for (int i = 0; i < N; i++) weight[i] *= last[i] / 255.f;
-    const float big = ending ? FINEST : BIGGEST * powf(SMALLEST / BIGGEST, layers > 1 ? (float)L / (layers - 1) : 1);
+    const float big = ending ? min(FINEST, smallest) : biggest * powf(smallest / biggest, layers > 1 ? (float)L / (layers - 1) : 1);
     const int z = big > 100 ? 8 : big > 45 ? 4 : big > 18 ? 2 : 1, quota = max(8., (total - done) * (ending ? 1 : pow(GROWTH, L) / shares)); shares -= pow(GROWTH, L);
-    Map m = shrink(want, cur, weight, calm, W, H, z); const int M = m.w * m.h; vector<Stroke> kept; vector<double> sum(M);
+    Map m = shrink(want, cur, weight, calm, W, H, z); const int M = m.w * m.h; vector<float> here(where ? M : 0);
+    for (int i = 0; i < (int)here.size(); i++) { float a = 0; for (int q = 0; q < z; q++) for (int p = 0; p < z; p++) a += place[(i / m.w * z + q) * W + i % m.w * z + p]; here[i] = a / (z * z); } vector<Stroke> kept; vector<double> sum(M);
     for (int round = 0; round < ROUNDS && (int)kept.size() < quota; round++) {
-      double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } t += e * m.weight[i]; sum[i] = t; }
+      double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } if (where) e *= here[i]; t += e * m.weight[i]; sum[i] = t; }
       if (t <= 0) break;
       vector<vector<Stroke>> pool(T); vector<std::thread> crew; const int each = (quota - kept.size()) * TRIES / T + 8;
       for (int q = 0; q < T; q++) crew.emplace_back([&, q] {

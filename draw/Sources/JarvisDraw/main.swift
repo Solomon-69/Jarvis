@@ -1,5 +1,5 @@
 // JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--plan file.png]
-// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>"}, {"pause": true}, {"go": true}, {"stop": true}, {"colours": "<five, or empty for blue>"}.
+// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>"}, {"pause": true}, {"go": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
 // Says one a line: ready, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
 import AppKit
 
@@ -38,14 +38,78 @@ func draw(_ data: Data) {
     let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
     let h = Hand(board: board, subject: subject, corner: corner, limits: limits), began = Date()
     hand = h
+    working.withLock { busy = true }
+    sheets = []
     h.first = { say("first") }
     DispatchQueue.main.async { board.arrow.show() }
-    let whole = h.draw()
+    run(h, began)
+}
+/// Draws what there is to draw, and says how it went. `past`: changes already told of.
+func run(_ h: Hand, _ began: Date) {
+    let subject = h.subject, whole = h.draw()
     DispatchQueue.main.async { board.arrow.hide() }
     let seconds = (Date().timeIntervalSince(began) * 10).rounded() / 10
     say(whole ? "done" : "stopped", ["strokes": h.drawn, "there": board.strokesThere, "again": h.lost, "colours": h.colours, "seconds": seconds, "spent": board.spent.mapValues { Int($0 * 1000) }, "missed": board.missed.sorted(), "warning": board.warning])
     if let file = option("plan") { save(h.result, subject.width, subject.height, file); shot(file.replacingOccurrences(of: ".png", with: "-board.png")) }
-    hand = nil
+    working.withLock { busy = false }
+    if !whole { hand = nil }
+}
+
+let working = NSLock(), changing = DispatchQueue(label: "changes")
+var busy = false, sheets: [Sheet] = []
+/// One change after the other: {"change": [steps]}, {"change": "undo"} or {"finer": place}. Says "changed" with what part of the picture it is, or "unchanged" with the reason.
+func change(_ what: Any, finer: Bool) {
+    guard let h = hand else { say("unchanged", ["why": "there is no drawing"]); return }
+    let now = Sheet(w: h.subject.width, h: h.subject.height, c: h.subject.rgb), from = Date()
+    do {
+        var part = 0.0
+        if finer {
+            let m = try Change.region(what, now)
+            part = Double(m.reduce(0, +)) / Double(m.count)
+            h.finer(m.map { UInt8($0 * 255) }, part: part)
+        } else {
+            var new = now
+            if what as? String == "undo" {
+                guard let old = sheets.popLast() else { throw Change.Failed(why: "nothing to take back") }
+                new = old
+            } else { new = try Change.apply(what as? [Change.Step] ?? [], to: now) }
+            let (places, much) = Change.differ(now, new)
+            guard much > 0.0004, let subject = Subject(sheet: new) else { throw Change.Failed(why: "nothing changed") }
+            if what as? String != "undo" { sheets.append(now) }
+            part = much
+            h.change(to: subject, only: places, part: much)
+        }
+        let rests = working.withLock { () -> Bool in defer { busy = true }; return !busy }
+        say("changed", ["part": (part * 1000).rounded() / 1000, "took": Int(Date().timeIntervalSince(from) * 1000), "drawing": !rests])
+        if rests { DispatchQueue.main.async { board.arrow.show() }; Thread.detachNewThread { run(h, Date()) } }
+    } catch { say("unchanged", ["why": (error as? Change.Failed)?.why ?? "\(error)"]) }
+}
+/// The picture as it is to become, small, once more with lines at every tenth: whoever looks at it can name places.
+func views() -> [String] {
+    guard let s = hand?.subject, let i = Sheet(w: s.width, h: s.height, c: s.rgb).image else { return [] }
+    let k = min(1, 900 / CGFloat(max(s.width, s.height))), w = Int(CGFloat(s.width) * k), h = Int(CGFloat(s.height) * k)
+    return [false, true].compactMap { lines in
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.interpolationQuality = .high
+        c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        if lines {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+            for n in 1..<10 {
+                let x = CGFloat(n * w) / 10, y = CGFloat(h) - CGFloat(n * h) / 10
+                for (colour, by) in [(NSColor.black.withAlphaComponent(0.55), 1.0), (NSColor.white.withAlphaComponent(0.85), 0.0)] {
+                    colour.setFill()
+                    NSRect(x: x + by, y: 0, width: 1, height: CGFloat(h)).fill(using: .sourceOver)
+                    NSRect(x: 0, y: y - by, width: CGFloat(w), height: 1).fill(using: .sourceOver)
+                    let look: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 13), .foregroundColor: colour.withAlphaComponent(1)]
+                    ("\(n * 10)" as NSString).draw(at: NSPoint(x: x + 3 + by, y: CGFloat(h) - 16 - by), withAttributes: look)
+                    ("\(n * 10)" as NSString).draw(at: NSPoint(x: 3 + by, y: y - 15 - by), withAttributes: look)
+                }
+            }
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return c.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .jpeg, properties: [.compressionFactor: 0.8]) }?.base64EncodedString()
+    }
 }
 /// For tests: what was planned, and what the window shows.
 func save(_ rgb: [UInt8], _ w: Int, _ h: Int, _ file: String) {
@@ -78,6 +142,10 @@ Thread.detachNewThread {
         }
         if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { Thread.detachNewThread { draw(d) } }
         if let words = a["colours"] as? String { DispatchQueue.main.async { board.arrow.paint(paint(words)) } }
+        if let c = a["change"] { changing.async { change(c, finer: false) } }
+        if let c = a["finer"] { changing.async { change(c, finer: true) } }
+        if a["view"] != nil { changing.async { say("view", ["pictures": views(), "width": hand?.subject.width ?? 0, "height": hand?.subject.height ?? 0]) } }
+        if let f = a["shot"] as? String { shot(f) }
         if a["pause"] != nil { hand?.pause(true) }
         if a["front"] != nil || a["go"] != nil { DispatchQueue.main.async { board.front() } }
         if a["go"] != nil { hand?.pause(false) }

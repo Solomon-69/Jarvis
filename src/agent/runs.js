@@ -32,6 +32,8 @@ import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } fro
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { resumed } from "./long.js";
+import { drawingNow, sure, wantsChange } from "../drawing/change.js";
+import { tellAside } from "./aside.js";
 import { gamePlan } from "./games/plan.js";
 import { keepNames, letNames } from "./native-tools/press-here.js";
 import { goOn, makeLive } from "./live/index.js";
@@ -194,6 +196,10 @@ export class RunManager extends RunWords {
     if (!provider && !suite && this.talker && asksWhyLater(instruction) && roundAsked(instruction)) { // "Why didn't you get 5,000?": from the notes of the round
       const why = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: async () => ({ ok: true, text: await answerWhy(this.talker, instruction) }) } });
       if (why) return why;
+    }
+    if (!provider && !suite && wantsChange(instruction) && drawingNow(this.rt)) { // "give him a hat", about the drawing that is on the screen
+      const call = { name: "draw_picture", args: { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: (texts) => { const t = String(texts?.at?.(-1) ?? "").replace(/^(?:ok|error): /, ""); return { ok: !/^error/.test(String(texts?.at?.(-1))), text: t || "Done." }; } } });
+      if (run) { tellAside(this, run, instruction, sure(instruction)); return run; }
     }
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;

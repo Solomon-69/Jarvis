@@ -22,7 +22,7 @@ export const questionOf = (words, record) => `<record>\n${record}\n</record>\nTh
 
 export class Talker {
   /** `prompt` (or what gives it at each start), `effort`, `fresh`: another task than talking, and after how many questions it starts afresh. `model()`: the name of the model to use, or ""; `bin()`, `env()`: how Claude Code is found and started (claude-hidden.js). */
-  constructor({ bin, env, dir, model = () => "", run = spawn, log = () => {}, timers = globalThis, prompt = TALK_PROMPT, effort = "low", fresh = FRESH_AFTER }) { Object.assign(this, { bin, env, dir, model, run, log, timers, prompt, effort, fresh, child: null, line: Promise.resolve(), asked: 0 }); }
+  constructor({ bin, env, dir, model = () => "", run = spawn, log = () => {}, timers = globalThis, prompt = TALK_PROMPT, effort = "low", fresh = FRESH_AFTER, wait = ANSWER_MS }) { Object.assign(this, { bin, env, dir, model, run, log, timers, prompt, effort, wait, fresh, child: null, line: Promise.resolve(), asked: 0 }); }
 
   /** Ready before the first question comes. */
   warm() {
@@ -65,7 +65,7 @@ export class Talker {
     this.asked++;
     const t0 = Date.now();
     return new Promise((ok) => {
-      const late = this.timers.setTimeout(() => { this.log("talker: no answer in time"); this.stop(); this.answered?.(null); }, ANSWER_MS);
+      const late = this.timers.setTimeout(() => { this.log("talker: no answer in time"); this.stop(); this.answered?.(null); }, this.wait);
       this.answered = (a) => { this.timers.clearTimeout(late); this.answered = null; this.log(`talker: ${a === null ? "no answer" : /^(?:WORK|NOTHING)\b/.test(a) ? a.slice(0, 7) : "answered"} after ${Date.now() - t0} ms`); ok(a); };
       child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: picture ? [...[picture].flat().map((p) => ({ type: "image", source: { type: "base64", media_type: p.mimeType, data: p.data } })), { type: "text", text: questionOf(words, record) }] : questionOf(words, record) } })}\n`);
     });
