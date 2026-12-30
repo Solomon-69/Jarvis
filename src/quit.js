@@ -22,23 +22,28 @@ export const isQuitStep = (step, x) => "quit" in step || (typeof step.menu === "
 // The app's own question after a quit ("Quit? [Cancel] [Quit]"): Solomon asked for exactly that, so its Quit is pressed at once, as long as nothing on it
 // speaks of work that would be lost, and only when it can also be refused there (a lone "Exit" button is a part of the app, not a question).
 // GeForce NOW, 30 Dec 2026: 12 s of waiting, the question answered by a second look, and every further quit refused for a minute.
-const FIRST_WAIT_MS = 2500;
+const FIRST_WAIT_MS = 1200, SECOND_WAIT_MS = 2500;
 const YES = /^(?:(?:yes, )?(?:quit|exit)(?: (?:now|anyway|app|game|application))?|quitter|quitter quand même|salir)$/i;
 const NO = /^(?:cancel|no|stay|not now|keep playing|go back|annuler|non|rester|cancelar)$/i;
 const LOSS = /unsaved|not (?:been )?saved|\bsav(?:e|ing)\b|\blos[et]\b|discard|download|upload|recording|enregistr|perdu|guardar|perder/i;
 const BUTTON = /^\s*(\d+)\s+button\s+(?:\([^)]*\)\s*)?(?:(?:Description|Title|Value):\s*)?([^,\n]+?)\s*(?:,.*)?$/;
 
-/** The index of the Quit button of a question that may be answered without asking the user, or null. */
-export function quitAnswer(tree) {
+/** The app's question after a quit: {yes: index of its Quit button, loss: it speaks of work that would be lost, words}, or null when there is none. */
+export function quitQuestion(tree) {
   const lines = String(tree ?? "").split("\n"), buttons = lines.map((l, at) => ({ at, m: BUTTON.exec(l) })).filter((b) => b.m).map(({ at, m }) => ({ at, i: Number(m[1]), label: m[2].trim() }));
+  let risky = null;
   for (const yes of buttons.filter((b) => YES.test(b.label))) {
     const no = buttons.find((b) => NO.test(b.label) && Math.abs(b.at - yes.at) <= NEAR);
     if (!no) continue;
-    const from = Math.max(0, Math.min(yes.at, no.at) - NEAR);
-    if (!LOSS.test(lines.slice(from, Math.max(yes.at, no.at) + 1).join("\n"))) return yes.i;
+    const near = lines.slice(Math.max(0, Math.min(yes.at, no.at) - NEAR), Math.max(yes.at, no.at) + 1);
+    const words = near.map((l) => /\btext\b.*?Value: (.+)$/.exec(l)?.[1].trim()).filter(Boolean).join(" ").slice(-200);
+    if (!LOSS.test(near.join("\n"))) return { yes: yes.i, loss: false, words };
+    risky ??= { yes: yes.i, loss: true, words };
   }
-  return null;
+  return risky;
 }
+/** The index of the Quit button of a question that may be answered without asking the user, or null. */
+export const quitAnswer = (tree) => { const q = quitQuestion(tree); return q && !q.loss ? q.yes : null; };
 const NEAR = 12; // lines of the tree between a question's words and its buttons
 
 /** Something was done in the app since it last refused to quit: its question may be answered, so it may be asked again. */
@@ -48,29 +53,49 @@ const stillRunning = (name, waited, escaped) => new Error(`${name} is still runn
   "it is most likely asking something first (exit or minimize to tray? unsaved changes? close all tabs?). Observe it and answer that dialog; " +
   "do not call quit_app on it again. Until it quits, do not tell the user it is closed");
 
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Another request while the app may already be ending: then macOS says it "refused", or that nothing runs any more; both mean it is going or gone. */
+async function quitAgain(x, app, name, ms) {
+  for (let tries = 0; ; tries++) {
+    try { const r = await x.quit(app, ms); return r.state === "not-running" ? { ...r, state: "quit", name } : r; }
+    catch (e) { if (tries >= 5 || !/refused to quit/.test(e.message)) throw e; await pause(200); }
+  }
+}
+/** Is that very process still there? One that was closed and opened again has a new number, and may be asked. */
+const alive = (pid) => { if (!pid) return true; try { process.kill(pid, 0); return true; } catch (e) { return e.code !== "ESRCH"; } };
+
 export async function quitStep(x, app, on, now = Date.now) {
   await on("quit", null, null, app);
   if (!x.canQuit || !x.quit) throw new Error("quitting an app is not available with this executor: click its window's close button instead");
   if (!asked.has(x)) asked.set(x, new Map());
   const memo = asked.get(x), key = String(app).toLowerCase(), last = memo.get(key);
-  if (last && now() - last.at < QUIT_ASKED_MS) {
+  if (last && now() - last.at < QUIT_ASKED_MS && alive(last.pid)) {
     throw new Error(`${last.name} was asked to quit ${Math.round((now() - last.at) / 1000)} s ago and was still running, so it is not asked again: ` +
       "it is most likely showing a question (exit or minimize to tray? save?). Observe it and answer that dialog. Until it quits, do not tell the user it is closed");
   }
-  let r = await x.quit(app, FIRST_WAIT_MS), escaped = false;
+  let r = await x.quit(app, x.quitEscape ? FIRST_WAIT_MS : SECOND_WAIT_MS), escaped = false;
+  const name = r.name ?? app;
+  if (r.state === "hangs" && x.quitEscape) r = await quitAgain(x, app, name, SECOND_WAIT_MS); // it may only be busy closing
   if (r.state === "hangs") {
     throw new Error(`${r.name ?? app} hangs: it answers nothing, so it could not be quit. Leave it, go on with the rest, and tell the user it is still open and may need Force Quit`);
   }
   if (r.state === "running" && x.click && x.ax) {
-    const yes = quitAnswer(await x.ax(app).catch(() => ""));
-    if (yes !== null) { try { await x.click(app, yes); r = await x.quit(app); } catch { /* the question stays, and is reported below */ } }
+    const q = quitQuestion(await x.ax(app).catch(() => ""));
+    if (q?.loss) {
+      memo.set(key, { at: now(), name, pid: r.pid });
+      throw new Error(`${name} is still open and asks first: "${q.words}". Quitting now could lose that, so its Quit button was not pressed. Leave the question on the screen and tell the user what it asks`);
+    }
+    try {
+      if (q) { await x.click(app, q.yes); await pause(150); }
+      if (q || x.quitEscape) r = await quitAgain(x, app, name, q ? undefined : SECOND_WAIT_MS); // Windows: a second request would raise its question again
+    } catch { /* the question stays, and is reported below */ }
   }
   if (r.state === "running" && x.key && x.quitEscape) {
     escaped = true;
-    try { await x.key(app, "Escape"); r = await x.quit(app); } catch { /* keep the first answer */ }
+    try { await x.key(app, "Escape"); r = await quitAgain(x, app, name); } catch { /* keep the first answer */ }
   }
   if (r.state === "running") {
-    memo.set(key, { at: now(), name: r.name ?? app });
+    memo.set(key, { at: now(), name, pid: r.pid });
     throw stillRunning(r.name ?? app, Math.round((r.waited_ms ?? 5000) / 1000), escaped);
   }
   memo.delete(key);

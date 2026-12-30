@@ -4,6 +4,8 @@
   "line": "Quits apps that ask first, without the wait.",
   "changes": [
    "An app that asks \"Quit?\" before it closes, such as GeForce NOW while a game runs, is quit at once: Jarvis presses its Quit button. If the question speaks of unsaved work, a download or a recording, it does not.",
+   "An app that you quit and open again can be quit again at once; before, Jarvis refused for a minute.",
+   "If an app asks about unsaved work, Jarvis tells you what it asks, in the app's own words, and leaves it open.",
    "\"Open Fortnite\" goes straight to GeForce NOW when the game has no app of its own on your Mac.",
    "\"Force quit\" also finds an app by the name of its file."
   ]

@@ -62,12 +62,12 @@ test("a quit that goes through clears the memory, and other apps are not held ba
   await assert.rejects(quitStep(x, "Player", on, now), /still running 5 s after/, "a quit that went through left no memory");
 });
 
-test("an app that hangs is asked once, gets no Escape, and is named as hanging", async () => {
+test("an app that hangs is given a second, longer wait, gets no Escape, and is named as hanging", async () => {
   const x = fakeX({ quitEscape: true, states: ["hangs"] });
   const r = await new Engine(x, {}).plan({ app: "Chess", steps: [{ quit: true }], state: "none" });
   assert.equal(r.ok, false);
   assert.match(JSON.stringify(r), /Chess hangs/);
-  assert.deepEqual(x.calls, [["quit", "Chess"]]);
+  assert.deepEqual(x.calls, [["quit", "Chess"], ["quit", "Chess"]]);
 });
 
 test("an app whose windows are gone but which takes its time to end is quit: nobody waits for it", async () => {
@@ -100,4 +100,26 @@ test("after a click in the app it may be asked to quit again at once", async () 
   assert.equal((await e.plan({ app: "Player", steps: [{ quit: true }], state: "none" })).ok, false);
   await e.plan({ app: "Player", steps: [{ click: 7 }], state: "none" });
   assert.equal((await e.plan({ app: "Player", steps: [{ quit: true }], state: "none" })).ok, true);
+});
+
+test("an app that was closed and opened again may be asked at once: the memory belongs to the old process", async () => {
+  const x = fakeX({ states: ["running", "quit"] }), first = x.quit;
+  x.quit = async (app) => ({ ...(await first(app)), pid: 2 ** 22 + 12345 }); // no such process
+  await assert.rejects(quitStep(x, "Player", on), /still running/);
+  assert.match(await quitStep(x, "Player", on), /^quit Player/);
+});
+
+test("a question about unsaved work is told at once in its own words, with no Escape and no second request", async () => {
+  const x = fakeX({ quitEscape: true });
+  x.click = async (app, i) => { x.calls.push(["click", app, i]); return "ok"; };
+  x.ax = async () => "0 standard window Pad\n\t1 sheet\n\t\t2 text Value: You have unsaved changes\n\t\t3 button Cancel\n\t\t4 button Quit\n";
+  await assert.rejects(quitStep(x, "Pad", on), /asks first: "You have unsaved changes"/);
+  assert.deepEqual(x.calls, [["quit", "Pad"]]);
+});
+
+test("an app that is already ending when it is asked again counts as quit", async () => {
+  const x = fakeX({ quitEscape: true }); let n = 0;
+  x.click = async () => "ok"; x.ax = async () => QUESTION;
+  x.quit = async (app) => { n++; if (n === 1) return { state: "running", name: app }; if (n === 2) throw new Error("native quit: Player refused to quit"); return { state: "not-running" }; };
+  assert.match(await quitStep(x, "Player", on), /^quit Player/);
 });
