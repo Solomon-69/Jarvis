@@ -53,6 +53,19 @@ public enum TypingTarget {
         return n > 0 && n < text.count ? n : nil
     }
 
+    /// Words to be written, not keys for a game or a calculator: letters with a space or a line break between them.
+    public static func isProse(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.contains(where: \.isLetter) && t.contains(where: \.isWhitespace)
+    }
+
+    /// True when a field holds a later line of `text` but not its first one: the first lines went where nobody reads them.
+    public static func lostStart(of text: String, in value: String) -> Bool {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count > 1, let first = lines.first, !value.contains(first) else { return false }
+        return lines.dropFirst().contains { $0.count > 5 && value.contains($0) }
+    }
+
     /// The refusal for `app` when `pick` found no target among `fields` text fields.
     public static func refusal(app: String, fields: Int, focusedRole: String) -> String {
         let on = focusedRole.isEmpty ? "on no element" : "on \(readable(focusedRole)), not a text field"

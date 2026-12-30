@@ -58,3 +58,11 @@ test("a page that takes the key for itself is closed by its own button, and only
   const mute = await runInFront({ action: "close_tab", app: "com.apple.Safari" }, { rt: { engine: { x: { key: async () => {}, opened: { look, shut: async () => assert.fail("nothing is pressed under a box") } } } }, os: "darwin" });
   assert.match(mute.text, /asks first/);
 });
+
+test("back is for pages: where people write, its key would move their paragraph", async () => {
+  const keys = [], rt = { engine: { x: { key: async (app, k) => keys.push([app, k]) } } }, at = (bundle) => ({ rt, os: "darwin", front: async () => ({ bundle }) });
+  assert.match((await runInFront({ action: "back" }, at("com.apple.Notes"))).text, /^error: .*browser/);
+  assert.match((await runInFront({ action: "back" }, at("com.apple.Safari"))).text, /^ok/);
+  assert.match((await runInFront({ action: "back" }, at("com.apple.finder"))).text, /^ok/);
+  assert.deepEqual(keys, [["com.apple.Safari", "cmd+["], ["com.apple.finder", "cmd+["]]);
+});

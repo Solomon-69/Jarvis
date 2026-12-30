@@ -8,6 +8,8 @@ import { helper } from "./mac.js";
 import { is, openedOf } from "../opened.js";
 
 const BROWSER = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\.browser|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
+/** Where people write, the key for "back" pulls the paragraph to the left instead: no page to go back to there (30 Dec 2026). */
+const WRITES = /^com\.(?:apple\.(?:Notes|TextEdit|iWork\.\w+|Pages|Numbers|Keynote|dt\.Xcode|mail|freeform)|microsoft\.(?:Word|Excel|Powerpoint|VSCode\w*|Outlook))$|obsidian|sublimetext|jetbrains/i;
 /** action -> [key, what was done, only in a browser]. */
 const KEYS = {
   close_tab: ["cmd+w", "Closed the tab."], new_tab: ["cmd+t", "Opened a new tab."], reopen_tab: ["cmd+shift+t", "Brought the tab back.", true],
@@ -118,6 +120,7 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
     if (action === "close_tab") return { app, text: CLOSED[await closeTab(rt, x, app)] };
     const k = KEYS[action];
     if (!k) return { text: `error: unknown action ${action}` };
+    if (/^(?:back|forward)$/.test(action) && WRITES.test(app)) return { text: "error: the app in front has no pages to go through; if a web page is meant, bring the browser to the front" };
     if (k[2] && !BROWSER.test(app)) {
       if (action !== "close_window") return { text: "error: that works in a browser only" };
       await x.key(app, "cmd+w");

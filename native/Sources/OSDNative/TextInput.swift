@@ -22,7 +22,8 @@ enum TextInput {
         let isElectron = AppResolver.isElectron(pid: pid)
         // On the SkyLight route (default for Electron), type once in ElectronBackground with AX readback.
         if isElectron && InputRoute.useSkyLight(for: pid) { throw NativeError.needsFocus("skylight route: ElectronBackground types") }
-        let editable = try findEditableElement(pid: pid, isElectron: isElectron)
+        var editable = try findEditableElement(pid: pid, isElectron: isElectron)
+        if editable == nil, !isElectron, TypingTarget.isProse(text) { editable = try awaitField(pid: pid) }
         if isElectron, let el = editable {
             _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
@@ -81,6 +82,12 @@ enum TextInput {
             }
         }
 
+        // The field came up while the words were on their way: its value tells whether the first ones were lost.
+        if !isElectron, editable == nil, TypingTarget.isProse(text), let el = try findEditableElement(pid: pid),
+           let value = readValue(el), TypingTarget.lostStart(of: text, in: value) {
+            throw NativeError.invalidArgs("only the end of the text landed: the page came up while it was typed. Empty the page, then type the whole text again")
+        }
+
         // Verify strict readback on Electron apps so we never report ok when text did not land.
         if isElectron {
             guard let el = try editable ?? findEditableElement(pid: pid, isElectron: true) else {
@@ -89,6 +96,24 @@ enum TextInput {
             if !waitValueContains(el, text: text, before: beforeVal ?? "", timeoutMs: 250) {
                 throw NativeError.needsFocus("background Electron web area/editor did not accept text")
             }
+        }
+    }
+
+    /// Words need a page, and a new one takes a moment to come up. Meanwhile the keys went to whatever was in front: a letter lost its first
+    /// lines to a question box of TextEdit, whose own button a Return would have pressed (30 Dec 2026). Waits only while the app shows no window
+    /// or a box that wants an answer, so typing on a canvas is as quick as before. Nil when no field came.
+    static func awaitField(pid: pid_t) throws -> AXUIElement? {
+        let appEl = AXUIElementCreateApplication(pid), end = Date().addingTimeInterval(2)
+        while true {
+            if let el = try findEditableElement(pid: pid) { return el }
+            let windows = AXHelpers.attr(appEl, kAXWindowsAttribute) as? [AXUIElement] ?? []
+            let asks = windows.contains { (AXHelpers.attr($0, kAXModalAttribute) as? Bool) == true && AXHelpers.bool($0, kAXMinimizedAttribute) != true }
+            guard asks || windows.isEmpty else { return nil }
+            if Date() >= end {
+                guard asks else { return nil }
+                throw NativeError.invalidArgs("nothing was typed: a question of the app is in front and has no text field. Answer it first (Cancel changes nothing), then type")
+            }
+            usleep(50_000)
         }
     }
 

@@ -20,7 +20,8 @@ enum WholeText {
         let body = String(text.dropLast(tail))
         guard !body.isEmpty else { return .no }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
-        let el = try TextInput.findEditableElement(pid: app.pid, isElectron: electron)
+        var el = try TextInput.findEditableElement(pid: app.pid, isElectron: electron)
+        if el == nil, !electron, TypingTarget.isProse(body) { el = try TextInput.awaitField(pid: app.pid) } // a new page is still coming up
         if let el {
             guard AXHelpers.str(el, kAXSubroleAttribute) != "AXSecureTextField" else { return .no }
             if body.contains(where: \.isNewline), AXHelpers.str(el, kAXRoleAttribute) != "AXTextArea", !isPage(el) { return .no } // one line only: Return means something there

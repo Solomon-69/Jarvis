@@ -61,4 +61,17 @@ final class TypingTargetTests: XCTestCase {
         XCTAssertNil(TypingTarget.trailingBreaks("\n"), "nothing before the break")
         XCTAssertNil(TypingTarget.trailingBreaks("Hello"))
     }
+
+    func testWordsWaitForAPageAndKeysDoNot() {
+        XCTAssertTrue(TypingTarget.isProse("Dear neighbour,\n\nThank you"))
+        XCTAssertFalse(TypingTarget.isProse("12+3="))
+        XCTAssertFalse(TypingTarget.isProse("wasd"))
+    }
+
+    func testALostStartIsSeen() {
+        let letter = "Dear neighbour,\n\nThank you so much.\n\nWith warm wishes,\nYour neighbour"
+        XCTAssertTrue(TypingTarget.lostStart(of: letter, in: "th warm wishes,\nYour neighbour"))
+        XCTAssertFalse(TypingTarget.lostStart(of: letter, in: letter))
+        XCTAssertFalse(TypingTarget.lostStart(of: letter, in: "something else"))
+    }
 }
