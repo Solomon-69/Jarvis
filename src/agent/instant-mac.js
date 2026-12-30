@@ -2,6 +2,7 @@
 // Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
 import { wantsRace } from "./native-tools/race.js";
+import { finishCall } from "./native-tools/race-name.js";
 import { wantsTiles } from "./native-tools/tiles.js";
 import { folderWords } from "./folder-words.js";
 import { convert, zoneOf } from "./native-tools/places.js";
@@ -18,6 +19,7 @@ const sideOf = (s) => (/centre|center|middle/i.test(s) ? "centre" : lower(s));
 
 /** [pattern, (match, find) => call | [calls] | null] */
 const ROWS = [
+  [/^.+$/, (m) => { const args = finishCall(m.input); return args ? [{ name: "race", args }] : null; }], // "finish the race in PolyTrack", and the name after it
   // What the Mac knows about itself.
   [/^(?:what|which) apps (?:are|have i got) (?:open|running)(?: right now)?$|^what(?:'s| is) (?:open|running)$/, () => mac("running")],
   [/^how much (?:battery|charge)(?: (?:is (?:there|left)|do i have|have i got))?(?: left)?$|^(?:what(?:'s| is) (?:my|the) )?battery(?: level| percentage)?$/, () => mac("battery")],

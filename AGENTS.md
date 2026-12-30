@@ -26,6 +26,9 @@ reports whether the app is usable. Keep this true: do not make the executor depe
 
 ## Rules
 
+- **No settings for single games (Solomon, 30 December 2026).** No switch, page or option in the app names a game. Jarvis knows what to
+  do from the words said and the game in front; what it can do in a game ships inside the app and is the same on every Mac. What only a
+  person can decide (a name on a public list) Jarvis asks once, in words. `test/no-game-settings.test.js` fails otherwise.
 - **Code and docs recall:** This repository keeps its own dedicated `local-search` project index (`~/.local/share/local-search/openskydive/index.db`, synced every minute with `--repo-only` for `code` and `docs`). Running `local-search query|search ... --corpus code|docs` from this checkout or any linked worktree routes to it automatically; from outside the repository, pass `--path` into this checkout or `--db ~/.local/share/local-search/openskydive/index.db`. History, report and memory queries continue to use the host index.
 - Platform parity (founder 2026-12-19): a feature driven by the account or the service (credits, plans, notices,
   hosted models, Mars Voice, anything read from `/account` or the server) ships on macOS (`app/`) and Windows

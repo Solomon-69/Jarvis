@@ -70,7 +70,6 @@ export function saveAgentSettings(rt, patch = {}) {
     const most = Math.round(Number(patch.appLimit));
     if (most >= 1 && most <= 50) next.appLimit = most; else delete next.appLimit;
   }
-  if (patch.finishRaces !== undefined) { if (patch.finishRaces === true) next.finishRaces = true; else delete next.finishRaces; } // native-tools/race.js; off by itself
   if (patch.clearStage !== undefined) { if (patch.clearStage === false) next.clearStage = false; else delete next.clearStage; } // clear-stage.js; on by itself
   if (patch.provider !== undefined) {
     const name = String(patch.provider).trim();

@@ -1,5 +1,5 @@
 // "Play PolyTrack": opens the game, waits for the start line and drives the plan of its first track, without the AI between two keys (docs/racing.md).
-// Stops at the last checkpoint unless the person of this Mac turned on agent.finishRaces: the game puts every finished run on its public list by itself.
+// Stops at the last checkpoint until the person of this Mac has asked for the finish (race-name.js): the game puts every finished run on its public list by itself.
 import { readFileSync } from "node:fs";
 import { frontApp } from "../../executor/pen.js";
 import { playLegs } from "../../games/racing/player.js";
@@ -7,6 +7,7 @@ import { look, readHud } from "../../games/racing/reader.js";
 import { runWebGo } from "../live/web-tools.js";
 import { showOpenTab } from "./open-tab.js";
 import { pressed } from "./menu-button.js";
+import { ask, drove, remember, remembered, setName } from "./race-name.js";
 
 const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
 const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900, NAME_TRIES = 8;
@@ -20,11 +21,10 @@ const WANTS = new RegExp(`${BEFORE}(?:play|drive|race|start|open|launch|do)\\b[^
 /** The name alone counts too: spoken fast, "play" is swallowed by the name before it ("Jarvis, play PolyTrack" was heard as "Poly track.", 30 Dec 2026). */
 export const wantsRace = (words) => { const w = String(words ?? "").trim(); return WANTS.test(w) || (!w.includes("?") && BARE.test(w)); };
 
-/** Whether the person of this Mac turned on "Finish PolyTrack races" (agent.finishRaces). Off by itself: PolyTrack puts every finished run on its public
- *  list, and its terms forbid software players. */
-export const mayFinish = (rt) => rt?.cfg?.agent?.finishRaces === true;
-
-export async function runRace(_, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan } = {}) {
+/** `finish`: the words asked for it; `name`: the answer to whose name stands on the list ("game": the one set there); `only`: the new name, no race. */
+export async function runRace({ finish = false, name: as = null, only = false } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan, known = remembered, keep = remember, rename = setName } = {}) {
+  const before = known();
+  if (finish && !before && !as) return { text: `ok: ${ask()}` };
   const x = rt?.engine?.x ?? rt?.executor;
   if (typeof x?.op !== "function") return { text: "error: no keys can be pressed here" };
   const stopped = () => signal?.aborted === true, m = made();
@@ -32,6 +32,12 @@ export async function runRace(_, { rt, signal, go = runWebGo, back = showOpenTab
   let app = (await front().catch(() => null))?.name ?? "Safari";
   if (!/polytrack/i.test(await url(app)) && await back("kodub.com/apps/polytrack")) app = "Safari";
   else if (!/polytrack/i.test(await url(app))) { const r = await go({ url: GAME }, { rt }); if (/^error/.test(r?.text ?? "")) return { text: r.text }; app = r?.app ?? "Safari"; }
+  if (as && as !== "game") {
+    await wait(BACK_MS);
+    if (!await rename(x, app, as, { stopped })) return stopped() ? { text: "stopped by the user" } : { app, text: `error: the name ${as} could not be set in PolyTrack in this window${only ? "" : ", so no race was finished"}` };
+  }
+  if (only) { if (before) keep(as); return { app, text: `ok: Your name in PolyTrack is ${as} now.` }; }
+  if (as) keep(as);
   let hud = null, bad = "";
   for (const end = Date.now() + LINE_MS; Date.now() < end && !stopped(); await wait(POLL_MS)) {
     hud = await look(x, app).then((r) => readHud(r.text), (e) => { bad = e.message; return null; });
@@ -46,10 +52,11 @@ export async function runRace(_, { rt, signal, go = runWebGo, back = showOpenTab
   for (let i = 0; i < NAME_TRIES && !stopped() && !/\w \d/.test(name); i++) { if (i) await wait(POLL_MS); name = (await x.figures(app, [NAME]).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? ""; }
   if (hud.of !== m.legs.length - 1 || !/\bsummer\s*1\b/i.test(name)) rt?.log?.(`race: ${hud.of} checkpoints, the name reads "${name}"`);
   if (hud.of !== m.legs.length - 1 || !/\bsummer\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
-  const through = mayFinish(rt), all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
+  const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
+  drove();
   if (stopped()) return { text: "stopped by the user" };
   const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";
   if (!r.finished) return { app, text: `error: only ${r.checkpoint ?? 0} of ${all.length} checkpoints on ${m.name}, after ${r.legs.reduce((a, b) => a + b, 0)} drives` };
   if (through) return { app, text: `ok: I finished ${m.name} in ${secs(r.ms)} seconds.${best} The game's public list keeps the best finished run, under the name set in the game.` };
-  return { app, text: `ok: I drove ${m.name} through all ${all.length} checkpoints in ${secs(r.ms)} seconds.${best} I stopped before the finish line, because PolyTrack puts every finished run on its public list. “Finish PolyTrack races” in my settings changes that.` };
+  return { app, text: `ok: I drove ${m.name} through all ${all.length} checkpoints in ${secs(r.ms)} seconds.${best} I stopped before the finish line, because PolyTrack puts every finished run on its public list. Say “finish the race” if you want it there.` };
 }

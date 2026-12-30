@@ -43,12 +43,6 @@ extension AppSettings {
         Task { _ = try? await client.post("agent/clear-stage", ["on": on]) }
     }
 
-    /// Off by itself: a finished race stands on a public list, so only the person of this Mac decides it.
-    func applyFinishRaces() {
-        let client = AgentClient(base: URL(string: "http://127.0.0.1:\(servicePort)")!), on = finishRaces
-        Task { _ = try? await client.post("agent/finish-races", ["on": on]) }
-    }
-
     /// The service keeps the limit; it is told when it changes.
     func applyAppLimit() {
         let client = AgentClient(base: URL(string: "http://127.0.0.1:\(servicePort)")!), most = appLimit

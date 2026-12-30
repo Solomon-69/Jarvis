@@ -48,8 +48,6 @@ struct GeneralSettings: View {
                 SettingToggle("Clear the screen for each task", "Only the app being worked in is to be seen. The others are hidden and closed after the task, except where that would lose or stop something: unsaved words, a download, music or a call.", isOn: $settings.clearStage)
                     .onChange(of: settings.clearStage) { settings.applyClearStage() }
                 SettingToggle("Hide the Dock while Jarvis runs", "More room for your windows. It comes up when the pointer is at its edge, and stays again as soon as Jarvis quits.", isOn: $settings.hideDock)
-                SettingToggle("Finish PolyTrack races", "Off: Jarvis stops before the finish line. On: every finished run goes on the game's public list under the name set in the game. Put \"bot\" in that name. The game's rules forbid software players, so runs can be removed and your internet address blocked.", isOn: $settings.finishRaces)
-                    .onChange(of: settings.finishRaces) { settings.applyFinishRaces() }
                 Picker(selection: $settings.appLimit) {
                     Text("Automatic for this Mac").tag(0)
                     ForEach([3, 4, 5, 6, 8, 10, 12, 16, 20], id: \.self) { Text("\($0)").tag($0) }
