@@ -110,9 +110,9 @@ test("a correction skips no song, and to update a page is work on it", () => {
 test("an unmute that macOS turns back is set once more, and a newer wish ends the watch", async () => {
   const seen = [], run = async (_c, args) => { const s = String(args.join(" ")); seen.push(s); return /return/.test(s) ? "19,false" : ""; };
   assert.match((await runMacSettings({ volume: "unmute" }, { run, said: [] })).text, /ok: the volume is 19%/);
-  await new Promise((r) => setTimeout(r, 330));
+  await new Promise((r) => setTimeout(r, 380));
   assert.ok(seen.some((s) => /is true then set volume without output muted/.test(s)));
   await runMacSettings({ volume: "mute" }, { run, said: [] }); const n = seen.length;
   await new Promise((r) => setTimeout(r, 600));
-  assert.ok(seen.slice(n).length && seen.slice(n).every((s) => /is false then set volume with output muted/.test(s)));
+  assert.equal(seen.length, n);
 });
