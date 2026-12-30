@@ -2,11 +2,12 @@
 // (NativeExecutor.screenText: [{text, x, y, width, height}]). About 0.2 s for each picture, so it follows a drive, it does not steer it.
 const CLOCK = /(?:^|[^\d:])(\d{1,2})\s*:\s*(\d{2})\s*[.,:]\s*(\d{2,3})(?!\d)/, COUNT = /(?:^|[^\d/])(\d{1,2})\s*\/\s*(\d{1,2})(?![\d/])/, SPEED = /(\d{1,3})\s*(?:k\s*m\s*\/?\s*[hnt]|mph|m\/h)/i;
 const HALVES = { "⅓": "1/3", "⅔": "2/3", "½": "1/2", "¼": "1/4", "¾": "3/4" }; // "1/3" is sometimes read as one sign, "0/3" as "0/⅓"
-const digits = (t) => t.replace(/(\d)\s*\/\s*([⅓⅔½¼¾])/g, (_, a, b) => `${a}/${HALVES[b].slice(-1)}`).replace(/[⅓⅔½¼¾]/g, (c) => HALVES[c]).replace(/(?<=[\d:.,\s/])[oOD](?=[\d:.,\s/]|$)|^[oOD](?=[\d:/]|\s*km)/g, "0");
+// PolyTrack's slanted zero before the stroke is read as "ll", "D" or "U", its 3 as the Cyrillic letter (30 December 2026).
+const digits = (t) => t.replace(/з/g, "3").replace(/(^|[^\p{L}\d])(?:ll|[DOUo])(?=\s*\/\s*[1-9])/gu, "$10").replace(/(\d)\s*\/\s*([⅓⅔½¼¾])/g, (_, a, b) => `${a}/${HALVES[b].slice(-1)}`).replace(/[⅓⅔½¼¾]/g, (c) => HALVES[c]).replace(/(?<=[\d:.,\s/])[oOD](?=[\d:.,\s/]|$)|^[oOD](?=[\d:/]|\s*km)/g, "0");
 
 /** Where PolyTrack writes them, along the bottom of the window: checkpoint, clock, speed. Each by itself: in one strip the small count gets
  * lost beside the tall clock. The whole picture when the hands cannot read a part. */
-export const PLACES = [[0.03, 0.91, 0.1, 1], [0.4, 0.9, 0.6, 1], [0.9, 0.92, 1, 1]];
+export const PLACES = [[0.03, 0.9, 0.13, 1], [0.4, 0.9, 0.6, 1], [0.9, 0.92, 1, 1]];
 export const look = async (x, app) => (x.figures ? x.figures(app, PLACES) : x.screenText(app));
 
 /** {ms, checkpoint, of, kmh}: null for what is not to be read. The running clock is the tallest one: records beside it are written smaller. */

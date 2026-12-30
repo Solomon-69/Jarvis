@@ -7,7 +7,7 @@ import { look, readHud } from "../../games/racing/reader.js";
 import { runWebGo } from "../live/web-tools.js";
 
 const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
-const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10;
+const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900;
 const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/polytrack-summer-1.json", import.meta.url), "utf8"));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
 
@@ -21,13 +21,15 @@ export async function runRace(_, { rt, signal, go = runWebGo, front = frontApp, 
   const url = async (app) => String((await x.page?.(app).catch(() => null))?.url ?? "");
   let app = (await front().catch(() => null))?.name ?? "Safari";
   if (!/polytrack/i.test(await url(app))) { const r = await go({ url: GAME }, { rt }); if (/^error/.test(r?.text ?? "")) return { text: r.text }; app = r?.app ?? "Safari"; }
-  let hud = null;
+  let hud = null, bad = "";
   for (const end = Date.now() + LINE_MS; Date.now() < end && !stopped(); await wait(POLL_MS)) {
-    hud = await look(x, app).then((r) => readHud(r.text), () => null);
+    hud = await look(x, app).then((r) => readHud(r.text), (e) => { bad = e.message; return null; });
     if (hud?.of) break;
   }
   if (stopped()) return { text: "stopped by the user" };
+  if (!hud?.of) rt?.log?.(`race: no numbers read in ${app}: ${bad || JSON.stringify(hud)}`);
   if (!hud?.of) return { app, text: "error: PolyTrack is open, but no start line is to be seen: a menu is open, or the page still loads" };
+  if (hud.ms > 0) { await x.op("hold", { app, presses: [{ key: KEYS.restart, at: 0, ms: 60 }] }, 5000); await wait(BACK_MS); } // the name only stands at the start line
   const name = (await x.screenText?.(app).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? "";
   if (hud.of !== m.legs.length - 1 || !/summ\w*\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
   const legs = m.legs.filter((l) => l.checkpoint !== null), r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });

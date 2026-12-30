@@ -144,3 +144,8 @@ test("two readings of one picture that differ are not believed", () => {
   const h = readHud([{ text: "2/3", height: 9 }, { text: "3/3", height: 9 }, { text: "00:21.600", height: 30 }]);
   assert.deepEqual([h.checkpoint, h.of, h.ms], [null, null, 21600]);
 });
+
+test("the slanted zero and the Cyrillic three", () => {
+  for (const t of ["ll/3", "/• ll/3", "D/3", "0/з", "1• 0/3"]) { const h = readHud([{ text: t, height: 9 }]); assert.deepEqual([h.checkpoint, h.of], [0, 3], t); }
+  assert.equal(readHud([{ text: "D km/h" }]).kmh, 0); assert.equal(readHud([{ text: "Hull/3" }]).of, null);
+});
