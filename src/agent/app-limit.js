@@ -4,7 +4,7 @@
 import { totalmem } from "node:os";
 import { hands } from "../hands.js";
 import { exec, jxa } from "./native-tools/sh.js";
-import { keepsOpen } from "./keeps-open.js";
+import { keepsOpen, watchesMac } from "./keeps-open.js";
 
 const GB = 1024 ** 3, UNUSED_MS = 30 * 60_000, UNUSED_CRITICAL_MS = 10 * 60_000, HIDE_MS = 60_000, FACTS_MS = 60_000, LEAST = 3, LOW_BATTERY = 20, STRONG = 6;
 const low = (s) => String(s ?? "").toLowerCase();
@@ -58,7 +58,7 @@ export class AppLimit {
 
   /** Quits it the ordinary way. An app that asks something, or plays, stays: its box is answered with Cancel. */
   async close(a) {
-    if (keepsOpen(a)) return false;
+    if (keepsOpen(a) || watchesMac(a)) return false;
     const facts = await this.op("may_close", { app: a.id || a.name }).catch(() => ({ yes: false }));
     if (!facts.yes) { if (facts.why) this.log(`apps: ${a.name} stays: ${facts.why}`); return false; }
     const r = await this.op("quit", { app: a.id || a.name, timeout_ms: 3000 }).catch(() => ({}));

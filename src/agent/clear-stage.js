@@ -4,7 +4,7 @@
 import { hands } from "../hands.js";
 import { whichBrowser } from "./browser.js";
 import { limitOf } from "./app-limit.js";
-import { keepsOpen } from "./keeps-open.js";
+import { keepsOpen, watchesMac } from "./keeps-open.js";
 import { exec } from "./native-tools/sh.js";
 
 const SAME_WORDS = 3, REST_MS = 3 * 60_000;
@@ -21,6 +21,7 @@ export async function loses(app) {
   if (STAYS.test(app.id) || STAYS_BY_NAME.test(app.name)) return "it always stays";
   if (TERMINALS.test(app.id) && commandRuns(await exec("/bin/ps", ["-axo", "tty=,stat=,comm="], { timeout: 2000 }).catch(() => "ttys0 + unknown"))) return "a command is running in it";
   if (keepsOpen(app)) return "it always stays: its pages and what they keep would be lost";
+  if (watchesMac(app)) return "somebody may be watching or controlling the Mac with it";
   return null;
 }
 /** The words are about the open windows themselves. */

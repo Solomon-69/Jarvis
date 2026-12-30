@@ -2,6 +2,7 @@
 // a new document gets a clear name in Documents. Nothing is thrown away and nothing is forced to end: an app that would lose something stays
 // open, and the answer says which one and why. Finder stays, and so does Jarvis unless the person asked it to close as well.
 import { exec, jxa } from "./sh.js";
+import { watchesMac } from "../keeps-open.js";
 import { existsSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -96,7 +97,7 @@ export async function closeAll({ keep = [], only = null, front = false, self = f
   const x = rt?.executor;
   if (typeof x?.quit !== "function") return { text: "error: Jarvis's helper is not running" };
   const look = async () => JSON.parse(await jxa(find, 5000, run)).filter((a) => a.id !== OWN && a.id !== FINDER), all = await look();
-  const theirs = only ? await named(x, only, all) : all.filter((a) => !same(a, keep) && !(front && a.front)), dir = join(homedir(), "Documents"), files = [], names = new Set();
+  const theirs = only ? await named(x, only, all) : all.filter((a) => !same(a, keep) && !(front && a.front) && !watchesMac(a)), dir = join(homedir(), "Documents"), files = [], names = new Set();
   const savePanel = async (app) => { // false: the box is no save panel, and its button is simply pressed
     const name = clearName(app.name, dir, new Date(), (p) => existsSync(p) || names.has(p)); // two at the same moment get two names
     names.add(join(dir, name));

@@ -17,6 +17,7 @@ import { quotesPixels } from "./shots.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../lane-of.js";
 import { canvasNote } from "../canvas.js";
+import { unnamedWatcher } from "./keeps-open.js";
 import { stageOf } from "./stage.js"; import { watched } from "./opened.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
@@ -47,7 +48,8 @@ export class LoopExec {
     }
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
     const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
-      : guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+      : guard && !guard[0](this.saidMessages()) ? { error: guard[1] }
+      : name === "quit_app" && unnamedWatcher(args.app, this.saidMessages()) ? { error: `${args.app} stays open: somebody may be watching or controlling the Mac with it, and the user did not name it` } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     this.emit({ type: "tool", name, args, state: "started" });
