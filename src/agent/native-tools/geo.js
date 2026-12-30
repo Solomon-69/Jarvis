@@ -3,6 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
 import { judge, lookedFurther, narrowed, WAIT_USUAL_MS } from "../geoguessr/place.js";
+import { forgetSecond, lookAgain, secondFor } from "../geoguessr/second.js";
 import { bringNear, closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placeOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -92,7 +93,7 @@ async function drive(x, app, times, back, stop, film = null) {
 
 /** What a round shows at once: the full circle where it began and, unless it is a race, once more some way along the road. Told to look longer the AI
  *  pinned from the first pictures all the same, and lost up to 450 points a round (29 Dec 2026); so the second look comes by itself. */
-async function opening(x, app, quick, stop, { judgement, onMap, longer } = {}) {
+async function opening(x, app, quick, stop, { judgement, onMap, longer, again } = {}) {
   const { still } = styleOf(x), here = still === "all" ? [await shot(x, app)] : await around(x, app, stop), first = judgement?.(here);
   if (still) {
     const text = still === "all" ? "One picture: this game is played without moving, turning or zooming." : `${ALL} This game is played without moving.`, place = await first;
@@ -105,6 +106,7 @@ async function opening(x, app, quick, stop, { judgement, onMap, longer } = {}) {
   const further = await around(x, app, stop), text = `${ALL} Pictures 4 to 6: the same, ${FURTHER} moves further along the road.`;
   let place = await first, more = [];
   stop();
+  again?.(place, [...here, ...further]);
   if (place && !place.named) ({ place, pictures: more } = await longer(place, here, further));
   stop();
   if (place) return onMap(place, more.length ? `${text} Then ${more.length > 1 ? "the full circle still further on" : "a closer look at what could be read"}.` : text, [...here, ...further, ...more]);
@@ -258,6 +260,7 @@ async function mapAhead(x, wanted) {
 const hint = (rt, x, app, { signal } = {}) => ({
   judgement: (pictures) => judge(rt.placer, pictures, { most: WAIT_USUAL_MS, log: (m) => rt.log?.(m) }),
   longer: async (place) => ({ place, pictures: [] }),
+  again: (place, pictures) => lookAgain(x, place, () => judge(rt.placer, pictures, { most: WAIT_USUAL_MS, log: (m) => rt.log?.(m) })),
   onMap: async (place, text, images) => (goAhead(rt, x, app, place.at, signal), { best: place.at, says: place.says, images, text: `${text} First judgement by a strong player: ${place.says} [${place.at}]. Unless you can read something that says otherwise, pin there now: {geo: {pin: [${place.at}], within: 40, because: "..."}}.` }),
 });
 
@@ -267,6 +270,10 @@ async function step(a, { rt, signal, agent } = {}) {
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
+    if (!a.pin && !a.map) forgetSecond(x);
+    const again = Array.isArray(a.pin) && !a.quick ? await secondFor(x, a.pin, a.within) : null;
+    if (again) { think(x, { because: again.says, best: again.at }); rt.log?.(`geo: pinned at the second judgement, ${again.at.join(", ")}, after ${Date.now() - t0} ms`); a = { ...a, pin: again.at, within: SURE_KM }; }
+    stop();
     const looked = unsure.get(x) ?? 0; let lookOn = !!a.pin && !a.quick && !Array.isArray(a.pin?.at) && !styleOf(x).still && looked < looksFor(a.within);
     if (await mapAhead(x, !!a.pin && !lookOn) && lookOn && await closeMap(x, app) === "open") { lookOn = false; rt.log?.("geo: the map does not close, so it pins instead of driving on"); }
     if (a.play) {
