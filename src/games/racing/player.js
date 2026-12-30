@@ -30,34 +30,59 @@ export async function playUntil(x, app, made, { tries = 5, say = () => {}, ...o 
   return all;
 }
 
-const RESET_MS = 60, LOOKS = 8, LOOK_MS = 120;
+const RESET_MS = 60, LOOKS = 8, LOOK_MS = 60, STILL_KMH = 8, GOING_KMH = 40, OFF_KMH = 30, NEAR_MS = 300, TWICE = 2;
+/** Has the car left the plan, `ms` after its leg began? `expect`: [[ms, km/h], ...] of the practice drive. Standing where it should drive counts, and so
+ * does a speed far from every speed of the plan around that moment. Null when there is nothing to compare. */
+export function crashed(kmh, ms, expect) {
+  const near = kmh == null ? [] : (expect ?? []).filter(([t]) => Math.abs(t - ms) <= NEAR_MS).map(([, v]) => v);
+  if (!near.length) return null;
+  return (kmh < STILL_KMH && Math.min(...near) > GOING_KMH) || Math.min(...near.map((v) => Math.abs(v - kmh))) > OFF_KMH;
+}
+
+/** Which way through leg `i` next: one that has not failed in this race yet, and among those the one that arrived most often on this Mac. */
+function pick(ways, i, failed, memo) {
+  const worth = (k) => { const { tried = 0, arrived = 0 } = memo?.get(i, k) ?? {}; return (arrived + 1) / (tried + 1.5) - (failed[k] ?? 0); };
+  return ways.map((_, k) => k).sort((a, b) => worth(b) - worth(a) || a - b)[0];
+}
+
 /** The surest way to the finish: leg by leg. After each leg the picture says whether the checkpoint was reached; if not, the car goes back to the
- * last one, where it always stands the same way, and the same leg is driven again. `made.legs`: [{plan, end, checkpoint}],
- * checkpoint null for the leg to the finish. The clock runs on meanwhile.
- * To {finished, ms, checkpoint, legs: [how many drives each took], late_us}. */
-export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {}, stop = () => false } = {}) {
+ * last one, where it always stands the same way, and the leg is driven another way. It is looked at all the time: after a crash the keys end at once
+ * (30 December 2026: the car stood at the wall up to 9 s, because the list of keys ran to its end). `made.legs`: [{plan, end, checkpoint, expect}],
+ * checkpoint null for the leg to the finish; `made.others`: for each leg one more plan or a list of them. `memo`: {get(leg, way), note(leg, way, arrived)}.
+ * The clock runs on meanwhile. To {finished, ms, checkpoint, legs: [how many drives each took], crashes, late_us}. */
+export async function playLegs(x, app, made, { tries = 12, wait = WAIT, now = Date.now, say = () => {}, stop = () => false, memo = null } = {}) {
   const took = [];
-  let last = null, late = 0;
+  let last = null, late = 0, crashes = 0;
   const see = async () => { const r = await look(x, app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
   for (const [i, first] of made.legs.entries()) {
-    const final = first.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS;
+    const final = first.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS, ways = [first, ...[made.others?.[i] ?? []].flat()], failed = {};
     let there = false, n = 0;
     while (!there && n < tries && !stop()) {
-      const leg = n % 2 ? made.others?.[i] ?? first : first; // a leg that failed is driven another way the next time, where there is one
+      const way = pick(ways, i, failed, memo), leg = ways[way];
       n++;
       const keys = toPresses(leg.plan, made.keys, leg.end).map((p) => ({ ...p, ms: final ? p.ms : Math.min(p.ms, Math.max(1, leg.end - p.at)), at: p.at + lead }));
-      const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms));
-      late = Math.max(late, (await x.op("hold", { app, presses }, end + 30_000))?.late_us ?? 0);
-      let before = null, sure = 0; // a checkpoint counts when two pictures in a row show it: one was misread on 30 December, and a leg left out
-      for (let k = 0; k < LOOKS && !there; k++) {
+      const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms)), begun = now();
+      let over = false, bad = null, before = null, sure = 0, off = 0;
+      const sent = x.op("hold", { app, presses }, end + 30_000).then((r) => { late = Math.max(late, r?.late_us ?? 0); }, (e) => { bad = e; }).finally(() => { over = true; });
+      // a checkpoint counts when two pictures in a row show it: one was misread on 30 December, and a leg left out
+      for (let k = 0; k < LOOKS && !there && !bad && !stop(); k += over ? 1 : 0) {
+        await wait(LOOK_MS);
+        if (!over && now() - begun < lead) continue; // the picture still shows the drive before
         const hud = await see();
-        if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (sure = (hud.checkpoint ?? -1) >= leg.checkpoint ? sure + 1 : 0) >= 2; before = hud.ms; }
-        if (!there) await wait(LOOK_MS);
+        if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (sure = (hud.checkpoint ?? -1) >= leg.checkpoint ? sure + 1 : 0) >= TWICE; before = hud.ms; }
+        const gone = there || sure ? false : crashed(hud?.kmh, now() - begun - lead, leg.expect);
+        if (gone !== null) off = gone ? off + 1 : 0;
+        if (off >= TWICE) { crashes++; break; }
       }
-      say(i + 1, n, there, last);
+      if (!over) await x.op("keyup", { app });
+      await sent;
+      if (bad) throw bad;
+      if (!there) failed[way] = (failed[way] ?? 0) + 1;
+      if (there || !stop()) memo?.note(i, way, there);
+      say(i + 1, n, there, last, way);
     }
     took.push(n);
-    if (!there) return { finished: false, ms: last?.ms ?? null, checkpoint: last?.checkpoint ?? null, legs: took, late_us: late };
+    if (!there) return { finished: false, ms: last?.ms ?? null, checkpoint: last?.checkpoint ?? null, legs: took, crashes, late_us: late };
   }
-  return { finished: true, ms: last.ms, checkpoint: last.checkpoint, legs: took, late_us: late };
+  return { finished: true, ms: last.ms, checkpoint: last.checkpoint, legs: took, crashes, late_us: late };
 }

@@ -1,9 +1,11 @@
 // "Play PolyTrack": opens the game, waits for the start line and drives the plan of its first track, without the AI between two keys (docs/racing.md).
 // Stops at the last checkpoint until the person of this Mac has asked for the finish (race-name.js): the game puts every finished run on its public list by itself.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { platform } from "../../platform/index.js";
 import { frontApp } from "../../executor/pen.js";
 import { playLegs } from "../../games/racing/player.js";
+import { openWays } from "../../games/racing/ways.js";
 import { look, readHud } from "../../games/racing/reader.js";
 import { runWebGo } from "../live/web-tools.js";
 import { showOpenTab } from "./open-tab.js";
@@ -15,6 +17,7 @@ const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900, NAME_TRIES = 8
 const NAME = [[0, 0.16, 0.11, 0.26], [0, 0.1, 0.11, 0.2]]; // where the track's name stands: in the whole picture its slanted letters read "SUnmEP 1", in this cut "Summer 1"; the second cut: a window with one tab has no row of tabs, so the page stands higher (30 Dec 2026)
 const OURS = /\bsummer\s*[1lI|]/i; // the 1 is read as a small L now and then
 const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/polytrack-summer-1.json", import.meta.url), "utf8"));
+const waysOf = (m) => openWays(join(platform.stateDir(), "polytrack-ways.json"), m); // which plan arrives how often on this Mac
 const toFront = (app) => platform.openApp(app, { front: true }).catch(() => {});
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
 
@@ -25,7 +28,7 @@ const WANTS = new RegExp(`${BEFORE}(?:play|drive|race|start|open|launch|do)\\b[^
 export const wantsRace = (words) => { const w = String(words ?? "").trim(); return WANTS.test(w) || (!w.includes("?") && BARE.test(w)); };
 
 /** `finish`: the words asked for it; `name`: the answer to whose name stands on the list ("game": the one set there); `only`: the new name, no race. */
-export async function runRace({ finish = false, name: as = null, only = false } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan, known = remembered, keep = remember, rename = setName, where = session, bring = toFront } = {}) {
+export async function runRace({ finish = false, name: as = null, only = false } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan, known = remembered, keep = remember, rename = setName, where = session, bring = toFront, ways = waysOf } = {}) {
   const before = known();
   if (finish && !before && !as) return { text: `ok: ${ask()}` };
   const x = rt?.engine?.x ?? rt?.executor;
@@ -58,7 +61,7 @@ export async function runRace({ finish = false, name: as = null, only = false } 
   for (let i = 0; i < NAME_TRIES && !stopped() && !OURS.test(name); i++) { if (i) await wait(POLL_MS); name = (await x.figures(app, NAME).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? ""; }
   if (hud.of !== m.legs.length - 1 || !OURS.test(name)) rt?.log?.(`race: ${hud.of} checkpoints, the name reads "${name}"`);
   if (hud.of !== m.legs.length - 1 || !OURS.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
-  const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
+  const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped, memo: ways(m), say: (leg, n, there, hud, way) => rt?.log?.(`race: leg ${leg}, drive ${n}, plan ${way + 1}: ${there ? "arrived" : "again"}, clock ${hud?.ms}`) });
   drove();
   if (stopped()) return { text: "stopped by the user" };
   const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";
