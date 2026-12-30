@@ -1,5 +1,13 @@
 [
  {
+  "version": "3.2",
+  "line": "Finishing PolyTrack races is now your choice, in the settings.",
+  "changes": [
+   "\"Finish PolyTrack races\" in the settings, off by itself. On, every finished run goes to the game's public list under the name set in the game. The game's rules forbid software players: runs can be removed and your internet address blocked.",
+   "Apps that are worked in at the same time no longer hide each other in a later step."
+  ]
+ },
+ {
   "version": "3.1",
   "line": "\"Play PolyTrack\" also starts from the game's menu.",
   "changes": [
