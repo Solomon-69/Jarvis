@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.5",
+  "line": "Jarvis listens while it plays, and never closes your browser.",
+  "changes": [
+   "Talk to Jarvis while it plays 2048 or drives a PolyTrack race: \"stop\" ends the game at once, a question is answered beside it, and something new, like \"open Maps\", pauses the game and is done straight away.",
+   "Say \"go on\" and Jarvis plays on from where it stopped. \"Play until 8192\" changes the goal of the running game.",
+   "When Jarvis tidies up after a task it no longer closes your browser. Your open pages, and what a game keeps in them, stay.",
+   "In 2048, Jarvis can tell the 4096 and 8192 tiles apart."
+  ]
+ },
+ {
   "version": "3.4",
   "line": "2048 is played faster and further, and Krillion waits for the day's answers.",
   "changes": [

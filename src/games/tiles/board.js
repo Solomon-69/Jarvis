@@ -29,7 +29,7 @@ export const picture = async (x, app, width) => decodePng((x.glance && width < 1
 
 // 4096 and 8192 have the very same pale grey, and a number that can hardly be seen (30 Dec 2026): told apart by the shape of its digits.
 const SHAPES = { 12: "011011101110001011101010100101001110101110110110111010110110100101101010011011110000010001000110", 13: "111001101110011010111110101110111110001010100011101100101110011010110010010011100110001001001111" };
-const INK = 9, COLS = 16, ROWS = 6, ALIKE = 0.2;
+const INK = 9, COLS = 16, ROWS = 6, ALIKE = 0.3, APART = 0.1; // in a wide window the picture is half as sharp: 0.14 to 0.25 for the right one, 0.32 to 0.47 for the other
 /** The digits of a pale place as a small pattern of 0 and 1 within their own edges, or null when there are none. */
 export function digits(im, b, i) {
   const n = im.data.length / (im.width * im.height), p = place(b, i), px = (x, y) => im.data[(Math.round(y) * im.width + Math.round(x)) * n], at = [];
@@ -42,6 +42,6 @@ export function digits(im, b, i) {
 /** 12 for 4096, 13 for 8192, null for anything else. */
 export function paleNumber(im, b, i, known = SHAPES) {
   const d = digits(im, b, i), miss = (s) => [...s].filter((v, k) => v !== d[k]).length / s.length;
-  const best = d && Object.entries(known).map(([v, s]) => [Number(v), miss(s)]).sort((a, c) => a[1] - c[1])[0];
-  return best && best[1] < ALIKE ? best[0] : null;
+  const best = d && Object.entries(known).map(([v, s]) => [Number(v), miss(s)]).sort((a, c) => a[1] - c[1]);
+  return best && best[0][1] < ALIKE && best[1][1] - best[0][1] > APART ? best[0][0] : null;
 }

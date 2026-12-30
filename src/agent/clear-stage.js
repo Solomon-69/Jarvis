@@ -4,24 +4,23 @@
 import { hands } from "../hands.js";
 import { whichBrowser } from "./browser.js";
 import { limitOf } from "./app-limit.js";
+import { keepsOpen } from "./keeps-open.js";
 import { exec } from "./native-tools/sh.js";
-import { readdir } from "node:fs/promises"; import { homedir } from "node:os"; import { join } from "node:path";
 
 const SAME_WORDS = 3, REST_MS = 3 * 60_000;
 const DONE_MS = 4000, LOOK_MS = 2000, GIVE_UP_MS = 15 * 60_000;
 /** Never closed by itself: keep-awake, the Finder, Claude and Jarvis. */
 const STAYS = /^(?:com\.apple\.finder|com\.anthropic\.claudefordesktop|com\.solomon\.macpilot|com\.aboudjem\.sleepless)$/i, STAYS_BY_NAME = /^(?:finder|claude|jarvis|awayke|sleepless)$/i;
-const TERMINALS = /^(?:com\.apple\.terminal|com\.googlecode\.iterm2|com\.mitchellh\.ghostty|dev\.warp\..*|net\.kovidgoyal\.kitty|org\.alacritty)$/i, BROWSERS = /^(?:com\.apple\.safari|com\.google\.chrome|org\.mozilla\.firefox|company\.thebrowser\..*|com\.brave\.browser|com\.microsoft\.edgemac)$/i;
+const TERMINALS = /^(?:com\.apple\.terminal|com\.googlecode\.iterm2|com\.mitchellh\.ghostty|dev\.warp\..*|net\.kovidgoyal\.kitty|org\.alacritty)$/i;
 const SHELLS = /(?:^|\/|-)(?:login|zsh|bash|fish|sh|tcsh)$/;
 /** Does a command run in a terminal window? `ps` lists: tty, state, command. */
 export const commandRuns = (ps) => String(ps).split("\n").some((l) => { const [tty, state, ...cmd] = l.trim().split(/\s+/); return /^ttys/.test(tty ?? "") && /\+/.test(state ?? "") && !SHELLS.test(cmd[0] ?? "") && cmd[0] !== "ps"; });
 export const downloading = (files) => files.some((f) => /\.(?:download|crdownload|part|opdownload)$/i.test(f));
 /** Why closing this app would lose or stop something, beyond what the helper sees itself (unsaved words, a box, sound); null when it would not. */
-async function loses(app) {
+export async function loses(app) {
   if (STAYS.test(app.id) || STAYS_BY_NAME.test(app.name)) return "it always stays";
   if (TERMINALS.test(app.id) && commandRuns(await exec("/bin/ps", ["-axo", "tty=,stat=,comm="], { timeout: 2000 }).catch(() => "ttys0 + unknown"))) return "a command is running in it";
-  if (BROWSERS.test(app.id) && downloading(await readdir(join(homedir(), "Downloads")).catch(() => []))) return "a download is going on";
-  if (BROWSERS.test(app.id) && app.private) return "a private window is open";
+  if (keepsOpen(app)) return "it always stays: its pages and what they keep would be lost";
   return null;
 }
 /** The words are about the open windows themselves. */
