@@ -39,7 +39,10 @@ test("the first time it says what a finished run means and asks for a name; no k
   const done = await run(args, h, more); assert.match(done.text, /^ok: I finished Summer 1/); assert.equal(h.seen.length, 4); assert.deepEqual([kept, named], [["Max Power"], ["Max Power"]]);
 });
 test("once a name is known every race is finished; a name that cannot be set finishes none", async () => {
-  const h = hands("Summer 1 No record"); assert.match((await run({}, h, { known: () => ({ finish: true, name: "Max" }) })).text, /^ok: I finished/); assert.equal(h.seen.length, 4);
+  const h = hands("Summer 1 No record"); const set = [], more = { known: () => ({ finish: true, name: "Max" }), rename: async (_, app, n) => { set.push(n); return true; } };
+  assert.match((await run({}, h, { ...more, where: async () => "Safari 1" })).text, /^ok: I finished/); assert.equal(h.seen.length, 4);
+  for (const pid of ["Safari 1", "Safari 2"]) await run({}, hands("Summer 1 No record"), { ...more, where: async () => pid });
+  assert.deepEqual(set, ["Max", "Max"]); // once for each start of the browser
   const b = hands("Summer 1 No record"), kept = []; assert.match((await run({ finish: true, name: "Max" }, b, { known: () => null, keep: (n) => kept.push(n), rename: async () => false })).text, /^error: the name Max/); assert.deepEqual([b.seen.length, kept], [0, []]);
 });
 test("which words ask for the finish, and what counts as a name", () => {
@@ -54,9 +57,9 @@ test("which words ask for the finish, and what counts as a name", () => {
 });
 test("the name is written into the game's profile and saved twice, as the game wants it", async () => {
   let at = "line", name = "Anonymous", field = "", kept = false; const did = [];
-  const page = () => ({ line: "1 button Exit\n2 button Watch", tracks: "1 button Back\n2 button Official tracks", menu: "1 button Garage\n2 button Play", garage: `1 button Exit\n2 button Save\n3 button Switch Profile\n4 button ${name}\n5 button Paint`, profile: `1 text field Value: https://www.kodub.com\n2 heading Profile\n3 text field Value: ${field}\n4 button Cancel\n5 button Confirm`, asks: `2 heading Profile\n3 text field Value: ${field}\n5 button Save` })[at];
-  const x = { ax: async () => page(), op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), key: async () => { field = ""; }, type: async (_, t) => { field += t; },
-    clickPoint: async (_, [i]) => { const b = page().split("\n").find((l) => l.startsWith(`${i} `)).replace(/^\d+ /, ""); did.push(b);
+  const page = () => ({ line: "", tracks: "1 button Back\n2 button Official tracks", menu: "1 button Garage\n2 button Play", garage: `1 button Exit\n2 button Save\n3 button Switch Profile\n4 button ${name}\n5 button Paint`, profile: `1 text field Value: https://www.kodub.com\n2 heading Profile\n3 text field Value: ${field}\n4 button Cancel\n5 button Confirm`, asks: `2 heading Profile\n3 text field Value: ${field}\n5 button Save` })[at];
+  const x = { figures: async () => ({ scale: 2, text: at === "line" ? [{ text: "Exil", x: 100, y: 20, width: 40, height: 20 }] : [] }), ax: async () => page(), op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), key: async () => { field = ""; }, type: async (_, t) => { field += t; },
+    clickPoint: async (_, [i, j]) => { if (at === "line") { assert.deepEqual([i, j], [60, 15]); at = "tracks"; return; } const b = page().split("\n").find((l) => l.startsWith(`${i} `)).replace(/^\d+ /, ""); did.push(b);
       if (b === "button Exit") at = at === "line" ? "tracks" : "menu"; else if (b === "button Back") at = "menu"; else if (b === "button Garage") at = "garage"; else if (b === "button Anonymous") { at = "profile"; field = name; } else if (b === "button Confirm") { name = field; at = "garage"; } else if (b === "button Save") { if (at === "asks") { kept = true; at = "garage"; } else at = kept ? "garage" : "asks"; } } };
   assert.equal(await setName(x, "Safari", "dredz", { wait: async () => {} }), true); assert.deepEqual([name, kept, at], ["dredz", true, "menu"]); assert.ok(did.length < 14, did.join());
 });

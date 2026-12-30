@@ -2,6 +2,7 @@
 // The first time Jarvis says what that means and asks for a name; the answer is kept on this Mac, and from then on every race is finished.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { execFile } from "node:child_process";
 import { platform } from "../../platform/index.js";
 import { pressed } from "./menu-button.js";
 
@@ -51,11 +52,24 @@ export function finishCall(words, now = Date.now()) {
   return wantsFinish(words, now) ? { finish: true } : null;
 }
 
+/** Safari keeps the game's profile only until it quits (the game is a page within a page), and then every run would stand there as "Anonymous": so the
+ * name is looked at once for each start of the browser. */
+let written = null;
+export const session = (app) => new Promise((ok) => execFile("/usr/bin/pgrep", ["-x", app], (e, out) => ok(e ? null : `${app} ${String(out).trim().split("\n")[0]}`)));
+export const inPlace = (name, where) => where !== null && written === `${where} ${name}`;
+export const placed = (name, where) => { written = where === null ? null : `${where} ${name}`; };
+
 const lines = async (x, app) => String(await x.ax(app).catch(() => "")).split("\n").map((l) => l.trim());
 const numbered = (l) => Number(/^(\d+)/.exec(l ?? "")?.[1]);
 async function click(x, app, index) { const e = await x.op("element", { app, index }, 3000); await x.clickPoint(app, [e.left + e.width / 2, e.top + e.height / 2]); }
 /** The button with the player's name stands right after "Switch Profile" in the garage. */
 const nameButton = (page) => { const at = page.findIndex((l) => /^\d+ button Switch Profile$/.test(l)); return at < 0 ? null : page.slice(at + 1).find((l) => /^\d+ button /.test(l)) ?? null; };
+
+/** At the start line the page tells assistive apps about no button at all (first visit, 30 December 2026): "Exit" is read from the picture then. */
+async function exitSeen(x, app) {
+  const r = await x.figures?.(app, [[0, 0, 0.3, 0.3]]).catch(() => null), t = r?.text?.find((l) => /^exi[tl1i]$/i.test(l.text.trim()));
+  if (t) await x.clickPoint(app, [(t.x + t.width / 2) / (r.scale ?? 1), (t.y + t.height / 2) / (r.scale ?? 1)]);
+}
 
 /** Writes `name` into the game's own profile, as a player does it, and leaves the garage. True when the game shows it afterwards. */
 export async function setName(x, app, name, { wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), stopped = () => false } = {}) {
@@ -63,7 +77,9 @@ export async function setName(x, app, name, { wait = (ms) => new Promise((ok) =>
   const shows = (b) => b?.replace(/^\d+ button /, "") === name;
   let button = null;
   for (let i = 0; i < STEPS && !stopped() && !(button = nameButton(await lines(x, app))); i++) { // from the start line: Exit, Back, Garage
-    for (const b of ["Garage", "Back", "Exit"]) if (await pressed(x, app, b).catch(() => false)) break;
+    let hit = false;
+    for (const b of ["Garage", "Back", "Exit"]) if ((hit = await pressed(x, app, b).catch(() => false))) break;
+    if (!hit) await exitSeen(x, app);
     await wait(POLL_MS * 2);
   }
   if (!button) return false;
