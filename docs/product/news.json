@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.7",
+  "line": "Shortcuts are right on French, German and other keyboards.",
+  "changes": [
+   "In WeChat, \"select all\" on a French keyboard could quit the app and \"undo\" could close its window: Jarvis pressed the key at its English place. Now it looks every shortcut up on the keyboard you have chosen, and presses nothing if it cannot read it.",
+   "\"Press Not Now\" and \"press Buy Now\" press the button with that name.",
+   "An app that plays sound, listens to the microphone, keeps the Mac awake or has an unfinished download is only hidden, not closed, when Jarvis clears the screen."
+  ]
+ },
+ {
   "version": "3.6",
   "line": "The Mac's ordinary settings and windows, done at once.",
   "changes": [
