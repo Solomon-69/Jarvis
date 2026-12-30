@@ -2,6 +2,7 @@
 // Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
 import { wantsRace } from "./native-tools/race.js";
+import { wantsTiles } from "./native-tools/tiles.js";
 import { folderWords } from "./folder-words.js";
 import { convert, zoneOf } from "./native-tools/places.js";
 
@@ -36,6 +37,8 @@ const ROWS = [
   [/^(?:replace|change) (?:every |all (?:the )?)?["“]?(.{1,60}?)["”]? (?:with|to|by) ["“]?(.{1,60}?)["”]?(?: everywhere)?$/, (m) => (/^replace\b/i.test(m.input) || /["“]/.test(m.input) ? mac("replace", { find: bare(m[1]), with: bare(m[2]) }) : null)],
   // A racing game with a plan of its own (native-tools/race.js); anything it does not know goes to the AI.
   [/^(?:please |can you |could you |now )*(?:play|drive|race|start|open|launch|do)\b.*\bpoly ?tracks?\b.*$/, (m) => (wantsRace(m.input) ? [{ name: "race", args: {} }] : null)],
+  // 2048, by its own player (native-tools/tiles.js).
+  [/^.*\b2048\b.*$/, (m) => { const w = wantsTiles(m.input); return w ? [{ name: "tiles", args: w }] : null; }],
   // Apps and windows.
   [/^hide (?:everything|all) else$|^hide (?:all (?:the )?)?other (?:apps|windows)$/, () => mac("hide", { others: true })],
   [/^hide (?!the |this|that|it|my )(.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("hide", { app }) : null; }],

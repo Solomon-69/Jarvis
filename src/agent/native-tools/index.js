@@ -3,6 +3,7 @@
 import { runGeo } from "./geo.js";
 import { krillion } from "./krillion.js";
 import { runRace } from "./race.js";
+import { runTiles } from "./tiles.js";
 import { platform } from "../../platform/index.js";
 import { APPEARANCE_HELP, APPEARANCE_PROPERTIES, runAppearance, wantsAppearance } from "./appearance.js";
 import { FILES_HELP, FILES_PROPERTIES, runFiles, wantsFiles } from "./files.js";
@@ -85,7 +86,7 @@ const SPECS = [
 ];
 
 // Run by instant requests only (instant.js): no model is offered it.
-const INSTANT_ONLY = [{ name: "race", os: "darwin", run: (args, ctx) => runRace(args, ctx) }, { name: "krillion", os: "darwin", run: async (args, ctx) => ({ text: await krillion(args, ctx) }) }, { name: "geo", os: "darwin", run: (args, ctx) => runGeo(args, ctx) }, { name: "save_pdf", os: "darwin", run: (args, ctx) => runSavePdf(args, ctx) }, { name: "two_windows", os: "darwin", run: (args, ctx) => runTwoWindows(args, ctx) }, { name: "look_up", os: "darwin", run: (args, ctx) => runLookUp(args, ctx) }, { name: "play_game", os: "darwin", run: runPlayGame }, { name: "which_ones", os: "darwin", run: runWhichOnes }, { name: "own_answer", os: "darwin", run: runOwnAnswer }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "search_tab", os: "darwin", run: runSearchTab }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
+const INSTANT_ONLY = [{ name: "tiles", os: "darwin", run: (args, ctx) => runTiles(args, ctx) }, { name: "race", os: "darwin", run: (args, ctx) => runRace(args, ctx) }, { name: "krillion", os: "darwin", run: async (args, ctx) => ({ text: await krillion(args, ctx) }) }, { name: "geo", os: "darwin", run: (args, ctx) => runGeo(args, ctx) }, { name: "save_pdf", os: "darwin", run: (args, ctx) => runSavePdf(args, ctx) }, { name: "two_windows", os: "darwin", run: (args, ctx) => runTwoWindows(args, ctx) }, { name: "look_up", os: "darwin", run: (args, ctx) => runLookUp(args, ctx) }, { name: "play_game", os: "darwin", run: runPlayGame }, { name: "which_ones", os: "darwin", run: runWhichOnes }, { name: "own_answer", os: "darwin", run: runOwnAnswer }, { name: "app_web", os: "darwin", run: runAppWeb }, { name: "press_named", os: "darwin", run: runPressNamed }, { name: "press_here", os: "darwin", run: runPressHere }, { name: "first_rule", os: "darwin", run: runFirstRule }, { name: "web_go", os: "darwin", run: runWebGo }, { name: "search_tab", os: "darwin", run: runSearchTab }, { name: "show_place", os: "darwin", run: runShowPlace }, { name: "show_app", os: "darwin", run: runShowApp }, { name: "web_there", os: "darwin", run: runWebThere }, { name: "pick_result", os: "darwin", run: runPickResult }, { name: "mac", os: "darwin", run: runMac }, { name: "mac_files", os: "darwin", run: runMacFiles }];
 
 const BY_NAME = new Map([...SPECS, ...INSTANT_ONLY].map((s) => [s.name, s]));
 

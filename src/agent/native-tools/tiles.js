@@ -1,0 +1,36 @@
+// "Play 2048": opens the game when it is not in front and plays it move by move without the AI between them (games/tiles). A game that stands there is
+// played on. To the 2048 tile, or as far as it goes when the words say so.
+import { frontApp } from "../../executor/pen.js";
+import { playTiles } from "../../games/tiles/player.js";
+import { runWebGo } from "../live/web-tools.js";
+
+const GAME = "https://play2048.co", OPEN_MS = 12_000, POLL_MS = 500, LONGEST_MS = 40 * 60_000;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** { until } when the words want 2048 played now, else null: "play 2048", "play 2048 until 4096", "play 2048 as far as you can". */
+export function wantsTiles(words) {
+  const t = String(words ?? "").trim().toLowerCase();
+  if (!/^\W*(?:(?:hey )?jarvis\W+)?(?:(?:please|can you|could you|now|go and) )*(?:play|open|start|do)\b[^?]*\b2048\b/.test(t) || /\b(?:how|rules?|explain|build|code|make|write|video|tutorial)\b/.test(t)) return null;
+  const goal = /\b(?:until|till|up to|to|reach|get|make it to)\b[^.]*?\b(512|1024|4096|8192|16384)\b/.exec(t)?.[1];
+  return { until: goal ? Number(goal) : /\b(?:as (?:far|high|long|well) as|high ?score|best score|until (?:the end|it'?s over|you lose|you can'?t)|never stop|keep going)\b/.test(t) ? null : 2048 };
+}
+
+export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebGo, front = frontApp, wait = sleep, play = playTiles, now = Date.now } = {}) {
+  const x = rt?.engine?.x ?? rt?.executor;
+  if (typeof x?.capture !== "function" || typeof x?.key !== "function") return { text: "error: no keys can be pressed here" };
+  const stopped = () => signal?.aborted === true, page = async (app) => String((await x.page?.(app).catch(() => null))?.url ?? "");
+  let app = (await front().catch(() => null))?.name ?? "Safari", r = null;
+  if (!/\b2048\b|play2048/i.test(await page(app))) { const o = await go({ url: GAME }, { rt }); if (/^error/.test(o?.text ?? "")) return { text: o.text }; app = o?.app ?? "Safari"; }
+  const begun = now();
+  while (!stopped()) { // until the page has drawn its board
+    r = await play(x, app, { until: until ?? Infinity, stop: () => stopped() || now() - begun > LONGEST_MS });
+    if (r.cells || now() - begun > OPEN_MS) break;
+    await wait(POLL_MS);
+  }
+  if (stopped()) return { app, text: "stopped by the user" };
+  if (!r?.cells) return { app, text: "error: 2048 is open, but no board is to be seen: something lies over it, or the page still loads" };
+  rt?.log?.(`2048: ${r.moves} moves in ${now() - begun} ms, biggest ${r.biggest}${r.over ? ", over" : r.lost ? ", board lost" : ""}`);
+  if (until && r.biggest >= until) return { app, text: `ok: I made the ${r.biggest} tile${r.moves ? ` in ${r.moves} moves` : ""}. The game can go on from there.` };
+  if (r.over) return { app, text: `ok: The game is over after ${r.moves} more moves. My biggest tile is ${r.biggest}.` };
+  return { app, text: `error: ${r.lost ? "the board can no longer be read" : "the time is up"}; the biggest tile is ${r.biggest} after ${r.moves} moves. If a box lies over the game, close it and play on by hand or ask again` };
+}
