@@ -22,7 +22,7 @@ function world({ late = 0 } = {}) {
     return encodePng({ data, width: W, height: H });
   };
   const x = {
-    ax: async () => ["1 map", s.pin ? "2 button GUESS" : "2 button (disabled) PLACE YOUR PIN ON THE MAP"].join("\n"), windowFrame: async () => ({ x: 0, y: 0, width: W, height: H }), op: async () => BOX, capture: async () => ({ png: draw(), width: W }), key: async (_, k) => { did.push(k); }, dragPoints: async () => { did.push("drag"); },
+    ax: async () => ["1 map", s.pin ? "2 button GUESS" : "2 button (disabled) PLACE YOUR PIN ON THE MAP"].join("\n"), windowFrame: async () => ({ x: 0, y: 0, width: W, height: H }), op: async () => BOX, capture: async () => { did.push("look"); return { png: draw(), width: W }; }, key: async (_, k) => { did.push(k); }, dragPoints: async () => { did.push("drag"); },
     scroll: async (_, [sx, sy], way) => { did.push(way); const px = sx - BOX.left, py = sy - BOX.top, k = way === "up" ? 2 : 0.5; s.view = { size: s.view.size * k, x: (s.view.x + px) * k - px, y: (s.view.y + py) * k - py }; },
     clickPoint: async (_, [cx, cy]) => { did.push("press"); const p = placeAt(s.view, cx - BOX.left, cy - BOX.top); s.pin = [p.lat, p.lon]; s.at = Date.now(); },
   };
@@ -43,7 +43,7 @@ test("the map that went ahead takes the pin without a turn of the wheel", async 
   assert.equal((await bringNear(w.x, "Safari", ROME)).zoom, 8);
   w.did.length = 0;
   await placePin(w.x, "Safari", { pin: ROME });
-  assert.deepEqual(w.did, ["press"]);
+  assert.deepEqual(w.did.filter((d) => d !== "look"), ["press"]);
   assert.ok(km(w.s.pin, ROME) < 3, `${km(w.s.pin, ROME)} km off`);
 });
 
@@ -70,11 +70,11 @@ test("just outside the streets shown it goes out and in again, a far place is pi
 });
 
 test("a pin counts as soon as it is seen, a late one is waited for", async () => {
-  const fast = world(), slow = world({ late: 300 }), time = async (w) => { await mapPicture(w.x, "Safari", { pin: ROME, zoom: 9 }); const t = Date.now(); await pinOnPicture(w.x, "Safari", [500, 300]); return Date.now() - t; };
-  assert.ok(await time(fast) < 450);
-  slow.did.length = 0;
-  await time(slow);
-  assert.equal(slow.did.filter((d) => d === "press").length, 1, "never pressed twice while it is on its way");
+  const looks = async (w) => { await mapPicture(w.x, "Safari", { pin: ROME, zoom: 9 }); w.did.length = 0; await pinOnPicture(w.x, "Safari", [500, 300]); return w.did; };
+  assert.deepEqual(await looks(world()), ["look", "press", "look"]);
+  const late = await looks(world({ late: 300 }));
+  assert.equal(late.filter((d) => d === "press").length, 1, "never pressed twice while it is on its way");
+  assert.ok(late.length > 3);
 });
 
 test("the usual way: the map goes to the first judgement while the AI thinks, and a step without a pin stops it", async () => {
