@@ -105,7 +105,7 @@ async function decodeTheirs(whose, samples, { settled, from }) {
 function openOffline(sid) {
   const s = { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), segment: 0, at: 0 };
   if (ear?.prints) s.whose = new Whose({ print: (x) => ear.print(x), known, log: (t) => console.error(`whose voice: ${t}`) });
-  s.spoken = new Spoken({ decode: s.whose ? (x, how) => decodeTheirs(s.whose, x, how) : decodeWhole, ...(ear && { every: 0.12 }), ...(s.whose && { runUp: () => (s.whose.other ? 2.2 : 0.9) }), result: (text, { final = false, settled = false, count }) => {
+  s.spoken = new Spoken({ reads: () => send({ type: "result", sid, segment: s.segment, is_reading: true }), decode: s.whose ? (x, how) => decodeTheirs(s.whose, x, how) : decodeWhole, ...(ear && { every: 0.12 }), ...(s.whose && { runUp: () => (s.whose.other ? 2.2 : 0.9) }), result: (text, { final = false, settled = false, count }) => {
     send({ type: "result", sid, text, segment: s.segment, is_final: final, is_eof: false, is_settled: settled, count, at: s.at, ...(s.whose?.other && { others: true }) });
     if (final) s.segment += 1;
   } });

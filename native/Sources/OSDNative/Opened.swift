@@ -5,9 +5,12 @@ import Foundation
 /// What is open, so that the service can tell what its own steps opened (src/agent/opened.js), and the closing of exactly those windows and tabs.
 /// Nothing here decides whose a window is, and nothing is closed that has unsaved work or asks something.
 enum Opened {
-    private static let own = "com.solomon.macpilot", most = 400
+    private static let own = "com.solomon.macpilot", most = 400, notBrowser = 0.25
     private static let lock = NSLock()
     nonisolated(unsafe) private static var names = [ActionProbe.Key: String](), count = 0
+
+    /// The apps of this Mac that open web pages.
+    private static let webApps = Set(NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!).compactMap { Bundle(url: $0)?.bundleIdentifier })
 
     /// A tab has no number of its own: it gets one here for as long as this helper runs, and is known again by it. After a new start nothing is known, so nothing is closed.
     private static func name(_ el: AXUIElement) -> String {
@@ -40,7 +43,7 @@ enum Opened {
             asked.append(known.id)
             for win in open(app.pid) ?? [] {
                 guard let id = AXHelpers.windowID(of: win) else { continue }
-                for t in self.tabs(win) { tabs.append(["key": name(t), "window": Int(id), "app": known.name, "title": title(t), "active": active(t)]) }
+                for t in self.tabs(win, by: webApps.contains(known.id) ? nil : Date().addingTimeInterval(notBrowser)) { tabs.append(["key": name(t), "window": Int(id), "app": known.name, "title": title(t), "active": active(t)]) }
             }
         }
         return ["windows": windows, "tabs": tabs, "asked": asked, "apps": apps.map { ["name": $0.name, "id": $0.id] }, "front": apps.first { $0.front }?.id ?? ""]
@@ -104,10 +107,12 @@ enum Opened {
 
     /// The tabs of a browser's window. Safari names its row of tabs, and also has a tab group around the page itself, which comes first in the
     /// window and holds no tab (27 Dec 2026: not one tab of Safari was ever known, so none was closed). The others have a group of tab buttons.
-    private static func tabs(_ win: AXUIElement) -> [AXUIElement] {
+    /// `by`: when to stop looking. An app that is no browser may have a row of tabs too, near the top of its window; a map has thousands of things
+    /// and no tab, and walking all of them took longer than anybody waits ("Close Maps." went to the AI after 1.5 s, 31 Dec 2026).
+    private static func tabs(_ win: AXUIElement, by end: Date? = nil) -> [AXUIElement] {
         let isTab = { (el: AXUIElement) in AXHelpers.str(el, kAXIdentifierAttribute).hasPrefix("TabBarTab?") || AXHelpers.str(el, kAXSubroleAttribute) == "AXTabButton" }
-        if let bar = find(win, 0, { AXHelpers.str($0, kAXIdentifierAttribute).hasPrefix("TabBar?") }) { return deep(bar, 0).filter(isTab) }
-        guard let group = find(win, 0, { AXHelpers.str($0, kAXRoleAttribute) == kAXTabGroupRole as String && deep($0, 0).contains(where: isTab) }) else { return [] }
+        if let bar = find(win, 0, by: end, { AXHelpers.str($0, kAXIdentifierAttribute).hasPrefix("TabBar?") }) { return deep(bar, 0).filter(isTab) }
+        guard let group = find(win, 0, by: end, { AXHelpers.str($0, kAXRoleAttribute) == kAXTabGroupRole as String && deep($0, 0).contains(where: isTab) }) else { return [] }
         return deep(group, 0).filter(isTab)
     }
     private static func deep(_ el: AXUIElement, _ n: Int) -> [AXUIElement] { n > 2 ? [] : AXHelpers.children(el).flatMap { [$0] + (AXHelpers.str($0, kAXRoleAttribute) == kAXGroupRole as String ? deep($0, n + 1) : []) } }
@@ -115,10 +120,10 @@ enum Opened {
     private static func title(_ tab: AXUIElement) -> String { [kAXTitleAttribute, kAXDescriptionAttribute].map { AXHelpers.str(tab, $0) }.first { !$0.isEmpty } ?? "" }
 
     /// Not into pages: they are large, and hold no tabs of the browser.
-    private static func find(_ el: AXUIElement, _ depth: Int, _ ok: (AXUIElement) -> Bool) -> AXUIElement? {
+    private static func find(_ el: AXUIElement, _ depth: Int, by end: Date? = nil, _ ok: (AXUIElement) -> Bool) -> AXUIElement? {
         if depth > 0, ok(el) { return el }
-        guard depth < 8, AXHelpers.str(el, kAXRoleAttribute) != "AXWebArea" else { return nil }
-        for c in AXHelpers.children(el) { if let hit = find(c, depth + 1, ok) { return hit } }
+        guard depth < 8, end.map({ Date() < $0 }) ?? true, AXHelpers.str(el, kAXRoleAttribute) != "AXWebArea" else { return nil }
+        for c in AXHelpers.children(el) { if let hit = find(c, depth + 1, by: end, ok) { return hit } }
         return nil
     }
 }

@@ -21,6 +21,7 @@ protocol StreamingRecognizer: AnyObject {
     var settled: Bool { get }
     var settledUntil: Date? { get }
     var othersTalk: Bool { get }
+    var reading: Bool { get }
 }
 
 extension StreamingRecognizer {
@@ -29,6 +30,7 @@ extension StreamingRecognizer {
     var settled: Bool { false }
     var settledUntil: Date? { nil }
     var othersTalk: Bool { false }
+    var reading: Bool { false }
 }
 
 @available(macOS 26, *)

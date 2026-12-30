@@ -22,7 +22,8 @@ export function withStart(text, live) {
 
 export class Spoken {
   /** `decode(samples)` -> text, or a promise of it (a recogniser of its own process: meanwhile the listening goes on); `result(text, { final, settled })`; `clock()` in ms. */
-  constructor({ decode, result, clock = () => performance.now(), every = EVERY_S, runUp = () => PREROLL_S }) { Object.assign(this, { decode, result, clock, every, runUp }); this.at = 0; this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
+  // `reads`: told when the voice fell quiet and its words are being read, which takes longer than the pause on a busy computer.
+  constructor({ decode, result, reads = null, clock = () => performance.now(), every = EVERY_S, runUp = () => PREROLL_S }) { Object.assign(this, { decode, result, reads, clock, every, runUp }); this.at = 0; this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
 
   idle() { this.gen += 1; this.live = []; this.reading = null; this.again = null; this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
 
@@ -48,7 +49,7 @@ export class Spoken {
       return;
     }
     this.quiet += samples.length;
-    if (!this.settled) { this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.read(true); if (this.length > LONG_S * RATE) return this.end(); }
+    if (!this.settled) { this.settled = true; this.settledTo = this.length; this.ends.set(++this.count, this.length); this.reads?.(); this.read(true); if (this.length > LONG_S * RATE) return this.end(); }
     if (this.quiet >= OVER_S * RATE) this.end();
   }
 

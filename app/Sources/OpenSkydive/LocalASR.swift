@@ -23,13 +23,15 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var finished = false
     private var lastSegment = -1
     /// The segment of the newest text, whether the service called it settled, and the last one the app took before it was final.
-    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast, text = "", given = "", givenIn = -1, others = false }
+    private struct Heard { var segment = 0, settled = false, taken = -1, count = 0, until = Date.distantPast, text = "", given = "", givenIn = -1, others = false, reading = false }
     private let heard = OSAllocatedUnfairLock(initialState: Heard())
     var settled: Bool { heard.withLock { $0.settled } }
     /// Settled while somebody else in the room talks on: how loud it is then says nothing about the user (src/voice/whose.js).
     var othersTalk: Bool { heard.withLock { $0.settled && $0.others } }
     /// The settled words hold everything said up to here: the service may be a little behind the microphone.
     var settledUntil: Date? { heard.withLock { $0.settled ? $0.until : nil } }
+    /// The words up to the pause are still being read: on a busy or slow computer that takes longer than the pause.
+    var reading: Bool { heard.withLock { $0.reading } }
     private var sent = 0 // samples, on `queue`
     /// What errors are prefixed with: the local model.
     private let label: String
@@ -131,12 +133,14 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var count: Int?; var at: Int?; var others: Bool?; var error: String?; var notice: String?; var model: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var is_settled: Bool?; var is_reading: Bool?; var count: Int?; var at: Int?; var others: Bool?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
         if let error = r.error { onError(HumanWords.reason(localizedLookup(error), or: String(ui: "I could not hear that. Try again."))); return false }
+        if r.is_reading == true { heard.withLock { $0.reading = true }; return true }
+        if r.is_settled == true || r.is_final == true { heard.withLock { $0.reading = false } }
         let segment = r.segment ?? 0, whole = (r.text ?? "").trimmingCharacters(in: .whitespaces)
         let before = heard.withLock { $0.givenIn == segment ? $0.given : "" }
         let text = SpokenRest.after(before, in: whole)

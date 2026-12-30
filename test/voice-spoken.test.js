@@ -52,3 +52,10 @@ test("a recogniser that answers later: the words come, the last ones before the 
   while (waits.length) await next();
   await closed; assert.equal(out.at(-1)[2], true); assert.match(out.at(-1)[0], /^w3\d$/);
 });
+
+test("the app is told that the words up to a pause are being read, before they are", async () => {
+  const order = []; let done; const s = new Spoken({ decode: () => new Promise((ok) => (done = ok)), result: (text, f) => f.settled && order.push(text), reads: () => order.push("reading"), clock: () => 0 });
+  for (let i = 0; i < 20; i++) s.feed(win(1), true); s.feed(win(0), false); assert.deepEqual(order, ["reading"]);
+  for (let i = 0; i < 4; i++) { done("open calculator"); await new Promise((ok) => setTimeout(ok)); }
+  assert.deepEqual(order, ["reading", "open calculator"]);
+});
