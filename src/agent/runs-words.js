@@ -149,6 +149,7 @@ export class RunWords extends RunBrains {
     if (this.suite && !this.suite.result) { this.suite.stop(); return this.suite; }
     const run = this.find(id);
     if (!id || run === this.active) for (const n of this.line) n.stopped = true; // "stop" means what waits as well
+    if (longNow(this) === run && run) this.paused = { words: run.instruction, at: Date.now() }; // "go on" plays on (long.js); the app stops by itself on "stop"
     if (run && !run.result) run.stop();
     return run;
   }

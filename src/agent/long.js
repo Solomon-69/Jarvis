@@ -29,8 +29,7 @@ function tileIn(words) {
 
 const rest = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); t.unref?.(); });
 async function end(runs, run) {
-  runs.paused = { words: run.instruction, at: Date.now() };
-  runs.stop(run.id);
+  runs.stop(run.id); // notes it as paused
   await run.closed?.catch?.(() => {});
 }
 

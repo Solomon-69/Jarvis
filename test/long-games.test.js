@@ -33,6 +33,7 @@ test("a new task pauses the game first, is done at once, and then Jarvis says th
   await tick(900); assert.match(said.find((e) => e.type === "aside")?.text ?? "", /go on/i);
   assert.equal(resumed(runs, "go on"), "play 2048"); assert.equal(resumed(runs, "go on"), null, "once");
 });
+test("stopped by the app itself, without the words coming here: go on still plays on", () => { const { runs } = playing(); runs.stop("g1"); assert.equal(resumed(runs, "Go on."), "play 2048"); });
 test("the goal of the running game can be changed", async () => {
   const { runs, run, begun } = playing("WORK"); await runs.said("g1", "play until 8192");
   assert.equal(run.stops, 0); assert.equal(begun.length, 0); assert.equal(runs.rt.tiles.until, 8192);
