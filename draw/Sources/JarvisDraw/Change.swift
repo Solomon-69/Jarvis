@@ -222,7 +222,7 @@ enum Change {
 
     /// Another colour with the same light and shade.
     /// Only what has the main colour of the place: the tyres, windows and lights of a car stay as they are.
-    private static func ofOneColour(_ s: Sheet, _ m: [Float]) -> [Float] {
+    private static func ofOneColour(_ s: Sheet, _ m: [Float], reach: [Float]) -> [Float] { // `reach`: a little past the outline, which is never exact
         func tint(_ i: Int) -> (Float, Float) {
             let r = Float(s.c[i * 3]), g = Float(s.c[i * 3 + 1]), b = Float(s.c[i * 3 + 2]), l = 0.3 * r + 0.59 * g + 0.11 * b + 14
             return ((r - g) / l, (b - (r + g) / 2) / l)
@@ -240,15 +240,15 @@ enum Change {
         x /= max(1, n); y /= max(1, n)
         let strong = (x * x + y * y).squareRoot(), near = max(0.16, strong * 0.5), end = max(0.3, strong * 0.85)
         let out = (0..<s.w * s.h).map { i -> Float in
-            guard m[i] > 0 else { return 0 }
+            guard reach[i] > 0 else { return 0 }
             let t = tint(i), d = ((t.0 - x) * (t.0 - x) + (t.1 - y) * (t.1 - y)).squareRoot()
-            return m[i] * min(1, max(0, (end - d) / (end - near)))
+            return reach[i] * min(1, max(0, (end - d) / (end - near)))
         }
         return blurred(out, s.w, s.h, 1)
     }
 
     private static func recolour(_ s: inout Sheet, _ place: [Float], _ to: [Float]) {
-        let m = ofOneColour(s, place)
+        let m = ofOneColour(s, place, reach: grown(place, s.w, s.h, by: max(3, s.w / 70)))
         var sum: Float = 0, n: Float = 0
         for i in 0..<s.w * s.h where m[i] > 0.5 { sum += light((0..<3).map { Float(s.c[i * 3 + $0]) }); n += 1 }
         let old = max(18, sum / max(1, n)), new = light(to)

@@ -80,3 +80,12 @@ test("words during the drawing change it, are answered at once, and the task is 
   board.closed = true;
   assert.equal(drawingNow(rt), null);
 });
+
+test("opening an app while it draws leaves the drawing alone; a game would have paused", async () => {
+  const { pauseLong } = await import("../src/agent/long.js"), stops = [];
+  const of = (name) => { const run = { id: "r", long: { name }, closed: Promise.resolve() }; return { active: run, stop: () => stops.push(name), rt: {} }; };
+  assert.equal(await pauseLong(of("draw_picture"), [{ name: "show_app", args: { app: "Maps" } }]), false);
+  assert.equal(await pauseLong(of("race"), [{ name: "show_app", args: { app: "Maps" } }]), true);
+  assert.equal(await pauseLong(of("draw_picture"), [{ name: "key", args: {} }]), true);
+  assert.deepEqual(stops, ["race", "draw_picture"]);
+});

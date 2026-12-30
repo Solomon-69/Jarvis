@@ -105,3 +105,11 @@ test("a photo of the thing itself comes before one whose title only lists it", (
   const list = about("File:Illuminated Ferris wheel, bouncing castle and carousel at night in a funfair in Vientiane, Laos.jpg", "castle night");
   assert.ok(list < 0 && about("File:Osaka Castle at Night, November 2016.jpg", "castle night") > 0.4);
 });
+
+test("a picture source that is busy is asked again; one that says too often is not", async () => {
+  const { SOURCES } = await import("../src/drawing/pictures.js"); let n = 0;
+  const page = { query: { pages: [{ title: "File:Teddy bear on a chair.jpg", imageinfo: [{ mime: "image/jpeg", url: "https://x/a.jpg", thumburl: "https://x/1920px-a.jpg", width: 3000, height: 2000 }] }] } };
+  const fetch = async () => ({ ok: true, json: async () => (++n < 2 ? { error: { code: "cirrussearch-too-busy-error" } } : page) });
+  assert.equal((await SOURCES.inside("teddy bear", { fetch })).length, 1); assert.equal(n, 2);
+  let m = 0; await assert.rejects(SOURCES.openverse("teddy bear", { fetch: async () => (m++, { ok: false, status: 429 }) })); assert.equal(m, 1);
+});

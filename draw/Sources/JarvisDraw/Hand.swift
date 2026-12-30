@@ -19,6 +19,9 @@ final class Hand {
     /// How much slower a stroke gets with each one that is added.
     private static let slowing = 0.00016
     private var marks: [(Int, Double)] = []
+    /// So many seconds more a drawing may take because of changes; beyond that the rest gets fewer strokes.
+    private static let longer = 25.0
+    private let pace = ProcessInfo.processInfo.environment["DRAW_PACE"] != nil
     private(set) var drawn = 0, lost = 0, colours = 0
     private var began = Date(), rested = 0.0, sent = 0
     private var fill = "", line = "transparent", opacity: UInt8 = 100, width: UInt8 = 255
@@ -41,24 +44,34 @@ final class Hand {
         lock.withLock {
             let far = whole ? 5 : max(5, size), wide = Float((part * Double(new.width * new.height)).squareRoot())
             let biggest = min(260, max(far * 1.5, wide * 0.7)), layers = max(1, Int((log(far / biggest) / log(Self.step)).rounded()) + 1)
-            let strokes = min(whole ? 1000 : 1400, Int(120 + 3200 * pow(part, 0.7))) * layers / max(layers, Int((log(5 / biggest) / log(Self.step)).rounded()) + 1)
+            let strokes = Int(part > 0.5 ? 700 : 100 + (whole ? 800 : 1800) * pow(part, 0.7)) * layers / max(layers, Int((log(5 / biggest) / log(Self.step)).rounded()) + 1)
             // A second change before the first is painted: both places are open.
             let open = jobs.first?.only ?? job.flatMap { $0.round == round ? $0.only : nil }, all = open.map { zip($0, places).map { max($0, $1) } } ?? places
             subject = new
             round += 1
             jobs = [Job(subject: new, only: all, biggest: biggest, smallest: far, layers: layers, strokes: max(40, strokes), round: round)]
-            if !whole { jobs.append(Job(subject: new, only: nil, biggest: far, smallest: 5, layers: max(1, Int((log(5 / far) / log(Self.step)).rounded()) + 1), strokes: max(600, limits.strokes - drawn), round: round)) }
+            if !whole { jobs.append(Job(subject: new, only: nil, biggest: far, smallest: 5, layers: max(1, Int((log(5 / far) / log(Self.step)).rounded()) + 1), strokes: rest, round: round)) }
             waiting = []
+            sent = drawn // what was planned and is dropped does not count
             lock.broadcast()
         }
+    }
+    /// How many strokes the time that is left has room for (the lock is held). A change must not make the whole drawing long.
+    private var rest: Int {
+        let now = Date().timeIntervalSince(began) - rested - min(extra, Self.longer), left = max(12, limits.seconds - now)
+        let old = marks.last { drawn - $0.0 >= 150 } ?? (0, 0), pace = max(0.01, (now - old.1) / Double(max(1, drawn - old.0)))
+        var more = left / pace
+        for _ in 0..<6 { more = left / (pace * (1 + Self.slowing * more)) }
+        return min(limits.strokes, max(500, Int(more)))
     }
     /// The same picture, a place in it with finer strokes.
     func finer(_ places: [UInt8], part: Double) {
         lock.withLock {
             round += 1
-            let left = whole ? [] : [Job(subject: subject, only: nil, biggest: max(5, size), smallest: 5, layers: max(1, Int((log(5 / max(5, size)) / log(Self.step)).rounded()) + 1), strokes: max(600, limits.strokes - drawn), round: round)]
-            jobs = [Job(subject: subject, only: places, biggest: 12, smallest: 3.2, layers: 4, strokes: min(900, Int(200 + 3000 * pow(part, 0.7))), round: round)] + left
+            let left = whole ? [] : [Job(subject: subject, only: nil, biggest: max(5, size), smallest: 5, layers: max(1, Int((log(5 / max(5, size)) / log(Self.step)).rounded()) + 1), strokes: rest, round: round)]
+            jobs = [Job(subject: subject, only: places, biggest: 12, smallest: 3.2, layers: 4, strokes: min(600, Int(150 + 1500 * pow(part, 0.7))), round: round)] + left
             waiting = []
+            sent = drawn // what was planned and is dropped does not count
             lock.broadcast()
         }
     }
@@ -119,7 +132,7 @@ final class Hand {
         if ended || j.round != round { return -1 }
         if j.only != nil { return Int32(j.strokes) }
         // The board takes a stroke more slowly the more there are on it, so what counts is the pace of the last ones, and that it gets slower still.
-        let now = Date().timeIntervalSince(began) - rested - extra
+        let now = Date().timeIntervalSince(began) - rested - min(extra, Self.longer)
         marks.append((drawn, now))
         guard drawn > 300, let old = marks.last(where: { drawn - $0.0 >= 250 }) else { return Int32(j.strokes) }
         let pace = (now - old.1) / Double(drawn - old.0), left = max(j.base == 0 ? 0 : 8, limits.seconds - now)
@@ -159,6 +172,7 @@ final class Hand {
             put(s)
             if drawn == 0 { board.uncover(); first() }
             lock.withLock { drawn += 1 }
+            if drawn % 250 == 0, pace { let now = Date().timeIntervalSince(began); FileHandle.standardError.write(Data(String(format: "%6.1f s %d strokes, layer %d, size %.0f, %@\n", now, drawn, s.layer, size, "\(board.spent)").utf8)) }
             var laid = s
             painter_lay(&there, Int32(subject.width), Int32(subject.height), &laid)
             done += 1

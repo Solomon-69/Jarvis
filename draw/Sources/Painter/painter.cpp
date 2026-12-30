@@ -22,6 +22,7 @@ constexpr float SOFTER = .6f;          // how many of those begin half see-throu
 constexpr float ROUND = .8f;           // how many strokes are ellipses for sure where the picture runs no way
 constexpr float VAGUE = .25f;          // from how clear a direction on there are pen lines
 constexpr float EDGE = 4;              // how much an edge counts against a stroke where the picture has none
+constexpr int GLAZES = 6;
 constexpr int TRIES = 5, STARTS = 28, POLISH = 100, ROUNDS = 8;
 
 struct Stroke { char kind; float x0, y0, x1, y1, wide, op, c[3]; int ink; double gain, area; };
@@ -154,6 +155,15 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
     out.push_back({ s.kind, (uint8_t)(s.kind == 'l' ? lroundf(log2f(s.wide / PEN)) : 0), (uint8_t)lroundf(s.op * 100), (uint8_t)layer, (uint32_t)s.c[0] << 16 | (uint32_t)s.c[1] << 8 | (uint32_t)s.c[2], s.ink, s.x0, s.y0, s.x1, s.y1, (float)s.gain }); done++; };
   auto hand = [&] { const int now = give(context, out.data(), (int)out.size()); out.clear(); if (now >= 0) total = now; return now >= 0; };
   if (!board) { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return; }
+  // Most of the picture has another light (night, snow, evening): glazes first, as a painter does. A few very large see-through strokes change it as a whole, and what is drawn stays.
+  double share = 0; for (float v : place) share += v; if (board && share > N * .5) for (int g = 0; g < GLAZES; g++) {
+    Map m = shrink(want, cur, weight, calm, W, H, 8); double before = 0; Stroke top; top.gain = 0; vector<Cell> px;
+    for (int i = 0; i < m.w * m.h; i++) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; before += d * d * m.weight[i] * 64; }
+    for (int a = 0; a < 8; a++) for (int b = a + 1; b <= 8; b++) for (float op : { .3f, .5f }) { Stroke t{ 'r', 0, (float)(H * a / 8), (float)W, (float)(H * b / 8), 0, op }; if (judge(t, 8, m, px) > top.gain) top = t; }
+    if (top.gain < before * .08) break;
+    for (float &c : top.c) c = roundf(c);
+    top.ink = inksUsed++; put(top, 1); if (!hand()) return;
+  }
   double shares = 0; for (int L = 0; L < layers; L++) shares += pow(GROWTH, L);
   if (last) shares += pow(GROWTH, layers) * ENDING;
   for (int L = 0; L < layers + (last ? 1 : 0); L++) {
@@ -161,7 +171,7 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
     const float big = ending ? min(FINEST, smallest) : biggest * powf(smallest / biggest, layers > 1 ? (float)L / (layers - 1) : 1);
     const int z = big > 100 ? 8 : big > 45 ? 4 : big > 18 ? 2 : 1, quota = max(8., (total - done) * (ending ? 1 : pow(GROWTH, L) / shares)); shares -= pow(GROWTH, L);
     Map m = shrink(want, cur, weight, calm, W, H, z); const int M = m.w * m.h; vector<float> here(where ? M : 0);
-    for (int i = 0; i < (int)here.size(); i++) { float a = 0; for (int q = 0; q < z; q++) for (int p = 0; p < z; p++) a += place[(i / m.w * z + q) * W + i % m.w * z + p]; here[i] = a / (z * z); } vector<Stroke> kept; vector<double> sum(M);
+    for (int i = 0; i < (int)here.size(); i++) { float a = 0; for (int q = 0; q < z; q++) for (int p = 0; p < z; p++) a += place[(i / m.w * z + q) * W + i % m.w * z + p]; here[i] = a / (z * z); m.weight[i] *= 1 + 5 * (1 - here[i]); } vector<Stroke> kept; vector<double> sum(M);
     for (int round = 0; round < ROUNDS && (int)kept.size() < quota; round++) {
       double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } if (where) e *= here[i]; t += e * m.weight[i]; sum[i] = t; }
       if (t <= 0) break;

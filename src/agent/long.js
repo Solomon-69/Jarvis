@@ -8,6 +8,9 @@ import { changeDrawing, drawingNow, sure, wantsChange } from "../drawing/change.
 const LONG = new Set(["tiles", "race", "draw_picture"]);
 /** What needs neither the keys nor the window in front: a game goes on beside it. */
 const beside = (c) => c.name === "mac_settings" || c.name === "calculate" || (c.name === "mac" && /^(?:brightness|night_shift|wifi|bluetooth|focus)$/.test(c.args?.do ?? ""));
+/** A drawing takes neither the keys nor the pointer, and its window may lie behind others: apps, pages and music open beside it. */
+const besideDrawing = (c) => beside(c) || ["open_app", "show_app", "in_front", "web_go", "web_there"].includes(c.name);
+const goesOn = (run, calls) => !!calls && calls.every(run?.long?.name === "draw_picture" ? besideDrawing : beside);
 const KEEP_MS = 30 * 60_000, LOOK_MS = 400, OFFER_MS = 10 * 60_000;
 const plain = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/^\s*(?:(?:hey )?jarvis |please |now |ok(?:ay)? )+/, "").replace(/(?: please| jarvis| now)+\s*$/, "").replace(/\s+/g, " ").trim();
 const GAME = String.raw`(?:the |this |my )?(?:game|race|driving|playing|2048|poly ?track|drawing|painting|picture|sketch)`;
@@ -37,7 +40,7 @@ async function end(runs, run) {
 /** The game pauses, because something else is done now (`calls`: only when they need the keys or the window). Afterwards one sentence says that it can go on. */
 export async function pauseLong(runs, calls = null) {
   const run = longNow(runs);
-  if (!run || calls?.every(beside)) return false;
+  if (!run || goesOn(run, calls)) return false;
   await end(runs, run);
   void offer(runs, runs.paused, run);
   return true;
@@ -78,7 +81,7 @@ export async function duringLong(runs, text, context, { plan, aside }) {
   const done = runs.live?.settle?.(text); // done while they spoke ("turn the volume down")
   if (done && !done.agentRun) { if (!done.rest) return { run }; text = done.rest; }
   const own = plan(text), calls = own?.rounds?.flat() ?? null;
-  if (calls?.every(beside) && aside(runs, text, context)) return { run }; // the time, a sum, the volume
+  if (goesOn(run, calls) && aside(runs, text, context)) return { run }; // the time, a sum, the volume
   if (!own) {
     const answer = await answerTo(runs, run, text);
     if (run.result || run.stopped) return null; // it ended while the words were read: they go the usual way
