@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
-import { findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
+import { about, findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
 import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
 import { choose, runDraw, wantsPicture } from "../src/agent/native-tools/draw.js";
 import { instantPlan } from "../src/agent/instant.js";
@@ -99,4 +99,9 @@ test("the pointer turns orange with the circle, also when Claude is known only a
   assert.match(colours()[0], /,d97757,/);
   done(); await run; claude.over("1"); await new Promise((ok) => setImmediate(ok));
   assert.equal(colours().length, 2); assert.equal(colours()[1], "");
+});
+
+test("a photo of the thing itself comes before one whose title only lists it", () => {
+  const list = about("File:Illuminated Ferris wheel, bouncing castle and carousel at night in a funfair in Vientiane, Laos.jpg", "castle night");
+  assert.ok(list < 0 && about("File:Osaka Castle at Night, November 2016.jpg", "castle night") > 0.4);
 });

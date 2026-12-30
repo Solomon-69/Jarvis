@@ -38,6 +38,7 @@ extension HUDModel {
         }
         if case .final(let run, _, _, _) = event, run == runID || run == otherRun { now("", told: true) } // the task is over, and so is its last action
         followOther(event)
+        if case .status(_, "alive", _) = event { return } // only says that the task goes on (runs.js beat)
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and

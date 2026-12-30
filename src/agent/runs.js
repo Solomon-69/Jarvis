@@ -53,6 +53,7 @@ import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } f
 import { RunWords } from "./runs-words.js";
 
 const KEEP_EVENTS = 2000;
+const BEAT_MS = 10_000;
 const LEAVE_MS = 700;
 const KEEP_RUNS = 50;
 const MODES = ["continue", "new", "same"];
@@ -111,12 +112,26 @@ export class RunManager extends RunWords {
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
+    this.beat(ev);
     if (ev.type === "final" && ev.code === "nothing") this.room.heldNothing();
     if (ev.run_id && (ev.type === "final" || (ev.type === "status" && ["stopped", "error"].includes(ev.state)))) this.rt.claude?.over?.(ev.run_id);
     if (ev.type === "final" && ev.run_id) { this.talkedAt = Date.now(); this.voice.end(ev.run_id); }
     this.lines.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
+  }
+
+  /** A task that goes on without anything to tell (a drawing, a long command) still says that it goes on: the circle rests after 25 s without a sign (HUDModel followOther). */
+  beat(ev) {
+    if (!ev.run_id || String(ev.run_id).startsWith("mcp:")) return;
+    const beats = (this.beats ??= new Map()), over = ev.type === "final" || (ev.type === "status" && ["stopped", "error", "done"].includes(ev.state));
+    clearInterval(beats.get(ev.run_id)); beats.delete(ev.run_id);
+    if (over || !this.runs.get(ev.run_id) || this.runs.get(ev.run_id).result) return;
+    const t = setInterval(() => {
+      if (!this.runs.get(ev.run_id) || this.runs.get(ev.run_id).result) { clearInterval(t); beats.delete(ev.run_id); return; }
+      for (const s of this.subs) s({ type: "status", run_id: ev.run_id, state: "alive" });
+    }, this.beatMs ?? BEAT_MS);
+    t.unref?.(); beats.set(ev.run_id, t);
   }
 
   voicedLately(ms = 15_000) { return this.voice.lately(ms); } // what the apps may be saying now (voicecmd.js isEcho)

@@ -15,9 +15,15 @@ export function fits(title, wanted) {
   const has = new Set(name(title).toLowerCase().split(/[^\p{L}\p{N}]+/u).map(stem)), words = wanted.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
   return words.length ? words.filter((w) => has.has(w)).length / words.length : 0;
 }
+/** How much of the title is about the wanted thing, 0 to 1, and less than nothing for a title that lists several things ("Ferris wheel, bouncing castle and carousel at night in …", 30 Dec 2026, for a castle at night). */
+export function about(title, wanted) {
+  const words = name(title).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^\d+$/.test(w)), want = new Set(searchWords(wanted).split(" ").map(stem));
+  const share = words.length ? words.filter((w) => want.has(stem(w))).length / words.length : 0;
+  return share - (/,[^,]+\b(?:and|&)\b/i.test(name(title)) && !/,|\band\b/i.test(wanted) ? 1 : 0);
+}
 /** Large, of a usual shape, and a photo. */
 export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`);
-const score = (p, wanted) => p.worth + 2 * fits(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
+const score = (p, wanted) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
 
 async function ask(url, params, { fetch, signal }) {
   const r = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });

@@ -236,7 +236,7 @@ function events(req, res, url, runs) {
   const send = (ev) => {
     if ((only && ev.run_id !== only) || (ev.type === "control" && !live)) return;
     const { seq, ...rest } = ev;
-    res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
+    res.write(`${seq === undefined ? "" : `id: ${seq}\n`}data: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
   live = true;

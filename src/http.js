@@ -119,7 +119,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   runs.subscribe((e) => { if (e.type === "tool" && e.state === "started") runs.talker.warm(); });
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   skipAds(runs, rt.executor ?? rt.engine?.x, (m) => rt.log(m));
-  if (traces) { rt.traces = traces; runs.subscribe((ev) => traces.event(ev)); }
+  if (traces) { rt.traces = traces; runs.subscribe((ev) => { if (ev.state !== "alive") traces.event(ev); }); }
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
   const check = new CheckMac({ rt, runs, voice, version: VERSION });
   rt.voice = voice; // hears the names on the screen (agent/native-tools/press-here.js)
