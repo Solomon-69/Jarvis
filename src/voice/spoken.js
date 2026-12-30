@@ -9,11 +9,22 @@ const OVER_S = 0.9;         // quiet that ends the utterance
 const ENDINGS = /(\.[a-z]{2,4})\1+(?![a-z0-9-])/gi; // "humanbenchmark.com.com.com.com": a model that stutters (27 Dec 2026)
 const LONG_S = 18, MOST_S = 26; // a long one ends at its next breath, or at the latest here
 
+const LATELY = 6, FRONT = 2; // so many live readings are remembered, and so many first words may be given back
+const wordsOf = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim().split(" ").filter(Boolean);
+
+/** The last reading, with the quiet behind it, sometimes drops the first word that was read a moment before ("Which app is in front?" became "app is in
+ *  front.", 3 of 321 spoken requests, 30 Dec 2026): the same words with one or two more before them are taken instead. */
+export function withStart(text, live) {
+  const now = wordsOf(text);
+  if (!now.length) return text;
+  return live.findLast((l) => { const w = wordsOf(l), k = w.length - now.length; return k >= 1 && k <= FRONT && now.every((x, i) => x === w[i + k]); }) ?? text;
+}
+
 export class Spoken {
   /** `decode(samples)` -> text, or a promise of it (a recogniser of its own process: meanwhile the listening goes on); `result(text, { final, settled })`; `clock()` in ms. */
   constructor({ decode, result, clock = () => performance.now(), every = EVERY_S, runUp = () => PREROLL_S }) { Object.assign(this, { decode, result, clock, every, runUp }); this.at = 0; this.count = 0; this.gen = 0; this.late = null; this.idle(); this.before = new Float32Array(0); }
 
-  idle() { this.gen += 1; this.reading = null; this.again = null; this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
+  idle() { this.gen += 1; this.live = []; this.reading = null; this.again = null; this.parts = []; this.length = 0; this.speaking = false; this.quiet = 0; this.unread = 0; this.settled = false; this.settledTo = 0; this.ends = new Map(); this.text = ""; this.busyUntil = 0; }
 
   audio() { const all = new Float32Array(this.length); let at = 0; for (const p of this.parts) { all.set(p, at); at += p.length; } this.parts = [all]; return all; }
 
@@ -56,9 +67,10 @@ export class Spoken {
   }
 
   got(raw, settled, count, took) {
-    const text = String(raw ?? "").trim().replace(ENDINGS, "$1"), whole = settled && this.settled && count === this.count; // the voice may have gone on meanwhile
+    let text = String(raw ?? "").trim().replace(ENDINGS, "$1"); const whole = settled && this.settled && count === this.count; // the voice may have gone on meanwhile
     this.busyUntil = this.clock() + took;
     if (!text && !settled) return;
+    if (!settled) this.live = [...this.live, text].slice(-LATELY); else text = withStart(text, this.live);
     if (whole || text !== this.text) { this.text = text; this.result(text, { settled: whole, ...(whole && { count }) }); }
   }
 

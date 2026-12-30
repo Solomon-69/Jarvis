@@ -22,7 +22,7 @@ const KNOWN = 0.62;
 const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
-const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE; // so long after "Hey Jarvis" the voice tells who called; the same call is read many times
+const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE, SHORTLY = 2.5 * RATE; // so long after "Hey Jarvis" the voice tells who called; the same call is read many times
 const KEEP = 40 * RATE, POOL = 40, PEOPLE = 5, LATELY = 6;
 const NAMED = /\b(?:jarvis|jarviss?|jervis|charvis|travis|jarves)\b/i;
 
@@ -144,10 +144,18 @@ export class Whose {
   /** The voice right after the call is plainly not the user's: they are another one. True when that was so. */
   handedOver(like) {
     if (this.at - this.called > AFTER_CALL || this.low < 1 || like >= this.limit) return false;
+    return this.handOver();
+  }
+
+  handOver() {
     this.user = null; this.sure = false; this.low = 0; this.called = -Infinity;
     this.log("somebody else called");
     return true;
   }
+
+  /** An utterance that began at `from`, right after "Hey Jarvis", and is all in another voice: a short question ends before two pieces of it could show
+   *  whose it is, and it was left out ("How much battery do I have left?", 30 Dec 2026). It is the caller's, and so is the conversation now. */
+  answersCall(from) { return from >= this.called - RATE && from <= this.called + SHORTLY && this.handOver(); }
 
   /** Words of somebody else count when they call Jarvis by its name. */
   static named(text) { return NAMED.test(String(text ?? "")) || saysOwn(text); }

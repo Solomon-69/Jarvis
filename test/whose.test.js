@@ -117,3 +117,14 @@ test("without a call the same voice is somebody else's, and the user's own call 
   let silenced = 0; const other = say(2, 5); for (let i = 0; i < other.length; i += WINDOW) { if (!whose.feed(other.subarray(i, i + WINDOW), true)) silenced += 1; await new Promise((r) => setImmediate(r)); }
   assert.ok(silenced > 20);
 });
+
+test("a short question of somebody else right after their call is kept, and a late one without a call is not", async () => {
+  const feed = async (whose, sound) => { for (let i = 0; i < sound.length; i += WINDOW) { const w = sound.subarray(i, i + WINDOW); whose.feed(w, w[0] !== 0); await new Promise((r) => setImmediate(r)); } return whose.at - sound.length; };
+  const begin = async () => { const whose = new Whose({ print }); await listen([[1, 4], [0, 1.5]], { whose }); await whose.meant("ann 4.0"); return whose; };
+  const whose = await begin(); await feed(whose, say(2, 0.8)); whose.calledBy(); await feed(whose, say(0, 0.5));
+  const asked = say(2, 2.1), from = await feed(whose, asked);
+  if (whose.user) { assert.ok((await whose.only(asked, from)).theirs > 0.95); assert.ok(whose.answersCall(from)); }
+  assert.equal((await whose.only(asked, from)).theirs, 0); assert.equal(whose.user, null);
+  const other = await begin(), late = await feed(other, say(2, 2.1)); assert.ok(!other.answersCall(late)); assert.ok(other.user);
+  await feed(other, say(0, 1)); other.calledBy(); await feed(other, say(0, 4)); assert.ok(!other.answersCall(await feed(other, say(2, 2.1))), "four seconds later it is no answer to the call"); 
+});

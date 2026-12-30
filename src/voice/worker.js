@@ -88,9 +88,9 @@ function decodeWhole(samples, { settled } = {}) {
 
 /** Only the user's words: what somebody else said meanwhile is silenced first. When nothing is left, theirs count if they call Jarvis by name. */
 async function decodeTheirs(whose, samples, { settled, from }) {
-  const own = await whose.only(samples, from), nothingLeft = own.theirs > 0.95;
+  const own = await whose.only(samples, from), nothingLeft = own.theirs > 0.95 && !whose.answersCall(from);
   if (nothingLeft && !settled) return "";
-  let text = await decodeWhole(nothingLeft ? samples : own.samples, { settled });
+  let text = await decodeWhole(own.theirs > 0.95 ? samples : own.samples, { settled });
   if (settled && own.theirs > 0 && !nothingLeft && !text.trim()) { // a word too short to be told by its voice was cut away with somebody else's
     const all = await decodeWhole(samples, { settled });
     if (haltsNow(all)) { console.error("whose voice: not sure whose, but it means stop"); text = all; }
