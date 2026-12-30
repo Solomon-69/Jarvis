@@ -4,6 +4,7 @@
 import { haltsNow } from "./halt.js";
 import { answerTo, tellAside } from "./aside.js";
 import { changeDrawing, drawingNow, sure, wantsChange } from "../drawing/change.js";
+import { howAsked, howDrawn } from "../drawing/how.js";
 
 const LONG = new Set(["tiles", "race", "draw_picture"]);
 /** What needs neither the keys nor the window in front: a game goes on beside it. */
@@ -73,6 +74,8 @@ export async function duringLong(runs, text, context, { plan, aside }) {
   if (FASTER.test(words)) { tellAside(runs, run, text, run.long.name === "draw_picture" ? "This is as fast as the board takes my strokes." : "This is as fast as the game takes my keys."); return { run }; }
   const goal = run.long.name === "tiles" && runs.rt.tiles && (FAR.test(words) ? Infinity : tileIn(words));
   if (goal) { runs.rt.tiles.until = goal; run.instruction = Number.isFinite(goal) ? `play 2048 until ${goal}` : "play 2048 as far as you can"; tellAside(runs, run, text, Number.isFinite(goal) ? `I play on until ${goal}.` : "I play on until the game is over."); return { run }; }
+  const drawn = run.long.name === "draw_picture" && howAsked(runs.rt, text);
+  if (drawn) { tellAside(runs, run, text, howDrawn(drawn)); return { run }; }
   if (run.long.name === "draw_picture" && wantsChange(text) && drawingNow(runs.rt)) { // before all else: "make it brighter" is not the screen here
     tellAside(runs, run, text, sure(text));
     void changeDrawing(runs.rt, drawingNow(runs.rt), text, { say: (s) => { if (longNow(runs) === run) tellAside(runs, run, text, s); } });
