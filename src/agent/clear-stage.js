@@ -27,7 +27,7 @@ async function loses(app) {
 /** The words are about the open windows themselves. */
 const WINDOWS = /\b(?:windows|side by side|split ?(?:screen|view)|next to each other|(?:left|right|top|bottom) (?:half|side|third|corner)|(?:on|to) the (?:left|right)|(?:other|all(?: the| my)?|every|these|those) (?:apps?|tabs?|windows?|programs?)|everything (?:open|else)|fen[êe]tres|ventanas|[àa] (?:gauche|droite)|izquierda|derecha)\b/i;
 /** Two apps are to be seen at the same time, or something goes from one to the other. */
-const TOGETHER = /\b(?:side by side|next to|beside|alongside|compare|both|together|copy|copies|drag|paste|transfer|c[ôo]te [àa] c[ôo]te|al lado)\b/i;
+const TOGETHER = /\b(?:side by side|at the same time|at once|simultaneously|next to|beside|alongside|compare|both|together|copy|copies|drag|paste|transfer|c[ôo]te [àa] c[ôo]te|al lado)\b/i;
 /** What stands in front belongs to the task. */
 const HERE = /\b(?:this|these|here|that (?:page|text|picture|file|window|mail|email|message)|on (?:the|my) screen|selected|selection|ceci|cette|ici|esto|esta|aqu[ií])\b/i;
 /** The words go on from the task before. */
@@ -65,7 +65,7 @@ export class ClearStage {
   /** The task works in `app` now (null: on the desktop). Resolves to true when the stage was cleared for it. */
   async for(app, said = "") {
     const words = wordsOf(said).length ? said : this.words ?? ""; // a step that does not know the words belongs to the task that goes on
-    const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a).replace(/^com\.apple\./, "")), first = this.words === null || !grown(this.words, words) || this.now() - this.at > REST_MS;
+    const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a).replace(/^com\.apple\./, "").replace(/\.app$/, "")), first = this.words === null || !(words === this.words || grown(this.words, words)) || this.now() - this.at > REST_MS;
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
     Object.assign(this, { words, at: this.now() });
     if (names.length > 1) this.joined = names; else if (first || (names[0] && !this.joined?.includes(names[0]))) this.joined = null; // parts that run at the same time: one that opens its app must not hide the others'

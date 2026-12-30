@@ -64,3 +64,9 @@ test("apps that work at the same time do not hide each other", async () => {
   await s.for(["com.apple.Maps", "Calculator"], said); await s.for("Calculator", said); await s.for("maps", said);
   assert.deepEqual(seen.map((x) => x.keep), [["maps", "calculator"]]);
 });
+
+test("a later step that knows no words, or names an app by its file, hides nothing of the parts", async () => {
+  const { s, seen } = made();
+  await s.for(["Maps", "Calculator.app"], ""); await s.for("com.apple.calculator", ""); await s.for("Maps", "");
+  assert.deepEqual(seen.map((x) => x.keep), [["maps", "calculator"]]);
+});

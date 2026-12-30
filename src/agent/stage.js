@@ -110,7 +110,7 @@ export class Stage {
   }
 
   /** The screen is made free for these apps together. */
-  async clear(apps) { return clearStageOf(this.rt).for(apps, heardText() || "show me what you did").catch(() => false); }
+  async clear(apps) { return clearStageOf(this.rt).for(apps, heardText()).catch(() => false); }
 
   /** Brings up what `at` names: a note, a folder, or an app. */
   async bringPlace(at, { clear = true } = {}) {
