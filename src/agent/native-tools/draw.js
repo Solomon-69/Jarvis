@@ -5,6 +5,7 @@ import { fetchPicture, findPictures } from "../../drawing/pictures.js";
 import { isClaude } from "../../claude-control.js";
 import { searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, laterChanges } from "../../drawing/change.js";
+import { design } from "../../drawing/design.js";
 
 /** The pointer's colours while Claude or Codex has the Mac, as everywhere (BrandPalette.orangeMark, blackMark); empty is Jarvis's blue. */
 const ORANGE = "ffd3bd,e88a68,d97757,c6552f,431a08", BLACK = "c9c9d0,4a4a52,26262b,0e0e11,000000";
@@ -24,6 +25,8 @@ const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|picture of|zei
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
+
+const from = (p) => (p.own ? "after a picture it thought up itself, because it found no photo" : `copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
 export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false }) {
@@ -94,7 +97,7 @@ export async function runDraw({ subject, place = "full", change } = {}, { rt = {
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };
   if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
-  const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`] });
+  const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, ${from(p)}`] });
   const old = rt.drawing;
   if (old && !old.board.closed) {
     if (old.paused && old.subject === subject) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return end; }
@@ -107,7 +110,8 @@ export async function runDraw({ subject, place = "full", change } = {}, { rt = {
   colour(rt, board);
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
-  const chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
+  let chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
+  if (!chosen && !signal?.aborted && !board.closed) chosen = await design(rt, subject, { signal });
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.closed) return { text: "error: the drawing window was closed" };
   if (!chosen) { board.tell({ close: true }); return { text: `error: no good free photo of ${bare(subject)} was found to draw from, or there is no internet; try other words` }; }

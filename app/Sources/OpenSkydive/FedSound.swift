@@ -7,6 +7,8 @@ import AVFoundation
 enum FedSound {
     nonisolated(unsafe) private(set) static var folder = ProcessInfo.processInfo.environment["OPENSKYDIVE_SOUND_FOLDER"].map { URL(fileURLWithPath: $0, isDirectory: true) }
     static var on: Bool { folder != nil }
+    /// Only for a film with sound: Jarvis's own voice is heard. The microphone stays shut, so it can't hear itself.
+    static let aloud = ProcessInfo.processInfo.environment["OPENSKYDIVE_SOUND_ALOUD"] == "1"
     private static let rate = 48_000.0, step = 0.1, alone: TimeInterval = 20
     /// As quiet as a quiet room, but not nothing: a microphone never gives plain zeros.
     private static let room: Float = 0.0004

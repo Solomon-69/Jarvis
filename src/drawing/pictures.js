@@ -2,7 +2,7 @@
 // often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, and Openverse.
 import { searchWords, UNFIT } from "./words.js";
 
-const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, LAST_MS = 9000, BIGGEST = 25e6;
+const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, BIGGEST = 25e6;
 const COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/";
 /** No photo of the thing itself. */
 const POOR = /\b(?:maps?|logo|flag|coat of arms|diagram|chart|stamp|coin|banknote|poster|sign|skeleton|skull|anatomy|distribution|range|icon|svg|screenshot|book|page|manuscript|newspaper|collage|montage|comparison|grave|plaque|statue|sculpture|drawing|painting|engraving|lithograph|illustration|print|x-?ray|microscop\w*|radiograph|panorama)\b/i;
@@ -69,20 +69,27 @@ export const smaller = (url) => String(url).replace(/^(https:\/\/upload\.wikimed
 
 export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, openverse };
 
-/** The best pictures for the subject, best first. Waits for all sources a short time, and longer only while none has anything. */
-export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, last = LAST_MS, log } = {}) {
+/** The best pictures for the subject, best first. Waits for all sources a short time, longer while nothing fits well, and longest while none has anything. */
+export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = LAST_MS, log } = {}) {
   const wanted = searchWords(subject), found = [], timeout = AbortSignal.any([AbortSignal.timeout(last), ...(signal ? [signal] : [])]);
   if (UNFIT.test(subject)) return [];
   const best = () => found.map((p) => ({ ...p, score: score(p, wanted) })).filter((p) => fits(p.title, wanted) > 0 || p.from !== "Wikipedia").sort((a, b) => b.score - a.score);
-  let some; const first = new Promise((ok) => { some = ok; });
+  let some, right; const first = new Promise((ok) => { some = ok; }), good = new Promise((ok) => { right = ok; });
   const all = Promise.all(Object.entries(sources).map(async ([key, look]) => {
-    try { const here = (await look(wanted, { fetch, signal: timeout }, subject)).filter(usable); found.push(...here); if (here.length) some(); log?.(`drawing: ${here.length} pictures from ${key}`); }
-    catch (e) { log?.(`drawing: ${key} gave nothing: ${e.message}`); }
+    try {
+      const here = (await look(wanted, { fetch, signal: timeout }, subject)).filter(usable);
+      found.push(...here);
+      if (here.length) some();
+      if (here.some((p) => fits(p.title, wanted) > 0.6)) right();
+      log?.(`drawing: ${here.length} pictures from ${key}`);
+    } catch (e) { log?.(`drawing: ${key} gave nothing: ${e.message}`); }
   }));
-  let timer; const short = new Promise((ok) => { timer = setTimeout(ok, enough); });
+  const timers = [], after = (ms) => new Promise((ok) => { timers.push(setTimeout(ok, ms)); });
+  const short = after(enough), patience = after(Math.max(enough, patient));
   await Promise.race([all, short]);
+  await Promise.race([all, good, patience]); // only an arctic fox so far, for a red one: the others may have better (30 Dec 2026)
   await Promise.race([all, first]);
-  clearTimeout(timer);
+  timers.forEach(clearTimeout);
   return best();
 }
 

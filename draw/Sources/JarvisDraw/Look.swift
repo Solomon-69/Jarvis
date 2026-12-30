@@ -10,11 +10,26 @@ struct Subject: @unchecked Sendable {
     /// What is finished at the very end: eyes and mouths, or else what stands out most.
     let last: [UInt8]
 
+    private static func photo(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                                               kCGImageSourceThumbnailMaxPixelSize: 3000] as CFDictionary)
+    }
+    /// A picture that was thought up (SVG words), as large as there is room.
+    private static func vector(_ data: Data, _ room: CGSize) -> CGImage? {
+        guard data.prefix(200).range(of: Data("<svg".utf8)) != nil, let i = NSImage(data: data), i.size.width > 0, i.size.height > 0 else { return nil }
+        let k = min(room.width / i.size.width, room.height / i.size.height) * 2, w = Int(i.size.width * k), h = Int(i.size.height * k)
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+        i.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
+        NSGraphicsContext.restoreGraphicsState()
+        return c.makeImage()
+    }
+
     /// As large as fits into `room`.
     init?(data: Data, room: CGSize) {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                                                          kCGImageSourceThumbnailMaxPixelSize: 3000] as CFDictionary), image.width > 8, image.height > 8 else { return nil }
+        guard let image = Self.vector(data, room) ?? Self.photo(data), image.width > 8, image.height > 8 else { return nil }
         let k = min(room.width / CGFloat(image.width), room.height / CGFloat(image.height))
         let w = max(8, Int(CGFloat(image.width) * k) / 8 * 8), h = max(8, Int(CGFloat(image.height) * k) / 8 * 8)
         var pixels = [UInt8](repeating: 255, count: w * h * 4)

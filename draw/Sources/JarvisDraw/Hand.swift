@@ -4,7 +4,7 @@ import AppKit
 import Painter
 
 final class Hand {
-    struct Limits { var seconds = 92.0, strokes = 8000, layers = 10, colours = 72 }
+    struct Limits { var seconds = 86.0, strokes = 8000, layers = 10, colours = 72 }
     private let board: Board, corner: CGPoint, limits: Limits
     /// The picture as it is to become. It may be changed while it is drawn.
     private(set) var subject: Subject
@@ -20,7 +20,7 @@ final class Hand {
     private static let slowing = 0.00016
     private var marks: [(Int, Double)] = []
     /// So many seconds more a drawing may take because of changes; beyond that the rest gets fewer strokes.
-    private static let longer = 25.0
+    private static let longer = 10.0
     private let pace = ProcessInfo.processInfo.environment["DRAW_PACE"] != nil
     private(set) var drawn = 0, lost = 0, colours = 0
     private var began = Date(), rested = 0.0, sent = 0
