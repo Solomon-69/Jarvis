@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bestWay, move, pushed } from "../src/games/tiles/solver.js";
 import { colours, findBoard } from "../src/games/tiles/board.js";
-import { settled, drawn, unmoved } from "../src/games/tiles/player.js";
+import { readBoard, settled, drawn, unmoved } from "../src/games/tiles/player.js";
+import { encodePng } from "../src/executor/native/png.js";
 import { runTiles, wantsTiles } from "../src/agent/native-tools/tiles.js";
 
 test("a row pushed: each tile joins once, and the board in all four ways", () => {
@@ -60,8 +61,11 @@ test("a board without its tiles is a page still loading, not a game that is over
   assert.equal(drawn(Array(16).fill(0)), false); assert.equal(drawn([1, ...Array(15).fill(0)]), false); assert.equal(drawn([1, 0, 0, 2, ...Array(12).fill(0)]), true);
 });
 
-test("4096 on the dark page has nearly the colour of the 2 and is still followed; a key the page did not take is seen", () => {
-  const known = [[FREE, 0], [TWO, 1]], next = [12, ...Array(15).fill(0)], seen = [[60, 58, 50], TWO, ...Array(14).fill(FREE)];
-  const r = settled(seen, next, known); assert.equal(r.cells[0], 12); assert.equal(r.cells[1], 1); assert.deepEqual(r.learned, [[[60, 58, 50], 12]]);
+test("a key the page did not take is seen; a tile whose number cannot be read is taken from the board that was there", async () => {
+  const known = [[FREE, 0], [TWO, 1]];
   assert.equal(unmoved([TWO, ...Array(15).fill(FREE)], [1, ...Array(15).fill(0)], known), true); assert.equal(unmoved([FREE, TWO, ...Array(14).fill(FREE)], [1, ...Array(15).fill(0)], known), false);
+  const W = 735, H = 411, data = Buffer.alloc(W * H * 4, 40), put = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) data.set([...c, 255], (y * W + x) * 4); }, tiles = { 0: [212, 206, 198], 1: [249, 216, 80], 5: TWO };
+  put(268, 105, 200, 200, FRAME); for (let i = 0; i < 16; i++) put(273 + (i % 4) * 49, 110 + Math.floor(i / 4) * 49, 44, 44, tiles[i] ?? FREE);
+  const x = { capture: async () => ({ png: encodePng({ data, width: W, height: H }) }), figures: async () => ({ text: [] }) }, board = [12, 11, 0, 0, 0, 1, ...Array(10).fill(0)];
+  assert.equal(await readBoard(x, "Safari"), null, "2048 with a number nobody can read"); assert.deepEqual((await readBoard(x, "Safari", [[12, 11, ...Array(14).fill(0)]])).cells, board);
 });

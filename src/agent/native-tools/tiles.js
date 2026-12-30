@@ -30,7 +30,7 @@ export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebG
     if (await pressed(x, app, "Keep Going")) await wait(AFTER_MS);
     else if (await pressed(x, app, "Start Over|Try Again|Play Again")) { await wait(AFTER_MS); if (await pressed(x, app, "Start New Game")) await wait(AFTER_MS); }
     const it = await play(x, app, { until: goal ?? Infinity, stop: () => stopped() || now() - begun > LONGEST_MS });
-    moves += it.moves; if (it.cells || !r) r = it;
+    moves += it.moves; if (it.moves) rt?.log?.(`2048: ${it.moves} moves in ${it.ms} ms, ${Math.round(it.ms / it.moves)} ms each, read anew ${it.reads} times, biggest ${it.biggest}${it.over ? ", over" : it.lost ? ", board lost" : ""}`); if (it.cells || !r) r = it;
     if (it.over || it.stopped || (goal && it.moves && it.biggest >= goal)) break;
     if (goal && it.cells && !it.moves && it.biggest >= goal) { goal = it.biggest * 2; continue; } // it stands there already: the next one
     if (it.cells && it.moves && ++lost <= LOST) continue; // the won page has come up in between, or a picture was missed
