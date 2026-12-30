@@ -116,7 +116,7 @@ test("leg by leg: a leg that went wrong is driven again from its checkpoint, unt
   const points = road(), car = toyCar(points, [100, 200, 300]), start = car.save(), line = lineOf(car, guided(car, points), { from: start, limit: 90_000 });
   const { legs } = await searchLegs(car, line, { start, beam: 6, crew: 3, settle: 60 }), random = dice(3), clock = (ms) => `0:${String(Math.floor(ms / 1000)).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
   const pass = (ms, on = {}) => { for (let i = 0; i < ms; i++) car.step(on); };
-  let calls = 0;
+  let calls = 0, time = 0;
   const x = {
     op: async (_, { presses }) => {
       calls++;
@@ -129,7 +129,7 @@ test("leg by leg: a leg that went wrong is driven again from its checkpoint, unt
     },
     screenText: async () => { const s = car.state(); return { text: [{ text: clock(s.finish ?? s.ms), height: 30 }, { text: `${s.checkpoint}/3`, height: 30 }] }; },
   };
-  const r = await playLegs(x, "Safari", { legs, keys: { up: "w", left: "a", right: "d", down: "s", reset: "r", restart: "t" } }, { wait: async (ms) => pass(ms) });
+  const r = await playLegs(x, "Safari", { legs, keys: { up: "w", left: "a", right: "d", down: "s", reset: "r", restart: "t" } }, { wait: async (ms) => { time += ms; pass(ms); }, now: () => time });
   assert.equal(r.finished, true);
   assert.deepEqual(r.legs, [1, 2, 1, 1]);
   assert.equal(r.checkpoint, 3);
