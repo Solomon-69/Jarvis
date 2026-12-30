@@ -163,7 +163,7 @@ export async function runGeo(args = {}, ctx = {}) {
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
     const r = await step(a, ctx);
     if (clock.from || r.round) r.text += r.round || !String(a.because ?? "").trim() ? BECAUSE : "";
-    if (r.round) begun(x, clock, r); else if (r.over) clock.done();
+    if (r.round) begun(x, clock, r, ctx); else if (r.over) clock.done();
     return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : isExact(x) && r.round ? { ...r, text: `${r.text}${told(x, r)}` } : r;
   } finally {
     clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
@@ -196,12 +196,13 @@ function explain(x, because, { agent }) {
 
 const BECAUSE = " With your next geo step give because: \"...\": what you saw, what it means, what else it could be.";
 /** A round has opened: its clock and its notes begin. */
-function begun(x, clock, r) {
+function begun(x, clock, r, ctx = {}) {
   clock.round(r.images);
   roundOpened(x, !!r.map);
   clock.best = r.best ?? null; // the first judgement stands until the AI names a better place
   beginNotes(x, { map: r.map, exact: isExact(x), pictures: r.images });
   if (r.best) think(x, { because: r.says, best: r.best });
+  if (styleOf(x).explain) explain(x, r.says, ctx); // at once, not only when the AI writes a reason beside its pin: it left that out (30 Dec 2026)
 }
 
 /** After the guess, beside the next round: the notes of this one, with the true place the page now shows. */
