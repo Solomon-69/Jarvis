@@ -41,7 +41,16 @@ test("the words, and how far", () => {
   for (const w of ["How do I play 2048?", "What is 2048 minus 12", "Make a 2048 game", "Open a video of 2048"]) assert.equal(wantsTiles(w), null, w);
 });
 test("it opens the game when another page is in front, and says what it reached", async () => {
-  const gone = [], x = { capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://example.com" }) }, o = { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), go: async (a) => { gone.push(a.url); return { app: "Safari" }; }, wait: async () => {} };
+  const gone = [], x = { ax: async () => "", capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://example.com" }) }, o = { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), go: async (a) => { gone.push(a.url); return { app: "Safari" }; }, wait: async () => {} };
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [11], biggest: 2048, moves: 900 }) })).text, /^ok: I made the 2048 tile in 900 moves/); assert.equal(gone.length, 1);
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [9], biggest: 512, moves: 9, lost: true }) })).text, /^error: the board can no longer be read/);
+});
+test("over the page of a won game it goes on when more is wanted, and starts a new one when 2048 is", async () => {
+  const run = async (until, wants) => {
+    const hit = [], x = { capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://play2048.co/" }), ax: async () => "12 button Start Over\n13 button Keep Going", op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), clickPoint: async (_, p) => { hit.push(p[0]); } };
+    const seen = [{ cells: null, biggest: 0, moves: 0, lost: true }, { cells: [12], biggest: until ?? 4096, moves: 50, over: true }];
+    const r = await runTiles({ until }, { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, play: async () => seen.shift() });
+    assert.deepEqual(hit, [wants]); return r.text;
+  };
+  assert.match(await run(2048, 12), /^ok: I made the 2048 tile in 50 moves/); assert.match(await run(null, 13), /^ok: The game is over after 50 moves/);
 });
