@@ -16,11 +16,13 @@ const opening = new WeakMap();
 async function press(x, slug, stop) {
   const lines = async () => String(await x.ax(SITE).catch(() => "")).split("\n").map((l) => l.trim());
   const here = async () => String((await x.page?.(SITE).catch(() => null))?.url ?? "");
-  let pressed = 0;
+  let pressed = 0, came = false;
   for (const end = Date.now() + PLAY_MS + ROUND_MS; Date.now() < end; await sleep(POLL_MS)) {
     stop();
     const url = await here();
     if (url && !url.includes(`/maps/${slug}`) && !/geoguessr\.com\/(?:[a-z-]{2,5}\/)?game\//.test(url)) continue; // the page from before is still there
+    if (url.includes(`/maps/${slug}`)) came = true;
+    else if (came) startedGame(url); // whoever pressed Play on the page Jarvis opened: a game not noted here kept its tab for ever (30 Dec 2026)
     const ls = await lines();
     if (pressed && ls.some((l) => ROUND.test(l))) return startedGame(url);
     const at = PLAY.exec(ls.find((l) => PLAY.test(l)) ?? "")?.[1];

@@ -4,6 +4,7 @@
 // helper opened it with its own hands (an address, a folder). Everything else counts as the user's and stays (native Opened.swift).
 import { hands as theHands } from "../hands.js";
 import { heardText } from "../rules/index.js";
+import { reuseOwnGame } from "./geoguessr/own-tabs.js";
 import { quietAgain } from "./look-up/meanwhile.js";
 import { isBrowser } from "./weblink.js";
 
@@ -188,6 +189,7 @@ const NOTHING = { during: (_how, job) => job(), made: () => {}, close: null };
 export function openedOf(rt) {
   const x = rt?.executor;
   if (process.platform !== "darwin" || typeof x?.op !== "function" || typeof x.quit !== "function") return NOTHING;
+  x.reuseOwnGame ??= reuseOwnGame;
   return (rt.opened ??= (x.opened = new Opened({ op: (op, args, ms = 4000) => x.op(op, args, ms), talk: () => rt.talk?.() ?? null, quit: (app) => x.quit(app, 3000), cancel: (app) => cancelBox(x, app), busy: () => quietAgain(rt), log: (s) => rt.log?.(s) })));
 }
 export async function cancelBox(x, app) {
