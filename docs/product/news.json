@@ -1,5 +1,12 @@
 [
  {
+  "version": "3.1",
+  "line": "\"Play PolyTrack\" also starts from the game's menu.",
+  "changes": [
+   "Who had played PolyTrack before got its menu first, and Jarvis stopped there. Now it opens the track and drives."
+  ]
+ },
+ {
   "version": "3.0",
   "line": "\"Play GeoGuessr\" works however you say it.",
   "changes": [
