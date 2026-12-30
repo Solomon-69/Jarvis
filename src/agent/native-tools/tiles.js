@@ -4,7 +4,7 @@ import { frontApp } from "../../executor/pen.js";
 import { playTiles } from "../../games/tiles/player.js";
 import { runWebGo } from "../live/web-tools.js";
 
-const GAME = "https://play2048.co", OPEN_MS = 12_000, POLL_MS = 500, LONGEST_MS = 40 * 60_000, AFTER_MS = 1200;
+const GAME = "https://play2048.co", OPEN_MS = 12_000, POLL_MS = 500, LONGEST_MS = 40 * 60_000, AFTER_MS = 1200, LOST = 8;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** { until } when the words want 2048 played now, else null: "play 2048", "play 2048 until 4096", "play 2048 as far as you can". */
@@ -28,22 +28,24 @@ export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebG
   const x = rt?.engine?.x ?? rt?.executor;
   if (typeof x?.capture !== "function" || typeof x?.key !== "function") return { text: "error: no keys can be pressed here" };
   const stopped = () => signal?.aborted === true, page = async (app) => String((await x.page?.(app).catch(() => null))?.url ?? "");
-  let app = (await front().catch(() => null))?.name ?? "Safari", r = null, moves = 0;
+  let app = (await front().catch(() => null))?.name ?? "Safari", r = null, moves = 0, goal = until, lost = 0;
   if (!/\b2048\b|play2048/i.test(await page(app))) { const o = await go({ url: GAME }, { rt }); if (/^error/.test(o?.text ?? "")) return { text: o.text }; app = o?.app ?? "Safari"; }
   const begun = now();
   while (!stopped()) { // until the page has drawn its board
-    const it = await play(x, app, { until: until ?? Infinity, stop: () => stopped() || now() - begun > LONGEST_MS });
-    moves += it.moves; if (it.cells || !r) r = it;
-    if (it.over || it.stopped || (until && it.biggest >= until)) break;
     // The page lies over the board: won (going on, when more is wanted, else a new game), or a game that was over before.
-    if (await pressed(x, app, moves || !until || until > 2048 ? "Keep Going" : "Start Over|Try Again|Play Again")) { await wait(AFTER_MS); continue; }
+    if (await pressed(x, app, moves || !until || until > 2048 ? "Keep Going" : "Start Over|Try Again|Play Again")) await wait(AFTER_MS);
+    const it = await play(x, app, { until: goal ?? Infinity, stop: () => stopped() || now() - begun > LONGEST_MS });
+    moves += it.moves; if (it.cells || !r) r = it;
+    if (it.over || it.stopped || (goal && it.moves && it.biggest >= goal)) break;
+    if (goal && it.cells && !it.moves && it.biggest >= goal) { goal = it.biggest * 2; continue; } // it stands there already: the next one
+    if (it.cells && it.moves && ++lost <= LOST) continue; // the won page has come up in between, or a picture was missed
     if (it.cells || now() - begun > OPEN_MS) break;
     await wait(POLL_MS);
   }
   if (stopped()) return { app, text: "stopped by the user" };
   if (!r?.cells) return { app, text: "error: 2048 is open, but no board is to be seen: something lies over it, or the page still loads" };
   rt?.log?.(`2048: ${moves} moves in ${now() - begun} ms, biggest ${r.biggest}${r.over ? ", over" : r.lost ? ", board lost" : ""}`);
-  if (until && r.biggest >= until) return { app, text: `ok: I made the ${r.biggest} tile${moves ? ` in ${moves} moves` : ""}. The game can go on from there.` };
+  if (goal && r.biggest >= goal) return { app, text: `ok: I made the ${r.biggest} tile${moves ? ` in ${moves} moves` : ""}. The game can go on from there.` };
   if (r.over) return { app, text: `ok: The game is over after ${moves} moves. My biggest tile is ${r.biggest}.` };
   return { app, text: `error: ${r.lost ? "the board can no longer be read" : "the time is up"}; the biggest tile is ${r.biggest} after ${moves} moves. If a box lies over the game, close it and play on by hand or ask again` };
 }
