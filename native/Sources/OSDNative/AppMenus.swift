@@ -104,6 +104,15 @@ enum AppMenus {
         for (i, want) in path.enumerated() {
             let titles = level.map { AXHelpers.str($0, kAXTitleAttribute) }
             guard let at = MenuPick.index(of: want, in: titles) else {
+                // Another language: the standard command is found by the shortcut it has everywhere, when exactly one command carries it.
+                if i == 0, shown.isEmpty, let key = StandardMenu.shortcut(for: path) {
+                    let same = level.flatMap { top in items(of: top).map { (top, $0) } }.filter { items(of: $0.1).isEmpty && shortcut($0.1) == key }
+                    if same.count == 1, AXHelpers.bool(same[0].1, kAXEnabledAttribute) != false {
+                        let name = AXHelpers.str(same[0].0, kAXTitleAttribute) + " > " + AXHelpers.str(same[0].1, kAXTitleAttribute)
+                        guard AXUIElementPerformAction(same[0].1, kAXPressAction as CFString) == .success else { throw NativeError.failed("\(name) did not accept a press") }
+                        return ["chose": name]
+                    }
+                }
                 let there = titles.filter { !$0.isEmpty }.prefix(40).joined(separator: " | ")
                 throw NativeError.notFound("no single menu item \"\(want)\" in \(shown.isEmpty ? "the menu bar" : shown.joined(separator: " > ")); it holds: \(there)")
             }

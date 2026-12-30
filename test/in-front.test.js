@@ -66,3 +66,8 @@ test("back is for pages: where people write, its key would move their paragraph"
   assert.match((await runInFront({ action: "back" }, at("com.apple.finder"))).text, /^ok/);
   assert.deepEqual(keys, [["com.apple.Safari", "cmd+["], ["com.apple.finder", "cmd+["]]);
 });
+
+test("the colon of “a note that says: …” is no part of the note", () => {
+  for (const [t, want] of [["Make a new note that says: lightning is hot.", "lightning is hot"], ["Make a new note that says lightning is hot.", "lightning is hot"], ["Create a note that says, buy bread.", "buy bread"], ["Make a note: milk, eggs.", "milk, eggs"]])
+    assert.equal(instantPlan(t, { find, os: "darwin" })?.rounds.flat()[0].args.text, want, t);
+});

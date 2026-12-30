@@ -140,7 +140,7 @@ function single(t, find, prev) {
     return app ? { rounds: [[call("open_app", { app, url })]], check: done("The page is open."), app } : null;
   }
   // Notes: a new note with the words as said.
-  const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)|\s*[:,])\s*(.+)$/i.exec(t)
+  const note = /^(?:in (?:the )?notes(?: app)?,?\s+)?(?:make|create|write|add|take|start)(?: me)? (?:a |an |the )?(?:new |quick )?note(?: in (?:the )?notes(?: app)?)?(?: (?:that says|saying|called|with|that reads|to say)(?:\s*[:,])?|\s*[:,])\s*(.+)$/i.exec(t)
     ?? /^in (?:the )?notes(?: app)?,?\s+(?:write|type|add)(?:\s*[:,])?\s+(.+)$/i.exec(t) ?? (prev === "Notes" ? /^(?:write|type|add|make a (?:new )?note(?: that says| saying)?)(?:\s*[:,])?\s+(.+)$/i.exec(t) : null);
   if (note && find("Notes")) {
     if (TOLD_OF.test(t)) return null;
