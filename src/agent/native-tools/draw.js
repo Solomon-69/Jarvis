@@ -4,6 +4,8 @@ import { DrawingBoard, drawProgram } from "../../drawing/board.js";
 import { fetchPicture, findPictures } from "../../drawing/pictures.js";
 import { searchWords, UNFIT } from "../../drawing/words.js";
 
+/** The pointer's colours while Claude has the Mac, as everywhere (BrandPalette.orangeMark). */
+const ORANGE = "ffd3bd,e88a68,d97757,c6552f,431a08";
 const CANDIDATES = 10, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
 export const DRAW_HELP = "- `draw_picture`: `{subject, place?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen.";
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] } };
@@ -61,7 +63,7 @@ export async function runDraw({ subject, place = "full" } = {}, { rt = {}, agent
   rt.drawing = null;
   const boards = (rt.boards = (rt.boards ?? []).filter((b) => !b.closed));
   while (boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
-  const board = open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+  const board = open(program, ["--place", ["left", "right"].includes(place) ? place : "full", ...(rt.claude?.on ? ["--colours", ORANGE] : [])], { log });
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
   const chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });

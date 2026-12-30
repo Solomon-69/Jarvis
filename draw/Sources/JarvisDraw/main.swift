@@ -16,28 +16,23 @@ func say(_ what: String, _ more: [String: Any] = [:]) {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let screen = NSScreen.main ?? NSScreen.screens[0], free = screen.visibleFrame, hidden = given.contains("--hidden")
-var frame = free
-switch option("place") {
-case "left": frame.size.width = free.width / 2
-case "right": frame.size.width = free.width / 2; frame.origin.x = free.midX
-default: break
-}
-if let v = option("frame")?.split(separator: ",").compactMap({ Double($0) }), v.count == 4 { frame = NSRect(x: v[0], y: screen.frame.maxY - v[1] - v[3], width: v[2], height: v[3]) }
+let screen = NSScreen.main ?? NSScreen.screens[0], hidden = given.contains("--hidden"), side = option("place")
+let wish = option("frame")?.split(separator: ",").compactMap({ Double($0) }) ?? []
+let frame = Place.window(side, free: screen.visibleFrame, wished: wish.count == 4 ? NSRect(x: wish[0], y: screen.frame.maxY - wish[1] - wish[3], width: wish[2], height: wish[3]) : nil)
 let sky: [UInt32] = [0xa9c3ff, 0x3c68dc, 0x2149b8, 0x17348c, 0x040c2c], wished = option("colours")?.split(separator: ",").compactMap { UInt32($0, radix: 16) } ?? []
-let board = Board(frame: frame, hidden: hidden, colours: wished.count == 5 ? wished : sky)
+let c = wished.count == 5 ? wished : sky, paint = PointerPaint(tip: c[0], sky: c[1], azure: c[2], tail: c[3], shadow: c[4])
+let board = Board(frame: frame, hidden: hidden, paint: paint)
 var hand: Hand?, stopped = false
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
 func draw(_ data: Data) {
-    let margin: CGFloat = 26, room = CGSize(width: frame.width - 2 * margin, height: frame.height - 2 * margin)
-    guard let subject = Subject(data: data, room: room) else { say("error", ["why": "picture"]); return }
+    guard let subject = Subject(data: data, room: Place.room(frame.size, side)) else { say("error", ["why": "picture"]); return }
     guard board.ready(within: 25) else { say("error", ["why": "board", "page": board.mood]); return }
     if stopped { return }
     var limits = Hand.Limits()
     if let n = option("strokes").flatMap({ Int($0) }) { limits.strokes = n }
     if let n = option("seconds").flatMap({ Double($0) }) { limits.seconds = n }
-    let corner = CGPoint(x: ((frame.width - CGFloat(subject.width)) / 2).rounded(), y: ((frame.height - CGFloat(subject.height)) / 2).rounded())
+    let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
     let h = Hand(board: board, subject: subject, corner: corner, limits: limits), began = Date()
     hand = h
     h.first = { say("first") }

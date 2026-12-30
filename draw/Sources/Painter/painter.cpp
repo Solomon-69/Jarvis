@@ -12,16 +12,21 @@ using std::array; using std::max; using std::min; using std::vector;
 
 namespace {
 constexpr float PEN = 1.57f;           // the thin pen of the board, in points; medium and bold are two and four times as wide
-constexpr float BIGGEST = 260, SMALLEST = 7, GROWTH = 1.35f; // size of the first and the last layer's strokes; each layer has more of them
+constexpr float BIGGEST = 260, SMALLEST = 5, GROWTH = 1.35f; // size of the first and the last layer's strokes; each layer has more of them
 constexpr float FINEST = 5, ENDING = .35f; // the places that come at the very end: size of the strokes, and their share of a layer
 constexpr float SOFT = .35f;           // how many strokes begin half see-through, for gradients
-constexpr float KEEP = .4f;            // a stroke whose shared colour brings less than this part of what its own would is left out
-constexpr float LOOK = 3;              // how much more a place counts that people look at
+constexpr float KEEP = .2f;            // a stroke whose shared colour brings less than this part of what its own would is left out
+constexpr float LOOK = 5;              // how much more a place counts that people look at
+constexpr float FORMS = 60;             // strokes larger than this lay out the picture like a painter does: soft round areas, no thin lines yet
+constexpr float SOFTER = .6f;          // how many of those begin half see-through
+constexpr float ROUND = .8f;           // how many strokes are ellipses for sure where the picture runs no way
+constexpr float VAGUE = .25f;          // from how clear a direction on there are pen lines
+constexpr float EDGE = 4;              // how much an edge counts against a stroke where the picture has none
 constexpr int TRIES = 5, STARTS = 28, POLISH = 100, ROUNDS = 8;
 
 struct Stroke { char kind; float x0, y0, x1, y1, wide, op, c[3]; int ink; double gain, area; };
 struct Cell { int i; float a; };
-struct Map { int w, h; vector<float> want, cur, weight; vector<unsigned char> used; };
+struct Map { int w, h; vector<float> want, cur, weight, calm; vector<unsigned char> used; };
 float clip(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 double apart(const float *a, const array<double, 3> &b) { double e = 0; for (int c = 0; c < 3; c++) { double d = a[c] - b[c]; e += d * d; } return e; }
 
@@ -55,7 +60,11 @@ double judge(Stroke &s, float z, const Map &m, vector<Cell> &px) {
   double A = 0, B[3] = { 0, 0, 0 }, E = 0; const float *W = m.want.data(), *C = m.cur.data();
   for (auto &q : px) { const float w = m.weight[q.i], a = q.a; A += w * a * a; for (int c = 0; c < 3; c++) { const float d = W[q.i * 3 + c] - C[q.i * 3 + c], r = d + a * C[q.i * 3 + c]; B[c] += w * a * r; E += w * (d * d - r * r); } }
   double e = 0; for (int c = 0; c < 3; c++) { s.c[c] = clip(B[c] / A, 0, 255); e += A * s.c[c] * s.c[c] - 2 * B[c] * s.c[c]; }
-  s.area = A; return s.gain = (E - e) * z * z;
+  s.area = A; double k = 0, n = 0, u[3] = { 0, 0, 0 }, d = 0;
+  for (auto &q : px) { k += m.calm[q.i] * q.a; n += q.a; for (int c = 0; c < 3; c++) u[c] += C[q.i * 3 + c] * q.a; }
+  for (int c = 0; c < 3; c++) d += (s.c[c] - u[c] / n) * (s.c[c] - u[c] / n);
+  const float w = fabsf(s.x1 - s.x0), h = fabsf(s.y1 - s.y0), round = s.kind == 'l' ? 2 * hypotf(w, h) : (s.kind == 'e' ? 1.57f : 2) * (w + h);
+  return s.gain = (E - e) * z * z - EDGE * k / n * s.op * s.op * d * round;
 }
 /// The same for the colour it has now.
 double worth(const Stroke &s, float z, const Map &m, vector<Cell> &px) {
@@ -63,24 +72,25 @@ double worth(const Stroke &s, float z, const Map &m, vector<Cell> &px) {
   for (auto &q : px) for (int c = 0; c < 3; c++) { const float d = m.want[q.i * 3 + c] - m.cur[q.i * 3 + c], r = d - q.a * (s.c[c] - m.cur[q.i * 3 + c]); g += m.weight[q.i] * (d * d - r * r); }
   return g * z * z;
 }
-Map shrink(const vector<float> &want, const vector<float> &cur, const vector<float> &weight, int W, int H, int z) {
-  Map m; m.w = W / z; m.h = H / z; const int n = m.w * m.h; m.want.resize(n * 3); m.cur.resize(n * 3); m.weight.resize(n); m.used.assign(n, 0); const float k = 1.f / (z * z);
+Map shrink(const vector<float> &want, const vector<float> &cur, const vector<float> &weight, const vector<float> &calm, int W, int H, int z) {
+  Map m; m.w = W / z; m.h = H / z; const int n = m.w * m.h; m.want.resize(n * 3); m.cur.resize(n * 3); m.weight.resize(n); m.calm.resize(n); m.used.assign(n, 0); const float k = 1.f / (z * z);
   for (int y = 0; y < m.h; y++) for (int x = 0; x < m.w; x++) {
     float a[7] = { 0 }; const int o = y * m.w + x;
     for (int q = 0; q < z; q++) for (int p = 0; p < z; p++) { const int i = (y * z + q) * W + x * z + p; for (int c = 0; c < 3; c++) { a[c] += want[i * 3 + c]; a[3 + c] += cur[i * 3 + c]; } a[6] += weight[i]; }
-    for (int c = 0; c < 3; c++) { m.want[o * 3 + c] = a[c] * k; m.cur[o * 3 + c] = a[3 + c] * k; } m.weight[o] = a[6] * k;
+    for (int c = 0; c < 3; c++) { m.want[o * 3 + c] = a[c] * k; m.cur[o * 3 + c] = a[3 + c] * k; } m.weight[o] = a[6] * k; m.calm[o] = calm[(y * z + z / 2) * W + x * z + z / 2];
   }
   return m;
 }
 
-/// Calm places show a wrong colour more than busy ones; places people look at count more.
-vector<float> weights(const vector<float> &light, const uint8_t *focus, int W, int H) {
+/// Calm places show a wrong colour more than busy ones; places people look at count more. `calm`: 1 where the picture is quite even, near 0 at edges.
+vector<float> weights(const vector<float> &light, const uint8_t *focus, int W, int H, vector<float> &calm) {
   const int R = W + 1; vector<double> S(R * (H + 1)), Q(R * (H + 1)); vector<float> out(W * H);
   for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { const double l = light[y * W + x]; const int o = (y + 1) * R + x + 1; S[o] = l + S[o - 1] + S[o - R] - S[o - R - 1]; Q[o] = l * l + Q[o - 1] + Q[o - R] - Q[o - R - 1]; }
   for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
     const int a = max(0, x - 7), b = min(W, x + 8), c = max(0, y - 7), d = min(H, y + 8); const double k = (b - a) * (d - c);
     auto mean = [&](vector<double> &t) { return (t[d * R + b] - t[c * R + b] - t[d * R + a] + t[c * R + a]) / k; };
     const double m = mean(S), var = max(0., mean(Q) - m * m);
+    calm[y * W + x] = 30 / (var + 30);
     out[y * W + x] = pow(60 / (var + 60), .35) * (focus ? 1 + LOOK * focus[y * W + x] / 255.f : 1);
   }
   return out;
@@ -128,7 +138,7 @@ void painter_plan(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last,
   const int N = W * H, T = (int)clip(std::thread::hardware_concurrency() - 2, 2, 8);
   vector<float> want(rgb, rgb + N * 3), cur(N * 3, 255), light(N);
   for (int i = 0; i < N; i++) light[i] = .3f * want[i * 3] + .59f * want[i * 3 + 1] + .11f * want[i * 3 + 2];
-  vector<float> weight = weights(light, focus, W, H);
+  vector<float> calm(N), weight = weights(light, focus, W, H, calm);
   vector<PainterStroke> out; int done = 0, inksUsed = 0; float handX = 0, handY = 0;
   auto put = [&](const Stroke &s, int layer) {
     vector<Cell> px; cover(s, 1, W, H, px, nullptr); for (auto &q : px) for (int c = 0; c < 3; c++) cur[q.i * 3 + c] += q.a * (s.c[c] - cur[q.i * 3 + c]);
@@ -141,7 +151,7 @@ void painter_plan(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last,
     const bool ending = L == layers; if (ending) for (int i = 0; i < N; i++) weight[i] *= last[i] / 255.f;
     const float big = ending ? FINEST : BIGGEST * powf(SMALLEST / BIGGEST, layers > 1 ? (float)L / (layers - 1) : 1);
     const int z = big > 100 ? 8 : big > 45 ? 4 : big > 18 ? 2 : 1, quota = max(8., (total - done) * (ending ? 1 : pow(GROWTH, L) / shares)); shares -= pow(GROWTH, L);
-    Map m = shrink(want, cur, weight, W, H, z); const int M = m.w * m.h; vector<Stroke> kept; vector<double> sum(M);
+    Map m = shrink(want, cur, weight, calm, W, H, z); const int M = m.w * m.h; vector<Stroke> kept; vector<double> sum(M);
     for (int round = 0; round < ROUNDS && (int)kept.size() < quota; round++) {
       double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } t += e * m.weight[i]; sum[i] = t; }
       if (t <= 0) break;
@@ -154,10 +164,10 @@ void painter_plan(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last,
           if (s.kind == 'l' && hypotf(s.x1 - s.x0, s.y1 - s.y0) < 3) s.x1 = s.x0 + (s.x0 + 3 < W - r ? 3 : -3); };
         for (int j = 0; j < each; j++) {
           Stroke top; top.gain = -1; const int at = min<int>(M - 1, std::lower_bound(sum.begin(), sum.end(), U(0, 1) * t) - sum.begin());
-          const float cx = (at % m.w + .5f) * z, cy = (at / m.w + .5f) * z; const int xx = clip(cx, 1, W - 2), yy = clip(cy, 1, H - 2); float along; // the way the edge or the hair runs here
-          { double a = 0, b = 0, c = 0; const int e = z * 2 + 1; for (int y = max(1, yy - e); y <= min(H - 2, yy + e); y += z) for (int x = max(1, xx - e); x <= min(W - 2, xx + e); x += z) { const double u = light[y * W + x + 1] - light[y * W + x - 1], w = light[(y + 1) * W + x] - light[(y - 1) * W + x]; a += u * u; b += w * w; c += u * w; } along = .5f * atan2f(2 * c, a - b) + 1.5708f; }
+          const float cx = (at % m.w + .5f) * z, cy = (at / m.w + .5f) * z; const int xx = clip(cx, 1, W - 2), yy = clip(cy, 1, H - 2); float along, runs; // the way the edge or the hair runs here, and how clearly: 0 in clouds, 1 along a beam
+          { double a = 0, b = 0, c = 0; const int e = z * 2 + 1; for (int y = max(1, yy - e); y <= min(H - 2, yy + e); y += z) for (int x = max(1, xx - e); x <= min(W - 2, xx + e); x += z) { const double u = light[y * W + x + 1] - light[y * W + x - 1], w = light[(y + 1) * W + x] - light[(y - 1) * W + x]; a += u * u; b += w * w; c += u * w; } along = .5f * atan2f(2 * c, a - b) + 1.5708f; runs = clip((sqrt((a - b) * (a - b) + 4 * c * c) / (a + b + 1) - VAGUE) / (1 - VAGUE) * 2, 0, 1); }
           for (int k = 0; k < STARTS; k++) {
-            Stroke s; s.kind = "rel"[g() % 3]; s.op = U(0, 1) < SOFT ? (g() % 2 ? .5f : .3f) : 1; s.wide = 0; const float r = big * U(.15f, .6f);
+            Stroke s; s.kind = big <= FORMS && U(0, 1) < runs * .4f ? 'l' : U(0, 1) < ROUND * (1 - runs) ? 'e' : "re"[g() % 2]; s.op = U(0, 1) < (big > FORMS ? SOFTER : SOFT) ? (g() % 2 ? .5f : .3f) : 1; s.wide = 0; const float r = big * U(.15f, .6f);
             if (s.kind == 'l') { s.wide = PEN * (1 << g() % 3); const float d = along + U(-.35f, .35f), l = min(140.f, r * U(.6f, 2)), gx = cosf(d) * l, gy = sinf(d) * l, o = U(-.5f, .5f) * s.wide; s.x0 = cx - gx - sinf(d) * o; s.y0 = cy - gy + cosf(d) * o; s.x1 = cx + gx - sinf(d) * o; s.y1 = cy + gy + cosf(d) * o; }
             else { const float a = big * U(.1f, .6f); s.x0 = cx - r; s.x1 = cx + r; s.y0 = cy - a; s.y1 = cy + a; }
             fit(s); judge(s, z, m, px); if (s.gain > top.gain) top = s;

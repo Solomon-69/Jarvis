@@ -28,5 +28,5 @@ enum BrandPalette {
     static var sky: UInt32 { mark.sky }
     static var azure: UInt32 { mark.azure }
 
-    struct Mark { let tip, sky, azure, tail, shadow: UInt32 }
+    typealias Mark = PointerPaint
 }

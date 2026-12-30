@@ -5,16 +5,6 @@ import AppKit
 extension BrandMark {
     /// Mark radius in mark units; the mark is drawn in SVG coordinates (y down).
     static let R: CGFloat = 400
-    static let space = CGColorSpace(name: CGColorSpace.sRGB)!
-
-    static func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
-        CGColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255,
-                blue: CGFloat(hex & 0xff) / 255, alpha: a)
-    }
-
-    static func gradient(_ stops: [(CGFloat, UInt32, CGFloat)]) -> CGGradient {
-        CGGradient(colorsSpace: space, colors: stops.map { rgb($0.1, $0.2) } as CFArray, locations: stops.map { $0.0 })!
-    }
 
     // MARK: Geometry
 
@@ -43,16 +33,4 @@ extension BrandMark {
     static func ring(notch: CGFloat = notch, inner: CGFloat = innerR) -> CGPath {
         petalEdge(notch: notch).subtracting(CGPath(ellipseIn: CGRect(x: -inner, y: -inner, width: 2 * inner, height: 2 * inner), transform: nil))
     }
-
-    /// The pointer: a soft arrowhead, its tip up and to the left. The indent at its back is a curve, not a corner.
-    static let pointer: CGPath = {
-        var grow = CGAffineTransform(scaleX: 1.16, y: 1.16)
-        let p = CGMutablePath()
-        p.move(to: CGPoint(x: -78, y: -78))
-        p.addLine(to: CGPoint(x: 88, y: -22))
-        p.addArc(tangent1End: CGPoint(x: 4, y: 4), tangent2End: CGPoint(x: -22, y: 88), radius: 70)
-        p.addLine(to: CGPoint(x: -22, y: 88))
-        p.closeSubpath()
-        return p.union(p.copy(strokingWithWidth: 62, lineCap: .round, lineJoin: .round, miterLimit: 10)).copy(using: &grow)!
-    }()
 }

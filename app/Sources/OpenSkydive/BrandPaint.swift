@@ -25,30 +25,4 @@ extension BrandMark {
             drawOrbArrow(ctx, blur: d * 0.07, drop: d * 0.012, claude: guest == .claude)
         }
     }
-
-    /// The moving pointer (BluePointer): the same arrowhead as a drop of sky, no outline. Paler at the tip, deeper at the tail, a soft
-    /// light along the upper edge inside it, and a shadow that keeps it readable on white and on black. `tip` from the top left, in points.
-    static func pointerImage(size: CGSize, tip: CGPoint, paint: BrandPalette.Mark) -> NSImage {
-        image(size: size) { ctx, r in
-            let box = pointer.boundingBoxOfPath, scale = (r.width - 2 * tip.x) / box.width
-            ctx.translateBy(x: tip.x, y: r.height - tip.y)
-            ctx.scaleBy(x: scale, y: -scale)
-            ctx.translateBy(x: -box.minX, y: -box.minY)
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -tip.x * 0.4), blur: tip.x, color: rgb(paint.shadow, 0.5))
-            ctx.addPath(pointer)
-            ctx.setFillColor(rgb(paint.azure))
-            ctx.fillPath()
-            ctx.restoreGState()
-            ctx.addPath(pointer)
-            ctx.clip()
-            let from = CGPoint(x: box.minX, y: box.minY), to = CGPoint(x: box.maxX * 0.8, y: box.maxY * 0.8)
-            let open: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-            ctx.drawLinearGradient(gradient([(0, paint.tip, 1), (0.45, paint.sky, 1), (1, paint.tail, 1)]), start: from, end: to, options: open)
-            // Light from above inside the drop: a pale edge that fades towards the tail.
-            ctx.addPath(pointer.subtracting(pointer.copy(using: [CGAffineTransform(translationX: 10, y: 14)])!))
-            ctx.clip()
-            ctx.drawLinearGradient(gradient([(0, 0xffffff, 0.75), (0.6, 0xffffff, 0.1), (1, 0xffffff, 0)]), start: from, end: to, options: open)
-        }
-    }
 }

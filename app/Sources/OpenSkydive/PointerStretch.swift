@@ -24,6 +24,14 @@ struct PointerStretch {
         amount = -most * Self.squash * CGFloat(sin(2 * .pi * Self.swing * t) * exp(-Self.fade * t))
     }
 
+    /// For a pointer that never rests, only follows (the drawing board): pulled along the way it goes now, as long as it is fast.
+    /// `speed` in points a second, y downwards; it is already smoothed, so that a zigzag doesn't make it flutter.
+    mutating func flow(_ speed: CGVector) {
+        let v = hypot(speed.dx, speed.dy)
+        if v > 20 { angle = -atan2(speed.dy, speed.dx) }
+        amount = Self.longest * min(1, v / 2200)
+    }
+
     func isStill(_ gone: TimeInterval) -> Bool { gone > length + Self.still }
 
     /// As much longer as thinner, so its area stays the same.

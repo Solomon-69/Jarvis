@@ -1,0 +1,1 @@
+../../../app/Sources/OpenSkydive/PointerPicture.swift

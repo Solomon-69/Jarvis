@@ -20,8 +20,8 @@ private final class Cover: NSView {
 }
 
 final class Board: NSObject, NSWindowDelegate {
-    /// How far the page reaches past the window: left (the tools' panel), top (the tools), right and bottom (zoom, help).
-    static let past = NSEdgeInsets(top: 84, left: 300, bottom: 70, right: 60)
+    /// How far the page reaches past the window: left (the tools' panel and the colours that open beside it), top (the tools), right and bottom (zoom, help).
+    static let past = NSEdgeInsets(top: 116, left: 460, bottom: 70, right: 60)
     private static let address = URL(string: "https://excalidraw.com")!
     private static let theApp = "(()=>{let n=document.querySelector('.excalidraw');const k=Object.keys(n).find(x=>x.startsWith('__reactFiber'));let f=n[k];while(f&&!(f.stateNode&&f.stateNode.scene))f=f.return;return f.stateNode})()"
 
@@ -39,14 +39,14 @@ final class Board: NSObject, NSWindowDelegate {
         return work()
     }
 
-    init(frame: NSRect, hidden: Bool, colours: [UInt32]) {
+    init(frame: NSRect, hidden: Bool, paint: PointerPaint) {
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
         window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
         page = WKWebView(frame: NSRect(x: -p.left, y: -p.top, width: size.width + p.left + p.right, height: max(980, size.height + p.top + p.bottom)), configuration: setup)
-        arrow = Arrow(frame: cover.bounds, colours: colours)
+        arrow = Arrow(frame: cover.bounds, paint: paint)
         super.init()
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden

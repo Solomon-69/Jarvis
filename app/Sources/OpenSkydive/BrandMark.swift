@@ -3,15 +3,7 @@
 // `--render-brand <dir>`; without the files the app draws them itself. Pure Core Graphics, so it works offscreen.
 import AppKit
 
-enum BrandMark {
-    static func image(size: CGSize, draw: @escaping (CGContext, CGRect) -> Void) -> NSImage {
-        NSImage(size: size, flipped: false) { rect in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            draw(ctx, rect)
-            return true
-        }
-    }
-
+extension BrandMark {
     /// The mark on its own layer, apart from the tile under it.
     private static func layer(_ ctx: CGContext, _ draw: () -> Void) {
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
