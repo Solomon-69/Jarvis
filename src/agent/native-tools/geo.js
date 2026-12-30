@@ -2,8 +2,8 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
-import { judge, lookedFurther, narrowed } from "../geoguessr/place.js";
-import { closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placePin, shownAfter } from "../../maps/pin.js";
+import { judge, lookedFurther, narrowed, WAIT_USUAL_MS } from "../geoguessr/place.js";
+import { bringNear, closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placeOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
@@ -226,16 +226,32 @@ const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
       closer: (at, by) => { stop?.(); now(by > 0 ? "Looking closer at the map" : "Looking at the map"); return mapPicture(x, app, at ? { at, by } : { pin: place.at, zoom: 13 + by }, { signal }); } });
     const { image, zoom, across } = map;
     mapZoom.set(x, zoom);
-    if (found) return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. The spot of picture 1 on it: [${found.at}], ${found.says} Unless you see plainly that it is wrong, pin there now: {geo: {pin: {at: [${found.at}]}, because: "..."}}.` };
+    if (found) return { best: placeOnPicture(x, found.at), says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. The spot of picture 1 on it: [${found.at}], ${found.says} Unless you see plainly that it is wrong, pin there now: {geo: {pin: {at: [${found.at}]}, because: "..."}}.` };
     return { best: place.at, says: place.says, images: [...images, image], text: `${text} First judgement: ${place.says} [${place.at}]. Picture ${images.length + 1}: the game's map is open there, zoom ${zoom}, 100 points are about ${across} km. Does it fit what you see? Then find the very spot of picture 1 on it: closer {geo: {map: {at: [x, y]}, by: 3}}, and pin. Does it not: the map at your own place, {geo: {map: [lat, lon], zoom: 13}}.` };
   },
 });
 
-/** The usual way: the first judgement stands beside the pictures, no map and no second look, so that a round keeps its 15 seconds. */
-const hint = (rt) => ({
-  judgement: (pictures) => judge(rt.placer, pictures, { most: 6000, log: (m) => rt.log?.(m) }),
+/** While the AI thinks, the map goes to the first judgement already: a pin by coordinates took 7.2 s (middle of 78, 29 Dec 2026), nearly all of it on the way there. */
+const ahead = new WeakMap();
+function goAhead(rt, x, app, at, signal) {
+  if (onLandNear(...at).sea) return;
+  const other = new AbortController(), log = (m) => rt.log?.(m);
+  ahead.set(x, { other, done: bringNear(x, app, at, { signal: signal ? AbortSignal.any([signal, other.signal]) : other.signal }).then((r) => { log(`geo: the map is there ahead, zoom ${r.zoom}, after ${r.ms} ms`); return true; }, (e) => { log(`geo: the map did not go ahead: ${e.message}`); return true; }) });
+}
+/** Two hands never at once: the next step waits for the map, or, when it wants no pin, stops it on its way. True when there was one. */
+async function mapAhead(x, wanted) {
+  const it = ahead.get(x);
+  if (!it) return false;
+  ahead.delete(x);
+  if (!wanted) it.other.abort(new Error("something else is to be looked at"));
+  return it.done;
+}
+
+/** The usual way: the first judgement stands beside the pictures, no second look, so that a round keeps its 15 seconds. */
+const hint = (rt, x, app, { signal } = {}) => ({
+  judgement: (pictures) => judge(rt.placer, pictures, { most: WAIT_USUAL_MS, log: (m) => rt.log?.(m) }),
   longer: async (place) => ({ place, pictures: [] }),
-  onMap: async (place, text, images) => ({ best: place.at, says: place.says, images, text: `${text} First judgement by a strong player: ${place.says} [${place.at}]. Unless you can read something that says otherwise, pin there now: {geo: {pin: [${place.at}], within: 40, because: "..."}}.` }),
+  onMap: async (place, text, images) => (goAhead(rt, x, app, place.at, signal), { best: place.at, says: place.says, images, text: `${text} First judgement by a strong player: ${place.says} [${place.at}]. Unless you can read something that says otherwise, pin there now: {geo: {pin: [${place.at}], within: 40, because: "..."}}.` }),
 });
 
 async function step(a, { rt, signal, agent } = {}) {
@@ -244,6 +260,8 @@ async function step(a, { rt, signal, agent } = {}) {
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
+    const looked = unsure.get(x) ?? 0, lookOn = !!a.pin && !a.quick && !Array.isArray(a.pin?.at) && !styleOf(x).still && looked < looksFor(a.within);
+    if (await mapAhead(x, !!a.pin && !lookOn) && lookOn) await closeMap(x, app);
     if (a.play) {
       const named = mapNamed(a.play);
       if (!named) return { text: `error: the address of the map “${a.play}” is not known here: open geoguessr.com/search?query=${encodeURIComponent(a.play)} in the same tab, open the map there and press Play` };
@@ -285,12 +303,11 @@ async function step(a, { rt, signal, agent } = {}) {
       now("Looking around");
       if (!a.go) unsure.set(x, 0); // a round looked at from its beginning
       await sleep(FRESH_MS);
-      const o = await opening(x, app, a.quick || a.go, stop, a.go ? {} : exact ? spot(rt, x, app, { signal, now, stop }) : hint(rt));
+      const o = await opening(x, app, a.quick || a.go, stop, a.go ? {} : exact ? spot(rt, x, app, { signal, now, stop }) : hint(rt, x, app, { signal }));
       const passed = film?.length ? ` Then, small, what lay ahead on the way after ${film.map((f) => f.n).join(", ")} moves; something to read there: go back so far and read it.` : "";
       return { text: `ok: ${said.length ? `${said.join("; ")}. ` : ""}${o.text}${passed}`, images: [...o.images, ...(film ?? []).map((f) => f.picture)], ...(!a.go && { round: true, map, best: o.best, says: o.says }) };
     }
-    const looked = unsure.get(x) ?? 0;
-    if (!a.quick && !byPicture && !styleOf(x).still && looked < looksFor(a.within)) {
+    if (lookOn && !a.quick) {
       unsure.set(x, looked + 1);
       now("Driving along the road");
       await drive(x, app, stretch(a.within, looked), false, stop);
@@ -330,7 +347,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     now("Looking around");
     await sleep(FRESH_MS);
-    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt)); // also when the clock gave the last guess
+    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt, x, app, { signal })); // also when the clock gave the last guess
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true, best: o.best, says: o.says };
   } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }

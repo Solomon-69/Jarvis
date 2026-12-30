@@ -21,7 +21,7 @@ The record tells which steps you carried out, what is on the screen and what you
 export const questionOf = (words, record) => `<record>\n${record}\n</record>\nThe user says: ${words}`;
 
 export class Talker {
-  /** `prompt`, `effort`, `fresh`: another task than talking, and after how many questions it starts afresh. `model()`: the name of the model to use, or ""; `bin()`, `env()`: how Claude Code is found and started (claude-hidden.js). */
+  /** `prompt` (or what gives it at each start), `effort`, `fresh`: another task than talking, and after how many questions it starts afresh. `model()`: the name of the model to use, or ""; `bin()`, `env()`: how Claude Code is found and started (claude-hidden.js). */
   constructor({ bin, env, dir, model = () => "", run = spawn, log = () => {}, timers = globalThis, prompt = TALK_PROMPT, effort = "low", fresh = FRESH_AFTER }) { Object.assign(this, { bin, env, dir, model, run, log, timers, prompt, effort, fresh, child: null, line: Promise.resolve(), asked: 0 }); }
 
   /** Ready before the first question comes. */
@@ -35,7 +35,7 @@ export class Talker {
     mkdirSync(this.dir, { recursive: true });
     const model = this.model();
     const child = this.run(bin, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--strict-mcp-config",
-      ...slimArgs(["--system-prompt"]), "--system-prompt", this.prompt, ...(model ? ["--model", model] : []), "--effort", this.effort], { cwd: this.dir, env: this.env(), stdio: ["pipe", "pipe", "ignore"] });
+      ...slimArgs(["--system-prompt"]), "--system-prompt", typeof this.prompt === "function" ? this.prompt() : this.prompt, ...(model ? ["--model", model] : []), "--effort", this.effort], { cwd: this.dir, env: this.env(), stdio: ["pipe", "pipe", "ignore"] });
     const gone = () => { if (this.child !== child) return; this.child = null; this.answered?.(null); }; // one that was replaced has no say any more
     child.once("error", gone); child.once("exit", gone);
     child.stdin?.on("error", () => {});

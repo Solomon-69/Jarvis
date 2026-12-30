@@ -1,8 +1,11 @@
 // The first judgement of a round: the three pictures of its beginning go to a stronger model at once, while Jarvis drives on and looks round again, and the
 // map opens at its answer without a step of the AI between. Measured offline on 36 saved rounds (29 Dec 2026): from these three pictures alone it reached
 // 4,627 points in 4 s, the whole game with all its looking 4,609 after 20 to 140 s, the everyday model alone 4,504.
+import { RULES_USED, rulesText } from "./rules.js";
+
 export const PLACE_MODEL = "claude-opus-5-6";
-export const PLACE_PROMPT = "You are a world-class GeoGuessr player. You see street pictures of one spot, three for each full circle: ahead, then each a third further right; later ones are further along the road or closer looks. Weigh every clue: script and language, names, road lines, bollards, poles, plates, plants, soil, sun, houses, the camera car. Compare at least two candidate regions. A name you can read decides; then give the place of that very street or village as exactly as you know it. Answer in exactly this form: one line of at most 30 words with the deciding clue and the place's name, beginning with NAMED when something readable names the town, village, street or road, else with UNNAMED. "
+/** The question. With `rules`, what lost rounds have taught stands in its middle; it is asked anew for each round, so that a new rule is there with the next. */
+export const placePrompt = (rules = RULES_USED ? rulesText() : "") => "You are a world-class GeoGuessr player. You see street pictures of one spot, three for each full circle: ahead, then each a third further right; later ones are further along the road or closer looks. Weigh every clue: script and language, names, road lines, bollards, poles, plates, plants, soil, sun, houses, the camera car. Compare at least two candidate regions. " + (rules && `${rules} `) + "A name you can read decides; then give the place of that very street or village as exactly as you know it. Answer in exactly this form: one line of at most 30 words with the deciding clue and the place's name, beginning with NAMED when something readable names the town, village, street or road, else with UNNAMED. "
   + "Only when UNNAMED and one of the last three pictures shows a sign, board, plate or shop front too small to read that could name the place: a line READ n x y (picture's number among all, and the pixel of its middle, 1200 wide). Then a last line with nothing but latitude, longitude in degrees with four decimals. "
   + "When the question is instead where on the map the spot is, the last picture is the game's own map: find the very spot of picture 1 on it by what is written on both (street, shop, school, bridge, river), then by the shape of the road, its direction, junctions, bends, water and rails. Answer then with one line of at most 20 words with what fits, and a last line with nothing but SPOT x y (pixel on the map picture), or OUT when the spot must lie outside this map.";
 
@@ -15,8 +18,11 @@ export function judged(answer) {
   const before = String(answer).slice(0, m.index), read = /\bREAD\W+(\d+)\D+(\d+)\D+(\d+)/i.exec(before);
   return { at, named: /^\W*NAMED\b/i.test(before), read: read ? read.slice(1).map(Number) : null, says: before.replace(/\bREAD\W+\d.*$/ims, "").replace(/^\W*(?:UN)?NAMED\W*/i, "").replace(/\s+/g, " ").trim().slice(0, 240) };
 }
+/** How long a judgement is waited for. With 6 to 7 s, 23 of 80 first and 23 of 57 second ones were thrown away unread (29 Dec 2026), and the slow ones
+ *  are no worse than the quick ones (4,747 against 4,573 points, 170 judged offline); 7 of 100 take longer than 10 s. */
+export const WAIT_MS = 10_000, WAIT_USUAL_MS = 9000;
 /** Asks for it; null when there is none within `most` ms, or no such model with this account. */
-export async function judge(placer, pictures, { most = 7000, log = () => {} } = {}) {
+export async function judge(placer, pictures, { most = WAIT_MS, log = () => {} } = {}) {
   if (!placer || !pictures.length) return null;
   const from = Date.now();
   let late;
@@ -62,7 +68,7 @@ const LONGEST_MS = 24_000;
 /** Nothing named the place yet: what could be read is looked at closely, else it goes on along the road, and it is judged once more with all of it, as fast
  *  players do (they drive in 24 of 25 rounds). `closer([n, x, y])` -> picture; `onward()` -> three pictures. */
 export async function lookedFurther(placer, first, { here, further, closer, onward, log, since = Date.now(), now: clock = Date.now }) {
-  const left = () => LONGEST_MS - (clock() - since), most = () => Math.max(1000, Math.min(6000, left()));
+  const left = () => LONGEST_MS - (clock() - since), most = () => Math.max(1000, Math.min(WAIT_USUAL_MS, left()));
   if (left() < 4000) return { place: first, pictures: [] };
   const six = await judge(placer, [...here, ...further], { log, most: most() }), now = six ?? first;
   if (!now || now.named || left() < 6000) return { place: now, pictures: [] };
