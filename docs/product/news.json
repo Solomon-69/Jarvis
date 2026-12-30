@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.3",
+  "line": "Say \"finish the race in PolyTrack\" and Jarvis drives over the line.",
+  "changes": [
+   "The setting for it is gone: your words decide. The first time Jarvis says that finished runs go on the game's public list and that its rules forbid software players, and asks for a name. After that it finishes every race.",
+   "\"Change my PolyTrack name to …\" works too.",
+   "PolyTrack also starts when the browser was closed before."
+  ]
+ },
+ {
   "version": "3.2",
   "line": "Finishing PolyTrack races is now your choice, in the settings.",
   "changes": [
