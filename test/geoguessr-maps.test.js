@@ -14,10 +14,10 @@ test("another map in the sentence", () => {
 });
 
 test("a map nobody here knows, a question, an end, a game against others: nothing is opened", () => {
-  for (const s of ["Open GeoGuessr", "Play GeoGuessr on A Diverse World", "Play GeoGuessr on Croissant shops of Paris", "How good are you at GeoGuessr?", "What is GeoGuessr?", "Stop GeoGuessr", "Leave GeoGuessr", "Close GeoGuessr", "Play a GeoGuessr duel", "Play GeoGuessr against my friend", "Remind me to play GeoGuessr tomorrow", "Play some music", "Don't play GeoGuessr", "Search for GeoGuessr tips"]) assert.equal(wantedMap(s), null, s);
+  for (const s of ["Open GeoGuessr", "Play guess who", "Play GeoGuessr on A Diverse World", "Play GeoGuessr on Croissant shops of Paris", "How good are you at GeoGuessr?", "What is GeoGuessr?", "Stop GeoGuessr", "Leave GeoGuessr", "Close GeoGuessr", "Play a GeoGuessr duel", "Play GeoGuessr against my friend", "Remind me to play GeoGuessr tomorrow", "Play some music", "Don't play GeoGuessr", "Search for GeoGuessr tips"]) assert.equal(wantedMap(s), null, s);
 });
 
 test("a misheard name of the game and words about how to play still open the standard map", () => {
-  for (const w of ["play jio guesser", "Play one game of GeoGuessr with everything you've got", "play Geo Guest", "Play GeoGuessr with explanations"]) assert.equal(wantedMap(w)?.name, "a community world", w);
+  for (const w of ["play jio guesser", "Play G guesser.", "play geogesser.", "Play a game of giga guesser", "Play one game of GeoGuessr with everything you've got", "play Geo Guest", "Play GeoGuessr with explanations"]) assert.equal(wantedMap(w)?.name, "a community world", w);
   for (const w of ["Play GeoGuessr with the map Nowhere Known Land", "I am just guessing, play some music", "play GeoGuessr on Zyxland"]) assert.equal(wantedMap(w), null, w);
 });

@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.9",
+  "line": "Take a breath after \"Hey Jarvis\": nothing you say is cut off any more.",
+  "changes": [
+   "Who paused for about a second after \"Hey Jarvis\" lost the first word. Now it is heard.",
+   "\"Play GeoGuessr\" also starts the game when the name is heard as \"G guesser\"."
+  ]
+ },
+ {
   "version": "2.8",
   "line": "The first word you say is no longer lost.",
   "changes": [
