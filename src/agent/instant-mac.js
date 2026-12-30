@@ -142,7 +142,7 @@ const ROWS = [
   [/^bookmark (?:this|the) page$/, () => front("bookmark")],
   [/^(?:open|give me) a (?:new )?private window$/, () => front("private_window")],
   [/^(?:go|switch) to the (.+?) tab$/, (m) => (/^(?:next|previous|last|first)$/i.test(m[1]) ? null : front("tab", { name: bare(m[1]) }))],
-  [/^find the word (.+)$|^find (.+) (?:on|in) this page$/, (m) => front("find", { text: bare(m[1] ?? m[2]) })],
+  [/^find (?:the word )?(.+?) (?:on|in) (?:this|that|the) page$|^find the word (.+)$/, (m) => front("find", { text: bare(m[1] ?? m[2]) })],
   [/^type:? (?:out )?["“]?(.+?)["”]?$/, (m) => (/^(?:a |an |in |into |some |the |my )/i.test(m[1]) ? null : front("type", { text: bare(m[1]) }))],
   // Words of a pop-up on the screen.
   [/^press (.+?) in the pop-?up$/, (m) => ({ name: "system_popup", args: { action: "press", button: bare(m[1]) } })],

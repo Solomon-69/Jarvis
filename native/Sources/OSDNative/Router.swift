@@ -203,7 +203,7 @@ final class Router {
         case "go":
             guard let app = AppResolver.findRunning(req["app"] as? String ?? ""), let url = req["url"] as? String, url.hasPrefix("http") else { throw NativeError.invalidArgs("app and url") }
             return ["went": try inputGate.shared { BrowserGo.go(pid: app.pid, url: url, newTab: req["new_tab"] as? Bool ?? true, show: req["show"] as? Bool ?? true) }]
-        case "fullscreen": return Front.fullScreen(try await requireApp(req).pid, on: req["on"] as? Bool ?? true)
+        case "fullscreen": return Front.fullScreen(try await requireApp(req).pid, on: req["toggle"] as? Bool == true ? nil : req["on"] as? Bool ?? true)
         case "notification_center": return ["yes": PopupWatcher.center(open: req["open"] as? Bool ?? true)]
         case "popup_press": return PopupWatcher.shared.press(id: req["popup"] as? String ?? "", button: req["button"] as? String ?? "")
         case "watch": return try await watchOp(req)

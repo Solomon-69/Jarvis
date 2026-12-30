@@ -1,5 +1,6 @@
 // The steps the fast path adds to an act: a menu command by its path, typing into a named field, and the fixed routines for the Mac's
 // own save and choose-file panels, which need no thinking (the panels name their parts the same way in every app and language).
+import { APPLE_PAGES, fullMenu, goFull } from "./own-keys.js";
 import { oneForm, titled } from "../rules/file-names.js";
 import { passages } from "./passages.js";
 import { isSlider, setSlider } from "./slider.js";
@@ -235,6 +236,15 @@ async function follow(x, app, step, { signal, target, on }) {
   }
 }
 
+/** In Apple's writing apps the size box of the bar does not always take the click; cmd+a and the number then replaced the whole page (30 Dec 2026).
+ *  So: the cursor must have left the page when a box was clicked. */
+async function tookClick(x, app) {
+  if (!APPLE_PAGES.test(String(app ?? "")) || typeof x.typeTarget !== "function") return;
+  const t = await x.typeTarget(app).catch(() => null);
+  if (t?.focused_role !== "AXTextArea" || (t.source === "clicked" && t.role === "AXTextArea")) return;
+  throw new Error("the box did not take the click: the cursor is still in the page, so nothing was typed. Use the app's menu instead, for example Format > Font > Bigger, or select the text and press cmd+plus");
+}
+
 /** Runs one of the steps above; returns its note. */
 export async function fastStep(engine, app, step, { signal, target, on }) {
   const { x } = engine;
@@ -242,6 +252,13 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
     const path = menuPath(step.menu);
     if (!path.length) throw new Error('menu needs the way to a command, for example {menu: "Edit > Find > Find…"}');
     if (typeof x.menu !== "function") throw new Error("menu steps are not available here: use the command's key");
+    const full = fullMenu(path);
+    if (full !== null) {
+      await on("click", null, null, path.at(-1));
+      const said = await goFull(x, app, full);
+      if (said) return said;
+      if (full === "toggle") { await x.key(app, "ctrl+cmd+f"); return "pressed ctrl+cmd+f"; }
+    }
     if (OPENS_PANEL.test(path.at(-1))) await noteFrame(engine, app);
     await on("click", null, null, path.at(-1));
     try { return `chose ${(await menuOnceOn(x, app, path, signal)).chose ?? path.join(" > ")}`; } catch (e) { const so = signal?.aborted ? null : already(path, e.message); if (so) return so; throw e; }
@@ -264,7 +281,7 @@ export async function fastStep(engine, app, step, { signal, target, on }) {
   await on("click", Array.isArray(at) ? at : null, null, Array.isArray(at) ? undefined : `element ${at}`);
   if (isSlider(at, engine.lastDumps?.get(app))) return setSlider(x, app, at, step.type);
   await x.click(app, at);
-  if (step.replace) await x.key(app, "cmd+a");
+  if (step.replace) { await tookClick(x, app); await x.key(app, "cmd+a"); }
   if (step.replace && step.type === "") { await x.key(app, "delete"); return "emptied"; } // the key's own readback says whether it did
   return null; // the engine types, with its own checks
 }

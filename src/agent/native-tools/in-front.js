@@ -90,6 +90,7 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       if (i !== null) { await x.click(app, i); return { app, text: action === "full_screen" ? "ok: Full screen." : "ok: Done." }; }
       if (action === "leave_full_screen") {
         const r = await whole(rt, app, false);
+        if (r.was && !r.ok) return { text: `error: ${r.why}` };
         if (!r.was) await x.key(app, "Escape"); // a film that fills the page, not the window
         return { app, text: "ok: Done." };
       }
