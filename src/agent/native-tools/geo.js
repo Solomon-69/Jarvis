@@ -3,7 +3,7 @@
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
 import { judge, lookedFurther, narrowed, WAIT_USUAL_MS } from "../geoguessr/place.js";
-import { forgetSecond, lookAgain, secondFor } from "../geoguessr/second.js";
+import { forgetSecond, insteadOfDriving, lookAgain, secondFor } from "../geoguessr/second.js";
 import { bringNear, closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placeOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -270,9 +270,9 @@ async function step(a, { rt, signal, agent } = {}) {
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
-    if (!a.pin && !a.map) forgetSecond(x);
-    const again = Array.isArray(a.pin) && !a.quick ? await secondFor(x, a.pin, a.within) : null;
-    if (again) { think(x, { because: again.says, best: again.at }); rt.log?.(`geo: pinned at the second judgement, ${again.at.join(", ")}, after ${Date.now() - t0} ms`); a = { ...a, pin: again.at, within: SURE_KM }; }
+    if (a.look || a.start || a.play) forgetSecond(x);
+    const again = Array.isArray(a.pin) && !a.quick ? await secondFor(x, a.pin, a.within) : a.go && !a.pin && Array.isArray(a.best) && !/back/i.test(a.go) ? await insteadOfDriving(x) : null;
+    if (again) { think(x, { because: again.says, best: again.at }); rt.log?.(`geo: pinned at the second judgement, ${again.at.join(", ")}, after ${Date.now() - t0} ms`); a = { ...a, go: undefined, pin: again.at, within: SURE_KM }; }
     stop();
     const looked = unsure.get(x) ?? 0; let lookOn = !!a.pin && !a.quick && !Array.isArray(a.pin?.at) && !styleOf(x).still && looked < looksFor(a.within);
     if (await mapAhead(x, !!a.pin && !lookOn) && lookOn && await closeMap(x, app) === "open") { lookOn = false; rt.log?.("geo: the map does not close, so it pins instead of driving on"); }

@@ -22,3 +22,11 @@ export async function secondFor(x, pin, within) {
   const r = await it.judgement;
   return r ? { at: r.at, says: r.says } : null;
 }
+
+/** The same when the AI, with its best place so far beside it, wants to drive on instead of pinning: that took 8 s a time, and 31 games with it stayed below this judgement. */
+export async function insteadOfDriving(x) {
+  const it = of.get(x);
+  of.delete(x);
+  const r = await it?.judgement;
+  return r ? { at: r.at, says: r.says } : null;
+}
