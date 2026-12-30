@@ -54,11 +54,12 @@ export const drawsIn = (plans) => plans.some(({ plan }) => plan.steps.some((s) =
 /** Does a step name a place in a window by its numbers ([x, y])? Then no window may be moved before it. */
 export const byPlace = (plans) => plans.some(({ plan }) => /\[\s*-?\d+(?:\.\d+)?\s*,\s*-?\d/.test(JSON.stringify(plan.steps)));
 
+const SHORT = ["open", "press", "keys", "times"];
 /** One plan that may hold the short steps of the `own` tool ({open: "Maps", search: "Lyon"}, {open: "https://…"}): opened through `open(args)`, the
  * rest through `act(plan)`, one after the other in this plan. 30 December 2026: the AI writes them here too, and both parts failed. */
 export async function runShort(plan, { act, open }) {
   const { list } = segments(plan.app, plan.steps);
-  if (!list?.some((s) => s.open) || list.some((s) => s.look)) return act(plan);
+  if (!list || !plan.steps.some((s) => s && SHORT.some((k) => k in s)) || list.some((s) => s.look)) return act(plan);
   const { until, screenshot, ...rest } = plan;
   let last = null;
   for (const [i, s] of list.entries()) {

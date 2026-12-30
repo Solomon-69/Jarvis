@@ -81,3 +81,8 @@ test("the short steps of `own` work in a part too: opened first, then the rest",
   await runShort({ app: "Notes", steps: [{ key: "a" }] }, how);
   assert.deepEqual(did, [["open", "Maps", null], ["open", "Safari", "https://en.wikipedia.org/wiki/Otter"], ["act", "Safari", 1, false], ["act", "Notes", 1, false]]);
 });
+
+test("a part that only presses, by name and several times, is written out for act", async () => {
+  let got; await runShort({ app: "Maps", steps: [{ press: "Zoom In", times: 3 }] }, { open: assert.fail, act: async (p) => { got = p; return {}; } });
+  assert.deepEqual([got.app, got.steps.length, got.steps[0].click], ["Maps", 3, "Zoom In"]);
+});
