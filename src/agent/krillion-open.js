@@ -27,6 +27,6 @@ export function beginKrillion(rt, words, { go = runWebGo, ahead = fetchAhead, no
     last.set(x, t0);
     go({ url: SITE }, { rt }).then((r) => rt.log?.(/^error/.test(r?.text ?? "") ? `krillion: not opened: ${r.text}` : `krillion: open after ${now() - t0} ms`), (e) => rt.log?.(`krillion: not opened: ${e.message}`));
   }
-  return { did: "krillion.io is opening in the browser for you, do not open it again. Your first step is {krillion: \"answers\"}, which has them ready; then press play and give them. When it says that they are not out yet, do not press play",
+  return { did: "krillion.io is opening in the browser for you, do not open it again. Your first step is {krillion: \"answers\"}, which has them ready; then press play and give them. When it says that they are not out yet, do not press play on today's dive; the free Endless Dives at krillion.io/unlimited/classic can be played at any time",
     instruction: /\b(?:play|win|solve)\b/i.test(words) ? words : `${String(words).replace(/[\s.!]+$/, "")}, and play today's game to its end` };
 }

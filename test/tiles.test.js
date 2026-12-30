@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bestWay, move, pushed } from "../src/games/tiles/solver.js";
 import { colours, findBoard } from "../src/games/tiles/board.js";
-import { settled, drawn } from "../src/games/tiles/player.js";
+import { settled, drawn, unmoved } from "../src/games/tiles/player.js";
 import { runTiles, wantsTiles } from "../src/agent/native-tools/tiles.js";
 
 test("a row pushed: each tile joins once, and the board in all four ways", () => {
@@ -58,4 +58,10 @@ test("a won game goes on to the next tile and is never thrown away; one that is 
 });
 test("a board without its tiles is a page still loading, not a game that is over", () => {
   assert.equal(drawn(Array(16).fill(0)), false); assert.equal(drawn([1, ...Array(15).fill(0)]), false); assert.equal(drawn([1, 0, 0, 2, ...Array(12).fill(0)]), true);
+});
+
+test("4096 on the dark page has nearly the colour of the 2 and is still followed; a key the page did not take is seen", () => {
+  const known = [[FREE, 0], [TWO, 1]], next = [12, ...Array(15).fill(0)], seen = [[60, 58, 50], TWO, ...Array(14).fill(FREE)];
+  const r = settled(seen, next, known); assert.equal(r.cells[0], 12); assert.equal(r.cells[1], 1); assert.deepEqual(r.learned, [[[60, 58, 50], 12]]);
+  assert.equal(unmoved([TWO, ...Array(15).fill(FREE)], [1, ...Array(15).fill(0)], known), true); assert.equal(unmoved([FREE, TWO, ...Array(14).fill(FREE)], [1, ...Array(15).fill(0)], known), false);
 });

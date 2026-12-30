@@ -24,8 +24,10 @@ export async function openPage(url, { before, refuse, width = 1280, height = 720
   if (!browser) throw new Error("no browser without a window on this Mac");
   const profile = mkdtempSync(join(tmpdir(), "jarvis-race-"));
   const proc = spawn(browser, ["--remote-debugging-port=0", `--user-data-dir=${profile}`, "--mute-audio", "--use-angle=metal", `--window-size=${width},${height}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const gone = () => { try { proc.kill("SIGKILL"); } catch { /* it has ended */ } }, ends = ["SIGTERM", "SIGINT", "SIGHUP"], leave = () => { gone(); process.exit(1); };
+  process.once("exit", gone); for (const e of ends) process.once(e, leave); // a stopped script must not leave its browser behind (30 Dec 2026: eight did, and the Mac stood at load 38)
   const ended = new Promise((ok) => proc.once("exit", ok));
-  const close = async () => { proc.kill(); await ended; rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); };
+  const close = async () => { process.off("exit", gone); for (const e of ends) process.off(e, leave); proc.kill(); await ended; rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); };
   try {
     const base = await new Promise((ok, no) => {
       let err = "";

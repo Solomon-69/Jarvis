@@ -30,6 +30,7 @@ export async function playUntil(x, app, made, { tries = 5, say = () => {}, ...o 
   return all;
 }
 
+const START_MS = 100; // the game's clock begins about this much after the first key, and later on a busy Mac: in the first leg its clock counts, not ours
 const RESET_MS = 60, LOOKS = 8, LOOK_MS = 60, STILL_KMH = 8, GOING_KMH = 40, OFF_KMH = 30, NEAR_MS = 300, TWICE = 2;
 /** Has the car left the plan, `ms` after its leg began? `expect`: [[ms, km/h], ...] of the practice drive. Standing where it should drive counts, and so
  * does a speed far from every speed of the plan around that moment. Null when there is nothing to compare. */
@@ -50,7 +51,7 @@ function pick(ways, i, failed, memo) {
  * (30 December 2026: the car stood at the wall up to 9 s, because the list of keys ran to its end). `made.legs`: [{plan, end, checkpoint, expect}],
  * checkpoint null for the leg to the finish; `made.others`: for each leg one more plan or a list of them. `memo`: {get(leg, way), note(leg, way, arrived)}.
  * The clock runs on meanwhile. To {finished, ms, checkpoint, legs: [how many drives each took], crashes, late_us}. */
-export async function playLegs(x, app, made, { tries = 12, wait = WAIT, now = Date.now, say = () => {}, stop = () => false, memo = null } = {}) {
+export async function playLegs(x, app, made, { tries = 12, wait = WAIT, now = Date.now, say = () => {}, stop = () => false, memo = null, onCrash = null } = {}) {
   const took = [];
   let last = null, late = 0, crashes = 0;
   const see = async () => { const r = await look(x, app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
@@ -62,7 +63,7 @@ export async function playLegs(x, app, made, { tries = 12, wait = WAIT, now = Da
       n++;
       const keys = toPresses(leg.plan, made.keys, leg.end).map((p) => ({ ...p, ms: final ? p.ms : Math.min(p.ms, Math.max(1, leg.end - p.at)), at: p.at + lead }));
       const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms)), begun = now();
-      let over = false, bad = null, before = null, sure = 0, off = 0;
+      let over = false, bad = null, before = null, sure = 0, off = 0, shown = last?.ms ?? null;
       const sent = x.op("hold", { app, presses }, end + 30_000).then((r) => { late = Math.max(late, r?.late_us ?? 0); }, (e) => { bad = e; }).finally(() => { over = true; });
       // a checkpoint counts when two pictures in a row show it: one was misread on 30 December, and a leg left out
       for (let k = 0; k < LOOKS && !there && !bad && !stop(); k += over ? 1 : 0) {
@@ -70,9 +71,11 @@ export async function playLegs(x, app, made, { tries = 12, wait = WAIT, now = Da
         if (!over && now() - begun < lead) continue; // the picture still shows the drive before
         const hud = await see();
         if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (sure = (hud.checkpoint ?? -1) >= leg.checkpoint ? sure + 1 : 0) >= TWICE; before = hud.ms; }
-        const gone = there || sure ? false : crashed(hud?.kmh, now() - begun - lead, leg.expect);
+        const fresh = hud?.ms != null && hud.ms !== shown; shown = hud?.ms ?? shown; if (!fresh && !there) continue; // the same picture twice says nothing
+        const gone = there || sure || (final && hud?.checkpoint != null && hud.checkpoint === hud.of) ? false : // past the finish the car stands: no crash
+          crashed(hud?.kmh, i === 0 && hud?.ms != null ? Math.min(hud.ms + START_MS, now() - begun - lead) : now() - begun - lead, leg.expect);
         if (gone !== null) off = gone ? off + 1 : 0;
-        if (off >= TWICE) { crashes++; break; }
+        if (off >= TWICE) { crashes++; onCrash?.({ leg: i + 1, at: now() - begun - lead, hud, expect: leg.expect.filter(([t]) => Math.abs(t - (now() - begun - lead)) <= NEAR_MS).map(([, v]) => v) }); break; }
       }
       if (!over) await x.op("keyup", { app });
       await sent;

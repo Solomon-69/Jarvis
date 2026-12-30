@@ -42,7 +42,8 @@ const EXCALIDRAW = {
 };
 const KRILLION = {
   of: /(?:^|\.)krillion\.io$/,
-  always: "Seven questions a day, 25 seconds each; the rarest right answer (One in a Krillion) is worth 100. BEFORE you press play, do the step {krillion: \"answers\"}: it brings today's rarest answer for each question, fetched out of sight and compared between pages ({krillion: {date: \"2026-12-28\"}} for another day). The archive on the site costs money: never buy it. "
+  always: "Seven questions a day, 25 seconds each; the rarest right answer (One in a Krillion) is worth 100. BEFORE you press play, do the step {krillion: \"answers\"}: it brings today's rarest answer for each question, fetched out of sight and compared between pages ({krillion: {date: \"2026-12-28\"}} for another day). When it says that they are not out yet, do not press play: today's dive counts once. The archive on the site costs money: never buy it. "
+    + "After today's dive, or when it is already played or its answers are not out yet, and the user wants to play (more), go to krillion.io/unlimited/classic: Endless Dives, free until the site asks for money; for those give the rarest right answers you surely know. When it asks to pay or to sign in, stop and say so; never clear the site's data for more free games. Tell the score of every game. "
     + "Then play: read the question on the page, type its answer, Return, and the next one at once. Accept the page's own spelling when it offers one. Never sign in or make an account.",
   lines: [["play game question answer rare score wrong refused", "if an answer is refused, type it again in the spelling the page suggests, without accents or with the full name; no list for that question: the rarest right thing you surely know. At the end tell the score"]],
 };

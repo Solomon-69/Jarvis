@@ -3,6 +3,7 @@ import { decodePng } from "../../executor/native/png.js";
 
 const LEAST = 0.2, MOST = 0.9, GAP = 0.0235; // the frame between the tiles, as a part of the board
 const SHADE = 160; // how far the frame may be from its own colour, beside bright tiles that glow; the page behind it is about 300 away
+const HIGH = 0.2; // where a tile's colour is taken: above its number, but as deep as can be, because a new tile grows from its middle (about 65 ms sooner than at 0.11, 30 Dec 2026)
 const near = (a, b, far) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < far;
 
 /** { left, top, side } of the board, by the gap between its two middle columns: from the middle of the window the frame's colour runs up and down to
@@ -20,7 +21,7 @@ const place = (b, i) => { const s = (b.side * (1 - 5 * GAP)) / 4, step = s + b.s
 /** The colour of each place, above its number. */
 export function colours(im, b) {
   const n = im.data.length / (im.width * im.height);
-  return Array.from({ length: 16 }, (_, i) => { const p = place(b, i), at = (Math.round(p.y + p.s * 0.11) * im.width + Math.round(p.x + p.s * 0.5)) * n; return [im.data[at], im.data[at + 1], im.data[at + 2]]; });
+  return Array.from({ length: 16 }, (_, i) => { const p = place(b, i), at = (Math.round(p.y + p.s * HIGH) * im.width + Math.round(p.x + p.s * 0.5)) * n; return [im.data[at], im.data[at + 1], im.data[at + 2]]; });
 }
 /** One place as a part of the window, for reading its number. */
 export const area = (im, b, i) => { const p = place(b, i); return [p.x / im.width, p.y / im.height, (p.x + p.s) / im.width, (p.y + p.s) / im.height]; };
