@@ -58,7 +58,14 @@ const HAND = {
     if (!said) return null;
     await open(run, { app: "Notes" });
     await steps(run, "Notes", [{ menu: "File > New Note" }]);
-    const tree = await steps(run, "Notes", hasBoxes(said) ? boxSteps(said) : titled(said));
+    // The title goes in first, by itself, while the rule still sees an empty note. From then on the note is known by that title: before, the rule took it
+    // for one of the person's own and the list under the title was missing (30 Dec 2026).
+    const list = hasBoxes(said) ? boxSteps(said) : titled(said), cut = list.findIndex((s) => s.type) + 1;
+    let tree = await steps(run, "Notes", list.slice(0, cut));
+    if (cut < list.length) {
+      rememberNote(list[cut - 1].type);
+      try { tree = await steps(run, "Notes", list.slice(cut)); } catch (e) { throw Object.assign(e, { wrote: true }); }
+    }
     rememberNote(said.split("\n").map(unboxed).join("\n"));
     const first = said.split("\n")[0].slice(0, 40);
     return tree.includes(first) ? { text: `ok: a new note says “${said.length > 120 ? `${said.slice(0, 120)}…` : said}”` } : { text: `ok: typed a new note that starts “${first}”; look at it to be sure` };

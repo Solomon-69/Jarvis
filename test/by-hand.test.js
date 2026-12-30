@@ -51,6 +51,22 @@ test("text goes only into a note that is still empty", () => {
   assert.deepEqual([at(true), at(false)], [null, "note"]);
 });
 
+test("a new note by hand gets all its lines, past the rule that guards the person's own notes", mac, async () => {
+  let there = "";
+  const run = fake(), before = run.execute;
+  run.execute = async (name, args) => {
+    for (const { type } of (name === "act" && args.steps) || []) {
+      if (!type) continue;
+      const no = judgeType(type, { bundle_id: "com.apple.Notes", role: "AXTextArea", empty: !there, starts: there }, ["make a note"], "Notes");
+      assert.equal(no, null, `“${type}” into “${there}”`);
+      there += `${type}\n`;
+    }
+    return before(name, args);
+  };
+  await byHand(run, "new_note", { text: "Groceries by hand\napples 3\npears 5" });
+  assert.equal(there, "Groceries by hand\napples 3\npears 5\n");
+});
+
 test("an event counts as added only when Calendar's box has closed", mac, async () => {
   const box = { id: "1", app: "com.apple.iCal", title: "Add event", text: "Please select a destination calendar:", buttons: ["Cancel", "OK"] };
   const said = async (result) => {
