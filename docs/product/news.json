@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.8",
+  "line": "The first word you say is no longer lost.",
+  "changes": [
+   "Right after \"Hey Jarvis\" the first word sometimes went missing, as \"which\" in \"Which app is in front?\".",
+   "A second person can now also ask something short, right after \"Hey Jarvis\"."
+  ]
+ },
+ {
   "version": "2.7",
   "line": "Hears the whole sentence, and starts PolyTrack when you say it.",
   "changes": [
