@@ -13,7 +13,8 @@ const PLAN_KEYS = ["app", "steps", "until", "timeout_ms", "screenshot", "static_
 export const TOGETHER_TOOL = {
   name: "act_together",
   description: "Run 2-5 act plans at the same time, each with its own named cursor on screen (cursor: a short label such as 音轨 or 素材). " +
-    "Use it when the user wants several things done at once or asks for several mice or cursors. Each plan takes act's fields (app, steps, until, " +
+    "Use it when the user wants several things done at once or asks for several mice or cursors. A part that a tool of its own does whole (sorting or renaming files, a table, a note, reminders, dates, settings) goes to that tool, " +
+    "called in the same turn: calls of one turn run at the same time too, and by hand such a part took two to five times as long and was left half done. Each plan takes act's fields (app, steps, until, " +
     "timeout_ms, screenshot, state, max_width). Plans on different apps run together; on one app, plans of only pointer steps (clicks by [x, y], " +
     "drag, shift, locate_click, wait, jianying) or Excel content steps (write, chart, note, icon) run together with their gestures alternating, and a plan that types, presses keys or clicks element indices " +
     "waits its turn there. Returns each plan's result under its cursor name. Guide: GET /guides/act_together/agent.md.",
