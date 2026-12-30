@@ -61,7 +61,7 @@ export async function runRace({ finish = false, name: as = null, only = false } 
   for (let i = 0; i < NAME_TRIES && !stopped() && !OURS.test(name); i++) { if (i) await wait(POLL_MS); name = (await x.figures(app, NAME).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? ""; }
   if (hud.of !== m.legs.length - 1 || !OURS.test(name)) rt?.log?.(`race: ${hud.of} checkpoints, the name reads "${name}"`);
   if (hud.of !== m.legs.length - 1 || !OURS.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
-  const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped, memo: ways(m), say: (leg, n, there, hud, way) => rt?.log?.(`race: leg ${leg}, drive ${n}, plan ${way + 1}: ${there ? "arrived" : "again"}, clock ${hud?.ms}`) });
+  const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped, memo: ways(m), onCrash: (c) => rt?.log?.(`race: off the plan in leg ${c.leg} after ${Math.round(c.at)} ms: ${c.hud?.kmh} km/h where the plan has ${Math.min(...c.expect)} to ${Math.max(...c.expect)}, clock ${c.hud?.ms}`), say: (leg, n, there, hud, way) => rt?.log?.(`race: leg ${leg}, drive ${n}, plan ${way + 1}: ${there ? "arrived" : "again"}, clock ${hud?.ms}`) });
   drove();
   if (stopped()) return { text: "stopped by the user" };
   const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";

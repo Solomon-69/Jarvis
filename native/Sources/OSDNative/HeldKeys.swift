@@ -56,9 +56,11 @@ final class HeldKeys: @unchecked Sendable {
     }
 
     /// "hold": a whole timeline in one request, so that no wait of the network or the AI lies between two keys.
-    func play(_ presses: [KeyTimeline.Press], pid: pid_t) throws -> [String: Any] {
+    func play(_ presses: [KeyTimeline.Press], pid: pid_t, beat: (mark: Int, phase: Double)? = nil) throws -> [String: Any] {
         let keys = Dictionary(try presses.map { ($0.key, try Self.key($0.key)) }, uniquingKeysWith: { a, _ in a })
-        let window = AppResolver.mainWindow(pid: pid)?.id ?? 0, began = Date()
+        let window = AppResolver.mainWindow(pid: pid)?.id ?? 0
+        let screen = beat == nil ? nil : ScreenBeat.read(), clock = CACurrentMediaTime()
+        let began = Date().addingTimeInterval(screen.map { ScreenBeat.start(mark: Double(beat!.mark) / 1000, phase: beat!.phase, from: clock, beat: $0) - clock } ?? 0)
         var late: TimeInterval = 0
         let mine = lock.withLock { () -> Int in timeline += 1; return timeline }
         var cut: Bool { lock.withLock { timeline != mine } }
@@ -82,7 +84,7 @@ final class HeldKeys: @unchecked Sendable {
                 if b.down { press(k, pid: pid, window: window); startWatch() } else { release(k.code, pid: pid) }
             }
         }
-        return ["pressed": presses.count, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)]
+        return ["pressed": presses.count, "on_beat": screen != nil, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)]
     }
 
     @discardableResult func releaseAll() -> Int {
@@ -159,7 +161,7 @@ final class HeldKeys: @unchecked Sendable {
 }
 
 extension Router {
-    /// {hold: [{key, at, ms}]}, {keydown: [...]}, {keyup: [...] | nothing = all}.
+    /// {hold: [{key, at, ms}], beat: ms that is to lie between two pictures of the screen, phase: where between them (0 to 1)}, {keydown: [...]}, {keyup: [...] | nothing = all}.
     func heldOp(_ op: String, app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         let names = (req["keys"] as? [String])?.flatMap(KeyTimeline.split)
@@ -174,6 +176,7 @@ extension Router {
             KeyTimeline.split(p["key"] as? String ?? "").map { KeyTimeline.Press(key: $0, at: (p["at"] as? NSNumber)?.intValue ?? 0, ms: (p["ms"] as? NSNumber)?.intValue ?? 50) }
         }
         guard !presses.isEmpty else { throw NativeError.invalidArgs("hold requires keys") }
-        return try HeldKeys.shared.play(presses, pid: app.pid)
+        let beat = (req["beat"] as? NSNumber).map { (mark: $0.intValue, phase: (req["phase"] as? NSNumber)?.doubleValue ?? 0.5) }
+        return try HeldKeys.shared.play(presses, pid: app.pid, beat: beat)
     }
 }
