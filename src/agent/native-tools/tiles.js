@@ -4,6 +4,7 @@ import { frontApp } from "../../executor/pen.js";
 import { playTiles } from "../../games/tiles/player.js";
 import { runWebGo } from "../live/web-tools.js";
 import { showOpenTab } from "./open-tab.js";
+import { pressed } from "./menu-button.js";
 
 const GAME = "https://play2048.co", OPEN_MS = 12_000, POLL_MS = 500, LONGEST_MS = 40 * 60_000, AFTER_MS = 1200, LOST = 8;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -14,15 +15,6 @@ export function wantsTiles(words) {
   if (!/^\W*(?:(?:hey )?jarvis\W+)?(?:(?:please|can you|could you|now|go and) )*(?:play|open|start|do)\b[^?]*\b2048\b/.test(t) || /\b(?:how|rules?|explain|build|code|make|write|video|tutorial)\b/.test(t)) return null;
   const goal = /\b(?:until|till|up to|to|reach|get|make it to)\b[^.]*?\b(512|1024|4096|8192|16384)\b/.exec(t)?.[1];
   return { until: goal ? Number(goal) : /\b(?:as (?:far|high|long|well) as|high ?score|best score|until (?:the end|it'?s over|you lose|you can'?t)|never stop|keep going)\b/.test(t) ? null : 2048 };
-}
-
-/** Presses the page's own button after a won or lost game: true when there was one. */
-async function pressed(x, app, names) {
-  const at = String(await x.ax(app).catch(() => "")).split("\n").map((l) => new RegExp(`^\\s*(\\d+) button (?:${names})\\s*$`, "i").exec(l)?.[1]).find(Boolean);
-  if (at === undefined) return false;
-  const e = await x.op("element", { app, index: Number(at) }, 3000);
-  await x.clickPoint(app, [e.left + e.width / 2, e.top + e.height / 2]);
-  return true;
 }
 
 export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, play = playTiles, now = Date.now } = {}) {

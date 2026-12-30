@@ -8,6 +8,7 @@ import { playLegs } from "../../games/racing/player.js";
 import { look, readHud } from "../../games/racing/reader.js";
 import { runWebGo } from "../live/web-tools.js";
 import { showOpenTab } from "./open-tab.js";
+import { pressed } from "./menu-button.js";
 
 const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
 const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900, NAME_TRIES = 8;
@@ -39,6 +40,7 @@ export async function runRace(_, { rt, signal, go = runWebGo, back = showOpenTab
   for (const end = Date.now() + LINE_MS; Date.now() < end && !stopped(); await wait(POLL_MS)) {
     hud = await look(x, app).then((r) => readHud(r.text), (e) => { bad = e.message; return null; });
     if (hud?.of) break;
+    if (await pressed(x, app, `${m.name} .*`).catch(() => false) || await pressed(x, app, "Play").catch(() => false)) await wait(BACK_MS); // who has played before gets the menu first
   }
   if (stopped()) return { text: "stopped by the user" };
   if (!hud?.of) rt?.log?.(`race: no numbers read in ${app}: ${bad || JSON.stringify(hud)}`);

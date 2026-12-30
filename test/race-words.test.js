@@ -36,3 +36,10 @@ test("the finish line is only crossed where the user of this Mac allowed it, und
   const h = hands("Summer 1 No record"), r = await runRace({}, { rt: { engine: { x: h.x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, back: async () => false, made, bot: () => "Jarvis Bot" });
   assert.equal(h.seen.length, 4); assert.match(r.text, /^ok: I finished Summer 1 in 12\.3 seconds, under the name “Jarvis Bot”/);
 });
+test("from the game's menu it presses Play and the track, then drives", async () => {
+  const h = hands("Summer 1 No record"), hit = [], figures = h.x.figures; let page = ["12 button Garage\n13 button Play\n14 button Terms & Privacy", "20 button Official tracks\n21 button Summer 1 01:35.340\n22 button Summer 2 No record", ""];
+  h.x.ax = async () => page[0]; h.x.clickPoint = async (_, p) => { hit.push(p[0]); page = page.slice(1); };
+  const op = h.x.op; h.x.op = async (n, a) => (n === "element" ? { left: a.index, top: 0, width: 0, height: 0 } : op(n, a)); h.x.figures = async (app, c) => (page[0] ? { text: [] } : figures(app, c));
+  const r = await runRace({}, { rt: { engine: { x: h.x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, back: async () => false, made, bot: () => null });
+  assert.deepEqual(hit, [13, 21]); assert.match(r.text, /^ok: I drove Summer 1/);
+});
