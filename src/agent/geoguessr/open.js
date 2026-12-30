@@ -6,7 +6,7 @@ import { tidyOf } from "../tidy.js";
 import { startedGame } from "./own-games.js";
 import { applyStyle, freshStyle, styleIn } from "./styles.js";
 
-const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, LARGE_MS = 1500, PRESS_AGAIN_MS = 900;
+const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, LARGE_MS = 1500, PRESS_AGAIN_MS = 900, NOTE_TRIES = 20, NOTE_MS = 500;
 const SITE = "Safari";
 const PLAY = /^(\d+) (?:button|link)(?: \([^)]*\))? (?:PLAY|JOUER|SPIELEN)\b(?! (?:AGAIN|WITH))/i, ROUND = /button(?: \(disabled\))? (?:PLACE YOUR PIN|GUESS$)/i;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -31,6 +31,15 @@ async function press(x, slug, stop) {
   throw new Error(pressed ? "Play was pressed, but no round opened" : "the page of the map has no Play button now: look at Safari");
 }
 
+/** A game that was stopped while it opened is Jarvis's all the same: its address is noted as soon as it shows, or its tab stayed for ever (30 Dec 2026). */
+async function noteLater(x, slug) {
+  for (let i = 0; i < NOTE_TRIES; i++, await sleep(NOTE_MS)) {
+    const url = String((await x.page?.(SITE).catch(() => null))?.url ?? "");
+    if (/geoguessr\.com\/(?:[a-z-]{2,5}\/)?game\//.test(url)) return startedGame(url);
+    if (!url.includes(`/maps/${slug}`)) return;
+  }
+}
+
 /** The window as large as it goes: in one left narrow by a task before, the game's own map was not recognised (28 s lost, twice, 30 Dec 2026). */
 const large = (rt) => Promise.race([Promise.resolve().then(() => tidyOf(rt)?.pair?.(SITE)).catch((e) => rt?.log?.(`geo: window: ${e.message}`)), sleep(LARGE_MS)]);
 
@@ -44,7 +53,7 @@ export function openGame(rt, map, { signal = null, go = runWebGo } = {}) {
     const r = await go({ url: addressOf(map.slug) }, { rt });
     if (/^error/.test(r?.text ?? "")) throw new Error(r.text.replace(/^error: /, ""));
     await large(rt); // before the first round is looked at
-    await press(x, map.slug, stop);
+    await press(x, map.slug, stop).catch((e) => { noteLater(x, map.slug); throw e; });
     rt.log?.(`geo: ${map.name} open, first round after ${Date.now() - t0} ms`);
   })();
   it.done.catch((e) => rt.log?.(`geo: not opened: ${e.message}`));

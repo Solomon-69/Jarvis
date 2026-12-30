@@ -32,3 +32,15 @@ test("only an address of GeoGuessr asks for it", async () => {
   assert.equal(await oneTab(x, "Safari", "https://www.geoguessr.com/maps/world", "play"), true);
   assert.equal(await oneTab(x, "Safari", "https://example.com/", "open it"), false); assert.equal(asked, 1);
 });
+
+test("a game stopped while it opens is noted as Jarvis's own", async () => {
+  const { mkdtempSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path");
+  process.env.OPENSKYDIVE_LOG_DIR = mkdtempSync(join(tmpdir(), "own-"));
+  const { openGame } = await import("../src/agent/geoguessr/open.js"), { isOwnGame } = await import("../src/agent/geoguessr/own-games.js");
+  const url = "https://www.geoguessr.com/game/stoppedgame1", stop = new AbortController(); let at = "https://www.geoguessr.com/maps/world";
+  const x = { page: async () => ({ url: at }), ax: async () => "1 button PLAY", click: async () => { stop.abort(); setTimeout(() => { at = url; }, 50); } };
+  const it = openGame({ engine: { x }, log: () => {} }, { slug: "world", name: "World" }, { signal: stop.signal, go: async () => ({ text: "ok" }) });
+  await assert.rejects(it.done);
+  for (let i = 0; i < 30 && !isOwnGame(url); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(isOwnGame(url));
+});
