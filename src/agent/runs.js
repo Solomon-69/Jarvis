@@ -31,6 +31,7 @@ import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js"; import { beginGame } from "./geoguessr/open.js"; import { beginKrillion } from "./krillion-open.js"; import { answerWhy, asksWhyLater, roundAsked } from "./geoguessr/notes.js";
 import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
+import { resumed } from "./long.js";
 import { gamePlan } from "./games/plan.js";
 import { keepNames, letNames } from "./native-tools/press-here.js";
 import { goOn, makeLive } from "./live/index.js";
@@ -141,6 +142,7 @@ export class RunManager extends RunWords {
 
   begin(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, after, suite = false, begun = false } = {}) {
     if (typeof instruction === "string") instruction = appNotPerson(instruction, darwinApps()); // "phone Asaf and play GeoGuessr": Safari was meant
+    if (!provider && !suite) instruction = resumed(this, instruction) ?? instruction; // "go on", after a game was paused
     hands.fresh(); // where the person went before they asked no longer counts
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);

@@ -10,6 +10,7 @@ import { answerTo, halves, mayBeMeant, onlySays, tellAside, addsToIt } from "./a
 import { RunBrains } from "./runs-brains.js";
 import { plainText } from "./live/split.js";
 import { haltsNow } from "./halt.js";
+import { duringLong, longNow, mayResume } from "./long.js";
 import { clockOf, guessNow } from "./geoguessr/clock.js"; import { applyStyle, styleIn, styleSaid } from "./geoguessr/styles.js";
 
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
@@ -25,6 +26,7 @@ export class RunWords extends RunBrains {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
+    if (mayResume(this, text)) return { instruction: true, reason: "the game that was paused goes on", by: "words", ...(options.rewrite && { text: text.trim() }) };
     if (this.live?.has(text)) return { instruction: true, reason: "begun while it was said", by: "live", ...(options.rewrite && { text: text.trim() }) };
     const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
     if (readsAsRequest(this, text)) return { instruction: true, reason: "a request the app runs by itself", by: "instant", ...(options.rewrite && { text: text.trim() }) }; // no model needed to tell
@@ -92,6 +94,8 @@ export class RunWords extends RunBrains {
   // Resolves with the run that carries the words; null when "stop" came first.
   async said(id, text, context) {
     const turn = this.turns = (this.turns ?? 0) + 1;
+    const game = longNow(this) ? await duringLong(this, text, context, { plan: (t) => instantPlan(t, { owner: this.rt.cfg?.agent?.github }), beside: besideRun }) : null; // 2048, a race: never waited for
+    if (game) return game.run;
     const at0 = haltsNow(text) ? this.find(id) : null;
     if (at0 && !at0.result && !at0.instant) { this.talkedAt = Date.now(); this.rt.log?.("agent: told to stop"); return this.stop(id); } // halt.js: no model is asked
     const x = this.rt.engine?.x ?? this.rt.executor;

@@ -105,7 +105,7 @@ const TO_OTHERS = /\b(?:love you|see you|bye|good ?night|dinner'?s)\b/i;
 /** Words that no rule takes as meant for Jarvis, said while a task runs ("his friend isn't coming after all, so clear that one", 26 Dec 2026:
  *  left out, and the form was wrong): the one who talks decides, who knows what the task is about. */
 export function mayBeMeant(runs, run, words) {
-  if (!runs.talker || !run || run.result || run.stopped || run.instant || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 3) return false;
+  if (!runs.talker || !run || run.result || run.stopped || (run.instant && !run.long) || runs.room?.some || TO_OTHERS.test(words) || plainText(words).split(" ").length < 3) return false;
   runs.unsure = plainText(words); // whatever becomes of them, they give no leave for anything (delegate.js steer)
   if (sort(words) !== "change") runs.doubted = plainText(words); // "swap the sink and the cooker": an order, which needs nobody to ask
   return true;

@@ -4,6 +4,7 @@
 // back what was just done. What sends, deletes or buys waits for the end of the sentence, which can still change who or what it is about.
 import { onlyBegun } from "../intent.js";
 import { planPart, WEIGHTY } from "./plan.js";
+import { isLong } from "../long.js";
 import { HALF_SAID } from "../native-tools/press-here.js";
 import { aboutSound } from "../sound-rules.js";
 import { heardNames, plainSpeech } from "../plain-speech.js";
@@ -204,6 +205,7 @@ export class Live {
   commit(t, i, plan) {
     const p = t.list[i];
     if (i > t.did.length) return false;
+    if (isLong(plan?.calls)) return false; // a game goes on for minutes: a request of its own once the sentence is over, which "stop" can end (long.js)
     const light = plan?.calls.every((c) => LIGHT.has(c.name));
     if ((plan?.whole || WEIGHTY.test(p.text)) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
     if (plan && !light && dictates(p.text)) return false; // the words to write are still coming

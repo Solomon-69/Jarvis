@@ -9,6 +9,7 @@ import { closeSearchTab } from "./search-tab.js";
 import { setSubject } from "../subject.js";
 import { frontApp } from "../../executor/pen.js";
 import { hands } from "../../hands.js";
+import { pauseLong } from "../long.js";
 
 const OTHER_WAY = { scroll_down: "scroll_up", scroll_up: "scroll_down", back: "forward", forward: "back", next_tab: "previous_tab", previous_tab: "next_tab", new_tab: "close_tab", close_tab: "reopen_tab", zoom_in: "zoom_out", zoom_out: "zoom_in", full_screen: "leave_full_screen", play: "pause", pause: "play" };
 
@@ -42,6 +43,7 @@ async function one(runs, words, calls) {
 }
 
 export const actor = (runs) => async (calls, words) => {
+  await pauseLong(runs, calls); // a game that Jarvis plays would go on pressing keys into what opens now
   hands.grace();
   const app = calls.find((c) => c.name === "show_app")?.args.app;
   if (app && app !== "browser") setSubject({ app });

@@ -28,7 +28,7 @@ import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
 import { isOff } from "./switches.js";
-import { InstantBrain } from "./instant-brain.js"; import { whichOn, whichPlan } from "./which/plan.js"; import { gamePlan, gamesOn } from "./games/plan.js"; import { deskOn, deskPlan } from "./desk/plan.js";
+import { InstantBrain } from "./instant-brain.js"; import { longIn } from "./long.js"; import { whichOn, whichPlan } from "./which/plan.js"; import { gamePlan, gamesOn } from "./games/plan.js"; import { deskOn, deskPlan } from "./desk/plan.js";
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
@@ -320,7 +320,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
     id: randomUUID(), instruction, brain, rt, emit: (e) => { if (!brain.left || !["final", "text"].includes(e.type) && !(e.type === "status" && e.state !== "planning")) runs.publish(e); }, thread: t, context,
     agent: "Jarvis", verify: false, shortcutOnly, missingPermissions,
   });
-  Object.assign(run, { provider: "instant", speak: !!speak, instant: true }); run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
+  Object.assign(run, { provider: "instant", speak: !!speak, instant: true, long: longIn(plan) }); run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
     if (brain.left && !run.stopped && runs.active === run) return void runs.delegate(instruction, { id: run.id, context: { ...context, tried: brain.left }, thread: "same", settings, speak, after: Promise.resolve() });
     if (run.result?.text && !run.stopped) t.localNotes = [...(t.localNotes ?? []), `“${instruction}”: ${run.result.text}`].slice(-8); // "Which app did you just open?"
     try { runs.memory.remember(run); t.save(t); } catch { }
