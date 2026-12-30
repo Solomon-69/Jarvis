@@ -160,6 +160,8 @@ export class NativeExecutor extends NativeInput {
   // One frame plus its on-device OCR (Apple Vision): {png, width, height, window, text: [{text, x, y,
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
   async screenText(app) { return this.capture(app, true); }
+  /** The figures a game writes in one part of its window ([left, top, right, bottom], 0 to 1), as they stand: {text, width, height}. */
+  async figures(app, area) { return this.op("frame", { app, figures: area, format: "jpeg", quality: 0.1 }); }
 
   async capture(app, ocr = false, maxWidth, format, quality) {
     const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });

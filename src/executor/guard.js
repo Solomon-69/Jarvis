@@ -31,7 +31,7 @@ export function guardInputs(x, opts = {}) {
     x[name] = async function guarded(app, ...rest) { if (!(name === "popupPress" && terminalSheet(...rest))) await check(name === "popupPress" ? rest[0].app : app); await checkInput(x, app, name, rest); return fn.call(this, app, ...rest); };
   }
   // Password managers are not even read (rules/index.js).
-  for (const name of ["ax", "settled", "frame", "capture", "screenText"]) {
+  for (const name of ["ax", "settled", "frame", "capture", "screenText", "figures"]) {
     const fn = x[name];
     if (typeof fn === "function") x[name] = async function readable(app, ...rest) { checkRead(app); return fn.call(this, app, ...rest); };
   }

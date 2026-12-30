@@ -1,6 +1,6 @@
 // Plays a plan in the real window: the whole list of keys goes to the helper in one request (native HeldKeys.play), which presses them to the
 // millisecond; meanwhile the picture is read for the clock, the checkpoint and the speed. No AI between two keys.
-import { judge, readHud } from "./reader.js";
+import { judge, look, readHud } from "./reader.js";
 import { toPresses } from "./schedule.js";
 
 const LEAD_MS = 900, READ_MS = 150, AFTER_MS = 2500, WAIT = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -14,12 +14,12 @@ export async function playOnce(x, app, made, { wait = WAIT, now = Date.now } = {
   while (!over && !bad) {
     await wait(READ_MS);
     if (now() - begun < LEAD_MS) continue; // the numbers of the drive before are still there
-    const r = await x.screenText(app).catch(() => null), hud = r && readHud(r.text);
+    const r = await look(x, app).catch(() => null), hud = r && readHud(r.text);
     if (hud?.ms != null) seen.push(hud);
   }
   await keys;
   if (bad) throw bad;
-  for (const end = now() + AFTER_MS; now() < end;) { const r = await x.screenText(app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) seen.push(hud); await wait(READ_MS); }
+  for (const end = now() + AFTER_MS; now() < end;) { const r = await look(x, app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) seen.push(hud); await wait(READ_MS); }
   return { ...judge(seen, made.expect), seen, late_us: late };
 }
 
@@ -38,7 +38,7 @@ const RESET_MS = 60, LOOKS = 8, LOOK_MS = 120;
 export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {} } = {}) {
   const took = [];
   let last = null, late = 0;
-  const look = async () => { const r = await x.screenText(app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
+  const see = async () => { const r = await look(x, app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
   for (const [i, leg] of made.legs.entries()) {
     const final = leg.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS;
     let there = false, n = 0;
@@ -49,7 +49,7 @@ export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = ()
       late = Math.max(late, (await x.op("hold", { app, presses }, end + 30_000))?.late_us ?? 0);
       let before = null;
       for (let k = 0; k < LOOKS && !there; k++) {
-        const hud = await look();
+        const hud = await see();
         if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (hud.checkpoint ?? -1) >= leg.checkpoint; before = hud.ms; }
         if (!there) await wait(LOOK_MS);
       }

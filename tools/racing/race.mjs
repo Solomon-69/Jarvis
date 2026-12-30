@@ -15,7 +15,7 @@ import { openTrack } from "../../src/games/racing/polytrack/physics.js";
 import { readRecording } from "../../src/games/racing/polytrack/recording.js";
 import { openRehearsal } from "../../src/games/racing/polytrack/rehearse.js";
 import { load, slug, study, version } from "../../src/games/racing/polytrack/study.js";
-import { readHud } from "../../src/games/racing/reader.js";
+import { look, readHud } from "../../src/games/racing/reader.js";
 import { dice, shaken } from "../../src/games/racing/schedule.js";
 import { lineOf, searchLegs } from "../../src/games/racing/search.js";
 import { openTeam } from "../../src/games/racing/team.js";
@@ -81,7 +81,7 @@ async function play() {
   const all = await playUntil(x, app, m, { tries, say: (n, r) => console.log(`${n}: ${r.finished ? `arrived, ${s(r.ms)}` : `not arrived, checkpoint ${r.checkpoint}, clock ${s(r.ms)}${r.lostAt === null ? "" : `, off the plan from ${s(r.lostAt)}`}`}; ${r.seen.length} readings; latest key ${r.late_us === null ? "?" : r.late_us / 1000} ms late`) });
   if (opts.log) writeFileSync(opts.log, JSON.stringify(all));
 }
-const read = async () => { const r = await (await screen()).screenText(app); console.log(readHud(r.text), r.text.map((l) => l.text).join(" | ").slice(0, 400)); };
+const read = async () => { const r = await look(await screen(), app); console.log(readHud(r.text), r.text.map((l) => l.text).join(" | ").slice(0, 400)); };
 
 const run = { learn, rehearse, play, read }[what];
 if (!run || (what !== "read" && !name)) { console.error("race.mjs learn|rehearse|play \"<track>\" [--tries 5] [--app Safari], or race.mjs read"); process.exit(2); }

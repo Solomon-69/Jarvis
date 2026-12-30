@@ -134,3 +134,8 @@ test("leg by leg: a leg that went wrong is driven again from its checkpoint, unt
   assert.deepEqual(r.legs, [1, 2, 1, 1]);
   assert.equal(r.checkpoint, 3);
 });
+
+test("the numbers as the Mac writes them down: one sign for a fraction, a flag before the count", () => {
+  assert.equal(readHud([{ text: "• 0/⅓", height: 10 }]).of, 3);
+  assert.deepEqual([readHud([{ text: "1• 0/3" }]).checkpoint, readHud([{ text: "⅔" }]).checkpoint, readHud([{ text: "⅓" }]).of], [0, 2, 3]);
+});
