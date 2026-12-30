@@ -62,6 +62,44 @@ enum Pen {
         return false
     }
 
+    /// Programs that only show a game running on another computer. They read the mouse itself: a click sent to their window arrives now
+    /// and then, one that the pointer really walks to always does (30 December: one button in Fortnite needed seven tries before).
+    static let streamed: Set<String> = ["com.nvidia.gfnpc.mall", "com.valvesoftware.steamlink", "com.moonlight-stream.Moonlight"]
+
+    /// A click with the real pointer in such a game: only when it fills the screen in front, and only while the person's hands are off.
+    static func press(_ p: CGPoint, count: Int, button: String, holdMs: Int, pid: pid_t) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: pid), app.isActive, streamed.contains(app.bundleIdentifier ?? ""), button == "left",
+              owner(at: p) == pid, NSScreen.screens.contains(where: { fills($0, pid) }) else { return false }
+        let hand = HumanHand(); defer { hand.stop() }
+        var at = CGEvent(source: nil)?.location ?? p
+        let way = (dx: Int(p.x - at.x), dy: Int(p.y - at.y)), n = max(1, max(abs(way.dx), abs(way.dy)) / 24); var gone = (x: 0, y: 0)
+        for i in 1...n {
+            if hand.touched || Halt.fired { return true }
+            let to = (x: way.dx * i / n, y: way.dy * i / n), d = (x: to.x - gone.x, y: to.y - gone.y); gone = to
+            at.x += CGFloat(d.x); at.y += CGFloat(d.y); walk(.mouseMoved, at, d.x, d.y); usleep(5000)
+        }
+        usleep(140_000) // the picture of the button under the pointer has to come back from there
+        for i in 0..<max(1, count) {
+            if hand.touched || Halt.fired { return true }
+            walk(.leftMouseDown, at, 0, 0); usleep(useconds_t(max(60, holdMs)) * 1000); walk(.leftMouseUp, at, 0, 0)
+            if i + 1 < count { usleep(90_000) }
+        }
+        return true
+    }
+    private static func fills(_ screen: NSScreen, _ pid: pid_t) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.contains { w in
+            guard (w[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) == pid, let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+            return (b["Width"] ?? 0) >= screen.frame.width && (b["Height"] ?? 0) >= screen.frame.height - 40
+        }
+    }
+    private static func walk(_ type: CGEventType, _ p: CGPoint, _ dx: Int, _ dy: Int) {
+        guard let e = CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type, mouseCursorPosition: p, mouseButton: .left) else { return }
+        e.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx)); e.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
+        if type != .mouseMoved { e.setIntegerValueField(.mouseEventClickState, value: 1) }
+        e.post(tap: .cghidEventTap)
+    }
+
     private static func post(_ type: CGEventType, _ p: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
     }

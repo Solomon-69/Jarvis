@@ -28,6 +28,8 @@ final class PointerDriver: NSObject, BackgroundPointer {
             frameSize: frameSize
         )
 
+        if Pen.press(resolved.global, count: count, button: button, holdMs: holdMs, pid: pid) { return }
+
         // Electron/Chromium ignores synthetic background NSEvents; SkyLight is the default route
         // when available, falling back to bounded AX-tree actions when unavailable or `route: "public"`.
         if AppResolver.isElectron(pid: pid) {
