@@ -1,5 +1,12 @@
 [
  {
+  "version": "3.0",
+  "line": "\"Play GeoGuessr\" works however you say it.",
+  "changes": [
+   "Jarvis recognises the name of the game by its sound, in many voices."
+  ]
+ },
+ {
   "version": "2.9",
   "line": "Take a breath after \"Hey Jarvis\": nothing you say is cut off any more.",
   "changes": [

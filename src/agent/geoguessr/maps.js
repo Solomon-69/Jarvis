@@ -1,6 +1,7 @@
 // Which map of GeoGuessr is meant, and its address. "Play GeoGuessr" alone is A Community World; every other map goes straight to its address too:
 // no searching on the site, no clicking around (Solomon, 29 Dec 2026). The list: the site's own list of its 126 maps and the most played ones of
 // others (29 Dec 2026). An address found later is kept in <state>/geoguessr-maps.json.
+import { withGameName } from "./heard-name.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { platform } from "../../platform/index.js";
@@ -31,7 +32,7 @@ export function learnMap(name, slug) {
 }
 
 /** With the ways the microphone writes the name: "jio guesser", "geo guessing", "Geo Guest". */
-const GAME = /\b(?:(?:geo|jio|gio|gia|jia|geyo|jeo|deo)[ -]?(?:gues+e?rs?|gues+ing|guest|gas+er|gesser)|(?:g|gee|giga|gi)[ -]?(?:gues+e?rs?|ges+ers?|gas+ers?))\b/i; // "Play G guesser": 30 Dec 2026
+const GAME = /\b(?:(?:geo|jio|gio|gia|jia|geyo|jeo|deo)[ -]?(?:gues+e?rs?|gues+ing|guest|gas+er|gesser))\b/i;
 const STARTS = /\b(?:play|start|open|launch|begin|do|run|go (?:to|on|into)|let'?s|have|another|again|new|fire up|put on|jouer?|joue|lance|spiel\w*|juega|want|time for|up for)\b/i;
 /** Not a wish to play now: a question about it, an end to it, or a game against others, which the AI sets up. */
 const NOT = /^\W*(?:close|quit|leave|stop|exit|pause|how|what|why|who|when|where|which|explain|is|are|does|did|don'?t|never|write|note|remind|search|email|message|take a)\b|\b(?:about geo|duels?|party|parties|friends?|against|versus|battle royale|streaks?|quiz|daily challenge|(?:create|make) (?:a|me a|my own) map|settings|account|profile|leader ?boards?|website for|history|statistics|later|tomorrow|tonight|remind me|(?:don'?t|do not|never|without) (?:play|open|start))\b/i;
@@ -41,7 +42,7 @@ const FILL = new Set("play playing start open launch begin do run go to on into 
 
 /** The map a sentence wants to play on now: {name, slug}; null when it wants no game, or a map nobody here knows. */
 export function wantedMap(words) {
-  const t = String(words ?? "").replace(/[’]/g, "'").trim();
+  const t = withGameName(words).replace(/[’]/g, "'").trim();
   if (!GAME.test(t) || NOT.test(t) || t.length > 400 || !(STARTS.test(t) || new RegExp(`^\\W*(?:(?:hey )?jarvis\\W+)?${GAME.source}\\W*(?:please)?\\W*$`, "i").test(t))) return null;
   const w = plain(t).split(" "), alone = (x) => x === undefined || FILL.has(x) || /^\d+$/.test(x);
   const hit = names().map(([name, slug]) => ({ name, slug, key: plain(name).split(" ") })).sort((a, b) => b.key.length - a.key.length || b.key.join("").length - a.key.join("").length)
