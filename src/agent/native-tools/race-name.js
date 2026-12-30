@@ -68,21 +68,22 @@ const nameButton = (page) => { const at = page.findIndex((l) => /^\d+ button Swi
 /** At the start line the page tells assistive apps about no button at all (first visit, 30 December 2026): "Exit" is read from the picture then. */
 async function exitSeen(x, app) {
   const r = await x.figures?.(app, [[0, 0, 0.3, 0.3]]).catch(() => null), t = r?.text?.find((l) => /^exi[tl1i]$/i.test(l.text.trim()));
-  if (t) await x.clickPoint(app, [(t.x + t.width / 2) / (r.scale ?? 1), (t.y + t.height / 2) / (r.scale ?? 1)]);
+  if (!t) return `the picture reads "${r?.text?.map((l) => l.text).join(" / ").slice(0, 80) ?? "nothing"}"`;
+  await x.clickPoint(app, [(t.x + t.width / 2) / (r.scale ?? 1), (t.y + t.height / 2) / (r.scale ?? 1)]);
 }
 
 /** Writes `name` into the game's own profile, as a player does it, and leaves the garage. True when the game shows it afterwards. */
-export async function setName(x, app, name, { wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), stopped = () => false } = {}) {
+export async function setName(x, app, name, { wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), stopped = () => false, log = () => {} } = {}) {
   const until = async (look) => { for (let i = 0; i < STEPS && !stopped(); i++) { const got = look(await lines(x, app)); if (got) return got; await wait(POLL_MS); } return null; };
   const shows = (b) => b?.replace(/^\d+ button /, "") === name;
   let button = null;
   for (let i = 0; i < STEPS && !stopped() && !(button = nameButton(await lines(x, app))); i++) { // from the start line: Exit, Back, Garage
     let hit = false;
     for (const b of ["Garage", "Back", "Exit"]) if ((hit = await pressed(x, app, b).catch(() => false))) break;
-    if (!hit) await exitSeen(x, app);
+    if (!hit) { const why = await exitSeen(x, app); log(`race: no button to the garage; ${why ?? "Exit pressed from the picture"}`); }
     await wait(POLL_MS * 2);
   }
-  if (!button) return false;
+  if (!button) { log(`race: the garage of PolyTrack did not open in ${app}`); return false; }
   if (!shows(button)) {
     await click(x, app, numbered(button));
     const field = await until((p) => { const at = p.findIndex((l) => /^\d+ heading Profile$/.test(l)); return at < 0 ? null : p.slice(at).find((l) => /^\d+ text field/.test(l)); });

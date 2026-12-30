@@ -1,6 +1,7 @@
 // "Play PolyTrack": opens the game, waits for the start line and drives the plan of its first track, without the AI between two keys (docs/racing.md).
 // Stops at the last checkpoint until the person of this Mac has asked for the finish (race-name.js): the game puts every finished run on its public list by itself.
 import { readFileSync } from "node:fs";
+import { platform } from "../../platform/index.js";
 import { frontApp } from "../../executor/pen.js";
 import { playLegs } from "../../games/racing/player.js";
 import { look, readHud } from "../../games/racing/reader.js";
@@ -11,8 +12,10 @@ import { ask, drove, inPlace, placed, remember, remembered, session, setName } f
 
 const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
 const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900, NAME_TRIES = 8;
-const NAME = [0, 0.16, 0.11, 0.26]; // where the track's name stands: in the whole picture its slanted letters read "SUnmEP 1", in this cut "Summer 1" (30 Dec 2026)
+const NAME = [[0, 0.16, 0.11, 0.26], [0, 0.1, 0.11, 0.2]]; // where the track's name stands: in the whole picture its slanted letters read "SUnmEP 1", in this cut "Summer 1"; the second cut: a window with one tab has no row of tabs, so the page stands higher (30 Dec 2026)
+const OURS = /\bsummer\s*[1lI|]/i; // the 1 is read as a small L now and then
 const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/polytrack-summer-1.json", import.meta.url), "utf8"));
+const toFront = (app) => platform.openApp(app, { front: true }).catch(() => {});
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
 
 /** Words that want the game driven now: "play PolyTrack", "open poly track and drive". */
@@ -22,7 +25,7 @@ const WANTS = new RegExp(`${BEFORE}(?:play|drive|race|start|open|launch|do)\\b[^
 export const wantsRace = (words) => { const w = String(words ?? "").trim(); return WANTS.test(w) || (!w.includes("?") && BARE.test(w)); };
 
 /** `finish`: the words asked for it; `name`: the answer to whose name stands on the list ("game": the one set there); `only`: the new name, no race. */
-export async function runRace({ finish = false, name: as = null, only = false } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan, known = remembered, keep = remember, rename = setName, where = session } = {}) {
+export async function runRace({ finish = false, name: as = null, only = false } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, made = plan, known = remembered, keep = remember, rename = setName, where = session, bring = toFront } = {}) {
   const before = known();
   if (finish && !before && !as) return { text: `ok: ${ask()}` };
   const x = rt?.engine?.x ?? rt?.executor;
@@ -32,10 +35,11 @@ export async function runRace({ finish = false, name: as = null, only = false } 
   let app = (await front().catch(() => null))?.name ?? "Safari";
   if (!/polytrack/i.test(await url(app)) && await back("kodub.com/apps/polytrack")) app = "Safari";
   else if (!/polytrack/i.test(await url(app))) { const r = await go({ url: GAME }, { rt }); if (/^error/.test(r?.text ?? "")) return { text: r.text }; app = r?.app ?? "Safari"; }
+  await bring(app); // a browser just started stands behind the others, and the game takes no click there (30 Dec 2026)
   const called = as ?? before?.name ?? null, here = called && called !== "game" ? await where(app) : null;
   if (called && called !== "game" && !(inPlace(called, here) && !as)) {
     await wait(BACK_MS);
-    if (!await rename(x, app, called, { stopped })) return stopped() ? { text: "stopped by the user" } : { app, text: `error: the name ${called} could not be set in PolyTrack in this window${only ? "" : ", so no race was finished"}` };
+    if (!await rename(x, app, called, { stopped, log: (s) => rt?.log?.(s) })) return stopped() ? { text: "stopped by the user" } : { app, text: `error: the name ${called} could not be set in PolyTrack in this window${only ? "" : ", so no race was finished. Do not drive or finish one by hand: it would stand on the public list under another name. Say this to the user"}` };
   }
   if (called) placed(called, here);
   if (only) { if (before) keep(as); return { app, text: `ok: Your name in PolyTrack is ${as} now.` }; }
@@ -51,9 +55,9 @@ export async function runRace({ finish = false, name: as = null, only = false } 
   if (!hud?.of) return { app, text: "error: PolyTrack is open, but no start line is to be seen: a menu is open, or the page still loads" };
   if (hud.ms > 0) { await x.op("hold", { app, presses: [{ key: KEYS.restart, at: 0, ms: 60 }] }, 5000); await wait(BACK_MS); } // the name only stands at the start line
   let name = ""; // a page just loaded draws its numbers before the name
-  for (let i = 0; i < NAME_TRIES && !stopped() && !/\w \d/.test(name); i++) { if (i) await wait(POLL_MS); name = (await x.figures(app, [NAME]).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? ""; }
-  if (hud.of !== m.legs.length - 1 || !/\bsummer\s*1\b/i.test(name)) rt?.log?.(`race: ${hud.of} checkpoints, the name reads "${name}"`);
-  if (hud.of !== m.legs.length - 1 || !/\bsummer\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
+  for (let i = 0; i < NAME_TRIES && !stopped() && !OURS.test(name); i++) { if (i) await wait(POLL_MS); name = (await x.figures(app, NAME).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? ""; }
+  if (hud.of !== m.legs.length - 1 || !OURS.test(name)) rt?.log?.(`race: ${hud.of} checkpoints, the name reads "${name}"`);
+  if (hud.of !== m.legs.length - 1 || !OURS.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
   const through = !!before || !!as, all = m.legs.filter((l) => l.checkpoint !== null), legs = through ? m.legs : all, r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
   drove();
   if (stopped()) return { text: "stopped by the user" };
