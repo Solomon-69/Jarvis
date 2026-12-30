@@ -65,10 +65,11 @@ export class ClearStage {
   /** The task works in `app` now (null: on the desktop). Resolves to true when the stage was cleared for it. */
   async for(app, said = "") {
     const words = wordsOf(said).length ? said : this.words ?? ""; // a step that does not know the words belongs to the task that goes on
-    const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a)), first = this.words === null || !grown(this.words, words) || this.now() - this.at > REST_MS;
+    const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a).replace(/^com\.apple\./, "")), first = this.words === null || !grown(this.words, words) || this.now() - this.at > REST_MS;
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
     Object.assign(this, { words, at: this.now() });
-    const now = names.length === 1 ? names[0] : null, both = TOGETHER.test(words); // the one that is worked in; the task's other apps come back when it is their turn
+    if (names.length > 1) this.joined = names; else if (first || (names[0] && !this.joined?.includes(names[0]))) this.joined = null; // parts that run at the same time: one that opens its app must not hide the others'
+    const now = names.length === 1 ? names[0] : null, both = !!this.joined || TOGETHER.test(words); // the one that is worked in; the task's other apps come back when it is their turn
     if (!first && this.cleared && names.every((n) => this.apps.includes(n)) && (both || !now || now === this.front)) return false;
     this.apps = [...new Set([...this.apps, ...names])];
     if (!this.on() || WINDOWS.test(words) || (names.length > 0 && names.every((n) => PLAYERS.test(n)) && PLAYS.test(words))) return false;

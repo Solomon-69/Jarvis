@@ -58,3 +58,9 @@ test("a running command and a download are seen", () => {
   assert.equal(commandRuns("ttys001 Ss /usr/bin/login\nttys001 S+ -zsh"), false); assert.equal(commandRuns("ttys001 S -zsh\nttys001 S+ node"), true);
   assert.equal(downloading(["a.pdf", "film.mp4.crdownload"]), true); assert.equal(downloading(["a.pdf"]), false);
 });
+
+test("apps that work at the same time do not hide each other", async () => {
+  const { s, seen } = made(), said = "Do two things at the same time: zoom in the map and press some buttons.";
+  await s.for(["com.apple.Maps", "Calculator"], said); await s.for("Calculator", said); await s.for("maps", said);
+  assert.deepEqual(seen.map((x) => x.keep), [["maps", "calculator"]]);
+});
