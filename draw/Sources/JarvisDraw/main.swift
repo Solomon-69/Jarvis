@@ -72,7 +72,7 @@ func change(_ what: Any, finer: Bool) {
             if what as? String == "undo" {
                 guard let old = sheets.popLast() else { throw Change.Failed(why: "nothing to take back") }
                 new = old
-            } else { new = try Change.apply(what as? [Change.Step] ?? [], to: now) }
+            } else { new = try Change.apply(what as? [Change.Step] ?? [], to: now, before: sheets) }
             let (places, much) = Change.differ(now, new)
             guard much > 0.0004, let subject = Subject(sheet: new) else { throw Change.Failed(why: "nothing changed") }
             if what as? String != "undo" { sheets.append(now) }

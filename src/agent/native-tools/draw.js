@@ -111,7 +111,10 @@ export async function runDraw({ subject, place = "full", change } = {}, { rt = {
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
   let chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
-  if (!chosen && !signal?.aborted && !board.closed) chosen = await design(rt, subject, { signal });
+  if (!chosen && !signal?.aborted && !board.closed) {
+    agent?.emit?.({ type: "aside", text: `I found no good photo of ${bare(subject)}, so I'm thinking one up. Give me half a minute.`, beside: true }); // the board stays empty that long
+    chosen = await design(rt, subject, { signal });
+  }
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.closed) return { text: "error: the drawing window was closed" };
   if (!chosen) { board.tell({ close: true }); return { text: `error: no good free photo of ${bare(subject)} was found to draw from, or there is no internet; try other words` }; }

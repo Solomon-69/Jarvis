@@ -8,6 +8,7 @@
 // model's transcription) goes with each take to POST /agent/intent, which leaves out a take that is only its echo.
 // OPENSKYDIVE_SPEECH_LOG=<file> appends what is played and when it stops, for scripted end-to-end checks.
 import AVFoundation
+import Combine
 import Foundation
 
 @MainActor
@@ -18,7 +19,9 @@ final class SpeechOutput {
     private let player = AVAudioPlayerNode()
     private var format: AVAudioFormat?
     /// Buffers scheduled and not yet played; `epoch` tells a stale completion (after stop) from a live one.
-    private var pending = 0
+    private var pending = 0 { didSet { if (pending > 0) != (oldValue > 0) { speaking.send(pending > 0) } } }
+    /// Whether Jarvis's voice is to be heard now; the words under the orb follow it.
+    let speaking = CurrentValueSubject<Bool, Never>(false)
     private var epoch = 0
     /// The generation being played, and one the user talked over: the rest of it is dropped.
     private var current: String?

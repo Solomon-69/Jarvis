@@ -16,13 +16,14 @@ enum Change {
     struct Failed: Error { let why: String }
     typealias Step = [String: Any]
 
-    static func apply(_ steps: [Step], to sheet: Sheet) throws -> Sheet {
+    /// `before`: the picture as it was before each change so far.
+    static func apply(_ steps: [Step], to sheet: Sheet, before: [Sheet] = []) throws -> Sheet {
         var s = sheet
-        for step in steps { try one(step, &s) }
+        for step in steps { try one(step, &s, before + [sheet]) }
         return s
     }
 
-    private static func one(_ step: Step, _ s: inout Sheet) throws {
+    private static func one(_ step: Step, _ s: inout Sheet, _ before: [Sheet]) throws {
         let what = step["do"] as? String ?? "", w = s.w, h = s.h
         let front = ["svg", "photo"].contains(what) && number(step, "behind") > 0 ? try region("subject", s) : nil
         switch what {
@@ -45,6 +46,7 @@ enum Change {
         case "erase":
             let hole = grown(try region(step["place"], s), s.w, s.h, by: max(3, s.w / 160)).map { $0 > 0.08 ? UInt8(1) : 0 }
             guard hole.contains(1), hole.contains(0) else { throw Failed(why: "nothing to erase") }
+            if restore(&s, hole, before) { break }
             _ = painter_fill(&s.c, hole, Int32(s.w), Int32(s.h))
         case "move":
             let place = try region(step["place"], s), from = bounds(place, s.w, s.h)
@@ -52,7 +54,7 @@ enum Change {
             let k = step["scale"] == nil ? 1 : max(0.05, number(step, "scale")), size = CGSize(width: from.width * k, height: from.height * k)
             var at = CGPoint(x: from.midX, y: from.midY + (from.height - size.height) / 2) // bigger or smaller: its foot stays
             if let to = step["to"] as? [NSNumber], to.count == 2 { at = CGPoint(x: to[0].doubleValue / 100 * Double(s.w), y: to[1].doubleValue / 100 * Double(s.h)) }
-            if number(step, "copy") == 0 { try one(["do": "erase", "place": step["place"] as Any], &s) }
+            if number(step, "copy") == 0 { try one(["do": "erase", "place": step["place"] as Any], &s, before) }
             paint(&s) { turned($0, CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height), number(step, "turn"), h) { $0.draw(piece, in: $1) } }
         case "colour":
             guard let code = step["to"] as? String, let to = UInt32(code.replacingOccurrences(of: "#", with: ""), radix: 16) else { throw Failed(why: "colour") }
@@ -74,6 +76,25 @@ enum Change {
         case "face": try face(step, &s)
         default: throw Failed(why: "unknown step \(what)")
         }
+    }
+
+    /// What Jarvis itself had put there goes with its glow and its shadow: the picture from before comes back.
+    private static func restore(_ s: inout Sheet, _ hole: [UInt8], _ before: [Sheet]) -> Bool {
+        let size = hole.reduce(0) { $0 + Int($1) }
+        for n in stride(from: before.count - 2, through: 0, by: -1) {
+            let old = before[n], new = before[n + 1]
+            var there = [Bool](repeating: false, count: hole.count), all = 0, mine = 0, later = 0
+            for i in 0..<hole.count where (0..<3).contains(where: { abs(Int(old.c[i * 3 + $0]) - Int(new.c[i * 3 + $0])) > 1 }) {
+                there[i] = true
+                all += 1
+                mine += Int(hole[i])
+                if (0..<3).contains(where: { abs(Int(s.c[i * 3 + $0]) - Int(new.c[i * 3 + $0])) > 12 }) { later += 1 }
+            }
+            guard mine * 10 > size * 7, all < size * 6, later * 10 < all else { continue } // `later`: it has snowed since, so the old picture no longer fits
+            for i in 0..<hole.count where there[i] || hole[i] > 0 { for c in 0..<3 { s.c[i * 3 + c] = old.c[i * 3 + c] } }
+            return true
+        }
+        return false
     }
 
     // MARK: Places

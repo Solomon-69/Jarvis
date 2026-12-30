@@ -27,6 +27,7 @@ private final class PodHost<V: View>: NSHostingView<V> {
 final class PodState: ObservableObject {
     @Published var orbX: CGFloat = 0
     @Published var busy = false
+    @Published var speaking = false
     /// The button the pointer is over, counted from the left.
     @Published var lit: Int?
     /// The typing bar or an answer hangs in its place.
@@ -86,7 +87,8 @@ final class OrbPod {
             self.solid.look()
         } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
-            .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules).map { $0 || !$1.isEmpty }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
+            .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules, SpeechOutput.shared.speaking).map { $0 || !$1.isEmpty || $2 }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
+        SpeechOutput.shared.speaking.removeDuplicates().sink { on in Task { @MainActor in state.speaking = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
     }
 
@@ -163,9 +165,13 @@ private struct OrbPodView: View {
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
-        if !model.doing.isEmpty { return model.doing }
-        if model.isListening, model.phase != .running { return String(ui: "Listening") }
-        return onlyEar ? ear.line ?? "" : String(ui: "Working")
+        switch StatusWord.now(doing: !model.doing.isEmpty, running: model.phase == .running, speaking: state.speaking, listening: model.isListening, onlyEar: onlyEar) {
+        case .doing: return model.doing
+        case .speaking: return String(ui: "Speaking")
+        case .listening: return String(ui: "Listening")
+        case .ear: return ear.line ?? ""
+        case .working: return String(ui: "Working")
+        }
     }
     /// Nothing goes on but listening for a sound: the stop button ends that.
     private var onlyEar: Bool { !ear.rules.isEmpty && model.phase != .running && !model.isListening && model.otherRun == nil && !work.on }

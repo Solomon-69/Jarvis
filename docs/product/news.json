@@ -1,5 +1,17 @@
 [
  {
+  "version": "3.9",
+  "line": "Draws a picture for you, stroke by stroke, and changes it when you ask.",
+  "changes": [
+   "Say \"Draw a red fox in the snow\": Jarvis opens an Excalidraw board and paints the picture with its own pointer, about 4,000 strokes in about two minutes. Your own mouse stays free.",
+   "Say what you want different while it draws or afterwards: \"Put a blue scarf around its neck\", \"Make it night\", \"Move the moon to the left\", \"More detail on the eyes\", \"Take that back\". Only that part is painted again.",
+   "It paints from a free photo it finds on the internet. If it finds none that fits, it says so and thinks the picture up; that takes about half a minute longer to begin.",
+   "\"Stop\", \"wait\" and \"carry on\" work while it draws, and so does a question or opening an app.",
+   "The circle says what Jarvis does from the request to the end: listening, working, speaking. It is orange when Claude Code gave the task.",
+   "Jarvis's own windows open completely between the menu bar and the Dock."
+  ]
+ },
+ {
   "version": "3.8",
   "line": "Quits apps that ask first, without the wait.",
   "changes": [

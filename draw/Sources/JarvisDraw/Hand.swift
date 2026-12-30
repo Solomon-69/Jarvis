@@ -56,6 +56,12 @@ final class Hand {
             lock.broadcast()
         }
     }
+    /// Two minutes are the end, also when the Mac got slower than the plan thought or something was changed: the rest of the fine strokes is left out,
+    /// first the ones of the last whole layer, then the ones where people look most.
+    private func late(_ j: Job, _ s: PainterStroke) -> Bool {
+        guard j.only == nil, drawn > 300 else { return false }
+        return Date().timeIntervalSince(began) - lock.withLock({ rested }) > limits.seconds + (Int(s.layer) > j.layers ? 31 : 24)
+    }
     /// How many strokes the time that is left has room for (the lock is held). A change must not make the whole drawing long.
     private var rest: Int {
         let now = Date().timeIntervalSince(began) - rested - min(extra, Self.longer), left = max(12, limits.seconds - now)
@@ -91,7 +97,7 @@ final class Hand {
             Thread.detachNewThread { [self] in plan(j, on: board) }
             while let layer = next() {
                 var i = 0
-                while i < layer.count, !stale {
+                while i < layer.count, !stale, !late(j, layer[i]) {
                     let k = layer[i...].firstIndex { $0.ink != layer[i].ink } ?? layer.count
                     guard ink(Array(layer[i..<k])) else { return false }
                     i = k
@@ -103,6 +109,8 @@ final class Hand {
         lock.withLock { whole = !ended }
         return !over
     }
+    /// How many colours a layer may have. Every colour costs as much time as three strokes, so a small change gets few.
+    private func colours(_ j: Job) -> Int { j.only == nil ? limits.colours : max(12, min(limits.colours, j.strokes / 12)) }
     /// The picture was changed since this part was planned.
     private var stale: Bool { lock.withLock { job?.round != round } }
 
@@ -112,7 +120,7 @@ final class Hand {
         var out = [UInt8](repeating: 255, count: p.rgb.count)
         func maybe(_ a: [UInt8]?, _ work: (UnsafePointer<UInt8>?) -> Void) { if let a { a.withUnsafeBufferPointer { work($0.baseAddress) } } else { work(nil) } }
         maybe(p.last.contains { $0 > 0 } && j.only == nil ? p.last : nil) { last in maybe(board) { board in maybe(j.only) { only in
-            painter_change(p.rgb, p.focus, last, board, only, Int32(p.width), Int32(p.height), Int32(j.strokes), Int32(j.layers), Int32(limits.colours), j.biggest, j.smallest, { me, strokes, n in
+            painter_change(p.rgb, p.focus, last, board, only, Int32(p.width), Int32(p.height), Int32(j.strokes), Int32(j.layers), Int32(colours(j)), j.biggest, j.smallest, { me, strokes, n in
                 let ear = Unmanaged<Ear>.fromOpaque(me!).takeUnretainedValue()
                 return ear.hand.take(Array(UnsafeBufferPointer(start: strokes, count: Int(n))), ear.job)
             }, me, &out)
