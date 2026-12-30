@@ -126,6 +126,7 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/rules") { const r = setRemembered(body.rules); return json(res, r.error ? 400 : 200, r); }
     if (url.pathname === "/agent/onshape") return json(res, 200, await connectOnshape(body));
     if (url.pathname === "/agent/clear-stage") return json(res, 200, { on: saveAgentSettings(runs.rt, { clearStage: body.on !== false })?.clearStage !== false });
+    if (url.pathname === "/agent/finish-races") return json(res, 200, { on: saveAgentSettings(runs.rt, { finishRaces: body.on === true })?.finishRaces === true });
     if (url.pathname === "/agent/app-limit") return json(res, 200, { most: saveAgentSettings(runs.rt, { appLimit: Number(body.most) || 0 })?.appLimit ?? 0 });
     if (url.pathname === "/agent/wind-down") return json(res, 200, windDown(runs)); // "stop listening"
     if (url.pathname === "/agent/sound") { // {heard: "clap"} from the app's ear, {stop: true}, or nothing: what to listen for

@@ -15,7 +15,7 @@ PolyTrack first. All key presses with their times are worked out before the star
    node tools/racing/race.mjs play "Summer 1" --app Safari --legs yes
    ```
    It says for each leg "reached" or "again". A leg that fails starts again by itself from its checkpoint, up to 12 times.
-4. To the finish: the same with `--finish yes`. **PolyTrack sends every finished run to its public list by itself.** Two things first: the name in the game's profile has to say that it is a bot (Solomon, 29 December), and somebody has to decide whether it should go there at all: the game's terms forbid "using unauthorized software to gain an unfair advantage" and name removal from the list and blocking of the address as results. The rehearsal below finishes without sending anything.
+4. To the finish: the same with `--finish yes`; in Jarvis the setting "Finish PolyTrack races" (`agent.finishRaces`, off by itself). **PolyTrack sends every finished run to its public list by itself**, under the name set in the game. That name should show that a program drove. The game's terms forbid "using unauthorized software to gain an unfair advantage"; they name removal from the list and blocking of the address as results.
 
 The helper presses keys only in the app in front. The helper that is installed wakes 2 to 6 ms late for each key; the one built from this branch is exact (below). Build it for a fair trial.
 

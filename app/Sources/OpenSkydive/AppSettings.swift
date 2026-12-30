@@ -56,6 +56,8 @@ final class AppSettings: ObservableObject {
     /// Reserved: the executor moves no visible pointer today; kept for a future native backend.
     /// Hides the Dock for as long as Jarvis runs (DockHiding).
     @Published var hideDock: Bool { didSet { d.set(hideDock, forKey: "hideDock"); if hideDock != oldValue { applyDock() } } }
+    /// Jarvis drives over PolyTrack's finish line (agent.finishRaces); off by itself.
+    @Published var finishRaces: Bool { didSet { d.set(finishRaces, forKey: "finishRaces") } }
     /// How many apps may be open at once; 0: as many as fit this Mac (src/agent/app-limit.js).
     @Published var clearStage: Bool { didSet { d.set(clearStage, forKey: "clearStage") } }
     @Published var appLimit: Int { didSet { d.set(appLimit, forKey: "appLimit") } }
@@ -112,6 +114,7 @@ final class AppSettings: ObservableObject {
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         hideDock = d.bool(forKey: "hideDock")
+        finishRaces = d.bool(forKey: "finishRaces")
         clearStage = d.object(forKey: "clearStage") as? Bool ?? true
         appLimit = d.integer(forKey: "appLimit")
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
