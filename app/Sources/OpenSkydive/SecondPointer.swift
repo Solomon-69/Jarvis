@@ -28,7 +28,7 @@ final class SecondPointer: NSObject {
     func work(_ on: Bool) {
         guard RealPointer.wanted, !QuietHarness.on, on != working else { return }
         working = on
-        if !on { fade(out: true) } // it comes into sight with the first thing it does
+        if !on, link == nil { fade(out: true) } // still on its way: it arrives first (frame). It comes into sight with the first thing it does
     }
 
     func recolour() {
@@ -70,7 +70,7 @@ final class SecondPointer: NSObject {
         }
         stretch.move(gone)
         draw(way.head(gone), gone)
-        if gone > path.length, stretch.isStill(gone), way.isStill(gone) { stretch.amount = 0; draw(path.to); l.invalidate(); link = nil }
+        if gone > path.length, stretch.isStill(gone), way.isStill(gone) { stretch.amount = 0; draw(path.to); l.invalidate(); link = nil; if !working { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in if self?.working == false { self?.fade(out: true) } } } }
     }
 
     /// `gone`: seconds since it left; nil when it stands still.
