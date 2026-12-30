@@ -13,7 +13,9 @@ final class SecondPointer: NSObject {
     private var working = false
     private var stretch = PointerStretch(), way = PointerDrop()
     private let dart = CAShapeLayer(), ring = CAShapeLayer()
-    private static let scale: CGFloat = 1.15
+    /// Clicks may come faster than the eye follows: the places it still has to visit, in their order. The clicks never wait for it.
+    private var waiting: [CGPoint] = []
+    private static let scale: CGFloat = 1.15, most = 8, hurry: TimeInterval = 0.04
     /// Its own colours, for a part that runs beside another (SecondPointers); nil: those of the app now.
     private let paint: BrandPalette.Mark?
     /// Where it is, while it can be seen.
@@ -40,6 +42,7 @@ final class SecondPointer: NSObject {
     /// `point` in top-left global screen points, as the service reports it; `from`: where it comes from when it was not to be seen.
     func glide(to point: CGPoint, speed: Double = 1, from start0: CGPoint? = nil) {
         guard working, let screen = Self.screen(of: point) else { return }
+        if link != nil, !calm, CACurrentMediaTime() - start < path.length || !waiting.isEmpty { waiting = Array((waiting + [point]).suffix(Self.most)); return }
         let from = at ?? start0 ?? CGEvent(source: nil)?.location ?? point
         lay(on: screen)
         if at == nil { fade(out: false) }
@@ -55,7 +58,16 @@ final class SecondPointer: NSObject {
     }
 
     @objc private func frame(_ l: CADisplayLink) {
-        let gone = CACurrentMediaTime() - start
+        var gone = CACurrentMediaTime() - start
+        while gone > path.length, let next = waiting.first {
+            waiting.removeFirst()
+            start += path.length
+            gone -= path.length
+            let own = PointerPath(from: path.to, to: next)
+            path = PointerPath(from: path.to, to: next, speed: max(1, own.length / Self.hurry))
+            stretch.begin(from: path.from, to: next, length: path.length)
+            way.begin(path)
+        }
         stretch.move(gone)
         draw(way.head(gone), gone)
         if gone > path.length, stretch.isStill(gone), way.isStill(gone) { stretch.amount = 0; draw(path.to); l.invalidate(); link = nil }
@@ -82,6 +94,7 @@ final class SecondPointer: NSObject {
         for l in [drop, dart, ring] as [CALayer] where out || l !== ring { l.opacity = out ? 0 : 1 } // Core Animation's own quarter second
         guard out else { return }
         at = nil
+        waiting = []
         link?.invalidate()
         link = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.working == false { self?.panel?.orderOut(nil) } }
