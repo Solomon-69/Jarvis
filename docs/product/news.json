@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.7",
+  "line": "Hears the whole sentence, and starts PolyTrack when you say it.",
+  "changes": [
+   "Spoken requests with two parts, as \"open the page about tides and tell me what a spring tide is\", are now done to the end.",
+   "\"Play PolyTrack\" works by voice too, and uses the tab that is open already.",
+   "\"Play 2048\" also uses the tab that is open already."
+  ]
+ },
+ {
   "version": "2.6",
   "line": "Better at GeoGuessr, plays 2048 and PolyTrack by itself, and black for Codex.",
   "changes": [
