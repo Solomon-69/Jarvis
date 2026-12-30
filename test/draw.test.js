@@ -113,3 +113,12 @@ test("a picture source that is busy is asked again; one that says too often is n
   assert.equal((await SOURCES.inside("teddy bear", { fetch })).length, 1); assert.equal(n, 2);
   let m = 0; await assert.rejects(SOURCES.openverse("teddy bear", { fetch: async () => (m++, { ok: false, status: 429 }) })); assert.equal(m, 1);
 });
+
+test("a photo of something else that only has the name in its title is not drawn", async () => {
+  const { choose } = await import("../src/agent/native-tools/draw.js"), asked = [];
+  const pic = (title) => ({ title, url: title, score: 3 }), list = { "a horse in a field": [pic("Thunder Horse Oil Field")], horse: [pic("Thunder Horse Oil Field"), pic("Brown horse")] };
+  const board = { next: async () => ({ scores: [0, 0], other: [true, false] }), tell() {} };
+  const got = await choose(board, "a horse in a field", { find: async (s) => (asked.push(s), list[s]), get: async () => Buffer.from("x") });
+  assert.equal(got.picture.title, "Brown horse"); assert.deepEqual(asked, ["a horse in a field", "horse"]);
+  assert.equal(await choose({ next: async () => ({ scores: [1], other: [true] }), tell() {} }, "a horse", { find: async () => [pic("Thunder Horse")], get: async () => Buffer.from("x") }), null);
+});

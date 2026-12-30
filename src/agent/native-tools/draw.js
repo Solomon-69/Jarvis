@@ -26,25 +26,30 @@ const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
-export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set() }) {
+export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false }) {
   let all = await find(subject, { signal, log });
   const main = searchWords(subject).split(" ");
   if (!all.length && main.length > 1) all = await find(main[0], { signal, log });
   const fresh = all.filter((p) => !used.has(p.url)), list = (fresh.length ? fresh : all).slice(0, CANDIDATES);
   if (!list.length) return null;
-  const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
-  let order = list;
-  if (small.some(Boolean)) {
-    const answer = board.next("looked");
-    board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main });
-    const scores = (await answer).scores ?? [];
-    order = list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0) })).sort((a, b) => b.v - a.v).map(({ p }) => p);
-  }
+  const order = await judged(board, list, main, { get, signal });
+  // Nothing of it in any of them: a wider search, and rather no picture than one of something else.
+  if (!order.length && main.length > 1 && !wide) return choose(board, main[0], { signal, find, get, log, used, wide: true });
   for (const p of order.slice(0, TRIES)) {
     const bytes = await get(p, { signal }).catch(() => null);
     if (bytes) return { picture: p, bytes };
   }
   return null;
+}
+
+/** The photos that show it, best first. */
+async function judged(board, list, main, { get, signal }) {
+  const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
+  if (!small.some(Boolean)) return list;
+  const answer = board.next("looked");
+  board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main });
+  const { scores = [], other = [] } = await answer;
+  return list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0), other: other[i] })).filter((x) => !x.other).sort((a, b) => b.v - a.v).map(({ p }) => p);
 }
 
 /** Waits for the drawing's end. A stop pauses it, so that "go on" has something to go on with. */

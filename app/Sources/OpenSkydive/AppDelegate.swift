@@ -207,14 +207,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func makeWindow<V: View>(title: String, view: V, size: NSSize) -> NSWindow {
-        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+        let free = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(origin: .zero, size: size)
+        let k = WindowRoom.scale(size, free: free), frame = WindowRoom.frame(size, free: free)
+        let w = NSWindow(contentRect: frame,
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = title
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: LocalizedRoot { view })
-        w.center()
+        w.contentView = k < 1 // a small screen: the whole window, drawn smaller
+            ? NSHostingView(rootView: LocalizedRoot { view.frame(width: size.width, height: size.height).scaleEffect(k, anchor: .topLeading).frame(width: frame.width, height: frame.height, alignment: .topLeading) })
+            : NSHostingView(rootView: LocalizedRoot { view })
+        w.setFrame(frame, display: false)
         return w
     }
 

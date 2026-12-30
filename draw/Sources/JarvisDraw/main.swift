@@ -130,14 +130,14 @@ Thread.detachNewThread {
         guard let a = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
         if let small = a["look"] as? [String] {
             let judge = Judge(wanted: a["wanted"] as? [String] ?? [])
-            var scores = [Double](repeating: -9, count: small.count), why = [String](repeating: "", count: small.count)
+            var scores = [Double](repeating: -9, count: small.count), why = [String](repeating: "", count: small.count), other = [Bool](repeating: false, count: small.count)
             let lock = NSLock()
             Thread.detachNewThread {
                 DispatchQueue.concurrentPerform(iterations: small.count) { i in
                     guard let d = Data(base64Encoded: small[i]), let r = judge.score(d) else { return }
-                    lock.withLock { scores[i] = (r.total * 100).rounded() / 100; why[i] = r.why }
+                    lock.withLock { scores[i] = (r.total * 100).rounded() / 100; why[i] = r.why; other[i] = r.other }
                 }
-                say("looked", ["scores": scores, "why": why])
+                say("looked", ["scores": scores, "why": why, "other": other])
             }
         }
         if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { Thread.detachNewThread { draw(d) } }

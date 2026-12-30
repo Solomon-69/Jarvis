@@ -22,16 +22,18 @@ struct Judge {
     }
 
     /// Higher is better; nil when it is no picture.
-    func score(_ data: Data) -> (total: Double, why: String)? {
+    func score(_ data: Data) -> (total: Double, why: String, other: Bool)? {
         guard let image = NSBitmapImageRep(data: data)?.cgImage else { return nil }
         let faces = VNDetectFaceRectanglesRequest(), things = VNGenerateObjectnessBasedSaliencyImageRequest(), names = VNClassifyImageRequest(), text = VNDetectTextRectanglesRequest()
         let handler = VNImageRequestHandler(cgImage: image)
         for request in [faces, things, names, text] as [VNRequest] { try? handler.perform([request]) }
         let (good, useful) = Self.taste(handler)
         let words = Set(wanted.map(Self.stem))
-        // What it is: only the names Vision has can speak for a picture; none speaks against it.
+        // What it is: only the names Vision has can speak for a picture.
         let known = (names.results ?? []).filter { !words.isDisjoint(with: $0.identifier.split(separator: "_").map { Self.stem(String($0)) }) }
         let seen = Double(known.map(\.confidence).max() ?? 0), couldSee = !known.isEmpty
+        // Something else than what was asked for: Vision knows the thing by name and sees nothing of it (an oil platform called "Thunder Horse" for a horse).
+        let other = couldSee && seen < 0.02
         let boxes = (things.results?.first?.salientObjects ?? []).map(\.boundingBox)
         let main = boxes.max { $0.width * $0.height < $1.width * $1.height } ?? .zero
         let size = Double(main.width * main.height)
@@ -45,6 +47,6 @@ struct Judge {
         total -= Double(edges) * (person ? 0.08 : 0.3)
         if person { total += face == 0 ? -1.2 : min(face, 0.4) * 4 - (face < 0.1 ? 0.8 : 0) }
         total -= (useful ? 0.8 : 0) + min(written * 6, 1.2)
-        return (total, String(format: "seen %.2f size %.2f edges %d face %.2f good %.2f text %.3f%@", seen, size, edges, face, good, written, useful ? " useful" : ""))
+        return (total, String(format: "seen %.2f size %.2f edges %d face %.2f good %.2f text %.3f%@", seen, size, edges, face, good, written, (useful ? " useful" : "") + (other ? " something else" : "")), other)
     }
 }

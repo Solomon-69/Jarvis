@@ -115,6 +115,12 @@ enum Change {
             }
             return mid
         }
+        // The outline is about the main thing of the picture: that one's own edge is the best there is (a black hat before a dark house).
+        if let i = s.image, let thing = subject(i, s.w, s.h) {
+            var both: Float = 0, any: Float = 0
+            for k in 0..<s.w * s.h { both += min(m[k], thing[k]); any += max(m[k], thing[k]) }
+            if both > any * 0.7 { return zip(thing, soft).map { $1 < 0.02 ? 0 : min(1, max(0, ($0 - 0.35) / 0.3)) } }
+        }
         let inside = kinds { $0 > 0.97 }, outside = kinds { $0 > 0.001 && $0 < 0.12 }
         guard !inside.isEmpty, !outside.isEmpty else { return blurred(m, s.w, s.h, 2) }
         var out = m
