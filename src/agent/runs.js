@@ -108,7 +108,7 @@ export class RunManager extends RunWords {
       if (e.type === "step") { const { point: _p, x: _x, y: _y, ...rest } = e; e = rest; } // no pointer over what is not to be seen
       if (e.type === "final" && sight.ended(e.run_id, e.ok) && !e.code) e = { ...e, code: SHOW_ME };
     }
-    const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: humanFinal(e.text, e.ok) + this.short.line() }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
+    const ev = { seq: ++this.seq, ...withDoing(e), ...(e.type === "final" && { text: this.short.after(humanFinal(e.text, e.ok)) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.short.see(ev);
     this.latency.see(ev);
     this.rt.voice?.saw?.(ev);

@@ -18,3 +18,11 @@ test("nothing is said while there is room, for a step that opens nothing, or lon
   const b = at(4); assert.equal(b.s.see({ name: "in_front", state: "started" }), null); assert.equal(b.s.line(), "");
   await b.s.see({ name: "web_go", state: "started" }); b.later(60_000); assert.equal(b.s.line(), "");
 });
+
+test("the sentence is set off from an answer without a full stop", async () => {
+  const s = new RunningShort({ run: async () => "", now: () => 1 });
+  s.line = () => " Your Mac is running short of memory.";
+  assert.equal(s.after("Calculator is open"), "Calculator is open. Your Mac is running short of memory.");
+  assert.equal(s.after("Done."), "Done. Your Mac is running short of memory.");
+  s.line = () => ""; assert.equal(s.after("Calculator is open"), "Calculator is open");
+});

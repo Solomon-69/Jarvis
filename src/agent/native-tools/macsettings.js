@@ -37,6 +37,18 @@ export const MAC_SETTINGS_PROPERTIES = {
   volume: { type: "string", description: "0 to 100, up, down, mute or unmute" },
 };
 
+// macOS sometimes plays an earlier "mute" back up to 0.8 s after a new "unmute" (30 Dec 2026: 4 of 12 tries, without Jarvis too), so the answer
+// said the sound was on while the Mac stayed silent. The answer goes out at once; this looks on for a second and sets it once more if it flipped.
+let holding = 0;
+async function holdMute(muted, run) {
+  const mine = ++holding, wish = muted ? "with" : "without";
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (mine !== holding) return;
+    await osascript(`if output muted of (get volume settings) is ${!muted} then set volume ${wish} output muted`, 4000, run).catch(() => {});
+  }
+}
+
 async function setVolume(v, run, said) {
   const s = String(v).trim().toLowerCase().replace(/%$/, "");
   const now = "set s to get volume settings\nreturn (output volume of s as text) & \",\" & (output muted of s as text)";
@@ -53,6 +65,10 @@ async function setVolume(v, run, said) {
   else return { text: "error: volume must be 0 to 100, up, down, mute or unmute" };
   const [level, muted] = (await osascript(`${set}\n${now}`, 8000, run)).trim().split(",");
   if (!/^\d+$/.test(level)) return { text: "error: this sound output has no volume the Mac can set (an external display or audio interface sets its own)" };
+  if (s !== "read") {
+    holding++; // a newer wish ends an older watch
+    if (s === "mute" || s === "unmute" || /^[1-9]/.test(s)) holdMute(s === "mute", run);
+  }
   return { text: `ok: the volume is ${level}%${muted === "true" ? ", muted" : ""}` };
 }
 

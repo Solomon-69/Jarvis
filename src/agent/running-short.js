@@ -30,6 +30,12 @@ export class RunningShort {
     this.found = level >= SHORT ? { at: this.now(), app: heaviest(await this.run("/bin/ps", ["-Ao", "rss=,comm="], { timeout: 3000 })) } : null;
   }
 
+  /** The answer with the sentence at its end, or as it was. */
+  after(text) {
+    const more = this.line();
+    return more && text && !/[.!?…:]["”’)]?\s*$/.test(text) ? `${text}.${more}` : `${text}${more}`;
+  }
+
   /** The sentence for the end of an answer, or "". */
   line() {
     const f = this.found;
