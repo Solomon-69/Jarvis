@@ -20,7 +20,7 @@ final class Arrow: NSView {
         wantsLayer = true
         autoresizingMask = [.width, .height]
         let s = Self.size, t = Self.tip
-        drop.contents = BrandMark.pointerImage(size: CGSize(width: s.width * 4, height: s.height * 4), tip: CGPoint(x: t.x * 4, y: t.y * 4), paint: paint)
+        self.paint(paint)
         drop.contentsGravity = .resizeAspect
         drop.bounds = CGRect(origin: .zero, size: s)
         drop.anchorPoint = CGPoint(x: t.x / s.width, y: t.y / s.height)
@@ -29,6 +29,12 @@ final class Arrow: NSView {
         layer?.addSublayer(drop)
     }
     required init?(coder: NSCoder) { nil }
+
+    /// Its colours: orange while Claude has the Mac, as everywhere. They may change in the middle of a drawing.
+    func paint(_ paint: PointerPaint) {
+        let s = Self.size, t = Self.tip
+        drop.contents = BrandMark.pointerImage(size: CGSize(width: s.width * 4, height: s.height * 4), tip: CGPoint(x: t.x * 4, y: t.y * 4), paint: paint)
+    }
 
     func show() {
         guard link == nil else { return }

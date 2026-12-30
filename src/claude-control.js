@@ -26,6 +26,7 @@ export class ClaudeControl {
     this.on = false;
     this.timer = null;
     this.tasks = new Set(); // the tasks Claude gave Jarvis that still run
+    this.watchers = new Set();
   }
 
   /** A task of Jarvis's own that Claude has started: the Mac is Claude's until that task is over, however long nobody calls. */
@@ -67,5 +68,12 @@ export class ClaudeControl {
     this.say(null);
   }
 
-  say(client) { this.client = client; this.tell({ type: "control", on: this.on, ...(client && { client: String(client) }), t: Date.now() }); }
+  /** Calls `see(client or null)` now and at every change, until the returned function is called. */
+  watch(see) {
+    this.watchers.add(see);
+    see(this.on ? this.client : null);
+    return () => this.watchers.delete(see);
+  }
+
+  say(client) { this.client = client; for (const see of this.watchers) see(this.on ? client : null); this.tell({ type: "control", on: this.on, ...(client && { client: String(client) }), t: Date.now() }); }
 }

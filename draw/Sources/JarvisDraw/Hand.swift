@@ -4,7 +4,7 @@ import AppKit
 import Painter
 
 final class Hand {
-    struct Limits { var seconds = 104.0, strokes = 8000, layers = 10, colours = 72 }
+    struct Limits { var seconds = 92.0, strokes = 8000, layers = 10, colours = 72 }
     private let board: Board, subject: Subject, corner: CGPoint, limits: Limits
     private let lock = NSCondition()
     private var waiting: [[PainterStroke]] = [], planned = false, ended = false, paused = false

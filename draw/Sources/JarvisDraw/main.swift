@@ -1,5 +1,5 @@
 // JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--plan file.png]
-// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>"}, {"pause": true}, {"go": true}, {"stop": true}.
+// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>"}, {"pause": true}, {"go": true}, {"stop": true}, {"colours": "<five, or empty for blue>"}.
 // Says one a line: ready, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
 import AppKit
 
@@ -19,9 +19,12 @@ app.setActivationPolicy(.accessory)
 let screen = NSScreen.main ?? NSScreen.screens[0], hidden = given.contains("--hidden"), side = option("place")
 let wish = option("frame")?.split(separator: ",").compactMap({ Double($0) }) ?? []
 let frame = Place.window(side, free: screen.visibleFrame, wished: wish.count == 4 ? NSRect(x: wish[0], y: screen.frame.maxY - wish[1] - wish[3], width: wish[2], height: wish[3]) : nil)
-let sky: [UInt32] = [0xa9c3ff, 0x3c68dc, 0x2149b8, 0x17348c, 0x040c2c], wished = option("colours")?.split(separator: ",").compactMap { UInt32($0, radix: 16) } ?? []
-let c = wished.count == 5 ? wished : sky, paint = PointerPaint(tip: c[0], sky: c[1], azure: c[2], tail: c[3], shadow: c[4])
-let board = Board(frame: frame, hidden: hidden, paint: paint)
+/// Five colours as "tip,middle,body,tail,shadow"; anything else is Jarvis's own blue.
+func paint(_ words: String?) -> PointerPaint {
+    let wished = words?.split(separator: ",").compactMap { UInt32($0, radix: 16) } ?? [], c = wished.count == 5 ? wished : [0xa9c3ff, 0x3c68dc, 0x2149b8, 0x17348c, 0x040c2c]
+    return PointerPaint(tip: c[0], sky: c[1], azure: c[2], tail: c[3], shadow: c[4])
+}
+let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")))
 var hand: Hand?, stopped = false
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
@@ -74,6 +77,7 @@ Thread.detachNewThread {
             }
         }
         if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { Thread.detachNewThread { draw(d) } }
+        if let words = a["colours"] as? String { DispatchQueue.main.async { board.arrow.paint(paint(words)) } }
         if a["pause"] != nil { hand?.pause(true) }
         if a["front"] != nil || a["go"] != nil { DispatchQueue.main.async { board.front() } }
         if a["go"] != nil { hand?.pause(false) }

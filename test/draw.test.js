@@ -8,6 +8,7 @@ import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
 import { choose, runDraw, wantsPicture } from "../src/agent/native-tools/draw.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { longIn } from "../src/agent/long.js";
+import { ClaudeControl } from "../src/claude-control.js";
 
 test("words that ask for a picture, and where", () => {
   const full = (subject) => ({ subject, place: "full" });
@@ -85,4 +86,17 @@ test("it says so when nothing was found, the window was closed, or the program i
   assert.match((await runDraw({ subject: "a fox" }, { program: null })).text, /^error: the drawing program is missing/);
   assert.match((await runDraw({ subject: "a naked man" }, { ...sources, open: () => assert.fail() })).text, /^error/);
   assert.equal(drawProgram({ platform: "win32" }), null); assert.equal(drawProgram({ platform: "darwin", env: { JARVIS_DRAW: "/x" }, exists: (p) => p === "/x" }), "/x");
+});
+
+test("the pointer turns orange with the circle, also when Claude is known only after the board has opened", async () => {
+  let done;
+  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.picture) done = () => say({ event: "done" }); });
+  const claude = new ClaudeControl(() => {}), run = runDraw({ subject: "a fox" }, { rt: { claude }, open: b.open, ...sources }), colours = () => b.told.filter((a) => "colours" in a).map((a) => a.colours);
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual(colours(), []);
+  claude.task("1");
+  while (!done) await new Promise((ok) => setTimeout(ok, 2));
+  assert.match(colours()[0], /,d97757,/);
+  done(); await run; claude.over("1"); await new Promise((ok) => setImmediate(ok));
+  assert.equal(colours().length, 2); assert.equal(colours()[1], "");
 });
