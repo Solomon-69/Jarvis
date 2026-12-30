@@ -98,7 +98,9 @@ final class Router {
                 "window": windowDict(cap.window),
             ]
             if (req["ocr"] as? Bool) == true { out["text"] = try TextRecognizer.recognize(cap.image) }
-            if let area = (req["figures"] as? [NSNumber])?.map(\.doubleValue), area.count == 4 { out["png"] = ""; out["text"] = try TextRecognizer.figures(cap.image, area) }
+            if let area = (req["figures"] as? [NSNumber])?.map(\.doubleValue), area.count >= 4 {
+                out["png"] = ""; out["text"] = try stride(from: 0, to: area.count - 3, by: 4).flatMap { try TextRecognizer.figures(cap.image, Array(area[$0..<($0 + 4)])) }
+            }
             return out
         case "hash":
             guard ScreenAccess.granted else { throw NativeError.permission("screen-recording") }
