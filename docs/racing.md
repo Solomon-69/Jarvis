@@ -30,6 +30,7 @@ node tools/racing/race.mjs learn "Summer 2"                             a new tr
 
 ## What was found (29 and 30 December 2026)
 
+- `late` in a search has to be 2 or more: with 1 every key is late by the same millisecond, and the plan found falls apart as soon as the keys are uneven (0 of 30).
 - The game reckons 1000 fixed steps a second. The same key times give the same run: the best runs of the public list, driven again in Node with the game's own physics, end to the millisecond (Summer 1: 22.123, 22.223, 22.236 s; Summer 2: 15.178, 15.204, 15.218 s). 22 s of driving take 0.3 s.
 - Copying a record exactly does not work from outside: with keys only up to 1 ms late, 0 of 12 runs arrived, for each of the six records.
 - On the page the keys arrive 9 to 18 ms early against the first key (the clock starts with the next picture), but eight of ten within 2 to 6 ms of each other (three runs). So a plan starts the clock with a short turn of the wheels while the car stands.
@@ -50,4 +51,3 @@ node tools/racing/race.mjs learn "Summer 2"                             a new tr
 
 - Not seen on the screen: Safari's own delay, the reading of the numbers in Safari, `hold` and the reading of the picture at the same time.
 - Only official track Summer 1 has a plan. Summer 2 is read, not yet searched.
-- Faster than about 32 s needs legs without a reset, so more exact keys or a look at the road during the drive.

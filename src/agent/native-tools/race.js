@@ -50,6 +50,6 @@ export async function runRace(_, { rt, signal, go = runWebGo, back = showOpenTab
   if (stopped()) return { text: "stopped by the user" };
   const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";
   if (!r.finished) return { app, text: `error: only ${r.checkpoint ?? 0} of ${all.length} checkpoints on ${m.name}, after ${r.legs.reduce((a, b) => a + b, 0)} drives` };
-  if (through) return { app, text: `ok: I finished ${m.name} in ${secs(r.ms)} seconds.${best} The run is on the game's public list, under the name set in the game.` };
+  if (through) return { app, text: `ok: I finished ${m.name} in ${secs(r.ms)} seconds.${best} The game's public list keeps the best finished run, under the name set in the game.` };
   return { app, text: `ok: I drove ${m.name} through all ${all.length} checkpoints in ${secs(r.ms)} seconds.${best} I stopped before the finish line, because PolyTrack puts every finished run on its public list. “Finish PolyTrack races” in my settings changes that.` };
 }
