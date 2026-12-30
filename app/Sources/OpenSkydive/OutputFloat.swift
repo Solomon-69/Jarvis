@@ -14,6 +14,8 @@ private final class OutputPanel: NSPanel {
     /// A press that travels a few points drags the card; one in the transcript's scroll view selects its text.
     private var dragPress = WindowDragPress(keep: [NSText.self, NSTextField.self, NSScrollView.self])
     override var canBecomeKey: Bool { allowsKey }
+    /// A key nothing here has a use for: the Mac would answer it with its alert sound.
+    override func noResponder(for event: Selector) {}
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, !isKeyWindow { allowsKey = true; makeKey() }
         if let event = dragPress.filter(event, in: self) { super.sendEvent(event) }

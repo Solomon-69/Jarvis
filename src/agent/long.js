@@ -1,17 +1,17 @@
-// Games that Jarvis plays by itself for minutes (2048, a race). They are instant actions without the AI, but not over in a moment: words said meanwhile
+// Games that Jarvis plays by itself for minutes (2048, a race), and drawings. They are instant actions without the AI, but not over in a moment: words said meanwhile
 // must not wait for their end (Solomon, 30 Dec 2026: "whenever jarvis is working on 2048 it never listens to anything else which i am talking about").
 // "Stop" ends one at once, a question is answered beside it, its goal can be changed, and a new task pauses it and is done.
 import { haltsNow } from "./halt.js";
 import { answerTo, tellAside } from "./aside.js";
 
-const LONG = new Set(["tiles", "race"]);
+const LONG = new Set(["tiles", "race", "draw_picture"]);
 /** What needs neither the keys nor the window in front: a game goes on beside it. */
 const beside = (c) => c.name === "mac_settings" || c.name === "calculate" || (c.name === "mac" && /^(?:brightness|night_shift|wifi|bluetooth|focus)$/.test(c.args?.do ?? ""));
 const KEEP_MS = 30 * 60_000, LOOK_MS = 400, OFFER_MS = 10 * 60_000;
 const plain = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/^\s*(?:(?:hey )?jarvis |please |now |ok(?:ay)? )+/, "").replace(/(?: please| jarvis| now)+\s*$/, "").replace(/\s+/g, " ").trim();
-const GAME = String.raw`(?:the |this |my )?(?:game|race|driving|playing|2048|poly ?track)`;
-const ENDS = new RegExp(`^(?:stop|pause|end|quit|cancel)(?: playing| driving)?(?: ${GAME})?$`), RESUMES = new RegExp(`^(?:go on|continue|carry on|resume|keep going|keep playing|play on)(?: (?:with )?${GAME})?$`);
-const GOAL = /\b(?:until|till|up to|to|reach|get)\b\D*([\d][\d ,.-]*)/, TILES = ["512", "1024", "2048", "4096", "8192", "16384", "32768", "65536"], FAR = /\b(?:as far as|until (?:the end|it'?s over|you lose))\b/, FASTER = /^(?:(?:go|play|drive|a bit|much) )*(?:faster|quicker|speed (?:it )?up)$/;
+const GAME = String.raw`(?:the |this |my )?(?:game|race|driving|playing|2048|poly ?track|drawing|painting|picture|sketch)`;
+const ENDS = new RegExp(`^(?:stop|pause|end|quit|cancel)(?: playing| driving| drawing| painting| sketching)?(?: ${GAME})?$`), RESUMES = new RegExp(`^(?:go on|continue|carry on|resume|keep going|keep playing|play on|keep drawing|keep painting|draw on|finish)(?: (?:with )?${GAME})?$`);
+const GOAL = /\b(?:until|till|up to|to|reach|get)\b\D*([\d][\d ,.-]*)/, TILES = ["512", "1024", "2048", "4096", "8192", "16384", "32768", "65536"], FAR = /\b(?:as far as|until (?:the end|it'?s over|you lose))\b/, FASTER = /^(?:(?:go|play|drive|draw|paint|a bit|much) )*(?:faster|quicker|speed (?:it )?up)$/;
 
 export const isLong = (calls) => !!calls?.some((c) => LONG.has(c.name));
 /** The first long call of a plan, or null (instant.js puts it on the run as `long`). */
@@ -46,7 +46,7 @@ async function offer(runs, paused, run) {
     await rest(LOOK_MS);
     if (runs.paused !== paused) return;
     const now = runs.active;
-    if (now && now !== run && now.result && !now.stopped) return tellAside(runs, now, "", "The game is paused. Say “go on” and I play on.");
+    if (now && now !== run && now.result && !now.stopped) return tellAside(runs, now, "", run.long.name === "draw_picture" ? "The drawing is paused. Say “go on” and I finish it." : "The game is paused. Say “go on” and I play on.");
   }
 }
 
@@ -66,7 +66,7 @@ export async function duringLong(runs, text, context, { plan, aside }) {
   runs.talkedAt = Date.now();
   if (haltsNow(text) || ENDS.test(words)) { runs.rt.log?.("game: told to stop"); void end(runs, run); return { run }; }
   if (RESUMES.test(words)) return { run };
-  if (FASTER.test(words)) { tellAside(runs, run, text, "This is as fast as the game takes my keys."); return { run }; }
+  if (FASTER.test(words)) { tellAside(runs, run, text, run.long.name === "draw_picture" ? "This is as fast as the board takes my strokes." : "This is as fast as the game takes my keys."); return { run }; }
   const goal = run.long.name === "tiles" && runs.rt.tiles && (FAR.test(words) ? Infinity : tileIn(words));
   if (goal) { runs.rt.tiles.until = goal; run.instruction = Number.isFinite(goal) ? `play 2048 until ${goal}` : "play 2048 as far as you can"; tellAside(runs, run, text, Number.isFinite(goal) ? `I play on until ${goal}.` : "I play on until the game is over."); return { run }; }
   const done = runs.live?.settle?.(text); // done while they spoke ("turn the volume down")

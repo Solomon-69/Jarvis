@@ -328,7 +328,7 @@ export function startInstant(runs, instruction, { context, thread, speak, settin
   });
   Object.assign(run, { provider: "instant", speak: !!speak, instant: true, long: longIn(plan) }); run.closed = run.start(Promise.all([prev?.closed, after])).then(() => {
     if (brain.left && !run.stopped && runs.active === run) return void runs.delegate(instruction, { id: run.id, context: { ...context, tried: brain.left }, thread: "same", settings, speak, after: Promise.resolve() });
-    if (run.result?.text && !run.stopped) t.localNotes = [...(t.localNotes ?? []), `“${instruction}”: ${run.result.text}`].slice(-8); // "Which app did you just open?"
+    if (run.result?.text && !run.stopped) t.localNotes = [...(t.localNotes ?? []), `“${instruction}”: ${run.result.text}${(run.did ?? []).map((d) => ` (${d.steps.join("; ")})`).join("")}`].slice(-8); // "Which app did you just open?"
     try { runs.memory.remember(run); t.save(t); } catch { }
     run.release();
   });

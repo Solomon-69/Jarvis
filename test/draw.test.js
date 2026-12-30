@@ -1,183 +1,88 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { FakeExecutor } from "./fake-llm.js";
-import { ScriptBrain } from "./fake-brain.js";
-import { Engine, penLines } from "../src/engine.js";
-import { toolsFor, toPlan, wantsDraw } from "../src/agent/tools.js";
-import { RunManager } from "../src/agent/runs.js";
-import { DelegateRun } from "../src/agent/delegate.js";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
+import { findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
+import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
+import { choose, runDraw, wantsPicture } from "../src/agent/native-tools/draw.js";
+import { instantPlan } from "../src/agent/instant.js";
+import { longIn } from "../src/agent/long.js";
 
-const LINES = [[[10, 10], [20, 30], [40, 30]], [[0, 0], [5, 5]]];
-const user = (content) => [{ role: "user", content }];
-const names = (tools) => tools.map((t) => t.function.name);
-
-test("penLines keeps valid polylines and refuses nothing to draw or too many points", () => {
-  assert.deepEqual(penLines([...LINES, [[1, 1]], "x", [[1, "a"], [2, 2]]]), LINES);
-  assert.throws(() => penLines([]), /draw needs polylines/);
-  assert.throws(() => penLines([Array.from({ length: 8001 }, (_, i) => [i, i])]), /at most 8000/);
+test("words that ask for a picture, and where", () => {
+  const full = (subject) => ({ subject, place: "full" });
+  for (const [words, want] of [
+    ["Draw a tiger", full("a tiger")], ["Hey Jarvis, please draw me a red fox in the snow.", full("a red fox in the snow")], ["Can you draw the Eiffel Tower for me?", full("the Eiffel Tower")],
+    ["Paint a picture of a sunset over the sea", full("a sunset over the sea")], ["sketch an old man in Excalidraw", full("an old man")], ["Draw a horse in detail, please", full("a horse")],
+    ["draw a very realistic picture of a lion", full("a lion")], ["Draw a castle on the left half of the screen", { subject: "a castle", place: "left" }], ["draw me an owl on the right side", { subject: "an owl", place: "right" }],
+    ["Draw something nice", null], ["Draw Albert Einstein on the whiteboard", full("Albert Einstein")],
+  ]) if (want) assert.deepEqual(wantsDrawing(words), want, words);
+  assert.equal(wantsDrawing("Draw something nice", { pick: () => 0 }).subject, "a tiger");
 });
 
-test("a draw step hands window pixels to the executor's real-mouse drawing", async () => {
-  const x = new FakeExecutor();
-  const got = [];
-  let h = "before";
-  x.hash = async () => h;
-  x.drawFront = async (app, lines) => { got.push([app, lines]); h = "after"; return 3; };
-  const steps = [];
-  const res = await new Engine(x, null).plan({ app: "Notes", steps: [{ draw: LINES }] }, { onStep: (s) => steps.push(s) });
-  assert.equal(res.ok, true);
-  assert.deepEqual(got, [["Notes", LINES]]);
-  assert.match(res.events[0].note, /^drew 3 segment\(s\) with the real mouse/);
-  assert.deepEqual([steps[0].action, steps[0].point, steps[0].label], ["draw", [10, 10], "2 stroke(s)"]);
+test("other uses of the word are left to the AI", () => {
+  for (const w of ["Draw a conclusion from this mail", "draw a line under the title", "Draw a flowchart of the login", "draw this", "Draw my dog", "Draw a cat in Freeform", "draw a circle", "Draw a tiger and then open Notes", "Draw attention to it", "Draw a card", "How do I draw a cat?", "draw up a contract", "Draw a mind map about space", "Draw me", "Open the drawing", "Draw a tiger in my notes", "draw a naked woman", "Draw a graph of the prices"]) assert.equal(wantsDrawing(w), null, w);
 });
 
-test("strokes that change nothing in the window fail the step: no drawing tool was active", async () => {
-  const x = new FakeExecutor(); // hash() answers the same value before and after
-  x.drawFront = async () => ({ segments: 4, where: "w" });
-  const res = await new Engine(x, null).plan({ app: "Notes", steps: [{ draw: LINES }] });
-  assert.equal(res.ok, false);
-  assert.match(res.failed.error, /posted 4 stroke segment\(s\).*nothing changed in Notes's window.*overflow pop-up/);
+test("a drawing request is instant and counts as long work", () => {
+  const plan = instantPlan("Draw a tiger");
+  assert.deepEqual(longIn(plan), { name: "draw_picture", args: { subject: "a tiger", place: "full" } });
+  assert.ok(wantsPicture([{ role: "user", content: "draw me a cat" }])); assert.ok(!wantsPicture([{ role: "user", content: "open Notes" }]));
 });
 
-test("an executor without real-mouse drawing fails the step instead of tapping", async () => {
-  const res = await new Engine(new FakeExecutor(), null).plan({ app: "Notes", steps: [{ draw: LINES }] });
-  assert.equal(res.ok, false);
-  assert.match(res.failed.error, /drawing is not available/);
+test("what is searched for, and which titles fit", () => {
+  assert.equal(searchWords("a big red fox in the snow"), "red fox snow"); assert.equal(fits("File:Red_foxes in snow.jpg", "red fox snow"), 1); assert.equal(fits("File:Fox.jpg", "red fox"), 0.5);
+  assert.equal(smaller("https://upload.wikimedia.org/wikipedia/commons/a/ab/Fox.jpg"), "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fox.jpg/1920px-Fox.jpg");
+  const p = { url: "u", width: 2000, height: 1300, title: "Fox" };
+  assert.ok(usable(p)); assert.ok(!usable({ ...p, width: 500 })); assert.ok(!usable({ ...p, width: 9000 })); assert.ok(!usable({ ...p, about: "Nude people" })); assert.ok(UNFIT.test("a nude woman"));
 });
 
-test("the draw tool exists only for a planner that can draw, once the user asked for a picture", () => {
-  assert.equal(wantsDraw(user("帮我打开备忘录，用画笔画一个鹈鹕骑自行车。")), true);
-  assert.equal(wantsDraw(user("Sketch a cat in Freeform")), true);
-  assert.equal(wantsDraw(user("compute 12 + 30")), false);
-  assert.ok(names(toolsFor(user("画一只猫"), { canDraw: true })).includes("draw"));
-  assert.ok(!names(toolsFor(user("画一只猫"), { canDraw: false })).includes("draw"), "a local planner never gets it");
-  assert.ok(!names(toolsFor(user("compute 12 + 30"), { canDraw: true })).includes("draw"));
-  assert.ok(names(toolsFor(user("continue"), { canDraw: true, drawing: true })).includes("draw"), "continue keeps a drawing task");
+test("a source that fails or hangs does not hold up the others", async () => {
+  const shot = (title, worth = 1) => ({ title, at: 0, worth, url: title, width: 2000, height: 1300, from: "x" }), t = Date.now();
+  const found = await findPictures("a fox", { enough: 40, last: 5000, sources: { a: async () => { throw new Error("busy"); }, b: () => new Promise(() => {}), c: async () => [shot("Fox map"), shot("Red fox", 0.9), { ...shot("Tiny"), width: 90 }] } });
+  assert.deepEqual(found.map((p) => p.title), ["Red fox", "Fox map"]); assert.ok(Date.now() - t < 1000);
+  const late = await findPictures("a fox", { enough: 10, last: 5000, sources: { c: () => new Promise((ok) => setTimeout(ok, 60, [shot("Fox")])) } });
+  assert.equal(late.length, 1, "with nothing yet it waits longer");
+  assert.deepEqual(await findPictures("a naked man", { sources: { c: async () => [shot("Man")] } }), []);
 });
 
-test("draw tool calls become one draw step with a screenshot, or a tool error", () => {
-  assert.deepEqual(toPlan("draw", { app: "Notes", lines: LINES }), { plan: { app: "Notes", steps: [{ draw: LINES }], screenshot: true } });
-  assert.match(toPlan("draw", { app: "Notes", lines: [] }).error, /draw needs polylines/);
-});
-
-function manager(provider, planner) {
-  const rt = { cfg: { provider, providers: [provider], agent: {}, logDir: mkdtempSync(join(tmpdir(), "osd-")) }, run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null), log() {} };
-  return new RunManager(rt, { planner: () => planner });
+/** A board that answers like the program: what it was told is kept in `told`. */
+function pretend(answer) {
+  const told = [], child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), unref() {} });
+  const say = (e) => child.stdout.write(`${JSON.stringify(e)}\n`);
+  child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); answer?.(a, say, child); } });
+  return { told, say, child, open: (program, args) => new DrawingBoard(program, args, { launch: () => child }) };
 }
+const PHOTOS = [{ title: "Fox one", url: "1", score: 3, from: "Openverse", by: "Ann", licence: "CC0" }, { title: "Fox two", url: "2", score: 2.5, from: "Openverse" }];
+const sources = { program: "x", find: async () => PHOTOS, get: async (p) => Buffer.from(`photo ${p.url}`) };
 
-test("on a local model a drawing task is told to say it cannot draw; a hosted one gets the tool", async () => {
-  const local = new ScriptBrain([{ text: "画图需要更强的模型。" }]);
-  await manager({ name: "q", baseUrl: "http://127.0.0.1:8130/v1", model: "qwen4" }, local).start("画一个鹈鹕骑自行车").closed;
-  assert.match(local.requests[0].messages[0].content, /cannot design one/);
-  assert.ok(!local.requests[0].tools.includes("draw"));
-
-  const hosted = new ScriptBrain([{ text: "ok" }]);
-  await manager({ name: "h", baseUrl: "https://api.example.com/v1", model: "big" }, hosted).start("draw a pelican on a bicycle in Notes").closed;
-  assert.match(hosted.requests[0].messages[0].content, /design the whole figure as polylines/);
-  assert.ok(hosted.requests[0].tools.includes("draw"));
+test("the best looking photo is drawn, and Jarvis knows where it came from", async () => {
+  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [0.1, 2] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } });
+  const rt = {}, agent = {}, r = await runDraw({ subject: "a red fox" }, { rt, agent, open: b.open, ...sources });
+  assert.equal(r.text, "ok: Here is your red fox."); assert.equal(Buffer.from(b.told.at(-1).picture, "base64").toString(), "photo 2");
+  assert.match(agent.did[0].steps[0], /copying a photo it found online: “Fox two”, Openverse/); assert.equal(rt.drawing, null); assert.ok(rt.drawnFrom.has("2"));
 });
 
-test("a delegated run refuses draw unless the user asked for a picture", async () => {
-  const calls = [];
-  const rt = { call: async (name, args) => { calls.push(args); return { content: [{ type: "text", text: "{}" }] }; } };
-  const act = { app: "Notes", steps: [{ draw: LINES }] };
-  const plain = new DelegateRun({ id: "a", instruction: "open Notes", hub: {}, rt, emit() {} });
-  const r1 = await plain.call("act", act);
-  assert.equal(r1.isError, true);
-  assert.match(r1.content[0].text, /only when the user asks for a drawing/);
-  const asked = new DelegateRun({ id: "b", instruction: "在备忘录画一只鹈鹕", hub: {}, rt, emit() {} });
-  await asked.call("act", act);
-  assert.deepEqual(calls, [act]);
-  for (const r of [plain, asked]) clearTimeout(r.idle);
+test("a photo that was drawn before is not taken again", async () => {
+  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: a.look.map(() => 0) }); });
+  const c = await choose(b.open("x", []), "a fox", { ...sources, used: new Set(["1"]) });
+  assert.equal(c.picture.url, "2");
 });
 
-test("a drawing waits for the window to leave the Stage Manager strip and stop moving", async () => {
-  const { settledFrame } = await import("../src/executor/pen.js");
-  const full = { x: 436, y: 31, width: 1268, height: 1302 };
-  const seq = [null, { x: 553, y: 30, width: 82, height: 83 }, { x: -586, y: 31, width: 1268, height: 1302 }, full, full, full];
-  let i = 0;
-  const f = await settledFrame("Notes", { frameOf: async () => seq[Math.min(i++, seq.length - 1)], after: 0 });
-  assert.deepEqual(f, full);
-  assert.equal(i, 6, "three equal reads of the full-size window");
-  assert.equal(await settledFrame("Notes", { frameOf: async () => seq[1], timeoutMs: 400, after: 0 }), null, "a small window never counts");
+test("stopped it pauses, and the same words go on with it", async () => {
+  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.go) say({ event: "done" }); });
+  const rt = {}, stop = new AbortController(), run = runDraw({ subject: "a fox" }, { rt, signal: stop.signal, open: b.open, ...sources });
+  while (!b.told.some((a) => a.picture)) await new Promise((ok) => setTimeout(ok, 2));
+  stop.abort(); assert.equal((await run).text, "stopped by the user"); await new Promise((ok) => setImmediate(ok));
+  assert.ok(b.told.at(-1).pause); assert.ok(rt.drawing.paused);
+  assert.match((await runDraw({ subject: "a fox" }, { rt, open: () => assert.fail("no second board"), ...sources })).text, /^ok/); assert.equal(rt.drawing, null);
 });
 
-test("a stroke over a list row, a button or another app is refused before anything is pressed", async () => {
-  const { checkTargets } = await import("../src/executor/pen.js");
-  const canvas = { win: 7, roles: ["AXTextArea", "AXGroup", "AXGroup"] }; // PaperKitExtension: no AXWindow above
-  const row = { win: 7, roles: ["AXStaticText", "AXCell", "AXRow", "AXOutline"] };
-  const lines = [[[10, 10], [20, 20], [30, 30]]];
-  assert.equal(await checkTargets(lines, 7, async (pts) => pts.map(() => canvas)), 3);
-  const fast = { gapMs: 0 };
-  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map((_, i) => (i === 1 ? row : canvas)), fast), /point 20,20 is on AXCell/);
-  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map(() => ({ ...canvas, win: 9 })), fast), /not on the app's window/);
-  let calls = 0;
-  const menuFirst = async (pts) => (++calls === 1 ? pts.map(() => ({ win: 7, roles: ["AXMenuBar", "AXApplication"] })) : pts.map(() => canvas));
-  assert.equal(await checkTargets(lines, 7, menuFirst, fast), 3, "a transient menu-bar answer right after activation is retried");
-  const page = { ...canvas, roles: ["AXWebArea", "AXScrollArea", "AXGroup", "AXGroup", "AXTabGroup"] }, tabs = { ...canvas, roles: ["AXGroup", "AXTabGroup"] }, button = { ...canvas, roles: ["AXButton", "AXWebArea", "AXTabGroup"] };
-  assert.equal(await checkTargets(lines, 7, async (pts) => pts.map(() => page), fast), 3, "a page among several tabs of Safari");
-  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map(() => tabs), fast), /AXTabGroup/);
-  await assert.rejects(checkTargets(lines, 7, async (pts) => pts.map(() => button), fast), /AXButton/);
-});
-
-test("a failed draw step reports its error first and does not echo every point", async () => {
-  const x = new FakeExecutor();
-  x.drawFront = async () => { throw new Error("nothing drawn: test"); };
-  const res = await new Engine(x, null).plan({ app: "Notes", steps: [{ draw: LINES }] });
-  assert.deepEqual(Object.keys(res.failed).slice(0, 2), ["i", "error"]);
-  assert.deepEqual(res.failed.step, { draw: "2 stroke(s)" });
-  assert.match(res.failed.error, /nothing drawn: test/);
-});
-
-test("a stroke over a text area that holds text (a text note) is refused", async () => {
-  const { checkTargets } = await import("../src/executor/pen.js");
-  const note = { win: 7, roles: ["AXTextArea", "AXScrollArea"], text: 812 };
-  await assert.rejects(checkTargets([[[1, 1], [2, 2]]], 7, async (pts) => pts.map(() => note), { gapMs: 0 }), /text area with 812 character/);
-});
-
-test("after the user stops a delegated run, its agent's calls are refused instead of run", async () => {
-  const { Channel } = await import("../src/agent/channel.js");
-  const calls = [];
-  const rt = { call: async (name) => { calls.push(name); return { content: [{ type: "text", text: "ran" }] }; }, log() {} };
-  const runs = { runs: new Map(), active: null };
-  const ch = new Channel(rt, runs);
-  const run = new DelegateRun({ id: "s", instruction: "画一只鹈鹕", hub: {}, rt, emit() {} });
-  run.stopped = true;
-  run.result = { ok: false, state: "stopped" };
-  runs.active = run;
-  const r = await ch.call("act", { app: "Notes", steps: [{ draw: LINES }] });
-  assert.match(r.content[0].text, /The user stopped this task/);
-  run.stopped = false;
-  assert.match((await ch.call("observe", { app: "Notes" })).content[0].text, /has ended/);
-  runs.active = null;
-  assert.match((await ch.call("act", { app: "Notes", steps: [{ draw: LINES }] })).content[0].text, /needs a command-bar task/);
-  assert.equal((await ch.call("observe", { app: "Notes" })).content[0].text, "ran", "with no command-bar task, plain calls still run");
-  assert.deepEqual(calls, ["observe"]);
-});
-
-test("the native executor draws through pen.js in pixels of its last frame", async () => {
-  const { NativeExecutor } = await import("../src/executor/native.js");
-  const x = new NativeExecutor({}, () => {}, { client: { connected: false, close() {} } });
-  assert.equal(typeof x.drawFront, "function");
-  x.sizes.set("Notes", { width: 2536, height: 2604 });
-  assert.deepEqual(x.lastSize("Notes"), { width: 2536, height: 2604 });
-});
-
-test("a drawing targets the window the screenshot shows, not the app's largest window", async () => {
-  const { sameShape, settledFrame } = await import("../src/executor/pen.js");
-  const shot = { width: 2536, height: 1386 }; // a 1268x693 pt note window at 2x
-  assert.equal(sameShape(shot, { width: 1268, height: 693 }), true);
-  assert.equal(sameShape(shot, { width: 1268, height: 1302 }), false, "the main window has another shape");
-  const ids = [];
-  const note = { x: 556, y: 570, width: 1268, height: 693, id: 4242 };
-  const f = await settledFrame("Notes", { id: 4242, frameOf: async (app) => { ids.push(app); return note; }, after: 0 });
-  assert.deepEqual(f, note);
-  const { NativeExecutor } = await import("../src/executor/native.js");
-  const client = { connected: true, close() {}, call: async () => ({ png: "", width: 2536, height: 1386, window: note }) };
-  const x = new NativeExecutor({}, () => {}, { client });
-  await x.frame("com.apple.Notes");
-  assert.deepEqual(x.windows.get("com.apple.Notes"), note, "the frame's window is kept for drawing");
+test("it says so when nothing was found, the window was closed, or the program is missing", async () => {
+  const none = pretend(), closed = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [] }); if (a.picture) say({ event: "closed" }); });
+  assert.match((await runDraw({ subject: "a fox" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: no good free photo of fox/); assert.ok(none.told.at(-1).close);
+  assert.match((await runDraw({ subject: "a fox" }, { open: closed.open, ...sources })).text, /window was closed/);
+  assert.match((await runDraw({ subject: "a fox" }, { program: null })).text, /^error: the drawing program is missing/);
+  assert.match((await runDraw({ subject: "a naked man" }, { ...sources, open: () => assert.fail() })).text, /^error/);
+  assert.equal(drawProgram({ platform: "win32" }), null); assert.equal(drawProgram({ platform: "darwin", env: { JARVIS_DRAW: "/x" }, exists: (p) => p === "/x" }), "/x");
 });

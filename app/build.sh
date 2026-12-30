@@ -140,6 +140,11 @@ mkdir -p "$OUT/Contents/Helpers"
 cp "$(swift build -c release --package-path "$ROOT/ear" --show-bin-path)/JarvisEar" "$OUT/Contents/Helpers/JarvisEar"
 strip -x "$OUT/Contents/Helpers/JarvisEar"
 "${SIGN[@]}" "$OUT/Contents/Helpers/JarvisEar"
+# The drawing board's program (draw/): its own window and its own mouse in it, no permission needed.
+swift build -c release --package-path "$ROOT/draw"
+cp "$(swift build -c release --package-path "$ROOT/draw" --show-bin-path)/JarvisDraw" "$OUT/Contents/Helpers/JarvisDraw"
+strip -x "$OUT/Contents/Helpers/JarvisDraw"
+"${SIGN[@]}" "$OUT/Contents/Helpers/JarvisDraw"
 if (( EMBED_NODE )); then
   "${SIGN[@]}" --entitlements "$APP_DIR/Support/node.entitlements" "$OUT/Contents/Resources/runtime/node"
 fi

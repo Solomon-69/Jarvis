@@ -4,6 +4,7 @@ import { runGeo } from "./geo.js";
 import { krillion } from "./krillion.js";
 import { runRace } from "./race.js";
 import { runTiles } from "./tiles.js";
+import { DRAW_HELP, DRAW_PROPERTIES, runDraw, wantsPicture } from "./draw.js";
 import { platform } from "../../platform/index.js";
 import { APPEARANCE_HELP, APPEARANCE_PROPERTIES, runAppearance, wantsAppearance } from "./appearance.js";
 import { FILES_HELP, FILES_PROPERTIES, runFiles, wantsFiles } from "./files.js";
@@ -82,6 +83,7 @@ const SPECS = [
   // Always offered: a check only the user may pass can appear in any task (handover.js).
   { name: "hand_to_user", os: "both", wants: () => true, help: HANDOVER_HELP, props: HANDOVER_PROPERTIES, req: ["reason"], run: runHandover },
   { name: "login", os: "darwin", wants: () => true, help: LOGIN_HELP, props: LOGIN_PROPERTIES, req: [], run: runLogin },
+  { name: "draw_picture", os: "darwin", wants: wantsPicture, help: DRAW_HELP, props: DRAW_PROPERTIES, req: ["subject"], run: runDraw },
   { name: "keynote", os: "darwin", wants: wantsKeynote, help: KEYNOTE_HELP, props: KEYNOTE_PROPERTIES, req: ["action"], run: runKeynote },
 ];
 

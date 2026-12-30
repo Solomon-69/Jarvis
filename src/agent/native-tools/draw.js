@@ -1,0 +1,77 @@
+// "Draw a tiger": a board (Excalidraw, in a window of its own) opens at once; out of sight a free photo is found, the best of several is chosen by the
+// Mac's own picture recognition, and Jarvis draws it stroke by stroke with its own mouse. Needs no AI. Stopped, it can be gone on with.
+import { DrawingBoard, drawProgram } from "../../drawing/board.js";
+import { fetchPicture, findPictures } from "../../drawing/pictures.js";
+import { searchWords, UNFIT } from "../../drawing/words.js";
+
+const CANDIDATES = 10, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
+export const DRAW_HELP = "- `draw_picture`: `{subject, place?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen.";
+export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] } };
+const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|picture of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
+export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
+const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
+const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
+
+/** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
+export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set() }) {
+  let all = await find(subject, { signal, log });
+  const main = searchWords(subject).split(" ");
+  if (!all.length && main.length > 1) all = await find(main[0], { signal, log });
+  const fresh = all.filter((p) => !used.has(p.url)), list = (fresh.length ? fresh : all).slice(0, CANDIDATES);
+  if (!list.length) return null;
+  const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
+  let order = list;
+  if (small.some(Boolean)) {
+    const answer = board.next("looked");
+    board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main });
+    const scores = (await answer).scores ?? [];
+    order = list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0) })).sort((a, b) => b.v - a.v).map(({ p }) => p);
+  }
+  for (const p of order.slice(0, TRIES)) {
+    const bytes = await get(p, { signal }).catch(() => null);
+    if (bytes) return { picture: p, bytes };
+  }
+  return null;
+}
+
+/** Waits for the drawing's end. A stop pauses it, so that "go on" has something to go on with. */
+async function finish(rt, it, signal) {
+  const stop = () => { it.paused = true; it.board.tell({ pause: true }); }, ended = it.board.next("done", "stopped");
+  if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop, { once: true });
+  const gone = new Promise((ok) => signal?.addEventListener("abort", () => ok({ event: "paused" }), { once: true }));
+  const e = signal?.aborted ? { event: "paused" } : await Promise.race([ended, gone]);
+  signal?.removeEventListener("abort", stop);
+  if (e.event === "paused") return { app: "Drawing", text: "stopped by the user" };
+  if (rt.drawing === it) rt.drawing = null;
+  if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}.` };
+  return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : `error: the drawing could not be finished (${e.why ?? e.event})` };
+}
+
+export async function runDraw({ subject, place = "full" } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+  subject = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!subject) return { text: "error: say what to draw" };
+  if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };
+  if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
+  const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`] });
+  const old = rt.drawing;
+  if (old && !old.board.closed) {
+    if (old.paused && old.subject === subject) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return end; }
+    old.board.tell({ stop: true });
+  }
+  rt.drawing = null;
+  const boards = (rt.boards = (rt.boards ?? []).filter((b) => !b.closed));
+  while (boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
+  const board = open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+  boards.push(board);
+  const used = (rt.drawnFrom ??= new Set());
+  const chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
+  if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
+  if (board.closed) return { text: "error: the drawing window was closed" };
+  if (!chosen) { board.tell({ close: true }); return { text: `error: no good free photo of ${bare(subject)} was found to draw from, or there is no internet; try other words` }; }
+  used.add(chosen.picture.url);
+  log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
+  told(chosen.picture);
+  const it = (rt.drawing = { board, subject, picture: chosen.picture, paused: false }), end = finish(rt, it, signal);
+  board.tell({ picture: chosen.bytes.toString("base64") });
+  return end;
+}

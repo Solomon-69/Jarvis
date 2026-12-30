@@ -1,0 +1,261 @@
+// One Excalidraw board in a window of its own. Its page is private (nothing is kept, no shared room) and larger than the window: the tools lie
+// past the window's edge, so what people see is the empty white board and the drawing on it.
+// The strokes are mouse events given to this window alone: the Mac's own pointer stays free and no other app can be hit.
+import AppKit
+import WebKit
+
+final class Pane: NSWindow {
+    override var isKeyWindow: Bool { true } // the page takes strokes and letters only in a window that is in use
+    override var isMainWindow: Bool { true }
+    override var canBecomeKey: Bool { true }
+    override func noResponder(for event: Selector) {} // a letter the page has no use for comes back here; the Mac would play its alert sound
+}
+
+/// What people click and type goes to the window, never into the drawing: they can move it by any place, and nothing in it can be spoiled.
+private final class Cover: NSView {
+    override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+}
+
+final class Board: NSObject, NSWindowDelegate {
+    /// How far the page reaches past the window: left (the tools' panel), top (the tools), right and bottom (zoom, help).
+    static let past = NSEdgeInsets(top: 84, left: 300, bottom: 70, right: 60)
+    private static let address = URL(string: "https://excalidraw.com")!
+    private static let theApp = "(()=>{let n=document.querySelector('.excalidraw');const k=Object.keys(n).find(x=>x.startsWith('__reactFiber'));let f=n[k];while(f&&!(f.stateNode&&f.stateNode.scene))f=f.return;return f.stateNode})()"
+
+    let window: Pane, page: WKWebView, arrow: Arrow
+    var closed: () -> Void = {}
+    private let blank = NSView()
+    private var presses = 1
+    private var places: [String: CGPoint] = [:]
+    /// Seconds spent on each kind of step, for the log.
+    private(set) var spent: [String: Double] = [:]
+    private(set) var missed: Set<String> = []
+    private func timed<T>(_ what: String, _ work: () -> T) -> T {
+        let from = Date()
+        defer { spent[what, default: 0] += Date().timeIntervalSince(from) }
+        return work()
+    }
+
+    init(frame: NSRect, hidden: Bool, colours: [UInt32]) {
+        let setup = WKWebViewConfiguration()
+        setup.websiteDataStore = .nonPersistent()
+        setup.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
+        window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
+        page = WKWebView(frame: NSRect(x: -p.left, y: -p.top, width: size.width + p.left + p.right, height: max(980, size.height + p.top + p.bottom)), configuration: setup)
+        arrow = Arrow(frame: cover.bounds, colours: colours)
+        super.init()
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.title = "Drawing"
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .white
+        window.appearance = NSAppearance(named: .aqua)
+        window.delegate = self
+        cover.wantsLayer = true
+        cover.layer?.masksToBounds = true
+        blank.frame = cover.bounds
+        blank.wantsLayer = true
+        blank.layer?.backgroundColor = .white
+        [page, blank, arrow].forEach(cover.addSubview)
+        window.contentView = cover
+        // The page goes on at full speed when other windows lie over it.
+        let s = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+        if page.responds(to: s) {
+            typealias F = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(page.method(for: s), to: F.self)(page, s, false)
+        }
+        if hidden { window.order(.below, relativeTo: 0) } else { window.orderFrontRegardless() }
+        page.load(URLRequest(url: Self.address))
+    }
+
+    /// Before the other windows again, also out of the Dock.
+    func front() {
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        if !hidden { window.orderFrontRegardless() }
+    }
+    func windowWillClose(_ notification: Notification) { closed() }
+
+    /// The board under the white sheet: called when the first stroke is there.
+    func uncover() { DispatchQueue.main.async { self.blank.removeFromSuperview() } }
+
+    // MARK: Pointer and keys. `x`, `y`: points of the page from its top left corner.
+
+    private func send(_ t: NSEvent.EventType, _ at: CGPoint) {
+        if t == .leftMouseDown { presses += 1 }
+        let inPage = CGPoint(x: at.x, y: page.bounds.height - at.y), down = t == .leftMouseDown || t == .leftMouseDragged
+        let place = CGPoint(x: inPage.x + page.frame.minX, y: inPage.y + window.contentView!.bounds.height - page.frame.maxY)
+        guard let e = NSEvent.mouseEvent(with: t, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                         context: nil, eventNumber: presses, clickCount: t == .leftMouseDown || t == .leftMouseUp ? 1 : 0, pressure: down ? 1 : 0) else { return }
+        switch t {
+        case .leftMouseDown: page.mouseDown(with: e)
+        case .leftMouseUp: page.mouseUp(with: e)
+        case .leftMouseDragged: page.mouseDragged(with: e)
+        default: page.mouseMoved(with: e)
+        }
+    }
+
+    /// One stroke through these points of the board; `slow`: the wait between two of them. Returns when the page has taken it.
+    func stroke(_ points: [CGPoint], ends: CGPoint? = nil, slow: TimeInterval = 0) {
+        let p = Self.past, all = points.map { CGPoint(x: $0.x + p.left, y: $0.y + p.top) }, end = ends.map { CGPoint(x: $0.x + p.left, y: $0.y + p.top) } ?? all.last!
+        DispatchQueue.main.sync { arrow.goal = points[0]; send(.leftMouseDown, all[0]) }
+        for (i, q) in all.enumerated().dropFirst() {
+            if slow > 0 { Thread.sleep(forTimeInterval: slow) }
+            DispatchQueue.main.sync { arrow.goal = points[i]; send(.leftMouseDragged, i == all.count - 1 ? end : q) }
+        }
+        if slow > 0 { Thread.sleep(forTimeInterval: slow) }
+        DispatchQueue.main.sync { send(.leftMouseUp, end) }
+        timed("taken") { taken() }
+    }
+
+    private func click(_ at: CGPoint) { DispatchQueue.main.sync { send(.mouseMoved, at); send(.leftMouseDown, at); send(.leftMouseUp, at) } }
+
+    private func key(_ code: UInt16, _ letter: String) {
+        DispatchQueue.main.sync {
+            page.inputContext?.activate()
+            for t in [NSEvent.EventType.keyDown, .keyUp] {
+                guard let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                               context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code) else { continue }
+                if t == .keyDown { page.keyDown(with: e) } else { page.keyUp(with: e) }
+            }
+        }
+    }
+
+    private func type(_ words: String) {
+        DispatchQueue.main.sync {
+            page.inputContext?.activate()
+            page.perform(NSSelectorFromString("selectAll:"), with: nil)
+            let s = NSSelectorFromString("insertText:replacementRange:")
+            guard page.responds(to: s) else { return }
+            typealias F = @convention(c) (AnyObject, Selector, Any, NSRange) -> Void
+            unsafeBitCast(page.method(for: s), to: F.self)(page, s, words, NSRange(location: NSNotFound, length: 0))
+        }
+    }
+
+    /// Waits until the page has taken every stroke sent so far: the pointer goes exactly as fast as the board can follow.
+    func taken() {
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { [page] in
+            let s = NSSelectorFromString("_doAfterProcessingAllPendingMouseEvents:")
+            if page.responds(to: s) {
+                typealias F = @convention(c) (AnyObject, Selector, @escaping @convention(block) () -> Void) -> Void
+                unsafeBitCast(page.method(for: s), to: F.self)(page, s) { done.signal() }
+            } else { page.evaluateJavaScript("1") { _, _ in done.signal() } }
+        }
+        _ = done.wait(timeout: .now() + 10)
+    }
+
+    // MARK: Looking at the page. Nothing in it is changed by code.
+
+    func ask(_ js: String) -> String {
+        let done = DispatchSemaphore(value: 0)
+        var answer = ""
+        DispatchQueue.main.async { [page] in page.evaluateJavaScript("String(\(js))") { r, _ in answer = r as? String ?? ""; done.signal() } }
+        _ = done.wait(timeout: .now() + 10)
+        return answer
+    }
+    func state(_ what: String) -> String { ask("\(Self.theApp).state.\(what)") }
+    var strokesThere: Int { Int(ask("\(Self.theApp).scene.getNonDeletedElements().length")) ?? -1 }
+    /// Where the newest strokes begin, as "x y".
+    func newest(_ n: Int) -> [CGPoint] {
+        ask("\(Self.theApp).scene.getNonDeletedElements().slice(-\(n)).map(e=>e.x+' '+e.y).join(';')").split(separator: ";").compactMap {
+            let v = $0.split(separator: " ").compactMap { Double($0) }
+            return v.count == 2 ? CGPoint(x: v[0] - Self.past.left, y: v[1] - Self.past.top) : nil
+        }
+    }
+    /// What the page complains about, in its own words; empty when all is well.
+    var warning: String {
+        ask("[\(Self.theApp).state.errorMessage||'',...[...document.querySelectorAll('.Modal,.Toast,.collab-errors-button,[class*=alertalert]')].map(e=>(e.innerText||e.title||e.className).trim())].filter(Boolean).join(' | ')")
+    }
+
+    /// Why the board is not ready, for the log.
+    var mood: String { ask("(s=>[s.activeTool.type,s.activeTool.locked,s.currentItemRoundness,s.currentItemRoughness,s.currentItemStrokeColor,s.openMenu,s.openPopup].join(' '))(\(Self.theApp).state)+' '+document.title+' '+innerWidth+'x'+innerHeight") }
+
+    @discardableResult
+    func until(_ seconds: Double, _ ok: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !ok() {
+            if Date() > end { return false }
+            Thread.sleep(forTimeInterval: 0.002)
+        }
+        return true
+    }
+
+    // MARK: The tools
+
+    enum Tool: String { case rectangle, ellipse, freedraw
+        var key: (UInt16, String) { switch self { case .rectangle: (15, "r"); case .ellipse: (31, "o"); case .freedraw: (35, "p") } } }
+    private(set) var tool: Tool?
+
+    /// Ready to draw: the page is there, the tool stays chosen after a stroke, edges are sharp and straight, shapes have no outline.
+    func ready(within seconds: Double) -> Bool {
+        guard until(seconds, { ask("!!document.querySelector('[data-testid=toolbar-rectangle]')") == "true" && !state("isLoading").hasPrefix("t") }) else { return false }
+        choose(.rectangle)
+        press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" }
+        press("[data-testid=sharp],[title=Sharp] input") { self.state("currentItemRoundness") == "sharp" }
+        press("[title=Architect] input") { self.state("currentItemRoughness") == "0" }
+        colour("transparent", line: true)
+        taken()
+        return state("activeTool.locked") == "true" && state("currentItemRoughness") == "0" && state("currentItemStrokeColor") == "transparent"
+    }
+
+    func choose(_ t: Tool) {
+        guard tool != t else { return }
+        for _ in 0..<5 {
+            timed("tool") { key(t.key.0, t.key.1); _ = until(0.5) { state("activeTool.type") == t.rawValue } }
+            if state("activeTool.type") == t.rawValue { break }
+        }
+        tool = t
+    }
+
+    /// Clicks on something the page shows, at a part of its width, until it has had its effect.
+    @discardableResult
+    func press(_ what: String, nth: Int = 0, part: Double = 0.5, _ worked: () -> Bool) -> Bool {
+        let name = "\(tool?.rawValue ?? "") \(what) \(nth) \(part)"
+        for _ in 0..<4 {
+            if places[name] == nil {
+                let v = ask("(()=>{const e=document.querySelectorAll('\(what)')[\(nth)],o=e&&(e.type=='range'?e:e.closest('label,button')||e),r=o&&o.getBoundingClientRect();return r&&r.width?(r.x+r.width*\(part))+' '+(r.y+r.height/2):''})()").split(separator: " ").compactMap { Double($0) }
+                if v.count == 2 { places[name] = CGPoint(x: v[0], y: v[1]) }
+            }
+            if let at = places[name] { click(at); taken() }
+            if timed("press", { until(0.25, worked) }) { return true }
+            places[name] = nil
+            missed.insert(name + " " + state("currentItemOpacity"))
+        }
+        return worked()
+    }
+
+    /// `part`: 30, 50 or 100 per cent.
+    func opacity(_ part: Int) { press("input[type=range]", part: min(0.999, Double(part) / 100)) { self.state("currentItemOpacity") == "\(part)" } }
+    func width(_ n: Int) { press("[data-testid^=strokeWidth]", nth: n) { self.state("currentItemStrokeWidthKey") == ["thin", "medium", "bold"][n] } }
+
+    /// The next colour, typed into the panel like by hand: the panel's button, the code, the button again.
+    @discardableResult
+    func colour(_ code: String, line: Bool) -> Bool {
+        let now = line ? "currentItemStrokeColor" : "currentItemBackgroundColor", field = "document.querySelector('.color-picker-input')"
+        for _ in 0..<3 {
+            if state(now).lowercased() == code { return true }
+            let title = line ? "stroke" : "background", name = "\(tool == .freedraw) colour \(title)"
+            if places[name] == nil {
+                let v = ask("(()=>{const e=[...document.querySelectorAll('button')].find(b=>/\(title) color picker/i.test(b.title+(b.getAttribute('aria-label')||''))),r=e&&e.getBoundingClientRect();return r&&r.width?(r.x+r.width/2)+' '+(r.y+r.height/2):''})()").split(separator: " ").compactMap { Double($0) }
+                if v.count == 2 { places[name] = CGPoint(x: v[0], y: v[1]) }
+            }
+            guard let button = places[name] else { continue }
+            timed("button") { click(button) }
+            var v: [Double] = []
+            guard timed("field", { until(0.6, { v = ask("(e=>{const r=e&&e.getBoundingClientRect();return r&&r.width?(r.x+r.width-6)+' '+(r.y+r.height/2)+(document.activeElement===e?' 1':' 0'):''})(\(field))").split(separator: " ").compactMap { Double($0) }; return v.count == 3 }) }) else { places[name] = nil; continue }
+            if v[2] == 0 {
+                click(CGPoint(x: v[0], y: v[1]))
+                timed("focus") { _ = until(0.4) { ask("document.activeElement===\(field)") == "true" } }
+            }
+            type(code.hasPrefix("#") ? String(code.dropFirst()) : code)
+            timed("typed") { _ = until(0.4) { state(now).lowercased() == code } }
+            click(button)
+            timed("closed") { taken(); _ = until(0.4) { ask("!\(field)") == "true" } }
+        }
+        return state(now).lowercased() == code
+    }
+}
