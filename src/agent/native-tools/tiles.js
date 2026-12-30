@@ -3,6 +3,7 @@
 import { frontApp } from "../../executor/pen.js";
 import { playTiles } from "../../games/tiles/player.js";
 import { runWebGo } from "../live/web-tools.js";
+import { showOpenTab } from "./open-tab.js";
 
 const GAME = "https://play2048.co", OPEN_MS = 12_000, POLL_MS = 500, LONGEST_MS = 40 * 60_000, AFTER_MS = 1200, LOST = 8;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -24,12 +25,13 @@ async function pressed(x, app, names) {
   return true;
 }
 
-export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebGo, front = frontApp, wait = sleep, play = playTiles, now = Date.now } = {}) {
+export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebGo, back = showOpenTab, front = frontApp, wait = sleep, play = playTiles, now = Date.now } = {}) {
   const x = rt?.engine?.x ?? rt?.executor;
   if (typeof x?.capture !== "function" || typeof x?.key !== "function") return { text: "error: no keys can be pressed here" };
   const stopped = () => signal?.aborted === true, page = async (app) => String((await x.page?.(app).catch(() => null))?.url ?? "");
   let app = (await front().catch(() => null))?.name ?? "Safari", r = null, moves = 0, goal = until, lost = 0;
-  if (!/\b2048\b|play2048/i.test(await page(app))) { const o = await go({ url: GAME }, { rt }); if (/^error/.test(o?.text ?? "")) return { text: o.text }; app = o?.app ?? "Safari"; }
+  if (!/\b2048\b|play2048/i.test(await page(app)) && await back("play2048.co")) app = "Safari";
+  else if (!/\b2048\b|play2048/i.test(await page(app))) { const o = await go({ url: GAME }, { rt }); if (/^error/.test(o?.text ?? "")) return { text: o.text }; app = o?.app ?? "Safari"; }
   const begun = now();
   while (!stopped()) { // until the page has drawn its board
     // The page lies over the board. A won game goes on: a new one would throw it away. Only one that is over is begun again.

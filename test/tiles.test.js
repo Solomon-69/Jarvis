@@ -41,7 +41,7 @@ test("the words, and how far", () => {
   for (const w of ["How do I play 2048?", "What is 2048 minus 12", "Make a 2048 game", "Open a video of 2048"]) assert.equal(wantsTiles(w), null, w);
 });
 test("it opens the game when another page is in front, and says what it reached", async () => {
-  const gone = [], x = { ax: async () => "", capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://example.com" }) }, o = { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), go: async (a) => { gone.push(a.url); return { app: "Safari" }; }, wait: async () => {} };
+  const gone = [], x = { ax: async () => "", capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://example.com" }) }, o = { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), go: async (a) => { gone.push(a.url); return { app: "Safari" }; }, wait: async () => {}, back: async () => false };
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [11], biggest: 2048, moves: 900 }) })).text, /^ok: I made the 2048 tile in 900 moves/); assert.equal(gone.length, 1);
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [9], biggest: 512, moves: 9, lost: true }) })).text, /^error: the board can no longer be read/);
 });
@@ -49,7 +49,7 @@ test("a won game goes on to the next tile and is never thrown away; one that is 
   const run = async (until, buttons, seen) => {
     const hit = []; let open = buttons;
     const x = { capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://play2048.co/" }), ax: async () => (open ? buttons : ""), op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), clickPoint: async (_, p) => { hit.push(p[0]); open = false; } }, goals = [];
-    const r = await runTiles({ until }, { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, play: async (_, _a, o) => { goals.push(o.until); return seen.shift(); } });
+    const r = await runTiles({ until }, { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, back: async () => false, play: async (_, _a, o) => { goals.push(o.until); return seen.shift(); } });
     return [hit, goals, r.text];
   };
   const [a, ga, ta] = await run(2048, "12 button Start Over\n13 button Keep Going", [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 50 }]); assert.deepEqual([a, ga], [[13], [2048, 4096]]); assert.match(ta, /^ok: I made the 4096 tile in 50 moves/);
