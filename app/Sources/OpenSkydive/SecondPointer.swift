@@ -1,6 +1,6 @@
 // The agent's own pointer beside the person's: a drop of the brand's sky (of orange with Claude) on a glass pane over the screen, which lets every click through.
 // The person's mouse is never moved. Clicks go to the app itself and wait for nothing drawn here; this only shows where they land.
-// On its way it stretches along the line and grows thin, and where it arrives it squashes a little and settles (PointerStretch).
+// On a longer way it is a thin drop, arrives as a dot and grows out of it again (PointerDrop); on a short one it only stretches (PointerStretch).
 import AppKit
 
 @MainActor
@@ -11,7 +11,8 @@ final class SecondPointer: NSObject {
     private var path = PointerPath(from: .zero, to: .zero), start: CFTimeInterval = 0
     private var at: CGPoint?
     private var working = false
-    private var stretch = PointerStretch()
+    private var stretch = PointerStretch(), way = PointerDrop()
+    private let dart = CAShapeLayer(), ring = CAShapeLayer()
     private static let scale: CGFloat = 1.15
     /// Its own colours, for a part that runs beside another (SecondPointers); nil: those of the app now.
     private let paint: BrandPalette.Mark?
@@ -32,6 +33,7 @@ final class SecondPointer: NSObject {
         let size = BluePointer.size, paint = paint ?? (BrandTheme.shared.isClaude ? BrandPalette.orangeMark : BrandPalette.blueMark)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         drop.contents = BrandMark.pointerImage(size: CGSize(width: size.width * 2, height: size.height * 2), tip: CGPoint(x: BluePointer.tip.x * 2, y: BluePointer.tip.y * 2), paint: paint)
+        dart.fillColor = CGColor(srgbRed: CGFloat(paint.azure >> 16 & 255) / 255, green: CGFloat(paint.azure >> 8 & 255) / 255, blue: CGFloat(paint.azure & 255) / 255, alpha: 1)
         CATransaction.commit()
     }
 
@@ -43,8 +45,9 @@ final class SecondPointer: NSObject {
         if at == nil { fade(out: false) }
         path = PointerPath(from: from, to: point, speed: speed)
         start = CACurrentMediaTime()
-        if calm || hypot(point.x - from.x, point.y - from.y) < 3 { link?.invalidate(); link = nil; stretch = PointerStretch(); return draw(point) }
+        if calm || hypot(point.x - from.x, point.y - from.y) < 3 { link?.invalidate(); link = nil; stretch = PointerStretch(); way = PointerDrop(); return draw(point) }
         stretch.begin(from: from, to: point, length: path.length)
+        way.begin(path)
         guard link == nil else { return }
         let l = screen.displayLink(target: self, selector: #selector(frame(_:)))
         l.add(to: .main, forMode: .common)
@@ -54,21 +57,29 @@ final class SecondPointer: NSObject {
     @objc private func frame(_ l: CADisplayLink) {
         let gone = CACurrentMediaTime() - start
         stretch.move(gone)
-        draw(path.point(after: gone))
-        if gone > path.length, stretch.isStill(gone) { stretch.amount = 0; draw(path.to); l.invalidate(); link = nil }
+        draw(way.head(gone), gone)
+        if gone > path.length, stretch.isStill(gone), way.isStill(gone) { stretch.amount = 0; draw(path.to); l.invalidate(); link = nil }
     }
 
-    private func draw(_ p: CGPoint) {
+    /// `gone`: seconds since it left; nil when it stands still.
+    private func draw(_ p: CGPoint, _ gone: TimeInterval? = nil) {
         at = p
         guard let panel, let top = NSScreen.screens.first?.frame.maxY else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        drop.position = CGPoint(x: p.x - panel.frame.minX, y: top - p.y - panel.frame.minY)
-        drop.setAffineTransform(stretch.transform.scaledBy(x: Self.scale, y: Self.scale))
+        func here(_ q: CGPoint) -> CGPoint { CGPoint(x: q.x - panel.frame.minX, y: top - q.y - panel.frame.minY) }
+        let size = gone.map(way.arrow) ?? 1, line = gone.flatMap(way.outline), wave = gone.flatMap(way.ring)
+        drop.position = here(p)
+        drop.isHidden = size < 0.05
+        drop.setAffineTransform((size < 1 ? .identity : stretch.transform).scaledBy(x: Self.scale * max(0.05, size), y: Self.scale * max(0.05, size)))
+        dart.isHidden = line == nil
+        if let line { dart.path = PointerDrop.shape(head: here(line.head), tail: here(line.tail)) }
+        ring.isHidden = wave == nil
+        if let wave { let c = here(path.to); ring.path = CGPath(ellipseIn: CGRect(x: c.x - wave.radius, y: c.y - wave.radius, width: 2 * wave.radius, height: 2 * wave.radius), transform: nil); ring.opacity = Float(wave.strength) }
         CATransaction.commit()
     }
 
     private func fade(out: Bool) {
-        drop.opacity = out ? 0 : 1 // Core Animation's own quarter second
+        for l in [drop, dart, ring] as [CALayer] where out || l !== ring { l.opacity = out ? 0 : 1 } // Core Animation's own quarter second
         guard out else { return }
         at = nil
         link?.invalidate()
@@ -90,7 +101,9 @@ final class SecondPointer: NSObject {
             drop.anchorPoint = CGPoint(x: tip.x / size.width, y: 1 - tip.y / size.height)
             drop.contentsGravity = .resizeAspect
             drop.opacity = 0
-            v.layer?.addSublayer(drop)
+            dart.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor; dart.lineWidth = 1; dart.lineJoin = .round; dart.isHidden = true; dart.opacity = 0
+            ring.fillColor = nil; ring.strokeColor = NSColor.white.cgColor; ring.lineWidth = 1.5; ring.isHidden = true
+            for l in [ring, dart, drop] as [CALayer] { v.layer?.addSublayer(l) }
             panel = p
             recolour()
         }
