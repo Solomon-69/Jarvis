@@ -334,13 +334,20 @@ async function setPin(x, app, step, how = {}) {
 }
 
 /** Makes the map small again when it lies open over the street picture; true when it did. A click beside it is what closes it. */
-export async function closeMap(x, app) {
-  const box = await boxOf(x, app).catch(() => null);
-  if (!box || box.width < box.window * OPEN) return false;
-  const w = await x.windowFrame(app);
-  await x.clickPoint(app, [w.x + w.width * 0.2, w.y + w.height * 0.27]);
-  await sleep(GROW_MS);
-  return true;
+export async function closeMap(x, app, { tries = 5, wait = sleep } = {}) {
+  let was = false;
+  // One click beside it often only takes the pointer off the map, the next one closes it: it was said to be closed and stood open, and the arrow
+  // keys of the next drive moved the map, not the car (30 Dec 2026: Lombok was seen, Papua was pinned, 807 points). So it is looked at each time.
+  for (let n = 0; n <= tries; n++) {
+    const box = await boxOf(x, app).catch(() => null);
+    if (!box || box.width < box.window * OPEN) return was;
+    was = true;
+    if (n === tries) break;
+    const w = await x.windowFrame(app);
+    await x.clickPoint(app, [w.x + w.width * 0.2, w.y + w.height * (0.27 + 0.03 * (n % 3))]);
+    await wait(GROW_MS);
+  }
+  throw new Error("the game's map does not close");
 }
 
 const HALF = Math.PI / 180, toY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * HALF) / 2)), fromY = (y) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / HALF;
