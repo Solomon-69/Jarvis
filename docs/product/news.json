@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.4",
+  "line": "2048 is played faster and further, and Krillion waits for the day's answers.",
+  "changes": [
+   "2048: about a fifth faster for each move, and it no longer loses the board at the 4096 tile. In a test it reached 8192.",
+   "Krillion: your one daily game is only played once two pages agree on all seven answers. Until then Jarvis says so. The free Endless Dives can be played at any time.",
+   "PolyTrack: after a crash the car goes back to the last checkpoint at once instead of standing at the wall, and another way through that part is tried. It still crashes in most races."
+  ]
+ },
+ {
   "version": "3.3",
   "line": "Say \"finish the race in PolyTrack\" and Jarvis drives over the line.",
   "changes": [

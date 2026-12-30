@@ -110,7 +110,7 @@ enum FrameCapture {
         return String(h, radix: 16)
     }
 
-    private static func encodePNG(_ image: CGImage) throws -> Data {
+    static func encodePNG(_ image: CGImage) throws -> Data {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
             throw NativeError.failed("failed to create PNG encoder")

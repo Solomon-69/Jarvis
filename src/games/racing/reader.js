@@ -8,6 +8,7 @@ const digits = (t) => t.replace(/з/g, "3").replace(/(^|[^\p{L}\d])(?:ll|[DOUo])
 /** Where PolyTrack writes them, along the bottom of the window: checkpoint, clock, speed. Each by itself: in one strip the small count gets
  * lost beside the tall clock. The whole picture when the hands cannot read a part. */
 export const PLACES = [[0.03, 0.9, 0.13, 1], [0.4, 0.9, 0.6, 1], [0.9, 0.92, 1, 1]];
+// Not from the running view (LiveView): 119 ms instead of 319, but with it three races in Safari took 67, 106 and 78 s instead of 53, 44 and 64 (30 Dec 2026).
 export const look = async (x, app) => (x.figures ? x.figures(app, PLACES) : x.screenText(app));
 
 /** {ms, checkpoint, of, kmh}: null for what is not to be read. The running clock is the tallest one: records beside it are written smaller. */

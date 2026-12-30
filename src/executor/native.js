@@ -161,7 +161,9 @@ export class NativeExecutor extends NativeInput {
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
   async screenText(app) { return this.capture(app, true); }
   /** The figures a game writes in some parts of its window ([[left, top, right, bottom], …], 0 to 1), as they stand: {text, width, height}. */
-  async figures(app, areas) { return this.op("frame", { app, figures: areas.flat(), format: "jpeg", quality: 0.1 }); }
+  async figures(app, areas, { live = false } = {}) { return this.op("frame", { app, figures: areas.flat(), format: "jpeg", quality: 0.1, ...(live && { live }) }); }
+  /** The window as it is this moment, small, from a view that keeps running: for a game that is looked at many times a second. Not for coordinates. */
+  async glance(app, maxWidth) { const r = await this.op("frame", { app, max_width: maxWidth, live: true }); return { png: Buffer.from(r.png, "base64"), width: r.width, height: r.height }; }
 
   async capture(app, ocr = false, maxWidth, format, quality) {
     const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });

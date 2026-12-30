@@ -25,4 +25,4 @@ export function colours(im, b) {
 }
 /** One place as a part of the window, for reading its number. */
 export const area = (im, b, i) => { const p = place(b, i); return [p.x / im.width, p.y / im.height, (p.x + p.s) / im.width, (p.y + p.s) / im.height]; };
-export const picture = async (x, app, width) => decodePng((await x.capture(app, false, width)).png);
+export const picture = async (x, app, width) => decodePng((x.glance && width < 1000 ? await x.glance(app, width) : await x.capture(app, false, width)).png);
