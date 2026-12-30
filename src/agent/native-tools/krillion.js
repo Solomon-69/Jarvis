@@ -50,6 +50,12 @@ export function agreed(lists) {
     const k = plain(q), e = all.get(k) ?? { question: q, answers: new Map() }, one = e.answers.get(plain(a)) ?? { answer: a, from: [] };
     one.from.push(name); e.answers.set(plain(a), one); all.set(k, e);
   }
+  // "a movie genre" and "a film genre": one page's own wording of a question the others have too, known by the same answer
+  const many = [...all.values()].filter((e) => [...e.answers.values()].some((a) => a.from.length > 1));
+  for (const [k, e] of all) {
+    const [only, more] = [...e.answers.entries()], twin = !more && only[1].from.length === 1 && many.find((o) => o !== e && o.answers.has(only[0]) && !o.answers.get(only[0]).from.includes(only[1].from[0]));
+    if (twin) { twin.answers.get(only[0]).from.push(...only[1].from); all.delete(k); }
+  }
   return [...all.values()].map(({ question, answers }) => {
     const [best, second] = [...answers.values()].sort((a, b) => b.from.length - a.from.length);
     return { question, answer: best.answer, from: best.from, ...(second && { other: second.answer }) };
@@ -60,6 +66,14 @@ async function read(url, signal) {
   const r = await fetch(url, { headers: { "user-agent": AGENT, accept: "text/html" }, redirect: "follow", signal: AbortSignal.any([AbortSignal.timeout(WAIT_MS), ...(signal ? [signal] : [])]) });
   return r.ok ? (await r.text()).slice(0, MOST) : "";
 }
+
+const QUESTIONS = 7, SURE = 2, OUT_UTC = [5, 30]; // 30 December 2026: the first page had them at 5:23, the second at 5:29, the others at 5:51 and 6:47 UTC
+/** Are the day's answers out: two pages at least that say the same for all seven questions? */
+export const complete = (best) => best.filter((b) => b.from.length >= SURE).length >= QUESTIONS;
+const usual = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), ...OUT_UTC)).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" });
+/** What Jarvis is told when they are not: the game can be played once a day (30 December 2026: played at 6:01 with its own guesses, 520 of 700). */
+const notOut = (now, had) => `error: today's Krillion answers are not out yet (${had} of ${QUESTIONS} are told by two pages). Do not play now: there is one try a day. `
+  + `Say in one sentence that the answers are not out yet, usually from about ${usual(now)}, and offer to play then. Only when the user has said to play anyway, or without the answers, think of the rarest right answers yourself`;
 
 const AHEAD_MS = 10 * 60_000;
 let ahead = null;
@@ -85,8 +99,9 @@ async function answers(args = {}, { signal, get = read, now = new Date() } = {})
     return { name: p.name, pairs: pairsIn(html) };
   }))).filter((l) => l?.pairs.length);
   if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user");
-  if (!lists.length) return `error: no page has the answers for ${month} ${day.day} yet; think of the rarest right answers yourself`;
+  if (!lists.length) return isToday ? notOut(now, 0) : `error: no page has the answers for ${month} ${day.day}`;
   const best = agreed(lists);
+  if (isToday && !complete(best)) return notOut(now, best.filter((b) => b.from.length >= SURE).length);
   return `ok: Krillion, ${month} ${day.day} ${day.year}, from ${lists.map((l) => l.name).join(", ")}. The answer worth 100 for each question (match it by its words, the order in the game may differ):\n`
     + best.map((b, i) => `${i + 1}. ${b.question} -> ${b.answer}${b.from.length > 1 ? "" : ` (only ${b.from[0]})`}${b.other ? ` (another page: ${b.other})` : ""}`).join("\n");
 }
