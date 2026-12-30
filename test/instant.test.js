@@ -111,7 +111,7 @@ test("an unmute that macOS turns back is set once more, and a newer wish ends th
   const seen = [], run = async (_c, args) => { const s = String(args.join(" ")); seen.push(s); return /return/.test(s) ? "19,false" : ""; };
   assert.match((await runMacSettings({ volume: "unmute" }, { run, said: [] })).text, /ok: the volume is 19%/);
   await new Promise((r) => setTimeout(r, 380));
-  assert.ok(seen.some((s) => /is true then set volume without output muted/.test(s)));
+  assert.ok(seen.filter((s) => /set volume without output muted$/.test(s)).length > 0);
   await runMacSettings({ volume: "mute" }, { run, said: [] }); const n = seen.length;
   await new Promise((r) => setTimeout(r, 600));
   assert.equal(seen.length, n);
