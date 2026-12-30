@@ -69,3 +69,9 @@ test("a key the page did not take is seen; a tile whose number cannot be read is
   const x = { capture: async () => ({ png: encodePng({ data, width: W, height: H }) }), figures: async () => ({ text: [] }) }, board = [12, 11, 0, 0, 0, 1, ...Array(10).fill(0)];
   assert.equal(await readBoard(x, "Safari"), null, "2048 with a number nobody can read"); assert.deepEqual((await readBoard(x, "Safari", [[12, 11, ...Array(14).fill(0)]])).cells, board);
 });
+
+test("4096 and 8192 have the same pale colour and are told apart by their digits (a picture of the real page)", async () => {
+  const { paleNumber } = await import("../src/games/tiles/board.js"), { decodePng } = await import("../src/executor/native/png.js"), { readFileSync } = await import("node:fs");
+  const im = decodePng(readFileSync(new URL("./fixtures/2048-pale.png", import.meta.url))), b = { left: 0, top: 0, side: im.width };
+  assert.deepEqual([12, 13, 15].map((i) => paleNumber(im, b, i)), [12, 13, null]);
+});

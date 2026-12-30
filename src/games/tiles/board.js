@@ -26,3 +26,22 @@ export function colours(im, b) {
 /** One place as a part of the window, for reading its number. */
 export const area = (im, b, i) => { const p = place(b, i); return [p.x / im.width, p.y / im.height, (p.x + p.s) / im.width, (p.y + p.s) / im.height]; };
 export const picture = async (x, app, width) => decodePng((x.glance && width < 1000 ? await x.glance(app, width) : await x.capture(app, false, width)).png);
+
+// 4096 and 8192 have the very same pale grey, and a number that can hardly be seen (30 Dec 2026): told apart by the shape of its digits.
+const SHAPES = { 12: "011011101110001011101010100101001110101110110110111010110110100101101010011011110000010001000110", 13: "111001101110011010111110101110111110001010100011101100101110011010110010010011100110001001001111" };
+const INK = 9, COLS = 16, ROWS = 6, ALIKE = 0.2;
+/** The digits of a pale place as a small pattern of 0 and 1 within their own edges, or null when there are none. */
+export function digits(im, b, i) {
+  const n = im.data.length / (im.width * im.height), p = place(b, i), px = (x, y) => im.data[(Math.round(y) * im.width + Math.round(x)) * n], at = [];
+  for (let y = Math.ceil(p.y + p.s * 0.25); y < p.y + p.s * 0.75; y++) for (let x = Math.ceil(p.x + p.s * 0.1); x < p.x + p.s * 0.9; x++) if (px(p.x + p.s * 0.06, y) - px(x, y) > INK) at.push([x, y]);
+  if (at.length < 20) return null;
+  const xs = at.map((a) => a[0]), ys = at.map((a) => a[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1, full = Array(COLS * ROWS).fill(0);
+  for (const [x, y] of at) full[Math.floor(((y - y0) / h) * ROWS) * COLS + Math.floor(((x - x0) / w) * COLS)]++;
+  return full.map((v) => (v > (w * h) / (COLS * ROWS) / 2 ? "1" : "0")).join("");
+}
+/** 12 for 4096, 13 for 8192, null for anything else. */
+export function paleNumber(im, b, i, known = SHAPES) {
+  const d = digits(im, b, i), miss = (s) => [...s].filter((v, k) => v !== d[k]).length / s.length;
+  const best = d && Object.entries(known).map(([v, s]) => [Number(v), miss(s)]).sort((a, c) => a[1] - c[1])[0];
+  return best && best[1] < ALIKE ? best[0] : null;
+}

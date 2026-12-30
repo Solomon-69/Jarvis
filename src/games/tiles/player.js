@@ -1,6 +1,6 @@
 // Plays 2048 in the real window. The rules say what each push gives, so a picture only has to show the one tile that is new; the colour of a tile
 // seen for the first time is learned from the push that made it. Numbers are read (slowly) only at the start and when something does not fit.
-import { area, colours, findBoard, picture } from "./board.js";
+import { area, colours, digits, findBoard, paleNumber, picture } from "./board.js";
 import { bestWay, move } from "./solver.js";
 
 const WIDTH = 735, READ_WIDTH = 1470, SEEN_MS = 1500, POLL_MS = 12, FAR = 34, FITS = 18, SMALL = 14, AGAIN = 3, TAKEN_MS = 450;
@@ -25,7 +25,8 @@ export async function readBoard(x, app, kept = []) {
   const page = PAGES.reduce((a, b) => (sum(b) < sum(a) ? b : a)), small = page === DARK ? [...page, PALE] : [...page], known = [...small], cells = [];
   for (const [i, c] of seen.entries()) {
     let v = nearest(small, c, SMALL);
-    if (v === null) {
+    if (v === PALE[1] && page === DARK && digits(im, b, i)) { v = paleNumber(im, b, i); if (v !== null) known.push([c, v]); } // 8192 looks the same
+    else if (v === null) {
       const said = (await x.figures(app, [area(im, b, i)]).catch(() => null))?.text?.map((l) => Number(String(l.text).replace(/\D/g, ""))) ?? [], n = said.find((s) => s >= 2 && Number.isInteger(Math.log2(s)));
       if (n) known.push([c, v = Math.log2(n)]);
     }

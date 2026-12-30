@@ -37,6 +37,7 @@
 // These endpoints drive the desktop, so browsers are refused: any request with an Origin header,
 // and POSTs that are not application/json (no CORS-simple form posts).
 
+import { longNow } from "./long.js";
 import { fromClaude } from "../claude-caller.js";
 import { remembered, setRemembered } from "./native-tools/remember.js";
 import { onlyBegun } from "./intent.js";
@@ -97,6 +98,9 @@ export async function agentRoute(req, res, url, runs) {
       const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
       const [shots, lookedUp] = await Promise.all([withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log), body.provider ? null : runs.lookahead.take(body.instruction)]);
       const context = lookedUp ? { ...shots, lookedUp } : shots;
+      // A game that Jarvis plays has the floor: a question beside it does not end it, and what else comes pauses it first (long.js).
+      const beside = body.provider || !longNow(runs) ? null : await runs.said(runs.active.id, body.instruction, context);
+      if (beside) return json(res, 200, { run_id: beside.id, thread_id: beside.threadId });
       const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       if (body.heard_ms > 0) { if (run.stages) run.stages.heard = Math.round(body.heard_ms); runs.rt.log?.(`voice: asked ${Math.round(body.heard_ms)} ms after the last word`); }
       await byClaude(runs, run, req); // before the answer: a script that has it hangs up, and nobody is there to be looked at

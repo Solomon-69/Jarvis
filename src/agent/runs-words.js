@@ -94,7 +94,7 @@ export class RunWords extends RunBrains {
   // Resolves with the run that carries the words; null when "stop" came first.
   async said(id, text, context) {
     const turn = this.turns = (this.turns ?? 0) + 1;
-    const game = longNow(this) ? await duringLong(this, text, context, { plan: (t) => instantPlan(t, { owner: this.rt.cfg?.agent?.github }), beside: besideRun }) : null; // 2048, a race: never waited for
+    const game = longNow(this) ? await duringLong(this, text, context, { plan: (t) => instantPlan(t, { owner: this.rt.cfg?.agent?.github }), aside: besideRun }) : null; // 2048, a race: never waited for
     if (game) return game.run;
     const at0 = haltsNow(text) ? this.find(id) : null;
     if (at0 && !at0.result && !at0.instant) { this.talkedAt = Date.now(); this.rt.log?.("agent: told to stop"); return this.stop(id); } // halt.js: no model is asked

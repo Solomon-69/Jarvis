@@ -4,18 +4,28 @@
 import { haltsNow } from "./halt.js";
 import { answerTo, tellAside } from "./aside.js";
 
-const LONG = new Set(["tiles", "race"]), BESIDE = new Set(["mac_settings", "calculate"]); // what needs neither the keys nor the window in front
+const LONG = new Set(["tiles", "race"]);
+/** What needs neither the keys nor the window in front: a game goes on beside it. */
+const beside = (c) => c.name === "mac_settings" || c.name === "calculate" || (c.name === "mac" && /^(?:brightness|night_shift|wifi|bluetooth|focus)$/.test(c.args?.do ?? ""));
 const KEEP_MS = 30 * 60_000, LOOK_MS = 400, OFFER_MS = 10 * 60_000;
 const plain = (text) => String(text ?? "").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/^\s*(?:(?:hey )?jarvis |please |now |ok(?:ay)? )+/, "").replace(/(?: please| jarvis| now)+\s*$/, "").replace(/\s+/g, " ").trim();
 const GAME = String.raw`(?:the |this |my )?(?:game|race|driving|playing|2048|poly ?track)`;
 const ENDS = new RegExp(`^(?:stop|pause|end|quit|cancel)(?: playing| driving)?(?: ${GAME})?$`), RESUMES = new RegExp(`^(?:go on|continue|carry on|resume|keep going|keep playing|play on)(?: (?:with )?${GAME})?$`);
-const GOAL = /\b(?:until|till|up to|to|reach|get)\b.*?\b(512|1024|2048|4096|8192|16384|32768)\b/, FAR = /\b(?:as far as|until (?:the end|it'?s over|you lose))\b/, FASTER = /^(?:(?:go|play|drive|a bit|much) )*(?:faster|quicker|speed (?:it )?up)$/;
+const GOAL = /\b(?:until|till|up to|to|reach|get)\b\D*([\d][\d ,.-]*)/, TILES = ["512", "1024", "2048", "4096", "8192", "16384", "32768", "65536"], FAR = /\b(?:as far as|until (?:the end|it'?s over|you lose))\b/, FASTER = /^(?:(?:go|play|drive|a bit|much) )*(?:faster|quicker|speed (?:it )?up)$/;
 
 export const isLong = (calls) => !!calls?.some((c) => LONG.has(c.name));
 /** The first long call of a plan, or null (instant.js puts it on the run as `long`). */
 export const longIn = (plan) => plan?.rounds?.flat().find((c) => LONG.has(c.name)) ?? null;
 /** The game that runs now, or null. */
 export const longNow = (runs) => { const r = runs?.active; return r?.long && !r.result && !r.stopped ? r : null; };
+
+/** The tile that is meant: a number is easily heard with a digit missing ("play until 89-2", 30 Dec 2026). */
+function tileIn(words) {
+  const n = GOAL.exec(words)?.[1].replace(/\D/g, "");
+  if (!n) return null;
+  const less = (t) => [...t].some((_, i) => t.slice(0, i) + t.slice(i + 1) === n);
+  return Number(TILES.find((t) => t === n) ?? TILES.find(less)) || null;
+}
 
 const rest = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); t.unref?.(); });
 async function end(runs, run) {
@@ -27,7 +37,7 @@ async function end(runs, run) {
 /** The game pauses, because something else is done now (`calls`: only when they need the keys or the window). Afterwards one sentence says that it can go on. */
 export async function pauseLong(runs, calls = null) {
   const run = longNow(runs);
-  if (!run || calls?.every((c) => BESIDE.has(c.name))) return false;
+  if (!run || calls?.every(beside)) return false;
   await end(runs, run);
   void offer(runs, runs.paused, run);
   return true;
@@ -51,17 +61,19 @@ export function resumed(runs, text) {
 export const mayResume = (runs, text) => !!runs.paused && Date.now() - runs.paused.at <= KEEP_MS && RESUMES.test(plain(text));
 
 /** Words during a game: what became of them ({ run }), or null when no game runs. `plan`: what Jarvis can do with them without the AI. */
-export async function duringLong(runs, text, context, { plan, beside }) {
+export async function duringLong(runs, text, context, { plan, aside }) {
   const run = longNow(runs), words = plain(text);
   if (!run || typeof text !== "string" || !words) return null;
   runs.talkedAt = Date.now();
   if (haltsNow(text) || ENDS.test(words)) { runs.rt.log?.("game: told to stop"); void end(runs, run); return { run }; }
   if (RESUMES.test(words)) return { run };
   if (FASTER.test(words)) { tellAside(runs, run, text, "This is as fast as the game takes my keys."); return { run }; }
-  const goal = run.long.name === "tiles" && runs.rt.tiles && (FAR.test(words) ? Infinity : Number(GOAL.exec(words)?.[1]) || null);
+  const goal = run.long.name === "tiles" && runs.rt.tiles && (FAR.test(words) ? Infinity : tileIn(words));
   if (goal) { runs.rt.tiles.until = goal; run.instruction = Number.isFinite(goal) ? `play 2048 until ${goal}` : "play 2048 as far as you can"; tellAside(runs, run, text, Number.isFinite(goal) ? `I play on until ${goal}.` : "I play on until the game is over."); return { run }; }
+  const done = runs.live?.settle?.(text); // done while they spoke ("turn the volume down")
+  if (done && !done.agentRun) { if (!done.rest) return { run }; text = done.rest; }
   const own = plan(text), calls = own?.rounds?.flat() ?? null;
-  if (calls && !isLong(calls) && calls.length && calls.every((c) => BESIDE.has(c.name)) && beside(runs, text, context)) return { run }; // the time, a sum, the volume
+  if (calls?.every(beside) && aside(runs, text, context)) return { run }; // the time, a sum, the volume
   if (!own) {
     const answer = await answerTo(runs, run, text);
     if (run.result || run.stopped) return null; // it ended while the words were read: they go the usual way

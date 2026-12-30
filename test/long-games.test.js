@@ -36,6 +36,7 @@ test("a new task pauses the game first, is done at once, and then Jarvis says th
 test("the goal of the running game can be changed", async () => {
   const { runs, run, begun } = playing("WORK"); await runs.said("g1", "play until 8192");
   assert.equal(run.stops, 0); assert.equal(begun.length, 0); assert.equal(runs.rt.tiles.until, 8192);
+  runs.rt.tiles.until = 2048; await runs.said("g1", "Play until 89-2."); assert.equal(runs.rt.tiles.until, 8192, "a digit was not heard");
 });
 test("a second game takes over from the first, which has ended before it begins", async () => {
   const { runs, run, begun } = playing("WORK"); await runs.said("g1", "play 2048");
@@ -44,4 +45,9 @@ test("a second game takes over from the first, which has ended before it begins"
 test("a part done while they still speak pauses the game too; the volume does not", async () => {
   const { runs, run } = playing(); await pauseLong(runs, [{ name: "mac_settings", args: { volume: "20" } }]); assert.equal(run.stops, 0);
   await pauseLong(runs, [{ name: "show_app", args: { app: "Maps" } }]); assert.equal(run.stops, 1); assert.ok(run.result);
+});
+test("the time and what was done already while they spoke leave the game alone", async () => {
+  const { runs, run, begun, said } = playing("WORK"); await runs.said("g1", "What time is it?"); await tick(50);
+  assert.equal(run.stops, 0); assert.equal(begun.length, 0); assert.ok(said.some((e) => e.type === "aside" && /\d/.test(e.text)));
+  runs.live = { settle: () => ({ rest: "", did: ["turn the volume down"] }) }; await runs.said("g1", "Turn the volume down."); assert.equal(run.stops, 0); assert.equal(begun.length, 0);
 });
