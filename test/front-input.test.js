@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FrontSession, parseKey } from "../src/executor/front-input.js";
+import { FrontSession, parseKey as parseWith } from "../src/executor/front-input.js";
+
+const BRITISH = { plain: { a: [0, 0], "?": [44, 1] }, command: { a: [0, 0], v: [9, 0] } }, parseKey = (spec) => parseWith(spec, BRITISH);
 
 test("key specs map to macOS key codes and modifier flags", () => {
   assert.deepEqual(parseKey("Return"), [36, 0]);
@@ -10,7 +12,8 @@ test("key specs map to macOS key codes and modifier flags", () => {
   assert.deepEqual(parseKey("?"), [44, 0x20000]);
   assert.deepEqual(parseKey("space"), [49, 0]);
   assert.throws(() => parseKey("hyper+x"), /unknown modifier/);
-  assert.throws(() => parseKey("你"), /unknown key/);
+  assert.throws(() => parseKey("你"), /no key for/);
+  assert.throws(() => parseWith("cmd+a", null), /could not be read/); // never a guess: it may quit the app
 });
 
 const FRAME = { x: -1276, y: 38, width: 1268, height: 1394, pid: 49569, id: 104634 };
@@ -21,7 +24,7 @@ function session({ up = true, post } = {}) {
     frontApp: async () => ({ pid: 1, bundle: "com.example.Before" }),
     pointerAt: async () => [5, 6],
     bringUp: async (app, id) => { log.push(["bringUp", app, id]); return FRAME; },
-    stillUp: async () => up,
+    stillUp: async () => up, layout: async () => BRITISH,
     movePointer: async (p) => { log.push(["move", p]); },
     restore: async (was) => { log.push(["restore", was.bundle]); },
     post: post ?? (async (mode, pid, arg) => { log.push([mode, pid, arg]); return "ok"; }),

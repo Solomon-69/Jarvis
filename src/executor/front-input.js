@@ -9,6 +9,7 @@
 import { jxa as runJxa } from "../osa/pool.js";
 import { bringUp, frontApp, movePointer, pointerAt, restore, sameFrame, sameShape, stillUp } from "./pen.js";
 import { toScreen } from "./window.js";
+import { keyFor, readLayout } from "./layout.js";
 
 const MAX_REGAINS = 3;
 const FLAGS = { cmd: 0x100000, command: 0x100000, super: 0x100000, meta: 0x100000, shift: 0x20000, alt: 0x80000, opt: 0x80000, option: 0x80000, ctrl: 0x40000, control: 0x40000 };
@@ -16,11 +17,10 @@ const NAMED = {
   return: 36, enter: 36, kp_enter: 76, tab: 48, space: 49, backspace: 51, delete: 117, escape: 53, esc: 53,
   left: 123, right: 124, down: 125, up: 126, home: 115, end: 119, page_up: 116, prior: 116, page_down: 121, next: 121,
 };
-const CHARS = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\rlj'k;\\,/nm.\0 `"; // index = macOS virtual key code
-const SHIFTED = { "!": "1", "@": "2", "#": "3", $: "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0", _: "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", '"': "'", "<": ",", ">": ".", "?": "/", "~": "`" };
 
 // An xdotool-style key spec ("Return", "cmd+a", "ctrl+shift+Tab") -> [macOS key code, flags].
-export function parseKey(spec) {
+// `layout`: readLayout(); a letter is looked up on the keyboard the person has chosen (layout.js).
+export function parseKey(spec, layout) {
   const parts = String(spec).split("+").map((s) => s.trim()).filter(Boolean);
   const token = parts.pop();
   if (!token) throw new Error("empty key spec");
@@ -30,15 +30,12 @@ export function parseKey(spec) {
     flags |= FLAGS[m.toLowerCase()];
   }
   if (token.toLowerCase() in NAMED) return [NAMED[token.toLowerCase()], flags];
-  let ch = token.length === 1 ? token : null;
-  if (ch && ch in SHIFTED) { ch = SHIFTED[ch]; flags |= FLAGS.shift; }
-  if (ch && ch !== ch.toLowerCase()) { ch = ch.toLowerCase(); flags |= FLAGS.shift; }
-  const code = ch ? CHARS.indexOf(ch) : -1;
-  if (code < 0 || ch === "\0") throw new Error(`unknown key: ${token}`);
-  return [code, flags];
+  if (token.length !== 1) throw new Error(`unknown key: ${token}`);
+  const [code, shift] = keyFor(token, layout, { command: !!(flags & FLAGS.cmd) });
+  return [code, shift ? flags | FLAGS.shift : flags];
 }
 
-// argv: mode, target pid, argument. Each post first checks that the target is the front app; a
+// argv: mode, target pid, argument, for "paste" the code of the V key. Each post first checks that the target is the front app; a
 // click also checks that no other app's window covers the point. "front-lost" / "covered" errors
 // mean nothing was posted for that action.
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
@@ -77,7 +74,7 @@ function run(argv) {
       saved.push(kept);
     }
     pb.clearContents; pb.setStringForType($(argv[2]), $.NSPasteboardTypeString); delay(0.1);
-    try { key(9, 0x100000); delay(0.5); } finally {
+    try { key(Number(argv[3]), 0x100000); delay(0.5); } finally {
       pb.clearContents;
       if (saved.length) {
         const out = $.NSMutableArray.array;
@@ -100,7 +97,7 @@ export class FrontSession {
     this.app = app;
     this.size = size;
     this.id = window?.id;
-    this.d = { bringUp, frontApp, movePointer, pointerAt, restore, stillUp, post: jxa, ...deps };
+    this.d = { bringUp, frontApp, movePointer, pointerAt, restore, stillUp, post: jxa, layout: readLayout, ...deps };
     this.regains = 0;
   }
 
@@ -123,9 +120,9 @@ export class FrontSession {
     if (!again || !sameFrame(again, this.frame)) throw new Error(`${this.app}'s window moved or was covered; stopped`);
   }
 
-  async send(mode, arg, what) {
+  async send(mode, arg, what, ...more) {
     await this.ensure();
-    try { return await this.d.post(mode, String(this.frame.pid), arg); } catch (e) {
+    try { return await this.d.post(mode, String(this.frame.pid), arg, ...more); } catch (e) {
       const lost = /front-lost:([^:]*):/.exec(e.message);
       if (lost) throw new Error(`another app (${lost[1] || "?"}) took the front before the ${what}; it was not sent`);
       if (/covered/.test(e.message)) throw new Error(`the ${what} point is not on a ${this.app} window (another window covers it); nothing was clicked`);
@@ -139,9 +136,10 @@ export class FrontSession {
     return this.send("click", JSON.stringify(p), "click");
   }
 
-  type(text) { return this.send("paste", String(text), "text"); }
+  // cmd+V, by the key that is V on this keyboard.
+  async type(text) { return this.send("paste", String(text), "text", String(parseKey("cmd+v", await this.d.layout())[0])); }
 
-  key(spec) { return this.send("keys", JSON.stringify([parseKey(spec)]), `key ${spec}`); }
+  async key(spec) { return this.send("keys", JSON.stringify([parseKey(spec, await this.d.layout())]), `key ${spec}`); }
 
   async end() {
     if (this.pointer) await this.d.movePointer(this.pointer).catch(() => {});

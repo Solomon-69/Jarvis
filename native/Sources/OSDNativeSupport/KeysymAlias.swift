@@ -10,7 +10,7 @@ public enum KeysymAlias {
         "underscore": "_", "colon": ":", "semicolon": ";", "question": "?", "backslash": "\\",
         "bracketleft": "[", "bracketright": "]", "braceleft": "{", "braceright": "}",
         "apostrophe": "'", "quotedbl": "\"", "grave": "`", "asciitilde": "~", "less": "<",
-        "greater": ">", "bar": "|",
+        "greater": ">", "bar": "|", "minus": "-", "equal": "=", "slash": "/", "period": ".", "comma": ",",
     ]
 
     /// The character a keysym name types, or nil when the name is not a symbol alias.

@@ -11,7 +11,7 @@ final class HeldKeys: @unchecked Sendable {
     private static let exact: TimeInterval = 0.0045
     private static let repeatAfter: TimeInterval = 0.4, repeatEvery: TimeInterval = 0.033
 
-    private struct Key { let code: CGKeyCode, chars: String, plain: String, modifier: CGEventFlags? }
+    private struct Key { let code: CGKeyCode, chars: String, plain: String, modifier: CGEventFlags?; var name = "" }
     private struct Held { let key: Key, pid: pid_t, window: CGWindowID, since: Date }
     private let lock = NSRecursiveLock()
     private var held: [Held] = []
@@ -25,16 +25,19 @@ final class HeldKeys: @unchecked Sendable {
         "option": (58, .maskAlternate), "cmd": (55, .maskCommand), "command": (55, .maskCommand), "super": (55, .maskCommand), "meta": (55, .maskCommand), "fn": (63, .maskSecondaryFn),
     ]
 
-    private static func key(_ name: String) throws -> Key {
-        if let (code, flag) = modifiers[name.lowercased()] { return Key(code: code, chars: "", plain: "", modifier: flag) }
-        guard let (code, _) = KeyInput.keyCode(for: name) else { throw NativeError.invalidArgs("unknown key: \(name)") }
+    /// `with`: the names held together. Beside cmd or ctrl it is a shortcut, and that is a letter; else the place counts (KeyInput.place).
+    private static func key(_ name: String, with others: [String] = []) throws -> Key {
+        let shortcut = others.contains { ["cmd", "command", "super", "meta", "ctrl", "control"].contains($0.lowercased()) }
+        if let (code, flag) = modifiers[name.lowercased()] { return Key(code: code, chars: "", plain: "", modifier: flag, name: name.lowercased()) }
+        guard let code = shortcut ? KeyInput.keyCode(for: name, command: true)?.0 : KeyInput.place(for: name) else { throw NativeError.invalidArgs("unknown key: \(name)") }
         let (chars, plain) = KeyInput.keyCharacters(for: name, flags: [])
-        return Key(code: code, chars: chars, plain: plain, modifier: nil)
+        return Key(code: code, chars: chars, plain: plain, modifier: nil, name: name.lowercased())
     }
 
     /// "keydown": they stay down until "keyup", Stop, or the watch lets them go.
     func down(_ names: [String], pid: pid_t) throws -> [String: Any] {
-        let keys = try names.map(Self.key), window = AppResolver.mainWindow(pid: pid)?.id ?? 0
+        let before = lock.withLock { held.compactMap(\.key.modifier) }, shortcut = before.contains(.maskCommand) || before.contains(.maskControl) // held since an earlier step
+        let keys = try names.map { try Self.key($0, with: names + (shortcut ? ["cmd"] : [])) }, window = AppResolver.mainWindow(pid: pid)?.id ?? 0
         try lock.withLock {
             try Halt.check()
             asked = Date()
@@ -46,18 +49,18 @@ final class HeldKeys: @unchecked Sendable {
 
     /// "keyup": these, or all.
     func up(_ names: [String]?, pid: pid_t) throws -> [String: Any] {
-        let codes = try names.map { try $0.map { try Self.key($0).code } }
+        let ended = try names.map { try $0.map { (try Self.key($0).modifier, $0.lowercased()) } } // by its name: the place of one letter is the key of another on some keyboards
         lock.withLock {
             asked = Date()
-            if codes == nil { timeline += 1 }
-            for h in held.reversed() where h.pid == pid && codes?.contains(h.key.code) ?? true { release(h.key.code, pid: pid) }
+            if ended == nil { timeline += 1 }
+            for h in held.reversed() where h.pid == pid && ended?.contains { $0.0 != nil ? $0.0 == h.key.modifier : $0.1 == h.key.name } ?? true { release(h.key.code, pid: pid) }
         }
         return ["held": count]
     }
 
     /// "hold": a whole timeline in one request, so that no wait of the network or the AI lies between two keys.
     func play(_ presses: [KeyTimeline.Press], pid: pid_t, beat: (mark: Int, phase: Double)? = nil) throws -> [String: Any] {
-        let keys = Dictionary(try presses.map { ($0.key, try Self.key($0.key)) }, uniquingKeysWith: { a, _ in a })
+        let keys = Dictionary(try presses.map { p in (p.key, try Self.key(p.key, with: presses.map(\.key))) }, uniquingKeysWith: { a, _ in a })
         let window = AppResolver.mainWindow(pid: pid)?.id ?? 0
         let screen = beat == nil ? nil : ScreenBeat.read(), clock = CACurrentMediaTime()
         let began = Date().addingTimeInterval(screen.map { ScreenBeat.start(mark: Double(beat!.mark) / 1000, phase: beat!.phase, from: clock, beat: $0) - clock } ?? 0)

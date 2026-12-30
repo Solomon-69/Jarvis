@@ -134,9 +134,9 @@ test("app (macOS): an app that opens slowly gets a second bringUp; other failure
   let ups = 0;
   const up = async () => { if (++ups === 1) throw new Error("ChatGPT did not come to the front"); return { pid: 7 }; };
   const post = async (a) => JSON.stringify({ images: a.images.length, text: !!a.text, pid: a.pid });
-  assert.deepEqual(await pasteDarwin({ app: "ChatGPT", images: ["/a.png"], text: "x" }, { up, post, retryMs: 1 }), { images: 1, text: true, pid: 7 });
+  assert.deepEqual(await pasteDarwin({ app: "ChatGPT", images: ["/a.png"], text: "x" }, { up, post, retryMs: 1, layout: async () => ({ plain: {}, command: { v: [9, 0] } }) }), { images: 1, text: true, pid: 7 });
   assert.equal(ups, 2);
-  await assert.rejects(pasteDarwin({ app: "X", images: [], text: "" }, { up: async () => { throw new Error("no such app"); }, post, retryMs: 1 }), /no such app/);
+  await assert.rejects(pasteDarwin({ app: "X", images: [], text: "" }, { up: async () => { throw new Error("no such app"); }, post, retryMs: 1, layout: async () => ({ plain: {}, command: { v: [9, 0] } }) }), /no such app/);
 });
 
 test("planner tools: a run carrying point shots is offered forward_points whatever the words; 发到 counts as sending", async () => {

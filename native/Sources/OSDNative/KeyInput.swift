@@ -43,6 +43,7 @@ enum KeyInput {
         chars: String? = nil, charsIgnoring: String? = nil, paceUs: useconds_t = 8_000,
         windowID: CGWindowID? = nil
     ) throws {
+        if KeyLayout.shared.quits(keyCode, command: flags.contains(.maskCommand), meant: chars) { throw NativeError.invalidArgs("this key would quit the app on the keyboard chosen here; nothing was pressed") }
         if pressInPanel(pid: pid, keyCode: keyCode, flags: flags, unicode: unicode, paceUs: paceUs) { return }
         if let winID = windowID {
             try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs)
@@ -167,19 +168,17 @@ enum KeyInput {
         if let named = namedKeys[token.lowercased()] {
             return (named, false)
         }
-        if let ch = KeysymAlias.character(for: token), let mapped = asciiKeys[ch] {
-            return mapped
-        }
-        if token.count == 1, let ch = token.first {
-            if let here = KeyLayout.shared.key(for: ch, command: command) { return here }
-            if ch.isUppercase, let lower = ch.lowercased().first, let here = KeyLayout.shared.key(for: lower, command: command) { return (here.code, true) }
-            if let mapped = asciiKeys[ch] { return mapped }
-            if ch.isUppercase, let lower = ch.lowercased().first, let mapped = asciiKeys[lower] {
-                return (mapped.0, true)
-            }
-        }
-        return nil
+        guard let ch = KeysymAlias.character(for: token) ?? (token.count == 1 ? token.first : nil) else { return nil }
+        return KeyLayout.shared.pick(ch, command: command, english: english(ch)).map { ($0.code, $0.shift) }
     }
+
+    private static func english(_ ch: Character) -> (code: CGKeyCode, shift: Bool)? {
+        if let mapped = asciiKeys[ch] { return (mapped.0, mapped.1) }
+        return ch.isUppercase ? ch.lowercased().first.flatMap { asciiKeys[$0] }.map { ($0.0, true) } : nil
+    }
+
+    /// A key that is held in a game: many games read the place (W A S D as a block), others the letter. The event carries the English place and the letter.
+    static func place(for token: String) -> CGKeyCode? { namedKeys[token.lowercased()] ?? token.first.flatMap { token.count == 1 ? english($0)?.code : nil } ?? keyCode(for: token)?.0 }
 
     private static let namedKeys: [String: CGKeyCode] = [
         "return": CGKeyCode(kVK_Return), "enter": CGKeyCode(kVK_Return),
@@ -201,9 +200,8 @@ enum KeyInput {
         "f10": CGKeyCode(kVK_F10), "f11": CGKeyCode(kVK_F11), "f12": CGKeyCode(kVK_F12),
         "f13": 105, "f14": 107, "f15": 113, "f16": 106, "f17": 64, "f18": 79, "f19": 80, "f20": 90, "clear": 71, "help": 114, "insert": 114, "capslock": 57, "caps_lock": 57,
         "arrowleft": 123, "arrowright": 124, "arrowdown": 125, "arrowup": 126, "spacebar": 49, "pgup": 116, "pgdn": 121, "del": 51,
-        "minus": CGKeyCode(kVK_ANSI_Minus), "equal": CGKeyCode(kVK_ANSI_Equal),
-        "plus": CGKeyCode(kVK_ANSI_KeypadPlus), "slash": CGKeyCode(kVK_ANSI_Slash),
-        "period": CGKeyCode(kVK_ANSI_Period), "comma": CGKeyCode(kVK_ANSI_Comma),
+        
+        "plus": CGKeyCode(kVK_ANSI_KeypadPlus),
     ]
 
     private static let asciiKeys: [Character: (CGKeyCode, Bool)] = [

@@ -6,6 +6,7 @@
 import { jxa } from "../osa/pool.js";
 import { bringUp } from "../executor/pen.js";
 import { parseKey } from "../executor/front-input.js";
+import { readLayout } from "../executor/layout.js";
 
 const MAX_IMAGES = 4;
 
@@ -40,9 +41,9 @@ function run(argv) {
       const img = $.NSImage.alloc.initWithContentsOfFile(path);
       if (img.isNil()) throw new Error('unreadable image ' + path);
       pb.clearContents; pb.writeObjects($.NSArray.arrayWithObject(img)); delay(0.15);
-      key(9, 0x100000); delay(a.settle); pasted++;
+      key(a.v, 0x100000); delay(a.settle); pasted++;
     }
-    if (a.text) { pb.clearContents; pb.setStringForType($(a.text), $.NSPasteboardTypeString); delay(0.15); key(9, 0x100000); delay(0.5); }
+    if (a.text) { pb.clearContents; pb.setStringForType($(a.text), $.NSPasteboardTypeString); delay(0.15); key(a.v, 0x100000); delay(0.5); }
   } finally {
     pb.clearContents;
     if (saved.length) {
@@ -56,7 +57,8 @@ function run(argv) {
 
 const osa = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 60000 });
 
-export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa, retryMs = 2000 } = {}) {
+export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa, retryMs = 2000, layout = readLayout } = {}) {
+  const table = await layout(), codes = keys.map((k) => parseKey(k, table)), [v] = parseKey("cmd+v", table); // before anything comes to the front
   // An app that was not running opens slower than bringUp waits: one more try once it is up.
   const frame = await up(app).catch(async (e) => {
     if (!/did not come to the front/.test(e.message)) throw e;
@@ -65,7 +67,7 @@ export async function pasteDarwin({ app, images, text, keys = [] }, { up = bring
   });
   if (!frame?.pid) throw new Error(`${app} did not come to the front; nothing was pasted`);
   try {
-    return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2 }));
+    return JSON.parse(await post({ pid: frame.pid, images, text, keys: codes, v, settle: 1.2 }));
   } catch (e) {
     const lost = /front-lost:([^:]*):/.exec(e.message);
     if (lost) throw new Error(`another app (${lost[1] || "?"}) took the front; the paste into ${app} stopped`);

@@ -1,3 +1,4 @@
+import OSDNativeSupport
 import AppKit
 import ApplicationServices
 import Foundation
@@ -91,6 +92,7 @@ enum Desk {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         let known: [String: (CGKeyCode, CGEventFlags)] = ["ctrl": (59, .maskControl), "cmd": (55, .maskCommand), "shift": (56, .maskShift), "alt": (58, .maskAlternate), "fn": (63, .maskSecondaryFn)]
         let held = try mods.map { m in guard let k = known[m] else { throw NativeError.invalidArgs("unknown modifier \(m)") }; return k }
+        if KeyLayout.shared.quits(CGKeyCode(code), command: mods.contains("cmd"), meant: nil) { throw NativeError.invalidArgs("this key would quit the app on the keyboard chosen here; nothing was pressed") }
         let source = CGEventSource(stateID: .hidSystemState)
         func post(_ key: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { return }

@@ -13,6 +13,6 @@ test("letters follow the chosen keyboard, and text with letters missing is not c
     execFileSync("cp", ["test/fixtures/key-layout-checks.swift", main]);
     execFileSync("swiftc", [`${support}KeyLayout.swift`, `${support}PartialLanding.swift`, main, "-o", bin], { stdio: ["ignore", "ignore", "pipe"] });
     const r = JSON.parse(execFileSync(bin, { encoding: "utf8" }));
-    assert.deepEqual({ ...r }, { ukA: 0, frA: 12, frQ: 0, frW: 6, frZ: 13, deZ: 16, frDigitNeedsShift: true, lostLettersAreComplete: false });
+    assert.deepEqual({ ...r }, { wrong: [], refused: true, kept: 1, ukA: 0, frA: 12, frQ: 0, frW: 6, frZ: 13, deZ: 16, frDigitNeedsShift: true, lostLettersAreComplete: false });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
