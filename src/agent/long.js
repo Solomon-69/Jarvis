@@ -8,7 +8,7 @@ import { howAsked, howDrawn } from "../drawing/how.js";
 
 const LONG = new Set(["tiles", "race", "draw_picture"]);
 /** What needs neither the keys nor the window in front: a game goes on beside it. */
-const beside = (c) => c.name === "mac_settings" || c.name === "calculate" || (c.name === "mac" && /^(?:brightness|night_shift|wifi|bluetooth|focus)$/.test(c.args?.do ?? ""));
+const beside = (c) => c.name === "mac_settings" || c.name === "calculate" || (c.name === "mac" && /^(?:brightness|night_shift|wifi|bluetooth|focus|music|screenshot)$/.test(c.args?.do ?? ""));
 /** A drawing takes neither the keys nor the pointer, and its window may lie behind others: apps, pages and music open beside it. */
 const besideDrawing = (c) => beside(c) || ["open_app", "show_app", "in_front", "web_go", "web_there"].includes(c.name);
 const goesOn = (run, calls) => !!calls && calls.every(run?.long?.name === "draw_picture" ? besideDrawing : beside);
@@ -30,6 +30,19 @@ function tileIn(words) {
   if (!n) return null;
   const less = (t) => [...t].some((_, i) => t.slice(0, i) + t.slice(i + 1) === n);
   return Number(TILES.find((t) => t === n) ?? TILES.find(less)) || null;
+}
+
+/** The time, a sum, the volume, while any other task is at work (31 Dec 2026: "What time is it?" and "Turn the volume down." ended a GeoGuessr game):
+ * done beside it, and the task goes on. Returns the task, or null when the words are none of these. */
+export function besideTask(runs, text, context, { plan, aside }) {
+  const run = runs?.active;
+  if (!run || run.instant || run.long || run.result || run.stopped || typeof text !== "string") return null;
+  const own = plan(text); // no calls at all: only an answer (the time, a sum)
+  if (!own || !own.rounds.flat().every(beside)) return null;
+  runs.talkedAt = Date.now();
+  const done = runs.live?.settle?.(text); // done while they spoke
+  if (done && !done.agentRun && !done.rest) return run;
+  return aside(runs, done?.rest && !done.agentRun ? done.rest : text, context) ? run : null;
 }
 
 const rest = (ms) => new Promise((ok) => { const t = setTimeout(ok, ms); t.unref?.(); });

@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RunManager } from "../src/agent/runs.js";
+import { instantPlan } from "../src/agent/instant.js";
 import { Live } from "../src/agent/live/live.js";
 import { planPart } from "../src/agent/live/plan.js";
-import { pauseLong, resumed } from "../src/agent/long.js";
+import { besideTask, pauseLong, resumed } from "../src/agent/long.js";
 
 const tick = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
 function playing(answer = null) {
@@ -52,4 +53,15 @@ test("the time and what was done already while they spoke leave the game alone",
   const { runs, run, begun, said } = playing("WORK"); await runs.said("g1", "What time is it?"); await tick(50);
   assert.equal(run.stops, 0); assert.equal(begun.length, 0); assert.ok(said.some((e) => e.type === "aside" && /\d/.test(e.text)));
   runs.live = { settle: () => ({ rest: "", did: ["turn the volume down"] }) }; await runs.said("g1", "Turn the volume down."); assert.equal(run.stops, 0); assert.equal(begun.length, 0);
+});
+
+test("the time, a sum and the volume are done beside any other task (GeoGuessr), which goes on; anything else is not taken here", () => {
+  const plan = (t) => instantPlan(t, { find: () => null, os: "darwin" }), did = [], aside = (_, t) => !!did.push(t);
+  const runs = { active: { id: "geo", instruction: "play GeoGuessr" } };
+  for (const w of ["What time is it?", "Turn the volume down.", "What is 12 times 4?", "Next song."]) assert.equal(besideTask(runs, w, null, { plan, aside })?.id, "geo", w);
+  assert.equal(did.length, 4);
+  for (const w of ["Stop.", "Open Maps.", "Play Krillion.", "Write a letter."]) assert.equal(besideTask(runs, w, null, { plan, aside }), null, w);
+  runs.live = { settle: () => ({ did: ["volume"], rest: "" }) };
+  assert.equal(besideTask(runs, "Turn the volume down.", null, { plan, aside })?.id, "geo"); assert.equal(did.length, 4, "done while they spoke: not twice");
+  for (const active of [null, { id: "a", instant: true }, { id: "b", result: {} }, { id: "c", stopped: true }]) assert.equal(besideTask({ active }, "What time is it?", null, { plan, aside }), null);
 });
