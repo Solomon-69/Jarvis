@@ -1,0 +1,471 @@
+{
+  "actions": {
+    "window left half": [
+      "Put this window on the left half of the screen",
+      "Can you snap the window to the left side?",
+      "Make the window take up the left half, yeah"
+    ],
+    "window right half": [
+      "Put the window on the right half of the screen",
+      "Snap it to the right side please",
+      "Move the window over to the right half"
+    ],
+    "window top half": [
+      "Make the window fill the top half of the screen",
+      "Stick this window to the top half",
+      "Put the window across the top half, cheers"
+    ],
+    "window bottom half": [
+      "Put the window in the bottom half of the screen",
+      "Snap this window to the bottom half",
+      "Move it down so it takes the bottom half"
+    ],
+    "window top left corner": [
+      "Put the window in the top left corner",
+      "Shove this window up to the top left",
+      "Put it in the top left-hand corner of the screen"
+    ],
+    "window bottom right corner": [
+      "Put the window in the bottom right corner",
+      "Move this window to the bottom right",
+      "Stick it down in the bottom right corner"
+    ],
+    "window fills screen": [
+      "Make the window fill the whole screen",
+      "Stretch this window to fill the screen",
+      "Maximise the window so it takes up everything"
+    ],
+    "window centred": [
+      "Put the window in the middle of the screen",
+      "Centre this window on the screen",
+      "Move the window to the centre, please"
+    ],
+    "full screen": [
+      "Make this full screen",
+      "Can you go full screen",
+      "Put the app in full screen mode"
+    ],
+    "leave full screen": [
+      "Get me out of full screen",
+      "Leave full screen mode",
+      "Turn full screen off"
+    ],
+    "minimise window": [
+      "Minimise this window",
+      "Shrink this window down to the dock",
+      "Put the window away for now"
+    ],
+    "bring minimised window back": [
+      "Bring back the window I minimised",
+      "Get my minimised window back up",
+      "Open the window I shrank down again"
+    ],
+    "hide app": [
+      "Hide this app",
+      "Hide the app I'm in",
+      "Hide the current app for me"
+    ],
+    "hide other apps": [
+      "Hide all the other apps",
+      "Hide everything except the one I'm using",
+      "Hide the other apps and leave this one"
+    ],
+    "show desktop": [
+      "Show me the desktop",
+      "Clear everything off so I can see the desktop",
+      "Can I see my desktop please"
+    ],
+    "next desktop": [
+      "Go to the next desktop",
+      "Switch to the desktop on the right",
+      "Next desktop please"
+    ],
+    "previous desktop": [
+      "Go back to the previous desktop",
+      "Switch to the desktop on the left",
+      "Previous desktop please"
+    ],
+    "new desktop": [
+      "Add a new desktop",
+      "Make a new desktop space",
+      "Create another desktop for me"
+    ],
+    "window to other screen": [
+      "Move this window to the other screen",
+      "Send this window over to my second screen",
+      "Shift the window onto the other monitor"
+    ],
+    "mission control": [
+      "Open Mission Control",
+      "Show me all my open windows",
+      "Bring up Mission Control"
+    ],
+    "next window of the app": [
+      "Switch to the next window of this app",
+      "Go to the next window in this app",
+      "Show me the next window of the app"
+    ],
+    "new window": [
+      "Open a new window",
+      "Start a new window for me",
+      "Make a fresh window please"
+    ],
+    "Safari and Notes side by side": [
+      "Put Safari and Notes side by side",
+      "Split the screen between Safari and Notes",
+      "Show Safari and Notes next to each other"
+    ],
+    "hide dock": [
+      "Hide the dock",
+      "Make the dock disappear",
+      "Can you hide the dock at the bottom"
+    ],
+    "show dock": [
+      "Show the dock",
+      "Bring the dock back",
+      "Make the dock visible again"
+    ],
+    "dock on the left": [
+      "Move the dock to the left",
+      "Put the dock on the left side",
+      "Shift the dock over to the left"
+    ],
+    "dock smaller": [
+      "Make the dock smaller",
+      "Shrink the dock a bit",
+      "The dock is too big, make it smaller"
+    ],
+    "dock bigger": [
+      "Make the dock bigger",
+      "Enlarge the dock",
+      "The dock's too tiny, make it larger"
+    ],
+    "dock magnification on": [
+      "Turn on dock magnification",
+      "Make the dock icons grow when I hover",
+      "Switch magnification on for the dock"
+    ],
+    "stage manager on": [
+      "Turn on Stage Manager",
+      "Switch Stage Manager on",
+      "Put Stage Manager on please"
+    ],
+    "dark mode on": [
+      "Turn on dark mode",
+      "Make everything dark",
+      "Switch the Mac to dark"
+    ],
+    "light mode on": [
+      "Turn on light mode",
+      "Make everything bright again, light mode",
+      "Switch to light mode please"
+    ],
+    "change wallpaper": [
+      "Change the wallpaper",
+      "Pick a new background picture for my desktop",
+      "Swap my desktop wallpaper"
+    ],
+    "night shift on": [
+      "Turn on Night Shift",
+      "Make the screen warmer at night",
+      "Switch Night Shift on"
+    ],
+    "true tone off": [
+      "Turn off True Tone",
+      "Switch True Tone off",
+      "Stop True Tone, it's making the screen yellow"
+    ],
+    "screen brighter": [
+      "Make the screen brighter",
+      "Turn the brightness up",
+      "Brighter please, I can't see"
+    ],
+    "screen darker": [
+      "Make the screen darker",
+      "Turn the brightness down",
+      "Dim the screen a bit"
+    ],
+    "brightness to 40": [
+      "Set the brightness to 40 percent",
+      "Put the screen brightness at forty",
+      "Brightness to 40"
+    ],
+    "keyboard light off": [
+      "Turn off the keyboard light",
+      "Switch the keyboard backlight off",
+      "Keyboard light off please"
+    ],
+    "volume up": [
+      "Turn the volume up",
+      "Louder please",
+      "Turn it up a bit"
+    ],
+    "volume down": [
+      "Turn the volume down",
+      "Quieter please",
+      "Turn it down a bit"
+    ],
+    "volume to 25": [
+      "Set the volume to 25",
+      "Put the sound at twenty five percent",
+      "Volume to 25"
+    ],
+    "mute": [
+      "Mute the sound",
+      "Silence the computer",
+      "Mute it please"
+    ],
+    "mute microphone": [
+      "Mute my microphone",
+      "Turn off my mic",
+      "Mute the mic, people can't hear me"
+    ],
+    "sound to headphones": [
+      "Send the sound to my headphones",
+      "Play the audio through the headphones",
+      "Switch the sound output to headphones"
+    ],
+    "sound to speakers": [
+      "Send the sound to the speakers",
+      "Play the sound out of the speakers",
+      "Switch the audio back to speakers"
+    ],
+    "wifi off": [
+      "Turn off Wi-Fi",
+      "Switch the wifi off",
+      "Wifi off please"
+    ],
+    "bluetooth off": [
+      "Turn off Bluetooth",
+      "Switch Bluetooth off",
+      "Bluetooth off please"
+    ],
+    "do not disturb on": [
+      "Turn on Do Not Disturb",
+      "Stop notifications, turn on do not disturb",
+      "Switch on Do Not Disturb so I stop getting pinged"
+    ],
+    "display settings": [
+      "Open the display settings",
+      "Take me to the screen settings",
+      "Show me the display settings"
+    ],
+    "everything on screen bigger": [
+      "Make everything on the screen bigger",
+      "Zoom the whole screen in",
+      "Make the screen text and icons bigger"
+    ],
+    "everything on screen smaller": [
+      "Make everything on the screen smaller",
+      "Zoom the whole screen out",
+      "Shrink everything on screen a bit"
+    ],
+    "screenshot of screen": [
+      "Take a screenshot of the whole screen",
+      "Screenshot the whole screen",
+      "Capture everything on screen as a picture"
+    ],
+    "screenshot of window": [
+      "Take a screenshot of this window",
+      "Screenshot just the window",
+      "Capture only this window as a picture"
+    ],
+    "screenshot of a part": [
+      "Take a screenshot of part of the screen",
+      "Let me choose a bit of the screen to capture",
+      "Screenshot a selected part"
+    ],
+    "record the screen": [
+      "Record my screen",
+      "Start recording the screen",
+      "Film what's on my screen"
+    ],
+    "record this window": [
+      "Record just this window",
+      "Film only this window",
+      "Start a recording of this window"
+    ],
+    "stop the recording": [
+      "Stop the recording",
+      "Stop recording my screen",
+      "End the recording now"
+    ],
+    "lock the mac": [
+      "Lock the Mac",
+      "Lock my computer now",
+      "Lock the screen, I'm leaving"
+    ],
+    "display off": [
+      "Turn the display off",
+      "Switch the screen off",
+      "Put the screen to sleep"
+    ],
+    "keep mac awake": [
+      "Stop the Mac going to sleep",
+      "Keep the Mac awake",
+      "Don't let the computer sleep for now"
+    ],
+    "low power mode on": [
+      "Turn on Low Power Mode",
+      "Switch on low power mode",
+      "Save battery, turn on low power mode"
+    ],
+    "battery level": [
+      "How much battery is left",
+      "What's my battery level",
+      "Tell me the battery percentage"
+    ],
+    "free storage": [
+      "How much storage is free",
+      "How much free space is on the Mac",
+      "Check my free storage"
+    ],
+    "tap to click on": [
+      "Turn on tap to click",
+      "Let me tap the trackpad to click",
+      "Switch tap to click on"
+    ],
+    "natural scrolling off": [
+      "Turn off natural scrolling",
+      "Switch natural scrolling off",
+      "Scrolling is backwards, turn natural scrolling off"
+    ],
+    "always show scroll bars": [
+      "Always show the scroll bars",
+      "Keep the scroll bars showing",
+      "Make the scroll bars always visible"
+    ],
+    "autocorrect off": [
+      "Turn off autocorrect",
+      "Stop autocorrect changing my words",
+      "Switch autocorrect off"
+    ],
+    "show hidden files": [
+      "Show hidden files",
+      "Let me see the hidden files",
+      "Make the hidden files visible"
+    ],
+    "show file extensions": [
+      "Show file extensions",
+      "Show the file endings like dot pdf",
+      "Let me see the file extensions"
+    ],
+    "hide menu bar": [
+      "Hide the menu bar",
+      "Make the menu bar disappear",
+      "Hide the top bar"
+    ],
+    "show battery percentage in menu bar": [
+      "Show the battery percentage in the menu bar",
+      "Put the battery percent at the top",
+      "Show battery percent up top"
+    ],
+    "control centre": [
+      "Open Control Centre",
+      "Show me the control centre",
+      "Bring up Control Centre"
+    ],
+    "notification centre": [
+      "Open Notification Centre",
+      "Show my notifications",
+      "Bring up the notification centre"
+    ],
+    "sound settings": [
+      "Open the sound settings",
+      "Take me to sound settings",
+      "Show me the sound settings"
+    ],
+    "spotlight": [
+      "Open Spotlight",
+      "Bring up Spotlight search",
+      "Search my Mac with Spotlight"
+    ],
+    "open trash": [
+      "Open the Trash",
+      "Show me what's in the Mac's trash",
+      "Open the trash folder"
+    ]
+  },
+  "other": [
+    "Turn off the light in the kitchen, please.",
+    "Move the picture to the left side of the page in my essay.",
+    "Make the text in this document bigger for my nan.",
+    "Record a voice memo of my lecture notes.",
+    "Book a table in the corner for two at seven.",
+    "Take the bin out tomorrow and remind me.",
+    "How does a dock work for ships?",
+    "Why is my laptop battery draining so fast?",
+    "Text Sam that I'm running ten minutes late.",
+    "Reply to Mum and say I'll call her tonight.",
+    "Put milk and eggs on my shopping list.",
+    "What's a good dark chocolate brand for baking?",
+    "Show me the bus timetable for Dock Street.",
+    "Turn the heating up in the living room.",
+    "Lock the front door when I leave.",
+    "Set an alarm for half six tomorrow.",
+    "Remind me to pay the electricity bill on Friday.",
+    "Read me the last email from my landlord.",
+    "Make a note that the dentist is on Thursday.",
+    "Find a recipe for banana bread with less sugar.",
+    "How do I make the photo in my essay smaller?",
+    "Open the car door, I've got my hands full.",
+    "Warm up the car before school, it's freezing.",
+    "Park the car on the drive, not the road.",
+    "Full stop, that's the end of the story.",
+    "Put the spotlight on the lead actor in the play script.",
+    "Write a note about a new window design for the shed.",
+    "Dim the lights in the bedroom after nine.",
+    "Sort my grandad's photo album by year.",
+    "Call Dad and ask if he is free on Sunday.",
+    "Watch the football highlights from last night.",
+    "Pick a dress for the wedding from this website.",
+    "Compare two cheap vacuum cleaners for me.",
+    "Add a new row to this spreadsheet for March.",
+    "Slide this paragraph under the heading in my essay.",
+    "Make the title of my CV bold and centred.",
+    "Rotate the photo of the dog, it's upside down in my album.",
+    "Crop the picture of the beach for my post.",
+    "Delete the old draft from my notes.",
+    "Put the cat's bowl in the kitchen, please.",
+    "Shut the blinds, the sun is in my eyes.",
+    "Hang the coats on the hook by the door.",
+    "Order a pizza for eight o'clock.",
+    "Is it safe to leave a laptop charging overnight?",
+    "Turn my phone to silent while I study.",
+    "Hide the leftovers at the back of the fridge.",
+    "Show the kids how to tie their shoelaces.",
+    "Tell me how to say hello in Japanese.",
+    "What's the weather like in Leeds today?",
+    "Open the box of old toys in the loft.",
+    "Trash the ideas from my brainstorm list in the document.",
+    "Put the bins out on Tuesday night.",
+    "Send Jamie the photos from Saturday.",
+    "Start a new chapter in my story document.",
+    "Start a new page in my school book.",
+    "Stop the dishwasher, I want to add a plate.",
+    "Pause the film, I need the loo.",
+    "Turn the fan on in the bathroom.",
+    "Move the sofa three feet to the left.",
+    "Fill the kettle and boil it for two cups.",
+    "Charge my phone and put it on the table.",
+    "Turn down the radio while I'm on the phone.",
+    "Put my headphones on the charger.",
+    "Tap the bell twice when you arrive.",
+    "Click the link in my email to confirm the booking.",
+    "Scroll down the recipe to the ingredients part.",
+    "Show me the bus route from the station to Ben's.",
+    "Keep the baby asleep, please, it's nap time.",
+    "Keep the soup warm on the back ring.",
+    "Put the chicken in the oven for forty minutes.",
+    "Check the battery in the remote control in the drawer.",
+    "How much free space is there in the cupboard?",
+    "Notify me when the pizza arrives.",
+    "Lock the bike to the railing outside the shop.",
+    "Turn the bathroom light off after I shower.",
+    "Make the window in my living room bigger.",
+    "Clean the window of the car before the drive.",
+    "Make the picture of the cake fill the page in my recipe book.",
+    "Hide the present under the bed until Christmas.",
+    "Hide the spare key under the flowerpot by the gate."
+  ]
+}

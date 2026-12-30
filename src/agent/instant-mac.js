@@ -1,6 +1,7 @@
 // More requests that need no model: what the Mac does by one command (native-tools/mac.js, mac-files.js), said the way people say it.
 // Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
+import { systemPlan } from "./instant-system.js";
 import { wantsRace } from "./native-tools/race.js";
 import { finishCall } from "./native-tools/race-name.js";
 import { wantsTiles } from "./native-tools/tiles.js";
@@ -150,6 +151,8 @@ export function macPlan(t, find) {
   const s = String(t).replace(/\s+/g, " ").trim();
   const sum = convert(s);
   if (sum) return { calls: [], text: sum };
+  const own = systemPlan(s, find);
+  if (own) return own.length === 1 && own[0].name === "mac_settings" && own[0].args.page ? { pane: own[0].args.page } : { calls: own };
   for (const [re, to] of ROWS) {
     const m = new RegExp(re.source, "i").exec(s);
     if (!m) continue;

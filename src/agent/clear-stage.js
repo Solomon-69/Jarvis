@@ -84,6 +84,19 @@ export class ClearStage {
   }
 }
 
+/** "Put X and Y side by side": only those are to be seen, whatever the words were. The names of the apps that went out of sight; what can be closed is
+ *  closed later, one after the other, like after any task. */
+ClearStage.prototype.only = async function only(apps) {
+  const keep = apps.map((a) => IDS[low(a)] ?? low(a));
+  if (!this.on()) return [];
+  Object.assign(this, { apps: [...new Set([...this.apps, ...keep])], joined: keep, at: this.now(), cleared: true });
+  const r = await this.op("clear_stage", { keep, front: false });
+  if (r?.error) { this.log(`stage: ${r.error}`); return []; }
+  for (const a of r?.apps ?? []) this.away.set(low(a.name), a);
+  this.later();
+  return [...(r?.hidden ?? []), ...(r?.docked ?? [])];
+};
+
 /** Once the task is over: what was put out of sight is closed, one app after the other. */
 Object.assign(ClearStage.prototype, {
   later() {

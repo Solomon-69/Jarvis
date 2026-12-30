@@ -1,0 +1,528 @@
+{
+  "actions": {
+    "window left half": [
+      "put this window on the left half of the screen",
+      "can you snap the window to the left side",
+      "move it over to the left, half the screen",
+      "make the window take up the left half please"
+    ],
+    "window right half": [
+      "put the window on the right half",
+      "can you snap this to the right side of the screen",
+      "shove it over to the right, half screen",
+      "make the window fill the right half"
+    ],
+    "window top half": [
+      "put the window in the top half of the screen",
+      "can you snap it to the top",
+      "move this up to the top half",
+      "make the window take the top half please"
+    ],
+    "window bottom half": [
+      "put the window on the bottom half",
+      "can you snap it down to the bottom of the screen",
+      "move this window to the lower half",
+      "make it take up the bottom half"
+    ],
+    "window in a corner": [
+      "put the window in the top right corner",
+      "can you move this window into a corner",
+      "shove it down into the bottom left corner",
+      "pop the window in the corner please"
+    ],
+    "window fills screen": [
+      "make the window fill the screen",
+      "can you maximise this window",
+      "make it as big as the screen but keep the menu bar",
+      "zoom the window so it fills the whole display"
+    ],
+    "window centred": [
+      "centre the window on the screen",
+      "can you put this window in the middle",
+      "move the window to the centre please",
+      "center this window on my screen"
+    ],
+    "full screen": [
+      "go full screen",
+      "can you make this full screen",
+      "put the app into full screen mode",
+      "make the window go full screen please"
+    ],
+    "leave full screen": [
+      "leave full screen",
+      "can you get out of full screen",
+      "go back to normal from full screen",
+      "exit full screen mode please"
+    ],
+    "minimise window": [
+      "minimise this window",
+      "can you minimize the window",
+      "tuck this window away in the dock",
+      "put the window down in the dock please"
+    ],
+    "minimise all": [
+      "minimise all my windows",
+      "can you minimize everything",
+      "put all the windows away",
+      "tuck away every window please"
+    ],
+    "bring minimised window back": [
+      "bring back the minimised window",
+      "can you get the window I minimised back",
+      "restore the minimized window from the dock",
+      "unminimise that window please"
+    ],
+    "hide app": [
+      "hide this app",
+      "can you hide the app I'm in",
+      "make the app go away for now",
+      "hide the current app please"
+    ],
+    "hide other apps": [
+      "hide all the other apps",
+      "can you hide everything except this one",
+      "hide my other apps please",
+      "make all the other apps disappear"
+    ],
+    "show desktop": [
+      "show me the desktop",
+      "can you clear the screen so I see the desktop",
+      "go to the desktop",
+      "show my desktop please"
+    ],
+    "next desktop": [
+      "go to the next desktop",
+      "can you move to the next space",
+      "swipe to the desktop on the right",
+      "next desktop please"
+    ],
+    "previous desktop": [
+      "go back to the previous desktop",
+      "can you go to the desktop on the left",
+      "move to the last space",
+      "previous desktop please"
+    ],
+    "new desktop": [
+      "add a new desktop",
+      "can you make another space",
+      "create a new desktop please",
+      "open a fresh desktop for me"
+    ],
+    "move window to other screen": [
+      "move this window to the other screen",
+      "can you send the window to my second monitor",
+      "shift this window over to the other display",
+      "move the window across to the other screen please"
+    ],
+    "mission control": [
+      "open mission control",
+      "can you show me everything that is open",
+      "show mission control please",
+      "bring up the overview of my windows"
+    ],
+    "next window of the app": [
+      "switch to the next window of this app",
+      "can you go to the other window of the app",
+      "cycle to the next window in this app",
+      "next window please"
+    ],
+    "close window": [
+      "close this window",
+      "can you close the window",
+      "shut this window please",
+      "close the window I'm looking at"
+    ],
+    "new window": [
+      "open a new window",
+      "can you start a new window",
+      "make a fresh window please",
+      "new window"
+    ],
+    "two apps side by side": [
+      "put two apps side by side",
+      "can you split the screen between two apps",
+      "show two windows next to each other",
+      "make two apps share the screen please"
+    ],
+    "close all others except two apps": [
+      "close everything except two apps",
+      "can you keep just two apps open and close the rest",
+      "close all the others, keep two",
+      "only keep two apps on screen please"
+    ],
+    "hide dock": [
+      "hide the dock",
+      "can you make the dock go away",
+      "turn on auto hide for the dock",
+      "hide the dock please"
+    ],
+    "show dock": [
+      "show the dock",
+      "can you bring the dock back",
+      "stop hiding the dock",
+      "show the dock again please"
+    ],
+    "dock on a side": [
+      "move the dock to the left side",
+      "can you put the dock on the right",
+      "change the dock so it sits at the bottom",
+      "put the dock on the side please"
+    ],
+    "dock size": [
+      "make the dock smaller",
+      "can you make the dock bigger",
+      "change how big the dock is",
+      "shrink the dock a bit please"
+    ],
+    "dock magnification": [
+      "turn on dock magnification",
+      "can you make the icons grow when I hover",
+      "switch off the zoom effect on the dock",
+      "magnify the dock icons please"
+    ],
+    "stage manager on/off": [
+      "turn on stage manager",
+      "can you switch stage manager off",
+      "stage manager on please",
+      "turn off the stage manager"
+    ],
+    "dark mode": [
+      "turn on dark mode",
+      "can you switch to dark mode",
+      "make the Mac dark",
+      "go dark please"
+    ],
+    "light mode": [
+      "turn on light mode",
+      "can you switch back to light mode",
+      "make the Mac light again",
+      "go light please"
+    ],
+    "change wallpaper": [
+      "change my wallpaper",
+      "can you put a different background on the desktop",
+      "new wallpaper please",
+      "swap the desktop picture"
+    ],
+    "night shift": [
+      "turn on night shift",
+      "can you make the screen warmer at night",
+      "switch off night shift",
+      "night shift on please"
+    ],
+    "true tone": [
+      "turn on true tone",
+      "can you switch true tone off",
+      "true tone on please",
+      "make the screen colours adjust to the light"
+    ],
+    "brighter or darker": [
+      "make the screen brighter",
+      "can you turn the brightness down a bit",
+      "darker please",
+      "the screen is too bright, dim it"
+    ],
+    "brightness to a number": [
+      "set the brightness to fifty percent",
+      "can you put the screen brightness at 30",
+      "brightness to 80 please",
+      "make the screen brightness seventy"
+    ],
+    "keyboard light": [
+      "turn on the keyboard light",
+      "can you switch off the keyboard backlight",
+      "keyboard light up please",
+      "make the keys light up"
+    ],
+    "volume up or down": [
+      "turn the volume up",
+      "can you make it quieter",
+      "volume down a bit please",
+      "turn the sound up"
+    ],
+    "volume to a number": [
+      "set the volume to 40",
+      "can you put the sound at half",
+      "volume to 70 please",
+      "make the volume twenty"
+    ],
+    "mute": [
+      "mute the sound",
+      "can you silence the Mac",
+      "unmute please",
+      "turn the sound off"
+    ],
+    "mute microphone": [
+      "mute my microphone",
+      "can you turn off the mic",
+      "unmute the mic please",
+      "stop the microphone from hearing me"
+    ],
+    "change sound output": [
+      "change the sound output to the speakers",
+      "can you send the audio to my headphones",
+      "switch the output to the other device",
+      "play sound through the speakers please"
+    ],
+    "change microphone": [
+      "change the microphone",
+      "can you use a different mic",
+      "switch the input to the external mic",
+      "use the built in mic please"
+    ],
+    "wifi on/off": [
+      "turn wifi off",
+      "can you switch on the wifi",
+      "wifi on please",
+      "turn off the internet on this Mac"
+    ],
+    "bluetooth on/off": [
+      "turn bluetooth on",
+      "can you switch bluetooth off",
+      "bluetooth off please",
+      "turn off the bluetooth"
+    ],
+    "do not disturb": [
+      "turn on do not disturb",
+      "can you stop the notifications for a bit",
+      "switch off do not disturb",
+      "silence my alerts please"
+    ],
+    "open display settings": [
+      "open the display settings",
+      "can you take me to the screen settings",
+      "show my display settings please",
+      "open the monitor settings"
+    ],
+    "make everything on screen bigger or smaller": [
+      "make everything on screen bigger",
+      "can you make the text smaller on screen",
+      "scale up everything on the display",
+      "shrink everything on the screen please"
+    ],
+    "screenshot of screen": [
+      "take a screenshot of the whole screen",
+      "can you capture the screen",
+      "screenshot please",
+      "snap the whole display"
+    ],
+    "screenshot of window": [
+      "take a screenshot of this window",
+      "can you capture just the window",
+      "screenshot the window please",
+      "grab a picture of the window only"
+    ],
+    "screenshot of a part": [
+      "take a screenshot of part of the screen",
+      "can you let me pick an area to capture",
+      "screenshot a section please",
+      "capture just a bit of the screen"
+    ],
+    "record the screen": [
+      "record the screen",
+      "can you start a screen recording",
+      "film my screen please",
+      "record what's on my screen"
+    ],
+    "record this window": [
+      "record this window",
+      "can you just record the window",
+      "film only this window please",
+      "start recording this app's window"
+    ],
+    "stop the recording": [
+      "stop the recording",
+      "can you stop recording the screen",
+      "end the recording please",
+      "stop filming my screen"
+    ],
+    "lock the mac": [
+      "lock the Mac",
+      "can you lock my screen",
+      "lock it please",
+      "lock the computer now"
+    ],
+    "turn display off": [
+      "turn the display off",
+      "can you switch the screen off",
+      "put the screen to sleep please",
+      "turn off the monitor"
+    ],
+    "keep mac awake": [
+      "keep the Mac awake",
+      "can you stop it going to sleep",
+      "don't let the Mac sleep",
+      "keep it on please"
+    ],
+    "low power mode": [
+      "turn on low power mode",
+      "can you switch off low power mode",
+      "low power on please",
+      "save battery for me"
+    ],
+    "battery level": [
+      "what's the battery level",
+      "can you tell me how much battery is left",
+      "how charged is the Mac",
+      "battery left please"
+    ],
+    "free storage": [
+      "how much free storage do I have",
+      "can you tell me how much space is left on the disk",
+      "check my storage please",
+      "how full is my hard drive"
+    ],
+    "tap to click": [
+      "turn on tap to click",
+      "can you switch tap to click off",
+      "tap to click on please",
+      "let me click by tapping the trackpad"
+    ],
+    "natural scrolling": [
+      "turn on natural scrolling",
+      "can you switch natural scrolling off",
+      "change the scroll direction",
+      "natural scrolling please"
+    ],
+    "show scroll bars": [
+      "always show scroll bars",
+      "can you make the scroll bars visible",
+      "hide the scroll bars please",
+      "show scroll bars all the time"
+    ],
+    "autocorrect": [
+      "turn off autocorrect",
+      "can you switch on autocorrect",
+      "stop it correcting my spelling",
+      "autocorrect on please"
+    ],
+    "hidden files": [
+      "show hidden files",
+      "can you hide the hidden files again",
+      "show the invisible files please",
+      "let me see the files that are hidden"
+    ],
+    "file extensions": [
+      "show file extensions",
+      "can you hide the file extensions",
+      "show the file endings please",
+      "turn on file extensions in finder"
+    ],
+    "menu bar hiding": [
+      "hide the menu bar",
+      "can you make the menu bar go away",
+      "show the menu bar all the time",
+      "auto hide the top bar please"
+    ],
+    "battery percentage": [
+      "show the battery percentage",
+      "can you show the percent in the menu bar",
+      "hide the battery percentage",
+      "put the battery percent on the top bar please"
+    ],
+    "control centre": [
+      "open control centre",
+      "can you open the control panel at the top",
+      "show control centre please",
+      "open the quick settings"
+    ],
+    "notification centre": [
+      "open notification centre",
+      "can you show my notifications",
+      "show the notifications please",
+      "open the alerts panel"
+    ],
+    "hot corners": [
+      "set up hot corners",
+      "can you change what the screen corners do",
+      "turn off the hot corners",
+      "make the corner do something when I hover"
+    ],
+    "open sound settings": [
+      "open the sound settings",
+      "can you take me to sound settings",
+      "show my sound settings please",
+      "open the audio settings"
+    ],
+    "accent colour": [
+      "change the accent colour",
+      "can you make the highlight colour blue",
+      "set the accent colour to pink",
+      "change the colour of the buttons and highlights"
+    ],
+    "spotlight": [
+      "open spotlight",
+      "can you open the search on the Mac",
+      "show spotlight please",
+      "bring up spotlight search"
+    ],
+    "trash": [
+      "open the trash",
+      "can you show what's in the bin",
+      "show the trash please",
+      "open the bin on the Mac"
+    ]
+  },
+  "other": [
+    "write a note about the left window in the kitchen",
+    "what is dark mode good for",
+    "record a voice memo about the meeting",
+    "move the meeting to the right day",
+    "search for screen recording apps",
+    "my left knee hurts when I go up stairs",
+    "I want to go to the top of the hill tomorrow",
+    "the dog likes to lie in the bottom of the basket",
+    "we bought a new light for the hallway",
+    "what time is the bluetooth speaker from the shop coming back",
+    "the bus stop is on the corner of the high street",
+    "how do I close my bank account",
+    "please close the door when you leave",
+    "I need to mute the cat's bell, it rings all night",
+    "she wants a bright red wall in her bedroom",
+    "my brother works night shifts at the hospital",
+    "the hot water tank is making a strange noise",
+    "I'd love a wallpaper of mountains in the living room",
+    "how much storage does a cow need in its barn",
+    "what does battery life mean for a phone",
+    "keep the car awake on the motorway, I'm tired",
+    "the menu at the cafe has a lovely soup",
+    "can you hide the presents until Christmas",
+    "the dock on the river was closed for repairs",
+    "I want to change the sound of my guitar strings",
+    "turn the volume of the radio down, please, the baby is sleeping",
+    "the fridge light went out again",
+    "write a poem about trash collection day",
+    "what's a good screenshot of the mountains for my postcard",
+    "show me how to fold a paper crane",
+    "the teacher asked us to stop talking in class",
+    "how many desks fit in the new office",
+    "my desktop computer is older than my phone",
+    "the new wifi password is on the fridge",
+    "the spotlight in the theatre was too hot",
+    "the window cleaner comes on Thursdays",
+    "I want a bigger slice of the chocolate cake",
+    "turn left at the second set of traffic lights",
+    "the football match was tied at two each",
+    "book a table for two by the window",
+    "let me think about the new accent on that French word",
+    "what's the weather going to be like on Sunday",
+    "my grandmother's hands are very soft",
+    "the kids want to play hide and seek in the garden",
+    "record the date of the dentist appointment in my diary",
+    "the control room at the power station was very quiet",
+    "the notification from the bank said my card was used",
+    "I can't find my glasses anywhere",
+    "the sea was calm and the sky was full of gulls",
+    "we need to lock the shed before the storm",
+    "the hot air balloon went over the village at dawn",
+    "the pizza place on the corner does a great deal on Tuesdays",
+    "the minimum wage went up this year",
+    "dim the lights for the film, it's movie night",
+    "please tell me the score of the cricket match",
+    "I'm going to the park to feed the ducks",
+    "how do bees make honey",
+    "the tap in the bathroom keeps dripping",
+    "my sister is taking a course on photography",
+    "what should I cook for dinner tonight"
+  ]
+}

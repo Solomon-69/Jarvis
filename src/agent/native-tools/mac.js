@@ -1,5 +1,7 @@
 // mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
 // windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { SYSTEM } from "./mac-system.js";
+import { clearStageOf } from "../clear-stage.js";
 import { tidyOf } from "../tidy.js";
 import { closeAll, hideAll } from "./close-all.js";
 import { control } from "./control-centre.js";
@@ -93,10 +95,11 @@ async function arrange({ left, middle, right, app, place }, { rt }) {
     const named = bad && !middle ? await runTwoWindows({ left: { name: left }, right: { name: right } }, { rt }) : null; // two windows of one app, by their names
     if (named?.text.startsWith("ok")) return { text: named.text };
     if (bad) return { text: `error: ${bad[0]} could not be placed: ${/none|closed/.test(bad[1]) ? "it has no window" : bad[1]}` };
-    return ok(`${left} is on the left${middle ? `, ${middle} in the middle` : ""} and ${right} on the right${r.overlap ? "; they overlap a little, because they do not get narrower" : ""}.`);
+    const away = await clearStageOf(rt).only([left, middle, right].filter(Boolean)).catch(() => []); // "only those two"
+    return ok(`${left} is on the left${middle ? `, ${middle} in the middle` : ""} and ${right} on the right${r.overlap ? "; they overlap a little, because they do not get narrower" : ""}.${away.length ? ` Out of sight, nothing lost: ${away.join(", ")}.` : ""}`);
   }
   for (const [name, where] of want) await helper(rt)("place", { app: name, place: where });
-  return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : `The window is on the ${place ?? (left ? "left" : "right")}.`);
+  return ok(left && right ? `${left} is on the left and ${right} on the right.` : place === "centre" ? "The window is in the middle." : place === "fill" ? "The window fills the screen." : place === "other" ? "The window is on the other screen." : /^(?:top|bottom)/.test(place ?? "") ? `The window is ${place.length > 6 ? "in" : "on"} the ${place.replace(/^(top|bottom)(?=.)/, "$1 ")}${place.length > 6 ? " corner" : ""}.` : `The window is on the ${place ?? (left ? "left" : "right")}.`);
 }
 
 /** Every window on the screen, front first, with its place: what a second look at "side by side" needs. */
@@ -192,6 +195,16 @@ const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async
   else await run("/usr/bin/defaults", ["write", "com.apple.finder", "AppleShowAllFiles", "-bool", String(v)]);
 }, "Hidden files show.", "Hidden files are hidden.");
 
+/** What has a key of its own on every Mac, or a place in Finder. */
+const KEYS = { spotlight: [49, ["cmd"], "Spotlight is open."], "control centre": [8, ["fn"], "Control Centre is open."], notifications: [45, ["fn"], "Notification Centre is open."], select: [21, ["cmd", "shift"], "Drag over the part you want. The picture goes to your desktop."] };
+async function pressKey({ what }, { run, rt }) {
+  if (what === "trash") { await run("/usr/bin/open", openBehind([join(homedir(), ".Trash")])); return ok("The Trash is open."); }
+  const k = KEYS[what];
+  if (!k) return { text: `error: key does ${Object.keys(KEYS).join(", ")}, trash` };
+  await systemKey(k[0], k[1], rt);
+  return ok(k[2]);
+}
+
 let awake = null;
 async function keepAwake({ minutes = 60, off }, { run }) {
   if (awake) { awake.kill(); awake = null; }
@@ -280,7 +293,7 @@ const font = async ({ name }, { run }) => {
 };
 
 const DO = { open_now: openNow, close_all: closeAll, leave: async (_a, { rt }) => { rt?.leave?.(); return ok("Goodbye."); }, hide_all: hideAll, control, hide, force_quit: forceQuit, running, battery, storage, address, about, busiest, arrange, replace, menu_icon: menuIcon, windows, next_window: nextWindow, views, desktop, dock_menu: dockMenu, focus, dock, brightness: bright, music, stage_manager: stageManager, hidden_files: hiddenFiles,
-  keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
+  ...SYSTEM, key: pressKey, keep_awake: keepAwake, setup, screenshot, clipboard, wifi, sleep: sleepNow, time, emoji, lookup, route, font };
 export const MAC_DOES = Object.keys(DO);
 export const MAC_HELP = `args: {do, ...}. running, battery, storage, address, about, busiest, clipboard, windows (their places on the screen): no more args, they answer. close_all or hide_all {keep?: [apps to leave], front?: true (leave the one in front too)}: every app at once, unsaved work is saved; hide {app} or {others: true}; force_quit {app};
 arrange {left: app, middle?: app, right: app}, for two windows of one app {left: a window's name, right: a window's name}, or {place: left|right|fill|centre, app?}; menu_icon {app?, choose?: a line or "Theme > Dark", keep?: true, want?: on|off}: the icons at the right of the menu bar: none given lists them, app reads its menu, choose presses a line there, keep leaves it open to see, want turns it on or off; next_window {app?}; desktop {to: next|previous|new|remove}; dock_menu {app}: open its menu in the Dock; focus {state: on|off|cycle}: Do Not Disturb; replace {find, with} (in the text the cursor is in); views {view: all|desktop|app}; desktop {to: next|previous};

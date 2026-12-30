@@ -18,6 +18,7 @@ import { clockAnswer, instantWords } from "./instant-words.js";
 import { aboutAnswer } from "./about.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
+import { loosePlan } from "./instant-loose.js";
 import { appsPlan } from "./instant-apps.js";
 import { dayPlan } from "./instant-day.js";
 import { setSubject, subject } from "./subject.js";
@@ -194,6 +195,8 @@ export function instantPlan(said, options = {}) {
   if (meant?.plan) return { rounds: [meant.plan], check: last("Done.") };
   const wish = meant && planOf(meant, options);
   if (wish) return wish;
+  const loose = (options.os ?? platform.name) === "darwin" ? loosePlan(instruction) : null;
+  if (loose) return loose.args.page ? { rounds: [[loose]], check: done(`System Settings shows ${loose.args.page}.`), app: "System Settings" } : { rounds: [[loose]], check: last("Done.") };
   if ((options.os ?? platform.name) === "darwin" && typeof instruction === "string") {
     const sense = senseOf(instruction, (c) => { const m = meaningOf(c, { find: options.find ?? installed }), own = PLAIN_DEEDS.exec(c.trim())?.[0].toLowerCase(); return typeof m === "string" ? m : own ? TURNS[own] ?? own : null; });
     const deed = sense && (meaningOf(sense, { find: () => null }) ?? sense);

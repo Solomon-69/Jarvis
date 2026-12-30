@@ -15,12 +15,20 @@ enum Desk {
         switch part {
         case "left": want.size.width = half
         case "right": want.origin.x += half; want.size.width -= half
+        case "top", "bottom", "topleft", "topright", "bottomleft", "bottomright":
+            let high = (area.height / 2).rounded(.down)
+            if part.hasPrefix("bottom") { want.origin.y += high; want.size.height -= high } else { want.size.height = high }
+            if part.hasSuffix("left") { want.size.width = half } else if part.hasSuffix("right") { want.origin.x += half; want.size.width -= half }
+        case "other":
+            guard let there = otherArea(than: now) else { throw NativeError.notFound("there is only one screen") }
+            let size = CGSize(width: min(now.width, there.width), height: min(now.height, there.height))
+            want = CGRect(x: (there.midX - size.width / 2).rounded(), y: (there.midY - size.height / 2).rounded(), width: size.width, height: size.height)
         case "fill": break
         case "front" where id != nil: want = now
         case "at" where point != nil: want = CGRect(origin: point!, size: now.size) // back to where it stood
         case "centre":
             want = CGRect(x: (area.midX - now.width / 2).rounded(), y: max(area.minY, (area.midY - now.height / 2).rounded()), width: now.width, height: now.height)
-        default: throw NativeError.invalidArgs("place is left, right, fill or centre")
+        default: throw NativeError.invalidArgs("place is left, right, top, bottom, a corner, other, fill or centre")
         }
         if AXHelpers.bool(win, "AXFullScreen") == true { throw NativeError.failed("the window is full screen") }
         if part == "centre" || part == "at" { set(win, want.origin) } else if part != "front" {
@@ -38,6 +46,27 @@ enum Desk {
         DockRoom.lift(pid: pid, area: area, but: part == "centre" ? nil : win)
         guard abs(got.minX - want.minX) <= 30, abs(got.minY - want.minY) <= 30 else { throw NativeError.failed("the window did not move") }
         return ["x": Double(got.minX), "y": Double(got.minY), "width": Double(got.width), "height": Double(got.height), "window": id ?? 0]
+    }
+
+    /// The free area of another screen than the one the window is on, in the same coordinates; nil with one screen.
+    private static func otherArea(than now: CGRect) -> CGRect? {
+        let high = NSScreen.screens.first?.frame.height ?? 0
+        let all = NSScreen.screens.map { CGRect(x: $0.visibleFrame.minX, y: high - $0.visibleFrame.maxY, width: $0.visibleFrame.width, height: $0.visibleFrame.height) }
+        return all.first { !$0.contains(CGPoint(x: now.midX, y: now.midY)) }
+    }
+
+    /// Brings a minimised window back from the Dock: of this app, or of any when it has none.
+    static func restore(pid: pid_t?) throws -> [String: Any] {
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.sorted { a, _ in a.processIdentifier == pid }
+        for app in apps {
+            let all = AXHelpers.attr(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement] ?? []
+            guard let win = all.first(where: { AXHelpers.bool($0, kAXMinimizedAttribute) == true }) else { continue }
+            guard AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success else { throw NativeError.failed("the window stays in the Dock") }
+            _ = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+            app.activate()
+            return ["app": app.localizedName ?? "", "title": AXHelpers.str(win, kAXTitleAttribute)]
+        }
+        throw NativeError.notFound("no window is minimised")
     }
 
     /// One window of an app by its number, also when another one is in front.
@@ -60,7 +89,7 @@ enum Desk {
     /// A shortcut macOS itself listens for (the next desktop, lock, the emoji picker).
     static func systemKey(code: Int, mods: [String]) throws {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
-        let known: [String: (CGKeyCode, CGEventFlags)] = ["ctrl": (59, .maskControl), "cmd": (55, .maskCommand), "shift": (56, .maskShift), "alt": (58, .maskAlternate)]
+        let known: [String: (CGKeyCode, CGEventFlags)] = ["ctrl": (59, .maskControl), "cmd": (55, .maskCommand), "shift": (56, .maskShift), "alt": (58, .maskAlternate), "fn": (63, .maskSecondaryFn)]
         let held = try mods.map { m in guard let k = known[m] else { throw NativeError.invalidArgs("unknown modifier \(m)") }; return k }
         let source = CGEventSource(stateID: .hidSystemState)
         func post(_ key: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
