@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RunManager } from "../src/agent/runs.js";
 import { CHANNEL_TOOLS } from "../src/agent/channel.js";
-import { togetherPlans, actTogether, MAX_TOGETHER } from "../src/agent/together.js";
+import { runShort, togetherPlans, actTogether, MAX_TOGETHER } from "../src/agent/together.js";
 import { gate } from "./fake-brain.js";
 
 const tick = () => new Promise((ok) => setTimeout(ok, 5));
@@ -71,4 +71,13 @@ test("act_together refuses draw unless the user asked for a picture", async () =
   const r = await runs.channel.call("act_together", { plans: [plan("a"), { cursor: "b", app: "Notes", steps: [{ draw: [[[0, 0], [1, 1]]] }] }] });
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /draw/);
+});
+
+test("the short steps of `own` work in a part too: opened first, then the rest", async () => {
+  const did = [], ok = (t) => ({ content: [{ type: "text", text: t }] });
+  const how = { open: async (a) => (did.push(["open", a.app, a.url ?? null]), ok("ok")), act: async (p) => (did.push(["act", p.app, p.steps.length, !!p.screenshot]), ok("done")) };
+  await runShort({ app: "Maps", steps: [{ open: "Maps", search: "Lyon" }], screenshot: true }, how);
+  await runShort({ app: "Safari", steps: [{ open: "https://en.wikipedia.org/wiki/Otter" }, { wait: { ax_contains: "Lutrinae" } }] }, how);
+  await runShort({ app: "Notes", steps: [{ key: "a" }] }, how);
+  assert.deepEqual(did, [["open", "Maps", null], ["act", "Maps", 2, true], ["open", "Safari", "https://en.wikipedia.org/wiki/Otter"], ["act", "Safari", 1, false], ["act", "Notes", 1, false]]);
 });

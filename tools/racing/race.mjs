@@ -5,6 +5,8 @@
 //   race.mjs play "Summer 1" --app Safari --tries 5 the plan in the real window, which has to be in front with the track open
 //     --legs yes: leg by leg, a failed leg again from its checkpoint; the surest way
 //     --finish yes: play only; without it the drive stops at the last checkpoint, because the game puts every finished run on its public list
+//   --late 12 (learn, play, rehearse): a plan of its own whose keys may come up to 12 ms late and whose taps are longer. Safari hands keys on up to
+//     one picture (17 ms) late; the plan searched with 3 to 4 ms needed one to seven drives for a leg there (30 December 2026)
 //   race.mjs read --app Safari                      what the reader sees in the window now
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +26,7 @@ const KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r",
 const [what, ...rest] = process.argv.slice(2), opts = {}, words = [];
 for (let i = 0; i < rest.length; i++) if (rest[i].startsWith("--")) opts[rest[i].slice(2)] = rest[++i]; else words.push(rest[i]);
 const name = words.join(" "), tries = Number(opts.tries ?? 5), app = opts.app ?? "Safari", s = (ms) => `${(ms / 1000).toFixed(3)} s`;
-const planFile = (dir) => join(dir, "plans", `${slug(name)}.json`);
+const planFile = (dir) => join(dir, "plans", `${slug(name)}${opts.late ? `-late${Number(opts.late)}` : ""}.json`);
 
 /** How often the plan arrives when its keys come late, each time differently. */
 function proof(car, plan, from, limit, { late, times = 15, seed = 77 }) {
@@ -34,6 +36,7 @@ function proof(car, plan, from, limit, { late, times = 15, seed = 77 }) {
   return { late, arrived: there.length, of: times, mean: there.length ? Math.round(there.reduce((n, e) => n + e.finish, 0) / there.length) : null };
 }
 
+const wide = (late) => [{ late, tap: 50, half: 80, crew: 8, beam: 18, lose: 1 }, { late, tap: 50, half: 80, crew: 8, seed: 2, beam: 26, lose: 2 }, { late: Math.round(late * 0.7), tap: 45, half: 75, crew: 8, seed: 3, beam: 30, lose: 2 }];
 async function learn() {
   const dir = await study([name], { say: (n) => console.log(`reads ${n} from the page`) }), track = load(dir, name), car = await openTrack(dir, track), start = car.save();
   const best = readRecording(track.recordings[0]), line = lineOf(car, best, { from: start, limit: 600_000 }), begun = Date.now();
@@ -44,7 +47,7 @@ async function learn() {
   if (have.length) console.log(`goes on after ${have.length} legs that are known`);
   const team = await openTeam({ dir, track: name, line, members: opts.threads && Number(opts.threads) });
   let r;
-  try { r = await searchLegs(car, line, { start, team, more: 0, have, done: (legs) => writeFileSync(part, JSON.stringify(legs)), say: (leg, ms, b) => { if (ms % 1800 < 120) console.log(`leg ${leg + 1}, ${s(ms)}, cost ${Math.round(b.cost)}, ${Math.round((Date.now() - begun) / 1000)} s of search`); } }); } finally { await team.close(); }
+  try { r = await searchLegs(car, line, { start, team, more: 0, have, ...(opts.late && { tries: wide(Number(opts.late)) }), done: (legs) => writeFileSync(part, JSON.stringify(legs)), say: (leg, ms, b) => { if (ms % 1800 < 120) console.log(`leg ${leg + 1}, ${s(ms)}, cost ${Math.round(b.cost)}, ${Math.round((Date.now() - begun) / 1000)} s of search`); } }); } finally { await team.close(); }
   for (const [i, l] of r.legs.entries()) console.log(`leg ${i + 1}: ${l.plan ? `arrives after ${s(Math.max(...l.ends))}` : "no plan that brings every drive there"}`);
   if (!r.arrived) { process.exitCode = 1; return; }
   const limit = r.legs.at(-1).from + Math.max(...r.legs.at(-1).ends) + 5000, e = expected(car, r.plan, { from: start, limit }), proofs = [3, 6, 10].map((late) => proof(car, r.plan, start, limit, { late }));

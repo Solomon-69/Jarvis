@@ -22,7 +22,7 @@ import { forwardPoints } from "../point/agent-tool.js";
 import { markScreen } from "../point/mark.js";
 import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
-import { togetherPlans, byPlace, drawsIn, actTogether } from "./together.js";
+import { runShort, togetherPlans, byPlace, drawsIn, actTogether } from "./together.js";
 import { appFor } from "../fast/plan.js";
 import { CLIENT, text } from "./delegate-common.js";
 import { imageSize } from "../vision/grounding.js";
@@ -61,7 +61,7 @@ export class DelegateTools {
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.stepped(s, cursor) })))
+        : together ? await actTogether(together.plans, (plan, cursor) => withRules(this.rules, () => runShort(plan, { open: (a) => this.open(a), act: (one) => this.rt.call("act", one, CLIENT, { signal, onStep: (s) => this.stepped(s, cursor) }) })))
           : await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.stepped(s), ...growing })));
       result = await watched(this.rt, name, args, job, !!growing?.feed);
       // A cookie question over the page is answered here, so no step of the agent is spent on it (src/popups/).

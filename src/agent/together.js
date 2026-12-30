@@ -4,6 +4,8 @@
 // Runtime's lanes (src/lanes.js): plans on different apps overlap, pointer-only plans on one app
 // (and Excel write/chart/note/icon plans) overlap with their gestures alternating whole, and a plan that
 // types, presses keys or names element indices waits for its app.
+import { segments } from "../fast/plan.js";
+
 export const MAX_TOGETHER = 5;
 
 const PLAN_KEYS = ["app", "steps", "until", "timeout_ms", "screenshot", "static_layout", "state", "max_width"];
@@ -51,6 +53,21 @@ export const drawsIn = (plans) => plans.some(({ plan }) => plan.steps.some((s) =
 
 /** Does a step name a place in a window by its numbers ([x, y])? Then no window may be moved before it. */
 export const byPlace = (plans) => plans.some(({ plan }) => /\[\s*-?\d+(?:\.\d+)?\s*,\s*-?\d/.test(JSON.stringify(plan.steps)));
+
+/** One plan that may hold the short steps of the `own` tool ({open: "Maps", search: "Lyon"}, {open: "https://…"}): opened through `open(args)`, the
+ * rest through `act(plan)`, one after the other in this plan. 30 December 2026: the AI writes them here too, and both parts failed. */
+export async function runShort(plan, { act, open }) {
+  const { list } = segments(plan.app, plan.steps);
+  if (!list?.some((s) => s.open) || list.some((s) => s.look)) return act(plan);
+  const { until, screenshot, ...rest } = plan;
+  let last = null;
+  for (const [i, s] of list.entries()) {
+    const end = i === list.length - 1;
+    last = s.open ? await open(s.open) : await act({ ...rest, app: s.app, steps: s.steps, ...(end && until && { until }), ...(end && screenshot && { screenshot }) });
+    if (last?.isError) return last;
+  }
+  return last;
+}
 
 // Runs every plan at once through runOne(plan, cursor) (an MCP act result) and joins the results:
 // one text block per plan, headed by its cursor name, then any screenshots.
