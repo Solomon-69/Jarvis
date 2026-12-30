@@ -47,10 +47,10 @@ export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = ()
       const keys = toPresses(leg.plan, made.keys, leg.end).map((p) => ({ ...p, ms: final ? p.ms : Math.min(p.ms, Math.max(1, leg.end - p.at)), at: p.at + lead }));
       const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms));
       late = Math.max(late, (await x.op("hold", { app, presses }, end + 30_000))?.late_us ?? 0);
-      let before = null;
+      let before = null, sure = 0; // a checkpoint counts when two pictures in a row show it: one was misread on 30 December, and a leg left out
       for (let k = 0; k < LOOKS && !there; k++) {
         const hud = await see();
-        if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (hud.checkpoint ?? -1) >= leg.checkpoint; before = hud.ms; }
+        if (hud?.ms != null) { there = final ? hud.ms === before && hud.checkpoint === hud.of : (sure = (hud.checkpoint ?? -1) >= leg.checkpoint ? sure + 1 : 0) >= 2; before = hud.ms; }
         if (!there) await wait(LOOK_MS);
       }
       say(i + 1, n, there, last);

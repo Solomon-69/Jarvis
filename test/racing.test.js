@@ -139,3 +139,8 @@ test("the numbers as the Mac writes them down: one sign for a fraction, a flag b
   assert.equal(readHud([{ text: "• 0/⅓", height: 10 }]).of, 3);
   assert.deepEqual([readHud([{ text: "1• 0/3" }]).checkpoint, readHud([{ text: "⅔" }]).checkpoint, readHud([{ text: "⅓" }]).of], [0, 2, 3]);
 });
+
+test("two readings of one picture that differ are not believed", () => {
+  const h = readHud([{ text: "2/3", height: 9 }, { text: "3/3", height: 9 }, { text: "00:21.600", height: 30 }]);
+  assert.deepEqual([h.checkpoint, h.of, h.ms], [null, null, 21600]);
+});

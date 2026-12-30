@@ -6,19 +6,21 @@ const digits = (t) => t.replace(/(\d)\s*\/\s*([⅓⅔½¼¾])/g, (_, a, b) => `$
 
 /** Where PolyTrack writes them, along the bottom of the window: checkpoint, clock, speed. Each by itself: in one strip the small count gets
  * lost beside the tall clock. The whole picture when the hands cannot read a part. */
-export const PLACES = [[0, 0.9, 0.12, 1], [0.4, 0.9, 0.6, 1], [0.86, 0.9, 1, 1]];
+export const PLACES = [[0.03, 0.91, 0.1, 1], [0.4, 0.9, 0.6, 1], [0.9, 0.92, 1, 1]];
 export const look = async (x, app) => (x.figures ? x.figures(app, PLACES) : x.screenText(app));
 
 /** {ms, checkpoint, of, kmh}: null for what is not to be read. The running clock is the tallest one: records beside it are written smaller. */
 export function readHud(lines) {
   const out = { ms: null, checkpoint: null, of: null, kmh: null };
   let tall = 0;
+  const counts = new Set();
   for (const l of lines ?? []) {
     const t = digits(String(l.text ?? "")), clock = CLOCK.exec(t), count = COUNT.exec(t), speed = SPEED.exec(t), h = l.height ?? 1;
     if (clock && h >= tall) { tall = h; out.ms = (+clock[1] * 60 + +clock[2]) * 1000 + Number(clock[3].padEnd(3, "0")); }
-    if (!clock && count && +count[1] <= +count[2] && +count[2] > 0) { out.checkpoint = +count[1]; out.of = +count[2]; }
+    if (!clock && count && +count[1] <= +count[2] && +count[2] > 0) { out.checkpoint = +count[1]; out.of = +count[2]; counts.add(`${+count[1]}/${+count[2]}`); }
     if (speed && !clock) out.kmh = +speed[1];
   }
+  if (counts.size > 1) out.checkpoint = out.of = null; // two readings of the same picture that differ: neither is believed
   return out;
 }
 
