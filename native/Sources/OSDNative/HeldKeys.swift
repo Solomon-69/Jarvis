@@ -16,6 +16,8 @@ final class HeldKeys: @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var held: [Held] = []
     private var asked = Date()
+    /// Which timeline is being pressed: a newer one, or "keyup" for all keys, ends the one before at its next key (a race that went wrong starts again at once).
+    private var timeline = 0
     private var watch: DispatchSourceTimer?
 
     private static let modifiers: [String: (CGKeyCode, CGEventFlags)] = [
@@ -47,6 +49,7 @@ final class HeldKeys: @unchecked Sendable {
         let codes = try names.map { try $0.map { try Self.key($0).code } }
         lock.withLock {
             asked = Date()
+            if codes == nil { timeline += 1 }
             for h in held.reversed() where h.pid == pid && codes?.contains(h.key.code) ?? true { release(h.key.code, pid: pid) }
         }
         return ["held": count]
@@ -57,17 +60,21 @@ final class HeldKeys: @unchecked Sendable {
         let keys = Dictionary(try presses.map { ($0.key, try Self.key($0.key)) }, uniquingKeysWith: { a, _ in a })
         let window = AppResolver.mainWindow(pid: pid)?.id ?? 0, began = Date()
         var late: TimeInterval = 0
-        defer { lock.withLock { for k in keys.values { release(k.code, pid: pid) } } }
+        let mine = lock.withLock { () -> Int in timeline += 1; return timeline }
+        var cut: Bool { lock.withLock { timeline != mine } }
+        defer { lock.withLock { if timeline == mine { for k in keys.values { release(k.code, pid: pid) } } } }
         for b in KeyTimeline.beats(presses) {
             while true {
                 let left = began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow
                 if left <= 0 { break }
                 if left < Self.exact { if Halt.fired { break }; continue } // sleeping wakes 2 to 6 ms late (measured 29 Dec 2026); a race is lost by 1 ms
+                if cut { break }
                 if Halt.rest(useconds_t(min(left - Self.exact * 0.9, 0.02) * 1_000_000)) { break }
                 if left > 0.05, NSWorkspace.shared.frontmostApplication?.processIdentifier != pid { throw NativeError.failed("another app came to the front; the keys were let go") }
                 lock.withLock { repeatLast(pid: pid) }
             }
             try Halt.check()
+            if cut { return ["cut": true, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)] }
             guard let k = keys[b.key] else { continue }
             late = max(late, -began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow)
             lock.withLock {

@@ -34,6 +34,8 @@ export async function openRehearsal(version, name) {
       await pause(REST_MS);
     }
   } catch (e) { await page.close(); throw e; }
+  const held = new Set(), codeOf = (k) => (k.length === 1 ? `Key${k.toUpperCase()}` : `Arrow${k}`);
+  let round = 0;
   return {
     page,
     /** One run from the start: how it ended, and the plan as it arrived in the game. */
@@ -64,9 +66,16 @@ export async function openRehearsal(version, name) {
     /** The same two things player.js asks of the Mac's helper, so that a rehearsal runs the very code of the real drive. */
     x: {
       op: async (op, { presses }) => {
+        const turn = ++round, letGo = async () => { for (const k of held) await page.key(codeOf(k), false).catch(() => {}); held.clear(); };
+        if (op === "keyup") return letGo();
         const beats = presses.flatMap((p) => [{ at: p.at, key: p.key, down: true }, { at: p.at + p.ms, key: p.key, down: false }]).sort((a, b) => a.at - b.at || a.down - b.down), start = performance.now() + 5;
         let late = 0;
-        for (const b of beats) { await sharp(start + b.at); late = Math.max(late, performance.now() - start - b.at); page.key(b.key.length === 1 ? `Key${b.key.toUpperCase()}` : `Arrow${b.key}`, b.down).catch(() => {}); }
+        for (const b of beats) {
+          while (start + b.at - performance.now() > 40 && turn === round) await pause(20);
+          if (turn !== round) return { cut: true };
+          await sharp(start + b.at);
+          late = Math.max(late, performance.now() - start - b.at); if (b.down) held.add(b.key); else held.delete(b.key); page.key(codeOf(b.key), b.down).catch(() => {});
+        }
         return { late_us: Math.round(late * 1000) };
       },
       screenText: async () => ({ text: JSON.parse(await page.run(`JSON.stringify([...document.querySelectorAll("#ui *")].filter((e) => e.offsetParent && /\\d/.test(e.innerText ?? "") && e.innerText.length < 24).map((e) => ({ text: e.innerText.replace(/\\n/g, ""), height: parseFloat(getComputedStyle(e).fontSize) })))`)) }),
