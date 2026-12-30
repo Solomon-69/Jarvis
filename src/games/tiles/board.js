@@ -1,7 +1,8 @@
 // The board of 2048 in a picture of the window: where it is, and one colour for each of its 16 places. The page has no text for the tiles.
 import { decodePng } from "../../executor/native/png.js";
 
-const LEAST = 0.2, MOST = 0.9, SHADE = 75, GAP = 0.0235; // the frame between the tiles, as a part of the board
+const LEAST = 0.2, MOST = 0.9, GAP = 0.0235; // the frame between the tiles, as a part of the board
+const SHADE = 160; // how far the frame may be from its own colour, beside bright tiles that glow; the page behind it is about 300 away
 const near = (a, b, far) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < far;
 
 /** { left, top, side } of the board, by the gap between its two middle columns: from the middle of the window the frame's colour runs up and down to
