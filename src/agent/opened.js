@@ -189,7 +189,7 @@ const NOTHING = { during: (_how, job) => job(), made: () => {}, close: null };
 export function openedOf(rt) {
   const x = rt?.executor;
   if (process.platform !== "darwin" || typeof x?.op !== "function" || typeof x.quit !== "function") return NOTHING;
-  x.reuseOwnGame ??= reuseOwnGame;
+  x.reuseOwnGame ??= (app, shown) => reuseOwnGame(app, shown, { log: (m) => rt.log?.(m) });
   return (rt.opened ??= (x.opened = new Opened({ op: (op, args, ms = 4000) => x.op(op, args, ms), talk: () => rt.talk?.() ?? null, quit: (app) => x.quit(app, 3000), cancel: (app) => cancelBox(x, app), busy: () => quietAgain(rt), log: (s) => rt.log?.(s) })));
 }
 export async function cancelBox(x, app) {

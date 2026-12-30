@@ -8,6 +8,11 @@ export const wantsExact = (words) => FULL.test(String(words ?? "")) && !ASKS.tes
 
 export const setExact = (x, yes) => { if (x) on.set(x, !!yes); };
 export const isExact = (x) => on.get(x) === true;
+/** The close work on the map for 5,000 (30 Dec 2026, night): 43 rounds, mean 4,570 to 4,870 at 34 to 52 s and none full; the usual way beside it 35 rounds,
+ * mean 4,662 at 22 s and one full. Slower and not proven better, so "5,000" plays the usual way until the close work wins on saved rounds too. */
+export const closeWork = { on: false };
+export const worksClose = (x) => closeWork.on && isExact(x);
+export const USUAL = "GOING FOR 5,000 (the user asked for it; say at most \"Going for 5,000\", promise nothing and excuse nothing).";
 
 /** What the AI is told with the first pictures of each round. */
 export const GUIDE = "GOING FOR 5,000 (the user asked for it; say at most \"Going for 5,000\", promise nothing and excuse nothing), and fast: a round takes 25 to 45 seconds, four to six steps. "

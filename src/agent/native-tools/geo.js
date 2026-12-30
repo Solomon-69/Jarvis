@@ -8,7 +8,7 @@ import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
 import { mapNamed } from "../geoguessr/maps.js";
 import { CAREFUL_MS, clockOf, placeIn } from "../geoguessr/clock.js";
-import { GUIDE, isExact, LEFT } from "../geoguessr/exact.js";
+import { closeWork, GUIDE, isExact, LEFT, USUAL, worksClose } from "../geoguessr/exact.js";
 import { styleOf } from "../geoguessr/styles.js";
 import { beside, roundOpened, roundScored, SPARED, wouldBeRecord } from "../geoguessr/records.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
@@ -154,17 +154,17 @@ export async function runGeo(args = {}, ctx = {}) {
   const { rt } = ctx, x = rt?.engine?.x ?? rt?.executor;
   if (!x?.capture) return { text: "error: this works only with the browser on this Mac" };
   const a = typeof args === "string" ? (/^guess$/i.test(args) ? { guess: true } : /^start$/i.test(args) ? { start: true } : { look: args }) : { ...args };
-  const clock = clockOf(x), exact = isExact(x), named = Array.isArray(a.pin) ? a.pin : a.best ?? (Array.isArray(a.map) && !clock.best ? a.map : undefined);
+  const clock = clockOf(x), exact = worksClose(x), named = Array.isArray(a.pin) ? a.pin : a.best ?? (Array.isArray(a.map) && !clock.best ? a.map : undefined);
   if (styleOf(x).explain) explain(x, a.because, ctx);
   think(x, { because: a.because ?? ctx.agent?.thought?.text, best: named, within: a.within });
   try {
     const own = await clock.begin(named);
-    if (own) return exact ? { ...own, text: `${own.text}${told(x, own)}${LEFT(CAREFUL_MS / 1000 - PIN_S)}` } : own;
+    if (own) return exact ? { ...own, text: `${own.text}${told(x, own)}${LEFT(CAREFUL_MS / 1000 - PIN_S)}` } : isExact(x) ? { ...own, text: `${own.text}${told(x, own)}` } : own;
     if (a.guess === true && !a.pin) { if (!clock.best) return { text: "error: no best guess is known yet: pin with the coordinates you think likeliest" }; Object.assign(a, { pin: clock.best, quick: true }); }
     const r = await step(a, ctx);
     if (clock.from || r.round) r.text += r.round || !String(a.because ?? "").trim() ? BECAUSE : "";
     if (r.round) begun(x, clock, r); else if (r.over) clock.done();
-    return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : r;
+    return exact && clock.from ? { ...r, text: `${r.text}${told(x, r)}${LEFT(secondsLeft(clock))}` } : isExact(x) && r.round ? { ...r, text: `${r.text}${told(x, r)}` } : r;
   } finally {
     clock.end({ slow: exact || !!a.careful, over: () => !!ctx.agent?.result || !!ctx.agent?.stopped || !!ctx.signal?.aborted, give: async (pin) => { const r = await step({ pin, quick: true, byClock: true }, { ...ctx, signal: null }); nowDoing(ctx.agent?.emit && ((e) => ctx.agent.emit(e)), "geo", r.over ? "" : PLAYING); if (r.round) beginNotes(x, { exact, pictures: r.images }); return r; }, ask: (pictures) => askPlace(rt, pictures), log: (m) => rt.log?.(m) });
   }
@@ -180,9 +180,9 @@ const secondsLeft = (clock) => (CAREFUL_MS - (Date.now() - clock.from)) / 1000 -
 /** How to go for 5,000: whole with the first step of that profile, in a word with each further round. */
 const guided = new WeakSet();
 function told(x, r) {
-  if (guided.has(x)) return r.round ? " Going for 5,000 as before: the exact spot, by what exists only once and by the shape of the roads on the game's map." : "";
+  if (guided.has(x)) return r.round && closeWork.on ? " Going for 5,000 as before: the exact spot, by what exists only once and by the shape of the roads on the game's map." : "";
   guided.add(x);
-  return ` ${GUIDE}`;
+  return ` ${closeWork.on ? GUIDE : USUAL}`;
 }
 
 /** "Explain as you go": each new clue, what it means and what else it could be, in a box beside the game (and spoken when answers are spoken). */
@@ -262,7 +262,7 @@ const hint = (rt, x, app, { signal } = {}) => ({
 
 async function step(a, { rt, signal, agent } = {}) {
   const now = (words) => nowDoing(agent?.emit && ((e) => agent.emit(e)), "geo", words); // the bar says what is done at this moment, no more
-  const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [], film = isExact(x) ? [] : null;
+  const x = rt?.engine?.x ?? rt?.executor, app = a.app ?? SITE, t0 = Date.now(), said = [], film = worksClose(x) ? [] : null;
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
@@ -280,7 +280,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (map) { guided.delete(x); forgetView(x); }
     stop();
     a.quick ||= styleOf(x).fast || await races(x, app);
-    const exact = isExact(x) && !a.quick && sureOf(x, a), byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
+    const exact = worksClose(x) && !a.quick && sureOf(x, a), byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
     const first = exact && byPicture && closerFirst(mapZoom.get(x) ?? STREETS, secondsLeft(clockOf(x)));
     if (a.map || first || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
@@ -354,7 +354,7 @@ async function step(a, { rt, signal, agent } = {}) {
     now("Looking around");
     await sleep(FRESH_MS);
     known.set(x, false); // a new round
-    const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt, x, app, { signal })); // also when the clock gave the last guess
+    const o = await opening(x, app, a.quick && !worksClose(x), stop, worksClose(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt, x, app, { signal })); // also when the clock gave the last guess
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true, best: o.best, says: o.says };
   } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
 }

@@ -4,34 +4,25 @@
 import { applescript } from "../../osa/pool.js";
 import { isOwnGame } from "./own-games.js";
 
-const SAFARI = /^(?:safari|com\.apple\.safari)$/i, LOOK_MS = 2500, ACT_MS = 3000;
-const LIST = `tell application "Safari"
-set o to ""
-set c to character id 9
-repeat with w in windows
-repeat with i from 1 to count of tabs of w
-set u to URL of tab i of w
-if u is not missing value and u contains "geoguessr.com/" then set o to o & (id of w) & c & i & c & (tab i of w is current tab of w) & c & u & linefeed
-end repeat
-end repeat
-return (id of front window as text) & linefeed & o
-end tell`;
+const SAFARI = /^(?:safari|com\.apple\.safari)$/i, LOOK_MS = 4000, ACT_MS = 6000;
+// Each question to Safari took 1.2 s with a globe on the page (30 Dec 2026): one for the whole row, and everything after it by the address alone.
+const LIST = 'tell application "Safari" to get URL of tabs of front window';
 const quoted = (s) => `"${String(s).replace(/["\\]/g, "\\$&")}"`;
+const rowOf = (s) => String(s ?? "").split(/,\s*|[\r\n]+/).map((u) => u.trim()).filter(Boolean);
+const tidy = (script, spare) => script(`tell application "Safari"\n${spare.map((u) => `close (tabs of front window whose URL is ${quoted(u)})`).join("\n")}\nend tell`, { timeout: ACT_MS });
 
-/** Puts one tab with a game of Jarvis's in front and closes its other ones in that window: true when the next map may go into it. */
-export async function reuseOwnGame(app, { script = applescript, own = isOwnGame } = {}) {
+/** Makes sure a tab with a game of Jarvis's own is in front, so that the next map may go into it; its other ones close, without being waited for.
+ * `shown`: the address in front now. True when the next map may go there. */
+export async function reuseOwnGame(app, shown, { script = applescript, own = isOwnGame, log = () => {} } = {}) {
   if (!SAFARI.test(String(app))) return false;
-  const [head, ...rows] = String(await script(LIST, { timeout: LOOK_MS }).catch(() => "")).split(/[\r\n]+/), front = Number(head);
-  const tabs = rows.map((l) => l.split("\t")).filter((p) => p.length === 4).map(([w, i, now, url]) => ({ window: Number(w), index: Number(i), shown: now === "true", url: url.trim() })).filter((t) => t.window === front && own(t.url));
-  if (!tabs.length) return false;
-  const keep = tabs.find((t) => t.shown) ?? tabs.at(-1), spare = tabs.filter((t) => t !== keep).sort((a, b) => b.index - a.index);
-  // Each address is looked at once more at the moment itself: the row may have changed meanwhile.
-  const here = (t) => `URL of tab ${t.index} of window id ${front} is ${quoted(t.url)}`;
-  const said = await script(`tell application "Safari"
-if not (${here(keep)}) then return "moved"
-set current tab of window id ${front} to tab ${keep.index} of window id ${front}
-${spare.map((t) => `if ${here(t)} then close tab ${t.index} of window id ${front}`).join("\n")}
-return "ok"
-end tell`, { timeout: ACT_MS }).catch(() => "");
-  return String(said).trim() === "ok";
+  const list = script(LIST, { timeout: LOOK_MS }).then(rowOf), shut = (keep) => list.then((row) => {
+    const spare = [...new Set(row.filter((u) => own(u) && u !== keep))];
+    return spare.length ? tidy(script, spare).then(() => log(`geo: ${spare.length} tab(s) with older games of its own closed`)) : null;
+  }).catch((e) => log(`geo: older tabs stay: ${e.message}`));
+  if (own(shown)) { reuseOwnGame.closing = shut(shown); return true; }
+  const keep = (await list.catch(() => [])).findLast(own);
+  if (!keep) return false;
+  try { await script(`tell application "Safari" to set current tab of front window to (first tab of front window whose URL is ${quoted(keep)})`, { timeout: LOOK_MS }); } catch { return false; }
+  reuseOwnGame.closing = shut(keep);
+  return true;
 }

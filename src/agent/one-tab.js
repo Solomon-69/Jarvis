@@ -39,8 +39,9 @@ async function raise(x, app, tab, sleep) {
 
 /** True when a tab of Jarvis's own for this site stands in front now and may take the new address. */
 export async function oneTab(x, app, url, words, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  if (GAME.test(host(url)) && await x?.reuseOwnGame?.(app).catch(() => false)) return true; // told by the address, also after a restart (geoguessr/own-tabs.js)
-  const book = x?.opened, shown = GAME.test(host(url)) ? (await x?.page?.(app).catch(() => null))?.url : null, found = book ? await own(book, app, url, words, shown) : null;
+  const shown = GAME.test(host(url)) ? (await x?.page?.(app).catch(() => null))?.url : null;
+  if (GAME.test(host(url)) && await x?.reuseOwnGame?.(app, shown).catch(() => false)) return true; // told by the address, also after a restart (geoguessr/own-tabs.js)
+  const book = x?.opened, found = book ? await own(book, app, url, words, shown) : null;
   if (!found?.tabs.length) return false;
   const [first] = found.tabs, here = first.window === found.front && await raise(x, app, first, sleep);
   const spare = found.game ? found.tabs.filter((t) => !here || t !== first).map((t) => t.key) : [];
