@@ -7,7 +7,7 @@ extension AppDelegate {
     func installStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = BrandMark.menuBarImage()
-        BrandTheme.shared.onChange = { [weak self] on in self?.statusItem.button?.image = on ? BrandMark.claudeMenuBarImage() : BrandMark.menuBarImage() }
+        BrandTheme.shared.onChange = { [weak self] guest in self?.statusItem.button?.image = guest == .claude ? BrandMark.claudeMenuBarImage() : BrandMark.menuBarImage() }
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu

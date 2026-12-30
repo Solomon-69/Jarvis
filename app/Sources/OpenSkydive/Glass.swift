@@ -26,7 +26,7 @@ extension View {
 struct BrandBadge: View {
     var size: CGFloat = 22
     private var icon: NSImage {
-        if BrandTheme.shared.isClaude { return BrandMark.appIcon(size: 256, claude: true) }
+        if BrandTheme.shared.guest != .nobody { return BrandMark.appIcon(size: 256, guest: BrandTheme.shared.guest) }
         return Bundle.main.url(forResource: "AppIcon", withExtension: "icns") != nil ? NSApp.applicationIconImage : BrandMark.appIcon(size: size * 2)
     }
     var body: some View {
@@ -48,11 +48,11 @@ struct AppIconTile: View {
     }
     private static let light = image("AppTile-light")
     private static let dark = image("AppTile-dark") ?? light
-    private static let claudeLight = BrandMark.appIcon(size: 256, light: true, tileOnly: true, claude: true), claudeDark = BrandMark.appIcon(size: 256, tileOnly: true, claude: true)
+    private static let claudeLight = BrandMark.appIcon(size: 256, light: true, tileOnly: true, guest: .claude), claudeDark = BrandMark.appIcon(size: 256, tileOnly: true, guest: .claude), codexLight = BrandMark.appIcon(size: 256, light: true, tileOnly: true, guest: .codex), codexDark = BrandMark.appIcon(size: 256, tileOnly: true, guest: .codex)
     private static let fallback = Bundle.main.bundleIdentifier == nil ? BrandMark.appIcon(size: 128) : NSApp.applicationIconImage!
 
     var body: some View {
-        Image(nsImage: BrandTheme.shared.isClaude ? (scheme == .dark ? Self.claudeDark : Self.claudeLight) : (scheme == .dark ? Self.dark : Self.light) ?? Self.fallback)
+        Image(nsImage: BrandTheme.shared.guest == .codex ? (scheme == .dark ? Self.codexDark : Self.codexLight) : BrandTheme.shared.isClaude ? (scheme == .dark ? Self.claudeDark : Self.claudeLight) : (scheme == .dark ? Self.dark : Self.light) ?? Self.fallback)
             .resizable()
             .interpolation(.high)
             .frame(width: size, height: size)

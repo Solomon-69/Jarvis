@@ -187,6 +187,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
       const client = auth.token && resolved.client === "unknown" ? auth.token.name : resolved.client;
       const { sessionId } = resolved;
       noteClient(seen, body, client);
+      if (req.method === "DELETE") rt.claude?.signedOff(client);
       if (sessionId) res.setHeader("mcp-session-id", sessionId);
       // The MCP session owns the element indices it read; without one, the token or client name does.
       const sid = req.headers["mcp-session-id"];

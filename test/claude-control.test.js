@@ -1,7 +1,7 @@
 // Claude has the Mac from its first call until it says so or has been quiet for a while (src/claude-control.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ClaudeControl, isClaude } from "../src/claude-control.js";
+import { ClaudeControl, hasColour, isClaude } from "../src/claude-control.js";
 import { fromClaude, underClaude } from "../src/claude-caller.js";
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -24,7 +24,7 @@ test("on from the first call, through the thinking between calls, off after the 
 
 test("release ends it at once, a failed call still ends, and other agents never begin it", async () => {
   const told = [], c = new ClaudeControl((e) => told.push(e.on), { quietMs: 30 });
-  await c.during("codex", "act", async () => {});
+  await c.during("openclaw", "act", async () => {});
   await c.during("claude-code", "release", async () => {});
   assert.deepEqual(told, []);
   await c.during("claude-code", "act", async () => {});
@@ -57,4 +57,19 @@ test("a script under Claude Code is Claude's; Jarvis's own hidden Claude, the ap
   assert.equal(await from({ "x-jarvis-client": "codex" }), false);
   assert.equal(await from({ "user-agent": "OpenSkydive/2.3 CFNetwork/3" }), false);
   if (process.platform === "darwin") assert.equal(await from({ "user-agent": "node" }), true);
+});
+
+test("Codex has the Mac the same way, and the app is told who it is, for its colour (30 Dec 2026)", async () => {
+  assert.deepEqual(["codex-mcp-client", "claude-code", "openclaw", null].map(hasColour), [true, true, false, false]);
+  const told = [], c = new ClaudeControl((e) => told.push([e.on, e.client]), { quietMs: 20 });
+  await c.during("codex-mcp-client", "act", async () => {});
+  await wait(40);
+  assert.deepEqual(told, [[true, "codex-mcp-client"], [false, undefined]]);
+});
+
+test("a program that closes its connection gives the Mac back at once, but only its own turn", async () => {
+  const told = [], c = new ClaudeControl((e) => told.push(e.on), { quietMs: 5000 });
+  await c.during("codex-mcp-client", "act", async () => { c.signedOff("codex-mcp-client"); });
+  c.signedOff("claude-code"); assert.deepEqual(told, [true]);
+  c.signedOff("codex-mcp-client"); assert.deepEqual(told, [true, false]);
 });

@@ -87,6 +87,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     /// The tile's colours, top then bottom. One family, the logo's colour (BrandTheme): each group of panes is one step deeper than the one above it.
     var tint: (top: Color, bottom: Color) {
+        if BrandTheme.shared.guest == .codex { return (Self.hex(0x55555C), Self.hex(0x1E1E22)) }
         if BrandTheme.shared.isClaude {
             switch self {
             case .general, .rules, .shortcuts: return (Self.hex(0xC9B1A6), Self.hex(0xA3857A))

@@ -29,8 +29,8 @@ final class BluePointer {
             }
         }
     }
-    private static let blue = Look(BrandPalette.blueMark), orange = Look(BrandPalette.orangeMark)
-    private static var look: Look { BrandTheme.shared.isClaude ? orange : blue }
+    private static let blue = Look(BrandPalette.blueMark), orange = Look(BrandPalette.orangeMark), black = Look(BrandPalette.blackMark)
+    private static var look: Look { BrandTheme.shared.guest == .codex ? black : BrandTheme.shared.isClaude ? orange : blue }
     private var shown = false
     /// The app is quitting: a frame still to come must not turn the pointer blue again.
     private static var ended = false

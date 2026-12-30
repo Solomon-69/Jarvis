@@ -81,7 +81,7 @@ final class HUDModel: ObservableObject {
     /// The agent is typing now.
     var onTyping: () -> Void = {}
     /// Claude has the Mac, or no longer has it.
-    var onControl: (Bool) -> Void = { _ in }
+    var onControl: (BrandTheme.Guest) -> Void = { _ in }
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
     var onRunStarted: (() -> Void)?

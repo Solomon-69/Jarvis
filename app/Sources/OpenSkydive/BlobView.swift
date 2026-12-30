@@ -12,7 +12,7 @@ struct BlobView: View {
     var body: some View {
         let busy = model.phase == .running || model.isListening
         Button(action: talk) {
-            LiveOrb(mood: work.on ? .working : busy ? .listening : .rest, still: reduceMotion, claude: BrandTheme.shared.isClaude).frame(width: 56, height: 56)
+            LiveOrb(mood: work.on ? .working : busy ? .listening : .rest, still: reduceMotion, guest: BrandTheme.shared.guest).frame(width: 56, height: 56)
                 .frame(width: Blob.dot, height: Blob.dot)
                 .contentShape(Circle())
         }

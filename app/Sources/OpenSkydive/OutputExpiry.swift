@@ -40,7 +40,7 @@ final class OutputExpiry {
     /// The card has just appeared: its countdown starts.
     func arm() {
         disarm()
-        since = Date(); words = model.words
+        since = Date(); words = model.words; lay = pointer()
         timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
@@ -65,14 +65,19 @@ final class OutputExpiry {
         return model.offersModel || model.offersPermissions || model.offersBrowser != nil
     }
 
+    /// Where the pointer lay when the words came. One that has not moved since is not reading: after a click into the bar it lies just there, and
+    /// "Stopped." stood for ten minutes (30 Dec 2026).
+    private var lay = NSPoint.zero
     private var hovered: Bool {
-        panel.frame.insetBy(dx: margin(), dy: margin()).contains(pointer())
+        let at = pointer()
+        guard hypot(at.x - lay.x, at.y - lay.y) > 3 else { return false }
+        return panel.frame.insetBy(dx: margin(), dy: margin()).contains(at)
     }
 
     private func tick() {
         guard panel.isVisible else { return disarm() }
         // It counts from the last change of the words, or from the end of the voice that says them.
-        if model.words != words { words = model.words; since = nil }
+        if model.words != words { words = model.words; since = nil; if !hovered { lay = pointer() } }
         if held || hovered || SpeechOutput.shared.isSpeaking { since = nil; return }
         guard let start = since else { since = Date(); return }
         // Read each tick: a new value from Settings applies to the card already on screen.

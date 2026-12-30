@@ -32,7 +32,7 @@ final class SecondPointer: NSObject {
     }
 
     func recolour() {
-        let size = BluePointer.size, paint = paint ?? (BrandTheme.shared.isClaude ? BrandPalette.orangeMark : BrandPalette.blueMark)
+        let size = BluePointer.size, paint = paint ?? BrandPalette.mark
         CATransaction.begin(); CATransaction.setDisableActions(true)
         drop.contents = BrandMark.pointerImage(size: CGSize(width: size.width * 2, height: size.height * 2), tip: CGPoint(x: BluePointer.tip.x * 2, y: BluePointer.tip.y * 2), paint: paint)
         dart.fillColor = CGColor(srgbRed: CGFloat(paint.azure >> 16 & 255) / 255, green: CGFloat(paint.azure >> 8 & 255) / 255, blue: CGFloat(paint.azure & 255) / 255, alpha: 1)

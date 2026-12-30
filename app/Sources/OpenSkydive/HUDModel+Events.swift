@@ -29,7 +29,7 @@ extension HUDModel {
     }
 
     private func handle(_ event: AgentEvent) {
-        if case .control(let on) = event { onControl(on); return }
+        if case .control(let on, let client) = event { onControl(on ? .init(client: client) : .nobody); return }
         if case .leave = event { return NSApp.terminate(nil) } // the pointer and the Dock go back in applicationWillTerminate
         if case .sounds(let rules) = event { return SoundEar.shared.set(rules) }
         if case .doing(let run, let words, let app) = event {

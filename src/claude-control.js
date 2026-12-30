@@ -1,5 +1,5 @@
 // Whether Claude (Claude Code or the Claude app, connected over MCP) has the Mac now, told to the app as {type: "control"} events: the app
-// is orange meanwhile. It begins with Claude's first call and ends when Claude says it is done (the `release` tool) or has been quiet for a
+// is orange meanwhile. Codex the same way, in black. It begins with Claude's first call and ends when Claude says it is done (the `release` tool) or has been quiet for a
 // while: between two calls Claude thinks, and that is still its turn. Jarvis's own hidden Claude does not come over MCP and is not counted.
 import { INTERNAL } from "./executor/mcp-browser.js";
 
@@ -7,9 +7,12 @@ export const QUIET_MS = 20_000;
 
 export const isClaude = (client) => /^claude\b/i.test(String(client ?? "").trim()) && !INTERNAL.has(String(client));
 
+/** Who has a colour of his own while he works the Mac. */
+export const hasColour = (client) => isClaude(client) || /^codex\b/i.test(String(client ?? "").trim());
+
 export const RELEASE_TOOL = {
   name: "release",
-  description: "Call once when your work on this Mac is finished: Jarvis turns from orange back to blue and the pointer is the user's own again. Takes no arguments.",
+  description: "Call once when your work on this Mac is finished: Jarvis turns back to its own blue and the pointer is the user's own again. Takes no arguments.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   outputSchema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
 };
@@ -38,7 +41,7 @@ export class ClaudeControl {
 
   /** Runs one call of `client`; the Mac is Claude's from its start until a while after its end. */
   async during(client, name, call) {
-    if (!isClaude(client)) return call();
+    if (!hasColour(client)) return call();
     if (name === RELEASE_TOOL.name) { if (!this.tasks.size) this.end(); return call(); }
     this.calls += 1;
     clearTimeout(this.timer);
@@ -54,6 +57,9 @@ export class ClaudeControl {
     }
   }
 
+  /** The program has closed its connection: nobody thinks any more, so the colour need not wait for the quiet. Only its own, never another's. */
+  signedOff(client) { if (client === this.client && !this.calls && !this.tasks.size) this.end(); }
+
   end() {
     clearTimeout(this.timer);
     if (!this.on) return;
@@ -61,5 +67,5 @@ export class ClaudeControl {
     this.say(null);
   }
 
-  say(client) { this.tell({ type: "control", on: this.on, ...(client && { client: String(client) }), t: Date.now() }); }
+  say(client) { this.client = client; this.tell({ type: "control", on: this.on, ...(client && { client: String(client) }), t: Date.now() }); }
 }

@@ -17,7 +17,7 @@ enum AgentEvent {
     /// "Close yourself".
     case leave
     /// Claude has the Mac, or no longer has it (src/claude-control.js): the app is orange meanwhile (BrandTheme).
-    case control(on: Bool)
+    case control(on: Bool, client: String?)
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when no brain is connected, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
@@ -137,7 +137,7 @@ struct AgentClient {
                             }
                         }
                     } catch {}
-                    continuation.yield(.control(on: false)) // whoever had the Mac says so again at the next call
+                    continuation.yield(.control(on: false, client: nil)) // whoever had the Mac says so again at the next call
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                 }
                 continuation.finish()
@@ -167,7 +167,7 @@ struct AgentClient {
             guard let list = o["rules"], let raw = try? JSONSerialization.data(withJSONObject: list) else { return nil }
             return .sounds((try? JSONDecoder().decode([SoundEar.Rule].self, from: raw)) ?? [])
         case "control":
-            return (o["on"] as? Bool).map { .control(on: $0) }
+            return (o["on"] as? Bool).map { .control(on: $0, client: o["client"] as? String) }
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark":

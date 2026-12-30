@@ -26,10 +26,10 @@ print(Set(s.taken.values).count, (1...PointerSlots.extra).contains(s.place(for: 
   assert.match(readFileSync(at("../app/Sources/OpenSkydive/PointerSlots.swift"), "utf8"), new RegExp(`extra = ${MAX_TOGETHER} `));
 });
 
-test("the colours of the parts differ from each other and from Jarvis's own two", () => {
+test("the colours of the parts differ from each other and from Jarvis's own three", () => {
   const s = readFileSync(at("../app/Sources/OpenSkydive/BrandPalette.swift"), "utf8"), skies = [...s.matchAll(/Mark\(tip: 0x\w+, sky: 0x(\w{6})/g)].map((m) => m[1]);
   const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)), far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
-  assert.equal(skies.length, 2 + MAX_TOGETHER);
+  assert.equal(skies.length, 3 + MAX_TOGETHER); // blue, Claude's orange, Codex's black
   for (const [i, a] of skies.entries()) for (const b of skies.slice(i + 1)) assert.ok(far(a, b) > 80, `${a} and ${b}: ${far(a, b)}`);
 });
 

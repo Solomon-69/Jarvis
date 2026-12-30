@@ -11,7 +11,8 @@ enum QuietHarness {
         // Pictures always in the dark look, whatever the Mac shows now.
         if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
-        if CommandLine.arguments.contains("--claude") { BrandTheme.shared.isClaude = true } // the app while Claude works the Mac
+        if CommandLine.arguments.contains("--codex") { BrandTheme.shared.guest = .codex }
+        if CommandLine.arguments.contains("--claude") { BrandTheme.shared.guest = .claude } // the app while Claude works the Mac
         pressLater()
         swap(#selector(NSWindow.orderFrontRegardless), #selector(NSWindow.osd_quietOrderFront))
         swap(#selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.osd_quietMakeKey(_:)))

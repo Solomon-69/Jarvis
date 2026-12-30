@@ -8,11 +8,11 @@ enum OrbMood { case rest, listening, working }
 
 struct LiveOrb: NSViewRepresentable {
     var mood: OrbMood, still: Bool
-    /// Orange while Claude works the Mac.
-    var claude = false
+    /// Orange while Claude works the Mac, black while Codex does.
+    var guest = BrandTheme.Guest.nobody
 
     func makeNSView(context: Context) -> OrbView { OrbView(frame: NSRect(x: 0, y: 0, width: 56, height: 56)) }
-    func updateNSView(_ v: OrbView, context: Context) { v.set(mood, still: still, claude: claude) }
+    func updateNSView(_ v: OrbView, context: Context) { v.set(mood, still: still, guest: guest) }
 }
 
 final class OrbView: NSView {
@@ -91,12 +91,13 @@ final class OrbView: NSView {
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
 
     /// The colour turns within about a third of a second; with less motion asked for, at once.
-    private var claude = false, warm = 0.0
+    private var guest = BrandTheme.Guest.nobody, warm = 0.0
 
-    func set(_ mood: OrbMood, still: Bool, claude: Bool) {
-        if claude != self.claude {
-            self.claude = claude
-            if still { warm = claude ? 1 : 0 }
+    func set(_ mood: OrbMood, still: Bool, guest: BrandTheme.Guest) {
+        if guest != self.guest {
+            self.guest = guest
+            let claude = guest == .claude
+            if still { warm = Double(guest.warm) }
             milk.colors = (claude ? BrandMark.warmMilk : BrandMark.milk).map { BrandMark.rgb($0.1, $0.2) }
             arrow.shadowColor = claude ? BrandMark.warmShadow : BrandMark.arrowShadow
             if watch != nil || link == nil { run() }
@@ -126,7 +127,7 @@ final class OrbView: NSView {
 
     @objc private func tick(_ l: CADisplayLink) {
         guard window?.occlusionState.contains(.visible) == true else { return }
-        let turned = abs(warm - (claude ? 1 : 0)) < 0.01 && stir < 0.02 // it dozed off in Claude's orange while nobody was there (29 Dec 2026)
+        let turned = abs(warm - Double(guest.warm)) < 0.01 && stir < 0.02 // it dozed off in Claude's orange while nobody was there (29 Dec 2026)
         if mood == .rest, turned, l.timestamp - looked > 5 {
             looked = l.timestamp
             if Self.away > Self.awaySeconds { return doze() }
@@ -153,7 +154,7 @@ final class OrbView: NSView {
     func advance(_ dt: Double) {
         speed += ((mood == .rest ? 0.55 : mood == .listening ? 1.7 : 3.4) - speed) * (1 - exp(-dt * 5))
         stir += ((mood == .rest ? 0 : mood == .listening ? 0.45 : 1) - stir) * (1 - exp(-dt * 3))
-        warm += ((claude ? 1 : 0) - warm) * (1 - exp(-dt * 9))
+        warm += (Double(guest.warm) - warm) * (1 - exp(-dt * 9))
         phase += dt * speed
         clock += dt
         var tx = 9 * sin(clock * 0.7), ty = 7 * sin(clock * 0.53 + 1), tr = 0.03 * sin(clock * 0.6), ts = 1.0

@@ -88,10 +88,12 @@ final class OrbShader {
       float4 q = max(0.6 - float4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0); q *= q;
       return 42.0 * dot(q * q, float4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
     }
-    static float3 ramp(float t, float w) {
+    static float3 ramp(float t, float v) {
+      float w = max(v, 0.0), k = max(-v, 0.0); // below 0: black glass, while Codex works the Mac
       float3 a = mix(float3(0.035, 0.075, 0.33), float3(0.78, 0.31, 0.16), w), b = mix(float3(0.065, 0.165, 0.56), float3(0.87, 0.44, 0.29), w);
       float3 c = mix(float3(0.15, 0.33, 0.80), float3(0.95, 0.59, 0.44), w), d = mix(float3(0.55, 0.71, 1), float3(1, 0.83, 0.73), w); t = clamp(t, 0.0, 1.0);
-      return t < 0.33 ? mix(a, b, t / 0.33) : t < 0.68 ? mix(b, c, (t - 0.33) / 0.35) : mix(c, d, (t - 0.68) / 0.32);
+      float3 e = t < 0.33 ? mix(a, b, t / 0.33) : t < 0.68 ? mix(b, c, (t - 0.33) / 0.35) : mix(c, d, (t - 0.68) / 0.32);
+      return mix(e, float3(0.55 * dot(e, float3(0.3, 0.5, 0.2))), k);
     }
     static float3 flow(float2 p, float s, float ph, float w) {
       float2 q = float2(sn(float3(p * s, ph * 0.22)), sn(float3(p * s + 4.7, ph * 0.19)));
