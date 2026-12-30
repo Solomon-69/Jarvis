@@ -10,7 +10,7 @@ import { answerTo, halves, mayBeMeant, onlySays, tellAside, addsToIt } from "./a
 import { RunBrains } from "./runs-brains.js";
 import { plainText } from "./live/split.js";
 import { haltsNow } from "./halt.js";
-import { duringLong, longNow, mayResume } from "./long.js";
+import { besideTask, duringLong, longNow, mayResume } from "./long.js";
 import { clockOf, guessNow } from "./geoguessr/clock.js"; import { applyStyle, styleIn, styleSaid } from "./geoguessr/styles.js";
 
 // The words said during an instant action begin their own run this much after the app is told its id, so it misses none of its events.
@@ -96,6 +96,8 @@ export class RunWords extends RunBrains {
     const turn = this.turns = (this.turns ?? 0) + 1;
     const game = longNow(this) ? await duringLong(this, text, context, { plan: (t) => instantPlan(t, { owner: this.rt.cfg?.agent?.github }), aside: besideRun }) : null; // 2048, a race: never waited for
     if (game) return game.run;
+    const kept = pointed(context) ? null : besideTask(this, text, context, { plan: (t) => instantPlan(t, { owner: this.rt.cfg?.agent?.github }), aside: besideRun });
+    if (kept) return kept; // before goOn: "turn the volume down", done while they spoke, ended the task it was said to
     const at0 = haltsNow(text) ? this.find(id) : null;
     if (at0 && !at0.result && !at0.instant) { this.talkedAt = Date.now(); this.rt.log?.("agent: told to stop"); return this.stop(id); } // halt.js: no model is asked
     const x = this.rt.engine?.x ?? this.rt.executor;

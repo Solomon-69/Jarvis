@@ -65,3 +65,8 @@ test("the time, a sum and the volume are done beside any other task (GeoGuessr),
   assert.equal(besideTask(runs, "Turn the volume down.", null, { plan, aside })?.id, "geo"); assert.equal(did.length, 4, "done while they spoke: not twice");
   for (const active of [null, { id: "a", instant: true }, { id: "b", result: {} }, { id: "c", stopped: true }]) assert.equal(besideTask({ active }, "What time is it?", null, { plan, aside }), null);
 });
+test("the volume, turned down while they still spoke, leaves the task at work that hears the sentence", async () => {
+  const { runs, run, begun } = playing(); Object.assign(run, { instant: false, long: null, instruction: "play GeoGuessr" });
+  runs.live = { settle: () => ({ did: ["turn the volume down"], rest: "", idle: Promise.resolve(), verdict: () => ({ ok: true, text: "Done." }) }) };
+  assert.equal(await runs.said("g1", "Turn the volume down."), run); assert.equal(run.stops, 0); assert.equal(begun.length, 0);
+});
