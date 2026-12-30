@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { platform } from "../../platform/index.js";
+import { causeIn, keepCause } from "./rules.js";
 
 const KEPT = 60, FULL = 5000, RECENT_MS = 45 * 60_000, LONGEST = 700;
 const DIR = () => join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "geoguessr-rounds");
@@ -28,6 +29,7 @@ export function beginNotes(x, { map = null, exact = false, pictures = [] } = {},
   const before = open.get(x), n = before && !map && now - before.at < RECENT_MS ? before.round % 5 + 1 : 1;
   const note = { id: String(now), at: now, map: map ?? before?.map ?? null, round: n, exact, thoughts: [], pictures: [] };
   pictures.slice(0, 3).forEach((p, i) => keep(note, `seen${i + 1}`, p));
+  if (pictures.length >= 6) pictures.slice(3, 6).forEach((p, i) => keep(note, `further${i + 1}`, p)); // further along the road: a later test of the judgement needs what the round really showed
   open.set(x, note);
   save(note);
   try { tidy(DIR()); } catch { /* nothing kept yet */ }
@@ -114,13 +116,16 @@ export async function answerWhy(talker, words, { rounds, now } = {}) {
   return said && !/^(?:WORK|NOTHING)\b/.test(said) ? said : note.lesson || (note.thoughts.findLast((t) => t.because)?.because ? `I went by this: ${note.thoughts.findLast((t) => t.because).because}` : NO_NOTES);
 }
 
-const LESSON = "My pin stood exactly where I meant it: never explain a miss by a pin that was misplaced or by numbers mixed up; what was wrong was the place I had in mind. The round is over; look back on it for your own notes. In at most three short sentences, as \"I\": which clue I relied on and what I took it to mean (only what the notes say), what the pictures show that I missed or mixed up, where the true place is (the last picture is the map of the result: my pin and the flag at the true place; name the nearest town or region), and what I do differently next time. If the notes name no clue, say so. Invent nothing. Never WORK.";
+const LESSON = "My pin stood exactly where I meant it: never explain a miss by a pin that was misplaced or by numbers mixed up; what was wrong was the place I had in mind. The round is over; look back on it for your own notes. In at most three short sentences, as \"I\": which clue I relied on and what I took it to mean (only what the notes say), what the pictures show that I missed or mixed up, where the true place is (the last picture is the map of the result: my pin and the flag at the true place; name the nearest town or region), and what I do differently next time. If the notes name no clue, say so. Invent nothing. Never WORK. "
+  + "Then a last line of its own, for later rounds: CAUSE missed, misread, mixed or nothing (a clue not seen; seen and taken for something else; two regions that look alike; nothing there to tell) | TOOK the country I had in mind, or its state or province when the country was right | WAS the same for where it is | CLUE from what you know of the two, not from these pictures: what a street picture shows in one and not in the other (relief, plants, houses, signs, plates, area codes), at most 15 words; none only when WAS is the same as TOOK. Plain names of countries, states and provinces only, without \"eastern\" or \"near\", never a town, a road or numbers of a place.";
 /** Right after a round that was not full: what it teaches, written beside the next round. */
 export async function lookBack(talker, note, pictures, log = () => {}) {
   if (!talker?.ask || !note || note.points >= FULL) return null;
   const said = await talker.ask(LESSON, noteText(note), pictures.filter(Boolean)).catch(() => null);
   if (!said || /^(?:WORK|NOTHING)\b/.test(said)) return null;
-  lessonOf(note, said);
+  const { lesson, cause } = causeIn(said);
+  if (cause) { note.cause = cause; keepCause(note.id, cause); }
+  lessonOf(note, lesson);
   log(`geo: round ${note.round} looked back on`);
-  return said;
+  return lesson;
 }

@@ -52,3 +52,12 @@ test("a question that is too late does not hold up the next one", async () => {
   c.stdout.emit("data", `${JSON.stringify({ type: "result", result: "x" })}\n`);
   assert.equal(await second, "x"); t.stop();
 });
+test("an answer after eight seconds is still taken", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const slow = { ask: () => new Promise((ok) => setTimeout(ok, 8000, "UNNAMED x\n2, 2")) }, first = judge(slow, [1, 2, 3]);
+  t.mock.timers.tick(8000);
+  assert.deepEqual((await first)?.at, [2, 2]);
+  const further = lookedFurther(slow, { at: [1, 1], named: true }, { here: [1, 2, 3], further: [4, 5, 6], closer: async () => null, onward: async () => [7, 8, 9], log: () => {}, since: Date.now() - 11_000 });
+  t.mock.timers.tick(8000);
+  assert.deepEqual((await further).place.at, [2, 2]);
+});

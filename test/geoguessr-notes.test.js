@@ -27,6 +27,12 @@ test("without notes it says so, and nobody is asked to make something up", async
   assert.equal(await answerWhy({ ask: async () => { throw new Error("not to be asked"); } }, "why did you guess there", { rounds: [] }), NO_NOTES);
 });
 
+test("what was seen further along the road is kept beside the first three pictures, the map is not", () => {
+  const picture = (n) => ({ data: Buffer.from(`p${n}`) }), names = (n) => beginNotes({}, { map: "world", pictures: Array.from({ length: n }, (_, i) => picture(i)) }, 5_000_000 + n).pictures.map((f) => f.split(".")[1]);
+  assert.deepEqual(names(3), ["seen1", "seen2", "seen3"]);
+  assert.deepEqual(names(7), ["seen1", "seen2", "seen3", "further1", "further2", "further3"]);
+});
+
 test("which round is meant", () => {
   const now = 1e12, rounds = [4999, 5000, 3000, 5000].map((points, i) => ({ id: String(i), at: now - 1000 * (9 - i), round: i + 1, points, thoughts: [] })), one = (w) => roundAsked(w, { rounds, now })?.round;
   assert.equal(one("why didn't you get 5,000?"), 3); assert.equal(one("why did you guess there?"), 4); assert.equal(one("why was round 1 not perfect"), 1); assert.equal(one("what went wrong in the second round"), 2);

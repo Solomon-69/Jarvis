@@ -2,7 +2,7 @@
 // (maps/pin.js), guesses when told, reads the points, goes on to the next round and brings its three: one answer of the AI for each round.
 // It sees what a person sees, the picture: nothing is read from the page about the place, and nothing is looked up.
 import { nowDoing, PLAYING } from "../doing.js";
-import { judge, lookedFurther, narrowed } from "../geoguessr/place.js";
+import { judge, lookedFurther, narrowed, WAIT_USUAL_MS } from "../geoguessr/place.js";
 import { bringNear, closeMap, coordinates, forgetView, mapPicture, onLandNear, pinOnPicture, placeOnPicture, placePin, shownAfter } from "../../maps/pin.js";
 import { differs, driveAlong, glance } from "../geoguessr/drive.js";
 import { beginning, openGame } from "../geoguessr/open.js";
@@ -240,7 +240,7 @@ async function mapAhead(x, wanted) {
 
 /** The usual way: the first judgement stands beside the pictures, no second look, so that a round keeps its 15 seconds. */
 const hint = (rt, x, app, { signal } = {}) => ({
-  judgement: (pictures) => judge(rt.placer, pictures, { most: 6000, log: (m) => rt.log?.(m) }),
+  judgement: (pictures) => judge(rt.placer, pictures, { most: WAIT_USUAL_MS, log: (m) => rt.log?.(m) }),
   longer: async (place) => ({ place, pictures: [] }),
   onMap: async (place, text, images) => (goAhead(rt, x, app, place.at, signal), { best: place.at, says: place.says, images, text: `${text} First judgement by a strong player: ${place.says} [${place.at}]. Unless you can read something that says otherwise, pin there now: {geo: {pin: [${place.at}], within: 40, because: "..."}}.` }),
 });

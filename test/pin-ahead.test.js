@@ -9,22 +9,22 @@ import { runGeo } from "../src/agent/native-tools/geo.js";
 
 const W = 900, H = 560, BOX = { left: 200, top: 40, width: 660, height: 480 };
 const km = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos((a[0] * Math.PI) / 180)) * 111.2;
-/** `late`: ms until a pin is drawn after a press. */
+/** `late`: how many looks after a press do not show the pin yet. */
 function world({ late = 0 } = {}) {
-  const did = [], s = { view: { size: 1024, x: 200, y: 180 }, pin: null, at: 0 };
+  const did = [], s = { view: { size: 1024, x: 200, y: 180 }, pin: null, unseen: 0 };
   const draw = () => {
     const data = Buffer.alloc(W * H * 4, 230), STEP = 4;
     for (let y = 0; y < BOX.height; y += STEP) for (let x = 0; x < BOX.width; x += STEP) {
       const p = placeAt(s.view, x + STEP / 2, y + STEP / 2), c = Math.abs((y + s.view.y) / s.view.size - 0.5) < 0.5 && isLand(p.lat, p.lon) ? [200, 225, 190, 255] : [150, 210, 240, 255];
       for (let j = 0; j < STEP; j++) for (let i = 0; i < STEP; i++) data.set(c, ((y + j + BOX.top) * W + x + i + BOX.left) * 4);
     }
-    if (s.pin && Date.now() - s.at >= late) { const q = pointOf(s.view, ...s.pin, BOX.width); for (let y = -34; y < 0; y++) for (let x = -11; x < 11; x++) { const px = Math.round(q.x + x), py = Math.round(q.y + y); if (px >= 0 && py >= 0 && px < BOX.width && py < BOX.height) data.set([200, 30, 30, 255], ((py + BOX.top) * W + px + BOX.left) * 4); } }
+    if (s.pin && s.unseen-- <= 0) { const q = pointOf(s.view, ...s.pin, BOX.width); for (let y = -34; y < 0; y++) for (let x = -11; x < 11; x++) { const px = Math.round(q.x + x), py = Math.round(q.y + y); if (px >= 0 && py >= 0 && px < BOX.width && py < BOX.height) data.set([200, 30, 30, 255], ((py + BOX.top) * W + px + BOX.left) * 4); } }
     return encodePng({ data, width: W, height: H });
   };
   const x = {
     ax: async () => ["1 map", s.pin ? "2 button GUESS" : "2 button (disabled) PLACE YOUR PIN ON THE MAP"].join("\n"), windowFrame: async () => ({ x: 0, y: 0, width: W, height: H }), op: async () => BOX, capture: async () => { did.push("look"); return { png: draw(), width: W }; }, key: async (_, k) => { did.push(k); }, dragPoints: async () => { did.push("drag"); },
     scroll: async (_, [sx, sy], way) => { did.push(way); const px = sx - BOX.left, py = sy - BOX.top, k = way === "up" ? 2 : 0.5; s.view = { size: s.view.size * k, x: (s.view.x + px) * k - px, y: (s.view.y + py) * k - py }; },
-    clickPoint: async (_, [cx, cy]) => { did.push("press"); const p = placeAt(s.view, cx - BOX.left, cy - BOX.top); s.pin = [p.lat, p.lon]; s.at = Date.now(); },
+    clickPoint: async (_, [cx, cy]) => { did.push("press"); const p = placeAt(s.view, cx - BOX.left, cy - BOX.top); s.pin = [p.lat, p.lon]; s.unseen = late; },
   };
   return { x, did, s };
 }
@@ -72,9 +72,9 @@ test("just outside the streets shown it goes out and in again, a far place is pi
 test("a pin counts as soon as it is seen, a late one is waited for", async () => {
   const looks = async (w) => { await mapPicture(w.x, "Safari", { pin: ROME, zoom: 9 }); w.did.length = 0; await pinOnPicture(w.x, "Safari", [500, 300]); return w.did; };
   assert.deepEqual(await looks(world()), ["look", "press", "look"]);
-  const late = await looks(world({ late: 300 }));
+  const late = await looks(world({ late: 1 }));
   assert.equal(late.filter((d) => d === "press").length, 1, "never pressed twice while it is on its way");
-  assert.ok(late.length > 3);
+  assert.equal(late.length, 4);
 });
 
 test("the usual way: the map goes to the first judgement while the AI thinks, and a step without a pin stops it", async () => {
