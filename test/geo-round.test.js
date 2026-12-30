@@ -13,8 +13,8 @@ function page(ls) {
 }
 
 test("a pin called unsure is looked at again, a sure one is not", () => {
-  assert.equal(looksFor(10), 0); assert.equal(looksFor(40), 0); assert.equal(looksFor(90), 1); assert.equal(looksFor(600), 2);
-  assert.equal(looksFor(undefined), 1); assert.equal(looksFor("no idea"), 2);
+  assert.equal(looksFor(10), 0); assert.equal(looksFor(40), 0); assert.equal(looksFor(90), 1); assert.equal(looksFor(600), 1); // a second one never moved the pin (30 Dec 2026)
+  assert.equal(looksFor(undefined), 1); assert.equal(looksFor("no idea"), 1);
 });
 
 test("an unsure pin brings three more pictures and sets no pin", async () => {

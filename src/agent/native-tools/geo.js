@@ -114,11 +114,12 @@ async function opening(x, app, quick, stop, { judgement, onMap, longer, again } 
 }
 
 /** How many more looks a pin deserves that may be this many kilometres off: 40 km cost about 100 points, so a surer pin goes straight in. A game of five
- *  rounds has five minutes and was over in two (29 Dec 2026), with 500 to 1,200 points lost on a pin the AI itself called a guess. */
+ *  rounds has five minutes and was over in two (29 Dec 2026), with 500 to 1,200 points lost on a pin the AI itself called a guess. A
+ *  second look moved the pin in none of five saved rounds and cost 16 s each time (30 Dec 2026), so one is the most. */
 export function looksFor(within) {
   if (within === undefined || within === null) return 1;
   const km = Number(within);
-  return !Number.isFinite(km) || km > LOST_KM ? 2 : km > SURE_KM ? 1 : 0;
+  return !Number.isFinite(km) || km > SURE_KM ? 1 : 0;
 }
 
 /** How far on the next look goes: always to road not seen yet, and a good way when even the country is open. (The second look went back over the first
