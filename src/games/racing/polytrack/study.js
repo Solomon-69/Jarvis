@@ -62,6 +62,7 @@ export async function study(names, { say = () => {} } = {}) {
       const recordings = [...new Set(cars.map((c) => c.carRecording).filter(Boolean))];
       const track = { name, id: createHash("sha256").update(trackData).digest("hex").slice(0, 16), trackData, mountainVertices: { f32: [...mountainVertices] }, mountainOffset, best: times, recordings };
       writeFileSync(join(dir, "tracks", `${slug(name)}.json`), JSON.stringify(track));
+      if (name === missing.at(-1)) break; // the way back is only needed for a next track
       await pause(REST_MS);
       await press("Back"); // to the list of times
       await page.until(`[...document.querySelectorAll("button.main, button.play")].some((b) => b.offsetParent) || /Official tracks/.test(document.body.innerText)`);
