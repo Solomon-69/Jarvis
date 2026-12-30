@@ -49,10 +49,10 @@ test("the words that ask for full points switch the profile on, questions do not
   for (const w of ["play geoguessr", "why didn't you get 5,000?", "how many points is 5,000", "play five rounds"]) assert.ok(!wantsExact(w), w);
 });
 
-test("in that profile coordinates only show the map, and no pin is guessed from them", async () => {
+test("in that profile coordinates of a place that is known only show the map, and no pin is guessed from them", async () => {
   const did = [], x = { ax: async () => "1 map Map\n2 button GUESS", windowFrame: async () => ({ x: 0, y: 0, width: 1470, height: 800 }), op: async () => { did.push("map"); throw new Error("no map here"); }, capture: async () => ({ png: Buffer.from("p"), width: 1200 }), key: async (_, k) => did.push(k), dragPoints: async () => {}, clickPoint: async () => did.push("click") };
   setExact(x, true); assert.ok(isExact(x));
-  const r = await runGeo({ pin: [48.1, 2.2], because: "x" }, { rt: { engine: { x } } });
+  const r = await runGeo({ pin: [48.1, 2.2], within: 2, because: "x" }, { rt: { engine: { x } } });
   assert.ok(did.includes("map") && !did.includes("space")); assert.match(r.text, /no map here/);
 });
 

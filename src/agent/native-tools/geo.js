@@ -212,6 +212,11 @@ async function writeDown(x, app, rt, pin, r, byClock) {
   if (note) void lookBack(rt.talker, note, [...(clockOf(x).pictures ?? []).slice(0, 3), picture], (m) => rt.log?.(m)).catch(() => {});
 }
 
+/** Per hand: is the place of this round known by its name? Only then does the close work on the map bring points: for a region guess it took 12 to 15 s
+ * a round and changed nothing (30 Dec 2026: 17 rounds, mean 4,580 at 43 to 52 s; the usual way beside it 4,813 at 22 s). */
+const known = new WeakMap(), EXACT_KM = 5;
+const sureOf = (x, a) => known.get(x) === true || (Number(a.within) > 0 && Number(a.within) <= EXACT_KM);
+const REGION = "The map does not make that exact. Can you read a name in the pictures, or do you know the very place? Then the map there, {geo: {map: [lat, lon], zoom: 13}}, and pin the spot on it. Otherwise pin your best place now with how far off it may be: {geo: {pin: [lat, lon], within: km}}.";
 /** Going for 5,000 the map opens at the first judgement at once, beside the pictures: see geoguessr/place.js. */
 const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
   judgement: (pictures) => judge(rt.placer, pictures, { log: (m) => rt.log?.(m) }),
@@ -219,7 +224,9 @@ const spot = (rt, x, app, { signal, now, stop }, since = Date.now()) => ({
     closer: async ([n, px, py]) => { now("Looking closer"); const w = await x.windowFrame(app), k = w.width / WIDE; await turn(x, app, ((n - 1 - (turned.get(x) ?? 0) + 4) % 3) - 1); await sleep(SETTLE_MS); return closer(x, app, [px * k, py * k], w); }, }),
   onMap: async (place, text, images) => {
     const land = onLandNear(...place.at);
+    known.set(x, place.named);
     if (land.sea) return { text: `${text} ${MORE}`, images };
+    if (!place.named) { goAhead(rt, x, app, place.at, signal); return { best: place.at, says: place.says, images, text: `${text} First judgement by a strong player, of the region only: ${place.says} [${place.at}]. ${REGION}` }; }
     now("Looking at the map");
     const { map, spot: found } = await narrowed(place.named ? rt.placer : null, await mapPicture(x, app, { pin: place.at, zoom: 13 }, { signal }), { streets: images.slice(0, 3), says: place.says, since, log: (m) => rt.log?.(m),
       closer: (at, by) => { stop?.(); now(by > 0 ? "Looking closer at the map" : "Looking at the map"); return mapPicture(x, app, at ? { at, by } : { pin: place.at, zoom: 13 + by }, { signal }); } });
@@ -273,7 +280,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (map) { guided.delete(x); forgetView(x); }
     stop();
     a.quick ||= styleOf(x).fast || await races(x, app);
-    const exact = isExact(x) && !a.quick, byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
+    const exact = isExact(x) && !a.quick && sureOf(x, a), byPicture = Array.isArray(a.pin?.at) ? a.pin.at : null;
     const first = exact && byPicture && closerFirst(mapZoom.get(x) ?? STREETS, secondsLeft(clockOf(x)));
     if (a.map || first || (exact && a.pin && !byPicture)) {
       now("Looking at the map");
@@ -346,6 +353,7 @@ async function step(a, { rt, signal, agent } = {}) {
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     now("Looking around");
     await sleep(FRESH_MS);
+    known.set(x, false); // a new round
     const o = await opening(x, app, a.quick && !isExact(x), stop, isExact(x) ? spot(rt, x, app, { signal, now, stop }) : hint(rt, x, app, { signal })); // also when the clock gave the last guess
     return { text: `ok: ${said.join("; ")}. Next round. ${o.text}`, images: o.images, round: true, best: o.best, says: o.says };
   } catch (e) { rt.log?.(`geo: ${e.message}`); return { text: `error: ${said.length ? `${said.join("; ")}; then ` : ""}${e.message}` }; }
