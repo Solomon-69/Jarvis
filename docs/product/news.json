@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.8",
+  "line": "Quits apps that ask first, without the wait.",
+  "changes": [
+   "An app that asks \"Quit?\" before it closes, such as GeForce NOW while a game runs, is quit at once: Jarvis presses its Quit button. If the question speaks of unsaved work, a download or a recording, it does not.",
+   "\"Open Fortnite\" goes straight to GeForce NOW when the game has no app of its own on your Mac.",
+   "\"Force quit\" also finds an app by the name of its file."
+  ]
+ },
+ {
   "version": "3.7",
   "line": "Shortcuts are right on French, German and other keyboards.",
   "changes": [

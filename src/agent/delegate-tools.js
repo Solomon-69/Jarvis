@@ -10,7 +10,7 @@ import { withRules } from "../rules/index.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
-import { appOfAddress, throughApp } from "../maps/app-links.js";
+import { appOfAddress, throughApp } from "../maps/app-links.js"; import { cloudAppFor, cloudNote } from "./cloud-game.js";
 import { readRoute, routeOf } from "../maps/route.js"; import { cardOf, cardThere } from "../maps/place.js";
 import { afterOpen, clearInResult } from "../popups/watch.js";
 import { resizeBar } from "./bar.js";
@@ -144,11 +144,17 @@ export class DelegateTools {
     }
     stage.is(app);
     const x = this.rt.engine?.x;
+    let cloud = null; // the app that plays this game, where the game has none of its own
     await this.queued(async () => {
       let raised = false;
       if (front && x?.raise) { try { raised = await x.raise(String(app)); } catch (e) { this.rt.log?.(`open_app: raise ${app}: ${e.message}`); } }
-      if (!raised) await withRules(this.rules, () => openApp(String(app), { front: !!front }));
+      if (!raised) await withRules(this.rules, () => openApp(String(app), { front: !!front })).catch(async (e) => {
+        cloud = cloudAppFor(app);
+        if (!cloud) throw e;
+        await withRules(this.rules, () => openApp(cloud, { front: true }));
+      });
     }, { reset: false, ...(front ? { exclusive: true } : { app: String(app) }), label: `${CLIENT} open_app ${app}${front ? " (foreground)" : ""}` });
+    if (cloud) { stage.is(cloud); return text(cloudNote(app)); }
     return text(front ? `ok: ${app} is now the front app` : `ok: ${app} is running in the background`);
   }
 

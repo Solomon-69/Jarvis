@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Engine } from "../src/engine.js";
-import { quitStep, QUIT_ASKED_MS } from "../src/quit.js";
+import { quitStep, quitAnswer, QUIT_ASKED_MS } from "../src/quit.js";
 
 function fakeX({ quitEscape = false, states = ["running"] } = {}) {
   const calls = [];
@@ -73,4 +73,31 @@ test("an app that hangs is asked once, gets no Escape, and is named as hanging",
 test("an app whose windows are gone but which takes its time to end is quit: nobody waits for it", async () => {
   const x = fakeX({ quitEscape: true, states: ["closing"] });
   assert.match(await quitStep(x, "Stocks", async () => {}), /windows are closed/);
+});
+
+const QUESTION = "0 standard window GeForce NOW\n\t805 heading Quit game?\n\t\t806 button CANCEL\n\t\t807 button QUIT\n";
+
+test("the app's own Quit question is answered at once: the user asked for exactly that", async () => {
+  const x = { ...fakeX({ quitEscape: true, states: ["running", "quit"] }), async ax() { return QUESTION; } };
+  x.click = async (app, i) => { x.calls.push(["click", app, i]); };
+  assert.match(await quitStep(x, "GeForceNOW", on), /no longer running/);
+  assert.deepEqual(x.calls, [["quit", "GeForceNOW"], ["click", "GeForceNOW", 807], ["quit", "GeForceNOW"]]);
+});
+
+test("a question about unsaved work, one with no way back, and a mere Exit button are left alone", () => {
+  assert.equal(quitAnswer(QUESTION), 807);
+  assert.equal(quitAnswer(QUESTION.replace("Quit game?", "You have unsaved changes")), null);
+  assert.equal(quitAnswer(QUESTION.replace("Quit game?", "2 downloads are running")), null);
+  assert.equal(quitAnswer("0 standard window\n\t5 button Exit\n\t6 button Settings"), null);
+  assert.equal(quitAnswer("0 standard window\n\t5 button Save\n\t6 button Don't Save\n\t7 button Cancel"), null);
+  assert.equal(quitAnswer("\t5 button Description: Quit\n\t6 button Description: Cancel"), 5);
+});
+
+test("after a click in the app it may be asked to quit again at once", async () => {
+  const x = { ...fakeX({ states: ["running", "quit"] }) };
+  x.click = async (app, i) => { x.calls.push(["click", app, i]); return "ok"; };
+  const e = new Engine(x, {});
+  assert.equal((await e.plan({ app: "Player", steps: [{ quit: true }], state: "none" })).ok, false);
+  await e.plan({ app: "Player", steps: [{ click: 7 }], state: "none" });
+  assert.equal((await e.plan({ app: "Player", steps: [{ quit: true }], state: "none" })).ok, true);
 });

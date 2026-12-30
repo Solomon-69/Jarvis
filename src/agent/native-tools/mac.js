@@ -24,7 +24,8 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const ok = (text, more = {}) => ({ text: `ok: ${text}`, ...more });
 const RUNNING = `ObjC.import("AppKit"); const all = ObjC.unwrap($.NSWorkspace.sharedWorkspace.runningApplications).filter((a) => a.activationPolicy == 0);
   const name = (a) => ObjC.unwrap(a.localizedName), id = (a) => ObjC.unwrap(a.bundleIdentifier) || "";`;
-const named = (app) => `all.filter((a) => [name(a), id(a)].some((n) => n.toLowerCase() === ${JSON.stringify(String(app).toLowerCase())}))`;
+// By its shown name, its id or its file's name, spaces or not: "GeForceNOW" (the file) runs as "NVIDIA GeForce NOW" and "was not running" (30 Dec 2026).
+const named = (app) => `all.filter((a) => [name(a), id(a), (ObjC.unwrap(a.bundleURL.lastPathComponent) || "").replace(/\\.app$/i, "")].some((n) => String(n).toLowerCase().replace(/\\s+/g, "") === ${JSON.stringify(String(app).toLowerCase().replace(/\s+/g, ""))}))`;
 const events = (script, run) => osascript(`tell application "System Events"\n${script}\nend tell`, 8000, run);
 /** A key macOS itself listens for (next desktop, lock): it goes to the system, not to an app. */
 const systemKey = (code, mods, rt) => helper(rt)("systemkey", { code, mods });

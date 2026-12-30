@@ -11,7 +11,7 @@ import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
 import { fillStep } from "./sheet.js";
-import { isSheetStep, sheetStep } from "./sheetwrite.js"; import { isQuitStep, quitStep } from "./quit.js";
+import { isSheetStep, sheetStep } from "./sheetwrite.js"; import { isQuitStep, quitStep, quitAskedAnew } from "./quit.js";
 import { isJianyingStep, jianyingStep } from "./jianying/step.js";
 import { elementTargets, modifiersOf, penLines } from "./stepargs.js";
 import { drawLines } from "./draw-step.js";
@@ -136,6 +136,7 @@ export class Engine {
     const on = (action, point, size, label) => hooks.onStep?.({ app, action, point, size, label });
     await pageStep(this, app, step, sig);
     if (isQuitStep(step, this.x)) { checkAbort(sig); return quitStep(this.x, app, on); }
+    if (["click", "key", "press", "type"].some((k) => k in step)) quitAskedAnew(this.x, app); // its question may just have been answered
     if (isFastStep(step)) { checkAbort(sig); const note = await fastStep(this, app, step, { signal: sig, on, target: hooks.target ?? namedTargets(this.x, app, { signal: sig }) }); if (note !== null) return note; }
     if ("click" in step) {
       const t = await (hooks.target ?? elementTargets(this.x, app))(step.click, step.option != null ? { popup: true } : undefined);
