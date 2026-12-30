@@ -116,6 +116,7 @@ final class Router {
             let app = try await requireApp(req)
             return try await MainActor.run { try Desk.place(pid: app.pid, where: req["place"] as? String ?? "", window: req["window"] as? Int, at: (req["x"] as? Double).flatMap { x in (req["y"] as? Double).map { CGPoint(x: x, y: $0) } }) }
         case "restore": return try await MainActor.run { try Desk.restore(pid: NSWorkspace.shared.frontmostApplication?.processIdentifier) }
+        case "screencolour": return try await ScreenColour.flip(req["part"] as? String ?? "", want: req["want"] as? Bool)
         case "sounddevice": return try Devices.sound(input: req["input"] as? Bool ?? false, to: req["to"] as? String)
         case "displayscale": return try Devices.scale(step: intVal(req["step"]) ?? 0, width: intVal(req["width"]))
         case "slider": return try await Slider.move(pid: try await requireApp(req).pid, index: intVal(req["element"]) ?? -1, percent: req["percent"] as? Double, value: req["value"] as? Double, store: axStore)

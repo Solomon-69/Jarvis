@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.6",
+  "line": "The Mac's ordinary settings and windows, done at once.",
+  "changes": [
+   "Windows: halves, corners, the other screen, back from the Dock. Say it as you like: \"shove it over to the right\".",
+   "\"Put Safari and Notes side by side\" now shows only those two. Jarvis says what it put out of sight; nothing is lost.",
+   "\"Record my screen\", \"record this window\" and \"stop the recording\" start and stop the Mac's own recorder. The film is on your desktop.",
+   "The Dock's side and size, scroll bars, menu bar, file extensions, tap to click, autocorrect, Night Shift, True Tone, microphone, sound device and the size of everything on the screen change in a fraction of a second, without the AI."
+  ]
+ },
+ {
   "version": "3.5",
   "line": "Jarvis listens while it plays, and never closes your browser.",
   "changes": [

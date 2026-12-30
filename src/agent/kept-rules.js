@@ -1,6 +1,8 @@
 // Puts what the user asked Jarvis to remember to work, in Jarvis's own code. A task that goes to a place with a rule gets the rule as its
 // first step: done at once by Jarvis when it is a plain press (native-tools/first-rule.js), else given to the agent, whose answer is held
 // back until the rule was done. The agent is never trusted to think of it.
+import { systemPlan } from "./instant-system.js";
+import { loosePlan } from "./instant-loose.js";
 import { remembered } from "./native-tools/remember.js";
 import { pressName } from "./native-tools/first-rule.js";
 import { placeOfRule } from "./rule-places.js";
@@ -52,6 +54,7 @@ export function ruleCall(said, calls, lines) {
 export function keepPlan(said) {
   const k = keepWords(said);
   if (!k || ("drop" in k && !k.drop)) return null;
+  if (/^\W*always\b/i.test(said) && (systemPlan(said, () => null) ?? loosePlan(said))) return null; // "always show the menu bar": a setting of the Mac, done and not remembered (30 Dec 2026)
   if ("drop" in k && /^(?:it|that|this|about it)$/i.test(k.drop)) return null; // "forget it": not about a rule
   if ("drop" in k && !/^(?:everything|all|all of it)\b/i.test(k.drop) && !remembered().some((l) => names(l, k.drop))) return null;
   return { rounds: [[{ name: "remember", args: { said } }]], check: (t) => { const r = String(t.at(-1) ?? ""); return /^ok: /.test(r) ? { ok: true, text: r.slice(4) } : { ok: false }; } };

@@ -41,6 +41,10 @@ const said = (p) => p.words.replace(/(?:, (?:On|Off))?, [01]$/i, "");
 /** A switch behind the Display part, pressed only when it is not as asked. */
 async function inside(rt, name, state = "toggle") {
   const op = helper(rt), part = "module-Display";
+  if (state !== "look") { // at once, without opening Control Centre (ScreenColour.swift); on a macOS where that is gone, the way below
+    const r = await op("screencolour", { part: name.toLowerCase(), ...(state !== "toggle" && { want: state === "on" }) }).catch(() => null);
+    if (typeof r?.on === "boolean") return ok(`${name} is ${r.on ? "on" : "off"} ${r.was === r.on ? "already" : "now"}.`);
+  }
   if (state === "look" || state === "toggle") {
     const it = (await op("controlparts", { part })).parts.find((p) => said(p).toLowerCase() === name.toLowerCase());
     if (!it) return { text: `error: this Mac shows no ${name}` };

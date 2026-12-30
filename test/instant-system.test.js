@@ -17,3 +17,7 @@ test("the same words about something else set nothing off", () => {
   for (const s of ["write a note about the left window in the kitchen", "what is dark mode good for", "record a voice memo about the meeting", "move the meeting to the right day", "move the picture to the left side of the page", "make the text in this document bigger", "turn off the light in the kitchen",
     "book a table in the corner", "take the bin out tomorrow", "why is my battery empty so fast", "send a message about the sound", "put the shopping on the other list", "how do I record my screen", "never turn off the display"]) assert.equal(loosePlan(s), null, s);
 });
+test("a setting said with always is done, not kept as a rule", async () => {
+  const { keepPlan } = await import("../src/agent/kept-rules.js");
+  assert.equal(keepPlan("Always show the menu bar"), null); assert.equal(keepPlan("Always show the scroll bars"), null); assert.ok(keepPlan("Always use Apple Mail for email"));
+});
