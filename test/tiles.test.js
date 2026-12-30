@@ -45,14 +45,14 @@ test("it opens the game when another page is in front, and says what it reached"
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [11], biggest: 2048, moves: 900 }) })).text, /^ok: I made the 2048 tile in 900 moves/); assert.equal(gone.length, 1);
   assert.match((await runTiles({ until: 2048 }, { ...o, play: async () => ({ cells: [9], biggest: 512, moves: 9, lost: true }) })).text, /^error: the board can no longer be read/);
 });
-test("over the page of a won game it goes on when more is wanted, and starts a new one when 2048 is; a running game past it goes for the next", async () => {
+test("a won game goes on to the next tile and is never thrown away; one that is over is begun again", async () => {
   const run = async (until, buttons, seen) => {
     const hit = []; let open = buttons;
-    const x = { capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://play2048.co/" }), ax: async () => (open ? "12 button Start Over\n13 button Keep Going" : ""), op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), clickPoint: async (_, p) => { hit.push(p[0]); open = false; } }, goals = [];
+    const x = { capture: async () => ({}), key: async () => "ok", page: async () => ({ url: "https://play2048.co/" }), ax: async () => (open ? buttons : ""), op: async (_, a) => ({ left: a.index, top: 0, width: 0, height: 0 }), clickPoint: async (_, p) => { hit.push(p[0]); open = false; } }, goals = [];
     const r = await runTiles({ until }, { rt: { engine: { x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, play: async (_, _a, o) => { goals.push(o.until); return seen.shift(); } });
     return [hit, goals, r.text];
   };
-  const [a, , ta] = await run(2048, true, [{ cells: [11], biggest: 2048, moves: 50 }]); assert.deepEqual(a, [12]); assert.match(ta, /^ok: I made the 2048 tile in 50 moves/);
-  const [b, , tb] = await run(null, true, [{ cells: [12], biggest: 4096, moves: 50, over: true }]); assert.deepEqual(b, [13]); assert.match(tb, /^ok: The game is over after 50 moves/);
-  const [c, goals, tc] = await run(2048, false, [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 700 }]); assert.deepEqual([c, goals], [[], [2048, 4096]]); assert.match(tc, /4096 tile in 700 moves/);
+  const [a, ga, ta] = await run(2048, "12 button Start Over\n13 button Keep Going", [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 50 }]); assert.deepEqual([a, ga], [[13], [2048, 4096]]); assert.match(ta, /^ok: I made the 4096 tile in 50 moves/);
+  const [b, , tb] = await run(null, "12 button Try Again", [{ cells: [12], biggest: 4096, moves: 50, over: true }]); assert.deepEqual(b, [12]); assert.match(tb, /^ok: The game is over after 50 moves/);
+  const [c, goals, tc] = await run(2048, "", [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 700 }]); assert.deepEqual([c, goals], [[], [2048, 4096]]); assert.match(tc, /4096 tile in 700 moves/);
 });

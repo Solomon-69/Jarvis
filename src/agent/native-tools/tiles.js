@@ -32,8 +32,9 @@ export async function runTiles({ until = 2048 } = {}, { rt, signal, go = runWebG
   if (!/\b2048\b|play2048/i.test(await page(app))) { const o = await go({ url: GAME }, { rt }); if (/^error/.test(o?.text ?? "")) return { text: o.text }; app = o?.app ?? "Safari"; }
   const begun = now();
   while (!stopped()) { // until the page has drawn its board
-    // The page lies over the board: won (going on, when more is wanted, else a new game), or a game that was over before.
-    if (await pressed(x, app, moves || !until || until > 2048 ? "Keep Going" : "Start Over|Try Again|Play Again")) await wait(AFTER_MS);
+    // The page lies over the board. A won game goes on: a new one would throw it away. Only one that is over is begun again.
+    if (await pressed(x, app, "Keep Going")) await wait(AFTER_MS);
+    else if (await pressed(x, app, "Start Over|Try Again|Play Again")) { await wait(AFTER_MS); if (await pressed(x, app, "Start New Game")) await wait(AFTER_MS); }
     const it = await play(x, app, { until: goal ?? Infinity, stop: () => stopped() || now() - begun > LONGEST_MS });
     moves += it.moves; if (it.cells || !r) r = it;
     if (it.over || it.stopped || (goal && it.moves && it.biggest >= goal)) break;
