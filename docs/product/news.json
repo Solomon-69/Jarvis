@@ -1,5 +1,17 @@
 [
  {
+  "version": "2.6",
+  "line": "Better at GeoGuessr, plays 2048 and PolyTrack by itself, and black for Codex.",
+  "changes": [
+   "GeoGuessr scores higher, in about 22 seconds a round, and stays in one tab.",
+   "Say \"explain as you go\" and a small box beside the game names the clues.",
+   "\"Play 2048\" plays by itself, on past the 2048 tile.",
+   "\"Play PolyTrack\" drives the first track up to the last checkpoint.",
+   "The orb turns black while Codex works on your Mac, orange for Claude.",
+   "Answers leave the screen also when the mouse lies on them."
+  ]
+ },
+ {
   "version": "2.5",
   "line": "GeoGuessr in under a minute, aim games without a stop, and work that stays out of your way.",
   "changes": [
