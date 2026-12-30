@@ -78,8 +78,11 @@ export class Spoken {
   end() {
     if (!this.settled) { this.settled = true; this.read(true); }
     if (this.reading) return this.endLater();
-    const text = this.text;
+    // The quiet after the last word belongs to what comes next: the detector notices a voice a moment late, and who paused for a second after "Hey Jarvis"
+    // lost the first word ("Play GeoGuessr" was read as "G guesser", 30 Dec 2026).
+    const text = this.text, quiet = this.quiet ? this.audio().slice(this.settledTo).slice(-Math.round(this.runUp() * RATE)) : null;
     this.idle();
+    if (quiet) this.before = quiet;
     this.result(text, { final: true });
   }
 
