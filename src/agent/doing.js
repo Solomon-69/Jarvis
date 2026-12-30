@@ -43,7 +43,7 @@ const TOOLS = {
   first_rule: (a) => { const m = /^(?:click|press|choose|select|open|go to)(?: on)?(?: the)? (.+?)(?: \(https?:.*\))?$/i.exec(a.act ?? ""); return m && /^(?:open|go to)/i.test(a.act) ? withName("Opening", m[1], "Opening a page") : withName("Clicking", m?.[1]); },
   press_here: (a) => withName("Clicking", a.name), press_named: (a) => (a.on === undefined ? withName("Clicking", a.name) : withName("Turning", a.name, a.on ? "Turning it on" : "Turning it off", a.on ? " on" : " off")),
   close_opened: () => "Closing what I opened",
-  play_game: () => "Playing", save_pdf: () => "Saving a PDF", krillion: () => "Finding the rarest answers", geo: (a) => (a.play ? "Opening GeoGuessr" : PLAYING), two_windows: () => "Placing two windows", look_up: (a) => withName("Looking up", [a.names].flat()[0], "Looking that up"),
+  play_game: () => "Playing", race: () => "Driving in PolyTrack", save_pdf: () => "Saving a PDF", krillion: () => "Finding the rarest answers", geo: (a) => (a.play ? "Opening GeoGuessr" : PLAYING), two_windows: () => "Placing two windows", look_up: (a) => withName("Looking up", [a.names].flat()[0], "Looking that up"),
   which_ones: (a) => ({ close: "Closing them", reload: "Reloading", show: "Going there" })[a.steps?.at(-1)?.do] ?? "Closing them",
   in_front: (a) => IN_FRONT[a.action] ?? "Working",
   mac_settings: (a) => (a.page ? withName("Opening", big(a.page), "Opening Settings", " settings") : /^(?:mute|0)$/.test(a.volume) ? "Turning the sound off" : a.volume === "read" ? "Looking at the volume" : "Changing the volume"),

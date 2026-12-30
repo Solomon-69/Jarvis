@@ -1,0 +1,38 @@
+// "Play PolyTrack": opens the game, waits for the start line and drives the plan of its first track, without the AI between two keys (docs/racing.md).
+// Stops at the last checkpoint: the game puts every finished run on its public list by itself, and only the user may decide that.
+import { readFileSync } from "node:fs";
+import { frontApp } from "../../executor/pen.js";
+import { playLegs } from "../../games/racing/player.js";
+import { look, readHud } from "../../games/racing/reader.js";
+import { runWebGo } from "../live/web-tools.js";
+
+const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
+const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10;
+const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/polytrack-summer-1.json", import.meta.url), "utf8"));
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
+
+/** Words that want the game driven now: "play PolyTrack", "open poly track and drive". */
+export const wantsRace = (words) => /^\W*(?:(?:hey )?jarvis\W+)?(?:(?:please|can you|could you|now|go and) )*(?:play|drive|race|start|open|launch|do)\b[^?]*\bpoly ?tracks?\b(?![^?]*\b(?:finish|record|leaderboard|build|editor|edit)\b)[^?]*$/i.test(String(words ?? "").trim());
+
+export async function runRace(_, { rt, signal, go = runWebGo, front = frontApp, wait = sleep, made = plan } = {}) {
+  const x = rt?.engine?.x ?? rt?.executor;
+  if (typeof x?.op !== "function") return { text: "error: no keys can be pressed here" };
+  const stopped = () => signal?.aborted === true, m = made();
+  const url = async (app) => String((await x.page?.(app).catch(() => null))?.url ?? "");
+  let app = (await front().catch(() => null))?.name ?? "Safari";
+  if (!/polytrack/i.test(await url(app))) { const r = await go({ url: GAME }, { rt }); if (/^error/.test(r?.text ?? "")) return { text: r.text }; app = r?.app ?? "Safari"; }
+  let hud = null;
+  for (const end = Date.now() + LINE_MS; Date.now() < end && !stopped(); await wait(POLL_MS)) {
+    hud = await look(x, app).then((r) => readHud(r.text), () => null);
+    if (hud?.of) break;
+  }
+  if (stopped()) return { text: "stopped by the user" };
+  if (!hud?.of) return { app, text: "error: PolyTrack is open, but no start line is to be seen: a menu is open, or the page still loads" };
+  const name = (await x.screenText?.(app).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? "";
+  if (hud.of !== m.legs.length - 1 || !/summ\w*\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
+  const legs = m.legs.filter((l) => l.checkpoint !== null), r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
+  if (stopped()) return { text: "stopped by the user" };
+  const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";
+  if (!r.finished) return { app, text: `error: only ${r.checkpoint ?? 0} of ${legs.length} checkpoints on ${m.name}, after ${r.legs.reduce((a, b) => a + b, 0)} drives` };
+  return { app, text: `ok: I drove ${m.name} through all ${legs.length} checkpoints in ${secs(r.ms)} seconds.${best} I stopped before the finish line, because PolyTrack puts every finished run on its public list.` };
+}

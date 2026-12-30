@@ -42,6 +42,10 @@ node tools/racing/race.mjs learn "Summer 2"                             a new tr
 
 `improve.js` goes from try to try without knowing the physics: it keeps the best plan and changes it shortly before the place where the car left the road (`reader.js` finds that place by clock, checkpoint and speed). On the small made-up track it came from 28 m (gas only) to 240 to 274 m of 420 in 400 tries: it learns, slowly, and has not been tried on a real game. Where a game has a checkpoint key, use legs.
 
+## By words
+
+"Play PolyTrack" (`src/agent/native-tools/race.js`): opens the game, waits for the start line and drives Summer 1 to the last checkpoint, without the AI. A leg that failed is driven with the second plan the next time. Two plans lie in `src/games/racing/plans/`.
+
 ## Not done
 
 - Not seen on the screen: Safari's own delay, the reading of the numbers in Safari, `hold` and the reading of the picture at the same time.

@@ -1,0 +1,24 @@
+// "Play PolyTrack" drives the plan of the first track, and only up to the last checkpoint (30 Dec 2026).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runRace, wantsRace } from "../src/agent/native-tools/race.js";
+
+test("the words that mean driving now, and those that do not", () => {
+  for (const w of ["Play PolyTrack.", "Open PolyTrack and drive", "Hey Jarvis, play poly track", "please race in PolyTrack"]) assert.ok(wantsRace(w), w);
+  for (const w of ["What is PolyTrack?", "How do I play PolyTrack", "Open PolyTrack and build a track in the editor", "Play Krillion", "Drive PolyTrack to the finish"]) assert.ok(!wantsRace(w), w);
+});
+
+const made = () => ({ name: "Summer 1", best: 22123, legs: [{ plan: { up: [0] }, end: 100, checkpoint: 1 }, { plan: { up: [0] }, end: 100, checkpoint: 2 }, { plan: { up: [0] }, end: 100, checkpoint: 3 }, { plan: { up: [0] }, end: 100, checkpoint: null }] });
+const hands = (title, seen = []) => { let at = 0; return { seen, x: { page: async () => ({ url: "https://www.kodub.com/apps/polytrack" }), screenText: async () => ({ text: [{ text: title }] }),
+  figures: async () => ({ text: [{ text: `${at}/3`, height: 9 }, { text: "00:12.300", height: 30 }] }), op: async (n, a) => { seen.push([n, a.presses.map((p) => p.key).join(" ")]); at = Math.min(3, at + 1); return { late_us: 1000 }; } } }; };
+
+test("it drives leg by leg to the last checkpoint and never presses the leg to the finish", async () => {
+  const h = hands("Summer 1 No record"), r = await runRace({}, { rt: { engine: { x: h.x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, made });
+  assert.match(r.text, /^ok: I drove Summer 1 through all 3 checkpoints in 12\.3 seconds.*before the finish line/);
+  assert.equal(h.seen.length, 3);
+});
+
+test("another track is not driven blind", async () => {
+  const h = hands("Winter 2"), r = await runRace({}, { rt: { engine: { x: h.x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, made });
+  assert.match(r.text, /^error: another track/); assert.equal(h.seen.length, 0);
+});

@@ -35,14 +35,15 @@ const RESET_MS = 60, LOOKS = 8, LOOK_MS = 120;
  * last one, where it always stands the same way, and the same leg is driven again. `made.legs`: [{plan, end, checkpoint}],
  * checkpoint null for the leg to the finish. The clock runs on meanwhile.
  * To {finished, ms, checkpoint, legs: [how many drives each took], late_us}. */
-export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {} } = {}) {
+export async function playLegs(x, app, made, { tries = 12, wait = WAIT, say = () => {}, stop = () => false } = {}) {
   const took = [];
   let last = null, late = 0;
   const see = async () => { const r = await look(x, app).catch(() => null), hud = r && readHud(r.text); if (hud?.ms != null) last = hud; return hud; };
-  for (const [i, leg] of made.legs.entries()) {
-    const final = leg.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS;
+  for (const [i, first] of made.legs.entries()) {
+    const final = first.checkpoint == null, lead = i === 0 ? LEAD_MS : RESET_MS;
     let there = false, n = 0;
-    while (!there && n < tries) {
+    while (!there && n < tries && !stop()) {
+      const leg = n % 2 ? made.others?.[i] ?? first : first; // a leg that failed is driven another way the next time, where there is one
       n++;
       const keys = toPresses(leg.plan, made.keys, leg.end).map((p) => ({ ...p, ms: final ? p.ms : Math.min(p.ms, Math.max(1, leg.end - p.at)), at: p.at + lead }));
       const presses = [{ key: i === 0 ? made.keys.restart : made.keys.reset, at: 0, ms: RESET_MS }, ...keys], end = Math.max(...presses.map((p) => p.at + p.ms));

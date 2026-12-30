@@ -1,6 +1,7 @@
 // More requests that need no model: what the Mac does by one command (native-tools/mac.js, mac-files.js), said the way people say it.
 // Each row is a whole sentence -> the call. A sentence no row takes whole goes on to the brain, so nothing is guessed from half a match.
 // `it`, `that copy` and `the folder` stay as words here: the tool knows what was worked on last (subject.js) and says when it does not.
+import { wantsRace } from "./native-tools/race.js";
 import { folderWords } from "./folder-words.js";
 import { convert, zoneOf } from "./native-tools/places.js";
 
@@ -33,6 +34,8 @@ const ROWS = [
   [/^(?:(?:play|skip to) the )?(next|previous|last) (?:song|track)$|^(skip) (?:this |the )?(?:song|track)$/, (m) => mac("music", { key: /next|skip/i.test(m[1] ?? m[2]) ? "next" : "previous" })],
   [/^(pause|stop|resume|play) (?:the |my )?(?:music|song|track)$/, (m) => mac("music", { key: /pause|stop/i.test(m[1]) ? "pause" : "play" })],
   [/^(?:replace|change) (?:every |all (?:the )?)?["“]?(.{1,60}?)["”]? (?:with|to|by) ["“]?(.{1,60}?)["”]?(?: everywhere)?$/, (m) => (/^replace\b/i.test(m.input) || /["“]/.test(m.input) ? mac("replace", { find: bare(m[1]), with: bare(m[2]) }) : null)],
+  // A racing game with a plan of its own (native-tools/race.js); anything it does not know goes to the AI.
+  [/^(?:please |can you |could you |now )*(?:play|drive|race|start|open|launch|do)\b.*\bpoly ?tracks?\b.*$/, (m) => (wantsRace(m.input) ? [{ name: "race", args: {} }] : null)],
   // Apps and windows.
   [/^hide (?:everything|all) else$|^hide (?:all (?:the )?)?other (?:apps|windows)$/, () => mac("hide", { others: true })],
   [/^hide (?!the |this|that|it|my )(.+)$/, (m, find) => { const app = find(m[1]); return app ? mac("hide", { app }) : null; }],
