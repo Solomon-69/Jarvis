@@ -358,6 +358,7 @@ async function step(a, { rt, signal, agent } = {}) {
     await x.key(app, "space");
     forgetView(x);
     if (r.last) { await sleep(1500); return { text: `ok: ${said.join("; ")}. That was the last round: the total is on the screen. The game is over: finish now and say the total. Press nothing here (space would begin another game); another game only when they asked for more than one, with {geo: {play: \"...\"}}.`, images: [await shot(x, app)], over: true }; }
+    if (styleOf(x).explain && explained.delete(x)) agent?.emit?.({ type: "aside", text: "", beside: true }); // the last round's clues don't stand over the next one
     if (!(await until(x, app, (ls) => has(ls, TO_PIN), 9000))) return { text: `ok: ${said.join("; ")}; the next round has not opened yet`, images: [await shot(x, app)], over: true };
     now("Looking around");
     await sleep(FRESH_MS);

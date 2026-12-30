@@ -81,6 +81,7 @@ extension HUDModel {
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
         case .aside(let run, let text, let beside):
             guard mine(run), phase == .running else { return }
+            if text.isEmpty { aside = nil; return } // it has served: a new round of the game begins
             note(text)
             recall.record(text, ok: true)
             asideBeside = beside
