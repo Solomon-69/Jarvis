@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bestWay, move, pushed } from "../src/games/tiles/solver.js";
 import { colours, findBoard } from "../src/games/tiles/board.js";
-import { settled } from "../src/games/tiles/player.js";
+import { settled, drawn } from "../src/games/tiles/player.js";
 import { runTiles, wantsTiles } from "../src/agent/native-tools/tiles.js";
 
 test("a row pushed: each tile joins once, and the board in all four ways", () => {
@@ -55,4 +55,7 @@ test("a won game goes on to the next tile and is never thrown away; one that is 
   const [a, ga, ta] = await run(2048, "12 button Start Over\n13 button Keep Going", [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 50 }]); assert.deepEqual([a, ga], [[13], [2048, 4096]]); assert.match(ta, /^ok: I made the 4096 tile in 50 moves/);
   const [b, , tb] = await run(null, "12 button Try Again", [{ cells: [12], biggest: 4096, moves: 50, over: true }]); assert.deepEqual(b, [12]); assert.match(tb, /^ok: The game is over after 50 moves/);
   const [c, goals, tc] = await run(2048, "", [{ cells: [11], biggest: 2048, moves: 0 }, { cells: [12], biggest: 4096, moves: 700 }]); assert.deepEqual([c, goals], [[], [2048, 4096]]); assert.match(tc, /4096 tile in 700 moves/);
+});
+test("a board without its tiles is a page still loading, not a game that is over", () => {
+  assert.equal(drawn(Array(16).fill(0)), false); assert.equal(drawn([1, ...Array(15).fill(0)]), false); assert.equal(drawn([1, 0, 0, 2, ...Array(12).fill(0)]), true);
 });

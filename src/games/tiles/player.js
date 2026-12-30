@@ -11,6 +11,9 @@ const off = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a
 const nearest = (known, c, far = FAR) => { let top = null, d = far; for (const [k, v] of known) { const o = off(k, c); if (o < d) { d = o; top = v; } } return top; };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+/** A live board always holds two tiles or more: with fewer the page is still drawing them. */
+export const drawn = (cells) => cells.filter(Boolean).length > 1;
+
 /** The whole board by its numbers: { cells, known } or null. */
 export async function readBoard(x, app) {
   const im = await picture(x, app, READ_WIDTH), b = findBoard(im);
@@ -26,7 +29,7 @@ export async function readBoard(x, app) {
     }
     cells.push(v);
   }
-  return { cells, known };
+  return drawn(cells) ? { cells, known } : null;
 }
 
 /** The board once the push has settled: `next` with one new tile in it; "same" when nothing moved; null when it does not fit. */
