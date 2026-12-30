@@ -60,7 +60,7 @@ export class AppLimit {
   async close(a) {
     if (keepsOpen(a)) return false;
     const facts = await this.op("may_close", { app: a.id || a.name }).catch(() => ({ yes: false }));
-    if (!facts.yes) return false;
+    if (!facts.yes) { if (facts.why) this.log(`apps: ${a.name} stays: ${facts.why}`); return false; }
     const r = await this.op("quit", { app: a.id || a.name, timeout_ms: 3000 }).catch(() => ({}));
     const gone = r.state === "quit" || r.state === "closing";
     if (gone) this.mine.delete(low(a.name));

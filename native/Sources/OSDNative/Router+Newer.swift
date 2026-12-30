@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OSDNativeSupport
 
 /// The ops for understanding messy speech, for save panels of closing apps and for drafts on a page.
 extension Router {
@@ -25,9 +26,10 @@ extension Router {
         case "clear_stage": return await ClearStage.run(keep: req["keep"] as? [String] ?? [], front: req["front"] as? Bool ?? false)
         // "ok" is the parcel's own word (it came through) and is written over: an answer is "yes" (28 Dec 2026: "may this be closed?" was always answered with yes).
         case "cancel_box": return ["yes": AppResolver.findRunning(req["app"] as? String ?? "").map { SaveSheet.cancel(pid: $0.pid) } ?? false]
-        case "may_close": // nothing unsaved, no box open, no sound coming out of it
+        case "may_close": // nothing unsaved, no box open, no call, recording, film or download (Busy.swift)
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["yes": false] }
-            return ["yes": !SaveSheet.unsaved(pid: app.pid) && !Playing.sound(pid: app.pid)]
+            let why = SaveSheet.unsaved(pid: app.pid) ? "something in it is not saved, or it asks something" : Busy.why(pid: app.pid)
+            return ["yes": why == nil, "why": why ?? ""]
         case "opened": return await Opened.look(tabsOf: req["tabs"] as? [String] ?? [])
         case "close_these": return await Opened.close(windows: req["windows"] as? [Int] ?? [], tabs: req["tabs"] as? [String] ?? [])
         case "only_these": return ["yes": AppResolver.findRunning(req["app"] as? String ?? "").map { Opened.only(pid: $0.pid, req["windows"] as? [Int] ?? []) } ?? false]
