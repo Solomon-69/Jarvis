@@ -46,7 +46,8 @@ test("a part done while they still speak pauses the game too; the volume does no
   const { runs, run } = playing(); await pauseLong(runs, [{ name: "mac_settings", args: { volume: "20" } }]); assert.equal(run.stops, 0);
   await pauseLong(runs, [{ name: "show_app", args: { app: "Maps" } }]); assert.equal(run.stops, 1); assert.ok(run.result);
 });
-test("the time and what was done already while they spoke leave the game alone", async () => {
+test("the time and what was done already while they spoke leave the game alone", async (t) => {
+  const was = process.env.OPENSKYDIVE_INSTANT; process.env.OPENSKYDIVE_INSTANT = "1"; t.after(() => { if (was === undefined) delete process.env.OPENSKYDIVE_INSTANT; else process.env.OPENSKYDIVE_INSTANT = was; });
   const { runs, run, begun, said } = playing("WORK"); await runs.said("g1", "What time is it?"); await tick(50);
   assert.equal(run.stops, 0); assert.equal(begun.length, 0); assert.ok(said.some((e) => e.type === "aside" && /\d/.test(e.text)));
   runs.live = { settle: () => ({ rest: "", did: ["turn the volume down"] }) }; await runs.said("g1", "Turn the volume down."); assert.equal(run.stops, 0); assert.equal(begun.length, 0);
