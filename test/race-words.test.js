@@ -9,8 +9,8 @@ test("the words that mean driving now, and those that do not", () => {
 });
 
 const made = () => ({ name: "Summer 1", best: 22123, legs: [{ plan: { up: [0] }, end: 100, checkpoint: 1 }, { plan: { up: [0] }, end: 100, checkpoint: 2 }, { plan: { up: [0] }, end: 100, checkpoint: 3 }, { plan: { up: [0] }, end: 100, checkpoint: null }] });
-const hands = (title, seen = []) => { let at = 0; return { seen, x: { page: async () => ({ url: "https://www.kodub.com/apps/polytrack" }), screenText: async () => ({ text: [{ text: title }] }),
-  figures: async () => ({ text: [{ text: `${at}/3`, height: 9 }, { text: at ? "00:12.300" : "00:00.000", height: 30 }] }), op: async (n, a) => { seen.push([n, a.presses.map((p) => p.key).join(" ")]); at = Math.min(3, at + 1); return { late_us: 1000 }; } } }; };
+const hands = (title, seen = []) => { let at = 0; return { seen, x: { page: async () => ({ url: "https://www.kodub.com/apps/polytrack" }), 
+  figures: async (_, areas) => areas.length === 1 ? { text: [{ text: title }] } : ({ text: [{ text: `${at}/3`, height: 9 }, { text: at ? "00:12.300" : "00:00.000", height: 30 }] }), op: async (n, a) => { seen.push([n, a.presses.map((p) => p.key).join(" ")]); at = Math.min(3, at + 1); return { late_us: 1000 }; } } }; };
 
 test("it drives leg by leg to the last checkpoint and never presses the leg to the finish", async () => {
   const h = hands("Summer 1 No record"), r = await runRace({}, { rt: { engine: { x: h.x } }, front: async () => ({ name: "Safari" }), wait: async () => {}, made });

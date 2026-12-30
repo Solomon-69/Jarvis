@@ -8,6 +8,7 @@ import { runWebGo } from "../live/web-tools.js";
 
 const GAME = "https://www.kodub.com/apps/polytrack", KEYS = { up: "Up", left: "Left", down: "Down", right: "Right", reset: "r", restart: "t" };
 const LINE_MS = 25_000, POLL_MS = 400, TRIES = 10, BACK_MS = 900;
+const NAME = [0, 0.16, 0.11, 0.26]; // where the track's name stands: in the whole picture its slanted letters read "SUnmEP 1", in this cut "Summer 1" (30 Dec 2026)
 const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/polytrack-summer-1.json", import.meta.url), "utf8"));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
 
@@ -30,8 +31,8 @@ export async function runRace(_, { rt, signal, go = runWebGo, front = frontApp, 
   if (!hud?.of) rt?.log?.(`race: no numbers read in ${app}: ${bad || JSON.stringify(hud)}`);
   if (!hud?.of) return { app, text: "error: PolyTrack is open, but no start line is to be seen: a menu is open, or the page still loads" };
   if (hud.ms > 0) { await x.op("hold", { app, presses: [{ key: KEYS.restart, at: 0, ms: 60 }] }, 5000); await wait(BACK_MS); } // the name only stands at the start line
-  const name = (await x.screenText?.(app).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? "";
-  if (hud.of !== m.legs.length - 1 || !/summ\w*\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
+  const name = (await x.figures(app, [NAME]).catch(() => null))?.text?.map((l) => l.text).join(" ") ?? "";
+  if (hud.of !== m.legs.length - 1 || !/\bsummer\s*1\b/i.test(name)) return { app, text: `error: another track than ${m.name} is open, and I only know the way for ${m.name} so far` };
   const legs = m.legs.filter((l) => l.checkpoint !== null), r = await playLegs(x, app, { legs, others: m.others, keys: KEYS }, { tries: TRIES, stop: stopped });
   if (stopped()) return { text: "stopped by the user" };
   const best = m.best ? ` The best player needs ${secs(m.best)} seconds to the finish.` : "";
