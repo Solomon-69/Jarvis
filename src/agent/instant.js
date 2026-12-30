@@ -33,7 +33,7 @@ import { InstantBrain } from "./instant-brain.js"; import { longIn } from "./lon
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
-const TRAIL = /(?:[\s,]+(?:please|for me|now|thanks|thank you|right now))+$/i;
+const TRAIL = /(?:[\s,]+(?:please|for me|(?<!\bnot[\s,]+)now|thanks|thank you|right now))+$/i; // "press Not Now": the button, not "Not" (it pressed "New Note", 30 Dec 2026)
 const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
 const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
 
@@ -204,10 +204,12 @@ export function instantPlan(said, options = {}) {
     const known = deed && planOf(deed, options);
     if (known) return known;
   }
-  const heard = (options.os ?? platform.name) === "darwin" && typeof instruction === "string" ? pressHeard(plain || instruction) : null;
+  const heard = (options.os ?? platform.name) === "darwin" && typeof instruction === "string" ? pressHeard(/\bnot now\b/i.test(instruction) ? tidy(instruction) : plain || instruction) : null;
   return heard ? { rounds: [[heard]], check: last("Done.") } : null;
 }
 
+/** A "now" at the end: a filler word, or the end of the name ("Buy Now"). Which of the two, the names on the screen tell (press-here.js). */
+const URGENT = /(?<!\bnot )\bnow\W*(?:(?:please|for me)\W*)?$/i;
 function planOf(instruction, { owner, find = installed, os = platform.name } = {}) {
   if (os !== "darwin" || typeof instruction !== "string" || instruction.length > 400 || /[\n]/.test(instruction)) return null;
   const t = tidy(tidy(instruction).replace(TELL, "").replace(/^in (?:the )?(?:calculator)(?: app)?,?\s+(.+)$/i, "$1 in Calculator"));
@@ -221,7 +223,8 @@ function planOf(instruction, { owner, find = installed, os = platform.name } = {
   const clock = clockAnswer(t) ?? aboutAnswer(instruction);
   if (clock) return { rounds: [], check: done(clock) };
   const other = instantWords(followUp(t, "", subject("app")), find);
-  const whole = single(other, find);
+  const whole = single(other, find), pressed = whole?.rounds?.[0]?.[0];
+  if (pressed?.name === "press_here" && URGENT.test(instruction)) pressed.args.now = true;
   if (whole) return whole;
   const parts = other.split(/\s*(?:,\s*)?\b(?:and then|then|and)\b\s*|\s*,\s*(?=(?:open|turn|set|write|type|search|go|make|add|mute)\b)/i).filter(Boolean);
   // A comma or "and" inside what the user dictates belongs to the words: only the first join is tried when the rest is free text.

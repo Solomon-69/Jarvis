@@ -63,3 +63,14 @@ test("while a name may go on, only the whole name on the screen is pressed; two 
   assert.match((await runPressHere({ name: "save" }, { rt, front })).text, /^ok/);
   assert.deepEqual(pressed, [2, 3]);
 });
+
+test("\"Not Now\" is a name, and \"now\" belongs to the name when the screen shows it so", async () => {
+  for (const w of ["Press Not Now", "Click not now", "Tap Not Now please", "press the Not Now button", "click on not now for me"]) assert.match(instantPlan(w, { os: "darwin", find: () => null }).rounds[0][0].args.name, /^not now$/i, w);
+  assert.deepEqual(instantPlan("Click Update now", { os: "darwin", find: () => null }).rounds[0][0].args, { name: "Update", now: true });
+  const done = [], front = async () => ({ name: "Pages", bundle: "com.example.now" });
+  const on = (ax) => ({ engine: { x: { ax: async () => ax }, plan: async (p) => (done.push(p.steps[0].click), { ok: true }) } });
+  await runPressHere({ name: "Update", now: true }, { rt: on("window A\n  1 button Description: Update\n  2 button Description: Update Now"), front });
+  await runPressHere({ name: "Save", now: true }, { rt: on("window B\n  1 button Description: Save\n  2 button Description: Share"), front });
+  assert.deepEqual(done, [2, 1]);
+  assert.match((await runPressHere({ name: "Not Now" }, { rt: on("window C\n  1 button Description: New Note\n  2 button Description: Share"), front })).text, /^error/);
+});

@@ -51,14 +51,17 @@ async function menuNamed(engine, app, said, kind, { signal, agent }) {
   return r?.ok === false ? null : { app, text: `ok: Chose “${best.name}” in the ${hits[0].path[0]} menu.` };
 }
 
-export async function runPressHere({ name, kind, loose, early } = {}, { rt, agent, signal, front = frontApp } = {}) {
-  const engine = rt?.engine, x = engine?.x, said = String(name ?? "").trim();
+export async function runPressHere({ name, kind, loose, early, now: urgent } = {}, { rt, agent, signal, front = frontApp } = {}) {
+  const engine = rt?.engine, x = engine?.x, word = String(name ?? "").trim();
+  let said = word;
   if (!said || typeof x?.ax !== "function") return { text: "error: name is required" };
   try {
     const app = await inFront(front);
     if (!app) return { text: "error: no app is in front" };
     const pick = async () => {
-      const all = controls(await read(x, app)).filter((c) => !c.disabled), of = kind ? all.filter((c) => c.role.includes(kind)) : [];
+      const all = controls(await read(x, app)).filter((c) => !c.disabled);
+      said = urgent && all.some((c) => c.names.some((n) => String(n).trim().toLowerCase() === `${word} now`.toLowerCase())) ? `${word} now` : word; // "click Update now": "Update Now" when there is one
+      const of = kind ? all.filter((c) => c.role.includes(kind)) : [];
       for (const list of [of, all]) { const names = list.flatMap((c) => c.names), best = list.length ? bestName(said, names) : null; if (best) return { ...best, goesOn: names.some((n) => n && n !== best.name && n.toLowerCase().startsWith(String(best.name).toLowerCase())), hits: best.name ? list.filter((c) => c.names.includes(best.name)) : [] }; }
       return null;
     };
@@ -81,7 +84,7 @@ export async function runPressHere({ name, kind, loose, early } = {}, { rt, agen
 const NOT_A_NAME = /^(?:it|that|this|there|here|one|them|enter|return|escape|esc|space(?: ?bar)?|tab|delete|backspace|command|control|option|shift|play|pause|ok|okay|yes|no|allow|cancel|everything|all|the .* one)$|\b(?:key|keys|shortcut|first|second|third|fourth|fifth|last|next to|above|below|left of|right of|times|twice|then|so that|until|pop.?up|where|which|that says)\b|\b(?:command|control|option|shift|cmd|ctrl|alt)\b/i;
 /** The call for "click Save", or null when it names nothing by its name. */
 export function pressHere(t) {
-  const m = /^(?:please )?(?:click|press|tap|hit|push|select|choose)(?: on)? (?:the |my )?["“]?(.{2,40}?)["”]?(?: (button|link|tab|check ?box|icon|menu|option|field|switch))?(?: (?:for me|please|now))?$/i.exec(String(t).trim().replace(/[.!?]+$/, ""));
+  const m = /^(?:please )?(?:click|press|tap|hit|push|select|choose)(?: on)? (?:the |my )?["“]?(.{2,40}?)["”]?(?: (button|link|tab|check ?box|icon|menu|option|field|switch))?(?: (?:for me|please|(?<!\bnot )now))?$/i.exec(String(t).trim().replace(/[.!?]+$/, ""));
   if (!m || NOT_A_NAME.test(m[1])) return null;
   const kind = { button: "button", link: "link", tab: "tab", checkbox: "check", "check box": "check", switch: "switch" }[m[2]?.toLowerCase()];
   // "Desktop & Dock" is one name; "click save and share" is two things, so with an "and" the whole of it has to be there.
