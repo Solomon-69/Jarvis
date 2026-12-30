@@ -2,10 +2,11 @@
 // begins to think. One way in for every wording (Solomon, 29 Dec 2026: only a certain sentence led to a good game).
 import { runWebGo } from "../live/web-tools.js";
 import { addressOf, wantedMap } from "./maps.js";
+import { tidyOf } from "../tidy.js";
 import { startedGame } from "./own-games.js";
 import { applyStyle, freshStyle, styleIn } from "./styles.js";
 
-const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, PRESS_AGAIN_MS = 900;
+const POLL_MS = 100, PLAY_MS = 12_000, ROUND_MS = 12_000, FRESH_MS = 90_000, LARGE_MS = 1500, PRESS_AGAIN_MS = 900;
 const SITE = "Safari";
 const PLAY = /^(\d+) (?:button|link)(?: \([^)]*\))? (?:PLAY|JOUER|SPIELEN)\b(?! (?:AGAIN|WITH))/i, ROUND = /button(?: \(disabled\))? (?:PLACE YOUR PIN|GUESS$)/i;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -28,6 +29,9 @@ async function press(x, slug, stop) {
   throw new Error(pressed ? "Play was pressed, but no round opened" : "the page of the map has no Play button now: look at Safari");
 }
 
+/** The window as large as it goes: in one left narrow by a task before, the game's own map was not recognised (28 s lost, twice, 30 Dec 2026). */
+const large = (rt) => Promise.race([Promise.resolve().then(() => tidyOf(rt)?.pair?.(SITE)).catch((e) => rt?.log?.(`geo: window: ${e.message}`)), sleep(LARGE_MS)]);
+
 /** Opens the map and its first round; the same map just asked for is not opened twice. */
 export function openGame(rt, map, { signal = null, go = runWebGo } = {}) {
   const x = rt?.engine?.x ?? rt?.executor, was = opening.get(x);
@@ -37,6 +41,7 @@ export function openGame(rt, map, { signal = null, go = runWebGo } = {}) {
   it.done = (async () => {
     const r = await go({ url: addressOf(map.slug) }, { rt });
     if (/^error/.test(r?.text ?? "")) throw new Error(r.text.replace(/^error: /, ""));
+    await large(rt); // before the first round is looked at
     await press(x, map.slug, stop);
     rt.log?.(`geo: ${map.name} open, first round after ${Date.now() - t0} ms`);
   })();
