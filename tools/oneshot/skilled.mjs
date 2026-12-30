@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// skilled.mjs test <folder> [--matches 60] [--style push|safe|farm] [--set '{"fight":60}'] [--pages 1]: the skilled player (skill.js) on matches it has not seen, beside "stands still" and "random".
+import { setPriority } from "node:os";
+import { IN_PAGE } from "./env.js"; import { openGame } from "./page.mjs"; import { SKILL_IN_PAGE, START, STYLES } from "./skill.js";
+const args = process.argv.slice(2), folder = args[1], opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, mean = (l) => l.reduce((a, b) => a + b, 0) / l.length; setPriority(10);
+const n = Number(opt("matches", 60)), set = { ...START, ...(STYLES[opt("style")] ?? {}), ...JSON.parse(opt("set", "{}")) }, pages = []; for (let i = 0; i < Number(opt("pages", 1)); i++) { const g = await openGame(folder); await g.run(IN_PAGE); await g.run(SKILL_IN_PAGE); pages.push(g); }
+const all = async (call) => { const out = []; let next = 0; await Promise.all(pages.map(async (g) => { while (next < n) { const i = next++; out[i] = await g.run(call(Number(opt("from", 5_000_000)) + i)); } })); return out; };
+const tell = (name, r) => console.log(`${name.padEnd(12)} place ${mean(r.map((x) => x.place)).toFixed(1)}, alive ${mean(r.map((x) => x.time)).toFixed(0)} s, eliminations ${mean(r.map((x) => x.kills)).toFixed(2)}, damage ${mean(r.map((x) => x.damage)).toFixed(0)}, won ${r.filter((x) => x.won).length} of ${r.length}${r[0].shots === undefined ? "" : `, first gun after ${mean(r.filter((x) => x.gunAt !== null).map((x) => x.gunAt)).toFixed(0)} s in ${r.filter((x) => x.gunAt !== null).length}, shots ${mean(r.map((x) => x.shots)).toFixed(0)}, chests ${mean(r.map((x) => x.chests)).toFixed(1)}`}`);
+try { tell(opt("style", "skilled"), await all((s) => `window.__skilled(${JSON.stringify(set)}, ${s})`)); if (opt("beside")) for (const w of ["still", "random"]) tell(w, await all((s) => `window.__play("${w}", ${s})`)); } finally { for (const g of pages) await g.close(); }
+process.exit(0);

@@ -63,7 +63,7 @@ export const IN_PAGE = `(async () => {
           o.mouse.lPressed = shoot && !o.mouse.l; o.mouse.l = shoot; o.mouse.r = out[6] > 0 && !wantHeal;
           if (p.mode === "ground") { if (chest && loot.nearestChest(p.pos, 2.8)) chests++; press("KeyE"); }
         }
-        for (let k = 0; k < EVERY && (G.phase === "play" || G.phase === "bus"); k++, n++) { o.sim(STEP); o.mouse.lPressed = false; }
+        for (let k = 0; k < EVERY && (G.phase === "play" || G.phase === "bus"); k++, n++) { o.tick(1); /* not sim(): that leaves the camera where it is, and every shot is fired from the camera (30 Dec 2026: no shot could hit) */ o.mouse.lPressed = false; }
       }
       picked = p.slots.filter(Boolean).length;
       return { place: G.won ? 1 : p.alive ? G.alive : G.alive + 1, time: G.time, kills: p.kills, damage: Math.round(G.stats.damage), chests, things: picked, steps: n, won: !!G.won };
