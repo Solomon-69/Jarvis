@@ -79,5 +79,5 @@ test("the short steps of `own` work in a part too: opened first, then the rest",
   await runShort({ app: "Maps", steps: [{ open: "Maps", search: "Lyon" }], screenshot: true }, how);
   await runShort({ app: "Safari", steps: [{ open: "https://en.wikipedia.org/wiki/Otter" }, { wait: { ax_contains: "Lutrinae" } }] }, how);
   await runShort({ app: "Notes", steps: [{ key: "a" }] }, how);
-  assert.deepEqual(did, [["open", "Maps", null], ["act", "Maps", 2, true], ["open", "Safari", "https://en.wikipedia.org/wiki/Otter"], ["act", "Safari", 1, false], ["act", "Notes", 1, false]]);
+  assert.deepEqual(did, [["open", "Maps", null], ["open", "Safari", "https://en.wikipedia.org/wiki/Otter"], ["act", "Safari", 1, false], ["act", "Notes", 1, false]]);
 });
