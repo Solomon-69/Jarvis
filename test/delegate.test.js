@@ -290,3 +290,18 @@ test("a task goes on in a new session when the one that worked on it is lost, an
   assert.equal(got.length, 2); assert.equal(got[1][0], "two"); assert.match(got[1][1], /make a heart[\s\S]*You take over/);
   run.stop(); await held(run.closed);
 });
+
+test("words said before the task has left go with it, never ahead of it", async () => {
+  const runs = new RunManager(fakeRuntime()), sent = attach(runs);
+  let free; const after = new Promise((ok) => (free = ok));
+  const run = runs.start("Open the Wikipedia page about tides", { after });
+  run.steer("The user goes on: and tell me what a spring tide is", undefined, { soft: true });
+  await new Promise((ok) => setTimeout(ok, 400));
+  assert.equal(sent.length, 0, "nothing is sent before the task");
+  free(); await tick(); await tick();
+  assert.deepEqual(sent.map((m) => m.type), ["task"]);
+  assert.match(sent[0].text, /page about tides[\s\S]*went on speaking[\s\S]*spring tide is/);
+  await new Promise((ok) => setTimeout(ok, 400)); assert.equal(sent.length, 1, "and not a second time");
+  run.steer("and a neap tide", undefined, { soft: true }); await new Promise((ok) => setTimeout(ok, 400));
+  assert.equal(sent.at(-1).type, "steer"); run.stop();
+});

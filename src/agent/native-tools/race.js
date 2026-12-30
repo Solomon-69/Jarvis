@@ -13,7 +13,10 @@ const plan = () => JSON.parse(readFileSync(new URL("../../games/racing/plans/pol
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), secs = (ms) => (ms / 1000).toFixed(1);
 
 /** Words that want the game driven now: "play PolyTrack", "open poly track and drive". */
-export const wantsRace = (words) => /^\W*(?:(?:hey )?jarvis\W+)?(?:(?:please|can you|could you|now|go and) )*(?:play|drive|race|start|open|launch|do)\b[^?]*\bpoly ?tracks?\b(?![^?]*\b(?:finish|record|leaderboard|build|editor|edit)\b)[^?]*$/i.test(String(words ?? "").trim());
+const TRACK = String.raw`\bpol(?:y|ly|lie) ?tracks?\b`, BEFORE = String.raw`^\W*(?:(?:hey )?jarvis\W+)?(?:(?:please|can you|could you|now|go and) )*`;
+const WANTS = new RegExp(`${BEFORE}(?:play|drive|race|start|open|launch|do)\\b[^?]*${TRACK}(?![^?]*\\b(?:finish|record|leaderboard|build|editor|edit)\\b)[^?]*$`, "i"), BARE = new RegExp(`${BEFORE}${TRACK}\\W*$`, "i");
+/** The name alone counts too: spoken fast, "play" is swallowed by the name before it ("Jarvis, play PolyTrack" was heard as "Poly track.", 30 Dec 2026). */
+export const wantsRace = (words) => { const w = String(words ?? "").trim(); return WANTS.test(w) || (!w.includes("?") && BARE.test(w)); };
 
 export async function runRace(_, { rt, signal, go = runWebGo, front = frontApp, wait = sleep, made = plan } = {}) {
   const x = rt?.engine?.x ?? rt?.executor;

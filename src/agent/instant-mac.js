@@ -36,7 +36,7 @@ const ROWS = [
   [/^(pause|stop|resume|play) (?:the |my )?(?:music|song|track)$/, (m) => mac("music", { key: /pause|stop/i.test(m[1]) ? "pause" : "play" })],
   [/^(?:replace|change) (?:every |all (?:the )?)?["“]?(.{1,60}?)["”]? (?:with|to|by) ["“]?(.{1,60}?)["”]?(?: everywhere)?$/, (m) => (/^replace\b/i.test(m.input) || /["“]/.test(m.input) ? mac("replace", { find: bare(m[1]), with: bare(m[2]) }) : null)],
   // A racing game with a plan of its own (native-tools/race.js); anything it does not know goes to the AI.
-  [/^(?:please |can you |could you |now )*(?:play|drive|race|start|open|launch|do)\b.*\bpoly ?tracks?\b.*$/, (m) => (wantsRace(m.input) ? [{ name: "race", args: {} }] : null)],
+  [/^(?:please |can you |could you |now )*(?:(?:play|drive|race|start|open|launch|do)\b.*)?\bpol(?:y|ly|lie) ?tracks?\b.*$/, (m) => (wantsRace(m.input) ? [{ name: "race", args: {} }] : null)],
   // 2048, by its own player (native-tools/tiles.js).
   [/^.*\b2048\b.*$/, (m) => { const w = wantsTiles(m.input); return w ? [{ name: "tiles", args: w }] : null; }],
   // Apps and windows.

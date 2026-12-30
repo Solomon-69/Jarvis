@@ -72,6 +72,7 @@ export class DelegateRun extends DelegateTools {
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
   start(after) {
+    this.unsent = true;
     const go = async () => {
       if (after) await after.catch(() => {});
       if (this.result) return;
@@ -83,7 +84,10 @@ export class DelegateRun extends DelegateTools {
       if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
       if (this.result) return;
       this.status("planning", this.hub.label());
-      if (!(await this.hub.sendTask(this, fresh))) return this.noAgent();
+      const sent = await this.hub.sendTask(this, fresh);
+      this.unsent = false;
+      if (!sent) return this.noAgent();
+      if (this.inbox.length) this.pushSoon();
       this.stages.sent();
       this.hub.runs?.offline?.watch(this, this.hub.runs);
       this.arm();
@@ -142,9 +146,14 @@ export class DelegateRun extends DelegateTools {
     this.thread?.push({ role: "user", content: withContext(t, context) }, { kind: "steer", run: this.id, said: t });
     if (!soft) this.status("planning", "steered");
     if (!soft && this.halt("the user said something new")) return; // the words come with the result of the call
+    this.pushSoon();
+  }
+
+  // Not before the task itself: the AI got "and tell me what a spring tide is" as its next words, and then a task without them (30 Dec 2026). They go with the task (channel.js send).
+  pushSoon() {
     clearTimeout(this.push);
     this.push = setTimeout(() => {
-      if (this.result || !this.inbox.length || (this.soft && (this.ctls.size || this.live))) return;
+      if (this.unsent || this.result || !this.inbox.length || (this.soft && (this.ctls.size || this.live))) return;
       if (this.halt("the user said something new")) return;
       this.hub.send({ type: "steer", run_id: this.id, text: this.takeInbox() });
     }, STEER_PUSH_MS).unref();

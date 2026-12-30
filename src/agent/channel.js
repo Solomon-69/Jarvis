@@ -125,6 +125,7 @@ export class Channel {
     if (!b) return false;
     const run = msg.type === "task" ? this.runs?.runs?.get?.(String(msg.run_id)) : null;
     if (run) run.reached = true;
+    if (run?.inbox?.length) msg = { ...msg, text: `${msg.text}\n\nThe user went on speaking (the same request goes on):\n${run.takeInbox()}` };
     if (this.standby.offer(msg)) {
       this.rt.log?.(`channel -> standby ${msg.type} ${msg.run_id}`);
       return true;

@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { runRace, wantsRace } from "../src/agent/native-tools/race.js";
 
 test("the words that mean driving now, and those that do not", () => {
-  for (const w of ["Play PolyTrack.", "Open PolyTrack and drive", "Hey Jarvis, play poly track", "please race in PolyTrack"]) assert.ok(wantsRace(w), w);
-  for (const w of ["What is PolyTrack?", "How do I play PolyTrack", "Open PolyTrack and build a track in the editor", "Play Krillion", "Drive PolyTrack to the finish"]) assert.ok(!wantsRace(w), w);
+  for (const w of ["Play PolyTrack.", "Open PolyTrack and drive", "Hey Jarvis, play poly track", "please race in PolyTrack", "Poly track.", "Polly track"]) assert.ok(wantsRace(w), w);
+  for (const w of ["What is PolyTrack?", "PolyTrack?", "PolyTrack leaderboard", "How do I play PolyTrack", "Open PolyTrack and build a track in the editor", "Play Krillion", "Drive PolyTrack to the finish"]) assert.ok(!wantsRace(w), w);
 });
 
 const made = () => ({ name: "Summer 1", best: 22123, legs: [{ plan: { up: [0] }, end: 100, checkpoint: 1 }, { plan: { up: [0] }, end: 100, checkpoint: 2 }, { plan: { up: [0] }, end: 100, checkpoint: 3 }, { plan: { up: [0] }, end: 100, checkpoint: null }] });
