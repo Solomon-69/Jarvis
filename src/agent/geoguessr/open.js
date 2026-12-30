@@ -24,7 +24,7 @@ async function press(x, slug, stop) {
     const ls = await lines();
     if (pressed && ls.some((l) => ROUND.test(l))) return startedGame(url);
     const at = PLAY.exec(ls.find((l) => PLAY.test(l)) ?? "")?.[1];
-    if (at && url.includes(`/maps/${slug}`) && Date.now() - pressed > PRESS_AGAIN_MS) { await x.click(SITE, Number(at)); pressed = Date.now(); }
+    if (at && url.includes(`/maps/${slug}`) && Date.now() - pressed > PRESS_AGAIN_MS) await x.click(SITE, Number(at)).then(() => { pressed = Date.now(); }, () => {}); // the page still moves: at the next look
   }
   throw new Error(pressed ? "Play was pressed, but no round opened" : "the page of the map has no Play button now: look at Safari");
 }
