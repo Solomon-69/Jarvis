@@ -35,6 +35,8 @@ const ROWS = [
   [re(`(?:only keep|keep only|just keep) (.+?)(?: open)?`), (m, find) => { const keep = m[1].split(/,\s*(?:and )?| and /i).map((a) => find(a)); return keep.every(Boolean) ? mac("close_all", { keep }) : null; }],
   // Desktops and views.
   [re(`(?:the |my )?desktop`), () => mac("views", { view: "desktop" })],
+  [re(`(?:bring|get|put) (?:back )?(?:all )?(?:the |my )windows(?: back)?|show (?:me )?(?:the |my )windows again|hide the desktop`), (m) => (/back|again|hide/i.test(m[0]) ? mac("views", { view: "windows_back" }) : null)],
+  [re(`(?:close|hide|leave) (?:the )?(control cent(?:re|er)|spotlight|notification cent(?:re|er)|notifications)`), (m) => mac("key", { what: /^control/i.test(m[1]) ? "control centre" : /^spot/i.test(m[1]) ? "spotlight" : "notifications", off: true })],
   [re(`(?:(?:go|switch|move|change) (?:to )?)?(?:the |one )?(?:desktop|space) (?:on|to) the (left|right)|(?:go|move|switch) (?:one )?(?:desktop|space) (?:to the )?(left|right)`), (m) => mac("desktop", { to: /right/i.test(m[1] ?? m[2]) ? "next" : "previous" })],
   [re(`(?:go|move|switch) (back|forward)(?: (?:one|a))? (?:desktop|space)|(?:go|move|switch) one (?:desktop|space) (back|forward)`), (m) => mac("desktop", { to: /back/i.test(m[1] ?? m[2]) ? "previous" : "next" })], [re("(?:a )?new (?:desktop|space)"), () => mac("desktop", { to: "new" })],
   [re(`show (?:me )?(?:everything (?:that(?:'s| is) )?open|all (?:my |the )?open windows|all my windows)`), () => mac("views")],

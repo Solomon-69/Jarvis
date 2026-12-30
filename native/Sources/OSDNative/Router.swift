@@ -138,6 +138,7 @@ final class Router {
         case "closewindows": return Spaces.closeWindows(req["app"] as? String ?? "", title: req["title"] as? String ?? "")
         case "dockmenu": return try await Spaces.dockMenu(req["name"] as? String ?? "")
         case "owners": return Spaces.owners()
+        case "shows": return ["shows": try Spaces.shows(req["what"] as? String ?? "")]
         case "nextwindow": return try Desk.nextWindow(pid: try await requireApp(req).pid)
         case "systemkey":
             try Desk.systemKey(code: intVal(req["code"]) ?? -1, mods: req["mods"] as? [String] ?? [])

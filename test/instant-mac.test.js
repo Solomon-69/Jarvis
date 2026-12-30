@@ -87,3 +87,44 @@ test("Control Center is used for what it holds", () => {
     ["Is Night Shift on?", { what: "night shift", state: "look" }], ["Turn Wi-Fi off and back on", { what: "wi-fi", state: "cycle" }], ["Set the keyboard light to 40 percent", { what: "keyboard light", to: "40" }]])
     assert.deepEqual(calls(t), [["mac", { do: "control", ...args }]], t);
 });
+
+/** A Mac whose Control Centre opens and closes with the same key, as the real one does. */
+const macWithCentre = ({ open = false, dead = false } = {}) => {
+  const seen = { open, keys: 0, ops: [] };
+  const op = async (name, args) => {
+    seen.ops.push([name, args]);
+    if (name === "systemkey") { seen.keys += 1; if (!dead) seen.open = !seen.open; return {}; }
+    if (name === "shows") return { shows: seen.open };
+    return { was: true };
+  };
+  return { seen, rt: { executor: { op } } };
+};
+
+test("Control Centre that is open already is left open, and is closed only when asked", async () => {
+  const { runMac } = await import("../src/agent/native-tools/mac.js");
+  const mac = macWithCentre();
+  const key = (extra) => runMac({ do: "key", what: "control centre", ...extra }, { rt: mac.rt, os: "darwin" });
+  assert.match((await key()).text, /is open/);
+  assert.match((await key()).text, /is open/);
+  assert.deepEqual([mac.seen.open, mac.seen.keys], [true, 1]);
+  assert.match((await key({ off: true })).text, /is closed/);
+  assert.match((await key({ off: true })).text, /is closed/);
+  assert.deepEqual([mac.seen.open, mac.seen.keys], [false, 2]);
+});
+
+test("a key that opened nothing is not called open", async () => {
+  const { runMac } = await import("../src/agent/native-tools/mac.js");
+  const mac = macWithCentre({ dead: true });
+  assert.match((await runMac({ do: "key", what: "spotlight" }, { rt: mac.rt, os: "darwin" })).text, /^error/);
+});
+
+test("the desktop is shown and the windows come back through the helper, which looks", async () => {
+  const { runMac } = await import("../src/agent/native-tools/mac.js");
+  assert.deepEqual(calls("Show the desktop"), [["mac", { do: "views", view: "desktop" }]]);
+  assert.deepEqual(calls("Bring my windows back"), [["mac", { do: "views", view: "windows_back" }]]);
+  assert.deepEqual(calls("Close control centre"), [["mac", { do: "key", what: "control centre", off: true }]]);
+  const mac = macWithCentre();
+  await runMac({ do: "views", view: "desktop" }, { rt: mac.rt, os: "darwin" });
+  await runMac({ do: "views", view: "windows_back" }, { rt: mac.rt, os: "darwin" });
+  assert.deepEqual(mac.seen.ops, [["spaces", { do: "desktop" }], ["spaces", { do: "desktop_off" }]]);
+});

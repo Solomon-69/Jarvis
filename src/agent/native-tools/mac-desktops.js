@@ -1,6 +1,6 @@
 // Desktops, Mission Control, the menus of the Dock, and things that only show for a moment (the emoji picker, the screen saver). Each looks at
 // the screen itself afterwards (native/Sources/OSDNative/Spaces.swift) and says what is there; without that it is not called done.
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { frontApp } from "../../executor/pen.js";
 import { helper } from "./mac.js";
 
@@ -61,7 +61,9 @@ export async function views({ view = "all", name }, { rt }) {
     const by = await appears(rt, whose, () => new Promise((done, fail) => execFile("/usr/bin/open", ["-a", "Apps"], (e) => (e ? fail(e) : done()))));
     return by ? ok("The view with all apps is on the screen.") : { text: "error: the view with all apps did not show" };
   }
-  spawn("/System/Applications/Mission Control.app/Contents/MacOS/Mission Control", [view === "desktop" ? "1" : "2"], { stdio: "ignore", detached: true }).unref();
+  // The program "Mission Control" takes "1" and "2" for these no longer (macOS 27): the helper asks the Dock and looks at the screen.
+  if (view === "windows_back") return ok((await helper(rt)("spaces", { do: "desktop_off" })).was ? "Your windows are back." : "Your windows are on the screen.");
+  await helper(rt)("spaces", { do: view === "desktop" ? "desktop" : "app_windows" });
   return ok(view === "desktop" ? "The desktop shows." : "All windows of this app show.");
 }
 

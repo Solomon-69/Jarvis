@@ -198,12 +198,18 @@ const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async
 
 /** What has a key of its own on every Mac, or a place in Finder. */
 const KEYS = { spotlight: [49, ["cmd"], "Spotlight is open."], "control centre": [8, ["fn"], "Control Centre is open."], notifications: [45, ["fn"], "Notification Centre is open."], select: [21, ["cmd", "shift"], "Drag over the part you want. The picture goes to your desktop."] };
-async function pressKey({ what }, { run, rt }) {
+const OPENS_MS = 2500;
+async function pressKey({ what, off = false }, { run, rt }) {
   if (what === "trash") { await run("/usr/bin/open", openBehind([join(homedir(), ".Trash")])); return ok("The Trash is open."); }
   const k = KEYS[what];
   if (!k) return { text: `error: key does ${Object.keys(KEYS).join(", ")}, trash` };
+  // The same key opens and closes it: open already, it is left alone, and it is called open once it is seen.
+  const shows = async () => (await helper(rt)("shows", { what })).shows;
+  const done = off ? `${k[2].replace(/ is open\.$/, "")} is closed.` : k[2];
+  if (what !== "select" && await shows() !== off) return ok(done);
   await systemKey(k[0], k[1], rt);
-  return ok(k[2]);
+  for (let left = OPENS_MS; left > 0; left -= 40) { if (what === "select" || await shows() !== off) return ok(done); await new Promise((done) => setTimeout(done, 40)); }
+  return { text: `error: ${what} did not ${off ? "close" : "open"}` };
 }
 
 let awake = null;
