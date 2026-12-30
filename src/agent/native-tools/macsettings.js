@@ -46,7 +46,8 @@ async function holdSound(run) {
   for (let i = 0; i < 7; i++) {
     await new Promise((r) => setTimeout(r, 300));
     if (mine !== holding) return;
-    await osascript("if output muted of (get volume settings) is true then set volume without output muted", 4000, run).catch(() => {});
+    // a process of its own: the resident one can still see the state it set itself
+    await run("/usr/bin/osascript", ["-e", "if output muted of (get volume settings) is true then set volume without output muted"], { timeout: 4000 }).catch(() => {});
   }
 }
 
