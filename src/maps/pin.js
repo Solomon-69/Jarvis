@@ -347,7 +347,7 @@ export async function closeMap(x, app, { tries = 5, wait = sleep } = {}) {
     await x.clickPoint(app, [w.x + w.width * 0.2, w.y + w.height * (0.27 + 0.03 * (n % 3))]);
     await wait(GROW_MS);
   }
-  throw new Error("the game's map does not close");
+  return "open";
 }
 
 const HALF = Math.PI / 180, toY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * HALF) / 2)), fromY = (y) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / HALF;

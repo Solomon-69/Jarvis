@@ -267,8 +267,8 @@ async function step(a, { rt, signal, agent } = {}) {
   let map; // of a game that begins with this step
   const stop = () => { if (signal?.aborted) throw signal.reason ?? new Error("stopped by the user"); };
   try {
-    const looked = unsure.get(x) ?? 0, lookOn = !!a.pin && !a.quick && !Array.isArray(a.pin?.at) && !styleOf(x).still && looked < looksFor(a.within);
-    if (await mapAhead(x, !!a.pin && !lookOn) && lookOn) await closeMap(x, app);
+    const looked = unsure.get(x) ?? 0; let lookOn = !!a.pin && !a.quick && !Array.isArray(a.pin?.at) && !styleOf(x).still && looked < looksFor(a.within);
+    if (await mapAhead(x, !!a.pin && !lookOn) && lookOn && await closeMap(x, app) === "open") { lookOn = false; rt.log?.("geo: the map does not close, so it pins instead of driving on"); }
     if (a.play) {
       const named = mapNamed(a.play);
       if (!named) return { text: `error: the address of the map “${a.play}” is not known here: open geoguessr.com/search?query=${encodeURIComponent(a.play)} in the same tab, open the map there and press Play` };
