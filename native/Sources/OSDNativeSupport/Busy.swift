@@ -17,6 +17,14 @@ public enum Busy {
         return all.contains { p in openFiles(of: p).contains(where: isPart) } ? "a download is not finished" : nil
     }
 
+    /// Does it show web pages of the user? Any browser says in its own file that it opens web addresses, whatever it is called; a website
+    /// kept as an app says so by its identifier. Quit, both lose the open pages and what a page keeps only while it runs (31 Dec 2026).
+    public static func holdsPages(id: String?, info: [String: Any]?) -> Bool {
+        if let id, id.range(of: #"^com\.apple\.Safari\.WebApp\.|^(?:com\.google\.Chrome|com\.microsoft\.edgemac|com\.brave\.Browser|com\.vivaldi\.Vivaldi|org\.chromium\.Chromium)[\w.]*\.app\."#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        let types = info?["CFBundleURLTypes"] as? [[String: Any]] ?? []
+        return types.contains { ($0["CFBundleURLSchemes"] as? [String] ?? []).contains { ["http", "https"].contains($0.lowercased()) } }
+    }
+
     /// The process and everything it has started.
     public static func family(of pid: pid_t) -> [pid_t] {
         var out = [pid], i = 0

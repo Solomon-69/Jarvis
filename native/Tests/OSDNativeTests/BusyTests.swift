@@ -24,4 +24,13 @@ final class BusyTests: XCTestCase {
         XCTAssertTrue(Busy.isPart("/x/Film.mp4.part")); XCTAssertTrue(Busy.isPart("/x/A.zip.download/A.zip"))
         XCTAssertFalse(Busy.isPart("/x/my.download.txt")); XCTAssertFalse(Busy.isPart("/x/part"))
     }
+
+    func testAnyBrowserAndAnyWebsiteKeptAsAnAppHoldsPages() {
+        func opens(_ schemes: String...) -> [String: Any] { ["CFBundleURLTypes": [["CFBundleURLSchemes": schemes]]] }
+        XCTAssertTrue(Busy.holdsPages(id: "org.example.unknownbrowser", info: opens("http", "https")))
+        XCTAssertTrue(Busy.holdsPages(id: "com.apple.Safari.WebApp.1234", info: nil))
+        XCTAssertTrue(Busy.holdsPages(id: "com.google.Chrome.app.abcdef", info: nil))
+        XCTAssertFalse(Busy.holdsPages(id: "com.apple.Maps", info: opens("maps")))
+        XCTAssertFalse(Busy.holdsPages(id: "com.apple.calculator", info: nil))
+    }
 }

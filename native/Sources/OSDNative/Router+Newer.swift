@@ -28,7 +28,8 @@ extension Router {
         case "cancel_box": return ["yes": AppResolver.findRunning(req["app"] as? String ?? "").map { SaveSheet.cancel(pid: $0.pid) } ?? false]
         case "may_close": // nothing unsaved, no box open, no call, recording, film or download (Busy.swift)
             guard let app = AppResolver.findRunning(req["app"] as? String ?? "") else { return ["yes": false] }
-            let why = SaveSheet.unsaved(pid: app.pid) ? "something in it is not saved, or it asks something" : Busy.why(pid: app.pid)
+            let own = app.runningApp.bundleURL.flatMap { Bundle(url: $0)?.infoDictionary }
+            let why = Busy.holdsPages(id: app.runningApp.bundleIdentifier, info: own) ? "its pages and what they keep would be lost" : SaveSheet.unsaved(pid: app.pid) ? "something in it is not saved, or it asks something" : Busy.why(pid: app.pid)
             return ["yes": why == nil, "why": why ?? ""]
         case "opened": return await Opened.look(tabsOf: req["tabs"] as? [String] ?? [])
         case "close_these": return await Opened.close(windows: req["windows"] as? [Int] ?? [], tabs: req["tabs"] as? [String] ?? [])
