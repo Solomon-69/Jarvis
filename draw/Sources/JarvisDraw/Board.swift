@@ -342,8 +342,8 @@ final class Board: NSObject, NSWindowDelegate {
         if state("activeTool.locked") != "true" { press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" } }
         press("[data-testid=sharp],[title=Sharp] input") { self.state("currentItemRoundness") == "sharp" }
         press("[title=Architect] input") { self.state("currentItemRoughness") == "0" }
-        steady()
         colour("transparent", line: true)
+        steady()
         taken()
         return state("activeTool.locked") == "true" && state("currentItemRoughness") == "0" && state("currentItemStrokeColor") == "transparent"
     }
@@ -351,7 +351,7 @@ final class Board: NSObject, NSWindowDelegate {
     /// The panel of colours is seen all the time while Jarvis paints (Solomon, 31 Dec 2026). Excalidraw shuts it at every stroke on the board, which flickered:
     /// a still copy of it stays where it was and shows each new colour, the real one works unseen underneath.
     private func steady() {
-        _ = ask("(()=>{if(window.__jarvisColours)return 1;const s=document.createElement('style');s.id='jarvis-colours-style';s.textContent='[data-radix-popper-content-wrapper]:has(.color-picker-input):not([data-jarvis-copy]){opacity:0!important}[data-jarvis-copy],[data-jarvis-copy] *{animation:none!important;transition:none!important;pointer-events:none!important}';document.head.appendChild(s);let was='';const o=new MutationObserver(()=>{const i=document.querySelector('.color-picker-input:not([data-jarvis-copy] *)'),w=i&&i.closest('[data-radix-popper-content-wrapper]');if(!w)return;const now=i.value+w.style.transform;if(now===was)return;was=now;const c=w.cloneNode(true),f=c.querySelector('.color-picker-input');if(f)f.value=i.value;c.setAttribute('data-jarvis-copy','1');const old=document.querySelector('[data-jarvis-copy]');if(old)old.replaceWith(c);else w.parentNode.appendChild(c)});o.observe(document.body,{childList:true,subtree:true,attributes:true});window.__jarvisColours=o;return 1})()")
+        _ = ask("(()=>{if(window.__jarvisColours)return 1;const s=document.createElement('style');s.id='jarvis-colours-style';s.textContent='[data-radix-popper-content-wrapper]:has(.color-picker-input):not([data-jarvis-copy]){opacity:0!important}[data-jarvis-copy],[data-jarvis-copy] *{animation:none!important;transition:none!important;pointer-events:none!important}';document.head.appendChild(s);let was='',home='';const o=new MutationObserver(()=>{const i=document.querySelector('.color-picker-input:not([data-jarvis-copy] *)'),w=i&&i.closest('[data-radix-popper-content-wrapper]');if(!w)return;const t=w.style.transform;if(!t||t.includes('%'))return;if(!home)home=t;if(t!==home){const f=document.querySelector('[data-jarvis-copy] .color-picker-input');if(f)f.value=i.value;return}const now=i.value+w.style.transform;if(now===was)return;was=now;const c=w.cloneNode(true),f=c.querySelector('.color-picker-input');if(f)f.value=i.value;c.setAttribute('data-jarvis-copy','1');const old=document.querySelector('[data-jarvis-copy]');if(old)old.replaceWith(c);else w.parentNode.appendChild(c)});o.observe(document.body,{childList:true,subtree:true,attributes:true});window.__jarvisColours=o;return 1})()")
     }
     /// The page is the user's again: the copy goes, the panel is Excalidraw's own.
     private func unsteady() {
