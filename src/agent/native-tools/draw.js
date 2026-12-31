@@ -4,7 +4,8 @@ import { DrawingBoard, drawProgram } from "../../drawing/board.js";
 import { fetchPicture, findPictures } from "../../drawing/pictures.js";
 import { isClaude } from "../../claude-control.js";
 import { searchWords, UNFIT } from "../../drawing/words.js";
-import { changeDrawing, laterChanges } from "../../drawing/change.js";
+import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
+import { describeStyle } from "../../drawing/style.js";
 import { design } from "../../drawing/design.js";
 
 /** The pointer's colours while Claude or Codex has the Mac, as everywhere (BrandPalette.orangeMark, blackMark); empty is Jarvis's blue. */
@@ -19,12 +20,14 @@ function colour(rt, board) {
   });
 }
 const CANDIDATES = 10, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
-export const DRAW_HELP = "- `draw_picture`: `{subject, place?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen.";
-export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] } };
+export const DRAW_HELP = "- `draw_picture`: `{subject, place?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
+export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, style: { type: "string" }, same: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|picture of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
+
+const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 
 const from = (p) => (p.own ? "after a picture it thought up itself, because it found no photo" : `copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
 
@@ -74,8 +77,8 @@ async function finish(rt, it, signal, at = null) {
   signal?.removeEventListener("abort", stop);
   if (e.event === "paused") return { app: "Drawing", text: "stopped by the user" };
   if (rt.drawing === it) rt.drawing = null;
-  if (e.event === "done") { rt.drawn = Object.assign(it, { at: Date.now() }); if (it.failed) return { app: "Drawing", text: it.asked && it.other ? `error: ${it.failed}` : `ok: ${it.asked ? (it.did ? "Done." : "") : `Here is ${spoken(it.subject)}.`} ${it.failed}` }; if (it.asked) return { app: "Drawing", text: "ok: Done." }; }
-  if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}.` };
+  if (e.event === "done") { rt.drawn = Object.assign(it, { at: Date.now() }); if (it.failed) return { app: "Drawing", text: it.asked && it.other ? `error: ${it.failed}` : `ok: ${it.asked ? (it.did ? "Done." : "") : `Here is ${spoken(it.subject)}${manner(it.style)}.`} ${it.failed}` }; if (it.asked) return { app: "Drawing", text: "ok: Done." }; }
+  if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}${manner(it.style)}.` };
   return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : `error: the drawing could not be finished (${e.why ?? e.event})` };
 }
 
@@ -91,16 +94,32 @@ async function again(rt, words, signal) {
   return finish(rt, it, signal, { event: "done" }); // nothing is painted until the change is known
 }
 
-export async function runDraw({ subject, place = "full", change } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+const WHOLE_MS = 5000;
+/** The picture that is drawn there, with everything that was changed in it; or the photo it began with. */
+async function pictureOf(it) {
+  const whole = it.board.next("whole");
+  it.board.tell({ whole: true });
+  const { pictures } = await Promise.race([whole, new Promise((ok) => setTimeout(ok, WHOLE_MS, {}).unref?.())]);
+  return pictures?.[0] ? Buffer.from(pictures[0], "base64") : it.bytes;
+}
+
+export async function runDraw({ subject, place = "full", change, style: wanted, same } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
   if (change) return again(rt, String(change), signal);
+  const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
+  if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
+  if (model) { subject = model.subject; place = model.place ?? place; }
   subject = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };
+  wanted = String(wanted ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
   const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, ${from(p)}`] });
+  const described = wanted ? describeStyle(rt, wanted, subject) : null; // thought about while the photo is looked for
+  let chosen = null;
+  if (model) { const bytes = await pictureOf(model); if (bytes) chosen = { picture: model.picture, bytes }; }
   const old = rt.drawing;
   if (old && !old.board.closed) {
-    if (old.paused && old.subject === subject) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return end; }
+    if (old.paused && old.subject === subject && !wanted) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return end; }
     old.board.tell({ stop: true });
   }
   rt.drawing = null;
@@ -110,7 +129,7 @@ export async function runDraw({ subject, place = "full", change } = {}, { rt = {
   colour(rt, board);
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
-  let chosen = await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
+  chosen ??= await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
   if (!chosen && !signal?.aborted && !board.closed) {
     agent?.emit?.({ type: "aside", text: `I found no good photo of ${bare(subject)}, so I'm thinking one up. Give me half a minute.`, beside: true }); // the board stays empty that long
     chosen = await design(rt, subject, { signal });
@@ -118,10 +137,14 @@ export async function runDraw({ subject, place = "full", change } = {}, { rt = {
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.closed) return { text: "error: the drawing window was closed" };
   if (!chosen) { board.tell({ close: true }); return { text: `error: no good free photo of ${bare(subject)} was found to draw from, or there is no internet; try other words` }; }
+  let style = await described;
+  if (wanted && !style) { board.tell({ close: true }); if (model) rt.drawn = model; return { text: `error: I could not work out how “${wanted}” looks${rt.styler ? "" : "; for that I need Claude Code on this Mac"}` }; }
+  if (style?.none) style = null; // the words were no manner
+  if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   used.add(chosen.picture.url);
   log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
   told(chosen.picture);
-  const it = (rt.drawing = { board, subject, picture: chosen.picture, paused: false }), end = finish(rt, it, signal);
-  board.tell({ picture: chosen.bytes.toString("base64") });
+  const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
+  board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }) });
   return end;
 }

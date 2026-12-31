@@ -1,6 +1,6 @@
 // See painter.h. One cell is one point on the board. Strokes of one layer never touch each other, so a layer can be drawn colour by colour in any
 // order. The numbers here were chosen by drawing tigers, skies and faces and keeping what came out nearest to the photo (30 Dec 2026).
-#include "painter.h"
+#include "strokes.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,8 +10,7 @@
 #include <vector>
 using std::array; using std::max; using std::min; using std::vector;
 
-namespace {
-constexpr float PEN = 1.57f;           // the thin pen of the board, in points; medium and bold are two and four times as wide
+namespace painter {
 constexpr float BIGGEST = 260, SMALLEST = 5, GROWTH = 1.35f; // size of the first and the last layer's strokes; each layer has more of them
 constexpr float FINEST = 5, ENDING = .35f; // the places that come at the very end: size of the strokes, and their share of a layer
 constexpr float SOFT = .35f;           // how many strokes begin half see-through, for gradients
@@ -25,10 +24,6 @@ constexpr float EDGE = 4;              // how much an edge counts against a stro
 constexpr int GLAZES = 6;
 constexpr int TRIES = 5, STARTS = 28, POLISH = 100, ROUNDS = 8;
 
-struct Stroke { char kind; float x0, y0, x1, y1, wide, op, c[3]; int ink; double gain, area; };
-struct Cell { int i; float a; };
-struct Map { int w, h; vector<float> want, cur, weight, calm; vector<unsigned char> used; };
-float clip(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 double apart(const float *a, const array<double, 3> &b) { double e = 0; for (int c = 0; c < 3; c++) { double d = a[c] - b[c]; e += d * d; } return e; }
 
 /// How much of each cell the stroke covers, at a scale of z points a cell; false when it leaves the picture or runs into another.
@@ -133,7 +128,11 @@ void near(vector<Stroke> &ink, float &x, float &y) {
     x = s.x1; y = s.y1;
   }
 }
+PainterStroke told(const Stroke &s, int layer) {
+  return { s.kind, (uint8_t)(s.kind == 'l' ? lroundf(log2f(s.wide / PEN)) : 0), (uint8_t)lroundf(s.op * 100), (uint8_t)layer, (uint32_t)s.c[0] << 16 | (uint32_t)s.c[1] << 8 | (uint32_t)s.c[2], s.ink, s.x0, s.y0, s.x1, s.y1, (float)s.gain };
 }
+}
+using namespace painter;
 
 void painter_plan(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last, int W, int H, int total, int layers, int colours, int (*give)(void *, const PainterStroke *, int), void *context, uint8_t *result) {
   painter_change(rgb, focus, last, nullptr, nullptr, W, H, total, layers, colours, BIGGEST, SMALLEST, give, context, result);
@@ -152,7 +151,7 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
   vector<PainterStroke> out; int done = 0, inksUsed = 0; float handX = 0, handY = 0;
   auto put = [&](const Stroke &s, int layer) {
     vector<Cell> px; cover(s, 1, W, H, px, nullptr); for (auto &q : px) for (int c = 0; c < 3; c++) cur[q.i * 3 + c] += q.a * (s.c[c] - cur[q.i * 3 + c]);
-    out.push_back({ s.kind, (uint8_t)(s.kind == 'l' ? lroundf(log2f(s.wide / PEN)) : 0), (uint8_t)lroundf(s.op * 100), (uint8_t)layer, (uint32_t)s.c[0] << 16 | (uint32_t)s.c[1] << 8 | (uint32_t)s.c[2], s.ink, s.x0, s.y0, s.x1, s.y1, (float)s.gain }); done++; };
+    out.push_back(told(s, layer)); done++; };
   auto hand = [&] { const int now = give(context, out.data(), (int)out.size()); out.clear(); if (now >= 0) total = now; return now >= 0; };
   if (!board) { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return; }
   // Most of the picture has another light (night, snow, evening): glazes first, as a painter does. A few very large see-through strokes change it as a whole, and what is drawn stays.

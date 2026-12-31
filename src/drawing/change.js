@@ -2,6 +2,7 @@
 // Claude looks at the picture that is drawn from and names the steps; JarvisDraw (Change.swift) carries them out on it, out of sight, and paints over
 // what differs. One way for every wish: no list of things that can be asked for.
 import { fetchPicture, findPictures } from "./pictures.js";
+import { styleWish } from "./style.js";
 import { UNFIT, wantsDrawing } from "./words.js";
 
 export const CHANGE_MS = 40_000, AFTER_MS = 20 * 60_000;
@@ -31,7 +32,7 @@ const UNDO = /^(?:undo(?: (?:it|that|this|the last (?:change|one|thing)))?|take 
 export function wantsChange(words) {
   const t = plain(words);
   if (!t || t.length > 220 || UNFIT.test(t)) return false;
-  if (UNDO.test(t)) return true;
+  if (UNDO.test(t) || styleWish(words)) return true;
   if (MAC.test(t)) return false;
   if (/^(?:draw|paint|sketch)\b/.test(t)) return !wantsDrawing(words) || /\b(?:on|to|for|over|under|behind|beside|near|next to|around|with|in|into) (?:him|her|it|them|his|its|their)\b/.test(t) || /\b(?:also|too|as well)\b/i.test(String(words));
   return VERB.test(t) || SAYS.test(t);
@@ -42,6 +43,7 @@ export function sure(words) {
   const t = plain(words).replace(/["]/g, "");
   if (UNDO.test(t)) return "OK, I take that back.";
   const thing = (s) => s.replace(/\bmy\b/g, "your").trim();
+  if (styleWish(words)) return "Sure, I paint it again that way.";
   let m = /^(?:add|put|draw|paint|place|give (?:him|her|it|them|the \w+(?: \w+)?)) (.{2,50})$/.exec(t);
   if (m) return `Sure, adding ${thing(m[1])}.`;
   m = /^(?:remove|erase|delete|get rid of|take away|take out|take off) (.{2,50})$/.exec(t) ?? /^take (.{2,50}?) (?:away|out|off)$/.exec(t);

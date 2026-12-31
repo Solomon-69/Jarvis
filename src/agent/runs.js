@@ -33,6 +33,7 @@ import { PlannerFailure } from "./planner-failure.js";
 import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { resumed } from "./long.js";
 import { drawingNow, sure, wantsChange } from "../drawing/change.js";
+import { styleWish } from "../drawing/style.js";
 import { howAsked, howDrawn } from "../drawing/how.js";
 import { tellAside } from "./aside.js";
 import { gamePlan } from "./games/plan.js";
@@ -204,7 +205,7 @@ export class RunManager extends RunWords {
       if (told) return told;
     }
     if (!provider && !suite && wantsChange(instruction) && drawingNow(this.rt)) { // "give him a hat", about the drawing that is on the screen
-      const call = { name: "draw_picture", args: { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: (texts) => { const t = String(texts?.at?.(-1) ?? "").replace(/^(?:ok|error): /, ""); return { ok: !/^error/.test(String(texts?.at?.(-1))), text: t || "Done." }; } } });
+      const style = styleWish(instruction), call = { name: "draw_picture", args: style ? { subject: drawingNow(this.rt).subject, style, same: true } : { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: (texts) => { const t = String(texts?.at?.(-1) ?? "").replace(/^(?:ok|error): /, ""); return { ok: !/^error/.test(String(texts?.at?.(-1))), text: t || "Done." }; } } });
       if (run) { tellAside(this, run, instruction, sure(instruction)); return run; }
     }
     const fast = this.resident.tryStart(instruction, { context, thread, provider });

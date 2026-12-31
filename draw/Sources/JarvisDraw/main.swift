@@ -1,7 +1,8 @@
 // JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--plan file.png]
-// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>"}, {"pause": true}, {"go": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
+// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>", "style": {…}}, {"whole": true}, {"pause": true}, {"go": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
 // Says one a line: ready, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
 import AppKit
+import Painter
 
 signal(SIGPIPE, SIG_IGN) // the service may be gone; the drawing stays
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -28,7 +29,7 @@ let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")))
 var hand: Hand?, stopped = false
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
-func draw(_ data: Data) {
+func draw(_ data: Data, _ style: PainterStyle?) {
     guard let subject = Subject(data: data, room: Place.room(frame.size, side)) else { say("error", ["why": "picture"]); return }
     guard board.ready(within: 25) else { say("error", ["why": "board", "page": board.mood]); return }
     if stopped { return }
@@ -36,7 +37,7 @@ func draw(_ data: Data) {
     if let n = option("strokes").flatMap({ Int($0) }) { limits.strokes = n }
     if let n = option("seconds").flatMap({ Double($0) }) { limits.seconds = n }
     let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
-    let h = Hand(board: board, subject: subject, corner: corner, limits: limits), began = Date()
+    let h = Hand(board: board, subject: subject, corner: corner, limits: limits, style: style), began = Date()
     hand = h
     working.withLock { busy = true }
     sheets = []
@@ -83,6 +84,11 @@ func change(_ what: Any, finer: Bool) {
         say("changed", ["part": (part * 1000).rounded() / 1000, "took": Int(Date().timeIntervalSince(from) * 1000), "drawing": !rests])
         if rests { DispatchQueue.main.async { board.arrow.show() }; Thread.detachNewThread { run(h, Date()) } }
     } catch { say("unchanged", ["why": (error as? Change.Failed)?.why ?? "\(error)"]) }
+}
+/// The picture as it is to become, with its changes, in its own size: the same one is wanted in another manner.
+func whole() -> String? {
+    guard let s = hand?.subject, let i = Sheet(w: s.width, h: s.height, c: s.rgb).image else { return nil }
+    return NSBitmapImageRep(cgImage: i).representation(using: .jpeg, properties: [.compressionFactor: 0.95])?.base64EncodedString()
 }
 /// The picture as it is to become, small, once more with lines at every tenth: whoever looks at it can name places.
 func views() -> [String] {
@@ -140,7 +146,8 @@ Thread.detachNewThread {
                 say("looked", ["scores": scores, "why": why, "other": other])
             }
         }
-        if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { Thread.detachNewThread { draw(d) } }
+        if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { let style = (a["style"] as? [String: Any]).map { PainterStyle($0) }; Thread.detachNewThread { draw(d, style) } }
+        if a["whole"] != nil { changing.async { say("whole", ["pictures": [whole()].compactMap { $0 }]) } }
         if let words = a["colours"] as? String { DispatchQueue.main.async { board.arrow.paint(paint(words)) } }
         if let c = a["change"] { changing.async { change(c, finer: false) } }
         if let c = a["finer"] { changing.async { change(c, finer: true) } }

@@ -35,3 +35,5 @@ int painter_fill(uint8_t *rgb, const uint8_t *hole, int width, int height);
 #ifdef __cplusplus
 }
 #endif
+
+#include "style.h"

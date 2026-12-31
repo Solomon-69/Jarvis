@@ -6,12 +6,14 @@ import Painter
 final class Hand {
     struct Limits { var seconds = 86.0, strokes = 8000, layers = 10, colours = 72 }
     private let board: Board, corner: CGPoint, limits: Limits
+    /// The manner it is painted in; nil is as in the photo.
+    private let style: PainterStyle?
     /// The picture as it is to become. It may be changed while it is drawn.
     private(set) var subject: Subject
     /// What the board shows now, stroke by stroke.
     private var there: [UInt8]
     /// One picture to plan: all of it, or a part that has changed (`only`), or what was still to do after such a part.
-    private struct Job { var subject: Subject, only: [UInt8]?, biggest: Float, smallest: Float, layers: Int, strokes: Int, base = 0, round = 0 }
+    private struct Job { var subject: Subject, only: [UInt8]?, biggest: Float, smallest: Float, layers: Int, strokes: Int, base = 0, round = 0, styled = false, finer = false }
     private var jobs: [Job] = [], job: Job?, round = 0, size: Float = 260, whole = false, extra = 0.0
     private static let step: Float = 0.645 // from one layer's size to the next (painter.cpp: 260 to 5 in ten layers)
     private let lock = NSCondition()
@@ -28,14 +30,15 @@ final class Hand {
     private(set) var result: [UInt8]
     var first: () -> Void = {}
 
-    init(board: Board, subject: Subject, corner: CGPoint, limits: Limits) {
+    init(board: Board, subject: Subject, corner: CGPoint, limits: Limits, style: PainterStyle? = nil) {
         self.board = board
         self.subject = subject
         self.corner = corner
         self.limits = limits
+        self.style = style
         result = [UInt8](repeating: 255, count: subject.rgb.count)
         there = result
-        jobs = [Job(subject: subject, only: nil, biggest: 260, smallest: 5, layers: limits.layers, strokes: limits.strokes)]
+        jobs = [Job(subject: subject, only: nil, biggest: 260, smallest: 5, layers: limits.layers, strokes: limits.strokes, styled: style != nil)]
     }
 
     /// Another picture from now on. What was still to come is dropped, the places that differ are painted over in the size the drawing has reached,
@@ -50,7 +53,9 @@ final class Hand {
             subject = new
             round += 1
             jobs = [Job(subject: new, only: all, biggest: biggest, smallest: far, layers: layers, strokes: max(40, strokes), round: round)]
-            if !whole { jobs.append(Job(subject: new, only: nil, biggest: far, smallest: 5, layers: max(1, Int((log(5 / far) / log(Self.step)).rounded()) + 1), strokes: rest, round: round)) }
+            if style != nil { jobs.append(Job(subject: new, only: all, biggest: biggest, smallest: 5, layers: layers, strokes: styled(all), round: round, styled: true)) }
+            if !whole, style != nil { jobs = [Job(subject: new, only: nil, biggest: 260, smallest: 5, layers: limits.layers, strokes: rest, round: round, styled: true)] }
+            else if !whole { jobs.append(Job(subject: new, only: nil, biggest: far, smallest: 5, layers: max(1, Int((log(5 / far) / log(Self.step)).rounded()) + 1), strokes: rest, round: round)) }
             waiting = []
             sent = drawn // what was planned and is dropped does not count
             lock.broadcast()
@@ -74,6 +79,15 @@ final class Hand {
     func finer(_ places: [UInt8], part: Double) {
         lock.withLock {
             round += 1
+            if style != nil {
+                // While it is painted its marks come in any case; afterwards that place gets them once more, smaller.
+                jobs = whole ? [Job(subject: subject, only: places, biggest: 12, smallest: 5, layers: 3, strokes: min(900, styled(places) * 2), round: round, styled: true, finer: true)]
+                    : [Job(subject: subject, only: nil, biggest: 260, smallest: 5, layers: limits.layers, strokes: rest, round: round, styled: true)]
+                waiting = []
+                sent = drawn
+                lock.broadcast()
+                return
+            }
             let left = whole ? [] : [Job(subject: subject, only: nil, biggest: max(5, size), smallest: 5, layers: max(1, Int((log(5 / max(5, size)) / log(Self.step)).rounded()) + 1), strokes: rest, round: round)]
             jobs = [Job(subject: subject, only: places, biggest: 12, smallest: 3.2, layers: 4, strokes: min(600, Int(150 + 1500 * pow(part, 0.7))), round: round)] + left
             waiting = []
@@ -81,6 +95,9 @@ final class Hand {
             lock.broadcast()
         }
     }
+
+    /// Marks for a part of a picture painted in a manner: its share of all, a few at least.
+    private func styled(_ places: [UInt8]) -> Int { min(1500, 60 + limits.strokes * places.reduce(0) { $0 + ($1 > 127 ? 1 : 0) } / max(1, places.count)) }
 
     func stop() { lock.withLock { ended = true; lock.broadcast() } }
     func pause(_ on: Bool) { lock.withLock { paused = on; lock.broadcast() } }
@@ -118,6 +135,16 @@ final class Hand {
         final class Ear { let hand: Hand, job: Job; init(_ h: Hand, _ j: Job) { hand = h; job = j } }
         let ear = Ear(self, j), me = Unmanaged.passUnretained(ear).toOpaque(), p = j.subject
         var out = [UInt8](repeating: 255, count: p.rgb.count)
+        if j.styled, var s = j.finer ? style?.finer : style {
+            p.last.withUnsafeBufferPointer { last in
+                painter_style(p.rgb, p.focus, p.last.contains { $0 > 0 } ? last.baseAddress : nil, Int32(p.width), Int32(p.height), &s, Int32(j.only == nil ? j.strokes : limits.strokes), Int32(limits.colours), { me, strokes, n in
+                    let ear = Unmanaged<Ear>.fromOpaque(me!).takeUnretainedValue()
+                    return ear.hand.take(ear.hand.within(Array(UnsafeBufferPointer(start: strokes, count: Int(n))), ear.job), ear.job)
+                }, me, &out)
+            }
+            lock.withLock { if j.round == round, j.only == nil { result = out }; planned = true; lock.broadcast() }
+            return
+        }
         func maybe(_ a: [UInt8]?, _ work: (UnsafePointer<UInt8>?) -> Void) { if let a { a.withUnsafeBufferPointer { work($0.baseAddress) } } else { work(nil) } }
         maybe(p.last.contains { $0 > 0 } && j.only == nil ? p.last : nil) { last in maybe(board) { board in maybe(j.only) { only in
             painter_change(p.rgb, p.focus, last, board, only, Int32(p.width), Int32(p.height), Int32(j.strokes), Int32(j.layers), Int32(colours(j)), j.biggest, j.smallest, { me, strokes, n in
@@ -126,6 +153,14 @@ final class Hand {
             }, me, &out)
         } } }
         lock.withLock { if j.round == round { result = out }; planned = true; lock.broadcast() }
+    }
+
+    /// Only the marks that lie in the place this job is about, and none of the ground: that is painted already.
+    private func within(_ strokes: [PainterStroke], _ j: Job) -> [PainterStroke] {
+        guard let only = j.only else { return strokes }
+        let w = j.subject.width, h = j.subject.height
+        func inside(_ x: Float, _ y: Float) -> Bool { let a = Int(x), b = Int(y); return a >= 0 && b >= 0 && a < w && b < h && only[b * w + a] > 127 }
+        return strokes.filter { s in s.layer > 1 && [Float(0.1), 0.5, 0.9].filter { inside(s.x0 + (s.x1 - s.x0) * $0, s.y0 + (s.y1 - s.y0) * $0) }.count >= 2 }
     }
 
     /// A new layer from the planner. Waits until the hand is nearly through with the ones before, so that the answer comes from its real pace.

@@ -1,4 +1,5 @@
 // "Draw a tiger": what is to be drawn, and where on the screen. Charts, plans and shapes in a document are other work: the AI does those.
+import { mannerIn } from "./style.js";
 const ASKS = /^\W*(?:(?:hey |ok(?:ay)? )?jarvis\W+)?(?:(?:no|nah|actually|wait|hold on|never ?mind|forget (?:it|that)|stop)\b[\s,.!-]*)*(?:(?:please|now|then|just|can you|could you|will you|would you|can you please|could you please|go and|i want you to|i(?:'d| would) like you to|let's|let us)\s+)*(?:draw|paint|sketch)\b\s*(.*)$/i;
 const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|drawing|painting|sketch|portrait|illustration) of\s+/i;
 const TAIL = /[\s,]+(?:please|instead|rather|for me|for us|now|right now|again|jarvis|(?:as )?(?:realistic(?:ally)?|detailed|well|good|nicely|quickly|fast|beautiful(?:ly)?)(?: as (?:you can|possible))?|in (?:great |high |full |much )?detail|(?:in|on|with|using) (?:the |an? )?(?:excalidraw|white ?board|drawing board|browser|screen|whole screen|full screen|main screen)(?: app| page| website)?)[\s.!?]*$/i;
@@ -13,7 +14,7 @@ const MORE = /\b(?:and then|then (?:open|send|write|save|close|play|tell)|and (?
 export const UNFIT = /\b(?:nud(?:e|es|ity|ist)|naked|topless|bottomless|undress(?:ed|ing)?|unclothed|erotic\w*|porn\w*|sex(?:y|ual\w*)?|nsfw|hentai|genital\w*|penis\w*|vagina\w*|vulva\w*|breasts?|nipples?|buttocks|lingerie|fetish\w*|bdsm|masturbat\w*|orgasm\w*|gore|corpses?|beheading|mutilat\w*)\b/i;
 const SURPRISE = ["a tiger", "a lighthouse on a cliff", "a red fox", "a sailing ship", "a mountain lake", "a parrot", "a bowl of fruit", "a hot air balloon", "an owl", "a sunflower field"];
 
-/** { subject, place } when the words ask for a picture of something, else null. */
+/** { subject, place, style? } when the words ask for a picture of something, else null. */
 export function wantsDrawing(words, { pick = Math.random } = {}) {
   let t = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim(), place = "full";
   t = ASKS.exec(t)?.[1]?.trim();
@@ -25,10 +26,12 @@ export function wantsDrawing(words, { pick = Math.random } = {}) {
     if (p) { place = p[1].toLowerCase(); t = t.slice(0, p.index); }
   }
   t = t.replace(/[\s.!?,]+$/, "");
-  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place };
+  const m = mannerIn(t.replace(/^(?:me|us) (?=\S)/i, "")), style = m && { style: m.style };
+  if (m) t = m.rest || "something";
+  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place, ...style };
   t = t.replace(FORM, "").replace(/^(?:me|us) (?=\S)/i, "").trim();
   if (!t || OTHER.test(t) || PLAN.test(t) || THEIRS.test(t) || UNFIT.test(t) || t.split(" ").length > 14 || !/\p{L}{2}/u.test(t)) return null;
-  return { subject: t, place };
+  return { subject: t, place, ...style };
 }
 
 /** What is looked for: "a big red fox in the snow" -> "red fox snow". */

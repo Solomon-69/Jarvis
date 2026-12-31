@@ -16,9 +16,10 @@ export function howAsked(rt, words, now = Date.now()) {
 }
 
 /** One or two sentences to say aloud. */
-export function howDrawn({ picture: p, wishes = [] }) {
+export function howDrawn({ picture: p, wishes = [], style }) {
   const way = "stroke by stroke on an Excalidraw board with my own pointer, the big shapes first and the fine details last";
-  if (p.own) return `I found no good photo, so I thought the picture up myself and painted it ${way}.`;
+  const manner = style ? ` In ${style.name ?? "that manner"}${style.say ? `: with ${style.say.replace(/^with /, "")}` : ""}.` : "";
+  if (p.own) return `I found no good photo, so I thought the picture up myself and painted it ${way}.${manner}`;
   const by = p.by ? ` by ${p.by}` : "", at = p.from ? `, from ${p.from}` : "";
-  return `I copied a free photo I found online, “${p.title}”${by}${at}. I painted it ${way}.${wishes.length ? " What you asked me to change isn't in the photo." : ""}`;
+  return `I copied a free photo I found online, “${p.title}”${by}${at}. I painted it ${way}.${manner}${wishes.length ? " What you asked me to change isn't in the photo." : ""}`;
 }
