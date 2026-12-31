@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { isScene, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
+import { hasSetting, isScene, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
 import { about, findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
 import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
 import { svgOf } from "../src/drawing/design.js";
@@ -97,6 +97,7 @@ test("Claude's look decides: the picture it names, none of them, or the Mac's ow
   assert.equal(await pick(eye("7"), "a tiger", list, [jpg, null, jpg]), null);
   assert.equal(await pick({}, "a tiger", list, [jpg]), null);
   for (const s of ["a cat riding a skateboard", "a fox and a hedgehog"]) assert.ok(isScene(s), s);
+  assert.ok(hasSetting("a lighthouse in a storm at night")); assert.ok(!hasSetting("a lighthouse")); assert.ok(!hasSetting("a rainbow"));
   for (const s of ["a tiger", "a tiger walking in the woods", "Lionel Messi", "an eagle with its wings spread"]) assert.ok(!isScene(s), s);
 });
 

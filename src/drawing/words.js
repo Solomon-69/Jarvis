@@ -66,6 +66,9 @@ export const IMAGINED = /\b(?:dragons?|unicorns?|fair(?:y|ies)|mermaids?|monster
 /** Two things that have to do with each other ("a cat riding a skateboard", "a fox and a hedgehog"): a photo of just that is rare. */
 export const isScene = (subject) => /\b\w{3,}ing (?:on )?(?:an?|the|his|her|its|their|two|three|some)\s|\b(?:and|with|versus|vs|wearing|made of)\s/i.test(String(subject ?? "")) && !/\bwith (?:his|her|its) (?:mouth|eyes?|wings?|tongue|ears?)\b/i.test(subject);
 
+/** A light, a weather or a place that makes the picture ("in a storm at night"): a kept photo of the thing alone does not show it. */
+export const hasSetting = (subject) => /\b(?:at|by) (?:night|sunset|sunrise|dusk|dawn)\b|\b(?:storm\w*|snow\w*|rain(?:y|ing)?|fog\w*|moonlight|lightning|underwater|on fire|in space)\b/i.test(String(subject ?? ""));
+
 /** A name of somebody or something ("Tiger Woods golfing", "Big Ben"), not a kind of thing ("a tiger in the woods"). */
 export const isName = (subject) => /^\p{Lu}[\p{L}'’.-]*\s+(?:(?:van|von|de|da|di|der|la|le|bin|al)\s+)*\p{Lu}/u.test(String(subject ?? "").trim());
 /** The name itself: "Tiger Woods" of "Tiger Woods golfing"; null without one. */

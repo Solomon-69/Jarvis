@@ -6,7 +6,7 @@ import { design } from "../../drawing/design.js";
 import { pick } from "../../drawing/pick.js";
 import { stockBytes, stockPhoto } from "../../drawing/stock.js";
 import { isClaude } from "../../claude-control.js";
-import { IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
+import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
 
@@ -167,7 +167,7 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
   const slow = setTimeout(think, own);
   let found = await Promise.race([search, later(due).then(() => sketch).then((s) => s ?? search)]);
   clearTimeout(slow);
-  if (rare && found?.picture.file && sketch) found = await sketch ?? found; // a kept photo shows the thing alone
+  if ((rare || hasSetting(subject)) && found?.picture.file) { think(); found = await sketch ?? found; } // a kept photo shows the thing alone
   if (!found && !signal?.aborted && !board.closed) { think(); found = await sketch; }
   ended = true;
   if (sketch && !found?.picture.own) rt.designer.renew?.(); // not needed any more

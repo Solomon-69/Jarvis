@@ -7,8 +7,8 @@ export const PICK_PROMPT = `You choose the picture an artist will draw after. Yo
 2. The action, the place, the light and the number of things fit the request.
 3. Nobody and nothing else stands out: no other people, no second animal, unless asked for.
 4. The thing is large, sharp, whole and easy to see, and the picture is beautiful.
-5. No blood or wounds, no lettering, watermark, frame, collage, map, stamp or book page. For a being or thing that does not exist, a good painting, film model or statue of it is fine.
-Take the best one that shows the right thing; a place or light that is a little different is no reason to refuse. A picture that breaks rule 1 or 3 is never taken.
+5. No blood or wounds, no lettering, watermark, frame, collage, map, stamp or book page. For a being or thing that does not exist, a good painting, film model or statue of it is fine, but only when it is alive and well, whole, and plain to see at the first look; a dark old painting where it lies hurt, is cut off or hides among other things is not taken, answer 0 then.
+Take the best one that shows the right thing; a place or light that is a little different is no reason to refuse. When one picture shows the action or the light that was asked for and another does not, the first one wins. A picture that breaks rule 1, 3 or 5 is never taken.
 Answer with its number alone, or with 0 when none shows the right thing.`;
 
 /** The place in the list of the picture to take, -1 for "none of them", or null when nobody could look in time. */
