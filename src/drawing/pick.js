@@ -10,11 +10,14 @@ export const PICK_PROMPT = `You choose the picture an artist will draw after. Yo
 5. No blood or wounds, no lettering, watermark, frame, collage, map, stamp or book page. For a being or thing that does not exist, a statue, sculpture, film model, painting or illustration of it is right and welcome, also an old one, as long as the being itself is whole, large and plain to see at the first look; only a picture where it lies hurt or dead, is cut off or hides among other things is not taken.
 6. When a painting or another work of art is asked for by its name ("Starry Night", "the Mona Lisa"), the work itself is the right picture: all of it, seen straight on, with as little around it as possible. Its frame is no reason to refuse; a copy on a mug or a shirt, a parody, or a room in which it only hangs somewhere is not taken.
 7. For a figure, a thing or a place from a film, a series, a game, a comic or a book, a still from it, its official artwork or a faithful model of it is right and welcome. A small logo in a corner does not matter; a poster full of lettering, or a page with several pictures, is not taken.
+8. The request was spoken and may be misheard. When its words name no known thing, or sound like the name of a famous work, figure or thing ("starry knight" for the painting The Starry Night, "a msrek" for Shrek), judge the pictures against what was meant and write that name after the number: "3 Shrek", or "0 The Starry Night" when none shows it. Do this only when you are sure of what was meant.
 Take the best one that shows the right thing; a place or light that is a little different is no reason to refuse. When one picture shows the action or the light that was asked for and another does not, the first one wins. A picture that breaks rule 1, 3 or 5 is never taken.
-Answer with its number alone, or with 0 when none shows the right thing.`;
+Answer with its number alone, or with 0 when none shows the right thing; only after rule 8 the name follows the number.`;
+/** What was meant by a misheard request, as the one who looked wrote it after the number. */
+const meantBy = (answer) => { const m = /^\D*\d+[\s.:,-]+["“']?([A-Za-z][^"”\n]{1,58}?)["”'.]*\s*$/.exec(String(answer ?? "")); return m ? m[1].trim() : null; };
 
 /** The place in the list of the picture to take, -1 for "none of them", or null when nobody could look in time. */
-export async function pick(rt, subject, list, small) {
+export async function pick(rt, subject, list, small, heard = {}) {
   if (!rt?.picker) return null;
   const seen = list.map((p, i) => ({ p, i, b: small[i] })).filter((x) => x.b).slice(0, PICK_MOST);
   if (!seen.length) return null;
@@ -23,5 +26,7 @@ export async function pick(rt, subject, list, small) {
   const answer = await rt.picker.ask(`Draw ${subject}. Which picture?`, titles, pictures).catch(() => null), n = /\d+/.exec(answer ?? "")?.[0];
   rt.log?.(`drawing: looked at ${seen.length} pictures in ${Date.now() - t0} ms: ${n ?? "no answer"}`);
   if (n === undefined) return null;
+  const meant = meantBy(answer);
+  if (meant && meant.toLowerCase() !== String(subject).toLowerCase()) { heard.meant = meant; rt.log?.(`drawing: “${subject}” was meant as “${meant}”`); }
   return Number(n) === 0 ? -1 : seen[Number(n) - 1]?.i ?? null;
 }

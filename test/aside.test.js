@@ -6,7 +6,7 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { askAhead, answerTo, halves, mayBeMeant, onlySays, record, sort, addsToIt } from "../src/agent/aside.js";
+import { lastPicture, askAhead, answerTo, halves, mayBeMeant, onlySays, record, sort, addsToIt } from "../src/agent/aside.js";
 import { Talker, TALK_PROMPT } from "../src/channel/claude-talker.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { AgentRun } from "../src/agent/loop.js";
@@ -143,4 +143,10 @@ test("words without an order, said soon after a task, are judged by the one who 
   assert.equal(await addsToIt({ ...runs, talkedAt: Date.now() - 200_000 }, run, "And Dad wants a practice drive too."), false, "long ago");
   assert.equal(await addsToIt(runs, { instruction: "Plan my week" }, "And Dad wants a practice drive too."), false, "still at work: mayBeMeant");
   assert.equal(asked.length, 0);
+});
+
+test("the picture being drawn stays with the talker for as long as the drawing stands, a look at the screen does not", () => {
+  const old = Date.now() - 600_000;
+  assert.deepEqual(lastPicture({ seen: { data: "p", mimeType: "image/jpeg", at: old, stays: true } }), { data: "p", mimeType: "image/jpeg" });
+  assert.equal(lastPicture({ seen: { data: "p", mimeType: "image/png", at: old } }), undefined);
 });

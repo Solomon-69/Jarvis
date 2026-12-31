@@ -26,6 +26,9 @@ final class Board: NSObject, NSWindowDelegate {
     private static let theApp = "(()=>{let n=document.querySelector('.excalidraw');const k=Object.keys(n).find(x=>x.startsWith('__reactFiber'));let f=n[k];while(f&&!(f.stateNode&&f.stateNode.scene))f=f.return;return f.stateNode})()"
 
     let window: Pane, page: WKWebView, arrow: Arrow
+    /// The board as it was made, shown as one piece that grows and shrinks with the window: the window is resized, zoomed and made full screen
+    /// like any other, and the drawing keeps its shape, also while it is drawn (Solomon, 31 Dec 2026).
+    private let stage: Cover, made: CGSize
     var closed: () -> Void = {}
     private let blank = NSView()
     private var presses = 1
@@ -43,11 +46,15 @@ final class Board: NSObject, NSWindowDelegate {
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
-        window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
         page = WKWebView(frame: NSRect(x: -p.left, y: -p.top, width: size.width + p.left + p.right, height: max(980, size.height + p.top + p.bottom)), configuration: setup)
+        made = size
+        stage = Cover(frame: cover.bounds)
         arrow = Arrow(frame: cover.bounds, paint: paint)
         super.init()
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentMinSize = NSSize(width: 320, height: 240)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.title = "Drawing"
@@ -56,12 +63,26 @@ final class Board: NSObject, NSWindowDelegate {
         window.appearance = NSAppearance(named: .aqua)
         window.delegate = self
         cover.wantsLayer = true
-        cover.layer?.masksToBounds = true
-        blank.frame = cover.bounds
+        cover.layer?.backgroundColor = .white
+        stage.wantsLayer = true
+        stage.layer?.masksToBounds = true
+        blank.frame = stage.bounds
         blank.wantsLayer = true
         blank.layer?.backgroundColor = .white
-        [page, blank, arrow].forEach(cover.addSubview)
+        [page, blank, arrow].forEach(stage.addSubview)
+        cover.addSubview(stage)
         window.contentView = cover
+        // For a test: "2,900,600;6,1470,832" gives the window that size after so many seconds.
+        for step in (ProcessInfo.processInfo.environment["JARVIS_BOARD_RESIZE"] ?? "").split(separator: ";") {
+            let v = step.split(separator: ",").compactMap { Double($0) }
+            guard v.count == 3 else { continue }
+            DispatchQueue.main.asyncAfter(deadline: .now() + v[0]) { [window] in
+                var f = window.frame
+                f.origin.y += f.height - v[2]
+                f.size = NSSize(width: v[1], height: v[2])
+                window.setFrame(f, display: true)
+            }
+        }
         // The page goes on at full speed when other windows lie over it.
         let s = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
         if page.responds(to: s) {
@@ -96,6 +117,14 @@ final class Board: NSObject, NSWindowDelegate {
         if !hidden { window.orderFrontRegardless(); use() }
     }
     func windowWillClose(_ notification: Notification) { closed() }
+    func windowDidResize(_ notification: Notification) { fit() }
+    /// The whole board, as large as the window lets it be, in its middle.
+    private func fit() {
+        guard let all = window.contentView?.bounds.size, all.width > 0, all.height > 0 else { return }
+        let k = min(all.width / made.width, all.height / made.height), size = CGSize(width: (made.width * k).rounded(), height: (made.height * k).rounded())
+        stage.frame = NSRect(x: ((all.width - size.width) / 2).rounded(), y: ((all.height - size.height) / 2).rounded(), width: size.width, height: size.height)
+        stage.bounds = NSRect(origin: .zero, size: made)
+    }
 
     /// The board under the white sheet: called when the first stroke is there.
     func uncover() { DispatchQueue.main.async { self.blank.removeFromSuperview() } }
@@ -104,8 +133,8 @@ final class Board: NSObject, NSWindowDelegate {
 
     private func send(_ t: NSEvent.EventType, _ at: CGPoint) {
         if t == .leftMouseDown { presses += 1 }
-        let inPage = CGPoint(x: at.x, y: page.bounds.height - at.y), down = t == .leftMouseDown || t == .leftMouseDragged
-        let place = CGPoint(x: inPage.x + page.frame.minX, y: inPage.y + window.contentView!.bounds.height - page.frame.maxY)
+        let down = t == .leftMouseDown || t == .leftMouseDragged
+        let place = stage.convert(CGPoint(x: at.x + page.frame.minX, y: at.y + page.frame.minY), to: nil) // right at any size of the window
         guard let e = NSEvent.mouseEvent(with: t, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                          context: nil, eventNumber: presses, clickCount: t == .leftMouseDown || t == .leftMouseUp ? 1 : 0, pressure: down ? 1 : 0) else { return }
         switch t {

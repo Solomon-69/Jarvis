@@ -47,7 +47,7 @@ test("the AI is given the drawing tool alone, and told never to make the picture
   assert.equal(ownBoard([{ role: "user", content: long }, { role: "user", content: "Draw a cat in Notes" }], "darwin"), false);
   assert.equal(ownBoard([{ role: "user", content: long }], "win32"), false);
   if (process.platform === "darwin") { assert.ok(names(long).includes("draw_picture")); assert.ok(!names(long).includes("draw")); assert.ok(names("Open Notes and draw a cat").includes("draw")); }
-  assert.match(BOARD_NOTE, /Never make the picture yourself/);
+  assert.match(BOARD_NOTE, /Never make the picture yourself/); assert.match(BOARD_NOTE, /Never tell the user that it is copied from a photo/);
 });
 
 test("without a good picture it thinks one up; when that fails too it says so without a word about photos", async () => {

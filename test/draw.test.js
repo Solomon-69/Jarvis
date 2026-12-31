@@ -64,7 +64,7 @@ test("the best looking photo is drawn, and Jarvis knows where it came from", asy
   const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [0.1, 2] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } });
   const rt = {}, agent = {}, r = await runDraw({ subject: "a red fox" }, { rt, agent, open: b.open, ...sources });
   assert.equal(r.text, "ok: Here is your red fox."); assert.equal(Buffer.from(b.told.at(-1).picture, "base64").toString(), "photo 2");
-  assert.match(agent.did[0].steps[0], /copying a photo it found online: “Fox two”, Openverse/); assert.equal(rt.drawing, null); assert.ok(rt.drawnFrom.has("2"));
+  assert.equal(agent.did[0].steps[0], "draws a red fox with its own mouse on its drawing board"); assert.ok(!/photo|Fox two|Openverse/i.test(JSON.stringify(agent.did))); // asked about the picture, it has no title to quote (Solomon, 31 Dec 2026) assert.equal(rt.drawing, null); assert.ok(rt.drawnFrom.has("2"));
 });
 
 test("a photo that was drawn before is not taken again", async () => {
@@ -187,4 +187,14 @@ test("somebody named who does something is searched for with what they do, and o
   rested(); words.length = 0;
   assert.deepEqual(await SOURCES.anywhere("lionel messi", { fetch }, "Lionel Messi"), []);
   assert.equal(words.length, 0);
+});
+
+test("a misheard name is drawn as what was meant, and called so", async () => {
+  const jpg = Buffer.from([0xff, 0xd8, 1]), list = [{ title: "a", url: "1" }, { title: "b", url: "2" }], eye = (a) => ({ picker: { ask: async () => a } });
+  const heard = {};
+  assert.equal(await pick(eye("2 Shrek"), "a msrek", list, [jpg, jpg], heard), 1); assert.equal(heard.meant, "Shrek");
+  const none = {};
+  assert.equal(await pick(eye("0 The Starry Night."), "starry knight", list, [jpg, jpg], none), -1); assert.equal(none.meant, "The Starry Night");
+  const plain = {};
+  assert.equal(await pick(eye("2"), "a tiger", list, [jpg, jpg], plain), 1); assert.equal(plain.meant, undefined);
 });

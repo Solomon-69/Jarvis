@@ -37,10 +37,14 @@ const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
 const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 
-const from = (p) => (p.own ? "after a picture it thought up itself" : `copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
+// What is told of a drawing holds no word of a photo, its title or where it came from: asked about the picture, Jarvis says what is in it (Solomon, 31 Dec 2026).
+const from = (p) => (p.own ? ", after a picture it thought up itself" : "");
+const KIND = (b) => (b[0] === 0x89 ? "image/png" : b[0] === 0xff ? "image/jpeg" : b.subarray(0, 4).toString() === "RIFF" ? "image/webp" : null), SHOWN_MOST = 900_000;
+/** The picture itself for the one who answers questions about it, for as long as the drawing stands. */
+const shown = (agent, bytes) => { const mimeType = bytes?.length < SHOWN_MOST && KIND(bytes); if (agent && mimeType) agent.seen = { data: bytes.toString("base64"), mimeType, at: Date.now(), stays: true }; };
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
-export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto, more = true, pause = ANEW_MS, rt, poor, whole = subject }) {
+export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto, more = true, pause = ANEW_MS, rt, poor, whole = subject, meant = null }) {
   const kept = () => { const p = stock(subject); if (p) log?.(`drawing: no photo from the sites, so the kept one (${failed.join("; ").slice(0, 160) || "none fitted"})`); return p ? { picture: p, bytes: stockBytes(p) } : null; };
   let all = await find(subject, { signal, log, failed });
   const main = searchWords(subject).split(" ");
@@ -52,6 +56,9 @@ export async function choose(board, subject, { signal, find = findPictures, get 
   if (!list.length) return kept();
   if (list[0].score < 1) poor?.();
   const order = await judged(board, list, { subject, main, thing: thing.split(" "), whole }, { get, signal, rt });
+  // A misheard name ("starry knight", 31 Dec 2026): what was meant is drawn and named, looked for once more when no picture showed it.
+  if (order.meant && !order.length && !meant) { const next = await choose(board, order.meant, { signal, find, get, log, used, failed, stock, more, pause, rt, poor, meant: order.meant }); return next && { ...next, meant: order.meant }; }
+  if (order.meant) meant = order.meant;
   // Nothing of it in any of them: a wider search, and rather no picture than one of something else.
   if (!order.length) poor?.();
   if (!order.length && thing !== main.join(" ") && !wide) return choose(board, thing, { signal, find, get, log, used, wide: true, failed, stock, pause, rt, poor, whole });
@@ -66,7 +73,7 @@ export async function choose(board, subject, { signal, find = findPictures, get 
   }
   for (const p of order.slice(0, TRIES)) {
     const bytes = await get(p, { signal }).catch(() => null);
-    if (bytes) return { picture: p, bytes };
+    if (bytes) return { picture: p, bytes, ...(meant && { meant }) };
   }
   return kept();
 }
@@ -80,9 +87,10 @@ async function judged(board, list, { subject, main, thing, whole = subject }, { 
   if (!small.some(Boolean)) return called();
   const answer = board.next("looked"), person = list.some((p) => p.person && isOf(p.title, subject)), name = isName(subject);
   board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main, thing, person, name, alone: person || isOne(subject) });
-  const eye = pick(rt, whole, list, small); // at the same time as the Mac itself
+  const heard = {}, eye = pick(rt, whole, list, small, heard); // at the same time as the Mac itself
   const { scores, other = [], company = [], vague = [] } = await Promise.race([answer, late({})]); // a Mac short of memory: then the titles decide
   const n = await Promise.race([eye, late(null)]), first = (rest) => Object.assign([list[n], ...rest.filter((p) => p.url !== list[n].url)], { picked: true });
+  if (heard.meant) return Object.assign(n === -1 ? [] : first(called()), { meant: heard.meant }); // misheard: the one who knew what was meant decides alone
   if (n === -1) return [];
   if (!scores) return n === null ? called() : first(called());
   const right = list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0), other: other[i], company: company[i], vague: vague[i] })).filter((x) => !x.other).sort((a, b) => b.v - a.v);
@@ -191,7 +199,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   wanted = String(wanted ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   rt.askedToDraw = { subject, place, ...(shape && { shape }), at: Date.now(), said: rt.lastSaid }; // for "draw it again"
   if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
-  const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, ${from(p)}`] });
+  const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on its drawing board${from(p)}`] });
   const described = wanted ? describeStyle(rt, wanted, subject) : null; // thought about while the photo is looked for
   let chosen = null;
   if (model) { const bytes = await pictureOf(model); if (bytes) chosen = { picture: model.picture, bytes }; }
@@ -215,6 +223,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   const sought = find ?? findPictures, shaped = ["tall", "wide"].includes(shape) ? Object.assign((q, o) => sought(q, { ...o, shape }), { shape }) : find;
   chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(shaped && { find: shaped }), ...(get && { get }) });
   if (!chosen) quiet();
+  if (chosen?.meant) { subject = chosen.meant; rt.askedToDraw = { ...rt.askedToDraw, subject }; }
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.crashed) return { crashed: true, text: CRASHED };
   if (board.closed) return { text: "error: the drawing window was closed" };
@@ -225,7 +234,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   used.add(chosen.picture.url);
   log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
-  told(chosen.picture);
+  told(chosen.picture); shown(agent, chosen.bytes);
   const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
   board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }) });
   return end;
