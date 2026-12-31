@@ -193,6 +193,7 @@ final class Board: NSObject, NSWindowDelegate {
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
         // Excalidraw's own offer of its paid plan is no part of Jarvis.
         plain()
+        clearOrb()
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
