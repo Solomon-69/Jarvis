@@ -1,9 +1,10 @@
 // A free, large, clear photo of the thing to draw, from which Jarvis draws (never shown). Several free sources are asked at once, because the first is
-// often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, and Openverse.
-import { searchWords, UNFIT } from "./words.js";
+// often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, iNaturalist (animals and plants) and,
+// only when those have nothing that fits, Openverse: without a key it answers ten searches a day.
+import { mainThing, searchWords, UNFIT } from "./words.js";
 
-const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, BIGGEST = 25e6;
-const COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/";
+const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, SEARCH_MS = 18000, SPARE_MS = 2500, BIGGEST = 25e6;
+const COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/", NATURE = "https://api.inaturalist.org/v1/";
 /** No photo of the thing itself. */
 const POOR = /\b(?:maps?|logo|flag|coat of arms|diagram|chart|stamp|coin|banknote|poster|sign|skeleton|skull|anatomy|distribution|range|icon|svg|screenshot|book|page|manuscript|newspaper|collage|montage|comparison|grave|plaque|statue|sculpture|drawing|painting|engraving|lithograph|illustration|print|x-?ray|microscop\w*|radiograph|panorama)\b/i;
 const plain = (s) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -21,15 +22,22 @@ export function about(title, wanted) {
   const share = words.length ? words.filter((w) => want.has(stem(w))).length / words.length : 0;
   return share - (/,[^,]+\b(?:and|&)\b/i.test(name(title)) && !/,|\band\b/i.test(wanted) ? 1 : 0);
 }
+/** An article is about the last word of its name: "Bengal tiger" is a tiger, "Clouded tiger cat" and "Tiger Woods" are none (31 Dec 2026). */
+export function isOf(title, subject) {
+  const last = (s) => stem(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).at(-1) ?? "");
+  return last(name(title).replace(/\s*[(,].*$/, "")) === last(mainThing(subject));
+}
 /** Large, of a usual shape, and a photo. */
 export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`);
 const score = (p, wanted) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
 
 const BUSY = /busy|ratelimited|maxlag|answer 5\d\d/, AGAIN_MS = [300, 900];
-/** A busy source is asked again a moment later; one that says "too often" (429) is left alone. */
+const PATIENT_S = 15;
+/** A busy source is asked again a moment later; one that says "too often" (429) once more after the time it names, if that is short. */
 async function ask(url, params, o) {
   for (let n = 0; ; n++) {
     try { return await once(url, params, o); } catch (e) {
+      if (e.wait <= PATIENT_S && n === 0 && !o.signal?.aborted) { await new Promise((ok) => { const t = setTimeout(ok, e.wait * 1000 + 200); o.signal?.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); }); if (!o.signal?.aborted) continue; }
       if (n >= AGAIN_MS.length || !BUSY.test(e.message) || o.signal?.aborted) throw e;
       await new Promise((ok) => setTimeout(ok, AGAIN_MS[n]));
     }
@@ -37,7 +45,7 @@ async function ask(url, params, o) {
 }
 async function once(url, params, { fetch, signal }) {
   const r = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });
-  if (!r.ok) throw new Error(`answer ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`answer ${r.status}`), r.status === 429 && { wait: Number(r.headers?.get?.("retry-after") ?? Infinity) });
   const j = await r.json();
   if (j.error) throw new Error(j.error.code ?? "error");
   return j;
@@ -51,12 +59,31 @@ const commons = (kind, worth) => async (wanted, o) => {
 async function article(wanted, o, subject) {
   const scene = /\b(?:on|in|at|with|under|over|near|by|and)\b/i.test(subject); // "a dog on a beach" is no article
   const j = await ask(WIKIPEDIA, { ...wiki, gsrsearch: wanted, gsrlimit: "3", prop: "pageimages", piprop: "thumbnail|original|name", pithumbsize: String(WIDE), pilicense: "free" }, o);
-  return (j.query?.pages ?? []).filter((p) => p.original && /\.(?:jpe?g|png)(?:\?|$)/i.test(p.original.source)).map((p) => ({ title: p.title, at: p.index - 1, worth: fits(p.title, wanted) === 1 && !scene ? 1 : -1, url: p.original.width > WIDE ? p.thumbnail?.source ?? p.original.source : p.original.source, small: copyOf(p.thumbnail?.source, SMALL), width: p.original.width, height: p.original.height, about: p.pageimage, from: "Wikipedia" }));
+  return (j.query?.pages ?? []).filter((p) => p.original && isOf(p.title, subject) && /\.(?:jpe?g|png)(?:\?|$)/i.test(p.original.source)).map((p) => ({ title: p.title, at: p.index - 1, worth: fits(p.title, wanted) === 1 && !scene ? 1 : -1, url: p.original.width > WIDE ? p.thumbnail?.source ?? p.original.source : p.original.source, small: copyOf(p.thumbnail?.source, SMALL), width: p.original.width, height: p.original.height, about: p.pageimage, from: "Wikipedia" }));
 }
 /** The pictures inside the article of that name: found by its title, so it answers also while the search is busy. */
 async function inside(wanted, o) {
   const j = await ask(WIKIPEDIA, { action: "query", format: "json", formatversion: "2", redirects: "1", titles: wanted.replace(/^./, (c) => c.toUpperCase()), generator: "images", gimlimit: "40", prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDE), iiextmetadatafilter: "Artist|LicenseShortName|Categories" }, o);
   return (j.query?.pages ?? []).map((p) => ({ i: p.imageinfo?.[0], p })).filter(({ i, p }) => /jpeg/.test(i?.mime ?? "") && fits(p.title, wanted) > 0).map(({ i, p }, at) => ({ title: p.title, at, worth: 0.2, url: i.width > WIDE ? i.thumburl : i.url, small: copyOf(i.thumburl, SMALL), width: i.width, height: i.height, by: plain(i.extmetadata?.Artist?.value).slice(0, 60), licence: plain(i.extmetadata?.LicenseShortName?.value), about: plain(i.extmetadata?.Categories?.value).replace(/\|/g, " "), from: "Wikimedia Commons" }));
+}
+/** Animals and plants by their exact name, seen outdoors by people: the best liked photos of that kind. */
+async function nature(wanted, o, subject) {
+  const thing = mainThing(subject), kinds = await ask(`${NATURE}taxa/autocomplete`, { q: thing, per_page: "30" }, o);
+  const plural = (s) => plain(s).toLowerCase().split(" ").map(stem).join(" "), kind = (kinds.results ?? []).find((k) => plural(k.preferred_common_name) === plural(thing));
+  if (!kind) return [];
+  const seen = { taxon_id: String(kind.id), photo_license: "cc0,cc-by,cc-by-sa", photos: "true", order_by: "votes", per_page: "15" };
+  // The animal itself, as people noted it: without that the first "tiger" is a footprint in the sand. Plants carry no such note.
+  const alive = await ask(`${NATURE}observations`, { ...seen, term_id: "22", term_value_id: "24" }, o), j = alive.results?.length ? alive : await ask(`${NATURE}observations`, seen, o);
+  return (j.results ?? []).map((r) => ({ r, p: r.photos?.[0] })).filter(({ p }) => p?.url && p.original_dimensions).map(({ r, p }, at) => ({ title: kind.preferred_common_name, sure: true, at, worth: 0.6, url: p.url.replace("/square.", "/original."), small: p.url.replace("/square.", "/medium."), width: p.original_dimensions.width, height: p.original_dimensions.height, by: plain(r.user?.name || r.user?.login).slice(0, 60), licence: String(p.license_code ?? "").toUpperCase(), about: kind.name, from: "iNaturalist" }));
+}
+/** The picture on top of the article of exactly that name, from the part of Wikipedia that still answers when its search is too busy. */
+async function summary(wanted, { fetch, signal }, subject) {
+  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(mainThing(subject).replace(/^./, (c) => c.toUpperCase()).replace(/ /g, "_"))}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });
+  if (r.status === 404) return [];
+  if (!r.ok) throw new Error(`answer ${r.status}`);
+  const j = await r.json(), i = j.originalimage, file = String(i?.source ?? "").replace(/\?.*$/, "");
+  if (j.type !== "standard" || !/\/wikipedia\/commons\/.*\.(?:jpe?g|png)$/i.test(file)) return []; // only free pictures
+  return [{ title: j.title, sure: true, at: 0, worth: 0.2, url: i.width > WIDE ? smaller(file).replace(/\/\d+px-(?=[^/]+$)/, `/${WIDE}px-`) : file, small: j.thumbnail?.source, width: i.width, height: i.height, from: "Wikimedia Commons" }];
 }
 async function openverse(wanted, o) {
   const j = await ask(OPENVERSE, { q: wanted, page_size: "12", size: "large", category: "photograph", license: "by,by-sa,cc0,pdm", mature: "false" }, o);
@@ -67,22 +94,26 @@ const copyOf = (thumb, width) => (thumb ? String(thumb).replace(/\/\d+px-/, `/${
 /** Wikimedia keeps smaller copies of its pictures. */
 export const smaller = (url) => String(url).replace(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(\w)\/(\w\w)\/([^/?]+\.(?:jpe?g|png))$/i, (_, a, b, c, d) => `${a}/thumb/${b}/${c}/${d}/${WIDE}px-${d}`);
 
-export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, openverse };
+openverse.spare = true;
+export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, summary, nature, openverse };
 
 /** The best pictures for the subject, best first. Waits for all sources a short time, longer while nothing fits well, and longest while none has anything. */
-export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = LAST_MS, log } = {}) {
+export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = SEARCH_MS, spare = SPARE_MS, log, failed = [] } = {}) {
   const wanted = searchWords(subject), found = [], timeout = AbortSignal.any([AbortSignal.timeout(last), ...(signal ? [signal] : [])]);
   if (UNFIT.test(subject)) return [];
   const best = () => found.map((p) => ({ ...p, score: score(p, wanted) })).filter((p) => fits(p.title, wanted) > 0 || p.from !== "Wikipedia").sort((a, b) => b.score - a.score);
   let some, right; const first = new Promise((ok) => { some = ok; }), good = new Promise((ok) => { right = ok; });
+  let others = Object.values(sources).filter((s) => !s.spare).length, alone; const quiet = new Promise((ok) => { alone = ok; });
+  if (!others) alone();
   const all = Promise.all(Object.entries(sources).map(async ([key, look]) => {
     try {
+      if (look.spare) { await Promise.race([quiet, new Promise((ok) => setTimeout(ok, spare).unref?.())]); if (found.some((p) => p.sure || fits(p.title, wanted) > 0.6)) return; }
       const here = (await look(wanted, { fetch, signal: timeout }, subject)).filter(usable);
       found.push(...here);
       if (here.length) some();
-      if (here.some((p) => fits(p.title, wanted) > 0.6)) right();
+      if (here.some((p) => p.sure || fits(p.title, wanted) > 0.6)) right();
       log?.(`drawing: ${here.length} pictures from ${key}`);
-    } catch (e) { log?.(`drawing: ${key} gave nothing: ${e.message}`); }
+    } catch (e) { failed.push(e.message); log?.(`drawing: ${key} gave nothing: ${e.message}`); } finally { if (!look.spare && --others === 0) alone(); }
   }));
   const timers = [], after = (ms) => new Promise((ok) => { timers.push(setTimeout(ok, ms)); });
   const short = after(enough), patience = after(Math.max(enough, patient));

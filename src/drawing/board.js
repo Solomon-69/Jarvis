@@ -18,8 +18,8 @@ export class DrawingBoard {
     this.child = launch(program, args, { stdio: ["pipe", "pipe", "ignore"], detached: true });
     this.child.unref?.();
     this.child.stdin.on("error", () => {}); // it was closed
-    this.child.on("error", (e) => this.#heard({ event: "closed", why: e.message }));
-    this.child.on("exit", () => this.#heard({ event: "closed" }));
+    this.child.on("error", (e) => { this.crashed = !this.closed; this.#heard({ event: "closed", why: e.message }); });
+    this.child.on("exit", (code, by) => { this.crashed = !!(code || by) && !this.closed; this.#heard({ event: "closed", ...(this.crashed && { why: `it stopped by itself (${by ?? code})` }) }); }); // closed by the user it ends with 0
     createInterface({ input: this.child.stdout }).on("line", (l) => { try { this.#heard(JSON.parse(l)); } catch { /* no event */ } });
   }
   #heard(e) {

@@ -15,7 +15,8 @@ const calls = (t) => instantPlan(t, { find, os: "darwin" })?.rounds.flat().map((
 
 test("every way of asking for a picture goes to the drawing tool, clean and with slips", () => {
   for (const words of [
-    "Draw a tiger in the forest at sunset.", "Um, draw, uh, draw a tiger in, in the forest at sunset.",
+    "Use Excaledra and safari to draw a tiger in the forest at sunset, thanks.", "Page Arvist Um, open a excali draw, and then draw a lion, no, a tiger in the forest at sunset.",
+    "Use Exceladraw in Safari to draw a tiger in the forest at sunset.", "Open the X cali draw and draw a tiger in the forest at sunset.", "Draw a tiger in the forest at sunset.", "Um, draw, uh, draw a tiger in, in the forest at sunset.",
     "Open Excalidraw and draw a tiger in the forest at sunset.", "Um, open uh Excali draw and draw a lion, no, a tiger in the forest at sunset.",
     "Go to Excalidraw and draw a tiger in the forest at sunset.", "On Excalidraw, draw a tiger in the forest at sunset.",
     "Draw a tiger in the forest at sunset on Excalidraw in Safari.", "Draw a tiger in the forest at sunset on Excel draw in Safari please.",

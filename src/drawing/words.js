@@ -41,6 +41,13 @@ export function searchWords(subject) {
   return t || String(subject ?? "").trim();
 }
 
+/** The thing itself, without what it does or where it is: "a tiger walking in the woods" -> "tiger", "a red fox in the snow" -> "red fox". */
+export function mainThing(subject) {
+  const words = String(subject ?? "").toLowerCase().replace(/[^\p{L}\p{N}' -]+/gu, " ").trim().split(/\s+/);
+  const end = words.findIndex((w, i) => i > 0 && (/^(?:in|on|at|with|under|over|near|by|beside|behind|between|through|across|against|during|and|or|who|which|that|while|from|to|is|are)$/.test(w) || (/^\w{2,}ing$/.test(w) && i > 1)));
+  return searchWords((end > 0 ? words.slice(0, end) : words).join(" "));
+}
+
 /** The newest of these words that speaks of a picture asks for one Jarvis draws on its own board: no other app, diagram or plain shape. */
 export function boardPicture(texts) {
   const said = [...texts].reverse().find((t) => typeof t === "string" && /^(?:draw|paint|sketch)\b|\b(?:draw|paint|sketch)\b/i.test(asked(t)));

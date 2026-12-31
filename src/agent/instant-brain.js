@@ -18,6 +18,8 @@ export class InstantBrain {
       // A fixed rule said no: that is the answer, and no model is asked to find another way.
       const rule = bad && /rule: (.*?)(?: Do not try|$)/m.exec(bad)?.[1];
       if (rule) return { text: `NOT DONE: ${rule.replace(/\.?$/, ".")}`, toolCalls: [], ms: Date.now() - t0 };
+      // A picture that failed is told, never handed over: the next planner would put one together from shapes (a tiger like a goat, 31 Dec 2026).
+      if (bad && this.plan.rounds[this.round - 1].some((c, i) => c.name === "draw_picture" && results[i] === bad)) { this.log?.(`drawing failed: ${bad.split("\n")[0]}`); return { text: `NOT DONE: ${bad.split("\n")[0].replace(/^(?:error|failed):\s*/i, "").replace(/\.?$/, ".")}`, toolCalls: [], ms: Date.now() - t0 }; }
       if (bad) return this.handOver(req, bad.split("\n")[0]);
     }
     if (this.round < this.plan.rounds.length) {
@@ -26,6 +28,7 @@ export class InstantBrain {
       return { text: "", toolCalls: calls, ms: Date.now() - t0 };
     }
     const r = await this.plan.check(this.texts);
+    if (!r.ok && this.plan.rounds.flat().some((c) => c.name === "draw_picture")) return { text: "NOT DONE: I could not see that the drawing was finished.", toolCalls: [], ms: Date.now() - t0 };
     return r.ok ? { text: r.text, toolCalls: [], ms: Date.now() - t0 } : this.handOver(req, "the result could not be confirmed on the screen");
   }
 

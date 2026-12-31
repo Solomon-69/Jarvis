@@ -2,12 +2,13 @@
 // drawing tool to the AI, which put a cartoon together from shapes in the user's own browser. The board that is named first or last is Jarvis's own
 // anyway, so its name is taken off; so are slips of the tongue ("a lion, no, a tiger"). Another app that is named, a diagram or a shape stays as said.
 const HEARD = [
-  [/\b(?:e?x[ck]?[aeiy]?l?i?|excel|axcali|x[- ]?cali|excali|excala|excel ?i)[- ]?(?:draw|drawer|dra)\b/gi, "Excalidraw"],
+  // "excali draw", "Excaledra", "Exceladraw", "X caller draw": however the name was heard.
+  [/\b(?:e?x[ck]?[aeiy]?l?i?|excel|[ae]?x[- ]?[ck]+[aeiou]+l+[aeiouy]*r?)[- ]?d(?:raw(?:er)?|ra[wh]?|ro)\b/gi, "Excalidraw"],
   [/\bexcalidraw\s*(?:\.|\bdot\b)\s*com\b/gi, "Excalidraw"],
 ];
-const PAGE = "(?:excalidraw|(?:the |my |an? |your )?(?:white ?board|drawing (?:board|app|tool|program)))(?: (?:app|page|board|website|tab))?";
+const PAGE = "(?:(?:the |my |an? |new )*excalidraw|(?:the |my |an? |your )?(?:white ?board|drawing (?:board|app|tool|program)))(?: (?:app|page|board|website|tab))?";
 const WEB = "(?:safari|google chrome|chrome|firefox|brave(?: browser)?|microsoft edge|(?:the |my |a )?(?:web )?browser)(?: (?:app|tab|window))?";
-const FIRST = new RegExp(`^(?:please |now |then |just )*(?:open(?: up)?|launch|start(?: up)?|go (?:on )?to|go on|head to|use|bring up|pull up|switch to|get|take|in|on|with|using)\\s+(?:${PAGE}|${WEB})(?:\\s+(?:in|on|with|using)\\s+(?:${PAGE}|${WEB}))?(?: for me| please)*[\\s,.!]*(?:(?:and|then|to|so)\\b[\\s,]*)*(?=\\S)`, "i");
+const FIRST = new RegExp(`^(?:please |now |then |just )*(?:open(?: up)?|launch|start(?: up)?|go (?:on )?to|go on|head to|use|bring up|pull up|switch to|get|take|in|on|with|using)\\s+(?:${PAGE}|${WEB})(?:\\s+(?:in|on|with|using|and)\\s+(?:${PAGE}|${WEB}))?(?: for me| please)*[\\s,.!]*(?:(?:and|then|to|so)\\b[\\s,]*)*(?=\\S)`, "i");
 const POLITE = "(?:(?:please|now|then|just|so|ok(?:ay)?|well|and|hey|jarvis|can you|could you|will you|would you|go and|i want you to|i(?:'d| would) like you to)[\\s,]+)*";
 const NICE = "(?:(?:very|really|nice|beautiful|realistic|detailed|quick|big|small|good|great|new|digital|pretty|lovely|cool|colou?rful|simple|proper|another)[\\s,]+)*";
 const DRAWN = "(?:drawing|painting|sketch|illustration|portrait|artwork)", SHOWN = "(?:picture|image)";

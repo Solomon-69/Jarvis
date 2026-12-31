@@ -46,7 +46,7 @@ export class DelegateTools {
       return text("not run: draw moves the user's mouse and front app; use it only when the user asks for a drawing.", true);
     }
     if (this.said?.length && name !== "draw_picture" && (draws || /excalidraw|tldraw/i.test(JSON.stringify(args ?? {}))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
-      return text("not run: this picture is drawn by draw_picture, once, on a board of its own. If that failed, tell the user so and stop; never make the picture from shapes.", true);
+      return text("not run: call draw_picture now, with what the user wants to see as its subject: it draws the picture on a board of its own. Earlier drawings do not count for this request. Only if draw_picture itself answers with an error, tell the user so and stop; never make the picture from shapes.", true);
     }
     this.stats.tool_calls++;
     this.emit({ type: "tool", name, args, state: "started" });
