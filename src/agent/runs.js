@@ -36,6 +36,7 @@ import { drawingNow, sure, wantsChange } from "../drawing/change.js";
 import { styleWish } from "../drawing/style.js";
 import { againCall } from "../drawing/again.js";
 import { howAsked, howDrawn } from "../drawing/how.js";
+import { aboutAsked, aboutSaid } from "../drawing/about.js";
 import { tellAside } from "./aside.js";
 import { gamePlan } from "./games/plan.js";
 import { keepNames, letNames } from "./native-tools/press-here.js";
@@ -209,6 +210,11 @@ export class RunManager extends RunWords {
     if (drawn) {
       const told = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: () => ({ ok: true, text: howDrawn(drawn) }) } });
       if (told) return told;
+    }
+    const about = !provider && !suite && !wantsChange(instruction) && aboutAsked(this.rt, instruction); // "What is the picture about?": what is to be seen in it
+    if (about) {
+      const seen = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: async () => ({ ok: true, text: await aboutSaid(this.talker, about, instruction) }) } });
+      if (seen) return seen;
     }
     if (!provider && !suite && wantsChange(instruction) && drawingNow(this.rt)) { // "give him a hat", about the drawing that is on the screen
       const style = styleWish(instruction), call = { name: "draw_picture", args: style ? { subject: drawingNow(this.rt).subject, style, same: true } : { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: drawnSaid } });
