@@ -147,6 +147,8 @@ test("words without an order, said soon after a task, are judged by the one who 
 
 test("the picture being drawn stays with the talker for as long as the drawing stands, a look at the screen does not", () => {
   const old = Date.now() - 600_000;
-  assert.deepEqual(lastPicture({ seen: { data: "p", mimeType: "image/jpeg", at: old, stays: true } }), { data: "p", mimeType: "image/jpeg" });
+  assert.deepEqual(lastPicture({ drawn: { data: "p", mimeType: "image/jpeg", at: old } }), { data: "p", mimeType: "image/jpeg" });
+  assert.deepEqual(lastPicture({ seen: new Map(), drawn: { data: "p", mimeType: "image/jpeg", at: old } }), { data: "p", mimeType: "image/jpeg" }); // a run that keeps other things under that name
+  assert.deepEqual(lastPicture({ seen: { data: "s", mimeType: "image/png", at: Date.now() }, drawn: { data: "p", mimeType: "image/jpeg", at: old } }), { data: "s", mimeType: "image/png" });
   assert.equal(lastPicture({ seen: { data: "p", mimeType: "image/png", at: old } }), undefined);
 });

@@ -41,7 +41,7 @@ const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 const from = (p) => (p.own ? ", after a picture it thought up itself" : "");
 const KIND = (b) => (b[0] === 0x89 ? "image/png" : b[0] === 0xff ? "image/jpeg" : b.subarray(0, 4).toString() === "RIFF" ? "image/webp" : null), SHOWN_MOST = 900_000;
 /** The picture itself for the one who answers questions about it, for as long as the drawing stands. */
-const shown = (agent, bytes) => { const mimeType = bytes?.length < SHOWN_MOST && KIND(bytes); if (agent && mimeType) agent.seen = { data: bytes.toString("base64"), mimeType, at: Date.now(), stays: true }; };
+const shown = (agent, bytes) => { const mimeType = bytes?.length < SHOWN_MOST && KIND(bytes); if (agent && mimeType) agent.drawn = { data: bytes.toString("base64"), mimeType, at: Date.now() }; };
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
 export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto, more = true, pause = ANEW_MS, rt, poor, whole = subject, meant = null }) {

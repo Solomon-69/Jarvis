@@ -69,7 +69,10 @@ export function record(run, { now = Date.now(), before = [], steps: most = STEPS
 
 const PICTURE_MS = 90_000;
 /** The newest picture the task got, while it still shows what is there. */
-export const lastPicture = (run, now = Date.now()) => (run.seen && (run.seen.stays || now - run.seen.at < PICTURE_MS) ? { data: run.seen.data, mimeType: run.seen.mimeType } : undefined);
+export const lastPicture = (run, now = Date.now()) => {
+  const fresh = run.seen?.data && now - run.seen.at < PICTURE_MS ? run.seen : null, p = fresh && !(run.drawn?.at > fresh.at) ? fresh : run.drawn ?? fresh; // what it drew stays to be asked about; a newer look at the screen comes first
+  return p ? { data: p.data, mimeType: p.mimeType } : undefined;
+};
 
 /** What a call of the task leaves for the one who talks: its thought, and the picture it came back with. */
 export function noteForTalk(run, args, result, now = Date.now()) {
