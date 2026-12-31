@@ -14,7 +14,7 @@ import { styleOf } from "../geoguessr/styles.js";
 import { beside, roundOpened, roundScored, SPARED, wouldBeRecord } from "../geoguessr/records.js";
 import { beginNotes, endNotes, lookBack, notesOf, think } from "../geoguessr/notes.js";
 
-const WIDE = 1600, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130;
+const WIDE = 1200, THIRD = 0.7, HEIGHT = 0.52, SETTLE_MS = 330, FRESH_MS = 650, POLL_MS = 120, MOST_STEPS = 80, FURTHER = 8, FAR = 22, LOST_KM = 150, SURE_KM = 40, PIN_S = 8, MIDDLE = 0.555, CALM_MS = 450, ZOOM_MS = 130;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const SITE = "Safari";
 /** Which third of the circle is in front, counted from where the round began. */
