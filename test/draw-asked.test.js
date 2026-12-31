@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { wantsDrawing } from "../src/drawing/words.js";
+import { asked } from "../src/drawing/asked.js";
 import { wantsChange } from "../src/drawing/change.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { BOARD_NOTE, ownBoard, toolsFor } from "../src/agent/tools.js";
@@ -69,4 +70,23 @@ test("No Thanks is a button's name, and a press that is corrected presses the se
 test("a press with no pop-up open is no success, and no inner instruction is spoken", async () => {
   const r = await runPopup({ action: "press", button: "no" }, { rt: { engine: { x: { popups: async () => [] } } } });
   assert.match(r.text, /^error: no pop-up/);
+});
+
+test("“show me a drawing of …” asks for a drawing; “show me a picture of …” does not (round draw-rest-a, 31 Dec 2026)", () => {
+  assert.equal(asked("Show me a drawing of a golden retriever."), "draw a golden retriever.");
+  assert.equal(asked("Show me a picture of a tiger"), "Show me a picture of a tiger");
+});
+
+test("a change that turns out to be another picture is drawn at once, not handed back to the user (round draw-rest-a, 31 Dec 2026)", async () => {
+  const rt = { drawn: { fresh: "a mountain lake with trees around it", failed: "Say …", board: { closed: true } } };
+  let opened = 0;
+  const r = await runDraw({ change: "Please draw a mountain lake with trees around it." }, { rt, program: "/nowhere", find: async () => [], get: async () => null, open: () => { opened++; throw new Error("opened"); } }).catch((e) => ({ text: String(e.message) }));
+  assert.equal(rt.drawn.fresh, null);
+  assert.ok(opened === 1 || !/no drawing on the screen/.test(r.text), r.text);
+});
+
+test("begun, broken off and begun again: the last beginning counts, however “no wait” was heard (round draw-series-a, 31 Dec 2026)", () => {
+  for (const w of ["Try again, draw no weight, draw a lion.", "Try again, draw a, no wait, draw a lion.", "Draw a, sorry, draw a lion"]) assert.equal(wantsDrawing(w)?.subject, "a lion", w);
+  assert.equal(wantsDrawing("Draw a dog. No wait, draw a cat.")?.subject, "a cat");
+  assert.equal(wantsDrawing("draw a horse, wait no, a sailing boat on the sea")?.subject, "a sailing boat on the sea");
 });

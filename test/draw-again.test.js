@@ -81,3 +81,10 @@ test("a name's own portrait comes from Wikidata, which also knows who is a perso
   assert.deepEqual([p.title, p.person, p.sure], ["Tiger Woods", true, true]);
   assert.ok(asked.some((u) => /titles=Tiger\+Woods&/.test(u)));
 });
+
+test("“try again” means the picture also when the words that led to it were heard badly (round draw-series-a, 31 Dec 2026)", () => {
+  const last = "Page Arvest. Draw a cat in free form.";
+  const rt = { askedToDraw: { subject: "a cat", place: "full", at: Date.now(), said: last } };
+  assert.equal(againCall(rt, "That's not a cat. Try again.", last)?.args.subject, "a cat");
+  assert.equal(againCall({ askedToDraw: { ...rt.askedToDraw, said: "Draw a cat." } }, "Try again.", "Open Safari"), null);
+});

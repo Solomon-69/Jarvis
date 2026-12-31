@@ -85,7 +85,7 @@ async function once(rt, it, words, { find, get, why }) {
   log(`drawing: change ${o ? JSON.stringify(o.steps?.map((s) => s.do) ?? o).slice(0, 200) : "not understood"}`);
   if (!o) return { event: "unchanged", why: "no answer" };
   if (o.cannot) return { event: "unchanged", why: "cannot", final: String(o.cannot).slice(0, 200) };
-  if (o.other || o.new) return { event: "unchanged", why: "other", final: o.new ? `Say “draw ${o.new}” for a new picture.` : "I didn't understand what to change." };
+  if (o.other || o.new) return { event: "unchanged", why: "other", fresh: o.new ? String(o.new).slice(0, 120) : undefined, final: o.new ? `Say “draw ${o.new}” for a new picture.` : "I didn't understand what to change." };
   if (o.undo) { const r = told(); board.tell({ change: "undo" }); return r; }
   if (o.finer) { const r = told(); board.tell({ finer: o.finer }); return r; }
   const steps = await withPhotos(o.steps, { find, get, log }), r = told();
@@ -105,6 +105,7 @@ export function changeDrawing(rt, it, words, { say, find = findPictures, get = f
     rt.log?.(`drawing: “${words}” ${r.event} after ${Date.now() - t0} ms`);
     if (r.event === "changed") { it.did = true; (it.wishes ??= []).push(words); if (!r.drawing) it.paints = true; return; }
     it.other = r.why === "other";
+    it.fresh = r.fresh; // "please draw a mountain lake with trees around it": another picture, drawn at once (31 Dec 2026)
     it.failed = r.final ?? "That change didn't work; say it in other words.";
     if (say && !it.whole) { say(it.failed); it.failed = null; }
   };

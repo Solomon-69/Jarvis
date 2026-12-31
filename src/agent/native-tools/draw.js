@@ -138,6 +138,8 @@ const CRASHED = "error: the drawing program stopped by itself, twice; ask me aga
 export async function runDraw(args = {}, o = {}) {
   let r = await drawOnce(args, o);
   if (r.crashed && !args.change && !o.signal?.aborted) { o.rt?.log?.("drawing: the program broke down; once more"); r = await drawOnce(args, o); }
+  const fresh = args.change && (o.rt?.drawn?.fresh ?? o.rt?.drawing?.fresh);
+  if (fresh && !o.signal?.aborted) { for (const it of [o.rt.drawn, o.rt.drawing]) if (it) it.fresh = it.failed = null; r = await runDraw({ subject: fresh }, o); } // it was no change but another picture
   const { crashed: _, ...told } = r;
   if (args.instead && !/^(?:error|stopped)/.test(told.text)) told.text += ` I used Excalidraw, because I can't draw well in ${args.instead} yet.`;
   if (/^error/.test(told.text)) o.rt?.log?.(`drawing failed (${JSON.stringify(args).slice(0, 160)}): ${told.text}`);
@@ -184,7 +186,7 @@ async function drawOnce({ subject, place = "full", change, style: wanted, same, 
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };
   wanted = String(wanted ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  rt.askedToDraw = { subject, place, at: Date.now() }; // for "draw it again"
+  rt.askedToDraw = { subject, place, at: Date.now(), said: rt.lastSaid }; // for "draw it again"
   if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
   const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, ${from(p)}`] });
   const described = wanted ? describeStyle(rt, wanted, subject) : null; // thought about while the photo is looked for

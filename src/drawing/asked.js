@@ -24,7 +24,7 @@ const POLITE = "(?:(?:please|now|then|just|so|ok(?:ay)?|well|and|hey|jarvis|can 
 const NICE = "(?:(?:very|really|nice|beautiful|realistic|detailed|quick|big|small|good|great|new|digital|pretty|lovely|cool|colou?rful|simple|proper|another)[\\s,]+)*";
 const DRAWN = "(?:drawing|painting|sketch|illustration|portrait|artwork)", SHOWN = "(?:picture|image)";
 const MAKE = new RegExp(`^${POLITE}(?:make|create|do|generate|produce|design)\\s+(?:me |us )?(?:(?:an?|the|some|another|one)\\s+)?${NICE}(?:${DRAWN}|${SHOWN})\\s+(?:of|showing)\\s+(?=\\S)`, "i");
-const WANT = new RegExp(`^${POLITE}(?:i(?:'d| would)? (?:really )?(?:want|need|like|love)(?: to (?:have|get|see))?|give me|get me|(?:can|could|may) (?:i|we) (?:have|get)|let me have)\\s+(?:an?|the|some|another)\\s+${NICE}${DRAWN}\\s+(?:of|showing)\\s+(?=\\S)`, "i");
+const WANT = new RegExp(`^${POLITE}(?:i(?:'d| would)? (?:really )?(?:want|need|like|love)(?: to (?:have|get|see))?|give me|get me|show me|(?:can|could|may) (?:i|we) (?:have|get)|let me have)\\s+(?:an?|the|some|another)\\s+${NICE}${DRAWN}\\s+(?:of|showing)\\s+(?=\\S)`, "i");
 /** A picture of these is a screenshot, a disk image or somebody's own file. */
 const NO_SUBJECT = /^(?:(?:the|my|this|that|your|our|an?)\s+)?(?:(?:whole|entire|current|full|hard|usb|start ?up|internal|external)\s+)*(?:screen|window|desktop|display|disk|disc|drive|volume|folder|file|website|web ?page|page|tab|system|layout|flow|process|mac)\b/i;
 const APPS = "(?:freeform|notes?|keynote|pages|word|power ?point|google (?:docs|slides|drawings)|figma|canva|preview|paint(?:brush)?|ms paint|photoshop|illustrator|procreate|numbers|excel|minecraft)\\b(?! (?:board|draw))";
@@ -36,10 +36,14 @@ const DRAW = /\b(?:draw|paint|sketch)\b/i;
 const SLIP = "(?:no|nope|sorry|wait|i mean(?:t)?|rather|actually|scratch that|make (?:it|that))";
 const NOUN = "(?:an?|the|some)";
 const SLIPPED = new RegExp(`^(.*?\\b)(${NOUN}\\s[^,.;]{2,60}?)[\\s,.;]+${SLIP}[\\s,.]+(?:${SLIP}[\\s,.]+)*(?:(?:please )?(?:draw|paint|sketch|make (?:it|that))\\s+(?:me )?)?(${NOUN}\\s.+)$`, "i");
+/** Begun, broken off and begun again: only what comes after the last beginning counts. */
+const RESTART = /^(.*?\b)(?:draw|paint|sketch)\b[^.!?]{0,30}?[\s,.]+(?:no[\s,]+w(?:ait|eight|ay)|wait[\s,]+no|sorry|i mean|scratch that|hang on|hold on)[\s,.]+((?:draw|paint|sketch)\s+\S.*)$/i;
 const PLACED = /\s(?:in|on|at|under|over|by|near|with|behind|beside|next to)\s/i;
 
 /** "a lion, no, a tiger": the second one. "in the forest, no, the jungle": the jungle. */
 function corrected(t) {
+  const anew = RESTART.exec(t); // "draw a, no wait, draw a lion", also heard as "draw no weight, draw a lion" (31 Dec 2026)
+  if (anew) t = `${anew[1]}${anew[2]}`;
   const m = SLIPPED.exec(t);
   if (!m) return t;
   const [, before, was, meant] = m;

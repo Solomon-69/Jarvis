@@ -181,7 +181,7 @@ export class RunManager extends RunWords {
     // calendar entry from before it: mem-again, 27 Dec 2026). Right after a game it is the game (games/plan.js).
     const anew = !provider && !suite && !begun ? againCall(this.rt, instruction, this.lastWords) : null; // "try again" after a picture: the same thing from another photo
     if (anew) this.lastWords = `draw ${anew.args.subject}`;
-    else if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
+    else if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = this.rt.lastSaid = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     if (!provider && !begun) context = remarkOf(this).into(context);

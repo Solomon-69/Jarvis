@@ -45,6 +45,6 @@ export const lastPicture = (rt, now = Date.now()) => (rt?.askedToDraw && now - r
 export function againCall(rt, words, last) {
   const was = lastPicture(rt);
   if (!was) return null;
-  const w = wantsAgain(words, { drew: last === undefined || !!wantsDrawing(last) || !!wantsAgain(last) });
+  const w = wantsAgain(words, { drew: last === undefined || !!wantsDrawing(last) || !!wantsAgain(last) || (!!last && was.said === last) });
   return w && { name: "draw_picture", args: { ...w, subject: w.subject ?? was.subject, place: w.place && w.place !== "full" ? w.place : was.place ?? "full" } };
 }
