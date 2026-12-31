@@ -3,11 +3,11 @@ import { seen, stepsOf, writeLive } from "./write-live.js";
 import { fromMarks, isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
-import { heardText, checkOpen, checkReplace, checkWrite, savedBeside } from "../../rules/index.js";
+import { heardText, checkOpen, checkReplace, checkWrite, newPageAsked, savedBeside } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
-import { wrote } from "./last-page.js";
+import { freeBeside, wrote } from "./last-page.js";
 import { NO_SCRIPT } from "./may-script.js";
 import { chooseTable, madeTable } from "./which-table.js";
 import { TABLE_ACTIONS, runTextTable } from "./textedit-table.js";
@@ -269,6 +269,9 @@ async function textEdit(args = {}, { run = exec, home, rt } = {}) {
     try { target = resolveHomePath(args.save_path, { ...(home && { home }), searchDesktop: true }); } catch (e) { return { text: `error: ${e.message}` }; }
     const steps = stepsOf(args.text).map((s) => (isRich(target) ? fromMarks(s, { heading: true }) : s)); // before its marks are turned into a page: rows are lines only there
     if (isRich(target)) args = { ...args, text: fromMarks(args.text, { heading: true }) };
+    const taken = existsSync(target) && !isOwnFile(target) && newPageAsked() ? target : null; // a second try with another name took 4 s (31 Dec 2026)
+    if (taken) target = freeBeside(target);
+    const other = taken ? ` (“${basename(taken)}” was there already and stays as it is)` : "";
     checkWrite(target);
     if (args.open_with) checkOpen(String(args.open_with), target);
     mkdirSync(dirname(target), { recursive: true });
@@ -289,10 +292,10 @@ async function textEdit(args = {}, { run = exec, home, rt } = {}) {
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
     if (args.open_with) {
       try { await run("/usr/bin/open", ["-g", ...openTarget(String(args.open_with)), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
-      return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
+      return { text: `ok: saved plain text to ${target}${other}, opened it in TextEdit and in ${args.open_with}` };
     }
-    if (page) return { text: `ok: saved the page to ${target} and opened it in TextEdit, with its headings and tables as they are to look. On it now:\n${(await textIn(target, run) ?? "").replace(/[\u2028\u2029]/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 1200)}` };
-    return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target} and opened it in TextEdit` };
+    if (page) return { text: `ok: saved the page to ${target}${other} and opened it in TextEdit, with its headings and tables as they are to look. On it now:\n${(await textIn(target, run) ?? "").replace(/[\u2028\u2029]/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 1200)}` };
+    return { text: again ? `ok: ${target} now holds the new text instead of the one you wrote before; it is open in TextEdit` : `ok: saved ${rich ? "the text" : "plain text"} to ${target}${other} and opened it in TextEdit` };
   }
   const words = bare(args.text), steps = await seen(rt) ? stepsOf(words) : [words], parts = lines(steps[0]); // seen being written, and TextEdit's other pages in the Dock
   await osascript(`tell application id ${asq(TEXTEDIT)}

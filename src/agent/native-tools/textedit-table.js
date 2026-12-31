@@ -2,14 +2,14 @@
 // guessed clicks between cells and came out wrong (round r12, 27 Dec 2026).
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, extname } from "node:path";
-import { RuleError, checkReplace, checkWrite } from "../../rules/index.js";
+import { RuleError, checkReplace, checkWrite, newPageAsked } from "../../rules/index.js";
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { seen, writeLive } from "./write-live.js";
 import { settled } from "../../new-page.js";
 import { writeText } from "./rich-text.js";
 import { cancelBox } from "../opened.js";
-import { correct } from "./last-page.js";
+import { correct, freeBeside } from "./last-page.js";
 import { NO_SCRIPT } from "./may-script.js";
 
 const APP = "com.apple.TextEdit", OP_MS = 12_000, ROWS_STEPS = 5;
@@ -75,7 +75,8 @@ async function create({ rows, title, save_path, document }, { run, rt, home }) {
     await op(rt, { do: "add", rows: values, ...(title && { title }), ...(!document && { blank: true }) });
     return { text: `ok: the table is on ${document ? `“${document}”` : "a new TextEdit page, not saved yet"}:\n${shown(values)}` };
   }
-  const asked = resolveHomePath(save_path, { ...(home && { home }), searchDesktop: true }), target = extname(asked).toLowerCase() === ".rtf" ? asked : `${asked.replace(/\.(?:txt|docx?|rtfd)$/i, "")}.rtf`;
+  const asked = resolveHomePath(save_path, { ...(home && { home }), searchDesktop: true }), wanted = extname(asked).toLowerCase() === ".rtf" ? asked : `${asked.replace(/\.(?:txt|docx?|rtfd)$/i, "")}.rtf`;
+  const target = existsSync(wanted) && !isOwnFile(wanted) && newPageAsked() ? freeBeside(wanted) : wanted; // the answer names the file it made
   checkWrite(target);
   const there = existsSync(target), own = there && isOwnFile(target);
   if (there && !own) checkReplace(target);

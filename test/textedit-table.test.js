@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runTextEdit } from "../src/agent/native-tools/iwork.js";
 import { segments } from "../src/fast/plan.js";
+import { rulesOf, withRules } from "../src/rules/index.js";
 
 const rows = [["Name", "Plot"], ["Oliver", "12"]];
 const deps = (page, over = {}) => { const seen = []; return { seen, run: async (bin, a) => { seen.push([bin, ...a].join(" ")); return page ? JSON.stringify(page) : ""; }, rt: { executor: { op: async (op, a) => { seen.push({ op, ...a }); return { rows: a.rows ?? [["Name", "Plot"], ["Yusuf", "12"]], tables: 1, ...over }; } } } }; };
@@ -109,4 +110,13 @@ test("a sentence of the page that was just written is changed in the file where 
   assert.match(await again("Antwerp"), /may not control/);
   writeFileSync(file, "somebody else's words"); utimesSync(file, 1, 1);
   assert.match(await again("Ghent"), /may not control/); assert.equal(readFileSync(file, "utf8"), "somebody else's words");
+});
+
+test("a new page whose name is taken gets a free one; the one that is there stays", async (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-page-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const d = deps(), file = join(dir, "Ghent.txt"); d.home = dir; writeFileSync(file, "mine");
+  const write = (said) => withRules(rulesOf([said]), () => runTextEdit({ action: "write_document", text: "Ghent\nThe castle.", save_path: file }, d));
+  const r = await write("Write a plan for one day in Ghent in a new TextEdit document");
+  assert.match(r.text, /Ghent 2\.txt \(“Ghent\.txt” was there already and stays as it is\)/); assert.equal(readFileSync(file, "utf8"), "mine");
+  await assert.rejects(write("Add the castle to my Ghent list"), /writing over/); assert.equal(readFileSync(file, "utf8"), "mine"); assert.equal(existsSync(join(dir, "Ghent 3.txt")), false);
 });

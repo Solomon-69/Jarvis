@@ -1,8 +1,8 @@
 // A small correction in the page that was just written, where no script may talk to TextEdit: the words are changed in what was written and the file gets
 // them; its open window shows them by itself. On the screen, sentence by sentence with the search box, it took 20 s (31 Dec 2026).
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 
 const OP_MS = 8000, GAP_MS = 120;
 let last = null;
@@ -25,4 +25,10 @@ export async function correct({ document, sentences }, { rt, run, write }) {
   } catch (e) { rt.log?.(`textedit: not corrected in the file: ${String(e.message).slice(0, 100)}`); return null; } finally { rmSync(dir, { recursive: true, force: true }); }
   wrote(target, text);
   return { text: `ok: “${basename(target)}” is corrected and saved, sentences changed: ${sentences.length - missing.length}${missing.length ? `\nnot on the page in these words, so not changed: ${missing.map((m) => `“${m}”`).join(", ")}` : ""}` };
+}
+
+/** “Plan.rtf”, or “Plan 2.rtf” where that one is there already. */
+export function freeBeside(target) {
+  const end = extname(target), base = join(dirname(target), basename(target, end));
+  for (let i = 1; ; i++) { const file = i === 1 ? target : `${base} ${i}${end}`; if (!existsSync(file)) return file; }
 }

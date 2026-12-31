@@ -105,6 +105,10 @@ export const replaceAsked = () => asked(said(), SAID_REPLACE);
 /** `old` and `next`: what the file says and what it would say; a small correction that was asked for is not writing over (small-change.js). */
 export const checkReplace = (file, old, next) => { if (!asked(said(), SAID_REPLACE) && !(typeof old === "string" && asksForChange(said(), file) && smallChange(old, next, said()))) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
 
+const SAID_NEW = /\b(?:new|another|fresh|nouveau|nouvel(?:le)?|nuev[oa]|neue[ns]?)\s+(?:[\p{L}-]+\s+){0,3}?(?:documents?|pages?|files?|notes?|texts?|lists?|letters?|tables?|fichiers?|textes?|dokumente?|documentos?|archivos?)\b/iu;
+/** A new page was asked for: where its name is taken it gets a free one, and the one that is there stays as it is. */
+export const newPageAsked = () => asked(said(), SAID_NEW) && !asked(said(), SAID_REPLACE);
+
 /** The page was saved under another name in the same folder after all: nothing was left out, so the answer does not say so. */
 export const savedBeside = (file) => {
   const run = store.getStore(), dir = dirname(String(file)) + "/";
