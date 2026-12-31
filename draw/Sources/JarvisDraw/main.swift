@@ -162,6 +162,7 @@ Thread.detachNewThread {
         if let c = a["change"] { changing.async { change(c, finer: false) } }
         if let c = a["finer"] { changing.async { change(c, finer: true) } }
         if a["view"] != nil { changing.async { say("view", ["pictures": views(), "width": hand?.subject.width ?? 0, "height": hand?.subject.height ?? 0]) } }
+        if let n = a["parts"] as? Int { Thread.detachNewThread { say("parts", board.parts(from: n)) } }
         if let f = a["shot"] as? String { shot(f) }
         if a["pause"] != nil { hand?.pause(true) }
         if a["front"] != nil || a["go"] != nil { DispatchQueue.main.async { board.front() } }

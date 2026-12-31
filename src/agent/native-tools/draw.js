@@ -9,6 +9,7 @@ import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
+import { feedTab, fitTab, showTab } from "../../drawing/tab.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -189,13 +190,24 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
   return found;
 }
 
+/** The end of a drawing that went into a tab of the user's browser: the board out of sight is not needed any more, and the tab is theirs. */
+async function inTab(rt, it, end, laid, fit, log) {
+  const [told, went] = await Promise.all([end, laid]);
+  it.board.tell({ close: true });
+  if (rt.drawn === it) rt.drawn = null; // nothing of Jarvis's own is open to change
+  log(`drawing: ${went.strokes ?? 0} strokes laid into the open tab${went.why ? `; ${went.why}` : ""}`);
+  if (went.why && /^ok/.test(told.text)) return { app: "Drawing", text: `error: I could not finish the drawing in your tab (${went.why}); it is saved in Pictures, Jarvis Drawings` };
+  if (/^ok/.test(told.text)) await fit();
+  return told;
+}
+
 /** Where a finished drawing is kept, without its ending: Jarvis saves every drawing by itself (Solomon, 31 Dec 2026). Pictures needs no permission. */
 export function keptAs(subject, { now = new Date(), folder = join(homedir(), "Pictures", "Jarvis Drawings") } = {}) {
   const name = String(subject).replace(/[^\p{L}\p{N} '&,-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Drawing", two = (n) => String(n).padStart(2, "0");
   return join(folder, `${name[0].toUpperCase()}${name.slice(1)} ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`);
 }
 
-async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder } = {}) {
+async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder, tab = process.platform === "darwin" && !process.env.NODE_TEST_CONTEXT ? showTab : null, feed = feedTab, fit = fitTab } = {}) {
   if (change) return again(rt, String(change), signal);
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
@@ -220,10 +232,13 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   const boards = (rt.boards = (rt.boards ?? []).filter((b) => !b.closed));
   // "In the open tab": the board that is open is drawn on again, with no page to load.
   const mine = there ? boards.findLast((b) => !b.closed) : null;
-  while (!mine && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
-  const board = mine ?? open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+  // No board of Jarvis's own is open, but Excalidraw is in a tab of the user's browser: the drawing goes there. It is made on a board out of
+  // sight, as fast as always, and laid into the tab a few strokes at a time (src/drawing/tab.js).
+  const middle = there && !mine && tab ? await tab() : null;
+  while (!mine && !middle && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
+  const board = mine ?? open(program, middle ? ["--hidden", "--place", "full"] : ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
   colour(rt, board);
-  if (!mine) boards.push(board);
+  if (!mine && !middle) boards.push(board);
   const shut = () => { if (!mine) board.tell({ close: true }); }; // a board that was open before stays, with what is on it
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
@@ -247,6 +262,8 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
   told(chosen.picture); shown(agent, chosen.bytes);
   const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
+  const laid = middle ? feed(board, middle, { signal }).catch((e) => ({ why: e.message })) : null;
   board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }), save: keptAs(subject, { folder }) });
+  if (laid) return inTab(rt, it, end, laid, fit, log);
   return end;
 }

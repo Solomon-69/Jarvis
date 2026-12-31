@@ -289,6 +289,10 @@ final class Board: NSObject, NSWindowDelegate {
         _ = done.wait(timeout: .now() + 10)
         return answer
     }
+    /// The strokes from the n-th on, as Excalidraw keeps them: for a tab of the user's own (src/drawing/tab.js).
+    func parts(from n: Int) -> [String: Any] {
+        ["from": n, "parts": ask("JSON.stringify(\(Self.theApp).scene.getNonDeletedElements().slice(\(max(0, n))))")]
+    }
     func state(_ what: String) -> String { ask("\(Self.theApp).state.\(what)") }
     var strokesThere: Int { Int(ask("\(Self.theApp).scene.getNonDeletedElements().length")) ?? -1 }
     /// Where the newest strokes begin, as "x y".

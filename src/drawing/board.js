@@ -24,7 +24,7 @@ export class DrawingBoard {
   }
   #heard(e) {
     if (e.event === "closed") { if (this.closed) return; this.closed = true; }
-    const { scores: _s, pictures: _p, why, ...short } = e;
+    const { scores: _s, pictures: _p, parts: _q, why, ...short } = e;
     this.log?.(`drawing: ${JSON.stringify(typeof why === "string" ? { ...short, why } : short)}`);
     for (const w of [...this.waiting]) if (w.for.has(e.event) || e.event === "closed" || e.event === "error") { this.waiting.delete(w); w.ok(e); }
   }
