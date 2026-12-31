@@ -9,7 +9,7 @@ import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
-import { feedTab, fitTab, showTab } from "../../drawing/tab.js";
+import { feedTab, fitTab, freeRoom, showTab, tooFull } from "../../drawing/tab.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -191,14 +191,15 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
 }
 
 /** The end of a drawing that went into a tab of the user's browser: the board out of sight is not needed any more, and the tab is theirs. */
-async function inTab(rt, it, end, laid, fit, log) {
+async function inTab(rt, it, end, laid, beside, fit, log) {
   const [told, went] = await Promise.all([end, laid]);
   it.board.tell({ close: true });
   if (rt.drawn === it) rt.drawn = null; // nothing of Jarvis's own is open to change
   log(`drawing: ${went.strokes ?? 0} strokes laid into the open tab${went.why ? `; ${went.why}` : ""}`);
   if (went.why && /^ok/.test(told.text)) return { app: "Drawing", text: `error: I could not finish the drawing in your tab (${went.why}); it is saved in Pictures, Jarvis Drawings` };
-  if (/^ok/.test(told.text)) await fit();
-  return told;
+  if (!/^ok/.test(told.text)) return told;
+  if (!beside) await fit();
+  return beside && tooFull(beside.size) ? { ...told, text: `${told.text} Tell the user in one short sentence: this Excalidraw tab is full now and keeps no further changes, so a new empty tab is better for the next drawing; this one is saved in Pictures, Jarvis Drawings.` } : told;
 }
 
 /** Where a finished drawing is kept, without its ending: Jarvis saves every drawing by itself (Solomon, 31 Dec 2026). Pictures needs no permission. */
@@ -207,7 +208,7 @@ export function keptAs(subject, { now = new Date(), folder = join(homedir(), "Pi
   return join(folder, `${name[0].toUpperCase()}${name.slice(1)} ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`);
 }
 
-async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder, tab = process.platform === "darwin" && !process.env.NODE_TEST_CONTEXT ? showTab : null, feed = feedTab, fit = fitTab } = {}) {
+async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder, tab = process.platform === "darwin" && !process.env.NODE_TEST_CONTEXT ? showTab : null, feed = feedTab, fit = fitTab, room = freeRoom } = {}) {
   if (change) return again(rt, String(change), signal);
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
@@ -235,7 +236,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   // No board of Jarvis's own is open, but Excalidraw is in a tab of the user's browser: the drawing goes there. It is made on a board out of
   // sight, as fast as always, and laid into the tab a few strokes at a time (src/drawing/tab.js). Its pointer is seen over the tab, painting.
   const middle = there && !mine && tab ? await tab() : null;
-  if (middle) await fit("cmd+0"); // full size: a lot is laid by its place on the screen
+  const beside = middle ? await room(middle.wide) : null; // full size, beside what is there: a lot is laid by its place on the screen
   while (!mine && !middle && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
   const board = mine ?? open(program, middle ? ["--hidden", "--place", "full", "--over", `${middle.x},${middle.y}`] : ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
   colour(rt, board);
@@ -265,6 +266,6 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
   const laid = middle ? feed(board, middle, { signal }).catch((e) => ({ why: e.message })) : null;
   board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }), save: keptAs(subject, { folder }) });
-  if (laid) return inTab(rt, it, end, laid, fit, log);
+  if (laid) return inTab(rt, it, end, laid, beside, fit, log); // beside another picture the view stays: fitting would show both, small
   return end;
 }

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readLayout } from "../src/executor/layout.js";
-import { boxOf, feedTab, fitTab, putParts, showTab, spot } from "../src/drawing/tab.js";
+import { boundsOf, boxOf, feedTab, fitTab, freeRoom, putParts, showTab, spot, tooFull } from "../src/drawing/tab.js";
 
 const line = (id, x, y) => ({ id, type: "freedraw", x, y, points: [[0, 0], [10, 20]] });
 const ground = { id: "g", type: "rectangle", x: 100, y: 200, width: 400, height: 300 };
@@ -20,7 +20,7 @@ test("a lot of strokes is laid where it belongs in the picture", () => {
 
 test("the tab is found by its page, and no tab means no place", async () => {
   let asked = "";
-  assert.deepEqual(await showTab({ script: async (s) => { asked = s; return "0, 25, 1470, 919"; } }), { x: 735, y: 518 });
+  assert.deepEqual(await showTab({ script: async (s) => { asked = s; return "0, 25, 1470, 919"; } }), { x: 735, y: 518, wide: 1470 });
   assert.match(asked, /URL contains "excalidraw\.com"/);
   assert.equal(await showTab({ script: async () => "" }), null);
   assert.equal(await showTab({ script: async () => { throw new Error("not allowed"); } }), null);
@@ -71,9 +71,22 @@ test("asked for the open tab with no board of its own: it draws out of sight and
   child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); if (a.look) say({ event: "looked", scores: [2, 1] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } } });
   const world = { program: "x", folder: "/kept", open: (p, args) => { opened.push(args); return new DrawingBoard(p, args, { launch: () => child }); },
     find: async () => [{ title: "One", url: "1", score: 3, from: "Openverse" }], get: async (p) => Buffer.from(`photo ${p.url}`) };
-  let fed = null; const fitted = []; let _f = null; const rt = {};
-  const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500 }), feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async (k) => { fitted.push(k); } });
-  assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500 }); assert.deepEqual(fitted, ["cmd+0", undefined]);
+  let fed = null; const fitted = [], roomFor = []; const rt = {};
+  const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500, wide: 1400 }), room: async (w) => { roomFor.push(w); return null; }, feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async (k) => { fitted.push(k); } });
+  assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500, wide: 1400 }); assert.deepEqual(roomFor, [1400]); assert.deepEqual(fitted, [undefined]);
   assert.ok(opened[0].includes("--hidden")); assert.match(opened[0][opened[0].indexOf("--over") + 1], /^\d+,\d+$/, "the pointer is shown over the tab"); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
   assert.equal((rt.boards ?? []).length, 0, "it is no board to draw on again");
+});
+
+test("what is in the tab already is not drawn over: the view goes beside it, and an empty tab stays where it is", async () => {
+  const text = (elements) => JSON.stringify({ type: "excalidraw/clipboard", elements });
+  assert.deepEqual(boundsOf(text([ground, line("a", 900, 0)])), { width: 810, size: text([ground, line("a", 900, 0)]).length });
+  assert.equal(boundsOf(text([])), null); assert.equal(boundsOf("a letter to Ann"), null); assert.equal(boundsOf(""), null);
+  const go = async (there) => { const posted = []; const was = await freeRoom(1400, { layout: () => readLayout("British"), post: async (a) => { posted.push(a); return a.read ? JSON.stringify(there) : "ok"; } }); return { was, keys: posted.at(-1).keys }; };
+  const none = await go(null), one = await go({ width: 1000 }), three = await go({ width: 4300 });
+  assert.equal(none.was, null); assert.equal(none.keys.length, 1);
+  assert.deepEqual(one.was, { width: 1000 }); assert.equal(one.keys.length, 2 + 1); assert.deepEqual(one.keys.at(-1), [121, 0x20000]);
+  assert.equal(three.keys.length, 2 + 3);
+  assert.equal(await freeRoom(1400, { layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), null);
+  assert.equal(tooFull(1_700_000), false); assert.equal(tooFull(3_700_000), true);
 });

@@ -9,9 +9,9 @@ import { parseKey } from "../executor/front-input.js";
 import { readLayout } from "../executor/layout.js";
 
 const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", BARS = 46; // half of what Safari and Excalidraw keep at the top
-const LOOK_MS = 5000, SETTLE = 0.3, BRIEF = 0.12; // a lot that has come in is marked with frames until Escape: only for a moment while more follow
+const MOST_SCREENS = 40, LOOK_MS = 5000, SETTLE = 0.3, BRIEF = 0.12; // a lot that has come in is marked with frames until Escape: only for a moment while more follow
 
-/** The tab with Excalidraw comes to the front. Returns the middle of its board on the screen, or null when there is no such tab. */
+/** The tab with Excalidraw comes to the front. Returns the middle of its board on the screen and its width, or null when there is no such tab. */
 export async function showTab({ script = applescript } = {}) {
   try {
     const out = String(await script(`tell application "System Events" to set isOn to exists process "Safari"
@@ -30,7 +30,7 @@ end tell
 return ""`, { timeout: LOOK_MS }));
     const b = out.match(/-?\d+/g)?.map(Number);
     if (b?.length !== 4) return null;
-    return { x: Math.round((b[0] + b[2]) / 2), y: Math.round((b[1] + b[3]) / 2) + BARS };
+    return { x: Math.round((b[0] + b[2]) / 2), y: Math.round((b[1] + b[3]) / 2) + BARS, wide: b[2] - b[0] };
   } catch { return null; }
 }
 
@@ -47,6 +47,15 @@ export function boxOf(parts) {
 /** The point on the screen for a lot, so that the picture's middle `picture` lies on `middle`. */
 export const spot = (parts, picture, middle, zoom = 1) => { const b = boxOf(parts); return { x: Math.round(middle.x + (b.x - picture.x) * zoom), y: Math.round(middle.y + (b.y - picture.y) * zoom) }; };
 
+/** The box round everything in Excalidraw's clipboard text; null when it is something else, or empty. Runs inside JXA too: nothing from outside. */
+export function boundsOf(text) {
+  let all; try { all = JSON.parse(text); } catch { return null; }
+  if (!all || all.type !== "excalidraw/clipboard" || !Array.isArray(all.elements) || !all.elements.length) return null;
+  let x0 = Infinity, x1 = -Infinity;
+  for (const e of all.elements) { const xs = Array.isArray(e.points) && e.points.length ? e.points.map((p) => p[0]) : [0, e.width || 0]; for (const x of xs) { x0 = Math.min(x0, e.x + x); x1 = Math.max(x1, e.x + x); } }
+  return { width: x1 - x0, size: text.length };
+}
+
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
 function run(argv) {
   const a = JSON.parse(argv[0]);
@@ -58,16 +67,26 @@ function run(argv) {
     must(); $.CGEventPost($.kCGHIDEventTap, d); delay(0.03); $.CGEventPost($.kCGHIDEventTap, u); delay(0.05);
   };
   const to = (x, y) => { must(); $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(src, $.kCGEventMouseMoved, $.CGPointMake(x, y), 0)); delay(0.04); };
-  if (!a.file) { for (const [c, f] of a.keys) key(c, f); return 'ok'; }
-  const text = $.NSString.stringWithContentsOfFileEncodingError(a.file, $.NSUTF8StringEncoding, null);
-  if (text.isNil()) throw new Error('unreadable ' + a.file);
+  if (!a.file && !a.read) { for (const [c, f] of a.keys) key(c, f); return 'ok'; }
+  const text = a.read ? null : $.NSString.stringWithContentsOfFileEncodingError(a.file, $.NSUTF8StringEncoding, null);
+  if (text && text.isNil()) throw new Error('unreadable ' + a.file);
   const pb = $.NSPasteboard.generalPasteboard, saved = [], items = pb.pasteboardItems;
   for (let i = 0; i < (items.isNil() ? 0 : items.count); i++) {
     const it = items.objectAtIndex(i), types = it.types, kept = [];
     for (let j = 0; j < types.count; j++) { const t = types.objectAtIndex(j), d = it.dataForType(t); if (!d.isNil()) kept.push([t, d]); }
     saved.push(kept);
   }
+  let seen = 'ok';
   try {
+    if (a.read) {
+      pb.clearContents; const n = pb.changeCount;
+      for (const [c, f] of a.keys) key(c, f);
+      for (let i = 0; i < 30 && pb.changeCount === n; i++) delay(0.05);
+      key(a.esc[0], a.esc[1]);
+      const t = pb.stringForType($.NSPasteboardTypeString); seen = t.isNil() ? '' : ObjC.unwrap(t);
+      if (a.box) seen = JSON.stringify((${boundsOf})(seen));
+      return seen;
+    }
     pb.clearContents; pb.setStringForType(text, $.NSPasteboardTypeString);
     to(a.x - 1, a.y); to(a.x, a.y);
     key(a.v[0], a.v[1]); delay(a.settle);
@@ -99,6 +118,25 @@ export async function putParts(parts, at, { post = (arg) => jxa(JXA, [JSON.strin
 export async function fitTab(key = "shift+1", { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 10000 }), layout = readLayout } = {}) {
   try { await post({ app: SAFARI, keys: [parseKey(key, await layout())] }); return true; } catch { return false; }
 }
+
+/**
+ * Free room in the tab at full size: what the user has there already is not drawn over. It is measured by Excalidraw's own keys (all, copy), the
+ * clipboard comes back; then the view goes to the middle of it (Shift 1, Command 0) and as many screens to the right as it is wide (Shift Page Down).
+ * Returns what was there ({ width, size }), or null. `wide`: the width of the board on the screen.
+ */
+export async function freeRoom(wide, { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 20000 }), layout = readLayout } = {}) {
+  try {
+    const keys = await layout(), k = (s) => parseKey(s, keys);
+    const there = JSON.parse(String(await post({ app: SAFARI, read: true, box: true, keys: [k("cmd+a"), k("cmd+c")], esc: k("escape") })) || "null");
+    if (!there) { await post({ app: SAFARI, keys: [k("cmd+0")] }); return null; }
+    const screens = Math.min(MOST_SCREENS, Math.ceil((there.width / 2 + wide / 2) / wide));
+    await post({ app: SAFARI, keys: [k("shift+1"), k("cmd+0"), ...Array(screens).fill(k("shift+page_down"))] });
+    return there;
+  } catch { return null; }
+}
+
+/** Excalidraw's page keeps about 5 million characters; a drawing has 1.2 to 2 million (31 Dec 2026). Past that it saves no change any more, the user's own neither. */
+export const tooFull = (size) => size + 1_800_000 > 5_000_000;
 
 /**
  * Takes the strokes from the board out of sight to the tab until the board says it is done. `board`: a DrawingBoard that is drawing.
