@@ -70,3 +70,12 @@ test("a later step that knows no words, or names an app by its file, hides nothi
   await s.for(["Maps", "Calculator.app"], ""); await s.for("com.apple.calculator", ""); await s.for("Maps", "");
   assert.deepEqual(seen.map((x) => x.keep), [["maps", "calculator"]]);
 });
+
+test("\"as well\" keeps the app before in sight, and one they asked to open is not closed moments later", async () => {
+  let t = 1e6; const closed = [], keeps = [];
+  const s = new ClearStage({ op: async (n, a) => { keeps.push([...a.keep]); return { hidden: ["Calculator"], docked: [], apps: a.keep.includes("calculator") ? [] : [{ name: "Calculator", id: "com.apple.calculator" }], ms: 4 }; }, now: () => t, who: { apart: false, busy: false }, why: async () => null, close: async (a) => { closed.push(a.name); return true; }, timers: { setInterval: () => 1, clearInterval() {} } });
+  await s.for("Calculator", "Open the calculator."); t += 11_000;
+  await s.for("Chess", "Open the chess app as well."); assert.deepEqual(keeps.at(-1), ["calculator", "chess"]);
+  t += 11_000; await s.for("Maps", "Open Maps."); await s.finish(); assert.deepEqual(closed, []);
+  t += 11 * 60_000; await s.for("Notes", "Write the shopping list down."); await s.finish(); assert.deepEqual(closed, ["Calculator"]);
+});

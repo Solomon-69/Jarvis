@@ -8,6 +8,7 @@ import { keepsOpen, watchesMac } from "./keeps-open.js";
 import { exec } from "./native-tools/sh.js";
 
 const SAME_WORDS = 3, REST_MS = 3 * 60_000;
+const ASKED_MS = 10 * 60_000; // an app they asked for by name is only put out of sight that long: the calculator was closed 11 s after "Open the calculator" (31 Dec 2026)
 const DONE_MS = 4000, LOOK_MS = 2000, GIVE_UP_MS = 15 * 60_000;
 /** Never closed by itself: keep-awake, the Finder, Claude and Jarvis. */
 const STAYS = /^(?:com\.apple\.finder|com\.anthropic\.claudefordesktop|com\.solomon\.macpilot|com\.aboudjem\.sleepless)$/i, STAYS_BY_NAME = /^(?:finder|claude|jarvis|awayke|sleepless)$/i;
@@ -27,11 +28,12 @@ export async function loses(app) {
 /** The words are about the open windows themselves. */
 const WINDOWS = /\b(?:windows|side by side|split ?(?:screen|view)|next to each other|(?:left|right|top|bottom) (?:half|side|third|corner)|(?:on|to) the (?:left|right)|(?:other|all(?: the| my)?|every|these|those) (?:apps?|tabs?|windows?|programs?)|everything (?:open|else)|fen[êe]tres|ventanas|[àa] (?:gauche|droite)|izquierda|derecha)\b/i;
 /** Two apps are to be seen at the same time, or something goes from one to the other. */
-const TOGETHER = /\b(?:side by side|at the same time|at once|simultaneously|next to|beside|alongside|compare|both|together|copy|copies|drag|paste|transfer|c[ôo]te [àa] c[ôo]te|al lado)\b/i;
+const TOGETHER = /\b(?:side by side|at the same time|at once|simultaneously|next to|beside|alongside|compare|both|together|as well|aussi|también|copy|copies|drag|paste|transfer|c[ôo]te [àa] c[ôo]te|al lado)\b/i;
 /** What stands in front belongs to the task. */
 const HERE = /\b(?:this|these|here|that (?:page|text|picture|file|window|mail|email|message)|on (?:the|my) screen|selected|selection|ceci|cette|ici|esto|esta|aqu[ií])\b/i;
 /** The words go on from the task before. */
-const GOES_ON = /^(?:and|then|also|now|ok(?:ay)?|good|great|perfect|thanks|thank you|yes|no|that|instead|but|et|puis|maintenant|y|ahora)\b|\b(?:it|its|them|there|same|too|again|back|instead)\b/i, HEAD = 6;
+const GOES_ON = /^(?:and|then|also|now|ok(?:ay)?|good|great|perfect|thanks|thank you|yes|no|that|instead|but|et|puis|maintenant|y|ahora)\b|\b(?:it|its|them|there|same|too|again|back|instead|as well|another|aussi|también)\b/i, HEAD = 6;
+const OPENS = /^(?:please |now |then |and |also )*(?:open|launch|start|bring up|show me|ouvre[rz]?|lance[rz]?|abre|abra|öffne)\b/i;
 const PLAYERS = /^(?:music|spotify|podcasts|com\.apple\.(?:music|podcasts)|com\.spotify\.client)$/i, PLAYS = /\b(?:play|pause|resume|skip|next (?:song|track)|previous (?:song|track)|shuffle|song|music|joue|musique|pon|m[úu]sica)\b/i;
 
 /** Apps that the words name for certain, so that nothing has to be waited for. "browser": the one this Mac uses. */
@@ -52,7 +54,7 @@ const grown = (a, b) => { const x = wordsOf(a), y = wordsOf(b), n = Math.min(SAM
 
 export class ClearStage {
   /** `op(name, args)`: the helper; `on()`: the setting. */
-  constructor({ op, on = () => true, now = Date.now, who = hands, log = () => {}, browser = async () => "Safari", close = null, working = () => false, why = loses, timers = globalThis }) { Object.assign(this, { op, on, now, who, log, browser, close, working, why, timers, away: new Map(), words: null, apps: [], at: 0 }); }
+  constructor({ op, on = () => true, now = Date.now, who = hands, log = () => {}, browser = async () => "Safari", close = null, working = () => false, why = loses, timers = globalThis }) { Object.assign(this, { op, on, now, who, log, browser, close, working, why, timers, away: new Map(), asked: new Map(), words: null, apps: [], at: 0 }); }
 
   /** A request begins, or is heard a little further: what its words name for certain need not be waited for. */
   async begin(words) {
@@ -69,6 +71,7 @@ export class ClearStage {
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
     Object.assign(this, { words, at: this.now() });
     if (names.length > 1) this.joined = names; else if (first || (names[0] && !this.joined?.includes(names[0]))) this.joined = null; // parts that run at the same time: one that opens its app must not hide the others'
+    for (const n of names) if (OPENS.test(words)) this.asked.set(n, this.at);
     const now = names.length === 1 ? names[0] : null, both = !!this.joined || TOGETHER.test(words); // the one that is worked in; the task's other apps come back when it is their turn
     if (!first && this.cleared && names.every((n) => this.apps.includes(n)) && (both || !now || now === this.front)) return false;
     this.apps = [...new Set([...this.apps, ...names])];
@@ -113,6 +116,8 @@ Object.assign(ClearStage.prototype, {
     for (const a of some) {
       if (this.at !== begun) { this.away.set(low(a.name), a); continue; } // the next task has begun: first that
       if (this.apps.includes(low(a.name)) || this.apps.includes(IDS[low(a.id)] ?? low(a.id)) || low(this.words).includes(low(a.name))) { this.away.set(low(a.name), a); continue; } // perhaps after the next task
+      const askedAt = this.asked.get(low(a.name)) ?? this.asked.get(IDS[low(a.id)] ?? low(a.id));
+      if (this.now() - (askedAt ?? -Infinity) < ASKED_MS) { this.away.set(low(a.name), a); stay.push(`${a.name} (they asked for it a moment ago)`); continue; }
       const why = await this.why(a).catch(() => "nobody knows what it is doing");
       if (why) { stay.push(`${a.name} (${why})`); continue; }
       if (await this.close(a).catch(() => false)) closed.push(a.name); else stay.push(`${a.name} (it would lose something)`);
