@@ -12,7 +12,16 @@ const VERBS = new Set(("open close quit find search look google make create writ
   + "abre cierra busca encuentra pon crea escribe añade borra mueve copia lee muestra dime sube baja öffne schließe suche finde erstelle schreibe spiele zeige").split(" "));
 const DICTATION = /\b(?:note|saying|says|that says|write|type|remind|reminder|message|email|mail|text|tweet|post|reply|send|tell (?!me)|draft|called|named|how to|écris|dis à|rappelle|escribe|recuérdame|schreibe)\b/i;
 const HANGING = new Set("and or but so then the a an my your his her their our this that these those to for of with in at by from into about as if when while because which who is are was be um uh like called named saying no wait actually can could please not all any some every".split(" "));
-const TAKE_BACK = /[\s,.;]*\b(?:no,? (?:wait|weight|sorry)|(?:oh )?wai?t,? no|wait,? (?:not that|actually)|scratch that|never ?mind(?: that)?|cancel that|not that|i mean|i meant|sorry,? (?:i mean|no)|actually)\b[\s,.;:]*(?:i (?:mean|meant)\b[\s,]*)?/i;
+const TAKE_BACK = /[\s,.;]*\b(?:no,? (?:wait|weight|sorry)|(?:oh )?wai?t,? no|wait,? (?:not that|actually)|scratch that|never ?mind(?: that)?|cancel that|not that|(?<!\b(?:what|that|which) )(?:i mean|i meant)|sorry,? (?:i mean|no)|actually)\b[\s,.;:]*(?:i (?:mean|meant)\b[\s,]*)?/i;
+// "Make it quieter. No, darker", "Open notes, no reminders": a "no" turns the words round only after a pause, and only when what follows can take
+// the place of what was said before it (turn). The second kind, without a comma, only between two names to open.
+const NO = /[,.;:!?…]\s+(?:(?:oh|uh|um|er)[\s,]+)?(?:no[,.]\s+|no\s+(?=\S+(?:\s+\S+){0,2}[.!?]*$))(?!(?:or|and|but|maybe|thanks|thank|problem|worries|need|idea|matter|rush|hurry|sound|ads|more|one)\b)/i;
+const NAME_ONLY = /^(?:please )?(?:open(?: up)?|launch|show(?: me)?|go to|switch to)\s+(?!an?\b|new\b)\S+(?:\s+\S+){0,2}$/i, WITH_COMMA = /no[,.]\s+$/i, YES = /\b(?:yes|or|say|said|says)$/i;
+// "No, darker I meant", "…, Notes I meant": said behind the words it belongs to, it is put before them.
+const MEANT = /((?:^|[\s,.;])no,?\s+[^,.;!?]{1,40}?)[\s,]+(?:(?:is|that's|is that) what )?i (?:meant|mean)([.!?]*)$/i, MEANT_BARE = /([,.;]\s+)((?!(?:not|no|what|that|which|this)\b)[^\s,.;!?]+(?:\s(?!(?:what|that|which)\b)[^\s,.;!?]+){0,2})\s+(?:is what )?i meant([.!?]*)$/i;
+const meant = (t) => t.replace(MEANT, "$1$2").replace(MEANT_BARE, "$1no wait $2$3");
+const NUMBER = /\d+|\b(?:zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i;
+const VERB = /^((?:please )?(?:search (?:youtube |google |wikipedia |amazon )?for|look up|look for|go to|go on|turn (?:on|off|up|down)|switch to|play|open(?: up)?|launch|start|close|quit|visit|show(?: me)?|find|click(?: on)?|press|google|watch|make (?:it|this|that|them|the \S+(?: \S+)?(?=\s\S+$))))\s+/i;
 const bare = (w) => String(w ?? "").toLowerCase().replace(/’/g, "'").replace(/^[,.;:!?…]+|[,.;:!?…]+$/g, "");
 const words = (t) => String(t ?? "").trim().split(/\s+/).filter(Boolean);
 const trim = (t) => String(t).replace(/^[\s,.;:!?…]+|[\s,;:.…]+$/g, "").trim();
@@ -55,23 +64,33 @@ function cut(text) {
 
 // "No wait, Notes instead" after "open Safari": "open Notes". Words that ask for something themselves stand alone.
 function corrected(was, now) {
-  const t = trim(now).replace(/[\s,]+(?:instead|rather)\b/i, "").replace(/^(?:not \S+,? (?:but )?)/i, "").trim();
+  const t = trim(now).replace(/[\s,]+(?:instead|rather)\b/i, "").replace(/^(?:not \S+,? (?:but )?)/i, "").replace(/^(?:just|only)\s+/i, "").replace(/\s+i$/i, "").trim();
   if (!t || hangs(t)) return null;
   if (asks(t)) return t;
   const num = /^(?:to )?(\d+|zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i.exec(t);
   if (num && /\d+|\b(?:zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b/i.test(was)) return was.replace(/(?:\d+|\b(?:zero|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|a hundred)\b)(?!.*\d)/i, num[1]) + t.slice(num[0].length);
-  const verb = /^((?:please )?(?:search (?:youtube |google |wikipedia |amazon )?for|look up|look for|go to|go on|turn (?:on|off|up|down)|switch to|play|open(?: up)?|launch|start|close|quit|visit|show(?: me)?|find|click(?: on)?|press|google|watch))\s+/i.exec(was);
+  const verb = VERB.exec(trim(was));
   // "Search for lemon cake on YouTube, actually, carrot cake": still on YouTube.
   const where = /\s(?:on|in)\s+(?:youtube|google|wikipedia|github|amazon|reddit|maps|safari|notes)$/i, tail = where.test(t) ? "" : where.exec(trim(was))?.[0] ?? "";
   const all = t.replace(/^(?:for|to|on)\s+/i, ""), first = trim(cut(`find ${all}`)[0] ?? "").replace(/^find /, "");
   return verb ? `${verb[1]} ${first}${tail}${all.slice(first.length)}` : t;
 }
 
+/** Where the words are turned round, and by how many letters: as a match of TAKE_BACK, or null. */
+function turn(rest, lost) {
+  const plain = TAKE_BACK.exec(rest), no = NO.exec(rest);
+  if (!no || (plain && plain.index <= no.index)) return plain;
+  const before = trim(rest.slice(0, no.index)), after = trim(rest.slice(no.index + no[0].length)), was = trim(cut(before).at(-1) ?? lost ?? "");
+  if (!was || !after || dictates(was) || YES.test(before) || (!WITH_COMMA.test(no[0]) && !NAME_ONLY.test(was))) return plain;
+  const fits = asks(after) || VERB.test(was) || (NUMBER.test(was) && NUMBER.test(words(after)[0]));
+  return fits ? no : plain;
+}
+
 /** { parts: [{ text, over }], back }: `back` says that the last part was taken back and nothing has come in its place yet. */
 export function parts(text) {
-  let rest = String(text ?? "").trim(), done = [], back = false;
+  let rest = meant(String(text ?? "").trim()), done = [], back = false;
   for (let guard = 0; guard < 6; guard++) {
-    const m = TAKE_BACK.exec(rest);
+    const m = turn(rest, done.lost);
     const before = m ? rest.slice(0, m.index) : rest;
     if (!m || (!trim(before) && !done.length)) { // nothing to take back: "Actually, open Notes"
       if (m) { rest = rest.slice(m.index + m[0].length); continue; }

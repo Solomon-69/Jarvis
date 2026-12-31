@@ -60,9 +60,9 @@ export class Ahead {
   }
 
   open(a, it, app) {
-    const first = !a.opened.length, o = { q: it.q, it: it.it, about: it.about, words: it.words, from: it.from, url: it.url ?? google(it.q), url0: it.url, open: it.open, app: it.app ?? app, at: this.now() };
+    const first = !a.opened.length, o = { q: it.q, it: it.it, about: it.about, words: it.words, from: it.from, url: it.url ?? google(it.q), url0: it.url, open: it.open, app: it.app ?? app, at: this.now(), behind: !!(it.open && a.behind(it.words)) };
     a.opened.push(o);
-    const place = !!(it.url || it.open), what = it.open ? { name: "show_app", args: { app: it.open, ...(a.behind(it.words) && { behind: true }) } } : { name: "search_tab", args: { url: o.url, ...(o.app && { app: o.app }), ...(first && { first }) } };
+    const place = !!(it.url || it.open), what = it.open ? { name: "show_app", args: { app: it.open, ...(o.behind && { behind: true }) } } : { name: "search_tab", args: { url: o.url, ...(o.app && { app: o.app }), ...(first && { first }) } };
     this.log(`voice ahead: ${place ? "opens" : "looks up"} "${o.q.slice(0, 60)}"`);
     a.idle = Promise.all([a.idle, first ? a.after : null]).then(async () => {
       if (o.gone) return;
@@ -84,7 +84,7 @@ export class Ahead {
   }
 
   /** Was this search, which Jarvis would do as a part of the sentence, opened already? */
-  covers(t, words) { const w = wordsOf(words).map(bare).join(" "); return !!t.ahead?.opened.some((o) => !o.gone && w.includes(wordsOf(o.it).map(bare).join(" "))); }
+  covers(t, words) { const w = wordsOf(words).map(bare).join(" "); return !!t.ahead?.opened.some((o) => !o.gone && !o.behind && o.result?.ok !== false && w.includes(wordsOf(o.it).map(bare).join(" "))); }
   some(t) { return !!t.ahead?.opened.some((o) => !o.gone); }
 
   /** For the agent: what is open, or (`fresh`) what is so since it was told last. "" when there is nothing to say. */

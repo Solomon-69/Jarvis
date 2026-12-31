@@ -4,7 +4,7 @@
 // silenced before the words are read. What is uncertain or too short to tell stays in. Another person comes in by saying "Jarvis".
 // A voiceprint (192 numbers) is kept in memory only, never on disk and never sent. Measured on 26 real people: no piece of the user's own
 // voice lost, about nine of ten pieces of other people noticed (Notes/Voiceprint.md).
-import { saysOwn } from "./called.js";
+import { isCalled, saysOwn } from "./called.js";
 import { AVERAGE } from "./average-voice.js";
 
 const RATE = 16000;
@@ -129,7 +129,7 @@ export class Whose {
     if (!said.length) return;
     const was = this.user;
     const like = was ? said.map((v) => likeness(v, was.own)).sort((a, b) => a - b)[said.length >> 1] : 0, same = was && like >= ALIKE;
-    if (was && this.sure && !same && !NAMED.test(one.text)) return; // not the user, and not called by name: nothing to learn from
+    if (was && this.sure && !same && !Whose.named(one.text)) return; // not the user, and not called by name: nothing to learn from
     const seed = same ? was.own : said[0], more = said.filter((v) => likeness(v, seed) >= ALIKE);
     if (!more.length) return;
     this.user = person([...(same ? was.pieces : []), ...more].slice(-POOL));
@@ -163,5 +163,5 @@ export class Whose {
   answersCall(from) { return from >= this.called - RATE && from <= this.called + SHORTLY && this.handOver(); }
 
   /** Words of somebody else count when they call Jarvis by its name. */
-  static named(text) { return NAMED.test(String(text ?? "")) || saysOwn(text); }
+  static named(text) { return NAMED.test(String(text ?? "")) || saysOwn(text) || isCalled(text); }
 }

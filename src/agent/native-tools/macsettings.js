@@ -1,5 +1,6 @@
 // mac_settings: open a page of System Settings by name, or set the sound volume, without clicking through menus. The
 // switches on a page are then pressed like any other app's (click on System Settings).
+import { levelChanged } from "../levels.js";
 import { platform } from "../../platform/index.js";
 import { exec, osascript } from "./sh.js";
 import { saidWords } from "../../rules/index.js";
@@ -41,6 +42,7 @@ export const MAC_SETTINGS_PROPERTIES = {
 async function setVolume(v, run, said) {
   const s = String(v).trim().toLowerCase().replace(/%$/, "");
   const now = "set s to get volume settings\nreturn (output volume of s as text) & \",\" & (output muted of s as text)";
+  const before = "set before to (output volume of (get volume settings)) as text"; // for "back to how it was" (levels.js)
   let set;
   if (/^\d{1,3}$/.test(s) && said.length) {
     const is = Number.parseInt(await osascript("output volume of (get volume settings)", 8000, run).catch(() => ""), 10), no = against("volume", Number(s), is, said);
@@ -52,8 +54,9 @@ async function setVolume(v, run, said) {
   else if (s === "mute") set = "set volume with output muted";
   else if (s === "unmute") set = "set volume without output muted";
   else return { text: "error: volume must be 0 to 100, up, down, mute or unmute" };
-  const [level, muted] = (await osascript(`${set}\n${now}`, 8000, run)).trim().split(",");
+  const [level, muted, was] = (await osascript(`${before}\n${set}\n${now} & "," & before`, 8000, run)).trim().split(",");
   if (!/^\d+$/.test(level)) return { text: "error: this sound output has no volume the Mac can set (an external display or audio interface sets its own)" };
+  if (set) levelChanged("volume", Number.parseInt(was, 10), Number(level));
   return { text: `ok: the volume is ${level}%${muted === "true" ? ", muted" : ""}` };
 }
 

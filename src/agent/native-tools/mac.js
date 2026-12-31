@@ -1,5 +1,6 @@
 // mac: things macOS does by itself with one command, so no window is read and no model is asked: what runs, battery, space, address,
 // windows side by side, desktops, screenshots, the clipboard, keep awake, lock. Each action reads back what it did before it says "ok".
+import { levelChanged } from "../levels.js";
 import { SYSTEM } from "./mac-system.js";
 import { clearStageOf } from "../clear-stage.js";
 import { tidyOf } from "../tidy.js";
@@ -164,10 +165,12 @@ async function bright({ to = "up" }, { rt }) {
     const no = against("screen brightness", percent, is * 100);
     if (no) return { text: no };
     const { now } = await helper(rt)("brightness", { step: want - is });
+    levelChanged("brightness", is * 100, now * 100);
     if (Math.abs(now - want) > 0.03) return { text: `error: the brightness is ${Math.round(now * 100)} percent, not ${Math.round(want * 100)}` };
     return ok(`The screen brightness is ${Math.round(now * 100)} percent, from ${Math.round(is * 100)}.`);
   }
   const { was, now } = await helper(rt)("brightness", { step: to === "down" ? -0.125 : 0.125 });
+  levelChanged("brightness", was * 100, now * 100);
   if (Math.abs(now - was) < 0.01) return ok(to === "down" ? "The screen is as dark as it goes." : "The screen is as bright as it goes already.");
   return ok(`The screen is ${to === "down" ? "darker" : "brighter"}: ${Math.round(now * 100)} percent, from ${Math.round(was * 100)}.`);
 }

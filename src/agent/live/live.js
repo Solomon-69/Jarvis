@@ -18,6 +18,7 @@ const QUIET = { hold: 0, press: 140, open: 180, ends: 240, think: 240, guess: 45
 const PRESSES = new Set(["first_rule", "press_here", "press_named"]); // a press cannot be taken back
 /** Closes or hides many things at once: never begun while somebody may still be saying which ones, for nobody can take it back. */
 const sweeps = (c) => c.name === "close_opened" || (c.name === "mac" && /^(?:close_all|hide_all|force_quit)$/.test(c.args?.do ?? "") && !c.args.only);
+const PUTS_RIGHT_MS = 15_000, SAYS_NO = /^\W*(?:(?:oh|uh|um|er)\W+)?(?:no|nope|sorry|wait|i meant?)\b/i; // a sentence that puts right the one before it
 const LIGHT = new Set(["show_app", "web_go", "show_place"]); // opening something is never weighty, whatever it is called: Font Book
 const HEAD = 3, TAIL = 2; // words by which a part is found again, and by which the end of a sentence is known
 const LAST_MS = 9000, READ_MS = 450; // how long the agent is held back while the words are being read (understand.js)
@@ -46,7 +47,8 @@ export class Live {
     this.takes.set(take, t);
     this.latest = t;
     Object.assign(t, { at: this.now(), text, raw, final, quiet, first });
-    const { parts: heard, back } = parts(text), list = t.agentRun ? this.since(t, this.widen(heard)) : this.widen(this.clearer(t, heard));
+    if (!t.did.length && !t.agentRun && !t.join) this.joins(t, text);
+    const { parts: heard, back } = parts(t.join ? t.join + text : text), list = t.agentRun ? this.since(t, this.widen(heard)) : this.widen(this.clearer(t, heard));
     if (!first && !asks(list[0]?.text ?? "") && !leadsTo(list[0]?.text ?? "") && !t.did.length) return t; // talk that asks for nothing is not for Jarvis
     this.timers.clearTimeout(t.timer);
     const last = list.at(-1)?.text ?? "";
@@ -60,6 +62,16 @@ export class Live {
     this.lookAhead(t);
     this.go(t);
     return t;
+  }
+
+  // "Make it quieter." was done, and "No, darker, I meant" came as a sentence of its own: it puts right the last thing done (31 Dec 2026).
+  joins(t, text) {
+    const last = this.last;
+    if (!last || this.now() - last.at > PUTS_RIGHT_MS || !SAYS_NO.test(text)) return;
+    const join = `${last.text.replace(/[\s,.;:!?…]+$/, "")}, `, now = parts(join + text).parts;
+    if (now.length !== last.did.length || same(now.at(-1).text, last.did.at(-1).words) || !this.plan(now.at(-1).text, {})) return;
+    Object.assign(t, { join, did: last.did.slice(), kept: last.did.length - 1 });
+    this.last = null;
   }
 
   // "Open Song Maker, … and stop the music when I clap": no part is done by itself any more, but the page that was named stays open.
@@ -81,7 +93,7 @@ export class Live {
     const part = (words) => t.list.findIndex((p, i) => i >= t.did.length && plainText(p.text).includes(plainText(words))), next = t.list[t.did.length];
     const mine = (words) => !t.agentRun && part(words) === t.did.length && !!this.plan(next.text, this.place(t, t.did.length));
     const behind = (words) => !!t.agentRun || t.list.slice(t.did.length, Math.max(t.did.length, part(words))).some((p) => asks(p.text));
-    this.ahead.heard(t, t.text, { behind, at: here, quiet: t.quiet, final: t.final, after: t.idle, own: (words) => mine(words) || t.did.some((d) => d.calls.some((c) => c.name === "web_go") && plainText(d.words).includes(plainText(words))) });
+    this.ahead.heard(t, t.text, { behind, at: here, quiet: t.quiet, final: t.final, after: t.idle, own: (words) => mine(words) || t.did.some((d) => d.calls.some((c) => c.name === "web_go" || c.name === "show_app") && plainText(d.words).includes(plainText(words))) });
   }
 
   // Words no pattern knows, read by the Mac's own language model (understand.js): "pull up my calendar and then notes" is two parts Jarvis does
@@ -210,7 +222,7 @@ export class Live {
     if ((plan?.whole || WEIGHTY.test(p.text)) && plan && !t.did[i] && !light) return false; // prepared by nothing: a plain command takes no time once the sentence is over
     if (plan && !light && dictates(p.text)) return false; // the words to write are still coming
     if (!plan) return this.think(t, i);
-    if (plan.calls.length === 1 && plan.calls[0].name === "web_go" && this.ahead?.covers(t, p.text)) { t.did[i] = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: [], result: { ok: true, text: "Done." } }; return true; }
+    if (plan.calls.length === 1 && /^(?:web_go|show_app)$/.test(plan.calls[0].name) && !t.did[i] && this.ahead?.covers(t, p.text)) { t.did[i] = { words: p.text, key: keyOf(plan.calls), at: plan.at, calls: [], result: { ok: true, text: "Done." } }; return true; }
     const was = t.did[i];
     // Another address in the same tab takes the place of the first: closing that tab before would only flicker.
     const again = was && [was.calls, plan.calls].every((c) => c.length === 1 && c[0].name === "web_go");
@@ -281,7 +293,7 @@ export class Live {
     this.timers.clearTimeout(t.timer);
     this.takes.delete(take);
     this.ahead?.drop(t);
-    this.shorten(t, 0);
+    this.shorten(t, t.kept ?? 0); // what the sentence before it had done stays
   }
 
   /** Words that turned out to be others talking: what was begun of them, without the name, is taken back. */
@@ -320,7 +332,8 @@ export class Live {
     if (!t.did.length) return this.ahead?.some(t) ? { rest: text, did: [], idle: t.ahead.idle, note: this.noteOf(t) } : null;
     this.where = { at: this.place(t, t.did.length), time: this.now() };
     const end = t.did.at(-1), there = end.calls.length === 1 && end.calls[0].name === "web_go" ? end.calls[0].args.url : null; // the page is looked at once, at the end
-    if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words) }; }).catch(() => {});
+    if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words), undo: end.result.undo }; }).catch(() => {});
+    this.last = t.did.length === t.list.length ? { text: t.join ? t.list.map((p) => p.text).join(", ") : t.text, did: t.did, at: this.now() } : null;
     const rest = [this.grown(t, end), ...t.list.slice(t.did.length).map((p) => p.text)].filter(Boolean).join(", then ");
     return { rest, did: t.did.map((d) => d.words), idle: t.idle, note: this.noteOf(t), verdict: () => { const bad = t.did.find((d) => d.result && !d.result.ok); return bad ? { ok: false, text: bad.result.text } : { ok: true, text: t.did.map((d) => d.result?.text).filter(Boolean).at(-1) ?? "Done." }; } };
   }

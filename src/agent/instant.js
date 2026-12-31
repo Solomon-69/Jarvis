@@ -15,7 +15,7 @@ import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
 import { plainWords } from "./plain-words.js"; import { closesItself, manyPlan } from "./many-apps.js"; import { heardNames, plainSpeech } from "./plain-speech.js";
 import { clockAnswer, instantWords } from "./instant-words.js";
-import { aboutAnswer } from "./about.js";
+import { aboutAnswer } from "./about.js"; import { backToLevel } from "./levels.js";
 import { followUp } from "./instant-follow.js";
 import { macPlan } from "./instant-mac.js";
 import { loosePlan } from "./instant-loose.js";
@@ -95,6 +95,8 @@ function single(t, find, prev) {
     return { rounds: [[call("system_appearance", { mode })]], check: last("Done.") };
   }
   if (/^(?:toggle|switch) (?:the )?appearance$/i.test(t)) return { rounds: [[call("system_appearance", { mode: "toggle" })]], check: last("Done.") };
+  const level = backToLevel(t);
+  if (level) return { rounds: [[level]], check: last("Done.") };
   const vol = (v) => ({ rounds: [[call("mac_settings", { volume: String(v) })]], check: last("Done.") });
   if ((m = /^(?:set |turn |change |put )?(?:the )?(?:sound )?volume (?:to |at )?(\d{1,3})\s*(?:%|per ?cent)?$/i.exec(t)) && Number(m[1]) <= 100) return vol(m[1]);
   // "your": Jarvis's own voice, not the sound of the Mac.

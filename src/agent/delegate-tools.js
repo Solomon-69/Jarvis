@@ -8,6 +8,7 @@ import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index
 import { quickest } from "../fast/quickest.js"; import { watched } from "./opened.js";
 import { withRules } from "../rules/index.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
+import { surelyInFront } from "./in-front.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { appOfAddress, throughApp } from "../maps/app-links.js"; import { cloudAppFor, cloudNote } from "./cloud-game.js";
@@ -155,6 +156,10 @@ export class DelegateTools {
       });
     }, { reset: false, ...(front ? { exclusive: true } : { app: String(app) }), label: `${CLIENT} open_app ${app}${front ? " (foreground)" : ""}` });
     if (cloud) { stage.is(cloud); return text(cloudNote(app)); }
+    if (front && stage.on && !hands.apart) {
+      const up = await surelyInFront(app, () => this.queued(() => withRules(this.rules, () => openApp(String(app), { front: true })), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} once more (foreground)` })).catch((e) => { this.rt.log?.(`open_app: look at ${app}: ${e.message}`); return { ok: null }; });
+      if (up.ok === false) return text(`error: ${app} is open, but ${up.front ?? "another app"} is in front. Bring ${app} up before you say it is done.`, true);
+    }
     return text(front ? `ok: ${app} is now the front app` : `ok: ${app} is running in the background`);
   }
 
