@@ -49,11 +49,11 @@ test("the AI is given the drawing tool alone, and told never to make the picture
   assert.match(BOARD_NOTE, /Never make the picture yourself/);
 });
 
-test("without a good photo it says so, and thinks one up only for what no photo can show", async () => {
+test("without a good photo it says so, and never thinks a picture up, not even a dragon", async () => {
   let asked = 0;
   const board = () => ({ closed: false, tell() {}, ready: Promise.resolve(), next: async () => null, on() {} }), rt = { designer: { ask: async () => { asked++; return ""; } } };
-  const r = await runDraw({ subject: TIGER }, { rt, program: "x", open: board, find: async () => [], get: async () => null });
-  assert.match(r.text, /^error: no good free photo of tiger/); assert.equal(asked, 0);
+  for (const subject of [TIGER, "a dragon"]) assert.match((await runDraw({ subject }, { rt, program: "x", open: board, find: async () => [], get: async () => null })).text, /^error: no good free photo of (?:tiger|dragon)/);
+  assert.equal(asked, 0);
 });
 
 test("No Thanks is a button's name, and a press that is corrected presses the second one", () => {

@@ -6,7 +6,6 @@ import { isClaude } from "../../claude-control.js";
 import { mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
-import { design } from "../../drawing/design.js";
 
 /** The pointer's colours while Claude or Codex has the Mac, as everywhere (BrandPalette.orangeMark, blackMark); empty is Jarvis's blue. */
 const ORANGE = "ffd3bd,e88a68,d97757,c6552f,431a08", BLACK = "c9c9d0,4a4a52,26262b,0e0e11,000000";
@@ -24,13 +23,12 @@ export const DRAW_HELP = "- `draw_picture`: `{subject, place?, style?}` — draw
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, style: { type: "string" }, same: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
-const IMAGINED = /\b(?:dragons?|unicorns?|fair(?:y|ies)|mermaids?|monsters?|aliens?|goblins?|trolls?|wizards?|witch(?:es)?|ghosts?|el(?:f|ves)|dwar(?:f|ves)|phoenix|griffins?|centaurs?|giants?|angels?|demons?|vampires?|werewol(?:f|ves)|zombies?|superhero(?:es)?|spaceships?|ufos?|magic(?:al)?|enchanted|imaginary|flying (?:cat|dog|pig|horse|elephant|car|carpet)s?)\b/i;
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
 const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 
-const from = (p) => (p.own ? "after a picture it thought up itself, because it found no photo" : `copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
+const from = (p) => (`copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
 export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [] }) {
@@ -148,10 +146,6 @@ async function drawOnce({ subject, place = "full", change, style: wanted, same }
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
   chosen ??= await choose(board, subject, { signal, log, used, failed, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
-  if (!chosen && !signal?.aborted && !board.closed && IMAGINED.test(subject)) { // no photo can exist of it; of anything else the user is told that none was found
-    agent?.emit?.({ type: "aside", text: `I found no good photo of ${bare(subject)}, so I'm thinking one up. Give me half a minute.`, beside: true }); // the board stays empty that long
-    chosen = await design(rt, subject, { signal });
-  }
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.crashed) return { crashed: true, text: CRASHED };
   if (board.closed) return { text: "error: the drawing window was closed" };

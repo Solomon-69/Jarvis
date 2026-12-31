@@ -12,9 +12,8 @@ test("asked how it drew, Jarvis knows the drawing is meant", () => {
   assert.equal(howAsked({ drawn: { picture: photo, at: Date.now() - 2 * 3_600_000 } }, "How did you draw that?"), null, "long ago");
 });
 
-test("the answer is the truth: a copied photo, a picture thought up, or a change of its own", () => {
+test("the answer is the truth: a copied photo or a change of its own", () => {
   assert.match(howDrawn({ picture: photo }), /copied a free photo.*Chinstrap penguin.*A\. Painter.*Wikimedia Commons/);
   assert.doesNotMatch(howDrawn({ picture: photo }), /isn't in the photo/);
   assert.match(howDrawn({ picture: photo, wishes: ["Give it a red scarf"] }), /isn't in the photo/);
-  assert.match(howDrawn({ picture: { own: true } }), /found no good photo.*thought the picture up myself/);
 });

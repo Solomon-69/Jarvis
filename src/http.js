@@ -16,7 +16,6 @@ import { HiddenAgents } from "./channel/hidden.js";
 import { HiddenClaude } from "./channel/claude-hidden.js";
 import { Talker } from "./channel/claude-talker.js";
 import { CHANGE_MS, CHANGE_PROMPT } from "./drawing/change.js";
-import { DESIGN_MODEL, DESIGN_MS, DESIGN_PROMPT } from "./drawing/design.js";
 import { STYLE_MS, STYLE_PROMPT } from "./drawing/style.js";
 import { PLACE_MODEL, placePrompt } from "./agent/geoguessr/place.js";
 import { CodexTalker, Talkers } from "./channel/codex-talker.js";
@@ -118,7 +117,6 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   // Answers questions while the other session works; ready from the first step of a task on.
   runs.talker = new Talkers(new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "talk"), model: () => runs.claude.model(agentSettings(rt)), log: (m) => rt.log(m) }), new CodexTalker({ codex: runs.agents.get("codex"), log: (m) => rt.log(m) }));
   rt.changer = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "change"), model: () => PLACE_MODEL, prompt: CHANGE_PROMPT, fresh: 4, wait: CHANGE_MS, log: (m) => rt.log(m) }); // what is to be different in a drawing (drawing/change.js)
-  rt.designer = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "design"), model: () => DESIGN_MODEL, prompt: DESIGN_PROMPT, fresh: 1, wait: DESIGN_MS, log: (m) => rt.log(m) }); // a picture of what there is no photo of (drawing/design.js)
   rt.styler = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "style"), model: () => PLACE_MODEL, prompt: STYLE_PROMPT, fresh: 6, wait: STYLE_MS, log: (m) => rt.log(m) }); // the manner of a painter in numbers (drawing/style.js)
   rt.placer = new Talker({ bin: () => (runs.claude.child ? runs.claude.bin() : null), env: () => runs.claude.childEnv(), dir: join(runs.claude.dir, "place"), model: () => PLACE_MODEL, prompt: () => placePrompt(), effort: "medium", fresh: 1, log: (m) => rt.log(m) }); // the first judgement of a GeoGuessr round (geoguessr/place.js)
   rt.talker = runs.talker; // the clock of a GeoGuessr round asks it for a place (geoguessr/clock.js)
@@ -230,7 +228,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     runs.agents.sync();
     keepLearning(rt);
   });
-  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.talker.stop(); rt.placer.stop(); rt.changer.stop(); rt.styler.stop(); rt.designer.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.talker.stop(); rt.placer.stop(); rt.changer.stop(); rt.styler.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

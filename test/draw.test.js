@@ -1,4 +1,3 @@
-import { svgOf } from "../src/drawing/design.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
@@ -122,14 +121,6 @@ test("a photo of something else that only has the name in its title is not drawn
   const got = await choose(board, "a horse in a field", { find: async (s) => (asked.push(s), list[s]), get: async () => Buffer.from("x") });
   assert.equal(got.picture.title, "Brown horse"); assert.deepEqual(asked, ["a horse in a field", "horse"]);
   assert.equal(await choose({ next: async () => ({ scores: [1], other: [true] }), tell() {} }, "a horse", { find: async () => [pic("Thunder Horse")], get: async () => Buffer.from("x") }), null);
-});
-
-test("what there is no photo of is thought up and drawn on the same board", async () => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000">${"<path d='M0 0L9 9'/>".repeat(40)}</svg>`;
-  const b = pretend((a, say) => { if (a.picture) say({ event: "done" }); }), said = [], agent = { emit: (e) => said.push(e.text) }, rt = { designer: { ask: async () => `Here: ${svg} There.` } };
-  assert.equal((await runDraw({ subject: "a dragon" }, { rt, agent, open: b.open, ...sources, find: async () => [] })).text, "ok: Here is your dragon.");
-  assert.equal(Buffer.from(b.told.find((a) => a.picture).picture, "base64").toString(), svg); assert.match(agent.did[0].steps[0], /thought up itself/); assert.match(said[0], /thinking one up/);
-  assert.equal(svgOf(svg.replace("<path", "<script>x</script><path")), null); assert.equal(svgOf(svg.replace("<path", "<path onload=x")), null); assert.equal(svgOf("<svg>cut off"), null);
 });
 
 test("a photo that hardly fits is not taken while better ones are on the way", async () => {
