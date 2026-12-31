@@ -1,7 +1,7 @@
 // Round r12, 27 Dec 2026: a table in TextEdit was changed by clicks at guessed places and came out wrong; a button to be pressed six times was refused twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runTextEdit } from "../src/agent/native-tools/iwork.js";
@@ -94,4 +94,19 @@ test("where no script may talk to TextEdit, a new page is made as a file instead
   assert.match((await runTextEdit({ action: "write_document", text: "Pack\nsocks" }, d)).text, /Documents\/Pack 2\.txt/); // never over another one
   const named = await runTextEdit({ action: "create_table", rows, document: "Plots" }, d).catch((e) => ({ text: `error: ${e.message}` })); // a page that is open stays the one that is meant
   assert.match(named.text, /may not control/);
+});
+
+test("a sentence of the page that was just written is changed in the file where no script may talk to TextEdit", async (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-page-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const d = deps(), run = d.run, file = join(dir, "Ghent.txt"); d.home = dir;
+  d.run = async (bin, a) => { if (/osascript/.test(bin)) throw Object.assign(new Error("Jarvis may not control TextEdit by script yet."), { code: "NO_SCRIPT" }); return run(bin, a); };
+  const grown = []; d.rt.executor.op = async (op, args) => { grown.push(op); copyFileSync(args.parts.at(-1), args.path); return {}; };
+  await runTextEdit({ action: "write_document", text: "Ghent\nThe castle is closed.\nBring a coat.", save_path: file }, d);
+  const r = await runTextEdit({ action: "edit_table", document: "Ghent.txt", sentences: { "The castle is closed.": "The castle is open.", "No such words.": "x" } }, d);
+  assert.match(r.text, /^ok: “Ghent\.txt” is corrected[\s\S]*“No such words\.”/);
+  assert.equal(readFileSync(file, "utf8").trim(), "Ghent\nThe castle is open.\nBring a coat.");
+  const again = (document) => runTextEdit({ action: "edit_table", document, sentences: { "Bring a coat.": "" } }, d).then((x) => x.text, (e) => e.message);
+  assert.match(await again("Antwerp"), /may not control/);
+  writeFileSync(file, "somebody else's words"); utimesSync(file, 1, 1);
+  assert.match(await again("Ghent"), /may not control/); assert.equal(readFileSync(file, "utf8"), "somebody else's words");
 });

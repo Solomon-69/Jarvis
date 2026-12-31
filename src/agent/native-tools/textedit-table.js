@@ -7,7 +7,9 @@ import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { seen, writeLive } from "./write-live.js";
 import { settled } from "../../new-page.js";
+import { writeText } from "./rich-text.js";
 import { cancelBox } from "../opened.js";
+import { correct } from "./last-page.js";
 import { NO_SCRIPT } from "./may-script.js";
 
 const APP = "com.apple.TextEdit", OP_MS = 12_000, ROWS_STEPS = 5;
@@ -114,8 +116,13 @@ async function edit(args, { run, rt }) {
   if (args.style && !style) return { text: 'error: style names rows, as {"4": {"bold": true, "color": "red"}}' };
   const inTable = cells || add_rows || remove_rows?.length || sort_by || style;
   if (!inTable && !sentences.length) return { text: "error: edit_table needs cells, add_rows, remove_rows, sort_by, style or sentences" };
-  const at = await page(args.document, run), own = at.path && isOwnFile(at.path);
-  const r = await op(rt, !inTable ? { do: "read", ...(table && { table }) } : { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
+  let at;
+  try { at = await page(args.document, run); } catch (e) {
+    const done = e?.code === NO_SCRIPT && !inTable && await correct({ document: args.document, sentences }, { rt, run, write: writeText });
+    if (done) return done;
+    throw e;
+  }
+  const own = at.path && isOwnFile(at.path), r = await op(rt, !inTable ? { do: "read", ...(table && { table }) } : { do: "change", ...(cells && { cells: Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(v ?? "")])) }), ...(add_rows && { add: words(add_rows) }),
     ...(remove_rows?.length && { remove: remove_rows.map(String) }), ...(sort_by && { sort_by: String(sort_by), descending: !!descending }), ...(style && { style }), ...(table && { table }) });
   // The table first: what goes wrong with a sentence must not cost the cells.
   const missing = sentences.length ? await reword(at.name, sentences, run).catch((e) => { rt?.log?.(`textedit: sentences not changed: ${e.message}`); return sentences.map(([k]) => k); }) : [];

@@ -7,6 +7,7 @@ import { heardText, checkOpen, checkReplace, checkWrite } from "../../rules/inde
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
+import { wrote } from "./last-page.js";
 import { NO_SCRIPT } from "./may-script.js";
 import { chooseTable, madeTable } from "./which-table.js";
 import { TABLE_ACTIONS, runTextTable } from "./textedit-table.js";
@@ -282,6 +283,7 @@ async function textEdit(args = {}, { run = exec, home, rt } = {}) {
     const live = !there && !args.open_with && await seen(rt) && await writeLive(target, steps, { rt, run, write: writeText }); // the page is seen being written
     if (!live && (rich ? !sameText(now, args.text) : now !== args.text)) await writeText(target, args.text, run);
     if (!there || again) rememberWritten(target);
+    wrote(target, args.text);
     if (!live) await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
     if (shown === "unknown") return { text: `ok: ${target} now holds the new text. A window that was open with it may still show the old words: close it and open the file again` };
     // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.

@@ -10,6 +10,7 @@ enum GrowFile {
         let url = URL(fileURLWithPath: path), name = url.lastPathComponent, bare = url.deletingPathExtension().lastPathComponent
         var pid: pid_t?
         guard ElectronText.poll(for: comes, { pid = AppResolver.findRunning(app)?.pid; return pid.flatMap { window($0, name, bare) } != nil }), let pid else { throw NativeError.notFound("the page is not on the screen") }
+        if typedInto(pid, name, bare) { throw NativeError.failed("somebody has typed into the page since") } // their words are never written over
         var away = aside(pid, name, bare)
         var slow = false
         for (i, part) in parts.enumerated() {
@@ -36,6 +37,12 @@ enum GrowFile {
     }
     private static func isIt(_ w: AXUIElement, _ name: String, _ bare: String) -> Bool { let t = AXHelpers.str(w, kAXTitleAttribute); return t == name || t == bare }
     private static func window(_ pid: pid_t, _ name: String, _ bare: String) -> AXUIElement? { windows(pid).first { isIt($0, name, bare) } }
+
+    /// The dot in the close button: the window holds words the file does not have.
+    private static func typedInto(_ pid: pid_t, _ name: String, _ bare: String) -> Bool {
+        guard let w = window(pid, name, bare), let b = AXHelpers.attr(w, kAXCloseButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { return false }
+        return AXHelpers.bool(b as! AXUIElement, kAXEditedAttribute) == true
+    }
 
     /// Every other ordinary window of the app goes into the Dock.
     private static func aside(_ pid: pid_t, _ name: String, _ bare: String) -> Int {
