@@ -95,9 +95,9 @@ export async function putParts(parts, at, { post = (arg) => jxa(JXA, [JSON.strin
   } finally { if (!folder) rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** The whole picture comes into view, by Excalidraw's own key (Shift 1). Left out when another app is in front. */
-export async function fitTab({ post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 10000 }), layout = readLayout } = {}) {
-  try { await post({ app: SAFARI, keys: [parseKey("shift+1", await layout())] }); return true; } catch { return false; }
+/** The whole picture comes into view, by Excalidraw's own key (Shift 1); Command 0 is its key for full size. Left out when another app is in front. */
+export async function fitTab(key = "shift+1", { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 10000 }), layout = readLayout } = {}) {
+  try { await post({ app: SAFARI, keys: [parseKey(key, await layout())] }); return true; } catch { return false; }
 }
 
 /**

@@ -235,6 +235,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   // No board of Jarvis's own is open, but Excalidraw is in a tab of the user's browser: the drawing goes there. It is made on a board out of
   // sight, as fast as always, and laid into the tab a few strokes at a time (src/drawing/tab.js).
   const middle = there && !mine && tab ? await tab() : null;
+  if (middle) await fit("cmd+0"); // full size: a lot is laid by its place on the screen
   while (!mine && !middle && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
   const board = mine ?? open(program, middle ? ["--hidden", "--place", "full"] : ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
   colour(rt, board);

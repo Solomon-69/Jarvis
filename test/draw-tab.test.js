@@ -32,9 +32,9 @@ test("a lot goes over as Excalidraw's own clipboard text, and another app in fro
   assert.deepEqual(JSON.parse(readFileSync(join(folder, "parts.json"), "utf8")), { type: "excalidraw/clipboard", elements: [ground], files: {} });
   assert.equal(posted[0].app, "com.apple.Safari"); assert.equal(posted[0].x, 5); assert.equal(posted[0].v[1], 0x100000);
   await assert.rejects(putParts([ground], { x: 5, y: 6 }, { folder, layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), /another app \(Mail\) came to the front/);
-  assert.equal(await fitTab({ layout: () => readLayout("British"), post: async (a) => { posted.push(a); } }), true);
+  assert.equal(await fitTab("shift+1", { layout: () => readLayout("British"), post: async (a) => { posted.push(a); } }), true);
   assert.equal(posted.at(-1).keys[0][1], 0x20000);
-  assert.equal(await fitTab({ layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), false);
+  assert.equal(await fitTab("cmd+0", { layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), false);
 });
 
 /** A board that draws: every look finds more strokes, the newest still growing; then it is done. */
@@ -71,9 +71,9 @@ test("asked for the open tab with no board of its own: it draws out of sight and
   child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); if (a.look) say({ event: "looked", scores: [2, 1] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } } });
   const world = { program: "x", folder: "/kept", open: (p, args) => { opened.push(args); return new DrawingBoard(p, args, { launch: () => child }); },
     find: async () => [{ title: "One", url: "1", score: 3, from: "Openverse" }], get: async (p) => Buffer.from(`photo ${p.url}`) };
-  let fitted = 0, fed = null; const rt = {};
-  const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500 }), feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async () => { fitted++; } });
-  assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500 }); assert.equal(fitted, 1);
+  let fed = null; const fitted = []; let _f = null; const rt = {};
+  const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500 }), feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async (k) => { fitted.push(k); } });
+  assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500 }); assert.deepEqual(fitted, ["cmd+0", undefined]);
   assert.ok(opened[0].includes("--hidden")); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
   assert.equal((rt.boards ?? []).length, 0, "it is no board to draw on again");
 });
