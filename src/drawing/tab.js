@@ -104,7 +104,7 @@ export async function fitTab(key = "shift+1", { post = (arg) => jxa(JXA, [JSON.s
  * Takes the strokes from the board out of sight to the tab until the board says it is done. `board`: a DrawingBoard that is drawing.
  * Returns how many strokes went over.
  */
-export async function feedTab(board, middle, { signal, every = 3000, put = putParts, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), zoom = 1 } = {}) {
+export async function feedTab(board, middle, { signal, every = 600, put = putParts, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), zoom = 1 } = {}) {
   const sent = new Set();
   let at = 0, over = false, ended = null, picture = null;
   board.next("done", "stopped").then((e) => { ended = e; });

@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.4",
+  "line": "The finished drawing follows the size of its window.",
+  "changes": [
+   "Make the drawing window smaller or larger: the picture shrinks and grows with it, and all the tools stay in view.",
+   "In an Excalidraw tab that is open already you see Jarvis's pointer painting, and the strokes come in sooner.",
+   "\"The blue button\" or \"the button on the left\" is understood as a look or a place, at once; a button with a name that only sounds alike is no longer pressed."
+  ]
+ },
+ {
   "version": "4.3",
   "line": "The colours stay in view while Jarvis paints, and the tools are larger.",
   "changes": [

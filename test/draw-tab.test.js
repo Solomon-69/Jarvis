@@ -74,6 +74,6 @@ test("asked for the open tab with no board of its own: it draws out of sight and
   let fed = null; const fitted = []; let _f = null; const rt = {};
   const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500 }), feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async (k) => { fitted.push(k); } });
   assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500 }); assert.deepEqual(fitted, ["cmd+0", undefined]);
-  assert.ok(opened[0].includes("--hidden")); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
+  assert.ok(opened[0].includes("--hidden")); assert.match(opened[0][opened[0].indexOf("--over") + 1], /^\d+,\d+$/, "the pointer is shown over the tab"); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
   assert.equal((rt.boards ?? []).length, 0, "it is no board to draw on again");
 });
