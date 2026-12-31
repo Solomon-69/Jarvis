@@ -17,7 +17,7 @@ function pretend() {
 const sources = { program: "x", folder: "/kept", find: async () => [{ title: "One", url: "1", score: 3, from: "Openverse" }, { title: "Two", url: "2", score: 2, from: "Openverse" }], get: async (p) => Buffer.from(`photo ${p.url}`) };
 
 test("the open board is meant by many words, and only by them", () => {
-  for (const [said, subject] of [["Draw a tiger in the open tab", "a tiger"], ["draw Shrek in the same window", "Shrek"], ["Draw a lighthouse in the Excalidraw tab that is already open", "a lighthouse"], ["draw a cat there", "a cat"], ["Draw me a red fox in the existing tab please", "a red fox"], ["Draw a parrot in the open Excalidraw tab in portrait", "a parrot"]]) {
+  for (const [said, subject] of [["Draw a tiger in the open tab", "a tiger"], ["draw Shrek in the same window", "Shrek"], ["Draw a lighthouse in the Excalidraw tab that is already open", "a lighthouse"], ["draw a cat there", "a cat"], ["Draw me a red fox in the existing tab please", "a red fox"], ["Draw a parrot in the open Excalidraw tab in portrait", "a parrot"], ["draw the Mona Lisa in my Excalidraw tab", "the Mona Lisa"], ["draw a dog in my tab", "a dog"], ["Draw a parrot on my drawing board", "a parrot"]]) {
     const w = wantsDrawing(said); assert.equal(w?.subject, subject, said); assert.equal(w.there, true, said);
   }
   for (const said of ["draw a tiger", "draw a tiger in excalidraw", "draw the open window of a house", "draw a cat sitting there on a wall"]) assert.equal(wantsDrawing(said)?.there, undefined, said);
