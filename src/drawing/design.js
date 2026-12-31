@@ -5,7 +5,7 @@ export const DESIGN_PROMPT = `You design one picture that Jarvis then paints on 
 viewBox="0 0 1500 1000" (or "0 0 1000 1200" for something upright), with xmlns, and with width and height of the same numbers.
 It must impress and look three-dimensional and real, like a film still or a rich painting, never like an icon or clip art: one large main thing that fills most of the picture, in a natural pose with right proportions; a full background (sky, landscape, room) with depth, never white; one light from one side with highlights, shaded sides and a shadow on the ground.
 Shade with linearGradient and radialGradient on every larger shape, and with softly transparent shapes for light and shadow; feGaussianBlur only for glows and mist. Build bodies from smooth curved paths, not from circles and rectangles. Most detail goes to the face, above all the eyes, with a small white light in each.
-No words in the picture unless they are asked for. No script, no image, no links, no style sheets, no fonts, no animation. At most about 5000 characters: it has to be there in a quarter of a minute, so choose the 25 to 35 shapes that count, short numbers without decimals, no comments, and begin at once.`;
+No words in the picture unless they are asked for. No script, no image, no links, no style sheets, no fonts, no animation. At most about 4000 characters: it has to be there in a quarter of a minute, so choose the 20 to 28 shapes that count, short numbers without decimals, no comments, and begin at once.`;
 
 /** The SVG out of an answer, or null: complete, and with nothing in it that could load or run something. */
 export function svgOf(answer) {
