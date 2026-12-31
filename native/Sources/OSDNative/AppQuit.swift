@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 
 /// Quits an app the way its Quit menu command or the Dock's Quit does (`NSRunningApplication.terminate`,
@@ -23,8 +24,8 @@ enum AppQuit {
         if refused.contains(id) || id.hasPrefix("com.solomon.macpilot") || app.pid == ProcessInfo.processInfo.processIdentifier {
             throw NativeError.invalidArgs("\(app.name) is part of macOS or Jarvis and is not quit")
         }
-        let running = app.runningApp, had = windows(app.pid)
-        var bare: Date?
+        let running = app.runningApp, had = windows(app.pid), asked = questions(app.pid)
+        var bare: Date?, asks: Date?
         if !running.terminate() && !running.isTerminated {
             throw NativeError.failed("\(app.name) refused to quit")
         }
@@ -33,12 +34,26 @@ enum AppQuit {
         let gone = { running.isTerminated || (kill(app.pid, 0) != 0 && errno == ESRCH) }
         while !gone(), Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
+            // A question that stands is the answer: Chess asked about two unsaved games at once and was waited for 9 s (31 Dec 2026).
+            if questions(app.pid) > asked { if asks == nil { asks = Date() } } else { asks = nil }
+            if let asks, Date().timeIntervalSince(asks) > 0.7, !gone() { break }
             guard had > 0, windows(app.pid) == 0 else { bare = nil; continue }
             if bare == nil { bare = Date() }
             if let bare, Date().timeIntervalSince(bare) > 0.8, !gone() { return ["state": "closing", "name": app.name, "pid": Int(app.pid)] }
         }
         if gone() { return ["state": "quit", "name": app.name, "pid": Int(app.pid)] }
         return ["state": Answering.answers(app.pid) ? "running" : "hangs", "name": app.name, "pid": Int(app.pid)]
+    }
+
+    /// Alerts and sheets of its windows.
+    private static func questions(_ pid: pid_t) -> Int {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.3)
+        let all = AXHelpers.attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        return all.reduce(0) { n, win in
+            let alert = [kAXDialogSubrole, kAXSystemDialogSubrole].contains(AXHelpers.str(win, kAXSubroleAttribute)) ? 1 : 0
+            return n + alert + AXHelpers.children(win).filter { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole }.count
+        }
     }
 
     /// Its windows on the screen, a question it asks among them.
