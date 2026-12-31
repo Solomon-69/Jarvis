@@ -128,3 +128,14 @@ test("a short question of somebody else right after their call is kept, and a la
   const other = await begin(), late = await feed(other, say(2, 2.1)); assert.ok(!other.answersCall(late)); assert.ok(other.user);
   await feed(other, say(0, 1)); other.calledBy(); await feed(other, say(0, 4)); assert.ok(!other.answersCall(await feed(other, say(2, 2.1))), "four seconds later it is no answer to the call"); 
 });
+
+test("two people who call within ten seconds of each other are both heard", async () => {
+  const feed = async (whose, sound) => { for (let i = 0; i < sound.length; i += WINDOW) { const w = sound.subarray(i, i + WINDOW); whose.feed(w, w[0] !== 0); await new Promise((r) => setImmediate(r)); } return whose.at - sound.length; };
+  const whose = new Whose({ print }); await listen([[1, 4], [0, 1.5]], { whose }); await whose.meant("ann 4.0");
+  const hers = await feed(whose, say(1, 0.8)); whose.calledBy(hers); await feed(whose, say(1, 2)); await feed(whose, say(0, 4)); // Ann calls once more, for a short thing
+  const at = whose.called; whose.calledBy(hers + RATE); assert.equal(whose.called, at, "the same call read again is no new one");
+  const his = await feed(whose, say(2, 0.8)); whose.calledBy(his);
+  const asked = say(2, 3), from = await feed(whose, asked), lost = (await whose.only(asked, from)).theirs;
+  assert.ok(lost === 0 || whose.answersCall(from), `${lost} of Bob's words were left out`);
+  assert.equal(whose.user, null);
+});

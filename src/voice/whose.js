@@ -23,6 +23,7 @@ const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
 const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE, SHORTLY = 2.5 * RATE; // so long after "Hey Jarvis" the voice tells who called; the same call is read many times
+const ANEW = 2 * RATE;         // a call that begins this much later is another one: two people within ten seconds, the second was left out (31 Dec 2026)
 const KEEP = 40 * RATE, POOL = 40, PEOPLE = 5, LATELY = 6;
 const NAMED = /\b(?:jarvis|jarviss?|jervis|charvis|travis|jarves)\b/i;
 
@@ -52,7 +53,7 @@ export class Whose {
     Object.assign(this, { print, known, log });
     this.at = 0; this.ring = new Float32Array(0); this.voiced = []; this.since = 0; this.still = 0;
     this.heard = []; this.own = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0; this.mine = -Infinity;
-    this.called = -Infinity; this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
+    this.called = -Infinity; this.callBegan = -Infinity; this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
   }
 
   get limit() { return this.sure ? this.user.limit : LOWEST; }
@@ -139,7 +140,11 @@ export class Whose {
 
   /** "Hey Jarvis" was heard while a conversation is open. When what follows is another voice, the conversation is theirs from now on: a goodbye had
    *  not been understood, and the next person's whole request was silenced as a stranger's (27 Dec 2026, r8 tea). */
-  calledBy() { if (this.user && this.at - this.called > AGAIN) this.called = this.at; }
+  calledBy(from = -Infinity) {
+    const again = this.at - this.called <= AGAIN && !(from > this.callBegan + ANEW); // the same call, read once more
+    if (!this.user || again) return;
+    this.called = this.at; this.callBegan = from;
+  }
 
   /** The voice right after the call is plainly not the user's: they are another one. True when that was so. */
   handedOver(like) {

@@ -97,7 +97,7 @@ async function decodeTheirs(whose, samples, { settled, from }) {
   }
   if (nothingLeft && haltsNow(text)) return text; // "wait": whoever says it, Jarvis stops (Solomon, 29 Dec 2026)
   if (nothingLeft && !Whose.named(text)) { console.error(`whose voice: ${(samples.length / SAMPLE_RATE).toFixed(1)} s of somebody else left out`); return ""; }
-  if (isCalled(text)) whose.calledBy();
+  if (isCalled(text)) whose.calledBy(from);
   if (settled) whose.read(text, from, from + samples.length);
   return text;
 }
