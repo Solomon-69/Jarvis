@@ -5,6 +5,7 @@ import { ruleCall } from "../kept-rules.js";
 import { isOff } from "../switches.js";
 import { isBrowser } from "../weblink.js";
 import { webPart } from "./sites.js";
+import { namesBoard } from "../../drawing/asked.js";
 
 export { WEIGHTY } from "./weighty.js";
 const OPEN = new Set(["new_note", "reminders", "calendar", "files", "mac_files", "document"]);
@@ -16,6 +17,7 @@ const ONE_WORD = /^\s*\S+\s*$/; // "play" … "the first one"
 const BEFORE_ANOTHER = /\b(?:desktop|space|note|page|document|file|folder|screen|window|calendar|mail|message|photo|music|contact|reminders?)\W*$/i, MAKES = /^\W*(?:(?:and|then|please)\s+)*(?:make|create|add|open|start|give|get|show|remove|delete|close)\b/i;
 
 export function planPart(text, at = {}, options) {
+  if (namesBoard(text)) return null; // the whole sentence decides: a page or a picture
   const p = plainPart(text, at, options), rule = p && ruleCall(text, p.calls);
   const swift = p && p.calls.map((c) => (c.name === "open_app" && !c.args.url && !c.args.search && !c.args.file ? { name: "show_app", args: { app: c.args.app } } : c));
   const whole = p && rule !== false ? { ...p, calls: rule ? [...swift, rule] : swift } : null;

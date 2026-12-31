@@ -42,6 +42,9 @@ function corrected(t) {
   return t; // the thing or the place? The AI decides
 }
 
+/** Its own drawing board is named: while somebody still speaks, "open Excalidraw" is mostly the start of "… and draw a tiger" (31 Dec 2026). */
+export const namesBoard = (words) => HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? "")).includes("Excalidraw") || /\bexcalidraw\b/i.test(String(words ?? ""));
+
 /** The words with a request for a picture in its plain form, "draw …"; anything else comes back as it was. */
 export function asked(words) {
   const said = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim(), latin = said.replace(STRAY, " ").replace(/\s+/g, " ").trim();

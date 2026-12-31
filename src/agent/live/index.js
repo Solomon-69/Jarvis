@@ -13,6 +13,7 @@ import { Live } from "./live.js";
 import { placesIn } from "./places.js";
 import { readSays } from "./says.js";
 import { planPart } from "./plan.js";
+import { wantsDrawing } from "../../drawing/words.js";
 
 const POINTS = /\b(?:this|these|those|here|selected|selection|highlighted|ceci|ça|esto|dies\w*)\b/i; // what they point at comes with the whole sentence
 const EDIT_MS = 5 * 60_000;
@@ -63,6 +64,7 @@ export function goOn(runs, instruction, options = {}) {
   if (!l) return null;
   if (l.agentRun) { if (options.speak) l.agentRun.speak = true; return { run: l.agentRun }; }
   runs.rt.log?.(`voice live: ${l.did.length} parts were done while they spoke${l.rest ? `; left: ${l.rest.slice(0, 60)}` : ""}`);
+  if (wantsDrawing(instruction)) return { instruction, context: options.context, after: Promise.all([options.after, l.idle]) }; // "Open Safari and draw a tiger": one wish, never only its first half
   // "We arrive at Waverley. Open Maps and show me how to get from there …": Maps was open, and the rest did not know where "there" is (28 Dec 2026).
   const whole = l.rest && String(l.rest).trim() !== String(instruction).trim() ? `All that the user said, for what the rest refers to (do only the rest): “${instruction}”` : "";
   const context = { ...options.context, live: whole ? () => [l.note?.(), whole].filter(Boolean).join("\n") : l.note };

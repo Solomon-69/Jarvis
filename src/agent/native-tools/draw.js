@@ -149,10 +149,10 @@ const nothing = (subject, failed) => (failed.length && failed.every((m) => /fetc
 const later = (ms) => new Promise((ok) => setTimeout(ok, ms).unref?.());
 /** What was found for a request, for the next time it is asked. */
 const remembered = (rt, find) => async (subject, o) => {
-  const kept = (rt.pictures ??= new Map()), key = subject.toLowerCase(), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
+  const kept = (rt.pictures ??= new Map(rt.keptPictures?.() ?? [])), key = subject.toLowerCase(), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
   if (!o.thorough && had?.some((p) => !used.has(p.url))) return had;
   const list = await find(subject, o);
-  if (list.length) { kept.delete(key); kept.set(key, list); if (kept.size > SEEN) kept.delete(kept.keys().next().value); }
+  if (list.length) { kept.delete(key); kept.set(key, list); if (kept.size > SEEN) kept.delete(kept.keys().next().value); rt.keepPictures?.(kept); }
   return list;
 };
 

@@ -51,15 +51,26 @@ async function ask(url, params, o) {
     }
   }
 }
+/** Until when a site that said "too often" is left alone: asking it again only makes the wait longer (31 Dec 2026). */
+const resting = new Map(), REST_S = 60, REST_MOST_S = 600;
+export const rested = () => resting.clear();
 async function once(url, params, { fetch, signal }) {
+  const host = new URL(url).host, left = (resting.get(host) ?? 0) - Date.now();
+  if (left > 0) throw Object.assign(new Error("answer 429"), { wait: left / 1000 });
   const r = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });
-  if (!r.ok) throw Object.assign(new Error(`answer ${r.status}`), r.status === 429 && { wait: Number(r.headers?.get?.("retry-after") ?? Infinity) });
+  if (r.status === 429) {
+    const named = Number(r.headers?.get?.("retry-after") ?? NaN), wait = Number.isFinite(named) ? named : Infinity;
+    resting.set(host, Date.now() + Math.min(Number.isFinite(wait) ? wait : REST_S, REST_MOST_S) * 1000);
+    throw Object.assign(new Error("answer 429"), { wait });
+  }
+  if (!r.ok) throw new Error(`answer ${r.status}`);
   const j = await r.json();
   if (j.error) throw new Error(j.error.code ?? "error");
   return j;
 }
 const wiki = { action: "query", format: "json", formatversion: "2", generator: "search" };
-const commons = (kind, worth) => async (wanted, o) => {
+const commons = (kind, worth) => async (wanted, o, subject = wanted) => {
+  if (IMAGINED.test(subject)) return []; // `anywhere` asks the same site with better words
   const j = await ask(COMMONS, { ...wiki, gsrsearch: `filetype:bitmap ${wanted} incategory:"${kind}"`, gsrnamespace: "6", gsrlimit: "12", prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDE), iiextmetadatafilter: "Artist|LicenseShortName|Categories" }, o);
   return (j.query?.pages ?? []).map((p) => ({ i: p.imageinfo?.[0], p })).filter(({ i }) => /jpeg|png/.test(i?.mime ?? "")).map(({ i, p }) => ({ title: p.title, at: p.index - 1, worth, url: i.width > WIDE ? i.thumburl : i.url, small: copyOf(i.thumburl, SMALL), width: i.width, height: i.height, by: plain(i.extmetadata?.Artist?.value).slice(0, 60), licence: plain(i.extmetadata?.LicenseShortName?.value), about: i.extmetadata?.Categories?.value, from: "Wikimedia Commons" }));
 };
@@ -95,7 +106,7 @@ async function portrait(wanted, o, subject = wanted) {
 }
 /** Animals and plants by their exact name, seen outdoors by people: the best liked photos of that kind. */
 async function nature(wanted, o, subject) {
-  if (nameIn(subject)) return [];
+  if (nameIn(subject) || IMAGINED.test(subject)) return []; // its "dragons" are lizards
   const thing = mainThing(subject), kinds = await ask(`${NATURE}taxa/autocomplete`, { q: thing, per_page: "30" }, o);
   const plural = (s) => plain(s).toLowerCase().split(" ").map(stem).join(" "), kind = (kinds.results ?? []).find((k) => plural(k.preferred_common_name) === plural(thing));
   if (!kind) return [];
@@ -118,6 +129,7 @@ async function anywhere(wanted, o, subject = wanted) {
   const thing = mainThing(subject), made = IMAGINED.test(subject);
   if (nameIn(subject) || (!made && thing === wanted)) return [];
   const look = async (words, worth) => files(await ask(COMMONS, { ...wiki, gsrsearch: `filetype:bitmap ${words}`, gsrnamespace: "6", gsrlimit: "12", ...imageinfo }, o), { worth });
+  if (made && thing === wanted) return look(`intitle:${thing.split(" ").at(-1)} intitle:statue`, 0.7); // nobody has photographed one
   const here = await look(wanted, 0.7);
   return here.length || thing === wanted ? here : look(thing, 0.3);
 }

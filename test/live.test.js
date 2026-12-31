@@ -167,3 +167,8 @@ test("a statement that names things is thought about before the request comes; o
   assert.match(told.at(-1), /fill it in/);
   begun = null; await speak([[600, "I am tired."], [1500, "I am tired. What now"]], { agent }); assert.equal(begun, null);
 });
+
+test("the drawing board is not opened while they speak: the whole sentence may ask for a picture (31 Dec 2026)", () => {
+  for (const s of ["Open Excaladra in Safari", "Open Excalidraw", "Open Excalidraw in Safari"]) assert.equal(planPart(s), null, s);
+  assert.ok(planPart("Open Safari"));
+});

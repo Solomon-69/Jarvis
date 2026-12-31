@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { hasSetting, isScene, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
-import { about, findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
+import { about, findPictures, fits, rested, smaller, SOURCES, usable } from "../src/drawing/pictures.js";
 import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
 import { svgOf } from "../src/drawing/design.js";
 import { pick } from "../src/drawing/pick.js";
@@ -87,6 +87,16 @@ test("when no picture is good enough one is thought up and drawn on the same boa
   assert.equal((await runDraw({ subject: "a paper dragon" }, { rt, agent, open: b.open, ...sources, find: async () => [] })).text, "ok: Here is your paper dragon.");
   assert.equal(Buffer.from(b.told.find((a) => a.picture).picture, "base64").toString(), SVG); assert.match(agent.did[0].steps[0], /thought up itself/); assert.ok(!said.some((t) => /photo/i.test(t ?? "")));
   assert.equal(svgOf(SVG.replace("<path", "<script>x</script><path")), null); assert.equal(svgOf(SVG.replace("<path", "<path onload=x")), null); assert.equal(svgOf("<svg>cut off"), null);
+});
+
+test("a photo site that said too often is left alone for the time it named, and a dragon is looked for as a statue or a painting", async () => {
+  rested(); const asked = [], busy = async (u) => { asked.push(String(u)); return { ok: false, status: 429, headers: { get: () => "28" } }; };
+  for (let i = 0; i < 2; i++) await assert.rejects(SOURCES.anywhere("tiger forest", { fetch: busy }, "a tiger in the forest"), /429/);
+  assert.equal(asked.length, 1);
+  rested(); const words = [];
+  await SOURCES.anywhere("dragon", { fetch: async (u) => { words.push(new URL(u).searchParams.get("gsrsearch")); return { ok: true, json: async () => ({ query: { pages: [] } }) }; } }, "a dragon");
+  assert.equal(words.length, 1); assert.match(words[0], /intitle:dragon intitle:statue/);
+  assert.deepEqual(await SOURCES.commons("dragon", { fetch: busy }, "a dragon"), []);
 });
 
 test("Claude's look decides: the picture it names, none of them, or the Mac's own choice when it is silent", async () => {

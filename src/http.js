@@ -3,6 +3,7 @@
 // vision provider, request queue) is shared, so agents never fight over the same window.
 // The HUD drives the built-in agent through /agent, /agent/steer, /agent/stop and /events (SSE);
 // an MCP agent that takes over its decisions attaches through /channel/* (agent/channel.js).
+import { readFileSync, writeFileSync } from "node:fs";
 import { CheckMac, checkRoute } from "./telemetry/check-mac.js";
 import { skipAds } from "./popups/ads.js";
 import { createServer } from "node:http";
@@ -109,6 +110,10 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
   const traces = startTraces(rt, { version: VERSION, lookup: (id) => runs?.runs.get(id) });
   moveToSonnet(rt); // once per install (agent/settings.js)
   runs = new RunManager(rt);
+  // The pictures found for earlier drawings, so that the same wish needs no new search after a restart.
+  const picturesFile = join(platform.stateDir(), "drawing-pictures.json");
+  rt.keptPictures = () => { try { const kept = JSON.parse(readFileSync(picturesFile, "utf8")); return kept.every((k) => typeof k[0] === "string" && Array.isArray(k[1])) ? kept : []; } catch { return []; } };
+  rt.keepPictures = (kept) => { try { writeFileSync(picturesFile, JSON.stringify([...kept]), { mode: 0o600 }); } catch (e) { rt.log(`drawing: pictures not kept: ${e.message}`); } };
   const brains = new Brains({ dir: process.env.OPENSKYDIVE_BRAINS_DIR || join(platform.stateDir(), "brains"), log: (m) => rt.log(m) });
   runs.ready = pickedBrain(rt) ? brains.use(pickedBrain(rt)).catch(() => {}) : Promise.resolve(); // the model of this Mac loads with the service
   runs.ready.then(() => runs.warm({ up: !!pickedBrain(rt) }));
