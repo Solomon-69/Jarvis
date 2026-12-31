@@ -81,7 +81,7 @@ test("stopped it pauses, and the same words go on with it", async () => {
 
 test("it says so when nothing was found, the window was closed, or the program is missing", async () => {
   const none = pretend(), closed = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [] }); if (a.picture) say({ event: "closed" }); });
-  assert.match((await runDraw({ subject: "a fox" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: no good free photo of fox/); assert.ok(none.told.at(-1).close);
+  assert.match((await runDraw({ subject: "a paper dragon" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: no good free photo of paper dragon/); assert.ok(none.told.at(-1).close);
   assert.match((await runDraw({ subject: "a fox" }, { open: closed.open, ...sources })).text, /window was closed/);
   assert.match((await runDraw({ subject: "a fox" }, { program: null })).text, /^error: the drawing program is missing/);
   assert.match((await runDraw({ subject: "a naked man" }, { ...sources, open: () => assert.fail() })).text, /^error/);
@@ -120,7 +120,7 @@ test("a photo of something else that only has the name in its title is not drawn
   const board = { next: async () => ({ scores: [0, 0], other: [true, false] }), tell() {} };
   const got = await choose(board, "a horse in a field", { find: async (s) => (asked.push(s), list[s]), get: async () => Buffer.from("x") });
   assert.equal(got.picture.title, "Brown horse"); assert.deepEqual(asked, ["a horse in a field", "horse"]);
-  assert.equal(await choose({ next: async () => ({ scores: [1], other: [true] }), tell() {} }, "a horse", { find: async () => [pic("Thunder Horse")], get: async () => Buffer.from("x") }), null);
+  assert.equal(await choose({ next: async () => ({ scores: [1], other: [true] }), tell() {} }, "a horse", { find: async () => [pic("Thunder Horse")], get: async () => Buffer.from("x"), stock: () => null }), null);
 });
 
 test("a photo that hardly fits is not taken while better ones are on the way", async () => {

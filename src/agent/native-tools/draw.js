@@ -1,7 +1,8 @@
 // "Draw a tiger": a board (Excalidraw, in a window of its own) opens at once; out of sight a free photo is found, the best of several is chosen by the
 // Mac's own picture recognition, and Jarvis draws it stroke by stroke with its own mouse. Needs no AI. Stopped, it can be gone on with.
 import { DrawingBoard, drawProgram } from "../../drawing/board.js";
-import { fetchPicture, findPictures } from "../../drawing/pictures.js";
+import { fetchPicture, findPictures, isOf } from "../../drawing/pictures.js";
+import { stockBytes, stockPhoto } from "../../drawing/stock.js";
 import { isClaude } from "../../claude-control.js";
 import { mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
@@ -31,30 +32,34 @@ const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 const from = (p) => (`copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
-export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [] }) {
+export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto }) {
+  const kept = () => { const p = stock(subject); if (p) log?.(`drawing: no photo from the sites, so the kept one (${failed.join("; ").slice(0, 160) || "none fitted"})`); return p ? { picture: p, bytes: stockBytes(p) } : null; };
   let all = await find(subject, { signal, log, failed });
   const main = searchWords(subject).split(" ");
   const thing = mainThing(subject);
+  if (!all.length && failed.length) { const p = kept(); if (p) return p; } // they are too busy or out of reach: no use in asking again
   if (!all.length && main.length > 1 && thing !== main.join(" ")) all = await find(thing, { signal, log, failed });
   const fresh = all.filter((p) => !used.has(p.url)), list = (fresh.length ? fresh : all).slice(0, CANDIDATES);
-  if (!list.length) return null;
-  const order = await judged(board, list, main, { get, signal });
+  if (!list.length) return kept();
+  const order = await judged(board, list, { subject, main, thing: thing.split(" ") }, { get, signal });
   // Nothing of it in any of them: a wider search, and rather no picture than one of something else.
-  if (!order.length && thing !== main.join(" ") && !wide) return choose(board, thing, { signal, find, get, log, used, wide: true, failed });
+  if (!order.length && thing !== main.join(" ") && !wide) return choose(board, thing, { signal, find, get, log, used, wide: true, failed, stock });
   for (const p of order.slice(0, TRIES)) {
     const bytes = await get(p, { signal }).catch(() => null);
     if (bytes) return { picture: p, bytes };
   }
-  return null;
+  return kept();
 }
 
 /** The photos that show it, best first. */
-async function judged(board, list, main, { get, signal }) {
+async function judged(board, list, { subject, main, thing }, { get, signal }) {
   const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
-  if (!small.some(Boolean)) return list;
+  const named = () => list.filter((p) => p.sure || isOf(p.title, subject)); // nobody looked: only what is called so
+  if (!small.some(Boolean)) return named();
   const answer = board.next("looked");
-  board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main });
-  const { scores = [], other = [] } = await Promise.race([answer, new Promise((ok) => setTimeout(ok, LOOK_MS, {}).unref?.())]); // a Mac short of memory: then the titles decide
+  board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main, thing });
+  const { scores, other = [] } = await Promise.race([answer, new Promise((ok) => setTimeout(ok, LOOK_MS, {}).unref?.())]); // a Mac short of memory: then the titles decide
+  if (!scores) return named();
   return list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0), other: other[i] })).filter((x) => !x.other).sort((a, b) => b.v - a.v).map(({ p }) => p);
 }
 

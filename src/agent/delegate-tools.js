@@ -33,6 +33,9 @@ const COVERED_MS = 1500, PLACE_MS = 600; // how long the place itself is seen in
 /** How long each step of an act took, for the measuring of pauses. */
 const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.content[0].text)).events.map((e) => e.ms ?? 0); } catch { return []; } };
 
+/** For a request for a picture nothing of this is opened: no other board, and no page with a photo (the one Jarvis draws from is never shown). */
+const PICTURE_PAGE = /excalidraw|tldraw|https?:\/\/[^"]*(?:images?|photos?|pictures?|wallpaper|unsplash|pexels|pixabay|flickr|wikimedia|openverse|inaturalist|shutterstock|istock|getty|adobe|tbm=isch|udm=2)/i;
+
 export class DelegateTools {
   /** `growing`: { feed, skipState } of an act whose steps are still being written (fast/plan.js). */
   async execute(name, args, growing = {}) {
@@ -45,7 +48,7 @@ export class DelegateTools {
     if (draws && !wantsDraw(this.said.map((content) => ({ role: "user", content })))) {
       return text("not run: draw moves the user's mouse and front app; use it only when the user asks for a drawing.", true);
     }
-    if (this.said?.length && name !== "draw_picture" && (draws || /excalidraw|tldraw/i.test(JSON.stringify(args ?? {}))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
+    if (this.said?.length && name !== "draw_picture" && (draws || PICTURE_PAGE.test(JSON.stringify(args ?? {}))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
       return text("not run: call draw_picture now, with what the user wants to see as its subject: it draws the picture on a board of its own. Earlier drawings do not count for this request. Only if draw_picture itself answers with an error, tell the user so and stop; never make the picture from shapes.", true);
     }
     this.stats.tool_calls++;

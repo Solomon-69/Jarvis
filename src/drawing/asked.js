@@ -3,12 +3,16 @@
 // anyway, so its name is taken off; so are slips of the tongue ("a lion, no, a tiger"). Another app that is named, a diagram or a shape stays as said.
 const HEARD = [
   // "excali draw", "Excaledra", "Exceladraw", "X caller draw": however the name was heard.
-  [/\b(?:e?x[ck]?[aeiy]?l?i?|excel|[ae]?x[- ]?[ck]+[aeiou]+l+[aeiouy]*r?)[- ]?d(?:raw(?:er)?|ra[wh]?|ro)\b/gi, "Excalidraw"],
+  [/\b(?:e?x[ck]?[aeiy]?l?i?|excel(?: a)?|[ae]?x[- ]?[ck]+[aeiou]+l+[aeiouy]*r?)[- ]?d(?:raw(?:er)?|ra[wh]?|ro)\b/gi, "Excalidraw"],
   [/\bexcalidraw\s*(?:\.|\bdot\b)\s*com\b/gi, "Excalidraw"],
 ];
 const PAGE = "(?:(?:the |my |an? |new )*excalidraw|(?:the |my |an? |your )?(?:white ?board|drawing (?:board|app|tool|program)))(?: (?:app|page|board|website|tab))?";
 const WEB = "(?:safari|google chrome|chrome|firefox|brave(?: browser)?|microsoft edge|(?:the |my |a )?(?:web )?browser)(?: (?:app|tab|window))?";
 const FIRST = new RegExp(`^(?:please |now |then |just )*(?:open(?: up)?|launch|start(?: up)?|go (?:on )?to|go on|head to|use|bring up|pull up|switch to|get|take|in|on|with|using)\\s+(?:${PAGE}|${WEB})(?:\\s+(?:in|on|with|using|and)\\s+(?:${PAGE}|${WEB}))?(?: for me| please)*[\\s,.!]*(?:(?:and|then|to|so)\\b[\\s,]*)*(?=\\S)`, "i");
+/** "open Excel draw. Safari draw an image of a tiger" (31 Dec 2026): the board or the browser named once more, straight before the wish. */
+const AGAIN = new RegExp(`^(?:${PAGE}|${WEB})[\\s,.!]+(?:(?:and|then|to)\\s+)*(?=(?:please |just )?(?:draw|paint|sketch|make|create)\\b)`, "i");
+/** Letters of another script that slipped into an English sentence ("draw. איןsafari draw"): the hearing's mistake, nobody's word. */
+const STRAY = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Thai}\p{Script=Devanagari}]+/gu;
 const POLITE = "(?:(?:please|now|then|just|so|ok(?:ay)?|well|and|hey|jarvis|can you|could you|will you|would you|go and|i want you to|i(?:'d| would) like you to)[\\s,]+)*";
 const NICE = "(?:(?:very|really|nice|beautiful|realistic|detailed|quick|big|small|good|great|new|digital|pretty|lovely|cool|colou?rful|simple|proper|another)[\\s,]+)*";
 const DRAWN = "(?:drawing|painting|sketch|illustration|portrait|artwork)", SHOWN = "(?:picture|image)";
@@ -37,12 +41,12 @@ function corrected(t) {
 
 /** The words with a request for a picture in its plain form, "draw …"; anything else comes back as it was. */
 export function asked(words) {
-  const said = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
-  let t = HEARD.reduce((s, [re, to]) => s.replace(re, to), said).replace(/\b(?:u+m+|u+h+|er+m*)\b[\s,.]*/gi, "").replace(/\b(in|on|at|of|with|and|to|the|an?|me|draw|paint|sketch)(?:[\s,.]+\1\b)+/gi, "$1").replace(/\b(make|create|do|want|need|have|me)\s+(?:like|sort of|kind of)\s+(?=an?\b)/gi, "$1 ").trim();
+  const said = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim(), latin = said.replace(STRAY, " ").replace(/\s+/g, " ").trim();
+  let t = HEARD.reduce((s, [re, to]) => s.replace(re, to), /\b(?:draw|paint|sketch)\s+(?:me\s+)?\w+\s+\w/i.test(latin) ? latin : said).replace(/\b(?:u+m+|u+h+|er+m*)\b[\s,.]*/gi, "").replace(/\b(in|on|at|of|with|and|to|the|an?|me|draw|paint|sketch)(?:[\s,.]+\1\b)+/gi, "$1").replace(/\b(make|create|do|want|need|have|me)\s+(?:like|sort of|kind of)\s+(?=an?\b)/gi, "$1 ").trim();
   const start = new RegExp(`^${POLITE}`, "i");
   for (let was = ""; was !== t;) {
     was = t;
-    const bare = t.replace(start, ""), rest = bare.replace(FIRST, "");
+    const bare = t.replace(start, ""), rest = bare.replace(FIRST, "").replace(AGAIN, "");
     if (rest !== bare) t = rest;
   }
   for (const re of [MAKE, WANT]) {

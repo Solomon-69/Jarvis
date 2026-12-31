@@ -4,6 +4,8 @@ import Vision
 
 struct Judge {
     let wanted: [String]
+    /// The thing itself, without the place it is in: a golf course has woods, but no tiger.
+    var thing: [String] = []
     private static let people: Set<String> = ["man", "woman", "girl", "boy", "person", "people", "child", "baby", "lady", "portrait", "face", "king", "queen", "prince", "princess", "president", "actor", "actress", "singer", "grandmother", "grandfather", "dancer", "bride", "soldier", "farmer", "monk", "clown", "men", "women", "children"]
 
     private static func stem(_ word: String) -> String {
@@ -28,18 +30,19 @@ struct Judge {
         let handler = VNImageRequestHandler(cgImage: image)
         for request in [faces, things, names, text] as [VNRequest] { try? handler.perform([request]) }
         let (good, useful) = Self.taste(handler)
-        let words = Set(wanted.map(Self.stem))
+        let words = Set(wanted.map(Self.stem)), itself = thing.isEmpty ? words : Set(thing.map(Self.stem))
         // What it is: only the names Vision has can speak for a picture.
-        let known = (names.results ?? []).filter { !words.isDisjoint(with: $0.identifier.split(separator: "_").map { Self.stem(String($0)) }) }
+        let known = (names.results ?? []).filter { !itself.isDisjoint(with: $0.identifier.split(separator: "_").map { Self.stem(String($0)) }) }
         let seen = Double(known.map(\.confidence).max() ?? 0), couldSee = !known.isEmpty
         // Something else than what was asked for: Vision knows the thing by name and sees nothing of it (an oil platform called "Thunder Horse" for a horse).
-        let other = couldSee && seen < 0.02
         let boxes = (things.results?.first?.salientObjects ?? []).map(\.boundingBox)
         let main = boxes.max { $0.width * $0.height < $1.width * $1.height } ?? .zero
         let size = Double(main.width * main.height)
         // Whole: the thing does not run out of the picture on several sides.
         let edges = [main.minX < 0.015, main.maxX > 0.985, main.minY < 0.015, main.maxY > 0.985].filter { $0 }.count
         let face = faces.results?.map { Double($0.boundingBox.height) }.max() ?? 0, person = !words.isDisjoint(with: Self.people)
+        // Or somebody's face, where a thing or an animal was asked for that can hardly be seen: a namesake ("Tiger Woods").
+        let other = couldSee && (seen < 0.02 || (!person && face > 0.12 && seen < 0.3))
         let written = (text.results ?? []).reduce(0.0) { $0 + Double($1.boundingBox.width * $1.boundingBox.height) }
         var total = good * 1.2
         total += couldSee ? 2.0 * seen - 0.6 : 0

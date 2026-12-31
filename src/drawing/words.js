@@ -2,7 +2,7 @@
 import { asked, drawsElsewhere } from "./asked.js";
 import { mannerIn } from "./style.js";
 const ASKS = /^\W*(?:(?:hey |ok(?:ay)? )?jarvis\W+)?(?:(?:no|nah|actually|wait|hold on|never ?mind|forget (?:it|that)|stop)\b[\s,.!-]*)*(?:(?:please|now|then|just|can you|could you|will you|would you|can you please|could you please|go and|i want you to|i(?:'d| would) like you to|let's|let us)\s+)*(?:draw|paint|sketch)\b\s*(.*)$/i;
-const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|drawing|painting|sketch|portrait|illustration) of\s+/i;
+const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|photo(?:graph)?|drawing|painting|sketch|portrait|illustration) of\s+/i;
 const TAIL = /[\s,]+(?:please|thanks|thank you|instead|rather|for me|for us|now|right now|again|jarvis|(?:as )?(?:realistic(?:ally)?|detailed|well|good|nicely|quickly|fast|beautiful(?:ly)?)(?: as (?:you can|possible))?|in (?:great |high |full |much )?detail|(?:in|on|with|using) (?:the |an? )?(?:excalidraw|white ?board|drawing board|browser|screen|whole screen|full screen|main screen|google chrome|chrome|firefox|brave|microsoft edge)(?: app| page| website| tab| window)?|(?:in|with|using) safari)[\s.!?]*$/i;
 const PLACE = /[\s,]+(?:on|in|at|to) (?:the |my )?(left|right)(?:[- ]hand)?(?: (?:half|side|part))?(?: of (?:the |my )?(?:screen|display|desktop))?[\s.!?]*$/i;
 /** Not pictures of something: words with "draw" in them, plans and charts, shapes for a document, what only the user can show. */
@@ -35,9 +35,11 @@ export function wantsDrawing(words, { pick = Math.random } = {}) {
   return { subject: t, place, ...style };
 }
 
+/** "A tiger in the woods" found the golfer (31 Dec 2026). */
+const IN_WOODS = /\b(in|into|through|across|near|by|at|of|from|between|inside) (?:the |some |deep )*(?:\w+ )?woods\b/g;
 /** What is looked for: "a big red fox in the snow" -> "red fox snow". */
 export function searchWords(subject) {
-  const t = String(subject ?? "").toLowerCase().replace(/[^\p{L}\p{N}' -]+/gu, " ").replace(/\b(?:an?|the|some|one|of|in|on|at|with|and|or|to|by|from|its|his|her|their|is|are|very|really|big|large|small|little|cute|nice|beautiful|pretty|realistic|detailed|cool|amazing|standing|sitting|looking|picture|photo|drawing|painting)\b/g, " ").replace(/\s+/g, " ").trim();
+  const t = String(subject ?? "").toLowerCase().replace(/[^\p{L}\p{N}' -]+/gu, " ").replace(IN_WOODS, "$1 forest").replace(/\b(?:an?|the|some|one|of|in|on|at|with|and|or|to|by|from|its|his|her|their|is|are|very|really|big|large|small|little|cute|nice|beautiful|pretty|realistic|detailed|cool|amazing|standing|sitting|looking|picture|image|photo|photograph|drawing|painting)\b/g, " ").replace(/\s+/g, " ").trim();
   return t || String(subject ?? "").trim();
 }
 

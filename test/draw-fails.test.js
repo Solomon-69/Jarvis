@@ -6,6 +6,10 @@ import { PassThrough } from "node:stream";
 import { InstantBrain } from "../src/agent/instant-brain.js";
 import { runDraw } from "../src/agent/native-tools/draw.js";
 import { DrawingBoard } from "../src/drawing/board.js";
+import { stockPhoto } from "../src/drawing/stock.js";
+import { searchWords, wantsDrawing } from "../src/drawing/words.js";
+import { DelegateTools } from "../src/agent/delegate-tools.js";
+import { choose } from "../src/agent/native-tools/draw.js";
 import { findPictures, isOf } from "../src/drawing/pictures.js";
 import { mainThing } from "../src/drawing/words.js";
 
@@ -33,11 +37,11 @@ test("a window the user closed is not opened again", async () => {
 });
 
 test("no program, no internet and busy photo sites are told each in their own words", async () => {
-  const w = setup(() => {}), none = (m) => async (_s, { failed }) => { failed.push(m, m); return []; };
+  const w = setup(() => {}), NONE = { subject: "a clockwork dragon walking" }, none = (m) => async (_s, { failed }) => { failed.push(m, m); return []; };
   assert.match((await runDraw(SAID, { ...w.o, program: null })).text, /program is missing/);
-  assert.match((await runDraw(SAID, { ...w.o, find: none("fetch failed") })).text, /can't reach the internet/);
-  assert.match((await runDraw(SAID, { ...w.o, find: none("answer 429") })).text, /too busy right now/);
-  assert.match((await runDraw(SAID, { ...w.o, find: async () => [] })).text, /no good free photo of tiger walking/);
+  assert.match((await runDraw(NONE, { ...w.o, find: none("fetch failed") })).text, /can't reach the internet/);
+  assert.match((await runDraw(NONE, { ...w.o, find: none("answer 429") })).text, /too busy right now/);
+  assert.match((await runDraw(NONE, { ...w.o, find: async () => [] })).text, /no good free photo of clockwork dragon walking/);
 });
 
 test("the thing itself is found in the words, and an article is about the last word of its name", () => {
@@ -52,4 +56,30 @@ test("a site that says when to come back is asked again; the one with few search
   const fetch = async (url) => { const h = new URL(url); asked.push(h.host); if (h.host === "en.wikipedia.org" && h.searchParams.get("prop") === "pageimages") { if (first) { first = false; return { ok: false, status: 429, headers: new Headers({ "retry-after": "0" }) }; } return { ok: true, json: async () => page("Tiger") }; } return { ok: true, json: async () => ({}) }; };
   const r = await findPictures("a tiger", { fetch });
   assert.equal(r[0].title, "Tiger"); assert.ok(!asked.includes("api.openverse.org"));
+});
+
+test("a request for a picture is understood with the board's name misheard and stray words of another script", () => {
+  for (const s of ["open Excel draw. איןsafari draw an image of a tiger", "open Excalidraw in Safari and draw an image of a tiger", "Open Excali draw. Draw a tiger.", "Excel a draw, paint a photo of a tiger", "Open Excelidraw and draw a photograph of a tiger"]) assert.equal(wantsDrawing(s)?.subject, "a tiger", s);
+  for (const s of ["Open Excel and draw a tiger", "Open excel, draw a chart of the sales"]) assert.equal(wantsDrawing(s), null, s);
+  assert.equal(wantsDrawing("draw a photo of a tiger in the woods").subject, "a tiger in the woods");
+  assert.equal(searchWords("a tiger in the woods"), "tiger forest"); assert.equal(searchWords("Tiger Woods"), "tiger woods");
+});
+
+test("with every photo site busy a kept photo is drawn, and never one of something else", async () => {
+  const r = await choose({}, "a tiger walking in the woods", { find: async (_s, { failed }) => { failed.push("answer 429"); return []; }, failed: [], get: async () => assert.fail("nothing is fetched") });
+  assert.match(r.picture.from, /kept in Jarvis/); assert.ok(r.bytes.length > 50_000);
+  assert.ok(stockPhoto("the Statue of Liberty at night")); assert.ok(stockPhoto("an old lighthouse"));
+  for (const s of ["a sea lion", "a tiger lily", "Tiger Woods", "a teddy bear", "a tiger shark"]) assert.equal(stockPhoto(s), null, s);
+});
+
+test("when nobody can look at the photos only one that is called so is taken", async () => {
+  const board = { next: () => Promise.resolve({}), tell() {} }, golf = { ...PHOTO, title: "Barack Obama meets Tiger Woods", url: "golf", score: 9 }, find = async () => [golf, PHOTO];
+  const r = await choose(board, "a tiger in the forest", { find, get: async (p) => Buffer.from(p.url), stock: () => null });
+  assert.equal(r.picture.url, "u");
+  assert.equal(await choose(board, "a tiger in the forest", { find: async () => [golf], get: async () => Buffer.from("x"), stock: () => null }), null);
+});
+
+test("for a request for a picture no other board and no page with photos is opened", async () => {
+  const t = Object.create(DelegateTools.prototype); Object.assign(t, { inbox: [], said: ["open Excalidraw in Safari and draw a tiger walking in the woods"] });
+  for (const steps of [[{ open: "https://excalidraw.com" }], [{ open: "https://www.pexels.com/search/tiger/" }], [{ open: "https://www.google.com/search?q=tiger&udm=2" }]]) assert.match(JSON.stringify(await t.execute("act", { app: "Safari", steps })), /call draw_picture now/);
 });

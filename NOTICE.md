@@ -100,3 +100,10 @@ project's license.
   [FluidInference](https://huggingface.co/FluidInference/campplus-coreml). Downloaded with the model above, unchanged, not part of the app.
 - The average voice in `src/voice/average-voice.js` was measured on [LibriSpeech dev-clean-2](https://www.openslr.org/31/) (Panayotov, Povey, Vassil and others), CC BY 4.0.
 - [FluidAudio](https://github.com/FluidInference/FluidAudio) by Fluid Inference, Apache License 2.0, is part of the program `JarvisEar` that runs it.
+
+## Photos kept in the app
+
+`src/drawing/stock/` holds photos of things people often ask to have drawn, used when the free photo sites do not
+answer. They were made smaller, nothing else was changed. Each keeps its own licence (Creative Commons or public
+domain); who took it, the licence and the page it comes from stand in `src/drawing/stock/photos.json`. They are
+separate works and are not covered by this project's license.

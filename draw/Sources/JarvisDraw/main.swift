@@ -135,7 +135,7 @@ Thread.detachNewThread {
     while let l = readLine() {
         guard let a = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
         if let small = a["look"] as? [String] {
-            let judge = Judge(wanted: a["wanted"] as? [String] ?? [])
+            let judge = Judge(wanted: a["wanted"] as? [String] ?? [], thing: a["thing"] as? [String] ?? [])
             var scores = [Double](repeating: -9, count: small.count), why = [String](repeating: "", count: small.count), other = [Bool](repeating: false, count: small.count)
             let lock = NSLock()
             Thread.detachNewThread {
