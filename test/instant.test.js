@@ -106,13 +106,3 @@ test("your sounds are Jarvis's voice, the sound is the Mac's", () => {
 test("a correction skips no song, and to update a page is work on it", () => {
   for (const t of ["not this one", "update this page", "move it to the left a bit"]) assert.equal(instantPlan(t, { find: () => null, os: "darwin" }), null, t);
 });
-
-test("an unmute that macOS turns back is set once more, and a newer wish ends the watch", async () => {
-  const seen = [], run = async (_c, args) => { const s = String(args.join(" ")); seen.push(s); return /return/.test(s) ? "19,false" : ""; };
-  assert.match((await runMacSettings({ volume: "unmute" }, { run, said: [] })).text, /ok: the volume is 19%/);
-  await new Promise((r) => setTimeout(r, 380));
-  assert.ok(seen.filter((s) => /set volume without output muted$/.test(s)).length > 0);
-  await runMacSettings({ volume: "mute" }, { run, said: [] }); const n = seen.length;
-  await new Promise((r) => setTimeout(r, 600));
-  assert.equal(seen.length, n);
-});
