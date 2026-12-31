@@ -19,7 +19,9 @@ enum Place {
         }
     }
 
-    static func top(_ side: String?) -> CGFloat { side == "left" || side == "right" ? 40 : underOrb }
+    /// Excalidraw's row of tools is in view above the board: the orb hangs over that row, so the picture needs no extra room at its top.
+    nonisolated(unsafe) static var toolsAbove = false
+    static func top(_ side: String?) -> CGFloat { toolsAbove ? margin : side == "left" || side == "right" ? 40 : underOrb }
     /// The largest picture there is room for.
     static func room(_ window: CGSize, _ side: String?) -> CGSize { CGSize(width: window.width - 2 * margin, height: window.height - margin - top(side)) }
     /// The picture's top left corner, from the window's.

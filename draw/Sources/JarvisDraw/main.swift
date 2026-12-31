@@ -30,6 +30,22 @@ var hand: Hand?, stopped = false
 /// Where the next finished drawing is kept, without its ending.
 var kept: String?
 if !hidden { board.takeKeys() }
+Place.toolsAbove = !hidden
+if !hidden { board.tools = side == "left" || side == "right" ? CGSize(width: 0, height: 116) : CGSize(width: 236, height: 116) }
+/// "--over x,y": the strokes are made out of sight and come up in another window, whose middle lies there on the screen (from its top left corner).
+/// The pointer is shown there, over everything, moving along each stroke as it is made; it takes no click.
+let over: CGPoint? = { let p = option("over")?.split(separator: ",").compactMap({ Double($0) }) ?? []; return hidden && p.count == 2 ? CGPoint(x: p[0], y: p[1]) : nil }()
+var glass: NSWindow?
+if over != nil {
+    let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false; w.ignoresMouseEvents = true; w.level = .statusBar
+    w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+    board.arrow.removeFromSuperview()
+    board.arrow.frame = NSRect(origin: .zero, size: screen.frame.size)
+    w.contentView?.addSubview(board.arrow)
+    w.orderFrontRegardless()
+    glass = w
+}
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
 func draw(_ data: Data, _ style: PainterStyle?) {
@@ -48,7 +64,10 @@ func draw(_ data: Data, _ style: PainterStyle?) {
     working.withLock { busy = true }
     sheets = []
     h.first = { say("first") }
-    DispatchQueue.main.async { board.arrow.show() }
+    DispatchQueue.main.async {
+        if let o = over { board.arrow.shift = CGPoint(x: o.x - corner.x - CGFloat(subject.width) / 2, y: o.y - corner.y - CGFloat(subject.height) / 2) }
+        board.arrow.show()
+    }
     run(h, began)
 }
 /// Draws what there is to draw, and says how it went. `past`: changes already told of.

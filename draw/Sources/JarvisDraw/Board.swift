@@ -33,6 +33,8 @@ final class Board: NSObject, NSWindowDelegate {
     private let stage: Cover, made: CGSize, home: NSRect
     /// Handed over: Excalidraw as it is, with its tools, and every part of the drawing can be taken, moved and changed by hand.
     private(set) var free = false
+    /// How much of Excalidraw's own tools is in view while Jarvis draws: so far to the left of the board and above it.
+    var tools = CGSize.zero { didSet { DispatchQueue.main.async { self.fit() } } }
     private let turn = NSLock()
     private var began: (x: String, y: String)?
     /// Where the drawing is kept, without its ending: what was changed by hand is written there again when the window closes.
@@ -154,9 +156,11 @@ final class Board: NSObject, NSWindowDelegate {
             return
         }
         page.frame = home
-        let k = min(all.width / made.width, all.height / made.height), size = CGSize(width: (made.width * k).rounded(), height: (made.height * k).rounded())
+        // Excalidraw's tools are seen while Jarvis draws: the row at the top and the panel with the colours at the left (Solomon, 31 Dec 2026).
+        let whole = CGSize(width: made.width + tools.width, height: made.height + tools.height)
+        let k = min(all.width / whole.width, all.height / whole.height), size = CGSize(width: (whole.width * k).rounded(), height: (whole.height * k).rounded())
         stage.frame = NSRect(x: ((all.width - size.width) / 2).rounded(), y: ((all.height - size.height) / 2).rounded(), width: size.width, height: size.height)
-        stage.bounds = NSRect(origin: .zero, size: made)
+        stage.bounds = NSRect(x: -tools.width, y: stage.isFlipped ? -tools.height : 0, width: whole.width, height: whole.height)
     }
 
     private static let scene = "(a=>JSON.stringify({type:'excalidraw',version:2,source:'https://excalidraw.com',elements:a.scene.getNonDeletedElements(),appState:{viewBackgroundColor:a.state.viewBackgroundColor,gridSize:null},files:a.files||{}}))(\(theApp))"
@@ -188,7 +192,7 @@ final class Board: NSObject, NSWindowDelegate {
         DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
         // Excalidraw's own offer of its paid plan is no part of Jarvis.
-        _ = ask("(()=>{if(document.getElementById('jarvis-plain'))return 1;const s=document.createElement('style');s.id='jarvis-plain';s.textContent='a[href*=plus\\\\.excalidraw],.plus-banner,.plus-button{display:none!important}';document.head.appendChild(s);return 1})()")
+        plain()
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
@@ -330,6 +334,7 @@ final class Board: NSObject, NSWindowDelegate {
     func ready(within seconds: Double) -> Bool {
         guard until(seconds, { ask("!!document.querySelector('[data-testid=toolbar-rectangle]')") == "true" && !state("isLoading").hasPrefix("t") }) else { return false }
         if began == nil { began = (state("scrollX"), state("scrollY")) }
+        clearOrb()
         choose(.rectangle)
         // Locked already on a board used again: a click would unlock it, and Excalidraw then goes back to its arrow.
         if state("activeTool.locked") != "true" { press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" } }
@@ -338,6 +343,28 @@ final class Board: NSObject, NSWindowDelegate {
         colour("transparent", line: true)
         taken()
         return state("activeTool.locked") == "true" && state("currentItemRoughness") == "0" && state("currentItemStrokeColor") == "transparent"
+    }
+
+    /// Excalidraw's offer of its paid plan is not shown.
+    private func plain() {
+        _ = ask("(()=>{if(document.getElementById('jarvis-plain'))return 1;const s=document.createElement('style');s.id='jarvis-plain';s.textContent='a[href*=plus\\\\.excalidraw],.plus-banner,.plus-button{display:none!important}';document.head.appendChild(s);return 1})()")
+    }
+
+    /// Jarvis's round button hangs at the top middle of the screen: Excalidraw's row of tools moves aside, so that every tool is seen (Solomon, 31 Dec 2026).
+    private func clearOrb() {
+        guard tools.height > 0 else { return }
+        var middle = CGFloat.nan, half = CGFloat(34)
+        DispatchQueue.main.sync {
+            guard let screen = window.screen else { return }
+            let inWindow = window.convertPoint(fromScreen: NSPoint(x: screen.frame.midX, y: screen.frame.maxY))
+            let here = stage.convert(inWindow, from: nil)
+            middle = here.x - page.frame.minX
+            half = 34 * stage.bounds.width / max(1, stage.frame.width)
+        }
+        plain()
+        guard middle.isFinite else { return }
+        _ = ask("((c,h)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px)';return d})(\(Int(middle)),\(Int(half)))")
+        places = [:]
     }
 
     func choose(_ t: Tool) {
