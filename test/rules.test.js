@@ -3,7 +3,7 @@ import { forgetSubject, setSubject } from "../src/agent/subject.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { judgeKey, judgePress, judgeType, runsCommands } from "../src/rules/judge.js";
-import { checkOpen, checkRead, checkWrite, keepRules, rulesOf, withRules, withSkipped } from "../src/rules/index.js";
+import { checkOpen, checkRead, checkReplace, checkWrite, keepRules, rulesOf, savedBeside, withRules, withSkipped } from "../src/rules/index.js";
 import { guardInputs } from "../src/executor/guard.js";
 
 const press = (label, said = [], more = {}) => judgePress({ labels: [label], role: "AXButton", ...more }, said)?.rule ?? null;
@@ -162,4 +162,13 @@ test("a key that Safari itself takes to change the tab group is not pressed for 
   assert.equal(judgeKey("cmd+alt+[", {}, ["go to my other tab group"], "Safari"), null);
   assert.equal(judgeKey("cmd+shift+up", { role: "AXTextArea" }, ["select all above"], "Safari"), null);
   assert.equal(judgeKey("cmd+alt+[", {}, ["draw a balloon"], "Google Chrome"), null);
+});
+
+test("a page saved under another name in the same folder is not told as left out", async () => {
+  const run = { said: ["write the plan"], skipped: [] };
+  await withRules(run, async () => {
+    assert.throws(() => checkReplace("/tmp/docs/Plan.rtf")); assert.throws(() => checkReplace("/tmp/other/Plan.rtf"));
+    savedBeside("/tmp/docs/Plan 2.rtf");
+  });
+  assert.deepEqual(run.skipped.map((s) => s.what), ["writing over /tmp/other/Plan.rtf"]);
 });

@@ -5,6 +5,7 @@ import { asksForChange, smallChange } from "./small-change.js";
 import { ownYes, safeButton } from "./boxes.js";
 import { isWorkingIn } from "./working.js";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { dirname } from "node:path";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { chords } from "../fast/held.js";
 import { asked, REPLY, SAID_NOTICE, SAID_REPLACE } from "./words.js";
@@ -103,6 +104,12 @@ export const heardText = () => { const w = said(); return Array.isArray(w) ? w.j
 export const replaceAsked = () => asked(said(), SAID_REPLACE);
 /** `old` and `next`: what the file says and what it would say; a small correction that was asked for is not writing over (small-change.js). */
 export const checkReplace = (file, old, next) => { if (!asked(said(), SAID_REPLACE) && !(typeof old === "string" && asksForChange(said(), file) && smallChange(old, next, said()))) refuse({ rule: "replace", how: "words", what: `writing over ${file}` }); };
+
+/** The page was saved under another name in the same folder after all: nothing was left out, so the answer does not say so. */
+export const savedBeside = (file) => {
+  const run = store.getStore(), dir = dirname(String(file)) + "/";
+  if (run?.skipped) run.skipped = run.skipped.filter((s) => !(s.rule === "replace" && s.what.startsWith(`writing over ${dir}`) && s.what !== `writing over ${file}` && !s.what.slice(`writing over ${dir}`.length).includes("/")));
+};
 
 /** Checks the words a model used to point at something (locate_click), which may be all there is to go by. */
 export const checkDescription = (app, text) => settle(judgePress({ labels: [text], bundle: app }, said()));
