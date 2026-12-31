@@ -7,6 +7,7 @@ import { heardText, checkOpen, checkReplace, checkWrite } from "../../rules/inde
 import { isOwnFile, rememberWritten } from "../../rules/own-files.js";
 import { dirname } from "node:path";
 import { asq, exec, osascript, resolveHomePath } from "./sh.js";
+import { NO_SCRIPT } from "./may-script.js";
 import { chooseTable, madeTable } from "./which-table.js";
 import { TABLE_ACTIONS, runTextTable } from "./textedit-table.js";
 import { decimalMark, localCell, localRows } from "../../platform/number-format.js";
@@ -236,7 +237,28 @@ const grown = (steps) => (steps.length < 2 ? "" : `try
     end try
     ${steps.slice(1).map((s) => `delay 0.25\n    set text of d to ${lines(s)}`).join("\n    ")}`);
 
-export async function runTextEdit(args = {}, { run = exec, home, rt } = {}) {
+/** A name in Documents that nothing has yet: the page's title, or its first words. */
+function freePath(args, ending, home) {
+  const first = String(args.title ?? args.text ?? args.rows?.[0]?.join(" ") ?? "").split("\n").map((l) => bare(l).trim()).find(Boolean) ?? "";
+  const name = first.replace(/[\/:\\\p{Cc}]+/gu, " ").replace(/\s+/g, " ").replace(/^\.+/, "").trim().slice(0, 40).trim() || "Page";
+  for (let i = 1; ; i++) {
+    const path = resolveHomePath(`~/Documents/${name}${i > 1 ? ` ${i}` : ""}${ending}`, { ...(home && { home }) });
+    if (!existsSync(path)) return path;
+  }
+}
+
+/** A new page needs a script. Where macOS lets none talk to TextEdit, the page is written as a file and opened, which needs no permission; by hand,
+ * with TextEdit's own table menu, it took 50 s and left an empty window behind (31 Dec 2026). */
+export async function runTextEdit(args = {}, deps = {}) {
+  try { return await textEdit(args, deps); } catch (e) {
+    const table = String(args.action ?? "").toLowerCase() === "create_table";
+    if (e?.code !== NO_SCRIPT || args.save_path || args.document) throw e;
+    const r = await textEdit({ ...args, save_path: freePath(args, table ? ".rtf" : ".txt", deps.home) }, deps);
+    return !/^ok/.test(r.text) ? r : { ...r, text: `${r.text}\n(A page can only be made as a file here, so it is saved there; say where.)` };
+  }
+}
+
+async function textEdit(args = {}, { run = exec, home, rt } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (TABLE_ACTIONS.includes(action)) return runTextTable({ ...args, action }, { run, rt, home });
   if (action !== "write_document") return { text: "error: action must be write_document" };

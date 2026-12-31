@@ -8,6 +8,7 @@ import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 import { seen, writeLive } from "./write-live.js";
 import { settled } from "../../new-page.js";
 import { cancelBox } from "../opened.js";
+import { NO_SCRIPT } from "./may-script.js";
 
 const APP = "com.apple.TextEdit", OP_MS = 12_000, ROWS_STEPS = 5;
 export const TABLE_ACTIONS = ["create_table", "read_table", "edit_table"];
@@ -130,7 +131,7 @@ export async function runTextTable(args = {}, { run = exec, rt, home } = {}) {
     const at = await page(args.document, run), r = await op(rt, { do: "read", ...(args.table && { table: args.table }) });
     return { text: `ok: the table on “${at.name}”${r.tables > 1 ? ` (${r.tables} tables on it)` : ""}:\n${shown(r.rows)}` };
   } catch (e) {
-    if (e instanceof RuleError) throw e;
+    if (e instanceof RuleError || (e?.code === NO_SCRIPT && args.action === "create_table" && !args.save_path && !args.document)) throw e; // iwork.js has another way for a new page
     return { text: `error: ${e.message}` };
   }
 }

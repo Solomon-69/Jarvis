@@ -81,3 +81,17 @@ test("sentences alone leave the cells as they are; a page that does not answer k
   assert.match((await runTextEdit({ action: "edit_table", sentences: { "Old.": "" } }, d)).text, /^ok: [^]*so not changed: “Old\.”$/);
   assert.equal(d.seen.find((s) => s.op).do, "read"); assert.match((await runTextEdit({ action: "edit_table", sentences: {} }, d)).text, /^error: edit_table needs/);
 });
+
+test("where no script may talk to TextEdit, a new page is made as a file instead of by hand", async (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "jarvis-table-"))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const d = deps(), run = d.run; d.home = dir;
+  d.run = async (bin, a) => { if (/osascript/.test(bin)) throw Object.assign(new Error("Jarvis may not control TextEdit by script yet."), { code: "NO_SCRIPT" }); return run(bin, a); };
+  const table = await runTextEdit({ action: "create_table", rows, title: "Plots / 2026" }, d);
+  assert.match(table.text, /^ok: saved .*Documents\/Plots 2026\.rtf[\s\S]*say where/);
+  assert.equal(d.seen.find((s) => s.op).path, join(dir, "Documents", "Plots 2026.rtf"));
+  const words = await runTextEdit({ action: "write_document", text: "# Pack\nboots" }, d);
+  assert.match(words.text, /^ok: saved .*Documents\/Pack\.txt[\s\S]*say where/);
+  assert.match((await runTextEdit({ action: "write_document", text: "Pack\nsocks" }, d)).text, /Documents\/Pack 2\.txt/); // never over another one
+  const named = await runTextEdit({ action: "create_table", rows, document: "Plots" }, d).catch((e) => ({ text: `error: ${e.message}` })); // a page that is open stays the one that is meant
+  assert.match(named.text, /may not control/);
+});

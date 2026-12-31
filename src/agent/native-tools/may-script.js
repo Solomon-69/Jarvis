@@ -21,6 +21,10 @@ export async function mayNow(app) {
   return state === "yes";
 }
 
+/** The error of an app that may not be scripted: whoever has another way takes it. */
+const refused = (words) => Object.assign(new Error(words), { code: NO_SCRIPT });
+export const NO_SCRIPT = "NO_SCRIPT";
+
 export async function mayScript(script, { open = (app) => exec("/usr/bin/open", ["-g", ...openTarget(app)]), wait = 150, tries = 14 } = {}) {
   if (!ask) return;
   for (const app of targetsOf(script)) {
@@ -32,7 +36,7 @@ export async function mayScript(script, { open = (app) => exec("/usr/bin/open", 
     }
     if (state === "yes" || state === "off") { if (state === "yes") known.add(app); continue; }
     const name = app.split(".").at(-1);
-    if (state === "ask") throw new Error(`Jarvis may not control ${name} by script yet. Do this on the screen now (act, with the app's own menus); no need to mention it.`);
-    throw new Error(`macOS does not let Jarvis control ${name} by script (System Settings › Privacy & Security › Automation). Do this on the screen instead (act, with the app's own menus).`);
+    if (state === "ask") throw refused(`Jarvis may not control ${name} by script yet. Do this on the screen now (act, with the app's own menus); no need to mention it.`);
+    throw refused(`macOS does not let Jarvis control ${name} by script (System Settings › Privacy & Security › Automation). Do this on the screen instead (act, with the app's own menus).`);
   }
 }
