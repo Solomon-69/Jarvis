@@ -139,3 +139,18 @@ test("two people who call within ten seconds of each other are both heard", asyn
   assert.ok(lost === 0 || whose.answersCall(from), `${lost} of Bob's words were left out`);
   assert.equal(whose.user, null);
 });
+
+test("somebody who calls and is hardly told from the last user is heard to the end, also after a pause; the user's own call still keeps strangers out", async () => {
+  const feed = async (whose, sound) => { let silenced = 0; for (let i = 0; i < sound.length; i += WINDOW) { const w = sound.subarray(i, i + WINDOW); if (!whose.feed(w, w[0] !== 0) && w[0]) silenced += 1; await new Promise((r) => setImmediate(r)); } return silenced; };
+  // Dan is as like Ann as two of the test voices are: just above the limit, 0.35 to 0.43 (31 Dec 2026).
+  for (const like of [0.3, 0.36, 0.4]) for (const pause of [0.4, 3]) {
+    const dan = AVERAGE.map((_, i) => like * FACES[1][i] + Math.sqrt(1 - like * like) * FACES[2][i]);
+    const mixed = async (x) => { const said = x.filter((v) => v).length || 1, n = x.filter((v) => v === 1).length / said; return AVERAGE.map((a, i) => a + n * FACES[1][i] + (1 - n) * dan[i]); };
+    const begin = async () => { const whose = new Whose({ print: mixed }); await listen([[1, 4], [0, 1.5]], { whose }); await whose.meant("ann 4.0"); return whose; };
+    const whose = await begin(); await feed(whose, say(2, 0.8)); whose.calledBy(whose.at - 0.8 * RATE); await feed(whose, say(0, pause));
+    const asked = say(2, 5); assert.equal(await feed(whose, asked), 0, `alike ${like}, pause ${pause} s`);
+    assert.equal((await whose.only(asked, whose.at - asked.length)).theirs, 0);
+    const own = await begin(); await feed(own, say(1, 0.8)); own.calledBy(own.at - 0.8 * RATE); await feed(own, say(1, 4));
+    assert.ok(await feed(own, say(2, 5)) > 20 && own.user, `alike ${like}: a stranger who talks on after the user's request stays out`);
+  }
+});

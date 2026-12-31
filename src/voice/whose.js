@@ -22,7 +22,7 @@ const KNOWN = 0.62;
 const ALIKE = 0.45;            // from here it is surely the same person
 const NEAR = RATE / 2;         // pieces whose middle is this near to a moment tell whose moment it is
 const PAUSE = 0.6 * RATE;      // after a pause anybody may be speaking: a short "stop" is never held back
-const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE, SHORTLY = 2.5 * RATE; // so long after "Hey Jarvis" the voice tells who called; the same call is read many times
+const AFTER_CALL = 3.5 * RATE, AGAIN = 10 * RATE, SHORTLY = 2.5 * RATE; // so much speech after "Hey Jarvis" the voice tells who called; the same call is read many times
 const ANEW = 2 * RATE;         // a call that begins this much later is another one: two people within ten seconds, the second was left out (31 Dec 2026)
 const KEEP = 40 * RATE, POOL = 40, PEOPLE = 5, LATELY = 6;
 const NAMED = /\b(?:jarvis|jarviss?|jervis|charvis|travis|jarves)\b/i;
@@ -53,7 +53,7 @@ export class Whose {
     Object.assign(this, { print, known, log });
     this.at = 0; this.ring = new Float32Array(0); this.voiced = []; this.since = 0; this.still = 0;
     this.heard = []; this.own = []; this.under = new Set(); this.lately = []; this.user = null; this.low = 0; this.fresh = 0; this.mine = -Infinity;
-    this.called = -Infinity; this.callBegan = -Infinity; this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
+    this.called = -Infinity; this.callBegan = -Infinity; this.answered = false; this.spokenSince = 0; this.sure = false; // whose conversation this is was shown by a request that is carried out, not only by a likeness
   }
 
   get limit() { return this.sure ? this.user.limit : LOWEST; }
@@ -69,6 +69,7 @@ export class Whose {
     ring.set(old); ring.set(window, old.length); this.ring = ring;
     this.voiced.push(voice); if (this.voiced.length > PIECE / window.length) this.voiced.shift();
     this.still = voice ? 0 : this.still + window.length;
+    if (voice) this.spokenSince += window.length;
     if (this.still >= PAUSE) { this.low = 0; this.fresh = this.at; }
     this.since += window.length;
     if (voice && this.since >= STEP && ring.length === PIECE && this.voiced.filter(Boolean).length >= VOICED * this.voiced.length) {
@@ -143,12 +144,16 @@ export class Whose {
   calledBy(from = -Infinity) {
     const again = this.at - this.called <= AGAIN && !(from > this.callBegan + ANEW); // the same call, read once more
     if (!this.user || again) return;
-    this.called = this.at; this.callBegan = from;
+    this.called = this.at; this.callBegan = from; this.answered = false; this.spokenSince = 0;
   }
 
-  /** The voice right after the call is plainly not the user's: they are another one. True when that was so. */
+  /** The voice right after the call is not the user's: they are another one. True when that was so. Hardly alike is enough here: such a caller was
+   *  counted as a stranger little by little, never became the user, and the end of the sentence was silenced ("... for no five", 31 Dec 2026). The
+   *  time is counted in speech, so a pause after the name takes nothing from it. Once the user's own voice has answered, their call is over. */
   handedOver(like) {
-    if (this.at - this.called > AFTER_CALL || this.low < 1 || like >= this.limit) return false;
+    if (this.at - this.called > AGAIN || this.spokenSince > AFTER_CALL) return false;
+    if (like >= this.limit + HARDLY) this.answered = true;
+    if (this.answered || this.low < (like < this.limit ? 1 : 0.67)) return false;
     return this.handOver();
   }
 
