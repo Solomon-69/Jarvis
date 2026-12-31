@@ -27,10 +27,15 @@ func paint(_ words: String?) -> PointerPaint {
 }
 let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")))
 var hand: Hand?, stopped = false
+/// Where the next finished drawing is kept, without its ending.
+var kept: String?
 if !hidden { board.takeKeys() }
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
 func draw(_ data: Data, _ style: PainterStyle?) {
+    while working.withLock({ busy }) { usleep(50_000) } // a drawing on this board is being stopped
+    stopped = false
+    board.tight(empty: true)
     guard let subject = Subject(data: data, room: Place.room(frame.size, side)) else { say("error", ["why": "picture"]); return }
     guard board.ready(within: 25) else { say("error", ["why": "board", "page": board.mood]); return }
     if stopped { return }
@@ -48,11 +53,15 @@ func draw(_ data: Data, _ style: PainterStyle?) {
 }
 /// Draws what there is to draw, and says how it went. `past`: changes already told of.
 func run(_ h: Hand, _ began: Date) {
+    board.tight(empty: false) // a change to a drawing that was handed over
     let subject = h.subject, whole = h.draw()
     DispatchQueue.main.async { board.arrow.hide() }
     let seconds = (Date().timeIntervalSince(began) * 10).rounded() / 10
     say(whole ? "done" : "stopped", ["strokes": h.drawn, "there": board.strokesThere, "again": h.lost, "colours": h.colours, "seconds": seconds, "spent": board.spent.mapValues { Int($0 * 1000) }, "missed": board.missed.sorted(), "warning": board.warning])
     if let file = option("plan") { save(h.result, subject.width, subject.height, file); shot(file.replacingOccurrences(of: ".png", with: "-board.png")) }
+    // Jarvis keeps every drawing by itself, then it is the user's: Excalidraw with its tools, every part to be taken and changed (Solomon, 31 Dec 2026).
+    if h.drawn > 0, let base = kept, board.keep(base) { say("saved", ["file": base + ".excalidraw"]) }
+    if !hidden { board.loose() }
     working.withLock { busy = false }
     if !whole { hand = nil }
 }
@@ -147,7 +156,7 @@ Thread.detachNewThread {
                 say("looked", ["scores": scores, "why": why, "other": other, "company": company, "vague": vague])
             }
         }
-        if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { let style = (a["style"] as? [String: Any]).map { PainterStyle($0) }; Thread.detachNewThread { draw(d, style) } }
+        if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { let style = (a["style"] as? [String: Any]).map { PainterStyle($0) }; kept = a["save"] as? String; hand?.stop(); Thread.detachNewThread { draw(d, style) } }
         if a["whole"] != nil { changing.async { say("whole", ["pictures": [whole()].compactMap { $0 }]) } }
         if let words = a["colours"] as? String { DispatchQueue.main.async { board.arrow.paint(paint(words)) } }
         if let c = a["change"] { changing.async { change(c, finer: false) } }
@@ -158,7 +167,7 @@ Thread.detachNewThread {
         if a["front"] != nil || a["go"] != nil { DispatchQueue.main.async { board.front() } }
         if a["go"] != nil { hand?.pause(false) }
         if a["stop"] != nil { stopped = true; hand?.stop() }
-        if a["close"] != nil { exit(0) }
+        if a["close"] != nil { if board.file == nil { exit(0) }; board.end() }
     }
     if hidden { exit(0) }
 }

@@ -4,6 +4,8 @@ import { mannerIn } from "./style.js";
 const ASKS = /^\W*(?:(?:hey |ok(?:ay)? )?jarvis\W+)?(?:(?:no|nah|actually|wait|hold on|never ?mind|forget (?:it|that)|stop|ok(?:ay)?|so|well|and|but|al ?right|right|great|good|yes|yeah|yep|hey|hi|hello|oh|jarvis|please|now|then|just|try again|again|(?:once|one) more(?: time)?|go on|come on|listen)\b[\s,.!-]*)*(?:(?:please|now|then|just|can you|could you|will you|would you|can you please|could you please|go and|i want you to|i(?:'d| would) like you to|let's|let us)\s+)*(?:draw|paint|sketch)\b\s*(.*)$/i;
 const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|photo(?:graph)?|drawing|painting|sketch|portrait|illustration) of\s+/i;
 const TAIL = /[\s,]+(?:please|thanks|thank you|instead|rather|for me|for us|now|right now|again|jarvis|(?:as )?(?:realistic(?:ally)?|detailed|well|good|nicely|quickly|fast|beautiful(?:ly)?)(?: as (?:you can|possible))?|in (?:great |high |full |much )?detail|(?:in|on|with|using) (?:the |an? )?(?:excalidraw|white ?board|drawing board|browser|screen|whole screen|full screen|main screen|google chrome|chrome|firefox|brave|microsoft edge)(?: app| page| website| tab| window)?|(?:in|with|using) safari)[\s.!?]*$/i;
+/** "In the open tab", "in the same window", "there": on the board that is open already, not in a new window (Solomon, 31 Dec 2026). */
+const THERE = /[\s,]+(?:(?:in|on|into|onto|inside|using|with) (?:the |that |this |my )?(?:(?:same|open|opened|existing|current|old|last|previous) (?:excalidraw |drawing )?(?:tab|window|board|page|canvas|one)|(?:excalidraw |drawing )?(?:tab|window|board|page|canvas) (?:that is |that's |which is |i have |i've got )?(?:already |still )?open(?:ed)?)|(?:right |over )?there)[\s.!?]*$/i;
 const PLACE = /[\s,]+(?:on|in|at|to) (?:the |my )?(left|right)(?:[- ]hand)?(?: (?:half|side|part))?(?: of (?:the |my )?(?:screen|display|desktop))?[\s.!?]*$/i;
 /** "In portrait", "in landscape format", "as a wide picture": the shape of the picture, said at the end. "A portrait of …" and "a landscape" are things to draw. */
 const SHAPE = /[\s,]+(?:(?:in|as|on)(?: an?| the)? |and (?:make|keep|do) it )(portrait|landscape|vertical|horizontal|upright|tall|wide|widescreen)(?:[- ](?:format|mode|orientation|shape|layout|view|picture|image|one))?[\s.!?]*$|[\s,]+(portrait|landscape|vertical|horizontal|upright)[- ](?:format|mode|orientation|shape|layout)[\s.!?]*$/i;
@@ -23,11 +25,13 @@ const SURPRISE = ["a tiger", "a lighthouse on a cliff", "a red fox", "a sailing 
 export function wantsDrawing(words, { pick = Math.random } = {}) {
   const outside = withoutFreeform(words);
   if (outside !== null) { const w = wantsDrawing(outside, { pick }); return w && { ...w, instead: "Freeform" }; }
-  let t = asked(words), place = "full", shape;
+  let t = asked(words), place = "full", shape, there;
   t = ASKS.exec(t)?.[1]?.trim();
   if (!t || t.length > 120 || MORE.test(t) || ELSEWHERE.test(t)) return null;
   for (let was = ""; was !== t;) {
     was = t;
+    const o = THERE.exec(t);
+    if (o) { there = true; t = t.slice(0, o.index); }
     t = t.replace(TAIL, "");
     const p = PLACE.exec(t);
     if (p) { place = p[1].toLowerCase(); t = t.slice(0, p.index); }
@@ -37,10 +41,10 @@ export function wantsDrawing(words, { pick = Math.random } = {}) {
   t = t.replace(/[\s.!?,]+$/, "");
   const m = mannerIn(t.replace(/^(?:me|us) (?=\S)/i, "")), style = m && { style: m.style };
   if (m) t = m.rest || "something";
-  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place, ...(shape && { shape }), ...style };
+  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place, ...(shape && { shape }), ...(there && { there }), ...style };
   t = t.replace(FORM, "").replace(/^(?:me|us) (?=\S)/i, "").trim();
   if (!t || OTHER.test(t) || PLAN.test(t) || THEIRS.test(t) || UNFIT.test(t) || t.split(" ").length > 14 || !/\p{L}{2}/u.test(t)) return null;
-  return { subject: t, place, ...(shape && { shape }), ...style };
+  return { subject: t, place, ...(shape && { shape }), ...(there && { there }), ...style };
 }
 
 /** "A tiger in the woods" found the golfer (31 Dec 2026). */

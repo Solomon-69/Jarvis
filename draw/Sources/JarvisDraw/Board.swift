@@ -15,7 +15,9 @@ final class Pane: NSWindow {
 private final class Cover: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    /// The drawing is finished and handed over: clicks reach Excalidraw itself.
+    var through = false
+    override func hitTest(_ point: NSPoint) -> NSView? { through ? super.hitTest(point) : super.hitTest(point) == nil ? nil : self }
     override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
 }
 
@@ -28,7 +30,14 @@ final class Board: NSObject, NSWindowDelegate {
     let window: Pane, page: WKWebView, arrow: Arrow
     /// The board as it was made, shown as one piece that grows and shrinks with the window: the window is resized, zoomed and made full screen
     /// like any other, and the drawing keeps its shape, also while it is drawn (Solomon, 31 Dec 2026).
-    private let stage: Cover, made: CGSize
+    private let stage: Cover, made: CGSize, home: NSRect
+    /// Handed over: Excalidraw as it is, with its tools, and every part of the drawing can be taken, moved and changed by hand.
+    private(set) var free = false
+    private let turn = NSLock()
+    private var began: (x: String, y: String)?
+    /// Where the drawing is kept, without its ending: what was changed by hand is written there again when the window closes.
+    var file: String?
+    private var leaving = false
     var closed: () -> Void = {}
     private let blank = NSView()
     private var presses = 1
@@ -50,6 +59,7 @@ final class Board: NSObject, NSWindowDelegate {
         let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
         page = WKWebView(frame: NSRect(x: -p.left, y: -p.top, width: size.width + p.left + p.right, height: max(980, size.height + p.top + p.bottom)), configuration: setup)
         made = size
+        home = page.frame
         stage = Cover(frame: cover.bounds)
         arrow = Arrow(frame: cover.bounds, paint: paint)
         super.init()
@@ -118,12 +128,85 @@ final class Board: NSObject, NSWindowDelegate {
     }
     func windowWillClose(_ notification: Notification) { closed() }
     func windowDidResize(_ notification: Notification) { fit() }
+    /// What was changed by hand is kept before the window goes; it goes within a second in any case.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let f = file, free, !leaving else { return true }
+        leaving = true
+        var gone = false
+        let go = { [window] in if !gone { gone = true; window.close() } }
+        page.evaluateJavaScript("String(\(Self.scene))") { r, _ in
+            if let s = r as? String, s.count > 80 { try? s.write(toFile: f + ".excalidraw", atomically: true, encoding: .utf8) }
+            go()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { go() }
+        return false
+    }
+    /// Closed by Jarvis: like the red button.
+    func end() { DispatchQueue.main.async { if self.windowShouldClose(self.window) { self.window.close() } } }
     /// The whole board, as large as the window lets it be, in its middle.
     private func fit() {
         guard let all = window.contentView?.bounds.size, all.width > 0, all.height > 0 else { return }
+        if free { // Excalidraw fills the window, under the bar with the three buttons
+            let bar = max(0, window.frame.height - window.contentLayoutRect.height)
+            stage.frame = NSRect(origin: .zero, size: all)
+            stage.bounds = stage.frame
+            page.frame = NSRect(x: 0, y: bar, width: all.width, height: max(1, all.height - bar))
+            return
+        }
+        page.frame = home
         let k = min(all.width / made.width, all.height / made.height), size = CGSize(width: (made.width * k).rounded(), height: (made.height * k).rounded())
         stage.frame = NSRect(x: ((all.width - size.width) / 2).rounded(), y: ((all.height - size.height) / 2).rounded(), width: size.width, height: size.height)
         stage.bounds = NSRect(origin: .zero, size: made)
+    }
+
+    private static let scene = "(a=>JSON.stringify({type:'excalidraw',version:2,source:'https://excalidraw.com',elements:a.scene.getNonDeletedElements(),appState:{viewBackgroundColor:a.state.viewBackgroundColor,gridSize:null},files:a.files||{}}))(\(theApp))"
+    /// The finished drawing as a file Excalidraw opens, and as a picture. Called before it is handed over: the picture shows the drawing alone.
+    func keep(_ base: String) -> Bool {
+        try? FileManager.default.createDirectory(atPath: (base as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { [page, made] in
+            let c = WKSnapshotConfiguration()
+            c.rect = NSRect(x: Self.past.left, y: Self.past.top, width: made.width, height: made.height)
+            page.takeSnapshot(with: c) { i, _ in
+                if let t = i?.tiffRepresentation { try? NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: base + ".png")) }
+                done.signal()
+            }
+        }
+        _ = done.wait(timeout: .now() + 5)
+        let all = ask(Self.scene)
+        guard all.count > 80, (try? all.write(toFile: base + ".excalidraw", atomically: true, encoding: .utf8)) != nil else { return false }
+        file = base
+        return true
+    }
+
+    /// Hands the finished drawing over: Excalidraw's tools come into view, the drawing lies whole in the window, the tool is the one that takes and moves things.
+    func loose() {
+        turn.lock(); defer { turn.unlock() }
+        guard !free else { return }
+        _ = ask("(a=>{const s=a.state;window.__jarvis={currentItemStrokeColor:s.currentItemStrokeColor,currentItemBackgroundColor:s.currentItemBackgroundColor,currentItemRoundness:s.currentItemRoundness,currentItemRoughness:s.currentItemRoughness,currentItemOpacity:s.currentItemOpacity,};a.setState(p=>({currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'transparent',currentItemRoundness:'round',currentItemRoughness:1,currentItemOpacity:100,openMenu:null,openPopup:null,activeTool:{...p.activeTool,type:'selection',customType:null,lastActiveTool:null,locked:false}}));return 1})(\(Self.theApp))")
+        var wide = 0.0
+        DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
+        _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
+        // The whole drawing in view, under the row of tools.
+        _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
+        tool = nil
+    }
+    /// Takes the board back to draw on it: as it was while drawing, empty when a new picture comes.
+    func tight(empty: Bool) {
+        turn.lock(); defer { turn.unlock() }
+        guard free else { return }
+        DispatchQueue.main.sync {
+            free = false; stage.through = false; (window.contentView as? Cover)?.through = false; leaving = false
+            fit()
+            if empty { blank.frame = stage.bounds; stage.addSubview(blank, positioned: .below, relativeTo: arrow) }
+        }
+        if empty { file = nil }
+        _ = until(1.5) { abs((Double(state("width")) ?? 0) - Double(home.width)) < 2 }
+        let at = began.map { "scrollX:\($0.x),scrollY:\($0.y)," } ?? ""
+        _ = ask("(a=>{const k=window.__jarvis||{};\(empty ? "a.updateScene({elements:[]});" : "")a.setState(p=>({...k,\(at)zoom:{value:1},selectedElementIds:{},openMenu:null,openPopup:null,activeTool:{...p.activeTool,locked:true}}));return 1})(\(Self.theApp))")
+        _ = until(1) { state("zoom.value") == "1" && (!empty || strokesThere == 0) }
+        tool = nil
+        places = [:]
     }
 
     /// The board under the white sheet: called when the first stroke is there.
@@ -240,8 +323,10 @@ final class Board: NSObject, NSWindowDelegate {
     /// Ready to draw: the page is there, the tool stays chosen after a stroke, edges are sharp and straight, shapes have no outline.
     func ready(within seconds: Double) -> Bool {
         guard until(seconds, { ask("!!document.querySelector('[data-testid=toolbar-rectangle]')") == "true" && !state("isLoading").hasPrefix("t") }) else { return false }
+        if began == nil { began = (state("scrollX"), state("scrollY")) }
         choose(.rectangle)
-        press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" }
+        // Locked already on a board used again: a click would unlock it, and Excalidraw then goes back to its arrow.
+        if state("activeTool.locked") != "true" { press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" } }
         press("[data-testid=sharp],[title=Sharp] input") { self.state("currentItemRoundness") == "sharp" }
         press("[title=Architect] input") { self.state("currentItemRoughness") == "0" }
         colour("transparent", line: true)

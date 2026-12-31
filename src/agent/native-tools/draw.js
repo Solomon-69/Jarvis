@@ -9,6 +9,8 @@ import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 /** The pointer's colours while Claude or Codex has the Mac, as everywhere (BrandPalette.orangeMark, blackMark); empty is Jarvis's blue. */
 const ORANGE = "ffd3bd,e88a68,d97757,c6552f,431a08", BLACK = "c9c9d0,4a4a52,26262b,0e0e11,000000";
@@ -27,8 +29,8 @@ const LIKENESS = /\b(?:figures?|wax(?:works?)?|madame tussauds|statues?|busts?|s
 /** Until the first stroke: when it says that it takes a moment, when a picture of its own is begun in case the search ends with nothing, and when that one is taken. */
 const SAY_MS = 10_000, OWN_MS = 7000, DUE_MS = 17_000, SEEN = 40;
 const CANDIDATES = 10, LOOK_MS = 4200, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
-export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
-export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, shape: { type: "string", enum: ["tall", "wide"] }, style: { type: "string" }, same: { type: "boolean" } };
+export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way. `there: true` when they want it in the drawing window or tab that is already open. Every drawing is saved by itself in Pictures, in “Jarvis Drawings”, and stays open in Excalidraw to be changed by hand.";
+export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, shape: { type: "string", enum: ["tall", "wide"] }, style: { type: "string" }, same: { type: "boolean" }, there: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
@@ -187,7 +189,13 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
   return found;
 }
 
-async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+/** Where a finished drawing is kept, without its ending: Jarvis saves every drawing by itself (Solomon, 31 Dec 2026). Pictures needs no permission. */
+export function keptAs(subject, { now = new Date(), folder = join(homedir(), "Pictures", "Jarvis Drawings") } = {}) {
+  const name = String(subject).replace(/[^\p{L}\p{N} '&,-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Drawing", two = (n) => String(n).padStart(2, "0");
+  return join(folder, `${name[0].toUpperCase()}${name.slice(1)} ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`);
+}
+
+async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder } = {}) {
   if (change) return again(rt, String(change), signal);
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
@@ -210,10 +218,13 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   }
   rt.drawing = null;
   const boards = (rt.boards = (rt.boards ?? []).filter((b) => !b.closed));
-  while (boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
-  const board = open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+  // "In the open tab": the board that is open is drawn on again, with no page to load.
+  const mine = there ? boards.findLast((b) => !b.closed) : null;
+  while (!mine && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
+  const board = mine ?? open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
   colour(rt, board);
-  boards.push(board);
+  if (!mine) boards.push(board);
+  const shut = () => { if (!mine) board.tell({ close: true }); }; // a board that was open before stays, with what is on it
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
   // The board is still empty after ten seconds: one sentence, without a time that sounds like the whole drawing, and gone at the first stroke (Solomon, 31 Dec 2026).
@@ -224,18 +235,18 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(shaped && { find: shaped }), ...(get && { get }) });
   if (!chosen) quiet();
   if (chosen?.meant) { subject = chosen.meant; rt.askedToDraw = { ...rt.askedToDraw, subject }; }
-  if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
+  if (signal?.aborted) { shut(); return { text: "stopped by the user" }; }
   if (board.crashed) return { crashed: true, text: CRASHED };
   if (board.closed) return { text: "error: the drawing window was closed" };
-  if (!chosen) { board.tell({ close: true }); return { text: nothing(subject, failed) }; }
+  if (!chosen) { shut(); return { text: nothing(subject, failed) }; }
   let style = await described;
-  if (wanted && !style) { board.tell({ close: true }); if (model) rt.drawn = model; return { text: `error: I could not work out how “${wanted}” looks${rt.styler ? "" : "; for that I need Claude Code on this Mac"}` }; }
+  if (wanted && !style) { shut(); if (model) rt.drawn = model; return { text: `error: I could not work out how “${wanted}” looks${rt.styler ? "" : "; for that I need Claude Code on this Mac"}` }; }
   if (style?.none) style = null; // the words were no manner
-  if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
+  if (signal?.aborted) { shut(); return { text: "stopped by the user" }; }
   used.add(chosen.picture.url);
   log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
   told(chosen.picture); shown(agent, chosen.bytes);
   const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
-  board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }) });
+  board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }), save: keptAs(subject, { folder }) });
   return end;
 }
