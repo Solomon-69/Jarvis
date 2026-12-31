@@ -1,5 +1,13 @@
 [
  {
+  "version": "4.3",
+  "line": "The colours stay in view while Jarvis paints, and the tools are larger.",
+  "changes": [
+   "The colours at the left no longer flicker in and out while Jarvis paints: they stay open and show each colour it takes.",
+   "The tools at the top have the size they have on Excalidraw's own page."
+  ]
+ },
+ {
   "version": "4.2",
   "line": "You see Excalidraw's tools and Jarvis's pointer while it paints.",
   "changes": [
