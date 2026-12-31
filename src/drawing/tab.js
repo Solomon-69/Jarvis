@@ -9,7 +9,7 @@ import { parseKey } from "../executor/front-input.js";
 import { readLayout } from "../executor/layout.js";
 
 const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", BARS = 46; // half of what Safari and Excalidraw keep at the top
-const LOOK_MS = 5000, SETTLE = 0.3;
+const LOOK_MS = 5000, SETTLE = 0.3, BRIEF = 0.12; // a lot that has come in is marked with frames until Escape: only for a moment while more follow
 
 /** The tab with Excalidraw comes to the front. Returns the middle of its board on the screen, or null when there is no such tab. */
 export async function showTab({ script = applescript } = {}) {
@@ -84,11 +84,11 @@ function run(argv) {
 }`;
 
 /** Lays one lot of strokes into the tab at `at`. Throws when another app has come to the front: nothing is typed into it. */
-export async function putParts(parts, at, { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 20000 }), layout = readLayout, folder } = {}) {
+export async function putParts(parts, at, { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 20000 }), layout = readLayout, folder, settle = SETTLE } = {}) {
   const keys = await layout(), v = parseKey("cmd+v", keys), esc = parseKey("escape", keys), dir = folder ?? mkdtempSync(join(tmpdir(), "jarvis-tab-")), file = join(dir, "parts.json");
   try {
     writeFileSync(file, JSON.stringify({ type: "excalidraw/clipboard", elements: parts, files: {} }));
-    await post({ app: SAFARI, file, x: at.x, y: at.y, v, esc, settle: SETTLE });
+    await post({ app: SAFARI, file, x: at.x, y: at.y, v, esc, settle });
   } catch (e) {
     const lost = /front-lost:([^:]*):/.exec(e.message);
     throw lost ? new Error(`another app (${lost[1] || "?"}) came to the front; the drawing in the tab stopped`) : e;
@@ -118,7 +118,7 @@ export async function feedTab(board, middle, { signal, every = 600, put = putPar
     const fresh = all.filter((p) => !sent.has(p.id)), lot = last ? fresh : fresh.slice(0, -1); // the newest may still be growing
     if (lot.length) {
       picture ??= boxOf(lot.slice(0, 1)); // the first thing drawn is the ground the picture stands on
-      await put(lot, spot(lot, picture, middle, zoom));
+      await put(lot, spot(lot, picture, middle, zoom), { settle: last ? SETTLE : BRIEF });
       for (const p of lot) sent.add(p.id);
       at = (e.from ?? 0) + all.length - 1;
     }
