@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { unnamedWatcher, watchesMac } from "../src/agent/keeps-open.js";
 import { closeAll } from "../src/agent/native-tools/close-all.js";
 import { AppLimit } from "../src/agent/app-limit.js";
+import { loses } from "../src/agent/clear-stage.js";
 
 const user = (content) => [{ role: "user", content }];
 
@@ -11,6 +12,14 @@ test("programs to watch, control or record the Mac are known, ordinary ones are 
   for (const name of ["TerminalMacGuest", "Screen Sharing", "TeamViewer", "AnyDesk", "OBS", "VNC Viewer", "Microsoft Remote Desktop"]) assert.ok(watchesMac({ name }), name);
   assert.ok(watchesMac({ name: "Partage d’écran", id: "com.apple.ScreenSharing" }));
   for (const name of ["Terminal", "Notes", "Observatory", "Reminders", "Calculator"]) assert.ok(!watchesMac({ name }), name);
+});
+
+test("a program that runs a whole other computer is never quit by the tidying up", async () => {
+  for (const app of [{ name: "TerminalMac", id: "dev.terminal-mac.host" }, { name: "terminal-mac" }, { name: "Parallels Desktop" }, { name: "UTM" }, { name: "VMware Fusion", id: "com.vmware.fusion" }, { name: "VirtualBox" }, { name: "Docker Desktop" }, { name: "Simulator" }]) {
+    assert.ok(watchesMac(app), app.name);
+    assert.match(await loses({ id: "", ...app }), /other computer/);
+  }
+  for (const name of ["Terminal", "Flight Simulator Notes", "Tartine", "Preview"]) assert.ok(!watchesMac({ name }), name);
 });
 
 test("the AI may quit one only when the person names it", () => {
