@@ -6,6 +6,7 @@ import { Live } from "../src/agent/live/live.js";
 import { planPart } from "../src/agent/live/plan.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { parts } from "../src/agent/live/split.js";
+import { placesIn } from "../src/agent/live/places.js";
 
 const texts = (t) => parts(t).parts.map((p) => p.text);
 const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -65,4 +66,12 @@ test("an app counts as in front only when it is", async () => {
   assert.deepEqual(await run({ bundle: "com.apple.TextEdit", name: "Éditeur" }), { ok: true, front: "Éditeur", opened: 0 });
   assert.equal((await run({ bundle: "com.apple.finder", name: "Finder" }, true)).opened, 1);
   assert.deepEqual(await run({ bundle: "com.apple.finder", name: "Finder" }), { ok: false, front: "Finder", opened: 1 });
+});
+
+test("what opens early reads a correction as the parts do: nothing taken back is opened again", () => {
+  const apps = { notes: "Notes", reminders: "Reminders", calendar: "Calendar" };
+  const plan = (t) => { const app = apps[/^open (\w+)$/i.exec(t)?.[1]?.toLowerCase()]; return app ? { calls: [{ name: "show_app", args: { app } }] } : null; };
+  const opens = (t) => placesIn(t, plan).map((p) => p.open);
+  for (const t of ["Open notes, no reminders.", "Open notes, no, reminders.", "Open notes. No, reminders.", "Open notes, I mean reminders."]) assert.deepEqual(opens(t), ["Reminders"], t);
+  assert.deepEqual(opens("Open notes, no pictures."), ["Notes"]); // "no" that leaves something out
 });

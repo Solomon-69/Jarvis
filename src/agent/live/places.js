@@ -36,7 +36,9 @@ export function placesIn(text, plan) {
     const before = all.slice(0, i).join(" "), clause = before.split(/[.!?]\s+/).at(-1);
     if (WRITTEN.test(before.replace(/\btext ?edit\b/gi, " ")) || WRITES.test(clause) || later(clause)) continue;
     let from = i + n, to = upTo(from), hit = known(all.slice(from, to).join(" "), plan);
-    const turn = turns.find((t) => t.at === to && t.kind !== "instead");
+    // "Open Notes, no Reminders", with no pause after "no": it turns round when what follows can be opened as well, as split.js reads it.
+    const noPause = () => plain[to] === "no" && known(all.slice(to + 1, upTo(to + 1)).join(" "), plan) ? { at: to, words: 1 } : null;
+    const turn = turns.find((t) => t.at === to && t.kind !== "instead") ?? noPause();
     if (turn) { // "open Notes, no, TextEdit": the new words, or nothing until they are there
       from = turn.at + turn.words;
       while (["open", "go", "to", "the"].includes(plain[from])) from++;
