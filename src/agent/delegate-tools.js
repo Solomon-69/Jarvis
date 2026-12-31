@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { quickest } from "../fast/quickest.js"; import { watched } from "./opened.js";
 import { withRules } from "../rules/index.js";
-import { openApp, openSettings, wantsDraw } from "./tools.js";
+import { openApp, openSettings, ownBoard, wantsDraw } from "./tools.js";
 import { surelyInFront } from "./in-front.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
@@ -44,6 +44,9 @@ export class DelegateTools {
       : isDrawAction(name, args) ? true : !!together && drawsIn(together.plans);
     if (draws && !wantsDraw(this.said.map((content) => ({ role: "user", content })))) {
       return text("not run: draw moves the user's mouse and front app; use it only when the user asks for a drawing.", true);
+    }
+    if (this.said?.length && name !== "draw_picture" && (draws || /excalidraw|tldraw/i.test(JSON.stringify(args ?? {}))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
+      return text("not run: this picture is drawn by draw_picture, once, on a board of its own. If that failed, tell the user so and stop; never make the picture from shapes.", true);
     }
     this.stats.tool_calls++;
     this.emit({ type: "tool", name, args, state: "started" });

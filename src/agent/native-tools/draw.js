@@ -22,8 +22,9 @@ function colour(rt, board) {
 const CANDIDATES = 10, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
 export const DRAW_HELP = "- `draw_picture`: `{subject, place?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, style: { type: "string" }, same: { type: "boolean" } };
-const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|picture of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
+const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
+const IMAGINED = /\b(?:dragons?|unicorns?|fair(?:y|ies)|mermaids?|monsters?|aliens?|goblins?|trolls?|wizards?|witch(?:es)?|ghosts?|el(?:f|ves)|dwar(?:f|ves)|phoenix|griffins?|centaurs?|giants?|angels?|demons?|vampires?|werewol(?:f|ves)|zombies?|superhero(?:es)?|spaceships?|ufos?|magic(?:al)?|enchanted|imaginary|flying (?:cat|dog|pig|horse|elephant|car|carpet)s?)\b/i;
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
@@ -130,7 +131,7 @@ export async function runDraw({ subject, place = "full", change, style: wanted, 
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
   chosen ??= await choose(board, subject, { signal, log, used, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
-  if (!chosen && !signal?.aborted && !board.closed) {
+  if (!chosen && !signal?.aborted && !board.closed && IMAGINED.test(subject)) { // no photo can exist of it; of anything else the user is told that none was found
     agent?.emit?.({ type: "aside", text: `I found no good photo of ${bare(subject)}, so I'm thinking one up. Give me half a minute.`, beside: true }); // the board stays empty that long
     chosen = await design(rt, subject, { signal });
   }

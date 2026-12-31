@@ -56,6 +56,7 @@ export async function runPopup(args = {}, { rt, agent } = {}) {
 }
 
 async function answer(args, open, app, { x, rt, agent }) {
+  if (!open.length && args.action === "press") return { text: "error: no pop-up and no notification is open now, so nothing was pressed. If the app in front shows a button of that name, press that one; else tell the user that nothing here has it." };
   if (!open.length) return { text: "ok: no pop-up and no notification is open now, in any app. Do not look for it in other apps, say that it is gone." };
   if (args.action !== "press") return { text: `ok: ${open.map(said).join("; ")}${open.some((p) => p.kind === "banner") ? BANNERS : ""}` };
   const same = open.filter((q) => q.kind === "banner" && about(q, app) && pick(q.buttons, args.button));

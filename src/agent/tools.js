@@ -13,6 +13,7 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { boardPicture } from "../drawing/words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
 export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { checkOpen } from "../rules/index.js";
@@ -92,6 +93,9 @@ export const wantsFront = (messages) => messages.some((m) => m.role === "user" &
 // the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
 export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
+/** A picture Jarvis draws itself with draw_picture. On 31 December 2026 the AI put a tiger together from shapes in the user's browser instead, and it looked like a goat. */
+export const ownBoard = (messages, os = platform.name) => os === "darwin" && !wantsScreenDraw(messages) && boardPicture(messages.filter((m) => m.role === "user").map((m) => m.content));
+export const BOARD_NOTE = "\n\nThe user asked for a picture. Call draw_picture once: it copies a real photo on a drawing board of its own. Excalidraw, a whiteboard or a browser they name means that same board, so open none of them. Never make the picture yourself, from shapes, lines, code or clicks. If draw_picture answers with an error, tell the user in one sentence that the picture could not be drawn and why, and stop.";
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -106,7 +110,7 @@ export const wantsSettings = (messages) => messages.some((m) => m.role === "user
 // until the run's own words name an app to draw in.
 export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false, screenDraw = false } = {}) {
   const onScreen = screenDraw ? drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) !== "canvas" : wantsScreenDraw(messages);
-  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && !onScreen && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
+  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && !onScreen && (drawing || wantsDraw(messages)) && !ownBoard(messages) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
     ...(shots || onScreen || wantsMark(messages) ? [] : ["mark_screen"]),

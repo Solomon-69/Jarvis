@@ -1,0 +1,71 @@
+// 31 December 2026: "a tiger in the forest at sunset" came out as a cartoon goat, made of shapes in the user's own browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { wantsDrawing } from "../src/drawing/words.js";
+import { wantsChange } from "../src/drawing/change.js";
+import { instantPlan } from "../src/agent/instant.js";
+import { BOARD_NOTE, ownBoard, toolsFor } from "../src/agent/tools.js";
+import { runDraw } from "../src/agent/native-tools/draw.js";
+import { runPopup } from "../src/agent/native-tools/popup.js";
+import { WEIGHTY } from "../src/agent/live/weighty.js";
+
+const TIGER = "a tiger in the forest at sunset";
+const find = (n) => ({ notes: "Notes", safari: "Safari", textedit: "TextEdit" })[String(n).toLowerCase()] ?? null;
+const calls = (t) => instantPlan(t, { find, os: "darwin" })?.rounds.flat().map((c) => [c.name, c.args]);
+
+test("every way of asking for a picture goes to the drawing tool, clean and with slips", () => {
+  for (const words of [
+    "Draw a tiger in the forest at sunset.", "Um, draw, uh, draw a tiger in, in the forest at sunset.",
+    "Open Excalidraw and draw a tiger in the forest at sunset.", "Um, open uh Excali draw and draw a lion, no, a tiger in the forest at sunset.",
+    "Go to Excalidraw and draw a tiger in the forest at sunset.", "On Excalidraw, draw a tiger in the forest at sunset.",
+    "Draw a tiger in the forest at sunset on Excalidraw in Safari.", "Draw a tiger in the forest at sunset on Excel draw in Safari please.",
+    "Open Safari, go to excalidraw.com and draw a tiger in the forest at sunset.", "Use Excalidraw to draw a tiger in the forest at sunset.",
+    "Draw a tiger in Excalidraw in the forest at sunset.", "Open the whiteboard and paint a tiger, I mean, a tiger in the forest at sunset.",
+    "Make me a picture of a tiger in the forest at sunset.", "Can you make like a picture of a tiger in the forest at sunset?",
+    "I want a drawing of a tiger in the forest at sunset.", "So can you draw a tiger in the forest at sunset in Excalidraw for me thanks?",
+    "Create an image of a tiger in the forest at sunset.", "Could you do a painting of a tiger in the forest at sunset?",
+  ]) assert.deepEqual(calls(words), [["draw_picture", { subject: TIGER, place: "full" }]], words);
+});
+
+test("what is no picture for the board stays what it was", () => {
+  for (const w of ["Find a picture of a tiger", "Show me a picture of a tiger", "Open Excalidraw and draw a flowchart of the login", "Create an image of the disk", "Make a drawing of my dog", "Open Notes and draw a cat", "Make a picture of a cat in Keynote", "Take a photo of a tiger"]) assert.ok(!JSON.stringify(calls(w) ?? "").includes("draw_picture"), w);
+  assert.deepEqual(calls("Take a picture of the screen"), [["mac", { do: "screenshot" }]]);
+  assert.deepEqual(wantsDrawing("Draw a tiger on safari"), { subject: "a tiger on safari", place: "full" });
+});
+
+test("a new picture asked for beside a drawing is a new one, a change stays a change", () => {
+  assert.equal(wantsChange("Now make a picture of a lion"), false);
+  assert.equal(wantsChange("make it brighter"), true);
+});
+
+test("the AI is given the drawing tool alone, and told never to make the picture itself", () => {
+  const names = (t) => toolsFor([{ role: "user", content: t }], { canDraw: true }).map((f) => f.function.name), long = "Draw a tiger that walks slowly through a very old dark forest near a wide river at sunset while birds fly";
+  assert.equal(ownBoard([{ role: "user", content: long }], "darwin"), true);
+  for (const t of ["Open Notes and draw a cat", "Draw a flowchart of the login", "draw a circle", "Draw a cat on my screen", "Open Notes"]) assert.equal(ownBoard([{ role: "user", content: t }], "darwin"), false, t);
+  assert.equal(ownBoard([{ role: "user", content: long }, { role: "user", content: "Draw a cat in Notes" }], "darwin"), false);
+  assert.equal(ownBoard([{ role: "user", content: long }], "win32"), false);
+  if (process.platform === "darwin") { assert.ok(names(long).includes("draw_picture")); assert.ok(!names(long).includes("draw")); assert.ok(names("Open Notes and draw a cat").includes("draw")); }
+  assert.match(BOARD_NOTE, /Never make the picture yourself/);
+});
+
+test("without a good photo it says so, and thinks one up only for what no photo can show", async () => {
+  let asked = 0;
+  const board = () => ({ closed: false, tell() {}, ready: Promise.resolve(), next: async () => null, on() {} }), rt = { designer: { ask: async () => { asked++; return ""; } } };
+  const r = await runDraw({ subject: TIGER }, { rt, program: "x", open: board, find: async () => [], get: async () => null });
+  assert.match(r.text, /^error: no good free photo of tiger/); assert.equal(asked, 0);
+});
+
+test("No Thanks is a button's name, and a press that is corrected presses the second one", () => {
+  for (const t of ["Press No Thanks.", "Press no, thank you.", "Click no thanks please"]) assert.match(JSON.stringify(calls(t)), /^\[\["press_here",\{"name":"no thank(?:s| you)"\}\]\]$/, t);
+  assert.deepEqual(calls("Press save thanks"), [["press_here", { name: "save" }]]);
+  assert.deepEqual(calls("Press sign up, no, not now."), [["press_here", { name: "not now" }]]);
+  assert.deepEqual(calls("Click Bold, I mean, click Italic"), [["press_here", { name: "Italic" }]]);
+  assert.deepEqual(calls("Tap Library, sorry, Search."), [["press_here", { name: "Search" }]]);
+  assert.deepEqual(calls("Press no on the pop-up"), [["system_popup", { action: "press", button: "no" }]]);
+  assert.ok(WEIGHTY.test("press sign up"));
+});
+
+test("a press with no pop-up open is no success, and no inner instruction is spoken", async () => {
+  const r = await runPopup({ action: "press", button: "no" }, { rt: { engine: { x: { popups: async () => [] } } } });
+  assert.match(r.text, /^error: no pop-up/);
+});

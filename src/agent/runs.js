@@ -19,7 +19,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tools.js";
+import { BOARD_NOTE, ownBoard, wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { agentName } from "../step.js";
@@ -237,9 +237,10 @@ export class RunManager extends RunWords {
     // picture request decides. A picture on the screen itself is a mark_screen drawing (point/screen-draw.js): no canvas note, no draw tool.
     const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
     const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen", drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
+    const board = drawing && canDraw && ownBoard(history.map((content) => ({ role: "user", content })));
     if (onScreen) context = { ...context, screenDraw: true };
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
-    if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
+    if (drawing && canDraw && !board && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (planner-failure.js)
     // A local model keeps what it read of a request that starts the same (local.js): what changes goes beside the user's words.
     const fixed = !this.brains.planner && isLocal(p), past = p.realtime ? this.memory.load() : t.past, recent = fixed ? recentTasks(past, instruction, 3) : "";
@@ -250,7 +251,7 @@ export class RunManager extends RunWords {
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns,
       shortcutOnly, missingPermissions, ...(!this.brains.planner && localOptions(p)),
-      system: systemPrompt(settings, fixed ? [] : past, instruction, fixed ? LOCAL_PROMPT : undefined) + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
+      system: systemPrompt(settings, fixed ? [] : past, instruction, fixed ? LOCAL_PROMPT : undefined) + (drawing ? (board ? BOARD_NOTE : drawNote(canDraw)) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + (localOptions(p).fixedTools ? "" : taskNotes(said, { mod: osWords().mod })),
     });
     if (fixed) run.seen.short = true; // record.js
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)

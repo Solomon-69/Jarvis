@@ -3,6 +3,7 @@
 // what differs. One way for every wish: no list of things that can be asked for.
 import { fetchPicture, findPictures } from "./pictures.js";
 import { styleWish } from "./style.js";
+import { asked } from "./asked.js";
 import { UNFIT, wantsDrawing } from "./words.js";
 
 export const CHANGE_MS = 40_000, AFTER_MS = 20 * 60_000;
@@ -34,7 +35,7 @@ export function wantsChange(words) {
   if (!t || t.length > 220 || UNFIT.test(t)) return false;
   if (UNDO.test(t) || styleWish(words)) return true;
   if (MAC.test(t)) return false;
-  if (/^(?:draw|paint|sketch)\b/.test(t)) return !wantsDrawing(words) || /\b(?:on|to|for|over|under|behind|beside|near|next to|around|with|in|into) (?:him|her|it|them|his|its|their)\b/.test(t) || /\b(?:also|too|as well)\b/i.test(String(words));
+  if (/^(?:draw|paint|sketch)\b/.test(plain(asked(words)))) return !wantsDrawing(words) || /\b(?:on|to|for|over|under|behind|beside|near|next to|around|with|in|into) (?:him|her|it|them|his|its|their)\b/.test(t) || /\b(?:also|too|as well)\b/i.test(String(words));
   return VERB.test(t) || SAYS.test(t);
 }
 

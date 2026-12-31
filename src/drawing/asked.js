@@ -1,0 +1,56 @@
+// The many ways a picture is asked for, brought to one: "draw …". On 31 December 2026 "open Excalidraw and draw a tiger in the forest" went past the
+// drawing tool to the AI, which put a cartoon together from shapes in the user's own browser. The board that is named first or last is Jarvis's own
+// anyway, so its name is taken off; so are slips of the tongue ("a lion, no, a tiger"). Another app that is named, a diagram or a shape stays as said.
+const HEARD = [
+  [/\b(?:e?x[ck]?[aeiy]?l?i?|excel|axcali|x[- ]?cali|excali|excala|excel ?i)[- ]?(?:draw|drawer|dra)\b/gi, "Excalidraw"],
+  [/\bexcalidraw\s*(?:\.|\bdot\b)\s*com\b/gi, "Excalidraw"],
+];
+const PAGE = "(?:excalidraw|(?:the |my |an? |your )?(?:white ?board|drawing (?:board|app|tool|program)))(?: (?:app|page|board|website|tab))?";
+const WEB = "(?:safari|google chrome|chrome|firefox|brave(?: browser)?|microsoft edge|(?:the |my |a )?(?:web )?browser)(?: (?:app|tab|window))?";
+const FIRST = new RegExp(`^(?:please |now |then |just )*(?:open(?: up)?|launch|start(?: up)?|go (?:on )?to|go on|head to|use|bring up|pull up|switch to|get|take|in|on|with|using)\\s+(?:${PAGE}|${WEB})(?:\\s+(?:in|on|with|using)\\s+(?:${PAGE}|${WEB}))?(?: for me| please)*[\\s,.!]*(?:(?:and|then|to|so)\\b[\\s,]*)*(?=\\S)`, "i");
+const POLITE = "(?:(?:please|now|then|just|so|ok(?:ay)?|well|and|hey|jarvis|can you|could you|will you|would you|go and|i want you to|i(?:'d| would) like you to)[\\s,]+)*";
+const NICE = "(?:(?:very|really|nice|beautiful|realistic|detailed|quick|big|small|good|great|new|digital|pretty|lovely|cool|colou?rful|simple|proper|another)[\\s,]+)*";
+const DRAWN = "(?:drawing|painting|sketch|illustration|portrait|artwork)", SHOWN = "(?:picture|image)";
+const MAKE = new RegExp(`^${POLITE}(?:make|create|do|generate|produce|design)\\s+(?:me |us )?(?:(?:an?|the|some|another|one)\\s+)?${NICE}(?:${DRAWN}|${SHOWN})\\s+(?:of|showing)\\s+(?=\\S)`, "i");
+const WANT = new RegExp(`^${POLITE}(?:i(?:'d| would)? (?:really )?(?:want|need|like|love)(?: to (?:have|get|see))?|give me|get me|(?:can|could|may) (?:i|we) (?:have|get)|let me have)\\s+(?:an?|the|some|another)\\s+${NICE}${DRAWN}\\s+(?:of|showing)\\s+(?=\\S)`, "i");
+/** A picture of these is a screenshot, a disk image or somebody's own file. */
+const NO_SUBJECT = /^(?:(?:the|my|this|that|your|our|an?)\s+)?(?:(?:whole|entire|current|full|hard|usb|start ?up|internal|external)\s+)*(?:screen|window|desktop|display|disk|disc|drive|volume|folder|file|website|web ?page|page|tab|system|layout|flow|process|mac)\b/i;
+const APPS = "(?:freeform|notes?|keynote|pages|word|power ?point|google (?:docs|slides|drawings)|figma|canva|preview|paint(?:brush)?|ms paint|photoshop|illustrator|procreate|numbers|excel|minecraft)\\b(?! (?:board|draw))";
+const BEFORE = new RegExp(`\\b(?:open(?: up)?|launch|start|use|go to|switch to|with|using)\\s+(?:(?:the|my|an?|new)\\s+)*${APPS}.*\\b(?:draw|paint|sketch|picture|drawing|painting)\\b`, "i");
+const INSIDE = new RegExp(`\\b(?:in|on|into|with|using)\\s+(?:(?:the|my|an?|new)\\s+)*${APPS}`, "i");
+const DRAW = /\b(?:draw|paint|sketch)\b/i;
+const SLIP = "(?:no|nope|sorry|wait|i mean(?:t)?|rather|actually|scratch that|make (?:it|that))";
+const NOUN = "(?:an?|the|some)";
+const SLIPPED = new RegExp(`^(.*?\\b)(${NOUN}\\s[^,.;]{2,60}?)[\\s,.;]+${SLIP}[\\s,.]+(?:${SLIP}[\\s,.]+)*(?:(?:please )?(?:draw|paint|sketch|make (?:it|that))\\s+(?:me )?)?(${NOUN}\\s.+)$`, "i");
+const PLACED = /\s(?:in|on|at|under|over|by|near|with|behind|beside|next to)\s/i;
+
+/** "a lion, no, a tiger": the second one. "in the forest, no, the jungle": the jungle. */
+function corrected(t) {
+  const m = SLIPPED.exec(t);
+  if (!m) return t;
+  const [, before, was, meant] = m;
+  if (!PLACED.test(` ${was} `)) return `${before}${meant}`;
+  if (PLACED.test(` ${meant} `)) return `${before}${meant}`;
+  return t; // the thing or the place? The AI decides
+}
+
+/** The words with a request for a picture in its plain form, "draw …"; anything else comes back as it was. */
+export function asked(words) {
+  const said = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
+  let t = HEARD.reduce((s, [re, to]) => s.replace(re, to), said).replace(/\b(?:u+m+|u+h+|er+m*)\b[\s,.]*/gi, "").replace(/\b(in|on|at|of|with|and|to|the|an?|me|draw|paint|sketch)(?:[\s,.]+\1\b)+/gi, "$1").replace(/\b(make|create|do|want|need|have|me)\s+(?:like|sort of|kind of)\s+(?=an?\b)/gi, "$1 ").trim();
+  const start = new RegExp(`^${POLITE}`, "i");
+  for (let was = ""; was !== t;) {
+    was = t;
+    const bare = t.replace(start, ""), rest = bare.replace(FIRST, "");
+    if (rest !== bare) t = rest;
+  }
+  for (const re of [MAKE, WANT]) {
+    const m = re.exec(t);
+    if (m && !NO_SUBJECT.test(t.slice(m[0].length))) t = `draw ${t.slice(m[0].length)}`;
+  }
+  if (!DRAW.test(t)) return said;
+  return corrected(t.replace(/[\s,]+(?:in|on|with|using) excalidraw(?: app| page| website| board)?\b/gi, ""));
+}
+
+/** Another app to draw in is named: "open Notes and draw a cat". */
+export const drawsElsewhere = (words) => { const t = HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? "")); return BEFORE.test(t) || (INSIDE.test(t) && /\b(?:draw|paint|sketch|picture|drawing|painting)\b/i.test(t)); };

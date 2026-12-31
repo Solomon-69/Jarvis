@@ -28,12 +28,13 @@ import { inFront } from "./native-tools/in-front.js";
 import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
+import { drawsElsewhere } from "../drawing/asked.js";
 import { isOff } from "./switches.js";
 import { InstantBrain } from "./instant-brain.js"; import { longIn } from "./long.js"; import { whichOn, whichPlan } from "./which/plan.js"; import { gamePlan, gamesOn } from "./games/plan.js"; import { deskOn, deskPlan } from "./desk/plan.js";
 
 const installed = darwinApps();
 const LEAD = /^(?:(?:oh|um|uh|so|well|alright|hey|hi|ok(?:ay)?|please|now|just|jarvis|java|skydive|can you|could you|would you|will you|i want you to|i'd like you to|go ahead and)[\s,]+)+/i;
-const TRAIL = /(?:[\s,]+(?:please|for me|(?<!\bnot[\s,]+)now|thanks|thank you|right now))+$/i; // "press Not Now": the button, not "Not" (it pressed "New Note", 30 Dec 2026)
+const TRAIL = /(?:[\s,]+(?:please|for me|(?<!\bnot[\s,]+)now|(?<!\b(?:press|click|tap|hit|push|choose|select)(?: on)?(?: the)?[\s,"“]+no[\s,]+)(?:thanks|thank you)|right now))+$/i; // "press Not Now": the button, not "Not" (it pressed "New Note", 30 Dec 2026)
 const APP_WORDS = /^(?:the\s+)?(.+?)(?:\s+app(?:lication)?)?$/i;
 const BROWSER = /^(?:safari|google chrome|chrome|firefox|arc|brave browser|brave|microsoft edge|edge|browser|the browser|my browser)$/i;
 
@@ -183,9 +184,16 @@ const PLAIN_DEEDS = /^(?:turn it (?:up|down)(?: a bit)?|mute it|zoom in|zoom out
 const TURNS = { "turn it up": "turn the volume up", "turn it down": "turn the volume down", "turn it up a bit": "turn the volume up", "turn it down a bit": "turn the volume down", "mute it": "mute", "lock it": "lock my Mac" };
 const IN_BROWSER = /\b(?:in|on|with|using) (?:safari|(?:google )?chrome|firefox|edge|arc|brave)\b/i;
 
+// "press sign up, no, not now": the second one is meant. Without a comma or a pause "no" may belong to the name ("press Say No").
+const TOOK_BACK = /^((?:(?:please|now|just|and|then)[\s,]+)*(?:click|press|tap|hit|push|choose|select)(?: on)?)\s+(?!no\b)([^,.;]{2,40})[,.;]\s*(?:(?:no|nope|sorry|wait|actually|rather|i mean(?:t)?)\b[\s,.]*)+(?:(?:please )?(?:click|press|tap|hit|push|choose|select)(?: on)?\s+)?(?!(?:thanks|thank you|don['’]?t|do not|stop|leave|never|cancel that)\b)([^,.;]{2,40})[.!]*$/i;
+const corrected = (t) => t.replace(TOOK_BACK, "$1 $3");
+/** "Press no, thank you", "click No Thanks": the button of that name, not "no" and a word of thanks. */
+const NO_THANKS = /^(?:(?:please|just)[\s,]+)*(?:click|press|tap|hit|push|choose|select)(?: on)?(?: the)?[\s,"“]+(no,? (?:thanks|thank you))["”]?(?: button)?(?:[\s,]+(?:please|for me))*[.!]*$/i;
 const NUDGE = /^(?:move|shift|push|nudge)\b.*\b(?:a (?:little|tiny)? ?bit|a little|slightly)\b/i;
 export function instantPlan(said, options = {}) {
-  const instruction = typeof said === "string" ? heardNames(plainSpeech(said)) : said;
+  const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(said))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
+  if (thanks) return { rounds: [[call("press_here", { name: thanks[1].replace(",", "").toLowerCase() })]], check: last("Done.") };
+  if (drawsElsewhere(instruction)) return null; // "open Notes and draw a cat": there, not on Jarvis's own board
   if (NUDGE.test(String(instruction ?? ""))) return null; // a few points, not the left half of the screen
   const inBrowser = IN_BROWSER.test(String(instruction ?? "")) && (options.os ?? platform.name) === "darwin" ? meaningOf(instruction, { find: options.find ?? installed }) : null;
   if (inBrowser?.plan) return { rounds: [inBrowser.plan], check: last("Done.") }; // "geoguessr in Safari": once read as a file of that name
