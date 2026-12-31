@@ -74,3 +74,11 @@ test("\"Not Now\" is a name, and \"now\" belongs to the name when the screen sho
   assert.deepEqual(done, [2, 1]);
   assert.match((await runPressHere({ name: "Not Now" }, { rt: on("window C\n  1 button Description: New Note\n  2 button Description: Share"), front })).text, /^error/);
 });
+
+test("a name that means the opposite is never pressed, however alike it looks", () => {
+  for (const [said, there] of [["allow", "Don't Allow"], ["don't allow", "Allow"], ["not", "New Note"], ["connect", "Disconnect"], ["mute", "Unmute"], ["unmute", "Mute"], ["hide sidebar", "Show Sidebar"], ["turn on wifi", "Turn Off Wi-Fi"], ["increase", "Decrease"], ["next page", "Previous Page"], ["zoom in", "Zoom Out"], ["follow", "Unfollow"], ["accept", "Except"]]) assert.equal(bestName(said, [there, "Share"]), null, `${said} / ${there}`);
+  assert.equal(bestName("allow", ["Don't Allow", "Allow"]).name, "Allow");
+  assert.equal(bestName("unmute", ["Mute", "Unmute"]).name, "Unmute");
+  assert.equal(bestName("not now", ["Not Now", "Turn On"]).name, "Not Now");
+  assert.equal(bestName("sign in", ["Sign In", "Sign Up"]).name, "Sign In");
+});

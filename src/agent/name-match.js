@@ -25,6 +25,18 @@ export function steps(a, b) {
   }
   return d[a.length][b.length];
 }
+const NEVER = /\b(?:not|no|never|dont|don t|cannot|cant|ne pas|sans|jamais)\b/;
+const PAIRS = ["show hide", "on off", "in out", "up down", "next previous", "next back", "forward back", "left right", "top bottom", "expand collapse", "increase decrease", "enable disable", "open close", "start stop", "start end", "add remove", "more less", "more fewer", "first last", "undo redo", "import export", "upload download", "accept decline", "accept reject", "accept except", "before after", "larger smaller", "bigger smaller", "maximize minimize", "ascending descending", "login logout", "afficher masquer", "activer desactiver", "ouvrir fermer", "suivant precedent", "ajouter supprimer"].map((p) => p.split(" "));
+const TURNS = /^(?:un|dis|de|in|im|non)(?=\p{L}{3})/u;
+/** The two names mean the opposite of each other ("Allow", "Don't Allow"; "Connect", "Disconnect"; "Show …", "Hide …"): however alike they look, one is never pressed for the other. */
+export function opposed(said, name) {
+  const a = plain(said), b = plain(name), x = a.split(" "), y = b.split(" ");
+  if (NEVER.test(a) !== NEVER.test(b)) return true;
+  const only = (u, v) => u.filter((w) => !v.includes(w)), p = only(x, y), q = only(y, x);
+  if (PAIRS.some(([m, n]) => (p.includes(m) && q.includes(n)) || (p.includes(n) && q.includes(m)))) return true;
+  const turned = (u, v) => u.some((w) => TURNS.test(w) && v.includes(w.replace(TURNS, "")));
+  return turned(p, q) || turned(q, p);
+}
 const near = (a, b) => (a || b ? 1 - steps(a, b) / Math.max(a.length, b.length) : 0);
 
 /** 0 to 1: how well the words said fit this name. */
@@ -35,6 +47,7 @@ export function fit(said, name) {
   const x = one(a), y = one(b);
   if (x === y) return 0.98;
   if (single(a) === single(b)) return 0.95;
+  if (opposed(said, name)) return 0;
   if (RISKY.test(b) || RISKY.test(a)) return 0;
   if (b.startsWith(`${a} `) && b.length < a.length + 28) return 0.9 - Math.min(0.1, (b.length - a.length) / 280);
   if (a.length > 3 && ` ${b} `.includes(` ${a} `) && b.length < a.length + 28) return 0.8;
