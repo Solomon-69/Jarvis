@@ -39,6 +39,7 @@ final class Board: NSObject, NSWindowDelegate {
     private var began: (x: String, y: String)?
     /// Where the drawing is kept, without its ending: what was changed by hand is written there again when the window closes.
     var file: String?
+    private var following = false
     private var leaving = false
     var closed: () -> Void = {}
     private let blank = NSView()
@@ -129,7 +130,23 @@ final class Board: NSObject, NSWindowDelegate {
         if !hidden { window.orderFrontRegardless(); use() }
     }
     func windowWillClose(_ notification: Notification) { closed() }
-    func windowDidResize(_ notification: Notification) { fit() }
+    func windowDidResize(_ notification: Notification) { fit(); follow() }
+    func windowDidMove(_ notification: Notification) { follow() }
+    /// The finished drawing grows and shrinks with its window, and the tools stay beside Jarvis's round button (Solomon, 31 Dec 2026: "scale what it does to the size
+    /// of the window"). What the user has zoomed or moved in it counts on: the same middle, the same share of the window.
+    private func follow() {
+        guard free, !following else { return }
+        following = true
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.05) { [self] in
+            DispatchQueue.main.sync { following = false }
+            turn.lock(); defer { turn.unlock() }
+            guard free else { return }
+            let size = DispatchQueue.main.sync { page.frame.size }
+            _ = until(0.5) { abs((Double(ask("window.innerWidth")) ?? 0) - Double(size.width)) < 2 && abs((Double(ask("window.innerHeight")) ?? 0) - Double(size.height)) < 2 }
+            _ = ask("(a=>{const V=window.__jarvisView,W=window.innerWidth,H=window.innerHeight,e=a.scene.getNonDeletedElements();window.__jarvisView={W,H};if(!V||!e.length||(V.W===W&&V.H===H))return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const f=(W,H)=>Math.max(0.05,Math.min((W-48)/Math.max(1,x1-x0),(H-120)/Math.max(1,y1-y0))),s=a.state,o=s.zoom.value,z=Math.max(0.1,Math.min(30,o*f(W,H)/f(V.W,V.H)));a.setState({zoom:{value:z},scrollX:W/2/z-(V.W/2/o-s.scrollX),scrollY:(H+72)/2/z-((V.H+72)/2/o-s.scrollY)});return 1})(\(Self.theApp))")
+            clearOrb()
+        }
+    }
     /// What was changed by hand is kept before the window goes; it goes within a second in any case.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard let f = file, free, !leaving else { return true }
@@ -196,7 +213,7 @@ final class Board: NSObject, NSWindowDelegate {
         unsteady()
         clearOrb()
         // The whole drawing in view, under the row of tools.
-        _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
+        _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24;window.__jarvisView={W,H};const w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
     }
     /// Takes the board back to draw on it: as it was while drawing, empty when a new picture comes.
@@ -371,13 +388,13 @@ final class Board: NSObject, NSWindowDelegate {
             guard let screen = window.screen else { return }
             let inWindow = window.convertPoint(fromScreen: NSPoint(x: screen.frame.midX, y: screen.frame.maxY))
             let here = stage.convert(inWindow, from: nil)
-            middle = here.x - page.frame.minX
+            middle = window.frame.maxY > screen.frame.maxY - 130 ? here.x - page.frame.minX : -9999 // lower down the button hangs over nothing
             half = 34 * stage.bounds.width / max(1, stage.frame.width)
         }
         plain()
         guard middle.isFinite else { return }
         // The tools have the size they have on Excalidraw's own page, however much the board is scaled down to fit the window (Solomon, 31 Dec 2026).
-        _ = ask("((c,h,k)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const room=c-h-20,s=Math.max(1,Math.min(k,room/r.width));e.style.transformOrigin='right top';const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px) scale('+s.toFixed(3)+')';return d})(\(Int(middle)),\(Int(half)),\(Double(half) / 34))")
+        _ = ask("((c,h,k)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const room=c-h-20,over=window.innerWidth-c-h-20;if(room<r.width&&over>=r.width){e.style.transform='translateX('+Math.round(c+h+12-r.left)+'px)';return 1}const s=Math.max(1,Math.min(k,room/r.width));e.style.transformOrigin='right top';const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px) scale('+s.toFixed(3)+')';return d})(\(Int(middle)),\(Int(half)),\(Double(half) / 34))")
         places = [:]
     }
 
