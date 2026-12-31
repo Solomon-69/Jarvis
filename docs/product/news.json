@@ -1,5 +1,19 @@
 [
  {
+  "version": "4.1",
+  "line": "Your drawing stays in Excalidraw, ready to change, and is saved by itself.",
+  "changes": [
+   "When a drawing is finished, Excalidraw's tools appear and every part of the picture can be selected, moved or changed by hand.",
+   "Jarvis saves each drawing by itself in Pictures, in the folder \"Jarvis Drawings\", as a picture and as an Excalidraw file.",
+   "Say \"draw it in the open window\" and the next picture is drawn in the drawing window that is already there, just as fast.",
+   "The drawing window is a normal window: resize it, use the green button, go full screen. The drawing scales with it.",
+   "Paintings such as The Starry Night or the Mona Lisa, film figures and things from films are found and drawn. Say \"portrait\" or \"landscape\" for the shape.",
+   "\"Draw\" never opens a search or shows a picture from the internet on your screen.",
+   "Ask what is in the drawing and Jarvis says what is to be seen in it.",
+   "A misheard name, such as \"starry knight\", is drawn as it was meant."
+  ]
+ },
+ {
   "version": "4.0",
   "line": "Paints a real picture, however you ask for it.",
   "changes": [
