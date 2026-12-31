@@ -2,14 +2,12 @@
 import CoreGraphics
 
 enum Place {
-    /// Between the window and the bar at the top, the Dock and the sides: its corners stay visible.
-    static let gap: CGFloat = 8
     /// White round the picture. More at the top of a board in the middle: the orb and its words hang there while it draws.
     static let margin: CGFloat = 26, underOrb: CGFloat = 84
 
     /// `free`: the screen without the bar at the top and the Dock (visibleFrame). A wished frame is moved and cut until it fits.
     static func window(_ side: String?, free: CGRect, wished: CGRect? = nil) -> CGRect {
-        let room = free.insetBy(dx: gap, dy: gap), half = (room.width - gap) / 2
+        let room = free, half = (free.width / 2).rounded(.down) // no gaps at the edges (Solomon, 31 Dec 2026)
         if let w = wished {
             let size = CGSize(width: min(w.width, room.width), height: min(w.height, room.height))
             return CGRect(x: min(max(w.minX, room.minX), room.maxX - size.width), y: min(max(w.minY, room.minY), room.maxY - size.height), width: size.width, height: size.height)

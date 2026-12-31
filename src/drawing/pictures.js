@@ -1,10 +1,10 @@
 // A free, large, clear photo of the thing to draw, from which Jarvis draws (never shown). Several free sources are asked at once, because the first is
 // often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, iNaturalist (animals and plants) and,
 // only when those have nothing that fits, Openverse: without a key it answers ten searches a day.
-import { mainThing, searchWords, UNFIT } from "./words.js";
+import { mainThing, nameIn, searchWords, UNFIT } from "./words.js";
 
 const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, SEARCH_MS = 18000, SPARE_MS = 2500, BIGGEST = 25e6;
-const COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/", NATURE = "https://api.inaturalist.org/v1/";
+const WIKIDATA = "https://www.wikidata.org/w/api.php", COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/", NATURE = "https://api.inaturalist.org/v1/";
 /** No photo of the thing itself. */
 const POOR = /\b(?:maps?|logo|flag|coat of arms|diagram|chart|stamp|coin|banknote|poster|sign|skeleton|skull|anatomy|distribution|range|icon|svg|screenshot|book|page|manuscript|newspaper|collage|montage|comparison|grave|plaque|statue|sculpture|drawing|painting|engraving|lithograph|illustration|print|x-?ray|microscop\w*|radiograph|panorama)\b/i;
 const plain = (s) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -27,6 +27,14 @@ export function isOf(title, subject) {
   const last = (s) => stem(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).at(-1) ?? "");
   return last(name(title).replace(/\s*[(,].*$/, "")) === last(mainThing(subject));
 }
+/** The whole name stands in the title: "TigerWoodsOct2011.jpg" for "Tiger Woods golfing", not "Ben&Ben" for "Big Ben" (31 Dec 2026). */
+export function named(title, subject) {
+  const flat = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""), t = flat(name(title));
+  const words = nameIn(subject)?.split(/\s+/) ?? [];
+  return words.every((w) => t.includes(flat(w)));
+}
+/** How Wikipedia describes a person in one line: "American professional golfer (born 1975)". */
+const LIVED = /\(born\b|\(c?\.? ?\d{3,4} ?[–-] ?\d{3,4}\)/i;
 /** Large, of a usual shape, and a photo. */
 export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`);
 const score = (p, wanted) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
@@ -58,16 +66,36 @@ const commons = (kind, worth) => async (wanted, o) => {
 /** The picture on top of the article: always of the thing itself, so it counts when the article is named like it. */
 async function article(wanted, o, subject) {
   const scene = /\b(?:on|in|at|with|under|over|near|by|and)\b/i.test(subject); // "a dog on a beach" is no article
-  const j = await ask(WIKIPEDIA, { ...wiki, gsrsearch: wanted, gsrlimit: "3", prop: "pageimages", piprop: "thumbnail|original|name", pithumbsize: String(WIDE), pilicense: "free" }, o);
-  return (j.query?.pages ?? []).filter((p) => p.original && isOf(p.title, subject) && /\.(?:jpe?g|png)(?:\?|$)/i.test(p.original.source)).map((p) => ({ title: p.title, at: p.index - 1, worth: fits(p.title, wanted) === 1 && !scene ? 1 : -1, url: p.original.width > WIDE ? p.thumbnail?.source ?? p.original.source : p.original.source, small: copyOf(p.thumbnail?.source, SMALL), width: p.original.width, height: p.original.height, about: p.pageimage, from: "Wikipedia" }));
+  const j = await ask(WIKIPEDIA, { ...wiki, gsrsearch: wanted, gsrlimit: "3", prop: "pageimages|description", piprop: "thumbnail|original|name", pithumbsize: String(WIDE), pilicense: "free" }, o);
+  return (j.query?.pages ?? []).filter((p) => p.original && isOf(p.title, subject) && /\.(?:jpe?g|png)(?:\?|$)/i.test(p.original.source)).map((p) => ({ title: p.title, person: LIVED.test(p.description ?? ""), at: p.index - 1, worth: fits(p.title, wanted) === 1 && !scene ? 1 : -1, url: p.original.width > WIDE ? p.thumbnail?.source ?? p.original.source : p.original.source, small: copyOf(p.thumbnail?.source, SMALL), width: p.original.width, height: p.original.height, about: p.pageimage, from: "Wikipedia" }));
 }
 /** The pictures inside the article of that name: found by its title, so it answers also while the search is busy. */
 async function inside(wanted, o, subject = wanted) {
-  const j = await ask(WIKIPEDIA, { action: "query", format: "json", formatversion: "2", redirects: "1", titles: mainThing(subject).replace(/^./, (c) => c.toUpperCase()), generator: "images", gimlimit: "40", prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDE), iiextmetadatafilter: "Artist|LicenseShortName|Categories" }, o);
+  const j = await ask(WIKIPEDIA, { action: "query", format: "json", formatversion: "2", redirects: "1", titles: (nameIn(subject) ?? mainThing(subject).replace(/^./, (c) => c.toUpperCase())), generator: "images", gimlimit: "40", prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDE), iiextmetadatafilter: "Artist|LicenseShortName|Categories" }, o);
   return (j.query?.pages ?? []).map((p) => ({ i: p.imageinfo?.[0], p })).filter(({ i, p }) => /jpeg/.test(i?.mime ?? "") && fits(p.title, mainThing(subject)) > 0).map(({ i, p }, at) => ({ title: p.title, at, worth: 0.2, url: i.width > WIDE ? i.thumburl : i.url, small: copyOf(i.thumburl, SMALL), width: i.width, height: i.height, by: plain(i.extmetadata?.Artist?.value).slice(0, 60), licence: plain(i.extmetadata?.LicenseShortName?.value), about: plain(i.extmetadata?.Categories?.value).replace(/\|/g, " "), from: "Wikimedia Commons" }));
+}
+const imageinfo = { prop: "imageinfo", iiprop: "url|size|mime|extmetadata", iiurlwidth: String(WIDE), iiextmetadatafilter: "Artist|LicenseShortName" };
+const files = (j, more) => (j.query?.pages ?? []).map((p) => ({ i: p.imageinfo?.[0], p })).filter(({ i }) => /jpeg|png/.test(i?.mime ?? "")).map(({ i, p }, at) => ({ title: p.title, at, url: i.width > WIDE ? i.thumburl : i.url, small: copyOf(i.thumburl, SMALL), width: i.width, height: i.height, by: plain(i.extmetadata?.Artist?.value).slice(0, 60), licence: plain(i.extmetadata?.LicenseShortName?.value), about: i.descriptionurl, from: "Wikimedia Commons", ...more }));
+/** The photo store's own drawer of a name ("Category:Tiger Woods"): no search, so it answers when that is too busy. */
+async function drawer(wanted, o, subject = wanted) {
+  const who = nameIn(subject);
+  if (!who) return [];
+  const j = await ask(COMMONS, { action: "query", format: "json", formatversion: "2", generator: "categorymembers", gcmtitle: `Category:${who}`, gcmtype: "file", gcmlimit: "50", ...imageinfo }, o);
+  return files(j, { worth: 0.3 }).filter((p) => named(p.title, who));
+}
+/** The one picture people chose to show a name by, mostly somebody alone; it is also known there who is a person. */
+async function portrait(wanted, o, subject = wanted) {
+  const who = nameIn(subject);
+  if (!who) return [];
+  const j = await ask(WIKIDATA, { action: "wbgetentities", format: "json", formatversion: "2", sites: "enwiki", titles: who, props: "claims" }, o);
+  const claims = Object.values(j.entities ?? {})[0]?.claims ?? {}, value = (c) => c?.mainsnak?.datavalue?.value, file = value((claims.P18 ?? []).find((c) => c.rank === "preferred") ?? claims.P18?.[0]);
+  if (!file) return [];
+  const person = (claims.P31 ?? []).some((c) => value(c)?.id === "Q5");
+  return files(await ask(COMMONS, { action: "query", format: "json", formatversion: "2", titles: `File:${file}`, ...imageinfo }, o), { title: who, person, sure: true, worth: 1 });
 }
 /** Animals and plants by their exact name, seen outdoors by people: the best liked photos of that kind. */
 async function nature(wanted, o, subject) {
+  if (nameIn(subject)) return [];
   const thing = mainThing(subject), kinds = await ask(`${NATURE}taxa/autocomplete`, { q: thing, per_page: "30" }, o);
   const plural = (s) => plain(s).toLowerCase().split(" ").map(stem).join(" "), kind = (kinds.results ?? []).find((k) => plural(k.preferred_common_name) === plural(thing));
   if (!kind) return [];
@@ -78,12 +106,12 @@ async function nature(wanted, o, subject) {
 }
 /** The picture on top of the article of exactly that name, from the part of Wikipedia that still answers when its search is too busy. */
 async function summary(wanted, { fetch, signal }, subject) {
-  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(mainThing(subject).replace(/^./, (c) => c.toUpperCase()).replace(/ /g, "_"))}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });
+  const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent((nameIn(subject) ?? mainThing(subject).replace(/^./, (c) => c.toUpperCase())).replace(/ /g, "_"))}`, { headers: { "user-agent": AGENT, accept: "application/json" }, signal });
   if (r.status === 404) return [];
   if (!r.ok) throw new Error(`answer ${r.status}`);
   const j = await r.json(), i = j.originalimage, file = String(i?.source ?? "").replace(/\?.*$/, "");
   if (j.type !== "standard" || !/\/wikipedia\/commons\/.*\.(?:jpe?g|png)$/i.test(file)) return []; // only free pictures
-  return [{ title: j.title, sure: true, at: 0, worth: 0.2, url: i.width > WIDE ? smaller(file).replace(/\/\d+px-(?=[^/]+$)/, `/${WIDE}px-`) : file, small: j.thumbnail?.source, width: i.width, height: i.height, from: "Wikimedia Commons" }];
+  return [{ title: j.title, person: LIVED.test(j.description ?? ""), sure: true, at: 0, worth: 0.2, url: i.width > WIDE ? smaller(file).replace(/\/\d+px-(?=[^/]+$)/, `/${WIDE}px-`) : file, small: j.thumbnail?.source, width: i.width, height: i.height, from: "Wikimedia Commons" }];
 }
 async function openverse(wanted, o) {
   const j = await ask(OPENVERSE, { q: wanted, page_size: "12", size: "large", category: "photograph", license: "by,by-sa,cc0,pdm", mature: "false" }, o);
@@ -94,11 +122,11 @@ const copyOf = (thumb, width) => (thumb ? String(thumb).replace(/\/\d+px-/, `/${
 /** Wikimedia keeps smaller copies of its pictures. */
 export const smaller = (url) => String(url).replace(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(\w)\/(\w\w)\/([^/?]+\.(?:jpe?g|png))$/i, (_, a, b, c, d) => `${a}/thumb/${b}/${c}/${d}/${WIDE}px-${d}`);
 
-openverse.spare = true;
-export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, summary, nature, openverse };
+openverse.spare = drawer.spare = true;
+export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, summary, portrait, drawer, nature, openverse };
 
 /** The best pictures for the subject, best first. Waits for all sources a short time, longer while nothing fits well, and longest while none has anything. */
-export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = SEARCH_MS, spare = SPARE_MS, log, failed = [] } = {}) {
+export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = SEARCH_MS, spare = SPARE_MS, thorough = false, log, failed = [] } = {}) {
   const wanted = searchWords(subject), found = [], timeout = AbortSignal.any([AbortSignal.timeout(last), ...(signal ? [signal] : [])]);
   if (UNFIT.test(subject)) return [];
   const best = () => found.map((p) => ({ ...p, score: score(p, wanted) })).filter((p) => fits(p.title, wanted) > 0 || p.from !== "Wikipedia").sort((a, b) => b.score - a.score);
@@ -107,7 +135,7 @@ export async function findPictures(subject, { fetch = globalThis.fetch, signal, 
   if (!others) alone();
   const all = Promise.all(Object.entries(sources).map(async ([key, look]) => {
     try {
-      if (look.spare) { await Promise.race([quiet, new Promise((ok) => setTimeout(ok, spare).unref?.())]); if (found.some((p) => p.sure || fits(p.title, wanted) > 0.6)) return; }
+      if (look.spare && !thorough) { await Promise.race([quiet, new Promise((ok) => setTimeout(ok, spare).unref?.())]); if (found.some((p) => p.sure || fits(p.title, wanted) > 0.6)) return; }
       const here = (await look(wanted, { fetch, signal: timeout }, subject)).filter(usable);
       found.push(...here);
       if (here.length) some();

@@ -53,7 +53,7 @@ test("the thing itself is found in the words, and an article is about the last w
 test("a site that says when to come back is asked again; the one with few searches a day only when needed", async () => {
   const asked = [], page = (title) => ({ query: { pages: [{ title, index: 1, original: { source: "https://x/a.jpg", width: 1800, height: 1300 }, thumbnail: { source: "https://x/500px-a.jpg" } }] } });
   let first = true;
-  const fetch = async (url) => { const h = new URL(url); asked.push(h.host); if (h.host === "en.wikipedia.org" && h.searchParams.get("prop") === "pageimages") { if (first) { first = false; return { ok: false, status: 429, headers: new Headers({ "retry-after": "0" }) }; } return { ok: true, json: async () => page("Tiger") }; } return { ok: true, json: async () => ({}) }; };
+  const fetch = async (url) => { const h = new URL(url); asked.push(h.host); if (h.host === "en.wikipedia.org" && h.searchParams.get("prop") ?.startsWith("pageimages")) { if (first) { first = false; return { ok: false, status: 429, headers: new Headers({ "retry-after": "0" }) }; } return { ok: true, json: async () => page("Tiger") }; } return { ok: true, json: async () => ({}) }; };
   const r = await findPictures("a tiger", { fetch });
   assert.equal(r[0].title, "Tiger"); assert.ok(!asked.includes("api.openverse.org"));
 });

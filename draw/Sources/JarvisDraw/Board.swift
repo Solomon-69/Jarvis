@@ -68,6 +68,13 @@ final class Board: NSObject, NSWindowDelegate {
             typealias F = @convention(c) (AnyObject, Selector, Bool) -> Void
             unsafeBitCast(page.method(for: s), to: F.self)(page, s, false)
         }
+        // White behind the round corners, so that nothing of the desktop shows at the edges of a window that fills the screen.
+        let back = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        back.backgroundColor = .white
+        back.isReleasedWhenClosed = false
+        back.hasShadow = false
+        back.ignoresMouseEvents = true
+        window.addChildWindow(back, ordered: .below)
         if hidden { window.order(.below, relativeTo: 0) } else { window.orderFrontRegardless() }
         page.load(URLRequest(url: Self.address))
     }

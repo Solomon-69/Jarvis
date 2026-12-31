@@ -135,15 +135,15 @@ Thread.detachNewThread {
     while let l = readLine() {
         guard let a = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
         if let small = a["look"] as? [String] {
-            let judge = Judge(wanted: a["wanted"] as? [String] ?? [], thing: a["thing"] as? [String] ?? [])
-            var scores = [Double](repeating: -9, count: small.count), why = [String](repeating: "", count: small.count), other = [Bool](repeating: false, count: small.count)
+            let judge = Judge(wanted: a["wanted"] as? [String] ?? [], thing: a["thing"] as? [String] ?? [], person: a["person"] as? Bool ?? false, name: a["name"] as? Bool ?? false, alone: a["alone"] as? Bool ?? false)
+            var scores = [Double](repeating: -9, count: small.count), why = [String](repeating: "", count: small.count), other = [Bool](repeating: false, count: small.count), company = other, vague = other
             let lock = NSLock()
             Thread.detachNewThread {
                 DispatchQueue.concurrentPerform(iterations: small.count) { i in
                     guard let d = Data(base64Encoded: small[i]), let r = judge.score(d) else { return }
-                    lock.withLock { scores[i] = (r.total * 100).rounded() / 100; why[i] = r.why; other[i] = r.other }
+                    lock.withLock { scores[i] = (r.total * 100).rounded() / 100; why[i] = r.why; other[i] = r.other; company[i] = r.company; vague[i] = r.vague }
                 }
-                say("looked", ["scores": scores, "why": why, "other": other])
+                say("looked", ["scores": scores, "why": why, "other": other, "company": company, "vague": vague])
             }
         }
         if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { let style = (a["style"] as? [String: Any]).map { PainterStyle($0) }; Thread.detachNewThread { draw(d, style) } }

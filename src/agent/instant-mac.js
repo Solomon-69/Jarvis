@@ -42,7 +42,7 @@ const ROWS = [
   // A racing game with a plan of its own (native-tools/race.js); anything it does not know goes to the AI.
   [/^(?:please |can you |could you |now )*(?:(?:play|drive|race|start|open|launch|do)\b.*)?\bpol(?:y|ly|lie) ?tracks?\b.*$/, (m) => (wantsRace(m.input) ? [{ name: "race", args: {} }] : null)],
   // 2048, by its own player (native-tools/tiles.js).
-  [/^.*\b(?:draw|paint|sketch|drawing|painting|illustration|portrait|artwork|picture|image)\b.*$/i, (m) => { const w = wantsDrawing(m.input); return w ? [{ name: "draw_picture", args: w }] : null; }],
+  [/^.*\b(?:draw|drew|draws|drawn|drawers?|drawed|paint|sketch|drawing|painting|illustration|portrait|artwork|picture|image)\b.*$/i, (m) => { const w = wantsDrawing(m.input); return w ? [{ name: "draw_picture", args: w }] : null; }],
   [/^.*\b2048\b.*$/, (m) => { const w = wantsTiles(m.input); return w ? [{ name: "tiles", args: w }] : null; }],
   // Apps and windows.
   [/^hide (?:everything|all) else$|^hide (?:all (?:the )?)?other (?:apps|windows)$/, () => mac("hide", { others: true })],

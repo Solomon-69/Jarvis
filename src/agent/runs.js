@@ -34,6 +34,7 @@ import { alone, besideRun, pointed, startInstant } from "./instant.js";
 import { resumed } from "./long.js";
 import { drawingNow, sure, wantsChange } from "../drawing/change.js";
 import { styleWish } from "../drawing/style.js";
+import { againCall } from "../drawing/again.js";
 import { howAsked, howDrawn } from "../drawing/how.js";
 import { tellAside } from "./aside.js";
 import { gamePlan } from "./games/plan.js";
@@ -66,6 +67,8 @@ const WAKE_AFTER_MS = 10 * 60_000;
 
 /** The last request once more, in full: it runs as if it had been said again. */
 
+/** What a drawing ended with, as it is said. */
+const drawnSaid = (texts) => { const all = String(texts?.at?.(-1) ?? ""); return { ok: !/^error/.test(all), text: all.replace(/^(?:ok|error): /, "") || "Done." }; };
 export class RunManager extends RunWords {
   // `brains` (tests): { planner(provider) -> brain, memory() -> brain } in place of real ones.
   constructor(rt, brains = {}) {
@@ -176,7 +179,9 @@ export class RunManager extends RunWords {
     if (sight?.begin(instruction)) context = { ...context, unseen: true };
     // "Again": what was asked last, also when that began while it was still being said (such a request was not noted here, and "again" after a game did the
     // calendar entry from before it: mem-again, 27 Dec 2026). Right after a game it is the game (games/plan.js).
-    if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
+    const anew = !provider && !suite && !begun ? againCall(this.rt, instruction, this.lastWords) : null; // "try again" after a picture: the same thing from another photo
+    if (anew) this.lastWords = `draw ${anew.args.subject}`;
+    else if (!provider && !begun) { if (!isAgain(instruction)) { this.lastWords = instruction; if (!gamePlan(instruction)) askedSince(instruction); } else if (this.lastWords && !gamePlan(instruction)) instruction = this.lastWords; }
     if (!suite && !provider) watchFirstOpen(instruction, this.rt.engine?.x, { log: (s) => this.rt.log?.(s) });
     this.talkedAt = Date.now(); // the conversation goes on from here (intent.js goesOnTalking)
     if (!provider && !begun) context = remarkOf(this).into(context);
@@ -199,13 +204,14 @@ export class RunManager extends RunWords {
       const why = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: async () => ({ ok: true, text: await answerWhy(this.talker, instruction) }) } });
       if (why) return why;
     }
+    if (anew) { const run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[anew]], check: drawnSaid } }); if (run) return run; }
     const drawn = !provider && !suite && howAsked(this.rt, instruction); // "How did you draw it?": what was really done
     if (drawn) {
       const told = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [], check: () => ({ ok: true, text: howDrawn(drawn) }) } });
       if (told) return told;
     }
     if (!provider && !suite && wantsChange(instruction) && drawingNow(this.rt)) { // "give him a hat", about the drawing that is on the screen
-      const style = styleWish(instruction), call = { name: "draw_picture", args: style ? { subject: drawingNow(this.rt).subject, style, same: true } : { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: (texts) => { const t = String(texts?.at?.(-1) ?? "").replace(/^(?:ok|error): /, ""); return { ok: !/^error/.test(String(texts?.at?.(-1))), text: t || "Done." }; } } });
+      const style = styleWish(instruction), call = { name: "draw_picture", args: style ? { subject: drawingNow(this.rt).subject, style, same: true } : { change: instruction } }, run = startInstant(this, instruction, { context, thread, speak, settings: agentSettings(this.rt), after, plan: { rounds: [[call]], check: drawnSaid } });
       if (run) { tellAside(this, run, instruction, sure(instruction)); return run; }
     }
     const fast = this.resident.tryStart(instruction, { context, thread, provider });

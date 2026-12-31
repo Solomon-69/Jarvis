@@ -4,6 +4,7 @@
 const HEARD = [
   // "excali draw", "Excaledra", "Exceladraw", "X caller draw": however the name was heard.
   [/\b(?:e?x[ck]?[aeiy]?l?i?|excel(?: a)?|[ae]?x[- ]?[ck]+[aeiou]+l+[aeiouy]*r?)[- ]?d(?:raw(?:er)?|ra[wh]?|ro)\b/gi, "Excalidraw"],
+  [/\bfree[- ]?forms?\b/gi, "Freeform"],
   [/\bexcalidraw\s*(?:\.|\bdot\b)\s*com\b/gi, "Excalidraw"],
 ];
 const PAGE = "(?:(?:the |my |an? |new )*excalidraw|(?:the |my |an? |your )?(?:white ?board|drawing (?:board|app|tool|program)))(?: (?:app|page|board|website|tab))?";
@@ -23,6 +24,8 @@ const NO_SUBJECT = /^(?:(?:the|my|this|that|your|our|an?)\s+)?(?:(?:whole|entire
 const APPS = "(?:freeform|notes?|keynote|pages|word|power ?point|google (?:docs|slides|drawings)|figma|canva|preview|paint(?:brush)?|ms paint|photoshop|illustrator|procreate|numbers|excel|minecraft)\\b(?! (?:board|draw))";
 const BEFORE = new RegExp(`\\b(?:open(?: up)?|launch|start|use|go to|switch to|with|using)\\s+(?:(?:the|my|an?|new)\\s+)*${APPS}.*\\b(?:draw|paint|sketch|picture|drawing|painting)\\b`, "i");
 const INSIDE = new RegExp(`\\b(?:in|on|into|with|using)\\s+(?:(?:the|my|an?|new)\\s+)*${APPS}`, "i");
+/** "Drew a tiger", "Drawer a tiger", "Draw. A tiger.": how a short "draw" at the very start is misheard. "I drew a tiger" stays a story. */
+const MISHEARD = /^((?:(?:ok(?:ay)?|so|well|and|please|now|just|hey|jarvis|yes|no|try again|al ?right)[\s,.!-]+)*)(?:dr(?:ew|awer|awers|awn|aws|awing|awed|aw(?=[.,!:;]))[\s.,!:;]+)(?=(?:me )?(?:an?|the|some)\s)/i;
 const DRAW = /\b(?:draw|paint|sketch)\b/i;
 const SLIP = "(?:no|nope|sorry|wait|i mean(?:t)?|rather|actually|scratch that|make (?:it|that))";
 const NOUN = "(?:an?|the|some)";
@@ -53,9 +56,20 @@ export function asked(words) {
     const m = re.exec(t);
     if (m && !NO_SUBJECT.test(t.slice(m[0].length))) t = `draw ${t.slice(m[0].length)}`;
   }
+  t = t.replace(MISHEARD, "$1draw ");
   if (!DRAW.test(t)) return said;
   return corrected(t.replace(/[\s,]+(?:in|on|with|using) excalidraw(?: app| page| website| board)?\b/gi, ""));
 }
 
 /** Another app to draw in is named: "open Notes and draw a cat". */
 export const drawsElsewhere = (words) => { const t = HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? "")); return BEFORE.test(t) || (INSIDE.test(t) && /\b(?:draw|paint|sketch|picture|drawing|painting)\b/i.test(t)); };
+
+const IN_FREEFORM = /[\s,]+(?:in|on|into|with|using|inside) (?:(?:the|a|an|my|a new) )*freeform(?: (?:app|board|document))?\b/gi;
+const OPEN_FREEFORM = /\b(?:(?:open(?: up)?|launch|start|use|go to|switch to|take|in|on|with|using)\s+(?:(?:the|my|a|an|new)\s+)*freeform(?: (?:app|board))?(?: for me| please)*[\s,.!]*(?:(?:and|then|to|so)\b[\s,]*)*)(?=\S)/i;
+/** The same words without "in Freeform", or null when it is not named: Jarvis can't draw well there yet, so a picture goes on its own board. */
+export function withoutFreeform(words) {
+  const t = HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? ""));
+  if (!/\bfreeform\b/i.test(t)) return null;
+  const rest = t.replace(IN_FREEFORM, "").replace(OPEN_FREEFORM, "").replace(/\s+/g, " ").trim();
+  return /\bfreeform\b/i.test(rest) ? null : rest;
+}

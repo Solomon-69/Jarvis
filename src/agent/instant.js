@@ -28,7 +28,7 @@ import { inFront } from "./native-tools/in-front.js";
 import { pressHeard, pressHere } from "./native-tools/press-here.js";
 import { paneId } from "./native-tools/macsettings.js";
 import { platform } from "../platform/index.js";
-import { drawsElsewhere } from "../drawing/asked.js";
+import { drawsElsewhere } from "../drawing/asked.js"; import { wantsDrawing } from "../drawing/words.js";
 import { isOff } from "./switches.js";
 import { InstantBrain } from "./instant-brain.js"; import { longIn } from "./long.js"; import { whichOn, whichPlan } from "./which/plan.js"; import { gamePlan, gamesOn } from "./games/plan.js"; import { deskOn, deskPlan } from "./desk/plan.js";
 
@@ -193,7 +193,7 @@ const NUDGE = /^(?:move|shift|push|nudge)\b.*\b(?:a (?:little|tiny)? ?bit|a litt
 export function instantPlan(said, options = {}) {
   const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(said))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
   if (thanks) return { rounds: [[call("press_here", { name: thanks[1].replace(",", "").toLowerCase() })]], check: last("Done.") };
-  if (drawsElsewhere(instruction)) return null; // "open Notes and draw a cat": there, not on Jarvis's own board
+  if (drawsElsewhere(instruction) && !wantsDrawing(instruction)) return null; // "open Notes and draw a cat": there, not on Jarvis's own board
   if (NUDGE.test(String(instruction ?? ""))) return null; // a few points, not the left half of the screen
   const inBrowser = IN_BROWSER.test(String(instruction ?? "")) && (options.os ?? platform.name) === "darwin" ? meaningOf(instruction, { find: options.find ?? installed }) : null;
   if (inBrowser?.plan) return { rounds: [inBrowser.plan], check: last("Done.") }; // "geoguessr in Safari": once read as a file of that name

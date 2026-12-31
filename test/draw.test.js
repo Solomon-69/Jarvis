@@ -22,7 +22,7 @@ test("words that ask for a picture, and where", () => {
 });
 
 test("other uses of the word are left to the AI", () => {
-  for (const w of ["Draw a conclusion from this mail", "draw a line under the title", "Draw a flowchart of the login", "draw this", "Draw my dog", "Draw a cat in Freeform", "draw a circle", "Draw a tiger and then open Notes", "Draw attention to it", "Draw a card", "How do I draw a cat?", "draw up a contract", "Draw a mind map about space", "Draw me", "Open the drawing", "Draw a tiger in my notes", "draw a naked woman", "Draw a graph of the prices"]) assert.equal(wantsDrawing(w), null, w);
+  for (const w of ["Draw a conclusion from this mail", "draw a line under the title", "Draw a flowchart of the login", "draw this", "Draw my dog", "draw a circle", "Draw a tiger and then open Notes", "Draw attention to it", "Draw a card", "How do I draw a cat?", "draw up a contract", "Draw a mind map about space", "Draw me", "Open the drawing", "Draw a tiger in my notes", "draw a naked woman", "Draw a graph of the prices"]) assert.equal(wantsDrawing(w), null, w);
 });
 
 test("a drawing request is instant and counts as long work", () => {
