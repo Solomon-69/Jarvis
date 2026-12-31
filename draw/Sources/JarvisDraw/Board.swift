@@ -193,6 +193,7 @@ final class Board: NSObject, NSWindowDelegate {
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
         // Excalidraw's own offer of its paid plan is no part of Jarvis.
         plain()
+        unsteady()
         clearOrb()
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
@@ -341,9 +342,20 @@ final class Board: NSObject, NSWindowDelegate {
         if state("activeTool.locked") != "true" { press("[data-testid=toolbar-lock]") { self.state("activeTool.locked") == "true" } }
         press("[data-testid=sharp],[title=Sharp] input") { self.state("currentItemRoundness") == "sharp" }
         press("[title=Architect] input") { self.state("currentItemRoughness") == "0" }
+        steady()
         colour("transparent", line: true)
         taken()
         return state("activeTool.locked") == "true" && state("currentItemRoughness") == "0" && state("currentItemStrokeColor") == "transparent"
+    }
+
+    /// The panel of colours is seen all the time while Jarvis paints (Solomon, 31 Dec 2026). Excalidraw shuts it at every stroke on the board, which flickered:
+    /// a still copy of it stays where it was and shows each new colour, the real one works unseen underneath.
+    private func steady() {
+        _ = ask("(()=>{if(window.__jarvisColours)return 1;const s=document.createElement('style');s.id='jarvis-colours-style';s.textContent='[data-radix-popper-content-wrapper]:has(.color-picker-input):not([data-jarvis-copy]){opacity:0!important}[data-jarvis-copy],[data-jarvis-copy] *{animation:none!important;transition:none!important;pointer-events:none!important}';document.head.appendChild(s);let was='';const o=new MutationObserver(()=>{const i=document.querySelector('.color-picker-input:not([data-jarvis-copy] *)'),w=i&&i.closest('[data-radix-popper-content-wrapper]');if(!w)return;const now=i.value+w.style.transform;if(now===was)return;was=now;const c=w.cloneNode(true),f=c.querySelector('.color-picker-input');if(f)f.value=i.value;c.setAttribute('data-jarvis-copy','1');const old=document.querySelector('[data-jarvis-copy]');if(old)old.replaceWith(c);else w.parentNode.appendChild(c)});o.observe(document.body,{childList:true,subtree:true,attributes:true});window.__jarvisColours=o;return 1})()")
+    }
+    /// The page is the user's again: the copy goes, the panel is Excalidraw's own.
+    private func unsteady() {
+        _ = ask("(()=>{const o=window.__jarvisColours;if(o)o.disconnect();window.__jarvisColours=null;for(const e of document.querySelectorAll('[data-jarvis-copy],#jarvis-colours-style'))e.remove();return 1})()")
     }
 
     /// Excalidraw's offer of its paid plan is not shown.
@@ -364,7 +376,8 @@ final class Board: NSObject, NSWindowDelegate {
         }
         plain()
         guard middle.isFinite else { return }
-        _ = ask("((c,h)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px)';return d})(\(Int(middle)),\(Int(half)))")
+        // The tools have the size they have on Excalidraw's own page, however much the board is scaled down to fit the window (Solomon, 31 Dec 2026).
+        _ = ask("((c,h,k)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const room=c-h-20,s=Math.max(1,Math.min(k,room/r.width));e.style.transformOrigin='right top';const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px) scale('+s.toFixed(3)+')';return d})(\(Int(middle)),\(Int(half)),\(Double(half) / 34))")
         places = [:]
     }
 
@@ -401,7 +414,7 @@ final class Board: NSObject, NSWindowDelegate {
     /// The next colour, typed into the panel like by hand: the panel's button, the code, the button again.
     @discardableResult
     func colour(_ code: String, line: Bool) -> Bool {
-        let now = line ? "currentItemStrokeColor" : "currentItemBackgroundColor", field = "document.querySelector('.color-picker-input')"
+        let now = line ? "currentItemStrokeColor" : "currentItemBackgroundColor", field = "document.querySelector('.color-picker-input:not([data-jarvis-copy] *)')"
         for _ in 0..<3 {
             if state(now).lowercased() == code { return true }
             let title = line ? "stroke" : "background", name = "\(tool == .freedraw) colour \(title)"
