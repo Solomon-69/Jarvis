@@ -187,6 +187,8 @@ final class Board: NSObject, NSWindowDelegate {
         var wide = 0.0
         DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
+        // Excalidraw's own offer of its paid plan is no part of Jarvis.
+        _ = ask("(()=>{if(document.getElementById('jarvis-plain'))return 1;const s=document.createElement('style');s.id='jarvis-plain';s.textContent='a[href*=plus\\\\.excalidraw],.plus-banner,.plus-button{display:none!important}';document.head.appendChild(s);return 1})()")
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24,w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
