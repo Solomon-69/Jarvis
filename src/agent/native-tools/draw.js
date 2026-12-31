@@ -26,12 +26,13 @@ const ANEW_MS = 2500;
 const LIKENESS = /\b(?:figures?|wax(?:works?)?|madame tussauds|statues?|busts?|signatures?|signed|autographs?|graves?|tomb(?:stone)?|plaques?|murals?|logos?|collage)\b/i;
 /** Until the first stroke: when it says that it takes a moment, when a picture of its own is begun in case the search ends with nothing, and when that one is taken. */
 const SAY_MS = 10_000, OWN_MS = 7000, DUE_MS = 17_000, SEEN = 40;
-const CANDIDATES = 10, LOOK_MS = 6000, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
-export const DRAW_HELP = "- `draw_picture`: `{subject, place?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
-export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, style: { type: "string" }, same: { type: "boolean" } };
+const CANDIDATES = 10, LOOK_MS = 4200, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
+export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
+export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, shape: { type: "string", enum: ["tall", "wide"] }, style: { type: "string" }, same: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
 const bare = (s) => String(s).replace(/^(?:an?|the|some) /i, "").trim();
+export const WAIT_WORDS = "I'm working out how to draw this. One moment.";
 const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
 const manner = (s) => (s?.name ? ` in ${s.name}` : "");
@@ -72,14 +73,16 @@ export async function choose(board, subject, { signal, find = findPictures, get 
 
 /** The photos that show it, best first. */
 async function judged(board, list, { subject, main, thing, whole = subject }, { get, signal, rt }) {
+  // The small copies and the look together have LOOK_MS: with the search before it the picture stands within seven seconds (Solomon, 31 Dec 2026).
+  const due = Date.now() + LOOK_MS, late = (v) => new Promise((ok) => setTimeout(ok, Math.max(0, due - Date.now()), v).unref?.());
   const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
   const called = () => list.filter((p) => p.sure || isOf(p.title, subject)); // nobody looked: only what is called so
   if (!small.some(Boolean)) return called();
   const answer = board.next("looked"), person = list.some((p) => p.person && isOf(p.title, subject)), name = isName(subject);
   board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main, thing, person, name, alone: person || isOne(subject) });
   const eye = pick(rt, whole, list, small); // at the same time as the Mac itself
-  const { scores, other = [], company = [], vague = [] } = await Promise.race([answer, new Promise((ok) => setTimeout(ok, LOOK_MS, {}).unref?.())]); // a Mac short of memory: then the titles decide
-  const n = await eye, first = (rest) => Object.assign([list[n], ...rest.filter((p) => p.url !== list[n].url)], { picked: true });
+  const { scores, other = [], company = [], vague = [] } = await Promise.race([answer, late({})]); // a Mac short of memory: then the titles decide
+  const n = await Promise.race([eye, late(null)]), first = (rest) => Object.assign([list[n], ...rest.filter((p) => p.url !== list[n].url)], { picked: true });
   if (n === -1) return [];
   if (!scores) return n === null ? called() : first(called());
   const right = list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0), other: other[i], company: company[i], vague: vague[i] })).filter((x) => !x.other).sort((a, b) => b.v - a.v);
@@ -151,7 +154,7 @@ const nothing = (subject, failed) => (failed.length && failed.every((m) => /fetc
 const later = (ms) => new Promise((ok) => setTimeout(ok, ms).unref?.());
 /** What was found for a request, for the next time it is asked. */
 const remembered = (rt, find) => async (subject, o) => {
-  const kept = (rt.pictures ??= new Map(rt.keptPictures?.() ?? [])), key = subject.toLowerCase(), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
+  const kept = (rt.pictures ??= new Map(rt.keptPictures?.() ?? [])), key = subject.toLowerCase() + (find.shape ? ` (${find.shape})` : ""), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
   if (!o.thorough && had?.some((p) => !used.has(p.url))) return had;
   const list = await find(subject, o);
   if (list.length) { kept.delete(key); kept.set(key, list); if (kept.size > SEEN) kept.delete(kept.keys().next().value); rt.keepPictures?.(kept); }
@@ -176,17 +179,17 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
   return found;
 }
 
-async function drawOnce({ subject, place = "full", change, style: wanted, same, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
+async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
   if (change) return again(rt, String(change), signal);
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
   if (model) { subject = model.subject; place = model.place ?? place; }
   subject = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-  if (!subject && anew) subject = rt.askedToDraw?.subject ?? "";
+  if (!subject && anew) { subject = rt.askedToDraw?.subject ?? ""; shape ??= rt.askedToDraw?.shape; }
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };
   wanted = String(wanted ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  rt.askedToDraw = { subject, place, at: Date.now(), said: rt.lastSaid }; // for "draw it again"
+  rt.askedToDraw = { subject, place, ...(shape && { shape }), at: Date.now(), said: rt.lastSaid }; // for "draw it again"
   if (!program) return { text: "error: the drawing program is missing in this copy of Jarvis" };
   const log = (s) => rt.log?.(s), told = (p) => agent && (agent.did ??= []).push({ app: "Drawing", steps: [`draws ${subject} with its own mouse on an Excalidraw board, ${from(p)}`] });
   const described = wanted ? describeStyle(rt, wanted, subject) : null; // thought about while the photo is looked for
@@ -205,10 +208,13 @@ async function drawOnce({ subject, place = "full", change, style: wanted, same, 
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
-  const wait = setTimeout(() => agent?.emit?.({ type: "aside", text: "I'm thinking about how to draw this. Give me about ten seconds.", beside: true }), SAY_MS); // the board is still empty
-  board.next("first").then(() => clearTimeout(wait));
-  chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(find && { find }), ...(get && { get }) });
-  if (!chosen) clearTimeout(wait);
+  // The board is still empty after ten seconds: one sentence, without a time that sounds like the whole drawing, and gone at the first stroke (Solomon, 31 Dec 2026).
+  let said = false; const wait = setTimeout(() => { said = true; agent?.emit?.({ type: "aside", text: WAIT_WORDS, beside: true }); }, SAY_MS);
+  const quiet = () => { clearTimeout(wait); if (said) agent?.emit?.({ type: "aside", text: "", beside: true }); said = false; };
+  board.next("first", "closed").then(quiet);
+  const sought = find ?? findPictures, shaped = ["tall", "wide"].includes(shape) ? Object.assign((q, o) => sought(q, { ...o, shape }), { shape }) : find;
+  chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(shaped && { find: shaped }), ...(get && { get }) });
+  if (!chosen) quiet();
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.crashed) return { crashed: true, text: CRASHED };
   if (board.closed) return { text: "error: the drawing window was closed" };

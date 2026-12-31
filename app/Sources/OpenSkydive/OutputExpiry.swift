@@ -95,8 +95,9 @@ final class OutputExpiry {
     /// The whole transcript, once the pointer has left it, and an answer with "Show me" beside it; and a question of Jarvis's that nobody answers.
     static let opened: TimeInterval = 30, asked: TimeInterval = 60
 
-    /// The time somebody needs to read it: a second to notice it and 0.3 for each word, 4 to 15 (Solomon, 29 Dec 2026).
-    static func reading(_ text: String) -> TimeInterval { min(max(1 + 0.3 * Double(text.split(whereSeparator: \.isWhitespace).count), 4), 15) }
+    /// The time somebody needs to read it, counted from the end of the voice: 0.8 s to notice it and 0.2 for each word, 2.5 to 9
+    /// (Solomon, 31 Dec 2026: the box should go faster; it was a second and 0.3 for each word, 4 to 15).
+    static func reading(_ text: String) -> TimeInterval { min(max(0.8 + 0.2 * Double(text.split(whereSeparator: \.isWhitespace).count), 2.5), 9) }
 
     private func expire() {
         timer?.invalidate()

@@ -8,6 +8,7 @@ import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index
 import { quickest } from "../fast/quickest.js"; import { watched } from "./opened.js";
 import { withRules } from "../rules/index.js";
 import { openApp, openSettings, ownBoard, wantsDraw } from "./tools.js";
+import { wantsDrawing } from "../drawing/words.js";
 import { surelyInFront } from "./in-front.js";
 import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
@@ -36,6 +37,25 @@ const stepTimes = (r) => { try { return (r.structuredContent ?? JSON.parse(r.con
 /** For a request for a picture nothing of this is opened: no other board, and no page with a photo (the one Jarvis draws from is never shown). */
 const PICTURE_PAGE = /excalidraw|tldraw|https?:\/\/[^"]*(?:images?|photos?|pictures?|wallpaper|unsplash|pexels|pixabay|flickr|wikimedia|openverse|inaturalist|shutterstock|istock|getty|adobe|tbm=isch|udm=2)/i;
 
+/** Tools that look something up on the web, in sight of the user. */
+const WEB_TOOLS = new Set(["look_up", "web_go", "web_there", "search_tab", "app_web", "pick_result"]);
+const SEARCH_PAGE = /https?:\/\/|\b(?:google|bing|duckduckgo|yahoo|pinterest|safari|chrome|browser)\b|\bsearch(?:es|ing)?\b/i;
+const SAYS_PHOTO = /\bphoto(?:s|graphs?)?\b/i;
+
+/**
+ * "Draw …" never ends as a search on the screen (Solomon, 31 Dec 2026): the picture Jarvis draws from is found out of sight.
+ * True for a step that would look the thing to draw up where the user sees it, unless their own sentence speaks of a photo.
+ */
+export function searchesForDrawing(name, args, said) {
+  if (name === "draw_picture" || typeof said !== "string" || SAYS_PHOTO.test(said)) return false;
+  const subject = wantsDrawing(said)?.subject;
+  if (!subject) return false;
+  const told = JSON.stringify(args ?? {}).toLowerCase();
+  if (!WEB_TOOLS.has(name) && !SEARCH_PAGE.test(told)) return false;
+  const words = subject.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 || /^\p{Lu}/u.test(w));
+  return words.some((w) => told.includes(w)) || /\b(?:images?|pictures?|photos?|drawings?|wallpapers?)\b/.test(told);
+}
+
 export class DelegateTools {
   /** `growing`: { feed, skipState } of an act whose steps are still being written (fast/plan.js). */
   async execute(name, args, growing = {}) {
@@ -48,7 +68,7 @@ export class DelegateTools {
     if (draws && !wantsDraw(this.said.map((content) => ({ role: "user", content })))) {
       return text("not run: draw moves the user's mouse and front app; use it only when the user asks for a drawing.", true);
     }
-    if (this.said?.length && name !== "draw_picture" && (draws || PICTURE_PAGE.test(JSON.stringify(args ?? {}))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
+    if (this.said?.length && name !== "draw_picture" && (draws || PICTURE_PAGE.test(JSON.stringify(args ?? {})) || searchesForDrawing(name, args, this.said.at(-1))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
       return text("not run: call draw_picture now, with what the user wants to see as its subject: it draws the picture on a board of its own. Earlier drawings do not count for this request. Only if draw_picture itself answers with an error, tell the user so and stop; never make the picture from shapes.", true);
     }
     this.stats.tool_calls++;

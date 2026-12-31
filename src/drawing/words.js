@@ -5,8 +5,12 @@ const ASKS = /^\W*(?:(?:hey |ok(?:ay)? )?jarvis\W+)?(?:(?:no|nah|actually|wait|h
 const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|photo(?:graph)?|drawing|painting|sketch|portrait|illustration) of\s+/i;
 const TAIL = /[\s,]+(?:please|thanks|thank you|instead|rather|for me|for us|now|right now|again|jarvis|(?:as )?(?:realistic(?:ally)?|detailed|well|good|nicely|quickly|fast|beautiful(?:ly)?)(?: as (?:you can|possible))?|in (?:great |high |full |much )?detail|(?:in|on|with|using) (?:the |an? )?(?:excalidraw|white ?board|drawing board|browser|screen|whole screen|full screen|main screen|google chrome|chrome|firefox|brave|microsoft edge)(?: app| page| website| tab| window)?|(?:in|with|using) safari)[\s.!?]*$/i;
 const PLACE = /[\s,]+(?:on|in|at|to) (?:the |my )?(left|right)(?:[- ]hand)?(?: (?:half|side|part))?(?: of (?:the |my )?(?:screen|display|desktop))?[\s.!?]*$/i;
+/** "In portrait", "in landscape format", "as a wide picture": the shape of the picture, said at the end. "A portrait of …" and "a landscape" are things to draw. */
+const SHAPE = /[\s,]+(?:(?:in|as|on)(?: an?| the)? |and (?:make|keep|do) it )(portrait|landscape|vertical|horizontal|upright|tall|wide|widescreen)(?:[- ](?:format|mode|orientation|shape|layout|view|picture|image|one))?[\s.!?]*$|[\s,]+(portrait|landscape|vertical|horizontal|upright)[- ](?:format|mode|orientation|shape|layout)[\s.!?]*$/i;
 /** Not pictures of something: words with "draw" in them, plans and charts, shapes for a document, what only the user can show. */
 const OTHER = /^(?:up|on|in|out|over|from|near|back|attention|breath|blood|money|cash|near|the (?:line|curtains?|blinds?|conclusion)|(?:an?|the|some|any) (?:conclusions?|comparisons?|names?|winners?|lessons?|blank|bath|distinction|parallels?|cards?|lots?|salary|crowd|breath|line|lines|arrows?|box|boxes|circles?|rectangles?|squares?|triangles?|ovals?|ellipses?|shapes?|dots?|cross|underline)|conclusions?|lots?|cards?|straws?)\b/i;
+/** No thing to draw: a word that points at what is already there, or the start of another sentence. */
+const NO_THING = /^(?:me |us )?(?:it|this|that|these|those|them|him|her|here|there|one|what|how|where|when|why|again|more|better|faster|slower|bigger|smaller|now|please|for|to|so|if|then|well|nothing|something else)\b/i;
 const PLAN = /\b(?:diagrams?|flow ?charts?|charts?|graphs?|mind ?maps?|tables?|time ?lines?|floor ?plans?|blue ?prints?|wire ?frames?|mock ?ups?|schem(?:a|e|atic)s?|plots?|histograms?|logos?|icons?|org ?charts?|sequence|architecture of|structure of|process|equations?|formulas?|circuit)\b/i;
 const THEIRS = /^(?:me|us|him|her|them|it|this|that|these|those|what|whatever i|how|here|there)\b(?! (?:an?|the|some|something|anything)\b)|\b(?:my|our|this|that|these|those|i (?:have|took|made|sent|drew)|same|like (?:it|this|that))\b/i;
 const ELSEWHERE = /\b(?:in|on|into|with|using|inside) (?:(?:the|an?|my) )?(?:app )?(?:freeform|notes?|keynote|pages|word|power ?point|google (?:docs|slides|drawings)|figma|canva|preview|paint(?:brush)?|ms paint|photoshop|illustrator|procreate|numbers|excel|minecraft|slides?|document|pdf|photo|picture|screenshot)\b/i;
@@ -19,7 +23,7 @@ const SURPRISE = ["a tiger", "a lighthouse on a cliff", "a red fox", "a sailing 
 export function wantsDrawing(words, { pick = Math.random } = {}) {
   const outside = withoutFreeform(words);
   if (outside !== null) { const w = wantsDrawing(outside, { pick }); return w && { ...w, instead: "Freeform" }; }
-  let t = asked(words), place = "full";
+  let t = asked(words), place = "full", shape;
   t = ASKS.exec(t)?.[1]?.trim();
   if (!t || t.length > 120 || MORE.test(t) || ELSEWHERE.test(t)) return null;
   for (let was = ""; was !== t;) {
@@ -27,14 +31,16 @@ export function wantsDrawing(words, { pick = Math.random } = {}) {
     t = t.replace(TAIL, "");
     const p = PLACE.exec(t);
     if (p) { place = p[1].toLowerCase(); t = t.slice(0, p.index); }
+    const f = SHAPE.exec(t);
+    if (f) { shape = /portrait|vertical|upright|tall/i.test(f[1] ?? f[2]) ? "tall" : "wide"; t = t.slice(0, f.index); }
   }
   t = t.replace(/[\s.!?,]+$/, "");
   const m = mannerIn(t.replace(/^(?:me|us) (?=\S)/i, "")), style = m && { style: m.style };
   if (m) t = m.rest || "something";
-  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place, ...style };
+  if (/^(?:me |us )?(?:(?:something|anything|a picture|a drawing|some art|whatever)(?: (?:nice|beautiful|cool|you like|you want|impressive|fun|good|realistic|pretty|amazing|else))?)?$/i.test(t)) return { subject: SURPRISE[Math.floor(pick() * SURPRISE.length)], place, ...(shape && { shape }), ...style };
   t = t.replace(FORM, "").replace(/^(?:me|us) (?=\S)/i, "").trim();
   if (!t || OTHER.test(t) || PLAN.test(t) || THEIRS.test(t) || UNFIT.test(t) || t.split(" ").length > 14 || !/\p{L}{2}/u.test(t)) return null;
-  return { subject: t, place, ...style };
+  return { subject: t, place, ...(shape && { shape }), ...style };
 }
 
 /** "A tiger in the woods" found the golfer (31 Dec 2026). */
@@ -57,7 +63,9 @@ export function boardPicture(texts) {
   const said = [...texts].reverse().find((t) => typeof t === "string" && /^(?:draw|paint|sketch)\b|\b(?:draw|paint|sketch)\b/i.test(asked(t)));
   if (!said || (drawsElsewhere(said) && !wantsDrawing(said))) return false;
   const what = /\b(?:draw|paint|sketch)\b\s*(.*)$/i.exec(asked(said))[1].trim();
-  return /^(?:me |us )?(?:an?|the|some|two|three|four|five|\d+)\s/i.test(what) && !OTHER.test(what.replace(/^(?:me|us) /i, "")) && !PLAN.test(what);
+  if (OTHER.test(what.replace(/^(?:me|us) /i, "")) || PLAN.test(what)) return false;
+  // "Draw Starry Night", "draw Shrek": a name has no article. Without this the request left the board and ended as a search on the screen (Solomon, 31 Dec 2026).
+  return /^(?:me |us )?(?:an?|the|some|two|three|four|five|\d+)\s/i.test(what) || (!NO_THING.test(what) && !!wantsDrawing(said)?.subject);
 }
 
 /** What no camera has seen: a painting, a film model or a statue of it is as good as it gets. */

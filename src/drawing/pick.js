@@ -8,6 +8,8 @@ export const PICK_PROMPT = `You choose the picture an artist will draw after. Yo
 3. Nobody and nothing else stands out: no other people, no second animal, unless asked for.
 4. The thing is large, sharp, whole and easy to see, and the picture is beautiful.
 5. No blood or wounds, no lettering, watermark, frame, collage, map, stamp or book page. For a being or thing that does not exist, a statue, sculpture, film model, painting or illustration of it is right and welcome, also an old one, as long as the being itself is whole, large and plain to see at the first look; only a picture where it lies hurt or dead, is cut off or hides among other things is not taken.
+6. When a painting or another work of art is asked for by its name ("Starry Night", "the Mona Lisa"), the work itself is the right picture: all of it, seen straight on, with as little around it as possible. Its frame is no reason to refuse; a copy on a mug or a shirt, a parody, or a room in which it only hangs somewhere is not taken.
+7. For a figure, a thing or a place from a film, a series, a game, a comic or a book, a still from it, its official artwork or a faithful model of it is right and welcome. A small logo in a corner does not matter; a poster full of lettering, or a page with several pictures, is not taken.
 Take the best one that shows the right thing; a place or light that is a little different is no reason to refuse. When one picture shows the action or the light that was asked for and another does not, the first one wins. A picture that breaks rule 1, 3 or 5 is never taken.
 Answer with its number alone, or with 0 when none shows the right thing.`;
 
