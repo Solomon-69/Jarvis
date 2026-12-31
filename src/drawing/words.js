@@ -72,6 +72,8 @@ export const hasSetting = (subject) => /\b(?:at|by) (?:night|sunset|sunrise|dusk
 /** A name of somebody or something ("Tiger Woods golfing", "Big Ben"), not a kind of thing ("a tiger in the woods"). */
 export const isName = (subject) => /^\p{Lu}[\p{L}'’.-]*\s+(?:(?:van|von|de|da|di|der|la|le|bin|al)\s+)*\p{Lu}/u.test(String(subject ?? "").trim());
 /** The name itself: "Tiger Woods" of "Tiger Woods golfing"; null without one. */
-export const nameIn = (subject) => String(subject ?? "").trim().match(/^\p{Lu}[\p{L}'’.-]*(?:\s+(?:van|von|de|da|di|der|la|le|bin|al|\p{Lu}[\p{L}'’.-]*))+/u)?.[0] ?? null;
+/** One name alone, with what they do or where they are: "Messi celebrating a goal" found nothing, because all of it was searched for (31 Dec 2026). */
+const ONE_NAME = /^(?!(?:An?|The|One|Two|Three|Four|Five|Some|Many|My|Our|Something|Someone|Anything)\b)\p{Lu}[\p{L}'’-]+(?=\s+(?:\p{Ll}{2,}ing|in|on|at|with|by|as|from|holding)\b)/u;
+export const nameIn = (subject) => { const t = String(subject ?? "").trim(); return (t.match(/^\p{Lu}[\p{L}'’.-]*(?:\s+(?:van|von|de|da|di|der|la|le|bin|al|\p{Lu}[\p{L}'’.-]*))+/u) ?? t.match(ONE_NAME))?.[0] ?? null; };
 /** One thing alone: "a tiger", "the queen"; not "tigers", "a dog and a cat", "a man with his son". */
 export const isOne = (subject) => { const t = String(subject ?? "").trim(); return (/^(?:an?|the|one|my)\s/i.test(t) || isName(t)) && !/\b(?:and|with|two|three|both|couple|pair|group|family|herd|flock|pack|team|crowd|band|people|men|women|children|together|feeding|hugging|kissing|riding)\b|&/i.test(t); };

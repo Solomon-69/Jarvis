@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { hasSetting, isScene, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
+import { hasSetting, isScene, nameIn, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
+import { asked } from "../src/drawing/asked.js";
 import { about, findPictures, fits, rested, smaller, SOURCES, usable } from "../src/drawing/pictures.js";
 import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
 import { svgOf } from "../src/drawing/design.js";
@@ -161,4 +162,17 @@ test("a photo that hardly fits is not taken while better ones are on the way", a
   assert.equal((await findPictures("a red fox in the snow", { sources, enough: 10, patient: 2000 }))[0].title, "Red fox in snow");
   const t0 = Date.now(), slow = { article: late(1, "Arctic fox"), commons: late(1500, "Red fox in snow") };
   assert.equal((await findPictures("a red fox in the snow", { sources: slow, enough: 10, patient: 60 }))[0].title, "Arctic fox"); assert.ok(Date.now() - t0 < 1000);
+});
+
+test("however Excalidraw was heard, it is the board, and other names stay theirs (31 Dec 2026)", () => {
+  for (const n of ["Excalodra", "Excaladra", "Excalibur draw", "Excalidrop", "Ex caliber draw", "Escalidraw", "Excalidrawn"])
+    assert.equal(wantsDrawing(`Open ${n} in Safari and draw on an image of a tiger.`)?.subject, "a tiger", n);
+  for (const s of ["Open Excel and draw a chart", "Open Alexandra", "Exclude red ones"]) assert.equal(asked(s), s);
+});
+
+test("one name alone is a name when it does something or is somewhere (31 Dec 2026)", () => {
+  assert.equal(nameIn("Messi celebrating a goal"), "Messi");
+  assert.equal(nameIn("Paris at night"), "Paris");
+  assert.equal(nameIn("Tiger Woods golfing"), "Tiger Woods");
+  for (const s of ["a tiger walking in the woods", "tigers fighting", "The queen in a garden", "Two foxes playing", "Dragons"]) assert.equal(nameIn(s), null, s);
 });

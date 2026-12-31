@@ -4,6 +4,12 @@
 const HEARD = [
   // "excali draw", "Excaledra", "Exceladraw", "X caller draw": however the name was heard.
   [/\b(?:e?x[ck]?[aeiy]?l?i?|excel(?: a)?|[ae]?x[- ]?[ck]+[aeiou]+l+[aeiouy]*r?)[- ]?d(?:raw(?:er)?|ra[wh]?|ro)\b/gi, "Excalidraw"],
+  // "Excalodra", "Excaladra", "Exkelidro": x, l, d and r in this order, whatever stands between them.
+  [/\b[ae]?x[- ]?[cks]*[aeiouy]*l+[aeiouy]*[- ]?d[aeiouy]*r[aeiouy]*[wh]?(?:er|n)?(?:'s)?\b/gi, "Excalidraw"],
+  // "Open Excalibur draw in Safari and draw …", "open Escalidraw and draw …": what is opened to draw in, and begins like it, is the board.
+  [/\b(open(?: up)?|launch|start|use|go to|bring up) (?!(?:excel|xcode|explorer|express|example|extra|external|excerpt|exercise)\b)(?:e[xs][ck]?|x)[\w-]*(?: (?!and\b|in\b|on\b|to\b|then\b)\w+){0,2}(?=(?: (?:in|on|with|using) (?:the |my )?(?:safari|google chrome|chrome|firefox|(?:web )?browser))?[\s,.]+(?:(?:and|then|to|uh|um)[\s,]+)+(?:draw|paint|sketch)\b)/gi, "$1 Excalidraw"],
+  // "draw on an image of a tiger", "draw in a picture of": the small word was only heard.
+  [/\b(draw|paint|sketch) (?:on|in|up|out|and|an|down) (?=(?:an?|the|some) (?:image|picture|photo|drawing|painting|sketch) of )/gi, "$1 "],
   [/\bfree[- ]?forms?\b/gi, "Freeform"],
   [/\bexcalidraw\s*(?:\.|\bdot\b)\s*com\b/gi, "Excalidraw"],
 ];
