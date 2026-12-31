@@ -18,7 +18,7 @@ const JOBS = {
   new_note: "A new note; its first line is the title. ☐/☑ lines: a real checklist.",
   notes: "Find and read notes by words; add_to appends text to that note.",
   calendar: "List events from one day to another, or add one (alert, place and notes too).",
-  reminders: "Add, list or complete reminders.",
+  reminders: "Add, change, list or complete reminders.",
   document: "A new document file: title, text, optional table; saved and opened.",
   textedit: "Write plain text or code in TextEdit, saved to save_path when given; a whole page with a table and text in one go: write_document with # Title, | cell | cell | rows (headings first, no dashes) and text, save_path ending in .rtf; or a table on a page: create_table, read_table, and edit_table for every change to it, also bold or coloured rows (style), never by clicks.",
   pages: "A new Pages document with this text.",
@@ -58,7 +58,7 @@ export const ACT = {
 {hold: "w+a", ms: 1500} keys held down together, any key, any time; {hold: [{key: "Up", at: 0, ms: 4000}, {key: "Left", at: 900, ms: 350}]} a run with its own times; {keydown: "Up"} stays down until {keyup: true}
 {save: {name: "Letter.txt", folder: "~/Desktop"}} the save panel; {save_pdf: {doc, name, folder}} a window as a PDF; {choose: "~/a.pdf"} an open or upload panel; {keys: "shift+3 pad:500 cmd+k"} keys in a row (pad: on the number pad, then Enter)
 {wait: {ax_contains: "text"}} or {ax_absent: "text"}; {follow: [x, y]} presses that point, then what looks like it, wherever it is next (jumping targets, boxes alike), times: 30 if said; {watch: [x, y, w, h], press: true, times: 50} presses what lights up there, in its order, round after round (until: "row 8", "level 8" or "score 15" ends it there); {play: "number memory", until: "level 8"} (8 passed) plays such a game from its start button on, {play: "simon", until: "row 8"} one with lights to repeat; {when: [x, y]} presses it the moment it looks different; {each: [x, y, w, h], press: {"seen": "Old", "new": "New"}, times: 200} reads what is shown there, one thing after another, and presses what belongs to it (also {"red|pink": [x, y], "else": …}); {read: "Height|First ascent"} the rows of the page or window with these words, waited for: open several pages and read each of them in one act
-{look_up: {names: ["K2", "Denali"], facts: ["height", "first ascent"]}} the same facts of several things at once: a search for each, for hours and prices ("opening hours in May", "child price") also its own site; site: "wikipedia" opens the articles
+{look_up: {names: ["K2", "Denali"], facts: ["height", "first ascent"]}} the same facts of several things at once: a search for each, for hours and prices ("opening hours in May", "child price") also its own site; site: "wikipedia" opens the articles; also weather
 {look_up: {pages: ["https://…", "https://…"], facts: ["opening hours", "child price"]}} up to 8 pages by addresses you have seen (never guessed: use names), at once; their tabs close again (keep: true if the user wants them open). Never read pages one after another
 {as: "box", do: [{key: "r"}, {drag: {from: "$1", to: "$2"}}, {type: "$3"}]} names a row of steps (any free word), and {box: [[x, y], [x, y], "Fridge"]} does it with these values, as often as you like, in later acts too: the quick way for whatever is done three times or more alike (shapes, labels, cards, form rows, files)
 {draw: [[[x, y], …], …]} lines with the real pen, only for a drawing asked for; {shift: {target, by, px_per_unit}} moves a clip or slider

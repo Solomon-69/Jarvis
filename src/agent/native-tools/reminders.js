@@ -8,12 +8,13 @@ const REMINDERS_RE = /提醒事项|提醒我|[建增加设設记記][^，。,.]{
 export const wantsReminders = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && REMINDERS_RE.test(m.content));
 
-export const REMINDERS_HELP = "Add, list or complete reminders in Apple Reminders directly via Apple Events (much faster and more reliable than clicking Reminders UI). " +
+export const REMINDERS_HELP = "Add, change, list or complete reminders in Apple Reminders directly via Apple Events (much faster and more reliable than clicking Reminders UI). " +
   "Pass due_date (YYYY-MM-DD, \"today\", or \"tomorrow\") and due_time (\"09:00\", \"9 AM\", \"14:30\") when a date or time is requested.";
 
 export const REMINDERS_PROPERTIES = {
-  action: { type: "string", enum: ["add", "list", "complete", "make_list"], description: "Operation to perform in Reminders" },
-  title: { type: "string", description: "Reminder title (required for add and complete)" },
+  action: { type: "string", enum: ["add", "change", "list", "complete", "make_list"], description: "Operation to perform in Reminders" },
+  title: { type: "string", description: "Reminder title (required for add, change and complete)" },
+  new_title: { type: "string", description: "change: its new title. change keeps everything that is not given: with due_time alone the day stays" },
   due_date: { type: "string", description: "Optional due date: YYYY-MM-DD, today, or tomorrow" },
   due_time: { type: "string", description: "Optional due time: HH:MM (24h) or 9 AM / 3:30 PM" },
   list: { type: "string", description: "Reminders list name, only when the user names a list; never guess one. Omitted, add uses the list open in Reminders (else the default list) and list reads the default list" },
@@ -79,6 +80,45 @@ function run() {
 }`;
 const shownList = (run) => jxa(SHOWN_LIST, 5000, run).catch(() => "");
 
+/** Another day, time, title or note for one that is there. By clicks "Make that six o'clock instead" took 14.8 s (31 Dec 2026). */
+async function change(args, { run, now }) {
+  if (!args.title) return { text: "error: title is required for change: which one" };
+  let dt;
+  try { dt = parseDueDateTime(args.due_date, args.due_time, now()); } catch (e) { return { text: `error: ${e.message}` }; }
+  if (!dt && !args.new_title && !args.notes) return { text: "error: nothing to change: give due_date, due_time, new_title or notes" };
+  const out = await osascript(`tell application id ${asq(APP)}
+      set ms to (every reminder whose name is ${asq(args.title)} and completed is false)
+      if (count of ms) is 0 then set ms to (every reminder whose name contains ${asq(args.title)} and completed is false)
+      if (count of ms) is 0 then return "missing"
+      if (count of ms) > 1 then return "several " & (count of ms)
+      set r to item 1 of ms
+      ${dt ? `set old to due date of r
+      set d to current date
+      set day of d to 1
+      set year of d to ${dt.year}
+      set month of d to ${dt.month}
+      set day of d to ${dt.day}
+      set time of d to ${dt.hours * 3600 + dt.minutes * 60}
+      ${args.due_date ? "" : `if old is not missing value then
+        set d to old
+        set time of d to ${dt.hours * 3600 + dt.minutes * 60}
+      end if`}
+      ${args.due_time ? "" : "if old is not missing value then set time of d to time of old"}
+      set due date of r to d
+      set remind me date of r to d` : ""}
+      ${args.notes ? `set body of r to ${asq(args.notes)}` : ""}
+      ${args.new_title ? `set name of r to ${asq(args.new_title)}` : ""}
+      set d to due date of r
+      if d is missing value then return "done" & tab & (name of r) & tab
+      return "done" & tab & (name of r) & tab & (year of d) & "-" & ((month of d) as integer) & "-" & (day of d) & " " & (time of d)
+    end tell`, 30000, run);
+  const [state, name, due] = String(out).trim().split("\t");
+  if (state === "missing") return { text: `error: no open reminder is called "${args.title}"` };
+  if (state.startsWith("several")) return { text: `error: ${state.slice(8)} open reminders have "${args.title}" in their name; nothing was changed: give the whole title of the one` };
+  const m = /^(\d+)-(\d+)-(\d+) (\d+)$/.exec(due ?? ""), two = (n) => String(n).padStart(2, "0");
+  return { text: `ok: changed; read back: "${name}"${m ? `, due ${m[1]}-${two(m[2])}-${two(m[3])} ${two(Math.floor(m[4] / 3600))}:${two(Math.floor((m[4] % 3600) / 60))}` : ", no date"}` };
+}
+
 export async function runReminders(args = {}, { run = exec, now = () => new Date() } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "list") {
@@ -112,7 +152,8 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     end tell`, 30000, run);
     return { text: `ok: the list "${args.list}" ${made === "made" ? "is made" : "was already there"}` };
   }
-  if (action !== "add") return { text: "error: action must be add, list, complete or make_list" };
+  if (action === "change") return change(args, { run, now });
+  if (action !== "add") return { text: "error: action must be add, change, list, complete or make_list" };
   if (!args.title) return { text: "error: title is required for add" };
 
   let dt;

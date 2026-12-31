@@ -67,3 +67,12 @@ test("reminders: asking in Chinese for a new reminder offers the tool", () => {
   for (const s of ["新建一条提醒「交报告」，明天上午 9 点。", "加个提醒", "在「工作」列表里添加提醒", "新增一個提醒", "提醒我开会"]) assert.equal(wants(s), true, s);
   for (const s of ["打开深色模式", "新建一个文件夹", "增加音量，不用提醒"]) assert.equal(wants(s), false, s);
 });
+
+test("reminders: change keeps what is not given, reads back, and touches nothing when several could be meant", async () => {
+  const asked = [], change = (args, says) => runReminders({ action: "change", title: "Water the lemon tree", ...args }, { run: async (_c, a) => { asked.push(a[1]); return says; }, now: () => new Date(2026, 11, 31, 9) });
+  assert.equal((await change({ due_time: "18:00" }, "done\tWater the lemon tree\t2027-1-1 64800")).text, 'ok: changed; read back: "Water the lemon tree", due 2027-01-01 18:00');
+  assert.match(asked[0], /if old is not missing value then\s+set d to old\s+set time of d to 64800/);
+  await change({ due_date: "tomorrow" }, "done\tx\t"); assert.match(asked[1], /set day of d to 1\s[\s\S]*set time of d to time of old/); assert.doesNotMatch(asked[1], /set d to old/);
+  assert.match((await change({ due_time: "18:00" }, "several 2")).text, /^error: 2 open reminders .* nothing was changed/); assert.match((await change({ due_time: "18:00" }, "missing")).text, /^error: no open reminder/);
+  assert.match((await change({}, "")).text, /^error: nothing to change/);
+});
