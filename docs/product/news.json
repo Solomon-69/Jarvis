@@ -1,5 +1,20 @@
 [
  {
+  "version": "4.0",
+  "line": "Paints a real picture, however you ask for it.",
+  "changes": [
+   "However you ask for a picture (\"Open Excalidraw and draw a tiger in the forest at sunset\", \"Make me a picture of a tiger\", \"Draw it on the whiteboard\"), Jarvis paints it from a real photo on its own board. It no longer puts one together from shapes in your browser.",
+   "If a drawing cannot be made, Jarvis says so and why. It never hands you a cartoon made of shapes instead.",
+   "An animal is painted from a photo of exactly that animal, and more photo collections are searched.",
+   "If it finds no photo that fits, it tells you so. It thinks a picture up only of what no photo can show, such as a dragon.",
+   "Say how it shall be painted, such as \"in watercolour\" or \"like Van Gogh\", also for the picture that is on the board already.",
+   "\"Press No Thanks\" presses that button. If you correct yourself (\"Press sign up, no, not now\"), only the second button is pressed.",
+   "Slips of speech, corrections and half-heard app names are understood more often.",
+   "Tidying up never quits a browser, or a program in which a virtual computer runs.",
+   "The weather of a place comes in one step, and a reminder is changed in one step."
+  ]
+ },
+ {
   "version": "3.9",
   "line": "Draws a picture for you, stroke by stroke, and changes it when you ask.",
   "changes": [
