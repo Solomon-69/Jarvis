@@ -60,6 +60,12 @@ export function boardPicture(texts) {
   return /^(?:me |us )?(?:an?|the|some|two|three|four|five|\d+)\s/i.test(what) && !OTHER.test(what.replace(/^(?:me|us) /i, "")) && !PLAN.test(what);
 }
 
+/** What no camera has seen: a painting, a film model or a statue of it is as good as it gets. */
+export const IMAGINED = /\b(?:dragons?|unicorns?|fair(?:y|ies)|mermaids?|monsters?|aliens?|goblins?|trolls?|wizards?|witch(?:es)?|ghosts?|el(?:f|ves)|dwar(?:f|ves)|phoenix|griffins?|centaurs?|minotaurs?|cyclops|giants?|angels?|demons?|devils?|vampires?|werewol(?:f|ves)|zombies?|superhero(?:es)?|spaceships?|ufos?|knights?|dinosaurs?|t[- ]?rex|magic(?:al)?|enchanted|imaginary|flying (?:cat|dog|pig|horse|elephant|car|carpet)s?)\b/i;
+
+/** Two things that have to do with each other ("a cat riding a skateboard", "a fox and a hedgehog"): a photo of just that is rare. */
+export const isScene = (subject) => /\b\w{3,}ing (?:on )?(?:an?|the|his|her|its|their|two|three|some)\s|\b(?:and|with|versus|vs|wearing|made of)\s/i.test(String(subject ?? "")) && !/\bwith (?:his|her|its) (?:mouth|eyes?|wings?|tongue|ears?)\b/i.test(subject);
+
 /** A name of somebody or something ("Tiger Woods golfing", "Big Ben"), not a kind of thing ("a tiger in the woods"). */
 export const isName = (subject) => /^\p{Lu}[\p{L}'’.-]*\s+(?:(?:van|von|de|da|di|der|la|le|bin|al)\s+)*\p{Lu}/u.test(String(subject ?? "").trim());
 /** The name itself: "Tiger Woods" of "Tiger Woods golfing"; null without one. */

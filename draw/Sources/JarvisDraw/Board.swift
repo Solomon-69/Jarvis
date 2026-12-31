@@ -79,10 +79,27 @@ final class Board: NSObject, NSWindowDelegate {
         page.load(URLRequest(url: Self.address))
     }
 
+    /// Command W closes the window like its red button. That needs a menu, and to be the app in use: otherwise the key would close something of another app.
+    func takeKeys() {
+        let menu = NSMenu(), top = NSMenuItem(), own = NSMenu(title: "Drawing")
+        own.addItem(withTitle: "Close", action: #selector(shut), keyEquivalent: "w").target = self
+        own.addItem(withTitle: "Quit", action: #selector(shut), keyEquivalent: "q").target = self
+        top.submenu = own
+        menu.addItem(top)
+        NSApp.mainMenu = menu
+        DispatchQueue.main.async { self.use() }
+    }
+    @objc private func shut() { window.performClose(nil) }
+    private func use() {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { say("keys", ["active": NSApp.isActive]) }
+    }
+
     /// Before the other windows again, also out of the Dock.
     func front() {
         if window.isMiniaturized { window.deminiaturize(nil) }
-        if !hidden { window.orderFrontRegardless() }
+        if !hidden { window.orderFrontRegardless(); use() }
     }
     func windowWillClose(_ notification: Notification) { closed() }
 

@@ -40,8 +40,8 @@ test("no program, no internet and busy photo sites are told each in their own wo
   const w = setup(() => {}), NONE = { subject: "a clockwork dragon walking" }, none = (m) => async (_s, { failed }) => { failed.push(m, m); return []; };
   assert.match((await runDraw(SAID, { ...w.o, program: null })).text, /program is missing/);
   assert.match((await runDraw(NONE, { ...w.o, find: none("fetch failed") })).text, /can't reach the internet/);
-  assert.match((await runDraw(NONE, { ...w.o, find: none("answer 429") })).text, /too busy right now/);
-  assert.match((await runDraw(NONE, { ...w.o, find: async () => [] })).text, /no good free photo of clockwork dragon walking/);
+  assert.match((await runDraw(NONE, { ...w.o, find: none("answer 429") })).text, /^error: I can't draw clockwork dragon walking well enough/);
+  assert.match((await runDraw(NONE, { ...w.o, find: async () => [] })).text, /^error: I can't draw clockwork dragon walking well enough/);
 });
 
 test("the thing itself is found in the words, and an article is about the last word of its name", () => {

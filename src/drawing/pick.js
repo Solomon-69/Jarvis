@@ -1,0 +1,25 @@
+// The one look at the pictures that were found: Claude sees small copies of the best ones and names the one to draw after, or none. The Mac's own
+// recognition (Look.swift) knows a tiger, but not whether it walks, whether it is night, or whether the drawing would be a good one.
+export const PICK_MS = 8000, PICK_MOST = 8;
+
+export const PICK_PROMPT = `You choose the picture an artist will draw after. You get what was asked for and some numbered pictures with their titles. Judge each picture itself:
+1. It shows the very thing that was asked for. Another animal, person or object is always wrong, and so is a picture without the second thing the request is about: "a cat riding a skateboard" needs the cat on the skateboard. Who a named person is, take from the title.
+2. The action, the place, the light and the number of things fit the request.
+3. Nobody and nothing else stands out: no other people, no second animal, unless asked for.
+4. The thing is large, sharp, whole and easy to see, and the picture is beautiful.
+5. No blood or wounds, no lettering, watermark, frame, collage, map, stamp or book page. For a being or thing that does not exist, a good painting, film model or statue of it is fine.
+Take the best one that shows the right thing; a place or light that is a little different is no reason to refuse. A picture that breaks rule 1 or 3 is never taken.
+Answer with its number alone, or with 0 when none shows the right thing.`;
+
+/** The place in the list of the picture to take, -1 for "none of them", or null when nobody could look in time. */
+export async function pick(rt, subject, list, small) {
+  if (!rt?.picker) return null;
+  const seen = list.map((p, i) => ({ p, i, b: small[i] })).filter((x) => x.b).slice(0, PICK_MOST);
+  if (!seen.length) return null;
+  const t0 = Date.now(), titles = seen.map((x, n) => `${n + 1}: ${String(x.p.title).slice(0, 90)}`).join("\n");
+  const pictures = seen.map((x) => ({ mimeType: x.b[0] === 0x89 ? "image/png" : "image/jpeg", data: x.b.toString("base64") }));
+  const answer = await rt.picker.ask(`Draw ${subject}. Which picture?`, titles, pictures).catch(() => null), n = /\d+/.exec(answer ?? "")?.[0];
+  rt.log?.(`drawing: looked at ${seen.length} pictures in ${Date.now() - t0} ms: ${n ?? "no answer"}`);
+  if (n === undefined) return null;
+  return Number(n) === 0 ? -1 : seen[Number(n) - 1]?.i ?? null;
+}

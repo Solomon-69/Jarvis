@@ -27,6 +27,7 @@ func paint(_ words: String?) -> PointerPaint {
 }
 let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")))
 var hand: Hand?, stopped = false
+if !hidden { board.takeKeys() }
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
 func draw(_ data: Data, _ style: PainterStyle?) {

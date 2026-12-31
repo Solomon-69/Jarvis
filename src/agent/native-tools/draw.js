@@ -2,9 +2,11 @@
 // Mac's own picture recognition, and Jarvis draws it stroke by stroke with its own mouse. Needs no AI. Stopped, it can be gone on with.
 import { DrawingBoard, drawProgram } from "../../drawing/board.js";
 import { fetchPicture, findPictures, isOf, named } from "../../drawing/pictures.js";
+import { design } from "../../drawing/design.js";
+import { pick } from "../../drawing/pick.js";
 import { stockBytes, stockPhoto } from "../../drawing/stock.js";
 import { isClaude } from "../../claude-control.js";
-import { isName, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
+import { IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
 
@@ -22,7 +24,9 @@ function colour(rt, board) {
 /** Busy photo sites are asked once more after this, when all they gave shows somebody else as well. */
 const ANEW_MS = 2500;
 const LIKENESS = /\b(?:figures?|wax(?:works?)?|madame tussauds|statues?|busts?|signatures?|signed|autographs?|graves?|tomb(?:stone)?|plaques?|murals?|logos?|collage)\b/i;
-const CANDIDATES = 10, LOOK_MS = 15_000, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
+/** Until the first stroke: when it says that it takes a moment, when a picture of its own is begun in case the search ends with nothing, and when that one is taken. */
+const SAY_MS = 10_000, OWN_MS = 7000, DUE_MS = 17_000, SEEN = 40;
+const CANDIDATES = 10, LOOK_MS = 6000, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
 export const DRAW_HELP = "- `draw_picture`: `{subject, place?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way.";
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, style: { type: "string" }, same: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
@@ -32,10 +36,10 @@ const spoken = (s) => (/^(?:an?|the|some) /i.test(s) ? `your ${bare(s)}` : s);
 
 const manner = (s) => (s?.name ? ` in ${s.name}` : "");
 
-const from = (p) => (`copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
+const from = (p) => (p.own ? "after a picture it thought up itself" : `copying a photo it found online: “${p.title}”${p.by ? ` by ${p.by}` : ""}, ${p.from}${p.licence ? `, ${p.licence}` : ""}`);
 
 /** The best photo's bytes: small copies are judged first, then the chosen one is fetched whole. */
-export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto, more = true, pause = ANEW_MS }) {
+export async function choose(board, subject, { signal, find = findPictures, get = fetchPicture, log, used = new Set(), wide = false, failed = [], stock = stockPhoto, more = true, pause = ANEW_MS, rt, poor, whole = subject }) {
   const kept = () => { const p = stock(subject); if (p) log?.(`drawing: no photo from the sites, so the kept one (${failed.join("; ").slice(0, 160) || "none fitted"})`); return p ? { picture: p, bytes: stockBytes(p) } : null; };
   let all = await find(subject, { signal, log, failed });
   const main = searchWords(subject).split(" ");
@@ -45,15 +49,17 @@ export async function choose(board, subject, { signal, find = findPictures, get 
   if (isName(subject)) all = all.filter((p) => p.sure || (named(p.title, subject) && (LIKENESS.test(subject) || !LIKENESS.test(p.title)))); // only what carries the whole name, and no wax figure
   const fresh = all.filter((p) => !used.has(p.url)), list = (fresh.length ? fresh : all).slice(0, CANDIDATES);
   if (!list.length) return kept();
-  const order = await judged(board, list, { subject, main, thing: thing.split(" ") }, { get, signal });
+  if (list[0].score < 1) poor?.();
+  const order = await judged(board, list, { subject, main, thing: thing.split(" "), whole }, { get, signal, rt });
   // Nothing of it in any of them: a wider search, and rather no picture than one of something else.
-  if (!order.length && thing !== main.join(" ") && !wide) return choose(board, thing, { signal, find, get, log, used, wide: true, failed, stock, pause });
-  if (order[0]?.company || order[0]?.vague) { // one alone was asked for, and in none of them it stands there clearly alone
+  if (!order.length) poor?.();
+  if (!order.length && thing !== main.join(" ") && !wide) return choose(board, thing, { signal, find, get, log, used, wide: true, failed, stock, pause, rt, poor, whole });
+  if (!order.picked && (order[0]?.company || order[0]?.vague)) { // one alone was asked for, and in none of them it stands there clearly alone
     const own = stock(subject);
     if (own && !used.has(own.url)) return kept();
     if (more && order[0].company) {
       if (failed.length) await new Promise((ok) => setTimeout(ok, pause));
-      const next = await choose(board, subject, { signal, find: (s, o) => find(s, { ...o, thorough: true }), get, log, used, wide, failed: [], stock: () => null, more: false }).catch(() => null);
+      const next = await choose(board, subject, { signal, find: (s, o) => find(s, { ...o, thorough: true }), get, log, used, wide, failed: [], stock: () => null, more: false, rt }).catch(() => null);
       if (next && !next.picture.company) return next;
     }
   }
@@ -65,16 +71,20 @@ export async function choose(board, subject, { signal, find = findPictures, get 
 }
 
 /** The photos that show it, best first. */
-async function judged(board, list, { subject, main, thing }, { get, signal }) {
+async function judged(board, list, { subject, main, thing, whole = subject }, { get, signal, rt }) {
   const small = await Promise.all(list.map((p) => get(p, { small: true, wait: SMALL_MS, signal }).catch(() => null)));
   const called = () => list.filter((p) => p.sure || isOf(p.title, subject)); // nobody looked: only what is called so
   if (!small.some(Boolean)) return called();
   const answer = board.next("looked"), person = list.some((p) => p.person && isOf(p.title, subject)), name = isName(subject);
   board.tell({ look: small.map((b) => b?.toString("base64") ?? ""), wanted: main, thing, person, name, alone: person || isOne(subject) });
+  const eye = pick(rt, whole, list, small); // at the same time as the Mac itself
   const { scores, other = [], company = [], vague = [] } = await Promise.race([answer, new Promise((ok) => setTimeout(ok, LOOK_MS, {}).unref?.())]); // a Mac short of memory: then the titles decide
-  if (!scores) return called();
+  const n = await eye, first = (rest) => Object.assign([list[n], ...rest.filter((p) => p.url !== list[n].url)], { picked: true });
+  if (n === -1) return [];
+  if (!scores) return n === null ? called() : first(called());
   const right = list.map((p, i) => ({ p, v: p.score + (scores[i] ?? 0), other: other[i], company: company[i], vague: vague[i] })).filter((x) => !x.other).sort((a, b) => b.v - a.v);
-  return [...right.filter((x) => !x.company), ...right.filter((x) => x.company)].map(({ p, company: c, vague: v }) => (c || v ? { ...p, company: c, vague: v } : p)); // one alone was asked for: nobody else in the picture, if there is such a photo
+  const order = [...right.filter((x) => !x.company), ...right.filter((x) => x.company)].map(({ p, company: c, vague: v }) => (c || v ? { ...p, company: c, vague: v } : p)); // one alone was asked for: nobody else in the picture, if there is such a photo
+  return n === null ? order : first(order);
 }
 
 /** Waits for the drawing's end. A stop pauses it, so that "go on" has something to go on with. */
@@ -97,7 +107,7 @@ async function finish(rt, it, signal, at = null) {
   if (e.event === "paused") return { app: "Drawing", text: "stopped by the user" };
   if (rt.drawing === it) rt.drawing = null;
   if (e.event === "done") { rt.drawn = Object.assign(it, { at: Date.now() }); if (it.failed) return { app: "Drawing", text: it.asked && it.other ? `error: ${it.failed}` : `ok: ${it.asked ? (it.did ? "Done." : "") : `Here is ${spoken(it.subject)}${manner(it.style)}.`} ${it.failed}` }; if (it.asked) return { app: "Drawing", text: "ok: Done." }; }
-  if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}${manner(it.style)}.${it.picture?.company ? " I found no photo of that alone." : ""}` };
+  if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}${manner(it.style)}.` };
   if (it.board.crashed) return { crashed: true, text: CRASHED };
   return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : `error: the drawing could not be finished (${e.why ?? e.event})` };
 }
@@ -133,10 +143,36 @@ export async function runDraw(args = {}, o = {}) {
   if (/^error/.test(told.text)) o.rt?.log?.(`drawing failed (${JSON.stringify(args).slice(0, 160)}): ${told.text}`);
   return told;
 }
-/** Why there is no photo, in words for the user. */
-const noPhoto = (subject, failed) => (failed.length && failed.every((m) => /fetch failed|network|ENOTFOUND|ECONN/i.test(m)) ? "error: I can't reach the internet, and I draw from a photo I find there"
-  : failed.some((m) => /answer (?:429|5\d\d)|busy|ratelimited|aborted|timeout/i.test(m)) ? `error: the free photo sites are too busy right now, so I have no photo of ${bare(subject)} to draw from; ask me again in a minute`
-  : `error: no good free photo of ${bare(subject)} was found to draw from; try other words`);
+/** Why nothing is drawn, in words for the user. */
+const nothing = (subject, failed) => (failed.length && failed.every((m) => /fetch failed|network|ENOTFOUND|ECONN/i.test(m)) ? "error: I can't reach the internet, so I can't draw that right now"
+  : `error: I can't draw ${bare(subject)} well enough right now; ask me again in a minute, or in other words`);
+const later = (ms) => new Promise((ok) => setTimeout(ok, ms).unref?.());
+/** What was found for a request, for the next time it is asked. */
+const remembered = (rt, find) => async (subject, o) => {
+  const kept = (rt.pictures ??= new Map()), key = subject.toLowerCase(), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
+  if (!o.thorough && had?.some((p) => !used.has(p.url))) return had;
+  const list = await find(subject, o);
+  if (list.length) { kept.delete(key); kept.set(key, list); if (kept.size > SEEN) kept.delete(kept.keys().next().value); }
+  return list;
+};
+
+/** The picture to draw after: the best that is found, or the one Claude thinks up meanwhile when the search has nothing good, so that the first stroke is never late. */
+async function chosenFor(rt, board, subject, { signal, find = findPictures, own = OWN_MS, due = DUE_MS, ...o }) {
+  let sketch = null, ended = false;
+  const think = () => { if (!sketch && !ended && rt.designer) sketch = design(rt, subject, { signal }).catch(() => null); };
+  rt.picker?.warm?.();
+  const rare = IMAGINED.test(subject) || isScene(subject);
+  if (rare) think(); // its own takes about as long as the first stroke may
+  const search = choose(board, subject, { ...o, signal, rt, poor: think, find: remembered(rt, find) }).catch((e) => { o.log(`drawing: ${e.message}`); return null; });
+  const slow = setTimeout(think, own);
+  let found = await Promise.race([search, later(due).then(() => sketch).then((s) => s ?? search)]);
+  clearTimeout(slow);
+  if (rare && found?.picture.file && sketch) found = await sketch ?? found; // a kept photo shows the thing alone
+  if (!found && !signal?.aborted && !board.closed) { think(); found = await sketch; }
+  ended = true;
+  if (sketch && !found?.picture.own) rt.designer.renew?.(); // not needed any more
+  return found;
+}
 
 async function drawOnce({ subject, place = "full", change, style: wanted, same, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get } = {}) {
   if (change) return again(rt, String(change), signal);
@@ -167,11 +203,14 @@ async function drawOnce({ subject, place = "full", change, style: wanted, same, 
   boards.push(board);
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
-  chosen ??= await choose(board, subject, { signal, log, used, failed, ...(find && { find }), ...(get && { get }) }).catch((e) => { log(`drawing: ${e.message}`); return null; });
+  const wait = setTimeout(() => agent?.emit?.({ type: "aside", text: "I'm thinking about how to draw this. Give me about ten seconds.", beside: true }), SAY_MS); // the board is still empty
+  board.next("first").then(() => clearTimeout(wait));
+  chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(find && { find }), ...(get && { get }) });
+  if (!chosen) clearTimeout(wait);
   if (signal?.aborted) { board.tell({ close: true }); return { text: "stopped by the user" }; }
   if (board.crashed) return { crashed: true, text: CRASHED };
   if (board.closed) return { text: "error: the drawing window was closed" };
-  if (!chosen) { board.tell({ close: true }); return { text: noPhoto(subject, failed) }; }
+  if (!chosen) { board.tell({ close: true }); return { text: nothing(subject, failed) }; }
   let style = await described;
   if (wanted && !style) { board.tell({ close: true }); if (model) rt.drawn = model; return { text: `error: I could not work out how “${wanted}” looks${rt.styler ? "" : "; for that I need Claude Code on this Mac"}` }; }
   if (style?.none) style = null; // the words were no manner

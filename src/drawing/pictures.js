@@ -1,9 +1,9 @@
 // A free, large, clear photo of the thing to draw, from which Jarvis draws (never shown). Several free sources are asked at once, because the first is
 // often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, iNaturalist (animals and plants) and,
 // only when those have nothing that fits, Openverse: without a key it answers ten searches a day.
-import { mainThing, nameIn, searchWords, UNFIT } from "./words.js";
+import { IMAGINED, mainThing, nameIn, searchWords, UNFIT } from "./words.js";
 
-const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, SEARCH_MS = 18000, SPARE_MS = 2500, BIGGEST = 25e6;
+const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 4000, LAST_MS = 9000, SEARCH_MS = 9000, SPARE_MS = 2500, BIGGEST = 25e6;
 const WIKIDATA = "https://www.wikidata.org/w/api.php", COMMONS = "https://commons.wikimedia.org/w/api.php", WIKIPEDIA = "https://en.wikipedia.org/w/api.php", OPENVERSE = "https://api.openverse.org/v1/images/", NATURE = "https://api.inaturalist.org/v1/";
 /** No photo of the thing itself. */
 const POOR = /\b(?:maps?|logo|flag|coat of arms|diagram|chart|stamp|coin|banknote|poster|sign|skeleton|skull|anatomy|distribution|range|icon|svg|screenshot|book|page|manuscript|newspaper|collage|montage|comparison|grave|plaque|statue|sculpture|drawing|painting|engraving|lithograph|illustration|print|x-?ray|microscop\w*|radiograph|panorama)\b/i;
@@ -37,10 +37,10 @@ export function named(title, subject) {
 const LIVED = /\(born\b|\(c?\.? ?\d{3,4} ?[–-] ?\d{3,4}\)/i;
 /** Large, of a usual shape, and a photo. */
 export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`);
-const score = (p, wanted) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
+const score = (p, wanted, made = false) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) && !made ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
 
 const BUSY = /busy|ratelimited|maxlag|answer 5\d\d/, AGAIN_MS = [300, 900];
-const PATIENT_S = 15;
+const PATIENT_S = 3; // the first stroke is due after 20 s
 /** A busy source is asked again a moment later; one that says "too often" (429) once more after the time it names, if that is short. */
 async function ask(url, params, o) {
   for (let n = 0; ; n++) {
@@ -113,8 +113,16 @@ async function summary(wanted, { fetch, signal }, subject) {
   if (j.type !== "standard" || !/\/wikipedia\/commons\/.*\.(?:jpe?g|png)$/i.test(file)) return []; // only free pictures
   return [{ title: j.title, person: LIVED.test(j.description ?? ""), sure: true, at: 0, worth: 0.2, url: i.width > WIDE ? smaller(file).replace(/\/\d+px-(?=[^/]+$)/, `/${WIDE}px-`) : file, small: j.thumbnail?.source, width: i.width, height: i.height, from: "Wikimedia Commons" }];
 }
-async function openverse(wanted, o) {
-  const j = await ask(OPENVERSE, { q: wanted, page_size: "12", size: "large", category: "photograph", license: "by,by-sa,cc0,pdm", mature: "false" }, o);
+/** Every picture of the photo store, not only the honoured ones: a whole scene, or a thing nobody has seen, is rare among those. */
+async function anywhere(wanted, o, subject = wanted) {
+  const thing = mainThing(subject), made = IMAGINED.test(subject);
+  if (nameIn(subject) || (!made && thing === wanted)) return [];
+  const look = async (words, worth) => files(await ask(COMMONS, { ...wiki, gsrsearch: `filetype:bitmap ${words}`, gsrnamespace: "6", gsrlimit: "12", ...imageinfo }, o), { worth });
+  const here = await look(wanted, 0.7);
+  return here.length || thing === wanted ? here : look(thing, 0.3);
+}
+async function openverse(wanted, o, subject = wanted) {
+  const j = await ask(OPENVERSE, { q: wanted, page_size: "12", size: "large", ...(!IMAGINED.test(subject) && { category: "photograph" }), license: "by,by-sa,cc0,pdm", mature: "false" }, o);
   return (j.results ?? []).filter((p) => !p.mature && /^(?:jpe?g|png)$/i.test(p.filetype ?? "jpg")).map((p, at) => ({ title: p.title ?? "", at, worth: 0, url: smaller(p.url), small: p.thumbnail, width: p.width, height: p.height, by: p.creator, licence: `CC ${String(p.license).toUpperCase()}`, about: (p.tags ?? []).map((t) => t.name).join(" "), from: p.source === "flickr" ? "Flickr" : "Openverse" }));
 }
 /** The same Wikimedia copy in another width; the sizes are fixed ones. */
@@ -123,13 +131,13 @@ const copyOf = (thumb, width) => (thumb ? String(thumb).replace(/\/\d+px-/, `/${
 export const smaller = (url) => String(url).replace(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(\w)\/(\w\w)\/([^/?]+\.(?:jpe?g|png))$/i, (_, a, b, c, d) => `${a}/thumb/${b}/${c}/${d}/${WIDE}px-${d}`);
 
 openverse.spare = drawer.spare = true;
-export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), article, inside, summary, portrait, drawer, nature, openverse };
+export const SOURCES = { commons: commons("Featured pictures on Wikimedia Commons|Quality images", 1.2), anywhere, article, inside, summary, portrait, drawer, nature, openverse };
 
 /** The best pictures for the subject, best first. Waits for all sources a short time, longer while nothing fits well, and longest while none has anything. */
 export async function findPictures(subject, { fetch = globalThis.fetch, signal, sources = SOURCES, enough = ENOUGH_MS, patient = RIGHT_MS, last = SEARCH_MS, spare = SPARE_MS, thorough = false, log, failed = [] } = {}) {
   const wanted = searchWords(subject), found = [], timeout = AbortSignal.any([AbortSignal.timeout(last), ...(signal ? [signal] : [])]);
   if (UNFIT.test(subject)) return [];
-  const best = () => found.map((p) => ({ ...p, score: score(p, wanted) })).filter((p) => fits(p.title, wanted) > 0 || p.from !== "Wikipedia").sort((a, b) => b.score - a.score);
+  const best = () => found.map((p) => ({ ...p, score: score(p, wanted, IMAGINED.test(subject)) })).filter((p) => fits(p.title, wanted) > 0 || p.from !== "Wikipedia").sort((a, b) => b.score - a.score);
   let some, right; const first = new Promise((ok) => { some = ok; }), good = new Promise((ok) => { right = ok; });
   let others = Object.values(sources).filter((s) => !s.spare).length, alone; const quiet = new Promise((ok) => { alone = ok; });
   if (!others) alone();

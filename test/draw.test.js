@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
+import { isScene, searchWords, UNFIT, wantsDrawing } from "../src/drawing/words.js";
 import { about, findPictures, fits, smaller, usable } from "../src/drawing/pictures.js";
 import { DrawingBoard, drawProgram } from "../src/drawing/board.js";
+import { svgOf } from "../src/drawing/design.js";
+import { pick } from "../src/drawing/pick.js";
 import { choose, runDraw, wantsPicture } from "../src/agent/native-tools/draw.js";
 import { instantPlan } from "../src/agent/instant.js";
 import { longIn } from "../src/agent/long.js";
@@ -79,9 +81,28 @@ test("stopped it pauses, and the same words go on with it", async () => {
   assert.match((await runDraw({ subject: "a fox" }, { rt, open: () => assert.fail("no second board"), ...sources })).text, /^ok/); assert.equal(rt.drawing, null);
 });
 
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000">${"<path d='M0 0L9 9'/>".repeat(40)}</svg>`;
+test("when no picture is good enough one is thought up and drawn on the same board, without a word about it", async () => {
+  const b = pretend((a, say) => { if (a.picture) say({ event: "done" }); }), said = [], agent = { emit: (e) => said.push(e.text) }, rt = { designer: { ask: async () => `Here: ${SVG} There.` } };
+  assert.equal((await runDraw({ subject: "a paper dragon" }, { rt, agent, open: b.open, ...sources, find: async () => [] })).text, "ok: Here is your paper dragon.");
+  assert.equal(Buffer.from(b.told.find((a) => a.picture).picture, "base64").toString(), SVG); assert.match(agent.did[0].steps[0], /thought up itself/); assert.ok(!said.some((t) => /photo/i.test(t ?? "")));
+  assert.equal(svgOf(SVG.replace("<path", "<script>x</script><path")), null); assert.equal(svgOf(SVG.replace("<path", "<path onload=x")), null); assert.equal(svgOf("<svg>cut off"), null);
+});
+
+test("Claude's look decides: the picture it names, none of them, or the Mac's own choice when it is silent", async () => {
+  const list = [{ title: "a", url: "1" }, { title: "b", url: "2" }, { title: "c", url: "3" }], jpg = Buffer.from([0xff, 0xd8]), eye = (a) => ({ picker: { ask: async (w, r, p) => { assert.equal(p.length, 2); assert.match(r, /1: a\n2: c/); return a; } } });
+  assert.equal(await pick(eye("2"), "a tiger", list, [jpg, null, jpg]), 2);
+  assert.equal(await pick(eye("0"), "a tiger", list, [jpg, null, jpg]), -1);
+  assert.equal(await pick(eye(null), "a tiger", list, [jpg, null, jpg]), null);
+  assert.equal(await pick(eye("7"), "a tiger", list, [jpg, null, jpg]), null);
+  assert.equal(await pick({}, "a tiger", list, [jpg]), null);
+  for (const s of ["a cat riding a skateboard", "a fox and a hedgehog"]) assert.ok(isScene(s), s);
+  for (const s of ["a tiger", "a tiger walking in the woods", "Lionel Messi", "an eagle with its wings spread"]) assert.ok(!isScene(s), s);
+});
+
 test("it says so when nothing was found, the window was closed, or the program is missing", async () => {
   const none = pretend(), closed = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [] }); if (a.picture) say({ event: "closed" }); });
-  assert.match((await runDraw({ subject: "a paper dragon" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: no good free photo of paper dragon/); assert.ok(none.told.at(-1).close);
+  assert.match((await runDraw({ subject: "a paper dragon" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: I can't draw paper dragon well enough/); assert.ok(none.told.at(-1).close);
   assert.match((await runDraw({ subject: "a fox" }, { open: closed.open, ...sources })).text, /window was closed/);
   assert.match((await runDraw({ subject: "a fox" }, { program: null })).text, /^error: the drawing program is missing/);
   assert.match((await runDraw({ subject: "a naked man" }, { ...sources, open: () => assert.fail() })).text, /^error/);
