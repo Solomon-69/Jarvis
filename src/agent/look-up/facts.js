@@ -1,6 +1,7 @@
 // Where a page says what was asked for: for "year opened" the sentence with "inaugurated on 17 November 1869". It gives back the page's own words and
 // decides nothing: which figure is meant, and whether it is the right one, is for Claude. A fact that is not there is said to be missing.
 import { passages } from "../../fast/passages.js";
+import { boxed } from "./box.js";
 
 const UNIT = String.raw`\d[\d\s.,\u00a0\u202f]*[\s\u00a0\u202f-]?(?:km|kilomet(?:re|er)s?|kilomètres?|m|met(?:re|er)s?|mètres?|cm|mm|ft|feet|miles?|mi|in(?:ches)?|au|light[- ]years?)\b`;
 const YEAR = String.raw`\b(?:ad|bc) ?\d{1,4}\b|\b(?:1\d{3}|20\d\d|[1-9]\d{0,2} (?:bc|ad|bce|ce))\b|\b\d{1,2}(?:st|nd|rd|th) century`, COUNT = String.raw`\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fifteen|twenty)\b`;
@@ -11,7 +12,7 @@ const KINDS = [
   [/\b(?:opening|visiting|business) (?:hours|times)\b|\bwhen (?:is|are) .*\bopen\b|^hours$/, "hours|open|opens|closed|horaires|ouvert", "monday|mon|daily|sunday|every day|lundi|january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|season", String.raw`(?<!\d\.?)\d{1,2}(?:[:.h]\d\d(?!\.?\d)|\s?[ap]\.?m)|\b\d{1,2}\s?[-–]\s?\d{1,2}\b(?![-–/.]\d)`],
   [/\b(?:duration|travel time|how long (?:does|do|will) .*\btakes?\b|how long .*\btakes)\b/, "takes|take|duration|lasts|travel time|journey time", "crossing|journey|trip", String.raw`\d+(?:[.,]\d+)?\s?(?:min|minutes?|h|hours?|days?|weeks?)\b`],
   [/\b(?:capacity|hold|seats?|seating)\b/, "capacity|hold|holds|seats|seating|seated", "spectators|visitors|people", String.raw`\d`],
-  [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d[\d.,\s\u202f]{2,}|million|billion`],
+  [/\b(?:population|inhabitants|people live)\b/, "population|inhabitants|residents|habitants", "people", String.raw`\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+|(?<![\d.,])\d{3,}(?![\d.,]*\d)|\d\s?(?:million|billion)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:million|billion)`],
   [/\b(?:price|cost|costs|fee|fare|ticket|rent|how much)\b/, "price|cost|costs|fee|fare|admission|ticket|prix|tarif", "from|adult|night", MONEY],
   [/\b(?:open(?:ed|ing|s)?|inaugurat\w*)\b/, "opened|opening|inaugurated|inauguré|inaugurée|ouvert|ouverte|open to", "finished|completed|in service|mis en service|achevé|since", YEAR],
   [/\b(?:built|complet\w+|finished|construct\w+)\b/, "built|completed|construction|constructed|finished|construit|achevé", "opened|began", YEAR],
@@ -50,8 +51,15 @@ export function wanted(fact) {
 const ofName = (share) => (share === 1 ? 3 : share > 0 ? -3 : 0);
 /** Does the line name another thing of the same kind: "Panama Canal" for the Kiel Canal? */
 const another = (line, parts) => [...line.matchAll(/(\p{Lu}[\p{L}'’.-]+) (?=(\p{Lu}[\p{L}\p{N}]+))/gu)].some(([, before, word]) => parts.includes(plain(word)) && !parts.includes(plain(before)) && !/^(?:The|A|An|This|In|Of|Both|Unlike|From|Le|La|Der|Die|Das|El)$/.test(before));
-/** The shortest place of `text` that speaks of `fact`, in the page's own words, or null. A line with the name in it comes before one without. */
+/** What the box beside an article says of `fact`. Prices and hours have lists of their own below (`listed`). */
+const inBox = (text, fact, w, need) => (LISTED.test(plain(fact)) ? [] : boxed(text, fact, { words: w.strong, need }));
+/** The box first, and then the sentence: two different figures both stay. */
 export function place(text, name, fact) {
+  const w = wanted(fact), box = inBox(text, fact, w, w.need ? new RegExp(w.need, "iu") : null), said = sentence(text, name, fact);
+  return box.length ? [...box, ...(said ? [said] : [])].join(" | ") : said;
+}
+/** The shortest place of `text` that speaks of `fact`, in the page's own words, or null. A line with the name in it comes before one without. */
+function sentence(text, name, fact) {
   const w = wanted(fact), strong = bounded(w.strong), weak = bounded(w.weak), need = w.need ? new RegExp(w.need, "iu") : null;
   if (!strong && !weak) return null;
   const parts = plain(name).split(" "), lines = passages(text, [...w.strong, ...w.weak], 6000).split("\n").filter(Boolean);
@@ -95,7 +103,8 @@ export function placesOn(text, fact, each = EACH) {
   const ticket = /\b(?:tickets?|admission|entry|entrance|fee|fare|adults?|child(?:ren)?)\b/.test(plain(fact)), large = (l) => ticket && MILLIONS.test(l); // a zoo that cost 3.5 million euros to build is no ticket
   const lines = passages(text, [...new Set([...own, ...w.strong, ...w.weak])], 4000).split("\n").filter((l) => l && (!need || need.test(l)) && !large(l));
   const LIST = need && LISTED.test(plain(fact)) ? listed(text, need, /\b(?:hours|times)\b/.test(plain(fact))).filter((l) => !large(l)) : [];
-  if (!lines.length && !LIST.length) return null;
+  const box = inBox(text, fact, w, need);
+  if (!lines.length && !LIST.length) return box.length ? box.join(" | ") : null;
   // "Children (aged 3 to 15 years) CZK 250" is the answer to "adult and 9 year old child ticket price"; the family's ticket and the annual pass, whose lines
   // hold more of these words, took its room (Prague Zoo, 29 Dec 2026).
   const people = own.filter((x) => WHO.test(x)), whose = (low) => (!price || !people.length ? 0 : people.some((x) => low.startsWith(` ${x}`)) ? 3 : /^ (?:famil|group|school|annual|season|member)/.test(low) && !/\b(?:famil|group|school|annual|season|member)/.test(plain(fact)) ? -5 : 0);
@@ -103,7 +112,8 @@ export function placesOn(text, fact, each = EACH) {
   // "10:00 - 18:00 daily" says little without the short line above it: "April to September".
   const all = String(text).split(/[\n\r]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean), above = (l) => { const i = l.length < 60 ? all.indexOf(l) : -1, b = all[i - 1]; return i > 0 && b.length < 40 && !lines.some((x) => x.startsWith(b)) ? `${b}: ${l}` : l; };
   for (const l of LIST) if (!lines.some((x) => x.includes(l) || (l.includes(x) && x.length > 12))) lines.push(l);
-  let room = each;
+  let room = each - box.join(" | ").length;
   const kept = lines.map((l, i) => ({ l: above(l).slice(0, LONGEST), i, n: hits(l) })).map((x) => (LIST.includes(lines[x.i]) ? { ...x, l: lines[x.i], n: x.n + 1 } : x)).filter((x) => x.n || !w.strong.length).sort((a, b) => b.n - a.n || a.i - b.i).filter((x) => room >= x.l.length + 3 && (room -= x.l.length + 3));
-  return kept.length ? kept.sort((a, b) => a.i - b.i).map((x) => x.l).join(" | ") : null;
+  const both = [...box, ...kept.sort((a, b) => a.i - b.i).map((x) => x.l)];
+  return both.length ? both.join(" | ") : null;
 }
