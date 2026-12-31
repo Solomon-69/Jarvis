@@ -5,7 +5,7 @@ import { sameName } from "../../rules/file-names.js";
 import { pdfText } from "./pdf-text.js";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { platform } from "../../platform/index.js";
 import { setSubject, subject } from "../subject.js";
 import { compare, doubles } from "./folders.js";
@@ -37,7 +37,7 @@ async function find(words, run) {
   const w = String(words ?? "it").trim();
   if (COPY.test(w)) return subject("copy") ?? fail("no copy was made yet");
   if (PICTURE.test(w)) { const p = await shownPicture(run); if (p) return p; }
-  if (IT.test(w)) { const f = subject("file"); return (f && existsSync(f) ? f : null) ?? (await selected(run) || fail("which file is not clear: name it")); }
+  if (IT.test(w)) { const f = subject("it"); return (f && existsSync(f) ? f : null) ?? (await selected(run) || fail("which file is not clear: name it")); }
   if (/^(?:the|that|this) folder$/i.test(w)) { const f = subject("folder"); return f && existsSync(f) ? f : fail("which folder is not clear: name it"); }
   const direct = resolveHomePath(w, { searchDesktop: true });
   if (existsSync(direct)) return direct;
@@ -63,7 +63,7 @@ const named = (n) => (/[/\\]|^\./.test(n) ? fail("that is not a name a file can 
 const makeFolder = ({ name, in: at }) => {
   const dir = join(at ? folder(at) : join(homedir(), "Documents"), named(name)), there = existsSync(dir);
   mkdirSync(dir, { recursive: true });
-  setSubject({ folder: dir });
+  setSubject({ folder: dir, it: dir });
   return ok(`The folder ${short(dir)} ${there ? "was already there" : "is made"}.`);
 };
 const makeFile = ({ name, in: at, text = "" }) => {
@@ -74,11 +74,21 @@ const makeFile = ({ name, in: at, text = "" }) => {
   setSubject({ file, folder: dir });
   return ok(`Made ${short(file)}.`);
 };
+/** What the Mac or a person's whole work lives in is never renamed, moved or binned. "Rename it" took the folder a Finder window showed for "it", and that
+ * was Downloads; only the system's own lock kept it (31 Dec 2026). */
+export function mayGo(path, home = homedir()) {
+  const inside = relative(home, path), parts = inside.split(sep), cloud = join("Library", "Mobile Documents", "com~apple~CloudDocs");
+  if (inside === "") return false;
+  if (inside.startsWith("..")) return /^\/(?:Volumes\/[^/]+|private\/tmp|tmp|private\/var\/folders|var\/folders)\/./.test(path);
+  if (parts.length === 1) return !/^(?:Desktop|Documents|Downloads|Library|Movies|Music|Pictures|Public|Applications|Sites|\..*)$/i.test(parts[0]);
+  return parts[0] !== "Library" || (inside.startsWith(cloud + sep) && !/^(?:Desktop|Documents|Downloads)$/i.test(inside.slice(cloud.length + 1)));
+}
+const goes = async (words, run) => { const f = await find(words, run); return mayGo(f) ? f : fail(`${short(f)} is a folder the Mac or all your work needs, so it stays as it is; say which file or folder is meant`); };
 const rename = async ({ path, name }, { run }) => {
-  const from = await find(path, run), to = join(dirname(from), extname(name) || statSync(from).isDirectory() ? named(name) : `${named(name)}${extname(from)}`);
+  const from = await goes(path, run), to = join(dirname(from), extname(name) || statSync(from).isDirectory() ? named(name) : `${named(name)}${extname(from)}`);
   if (existsSync(to)) fail(`${basename(to)} is already there`);
   renameSync(from, to);
-  setSubject(statSync(to).isDirectory() ? { folder: to } : { file: to });
+  setSubject(statSync(to).isDirectory() ? { folder: to, it: to } : { file: to });
   return ok(`It is called ${basename(to)} now.`);
 };
 const copy = async ({ path, to }, { run }) => {
@@ -89,13 +99,13 @@ const copy = async ({ path, to }, { run }) => {
   return ok(`Made ${short(out)}.`);
 };
 const move = async ({ path, to }, { run }) => {
-  const from = await find(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));
+  const from = await goes(path, run), dir = to === "back" ? subject("home") ?? fail("where it came from is not known") : folder(to), out = free(dir, basename(from));
   renameSync(from, out);
   setSubject({ ...(COPY.test(path) ? { copy: out } : { file: out }), home: dirname(from) });
   return ok(`Moved to ${short(out)}.`);
 };
 const bin = async ({ path }, { run, rt }) => {
-  const from = await find(path, run), there = (await helper(rt)("trash", { path: from })).path;
+  const from = await goes(path, run), there = (await helper(rt)("trash", { path: from })).path;
   if (existsSync(from)) fail("it is still there");
   setSubject({ binned: { from, there } });
   return ok(`${basename(from)} is in the bin.`);

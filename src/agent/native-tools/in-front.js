@@ -24,7 +24,8 @@ const KEYS = {
 export const wantsInFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && /\b(?:scroll|tabs?|full ?screen|pause|zoom|undo|reload|refresh|minimi[sz]e)\b/i.test(m.content));
 export const IN_FRONT_HELP = "Do one small thing in the app the user sees, in one call, without observing it first: scroll, tabs, back, reload, full screen, play or pause, zoom, undo.";
 export const IN_FRONT_PROPERTIES = {
-  action: { type: "string", enum: [...Object.keys(KEYS), "scroll_up", "scroll_down", "full_screen", "leave_full_screen", "play", "pause"] },
+  action: { type: "string", enum: [...Object.keys(KEYS), "scroll_up", "scroll_down", "scroll_to", "full_screen", "leave_full_screen", "play", "pause"] },
+  text: { type: "string", description: "scroll_to: what the part is about, in the words of the page" },
   pages: { type: "number", description: "How far to scroll, in screens (default 0.8)" },
   app: { type: "string", description: "Another app than the one in front" },
 };
@@ -76,6 +77,13 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       const pages = Math.min(20, Math.max(0.1, Number(args.pages) || 0.8));
       await x.scroll(app, undefined, action.slice(7), pages);
       return { app, text: "ok: Scrolled." };
+    }
+    if (action === "scroll_to") {
+      const words = String(args.text ?? "").trim();
+      if (!words) return { text: "error: scroll_to needs text" };
+      const at = await x.pagePart(app, words);
+      if (at.no || !at.shown) return { app, text: `error: ${at.no === "words" ? `the page never says "${words}" as text; look whether it uses another word` : "the part could not be brought up: scroll and look"}` };
+      return { app, text: `ok: ${at.under ? `The part about ${words} is on the screen${at.heading ? `, under “${at.heading}”` : ""}.` : `The part “${at.heading}” is on the screen.`}` };
     }
     if (action === "play" || action === "pause" || action === "full_screen" || action === "leave_full_screen") {
       const player = /^pl|^pa/.test(action) ? PLAYERS[String(app).toLowerCase()] : null;
@@ -132,6 +140,8 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
 // What people say for each, whole sentences only.
 const SAID = [
   [/^(?:scroll|go|move|page)(?: scroll)*(?: (?:the|this) page)? (up|down)(?: (?:a )?(?:bit|little)(?: more)?| more| again| some more)?$/, (m, t) => ({ action: `scroll_${m[1]}`, ...(/\b(?:bit|little)\b/.test(t) && { pages: 0.4 }) })],
+  // "Scroll down to the part about Mars": the whole way in one step.
+  [/^(?:(?:scroll|go|jump|move|skip)(?: (?:back|up|down))*|take me|show me|bring me) to (?:the |a )?(?:part|section|bit|paragraph|chapter|heading|place|passage)(?: (?:of|on|in) (?:the|this) (?:page|article))?(?: (?:about|on|called|named|titled|with|where (?:it|they) (?:talks?|says?|speaks?)(?: about| of)?|that (?:is about|talks about|says)))? (.+)$/, (m) => ({ action: "scroll_to", text: m[1].replace(/^(?:the|a|an) /, "") })],
   [/^keep scrolling(?: down)?$/, () => ({ action: "scroll_down" })],
   [/^(?:scroll|go) (?:all the way )?(?:back )?(?:up )?to the (top|bottom)(?: of (?:the|this) page)?$/, (m) => ({ action: m[1] })],
   [/^(?:close|shut) (?:this|the|that|the current) tab$/, () => ({ action: "close_tab" })],

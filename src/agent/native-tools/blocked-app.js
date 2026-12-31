@@ -25,7 +25,7 @@ export async function runBlockedApp(args = {}, { rt, run } = {}) {
   // The "Not Opened" window first: its Done leaves the app where it is.
   const first = (await x.popups()).find((p) => !p.password && p.text.toLowerCase().includes(name.toLowerCase()) && p.buttons.includes("Done"));
   if (first) { const l = (await x.ax(first.app)).split("\n").find((s) => /\d+ button Done\b/.test(s)); if (l) await press(first.app, indexOf(l)); }
-  await runMacSettings({ page: "privacy and security" }, run ? { run } : {});
+  await runMacSettings({ page: "privacy and security" }, { ...(run && { run }), behind: true });
   const at = await until(async () => {
     const lines = (await x.ax(SETTINGS).catch(() => "")).split("\n");
     const i = lines.findIndex((s) => /blocked|bloqué|bloquead/i.test(s) && s.toLowerCase().includes(name.toLowerCase()));

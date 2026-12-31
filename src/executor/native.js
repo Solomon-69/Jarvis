@@ -239,6 +239,7 @@ export class NativeExecutor extends NativeInput {
   /** For how many seconds an app has been running, or null when it is not. */
   async age(app) { return ageOf(app); }
   /** All the words of the page in a browser's window, also those the tree leaves out; "" without a page (native PageText.swift). */
+  pagePart(app, words) { return this.op("page_part", { app, words }, 6000); }
   async pageText(app) { try { return String((await this.op("page_text", { app }, 2500)).text ?? ""); } catch { return ""; } }
   /** Words written on the page that would be lost with it, or null (native PageDraft.swift). */
   async draft(app) { return (await this.op("draft", { app }, 900)).text ?? null; }

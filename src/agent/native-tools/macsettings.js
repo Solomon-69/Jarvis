@@ -4,6 +4,7 @@ import { platform } from "../../platform/index.js";
 import { exec, osascript } from "./sh.js";
 import { saidWords } from "../../rules/index.js";
 import { against } from "./direction.js";
+import { openBehind } from "../../hands.js";
 
 const ext = (id) => `com.apple.${id}-Settings.extension`;
 const SECURITY = "com.apple.settings.PrivacySecurity.extension";
@@ -56,11 +57,13 @@ async function setVolume(v, run, said) {
   return { text: `ok: the volume is ${level}%${muted === "true" ? ", muted" : ""}` };
 }
 
-export async function runMacSettings(args = {}, { run = exec, said = saidWords() } = {}) {
+export async function runMacSettings(args = {}, { run = exec, said = saidWords(), behind = false } = {}) {
   if (platform.name !== "darwin") return { text: "error: mac_settings is for macOS" };
   if (args.volume !== undefined && args.volume !== "") return setVolume(args.volume, run, said);
   const id = paneId(args.page);
   if (!id) return { text: `error: no page called "${args.page ?? ""}"; open the app "System Settings" and click it in the sidebar` };
-  await run("/usr/bin/open", ["-g", `x-apple.systempreferences:${id}`], { timeout: 8000 });
-  return { app: "System Settings", text: `ok: System Settings shows ${args.page} (in the background)` };
+  // Asked for, so it is seen: "Open the Bluetooth settings" left them behind three windows (31 Dec 2026). While somebody works elsewhere it stays behind.
+  const page = [...(behind ? ["-g"] : []), `x-apple.systempreferences:${id}`], unseen = openBehind(page)[0] === "-g";
+  await run("/usr/bin/open", openBehind(page), { timeout: 8000 });
+  return { app: "System Settings", text: `ok: System Settings shows ${args.page}${unseen ? " (in the background)" : ""}` };
 }

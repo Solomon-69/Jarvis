@@ -14,7 +14,7 @@ enum PageText {
         return String(words.prefix(most))
     }
 
-    private static func ask(_ el: AXUIElement, _ name: String, _ value: CFTypeRef) -> CFTypeRef? {
+    static func ask(_ el: AXUIElement, _ name: String, _ value: CFTypeRef) -> CFTypeRef? {
         var got: CFTypeRef?
         return AXUIElementCopyParameterizedAttributeValue(el, name as CFString, value, &got) == .success ? got : nil
     }

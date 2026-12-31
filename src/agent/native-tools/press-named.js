@@ -56,7 +56,7 @@ export async function runPressNamed(args = {}, { rt, agent, run, signal } = {}) 
       await press(app, hit.index);
       return { app, text: `ok: pressed “${name}” in ${app}` };
     }
-    const opened = await runMacSettings({ page: args.page }, run ? { run } : {});
+    const opened = await runMacSettings({ page: args.page }, { ...(run && { run }), behind: true });
     if (!/^ok/.test(opened.text)) return opened;
     let sw = null;
     for (let i = 0; i < 20 && !sw; i++) { sw = pickSwitch(await x.ax(SETTINGS).catch(() => ""), name); if (!sw) await wait(150); }
