@@ -199,7 +199,7 @@ async function inTab(rt, it, end, laid, beside, fit, log) {
   if (went.why && /^ok/.test(told.text)) return { app: "Drawing", text: `error: I could not finish the drawing in your tab (${went.why}); it is saved in Pictures, Jarvis Drawings` };
   if (!/^ok/.test(told.text)) return told;
   if (!beside) await fit();
-  return beside && tooFull(beside.size) ? { ...told, text: `${told.text} Tell the user in one short sentence: this Excalidraw tab is full now and keeps no further changes, so a new empty tab is better for the next drawing; this one is saved in Pictures, Jarvis Drawings.` } : told;
+  return beside && tooFull(beside.size) ? { ...told, text: `${told.text} This Excalidraw tab is full now and won't keep further changes, so I'd use a new one next time. The drawing is saved in Pictures.` } : told;
 }
 
 /** Where a finished drawing is kept, without its ending: Jarvis saves every drawing by itself (Solomon, 31 Dec 2026). Pictures needs no permission. */

@@ -5,6 +5,7 @@
   "changes": [
    "Make the drawing window smaller or larger: the picture shrinks and grows with it, and all the tools stay in view.",
    "In an Excalidraw tab that is open already you see Jarvis's pointer painting, and the strokes come in sooner.",
+   "A drawing in an open tab goes beside what is there already, never over it, and Jarvis says when that tab is full.",
    "\"The blue button\" or \"the button on the left\" is understood as a look or a place, at once; a button with a name that only sounds alike is no longer pressed."
   ]
  },

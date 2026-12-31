@@ -76,6 +76,7 @@ test("asked for the open tab with no board of its own: it draws out of sight and
   assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500, wide: 1400 }); assert.deepEqual(roomFor, [1400]); assert.deepEqual(fitted, [undefined]);
   assert.ok(opened[0].includes("--hidden")); assert.match(opened[0][opened[0].indexOf("--over") + 1], /^\d+,\d+$/, "the pointer is shown over the tab"); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
   assert.equal((rt.boards ?? []).length, 0, "it is no board to draw on again");
+  const src = readFileSync(new URL("../src/agent/native-tools/draw.js", import.meta.url), "utf8"); assert.doesNotMatch(src, /Tell the user/, "the end of a drawing is spoken as it stands: no notes to the AI in it");
 });
 
 test("what is in the tab already is not drawn over: the view goes beside it, and an empty tab stays where it is", async () => {
