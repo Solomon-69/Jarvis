@@ -15,7 +15,7 @@ export const SKILL_IN_PAGE = `(async () => {
   const shows = (p, a, parts) => clear(p, a.pos.x, a.pos.y + 1, a.pos.z) || (parts > 0 && (clear(p, a.pos.x, a.pos.y + 1.6, a.pos.z) || clear(p, a.pos.x, a.pos.y + 0.4, a.pos.z)));
   const inView = (p, x, z) => Math.cos(wrap(Math.atan2(x - p.pos.x, z - p.pos.z) - o.cam.yaw)) > 0.5;
   const known = (p, t, ear) => t && (flat(p, t.x, t.z) < ear || (inView(p, t.x, t.z) && clear(p, t.x, t.y + 0.6, t.z))) ? t : null;
-  window.__skilled = (n, seed, { limit = 600, film = null } = {}) => {
+  window.__skilled = async (n, seed, { limit = 600, film = null, pace = null } = {}) => { // pace: in a window that is seen the game runs by its own clock, and he decides beside it
     const own = dice(seed ^ 0x5bd1e995); Math.random = dice(seed);
     const count = { shots: 0, lined: 0, sawFoe: 0, chests: 0, gunAt: null }, hits = []; let whole = 100;
     try {
@@ -29,7 +29,7 @@ export const SKILL_IN_PAGE = `(async () => {
         const w = physics.rayWorld(p.pos.x, y, p.pos.z, Math.sin(a), 0, Math.cos(a), r); if (w && w.t < r - 0.3) continue; best = { x, z }; least = r; } return best; };
       const calmNow = () => G.time - foeSeen > 1.5 && G.time - p.lastHurtT > 1.5;
       let hidden = null, hiddenUntil = 0, glance = 0; const last = { x: 0, y: 0, z: 0 };
-      while ((G.phase === "play" || G.phase === "bus") && G.time < limit) {
+      let then = 0; while ((G.phase === "play" || G.phase === "bus") && G.time < limit) {
         o.mouse.r = false; let fire = false, walk = null, run = true;
         if (p.mode === "bus") { if (G.bus.t / G.bus.dur > n.drop) press("Space"); }
         else if (p.alive) {
@@ -45,7 +45,7 @@ export const SKILL_IN_PAGE = `(async () => {
             const range = near, best = guns.sort((a, b) => { const v = ([x]) => { const w = WEAPONS[x.type]; return x.mag <= 0 ? -5 : x.type === "shotgun" ? (range < 11 ? 9 : -3) : x.type === "smg" ? (range < 25 ? 7 : 2) : x.type === "ar" ? 6 : x.type === "sniper" ? (range > 45 ? 5 : 0) : 3; }; return v(b) - v(a); })[0], [it, slot] = best, w = WEAPONS[it.type];
             if (p.active !== slot) press("Digit" + (slot + 2));
             if (it.mag <= 0 && p.reloadT <= 0) press("KeyR");
-            const vx = was ? (foe.pos.x - was.x) / was.dt : 0, vz = was ? (foe.pos.z - was.z) / was.dt : 0; was = { x: foe.pos.x, z: foe.pos.z, dt: n.every * STEP };
+            const vx = was ? (foe.pos.x - was.x) / was.dt : 0, vz = was ? (foe.pos.z - was.z) / was.dt : 0; was = { x: foe.pos.x, z: foe.pos.z, dt: Math.max(0.02, pace ? G.time - then : n.every * STEP) };
             const c = o.cam, sx = p.pos.x - Math.cos(c.yaw) * c.side, sz = p.pos.z + Math.sin(c.yaw) * c.side, sy = p.pos.y + 1.5 - p.duck * 0.85 + c.up, tx = foe.pos.x + vx * STEP, tz = foe.pos.z + vz * STEP, ty = foe.pos.y + 1.05 + n.head, d = Math.hypot(tx - sx, tz - sz);
             const yaw = Math.atan2(tx - sx, tz - sz), pitch = Math.atan2(ty - sy, d), miss = Math.hypot(wrap(yaw - c.yaw), pitch - c.pitch); o.mouse.r = range > n.sights; turnTo(yaw, pitch, n.gain);
             const lined = miss < Math.atan(n.width / Math.max(1, d)) + (it.type === "shotgun" ? 0.03 : 0); if (lined) count.lined++;
@@ -82,7 +82,8 @@ export const SKILL_IN_PAGE = `(async () => {
         }
         const sum = p.health + p.shield; if (sum < whole) hits.push({ t: G.time, by: p.lastAttacker?.name ?? "storm", d: p.lastAttacker ? flat(p, p.lastAttacker.pos.x, p.lastAttacker.pos.z) : 0, was: whole, now: sum, saw: G.time - foeSeen < 0.5 && foe === p.lastAttacker, gun: p.slots[p.active]?.type ?? "none", with: p.lastAttacker?.item?.type ?? "" }); whole = sum;
         const auto = p.active >= 0 && p.slots[p.active]?.kind === "weapon" && WEAPONS[p.slots[p.active].type].auto;
-        for (let k = 0; k < n.every && (G.phase === "play" || G.phase === "bus"); k++) { o.mouse.l = fire; o.mouse.lPressed = fire && (!auto || !o.mouse.was) && k === 0; o.mouse.was = fire; o.tick(1); film?.(); }
+        if (pace) { then = G.time; o.mouse.l = fire; o.mouse.lPressed = fire && (!auto || !o.mouse.was); o.mouse.was = fire; await pace(n.every * STEP); }
+        else for (let k = 0; k < n.every && (G.phase === "play" || G.phase === "bus"); k++) { o.mouse.l = fire; o.mouse.lPressed = fire && (!auto || !o.mouse.was) && k === 0; o.mouse.was = fire; o.tick(1); film?.(); }
       }
       return { place: G.won ? 1 : p.alive ? G.alive : G.alive + 1, time: G.time, kills: p.kills, damage: Math.round(G.stats.damage), things: p.slots.filter(Boolean).length, won: !!G.won, hits: hits.slice(-12), ...count };
     } finally { Math.random = chance; o.keys.clear(); o.mouse.l = o.mouse.r = false; }
