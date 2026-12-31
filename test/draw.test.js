@@ -176,3 +176,15 @@ test("one name alone is a name when it does something or is somewhere (31 Dec 20
   assert.equal(nameIn("Tiger Woods golfing"), "Tiger Woods");
   for (const s of ["a tiger walking in the woods", "tigers fighting", "The queen in a garden", "Two foxes playing", "Dragons"]) assert.equal(nameIn(s), null, s);
 });
+
+test("somebody named who does something is searched for with what they do, and only pictures that carry the name count", async () => {
+  rested(); const words = [];
+  const page = (title) => ({ title, imageinfo: [{ mime: "image/jpeg", url: "https://upload.wikimedia.org/x.jpg", thumburl: "https://upload.wikimedia.org/1280px-x.jpg", width: 2000, height: 1400 }] });
+  const fetch = async (u) => { words.push(new URL(u).searchParams.get("gsrsearch")); return { ok: true, json: async () => ({ query: { pages: [page("File:Messi celebrates his goal.jpg"), page("File:Fans celebrating a goal.jpg")] } }) }; };
+  const found = await SOURCES.anywhere("messi celebrating goal", { fetch }, "Messi celebrating a goal");
+  assert.deepEqual(words, ["filetype:bitmap messi celebrating goal"]);
+  assert.deepEqual(found.map((p) => p.title), ["File:Messi celebrates his goal.jpg"]);
+  rested(); words.length = 0;
+  assert.deepEqual(await SOURCES.anywhere("lionel messi", { fetch }, "Lionel Messi"), []);
+  assert.equal(words.length, 0);
+});

@@ -124,12 +124,16 @@ async function summary(wanted, { fetch, signal }, subject) {
   if (j.type !== "standard" || !/\/wikipedia\/commons\/.*\.(?:jpe?g|png)$/i.test(file)) return []; // only free pictures
   return [{ title: j.title, person: LIVED.test(j.description ?? ""), sure: true, at: 0, worth: 0.2, url: i.width > WIDE ? smaller(file).replace(/\/\d+px-(?=[^/]+$)/, `/${WIDE}px-`) : file, small: j.thumbnail?.source, width: i.width, height: i.height, from: "Wikimedia Commons" }];
 }
+/** Somebody named who does something: "Messi celebrating a goal". The picture a name is shown by is then not yet the right one. */
+const acts = (subject) => { const who = nameIn(subject); return !!who && searchWords(String(subject).slice(who.length)).length > 2; };
 /** Every picture of the photo store, not only the honoured ones: a whole scene, or a thing nobody has seen, is rare among those. */
 async function anywhere(wanted, o, subject = wanted) {
   const thing = mainThing(subject), made = IMAGINED.test(subject);
-  if (nameIn(subject) || (!made && thing === wanted)) return [];
+  const who = nameIn(subject), doing = acts(subject);
+  if ((who && !doing) || (!who && !made && thing === wanted)) return [];
   const look = async (words, worth) => files(await ask(COMMONS, { ...wiki, gsrsearch: `filetype:bitmap ${words}`, gsrnamespace: "6", gsrlimit: "12", ...imageinfo }, o), { worth });
   if (made && thing === wanted) return look(`intitle:${thing.split(" ").at(-1)} intitle:statue`, 0.7); // nobody has photographed one
+  if (who) return (await look(wanted, 1.1)).filter((p) => named(p.title, subject)); // "Messi celebrating a goal": the name alone finds a portrait (31 Dec 2026)
   const here = await look(wanted, 0.7);
   return here.length || thing === wanted ? here : look(thing, 0.3);
 }
@@ -159,7 +163,7 @@ export async function findPictures(subject, { fetch = globalThis.fetch, signal, 
       const here = (await look(wanted, { fetch, signal: timeout }, subject)).filter(usable);
       found.push(...here);
       if (here.length) some();
-      if (here.some((p) => p.sure || fits(p.title, wanted) > 0.6)) right();
+      if (here.some((p) => (p.sure && !acts(subject)) || fits(p.title, wanted) > 0.6)) right();
       log?.(`drawing: ${here.length} pictures from ${key}`);
     } catch (e) { failed.push(e.message); log?.(`drawing: ${key} gave nothing: ${e.message}`); } finally { if (!look.spare && --others === 0) alone(); }
   }));
