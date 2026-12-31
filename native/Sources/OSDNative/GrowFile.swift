@@ -4,26 +4,29 @@ import AppKit
 import ApplicationServices
 
 enum GrowFile {
-    private static let comes = 4000, takes = 1200
+    private static let comes = 4000, takes = 1200, late = 500
 
     static func run(path: String, parts: [String], app: String, gap: Int) throws -> [String: Any] {
         let url = URL(fileURLWithPath: path), name = url.lastPathComponent, bare = url.deletingPathExtension().lastPathComponent
         var pid: pid_t?
         guard ElectronText.poll(for: comes, { pid = AppResolver.findRunning(app)?.pid; return pid.flatMap { window($0, name, bare) } != nil }), let pid else { throw NativeError.notFound("the page is not on the screen") }
         var away = aside(pid, name, bare)
-        for part in parts {
+        var slow = false
+        for (i, part) in parts.enumerated() {
+            if slow, i < parts.count - 1 { continue } // an app that shows a step late gets the whole page at once: four steps cost 4 to 7 s on a slow Mac (31 Dec 2026)
             let before = length(pid, name, bare), start = Date()
             var bad: NSError?, failed: Error?
             NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &bad) { to in
                 do { try Data(contentsOf: URL(fileURLWithPath: part)).write(to: to, options: .atomic) } catch { failed = error }
             }
             if let e = failed ?? bad { throw e }
-            _ = ElectronText.poll(for: takes, { length(pid, name, bare) != before })
+            let shown = ElectronText.poll(for: i < parts.count - 1 ? late : takes, { length(pid, name, bare) != before })
+            slow = slow || !shown
             let left = Double(gap) / 1000 - Date().timeIntervalSince(start)
             if left > 0 { Thread.sleep(forTimeInterval: left) }
         }
         away += aside(pid, name, bare) // pages of the last time come back a moment after the app has started
-        return ["aside": away, "length": length(pid, name, bare)]
+        return ["aside": away, "length": length(pid, name, bare), "slow": slow]
     }
 
     private static func windows(_ pid: pid_t) -> [AXUIElement] {

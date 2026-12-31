@@ -196,7 +196,7 @@ enum AXTree {
     }
 
     private static func formatElement(_ p: NodeProps, sec: [String]) -> String {
-        let roleDesc = normalizeRoleDesc(p.roleDesc.lowercased(), role: p.role)
+        let roleDesc = normalizeRoleDesc(RoleNames.inEnglish(p.roleDesc, role: p.role), role: p.role)
         var title = clean(p.title)
         var desc = clean(p.desc)
         let help = clean(p.help)

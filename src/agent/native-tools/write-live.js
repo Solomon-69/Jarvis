@@ -31,7 +31,7 @@ export async function writeLive(target, texts, { rt, run, write, app = APP }) {
     copyFileSync(files[0], target);
     await run("/usr/bin/open", openBehind(["-b", app, target]), { timeout: 15_000 });
     const r = await rt.executor.op("grow_file", { path: target, parts: files.slice(1), app, gap: GAP_MS }, OP_MS);
-    rt.log?.(`write: seen in ${texts.length} steps${r?.aside ? `; ${r.aside} other windows into the Dock` : ""}`);
+    rt.log?.(`write: seen in ${texts.length} steps${r?.slow ? ", shortened because the app shows them late" : ""}${r?.aside ? `; ${r.aside} other windows into the Dock` : ""}`);
     return true;
   } catch (e) { rt.log?.(`write: not step by step: ${String(e.message).slice(0, 100)}`); copyFileSync(files.at(-1), target); return true; } finally { rmSync(dir, { recursive: true, force: true }); }
 }

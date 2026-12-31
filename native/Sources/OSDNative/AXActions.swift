@@ -91,7 +91,7 @@ enum AXActions {
         if role == "AXRow" || role == "AXCell" || role == "AXGenericElement" {
             return true
         }
-        let roleDesc = AXHelpers.str(el, kAXRoleDescriptionAttribute).lowercased()
+        let roleDesc = RoleNames.inEnglish(AXHelpers.str(el, kAXRoleDescriptionAttribute), role: role)
         if roleDesc == "row" || roleDesc == "cell" || roleDesc == "generic element" {
             return true
         }
