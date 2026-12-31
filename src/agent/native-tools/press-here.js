@@ -51,7 +51,7 @@ async function menuNamed(engine, app, said, kind, { signal, agent }) {
   return r?.ok === false ? null : { app, text: `ok: Chose “${best.name}” in the ${hits[0].path[0]} menu.` };
 }
 
-export async function runPressHere({ name, kind, loose, early, now: urgent } = {}, { rt, agent, signal, front = frontApp } = {}) {
+export async function runPressHere({ name, kind, loose, looks, early, now: urgent } = {}, { rt, agent, signal, front = frontApp } = {}) {
   const engine = rt?.engine, x = engine?.x, word = String(name ?? "").trim();
   let said = word;
   if (!said || typeof x?.ax !== "function") return { text: "error: name is required" };
@@ -67,6 +67,7 @@ export async function runPressHere({ name, kind, loose, early, now: urgent } = {
     };
     let best = await pick();
     if (early && !(best?.score >= WHOLE && !best.goesOn)) return { text: `error: ${HALF_SAID}` };
+    if (looks && !(best?.score >= WHOLE && best.hits.length === 1)) return { text: `error: “${said}” says where it is or what it looks like, and nothing here has that name` };
     if (!best) { last.at = 0; best = await pick(); } // the screen has changed since it was read
     while (!best && !signal?.aborted && Date.now() - last.since < FILLS_MS) { await new Promise((r) => setTimeout(r, LOOK_MS)); last.at = 0; best = await pick(); }
     if (loose && !(best?.score >= SURE)) return { text: `error: nothing here is called “${said}”` };
@@ -82,13 +83,21 @@ export async function runPressHere({ name, kind, loose, early, now: urgent } = {
 }
 
 const NOT_A_NAME = /^(?:it|that|this|there|here|one|them|enter|return|escape|esc|space(?: ?bar)?|tab|delete|backspace|command|control|option|shift|play|pause|ok|okay|yes|no|allow|cancel|everything|all|the .* one)$|\b(?:key|keys|shortcut|first|second|third|fourth|fifth|last|next to|above|below|left of|right of|times|twice|then|so that|until|pop.?up|where|which|that says)\b|\b(?:command|control|option|shift|cmd|ctrl|alt)\b/i;
+// "The blue button", "the button on the left", "that one at the top": where a thing is or what it looks like, not its name. A thing really
+// called so is pressed; else the agent, which sees the screen, gets it at once instead of after FILLS_MS, and nothing that only sounds alike is pressed.
+const LOOK = "left|right|top|bottom|middle|cent(?:re|er)|upper|lower|corner|other|big|bigger|biggest|large|small|smaller|tiny|round|red|blue|green|yellow|orange|purple|pink|black|white|gr[ae]y|brown|dark|light";
+const THING = "one|thing|button|link|icon|sign|picture|image|photo|box|field|tab|menu|row|card|arrow|text|symbol|logo|square|circle";
+const ALL_LOOK = new RegExp(`^(?:(?:that|this|the|${LOOK}|${THING})(?:[ -]|$))+$`, "i"), HAS_LOOK = new RegExp(`\\b(?:${LOOK})\\b`, "i");
+const AT_PLACE = /\b(?:on|at|in|to) the (?:far |very |upper |lower |top |bottom )?(?:left|right|top|bottom|middle|cent(?:re|er)|corner)\b/i;
+const describes = (name, kind) => AT_PLACE.test(name) || (HAS_LOOK.test(name) && ALL_LOOK.test(name) && (!!kind || /\s/.test(name)));
+
 /** The call for "click Save", or null when it names nothing by its name. */
 export function pressHere(t) {
   const m = /^(?:please )?(?:click|press|tap|hit|push|select|choose)(?: on)? (?:the |my )?["“]?(.{2,40}?)["”]?(?: (button|link|tab|check ?box|icon|menu|option|field|switch))?(?: (?:for me|please|(?<!\bnot )now))?$/i.exec(String(t).trim().replace(/[.!?]+$/, ""));
   if (!m || NOT_A_NAME.test(m[1])) return null;
   const kind = { button: "button", link: "link", tab: "tab", checkbox: "check", "check box": "check", switch: "switch" }[m[2]?.toLowerCase()];
   // "Desktop & Dock" is one name; "click save and share" is two things, so with an "and" the whole of it has to be there.
-  return { name: "press_here", args: { name: m[1], ...(kind && { kind }), ...(/\band\b/i.test(m[1]) && { loose: true }) } };
+  return { name: "press_here", args: { name: m[1], ...(kind && { kind }), ...(describes(m[1], m[2]) && { looks: true }), ...(/\band\b/i.test(m[1]) && { loose: true }) } };
 }
 
 // The short word before the name is what recognisers get wrong most ("Tab follow", "Chris back", "Presse de char button", "Tapstar").
