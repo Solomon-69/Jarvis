@@ -1,5 +1,14 @@
 [
  {
+  "version": "4.2",
+  "line": "You see Excalidraw's tools and Jarvis's pointer while it paints.",
+  "changes": [
+   "While Jarvis draws, Excalidraw's tools are in view: the row of tools at the top and the colours at the left. Its pointer is seen painting every stroke.",
+   "The picture is larger: it fills the room beside the tools.",
+   "Say \"draw it in my Excalidraw tab\" and Jarvis draws in the Excalidraw tab that is open in your browser, and saves the drawing."
+  ]
+ },
+ {
   "version": "4.1",
   "line": "Your drawing stays in Excalidraw, ready to change, and is saved by itself.",
   "changes": [
