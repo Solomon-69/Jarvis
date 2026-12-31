@@ -85,6 +85,11 @@ export async function quitStep(x, app, on, now = Date.now) {
       memo.set(key, { at: now(), name, pid: r.pid });
       throw new Error(`${name} is still open and asks first: "${q.words}". Quitting now could lose that, so its Quit button was not pressed. Leave the question on the screen and tell the user what it asks`);
     }
+    // It asks something else (save? which account?): asked again or sent away with Escape it only asks the same once more. What it says is told at once.
+    if (!q && r.asks) {
+      memo.set(key, { at: now(), name, pid: r.pid });
+      throw new Error(`${name} is still open and asks first: "${r.asks}". The question stays on the screen. If the user already said what to answer, press that button with act; otherwise do not look again, tell the user what it asks`);
+    }
     try {
       if (q) { await x.click(app, q.yes); await pause(150); }
       if (q || x.quitEscape) r = await quitAgain(x, app, name, q ? undefined : SECOND_WAIT_MS); // Windows: a second request would raise its question again

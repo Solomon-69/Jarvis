@@ -123,3 +123,11 @@ test("an app that is already ending when it is asked again counts as quit", asyn
   x.quit = async (app) => { n++; if (n === 1) return { state: "running", name: app }; if (n === 2) throw new Error("native quit: Player refused to quit"); return { state: "not-running" }; };
   assert.match(await quitStep(x, "Player", on), /^quit Player/);
 });
+
+test("a question that stands is told at once, with its words: no Escape that would answer it, no second request", async () => {
+  const x = fakeX({ quitEscape: true });
+  x.click = async () => "ok";
+  x.quit = async (app) => { x.calls.push(["quit", app]); return { state: "running", name: app, asks: "Save the changes? [Cancel] [Save]" }; };
+  await assert.rejects(quitStep(x, "Editor", on), /still open and asks first: "Save the changes\? \[Cancel\] \[Save\]".*tell the user/);
+  assert.deepEqual(x.calls, [["quit", "Editor"]]);
+});
