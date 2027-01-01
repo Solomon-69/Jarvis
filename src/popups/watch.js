@@ -6,7 +6,8 @@ import { isPage, wayOut } from "./page.js";
 const FIRST_MS = 0, // looked at once; what comes later is caught by the watch below, or in what the agent reads next
   LATE_MS = 9000, LATE_EVERY = 900, ALL_MS = 4000;
 const WANTED = /\b(?:sign|log)(?:ging|ning)?[ -]?(?:in|up|on)\b|\baccount\b|\bsubscri|\bnewsletter|\bcookies?\b|\bconnexion|connecte|inscri|abonne|\bcompte\b|anmeld|iniciar sesi/i;
-const note = (r) => (r.done.length ? ` Cleared from the page by itself: ${r.done.join("; ")}.` : "") + (r.stuck ? ` Still open over the page: ${r.stuck}.` : "");
+const WALL = "A question that can only be accepted or paid covers this page, so the user sees only that, not what you can read. To show something, open the same thing on another site at once, and look for no way round it; never say the page is there to read.";
+const note = (r) => (r.done.length ? ` Cleared from the page by itself: ${r.done.join("; ")}.` : "") + (r.stuck ? ` Still open over the page: ${r.stuck}. ${WALL}` : "");
 /** Once a step of the task wants the browser, this looks no further and presses nothing (lanes.js, aside). */
 const held = (x, app, lane) => ({ press: (index) => { if (lane?.yielded) throw new Error("left for the task"); return x.click(app, index); } });
 const watching = new Map(); // app -> the watch that goes on, one for each browser
@@ -44,4 +45,4 @@ export async function clearInResult(rt, app, text, { run = (fn) => rt.run(fn, { 
 
 /** Words for the agent when a question with no free way out ("accept or pay") lies over the page it has just read: the user sees only that. */
 export const wallIn = (text) => (isPage(text) && wayOut(text, { only: "cookies" })?.stuck
-  ? "A question that can only be accepted or paid covers this page, so the user sees only that, not what you can read. To show something, open the same thing on another site; never say the page is there to read." : "");
+  ? WALL : "");

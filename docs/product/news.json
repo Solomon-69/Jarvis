@@ -1,5 +1,16 @@
 [
  {
+  "version": "5.6",
+  "line": "Web pages stay where they are, and appointments get the right name.",
+  "changes": [
+   "Jarvis no longer takes a website's own menu for a pop-up; a page could change by itself because of it.",
+   "When a site wants you to pay or accept before you can read, Jarvis shows you another site.",
+   "An appointment keeps its own name when you correct the day: \"Tuesday at, no wait, Wednesday at ten\".",
+   "\"Go to the part about their trunk\" finds the heading itself.",
+   "\"Close the recipe page and quit Numbers\" is done in about six seconds."
+  ]
+ },
+ {
   "version": "5.5",
   "line": "Tables, headings and colours in Pages, in seconds.",
   "changes": [
