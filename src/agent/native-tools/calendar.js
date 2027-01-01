@@ -40,11 +40,21 @@ export async function runCalendar(args = {}, { run = exec } = {}) {
   return { text: "error: action must be list, add, change or delete" };
 }
 
+const AHEAD = 5, clockOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`, midnight = (d) => +new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const dayName = (d, now = new Date()) => { const n = Math.round((midnight(d) - midnight(now)) / 86_400_000); return n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : `on ${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`; };
+const span = (a, b) => (midnight(a) === midnight(b) ? dayName(a) : `from ${dayName(a).replace(/^on /, "")} to ${dayName(b).replace(/^on /, "")}`);
+/** What is said aloud: the first line is all the user hears ("2 events." was the whole answer until 1 January 2027). */
+export function inWords(events, a, b) {
+  const one = midnight(a) === midnight(b), said = events.slice(0, AHEAD).map((e) => { const at = new Date(e.start); return `${e.title}${e.day ? "" : ` at ${clockOf(at)}`}${one ? "" : ` ${dayName(at)}`}`; }), more = events.length - said.length;
+  const all = more > 0 ? [...said, `${more} more`] : said, when = span(a, b);
+  return `${when[0].toUpperCase()}${when.slice(1)}: ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0]}.`;
+}
+
 async function list({ from, to }, run) {
   const a = when(from).at, b = when(to || from).at;
   const until = +new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1), out = await eventsBetween(+a, until, (js) => jxa(js, 40000, run));
-  if (!out.length) return { text: `ok: nothing in Calendar from ${show(a, true)} to ${show(b, true)}` };
-  return { text: `ok: ${out.length} events\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar}${e.repeats ? ", repeats" : ""})`).join("\n")}` };
+  if (!out.length) return { text: `ok: Nothing in your calendar ${span(a, b)}.` };
+  return { text: `ok: ${inWords(out, a, b)}\n${out.map((e) => `- ${show(new Date(e.start), e.day)}${e.day ? "" : ` to ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}`}: ${e.title} (${e.calendar}${e.repeats ? ", repeats" : ""})`).join("\n")}` };
 }
 
 const stamp = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;

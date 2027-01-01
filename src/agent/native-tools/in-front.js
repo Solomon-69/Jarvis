@@ -67,10 +67,18 @@ async function closeTab(rt, x, app) {
   return (await gone(LATE_TRIES)) ? "gone" : dumb ? "asks" : "there";
 }
 
-export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec } = {}) {
+const showApp = async (...a) => (await import("../live/show-app.js")).runShowApp(...a);
+
+export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec, show = showApp } = {}) {
   const x = rt?.engine?.x, action = String(args.action ?? "");
   if (os !== "darwin" || typeof x?.key !== "function") return { text: "error: not available here" };
   try {
+    if (action === "new_tab" && args.browser) { // "a new tab in Safari": also when something else is in front
+      const up = await show({ app: args.browser }, { rt });
+      if (/^error/.test(up.text)) return up;
+      await x.key(args.browser, "cmd+t");
+      return { app: args.browser, text: `ok: Opened a new tab in ${args.browser === "Google Chrome" ? "Chrome" : args.browser}.` };
+    }
     const f = args.app ? { bundle: String(args.app) } : await front(), app = f?.bundle || f?.name;
     if (!app || app === "com.solomon.macpilot") return { text: "error: no app is in front" };
     if (/^scroll_(up|down)$/.test(action)) {
@@ -145,7 +153,8 @@ const SAID = [
   [/^keep scrolling(?: down)?$/, () => ({ action: "scroll_down" })],
   [/^(?:scroll|go) (?:all the way )?(?:back )?(?:up )?to the (top|bottom)(?: of (?:the|this) page)?$/, (m) => ({ action: m[1] })],
   [/^(?:close|shut) (?:this|the|that|the current) tab$/, () => ({ action: "close_tab" })],
-  [/^(?:open|make|give me) a new tab$|^new tab$/, () => ({ action: "new_tab" })],
+  [/^(?:open|make|give me) (?:a|another) new tab$|^(?:open )?(?:a )?new tab$/, () => ({ action: "new_tab" })],
+  [/^(?:open |make |give me )?(?:a |another )?new (?:(safari|chrome) tab|tab in (safari|(?:google )?chrome))$/, (m) => ({ action: "new_tab", browser: /safari/.test(m[1] ?? m[2]) ? "Safari" : "Google Chrome" })],
   [/^(?:reopen|bring back|open again|restore) (?:the|that|my) (?:last |closed |last closed )?(?:tab|page)(?:(?: that| which)? (?:i|you|we)(?:'ve|’ve| have)? (?:just |last )?(?:closed|shut))?(?: again)?$|^undo closing (?:the|that|this|my) (?:last )?(?:tab|page)$|^open the (?:last closed tab|tab (?:that )?(?:i|you) (?:have |just )*closed) again$/, () => ({ action: "reopen_tab" })],
   [/^(?:go to |switch to |show )?(?:the )?(next|previous|last) tab$/, (m) => ({ action: m[1] === "next" ? "next_tab" : "previous_tab" })],
   [/^(?:go )?back(?: a page| one page| to the (?:last|previous) page)?$/, () => ({ action: "back" })],

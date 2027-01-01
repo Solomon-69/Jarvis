@@ -34,6 +34,7 @@ const HERE = /\b(?:this|these|here|that (?:page|text|picture|file|window|mail|em
 /** The words go on from the task before. */
 const GOES_ON = /^(?:and|then|also|now|ok(?:ay)?|good|great|perfect|thanks|thank you|yes|no|that|instead|but|et|puis|maintenant|y|ahora)\b|\b(?:it|its|them|there|same|too|again|back|instead|as well|another|aussi|también)\b/i, HEAD = 6;
 const OPENS = /^(?:please |now |then |and |also )*(?:open|launch|start|bring up|show me|ouvre[rz]?|lance[rz]?|abre|abra|öffne)\b/i;
+const ONE_BREATH_MS = 6000; // "Open Notes and Calendar": opened one after the other, and both were asked for
 const PLAYERS = /^(?:music|spotify|podcasts|com\.apple\.(?:music|podcasts)|com\.spotify\.client)$/i, PLAYS = /\b(?:play|pause|resume|skip|next (?:song|track)|previous (?:song|track)|shuffle|song|music|joue|musique|pon|m[úu]sica)\b/i;
 
 /** Apps that the words name for certain, so that nothing has to be waited for. "browser": the one this Mac uses. */
@@ -69,8 +70,11 @@ export class ClearStage {
     const words = wordsOf(said).length ? said : this.words ?? ""; // a step that does not know the words belongs to the task that goes on
     const names = [app].flat().filter(Boolean).map((a) => IDS[low(a)] ?? low(a).replace(/^com\.apple\./, "").replace(/\.app$/, "")), first = this.words === null || !(words === this.words || grown(this.words, words)) || this.now() - this.at > REST_MS;
     if (first) this.apps = this.words !== null && this.now() - this.at <= REST_MS && GOES_ON.test(wordsOf(words).slice(0, HEAD).join(" ")) ? this.apps : [];
+    const also = first && names.length > 0 && this.apps.length === 0 && this.words !== null && this.now() - this.at < ONE_BREATH_MS && OPENS.test(words) && OPENS.test(this.words) ? this.opening ?? [] : [];
+    this.apps = [...new Set([...this.apps, ...also])];
+    this.opening = OPENS.test(words) ? [...new Set([...(first ? also : this.opening ?? []), ...names])] : [];
     Object.assign(this, { words, at: this.now() });
-    if (names.length > 1) this.joined = names; else if (first || (names[0] && !this.joined?.includes(names[0]))) this.joined = null; // parts that run at the same time: one that opens its app must not hide the others'
+    if (also.length) this.joined = [...new Set([...also, ...names])]; else if (names.length > 1) this.joined = names; else if (first || (names[0] && !this.joined?.includes(names[0]))) this.joined = null; // parts that run at the same time: one that opens its app must not hide the others'
     for (const n of names) if (OPENS.test(words)) this.asked.set(n, this.at);
     const now = names.length === 1 ? names[0] : null, both = !!this.joined || TOGETHER.test(words); // the one that is worked in; the task's other apps come back when it is their turn
     if (!first && this.cleared && names.every((n) => this.apps.includes(n)) && (both || !now || now === this.front)) return false;

@@ -38,6 +38,8 @@ function plainPart(words, at, { plan = instantPlan } = {}) {
   if (!p?.rounds.length || p.rounds.length > 3 || (named && p.rounds.flat().every((c) => c.name === "press_here"))) return named ? web : null;
   const calls = p.rounds.flat(), url = calls.length === 1 && calls[0].name === "open_app" && (calls[0].args.url ?? (calls[0].args.search ? `https://www.google.com/search?q=${encodeURIComponent(calls[0].args.search)}` : null));
   if (url) return { calls: [{ name: "web_go", args: { url, tab: at.site && !at.old ? "same" : "new" } }], at: { site: calls[0].args.search ? "google" : "web" }, ends: !!calls[0].args.search };
+  // "Open a new tab in Safari and go to BBC News" is one tab: what comes next goes into it (an empty one stood in front of the page, 1 Jan 2027).
+  if (calls.length === 1 && calls[0].name === "in_front" && calls[0].args.action === "new_tab") return { calls, at: { site: "web" }, ends: false };
   const app = calls.find((c) => c.name === "open_app")?.args.app;
   // "Close weather" may be a tab of that name (which/): it waits for the end of the sentence. "Go to the music …" may still become "… tab".
   const whole = calls.some((c) => c.name === "mac" && c.args.do === "close_all" && c.args.only) && !isOff("OPENSKYDIVE_WHICH"), more = app && /^\W*(?:go|switch)(?: back| over)? to the |^\W*show me the /i.test(text);

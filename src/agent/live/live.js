@@ -335,6 +335,12 @@ export class Live {
     if (there) t.idle = t.idle.then(async () => { if (end.result?.ok) end.result = { ...end.result, ...await this.act([{ name: "web_there", args: { url: there } }], end.words), undo: end.result.undo }; }).catch(() => {});
     this.last = t.did.length === t.list.length ? { text: t.join ? t.list.map((p) => p.text).join(", ") : t.text, did: t.did, at: this.now() } : null;
     const rest = [this.grown(t, end), ...t.list.slice(t.did.length).map((p) => p.text)].filter(Boolean).join(", then ");
-    return { rest, did: t.did.map((d) => d.words), idle: t.idle, note: this.noteOf(t), verdict: () => { const bad = t.did.find((d) => d.result && !d.result.ok); return bad ? { ok: false, text: bad.result.text } : { ok: true, text: t.did.map((d) => d.result?.text).filter(Boolean).at(-1) ?? "Done." }; } };
+    return { rest, did: t.did.map((d) => d.words), idle: t.idle, note: this.noteOf(t), verdict: () => { const bad = t.did.find((d) => d.result && !d.result.ok); return bad ? { ok: false, text: bad.result.text } : { ok: true, text: allOpen(t.did) ?? t.did.map((d) => d.result?.text).filter(Boolean).at(-1) ?? "Done." }; } };
   }
+}
+
+/** "Open Notes and Calendar": both are named in the answer, not only the last. */
+function allOpen(did) {
+  const calls = did.flatMap((d) => d.calls), names = [...new Set(calls.map((c) => c.args?.app))];
+  return names.length > 1 && calls.every((c) => c.name === "show_app" && c.args.app !== "browser") ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are open.` : null;
 }
