@@ -62,6 +62,12 @@ extension HUDModel {
         text = value
     }
 
+    /// The field opens for typing: what was written and not sent before something was said is there again.
+    func takeDraft() {
+        if !isListening, text.isEmpty { text = draft }
+        if !isListening { draft = "" }
+    }
+
     /// The mic button, a voice-key tap and listen-on-open: starts voice mode, or ends it and sends what was heard.
     func toggleListening() {
         isListening ? endVoice(send: true) : startVoice(continuous: true)
@@ -75,6 +81,7 @@ extension HUDModel {
         voice.opened = Date()
         voice.turns = 0
         SpeechOutput.shared.stop()
+        if !text.isEmpty { draft = text } // the take is shown in the same field
         voice.continuous = continuous
         voice.checksIntent = continuous
         voice.quickEmptyTakes = 0

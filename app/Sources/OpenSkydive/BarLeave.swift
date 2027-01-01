@@ -1,5 +1,6 @@
-// An empty bar that was opened at the orb goes when the pointer leaves both, and at once with a swipe of two fingers over them. A bar with
-// words in it, one that listens or works, and one opened with a key while the pointer is elsewhere stay.
+// A bar that was opened at the orb goes when the person's pointer leaves both, and at once with a swipe of two fingers over them, also while
+// Jarvis works; words not sent yet are there again the next time. One that listens at rest, and one opened with a key while the pointer is
+// elsewhere stay. Jarvis's own pointer moves during a task and hides nothing.
 import AppKit
 
 @MainActor
@@ -7,7 +8,9 @@ final class BarLeave {
     static let margin: CGFloat = 40, wait = 0.35, swipe: CGFloat = 24
     private var monitors: [Any] = []
     private var pending: DispatchWorkItem?
-    private var been = false, swiped: CGFloat = 0
+    private var been = false, swiped: CGFloat = 0, pressed = Date.distantPast
+    /// The person clicked somewhere a moment ago.
+    var pressedJustNow: Bool { Date().timeIntervalSince(pressed) < 0.5 }
     /// The orb and the bar together, whether the bar may go now, and what hides it.
     private let area: () -> NSRect, idle: () -> Bool, hide: () -> Void
 
@@ -16,8 +19,10 @@ final class BarLeave {
     func begin() {
         end()
         been = inside
-        let kinds: NSEvent.EventTypeMask = [.mouseMoved, .scrollWheel]
+        let kinds: NSEvent.EventTypeMask = [.mouseMoved, .scrollWheel, .leftMouseDown]
         let see: (NSEvent) -> Void = { [weak self] event in
+            if let sender = event.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID), !PressSender.isHand(pid_t(sender)) { return }
+            if event.type == .leftMouseDown { MainActor.assumeIsolated { self?.pressed = Date() }; return }
             let scroll = event.type == .scrollWheel && event.momentumPhase.isEmpty ? event.scrollingDeltaY : nil
             MainActor.assumeIsolated { self?.saw(scroll) }
         }

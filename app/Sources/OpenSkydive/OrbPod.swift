@@ -1,5 +1,6 @@
 // The pill under the orb, as Skydive has it: a plain glass capsule that touches the orb. While Jarvis listens or works it holds the words for
-// it and a stop button, under the pointer the four buttons. Nothing else stands beside the orb.
+// it and a stop button, under the pointer the buttons. While Jarvis works the buttons come out below the words, without Settings, so that a
+// text can be sent into the task and the stop button never moves. Nothing else stands beside the orb.
 import AppKit
 import Combine
 import SwiftUI
@@ -28,25 +29,29 @@ final class PodState: ObservableObject {
     @Published var orbX: CGFloat = 0
     @Published var busy = false
     @Published var speaking = false
+    /// A task is under way, this one or another agent's.
+    @Published var working = false
     /// The button the pointer is over, counted from the left.
     @Published var lit: Int?
     /// The typing bar or an answer hangs in its place.
     @Published var covered = false
     /// The body as drawn, for clicks and the pointer.
     var size: CGSize = .zero { didSet { if size != oldValue { changed?() } } }
+    /// The buttons below the words while Jarvis works, as drawn.
+    var row: CGSize = .zero { didSet { if row != oldValue { changed?(); turned?() } } }
     var changed: (() -> Void)?
     /// The pill is under the orb, or on its way there.
     var isOut = false { didSet { if isOut != oldValue { turned?() } } }
     var turned: (() -> Void)?
 }
 
-struct PodActions { var talk, type, settings: () -> Void }
+struct PodActions { var talk, type, settings, quit: () -> Void }
 
 @MainActor
 final class OrbPod {
     /// Room round the pill for its shadow.
     static let margin: CGFloat = 12
-    private static let size = NSSize(width: 460, height: 90)
+    private static let size = NSSize(width: 460, height: margin + UnderOrb.height + UnderOrb.gap + PodRow.tall + 18)
     let state = PodState()
     private let panel: PodPanel, scale: PanelScale, orb: () -> NSPoint
     private var subs = Set<AnyCancellable>(), solid: SolidWhere!
@@ -68,9 +73,12 @@ final class OrbPod {
         panel.contentView = host
         solid = SolidWhere(panel, body: { [weak panel] p in
             guard let panel, panel.isVisible else { return false }
-            return Self.drawn(panel, state, scale.value).contains(p)
+            return Self.drawn(panel, state, scale.value).contains(p) || Self.drawnRow(panel, state, scale.value).contains(p)
         }, over: hover, at: { [weak panel] p in
-            let on = p.flatMap { p in panel.flatMap { PodRow.button(at: p, pill: Self.drawn($0, state, scale.value), scale: scale.value) } }
+            let on = p.flatMap { p in panel.flatMap {
+                state.busy ? PodRow.button(at: p, pill: Self.drawnRow($0, state, scale.value), count: PodRow.atWork, scale: scale.value)
+                    : PodRow.button(at: p, pill: Self.drawn($0, state, scale.value), count: PodRow.atRest, scale: scale.value)
+            } }
             if state.lit != on { state.lit = on }
         })
         let onStop: (NSPoint, String) -> Bool = { [weak self, weak panel] p, way in
@@ -88,6 +96,8 @@ final class OrbPod {
         } }
         model.$phase.map { $0 == .running }.combineLatest(model.$isListening, model.$otherRun.map { $0 != nil }, work.$on)
             .map { $0 || $1 || $2 || $3 }.combineLatest(SoundEar.shared.$rules, SpeechOutput.shared.speaking).map { $0 || !$1.isEmpty || $2 }.removeDuplicates().sink { on in Task { @MainActor in state.busy = on } }.store(in: &subs)
+        model.$phase.map { $0 == .running }.combineLatest(model.$otherRun.map { $0 != nil }, work.$on).map { $0 || $1 || $2 }
+            .removeDuplicates().sink { on in Task { @MainActor in state.working = on } }.store(in: &subs)
         SpeechOutput.shared.speaking.removeDuplicates().sink { on in Task { @MainActor in state.speaking = on } }.store(in: &subs)
         settings.$hudScale.removeDuplicates().sink { [weak self] s in Task { @MainActor in self?.scale.set(s); self?.place() } }.store(in: &subs)
     }
@@ -97,6 +107,13 @@ final class OrbPod {
 
     /// The body on the screen; empty while it is in the orb.
     var area: NSRect { panel.isVisible ? Self.drawn(panel, state, scale.value) : .zero }
+    /// With the buttons below it, while they are out.
+    var whole: NSRect { let row = panel.isVisible ? Self.drawnRow(panel, state, scale.value) : .zero; return row.isEmpty ? area : area.union(row) }
+    private static func drawnRow(_ panel: NSPanel, _ state: PodState, _ s: CGFloat) -> NSRect {
+        guard state.row.height > 0 else { return .zero }
+        let w = state.row.width * s, h = state.row.height * s, f = panel.frame
+        return NSRect(x: f.midX - w / 2 + shift(state.orbX, w / s) * s, y: f.maxY - (margin + UnderOrb.height + UnderOrb.gap) * s - h, width: w, height: h)
+    }
     private static func drawn(_ panel: NSPanel, _ state: PodState, _ s: CGFloat) -> NSRect {
         guard state.size.height > 0 else { return .zero }
         let w = state.size.width * s, h = state.size.height * s, f = panel.frame
@@ -137,7 +154,7 @@ final class OrbPod {
     /// The agent acts at `p` (AppKit coordinates): its click goes to the app under the pod.
     func letThrough(_ p: NSPoint) {
         // Only a click on the pill itself: letting go for every click near it left the stop button dead for as long as Jarvis worked up there.
-        if panel.isVisible, area.insetBy(dx: -2, dy: -2).contains(p) { solid.letThrough() }
+        if panel.isVisible, area.insetBy(dx: -2, dy: -2).contains(p) || Self.drawnRow(panel, state, scale.value).contains(p) { solid.letThrough() }
     }
 }
 
@@ -161,7 +178,11 @@ private struct OrbPodView: View {
 
     private static let widest: CGFloat = 280
     /// Corner within corner: the round light of a button lies as far from the end of the pill as from its top and bottom, so both curves share one centre.
-    private static let gap = PodRow.gap, between = PodRow.between, buttonsWide = PodRow.wide
+    private static let gap = PodRow.gap, between = PodRow.between
+    /// So long the pointer rests at the orb before the buttons come out during work: Jarvis's own pointer only passes there.
+    private static let dwell = 0.2
+    @State private var row = false
+    private var wantsRow: Bool { face == .busy && state.working && blob.hovering }
     private enum Face: Equatable { case none, buttons, busy }
     private var face: Face { state.covered ? .none : state.busy ? .busy : blob.hovering ? .buttons : .none }
     private var words: String {
@@ -181,7 +202,7 @@ private struct OrbPodView: View {
     private var body_: CGSize {
         switch shown {
         case .none: return .zero
-        case .buttons: return CGSize(width: max(Self.buttonsWide, trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: PodButton.size + 2 * Self.gap + (trouble == nil ? 0 : 16))
+        case .buttons: return CGSize(width: max(PodRow.wide(PodRow.atRest), trouble.map { Self.measure($0, 11) + 32 } ?? 0), height: PodRow.tall + (trouble == nil ? 0 : 16))
         case .busy: return CGSize(width: min(Self.measure(words, 13) + 50, Self.widest), height: UnderOrb.height)
         }
     }
@@ -197,10 +218,41 @@ private struct OrbPodView: View {
             .growsOutOfOrb(out, size: size, orbX: state.orbX - aside, still: still)
             .offset(x: aside)
             .padding(.top, OrbPod.margin)
+            .frame(maxWidth: .infinity, alignment: .top)
+            .overlay(alignment: .top) { if row { workRow } }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .onChange(of: face, initial: true) { turn(to: face) }
+            .onChange(of: wantsRow, initial: true) { _, on in
+                guard on else { return turnRow(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.dwell) { if wantsRow { turnRow(true) } }
+            }
             .onChange(of: out ? size : .zero, initial: true) { state.size = out ? size : .zero }
             .onChange(of: face == .busy ? words : face == .buttons ? "(buttons)" : "") { _, now in CheckLog.note("pill \(now)") }
+    }
+
+    private func turnRow(_ on: Bool) {
+        guard row != on else { return }
+        withAnimation(.easeOut(duration: still ? 0.1 : 0.18)) { row = on }
+        state.row = on ? CGSize(width: PodRow.wide(PodRow.atWork), height: PodRow.tall) : .zero
+        if on { CheckLog.note("pill (buttons at work)") }
+    }
+
+    /// Below the words while Jarvis works: they and the stop button stay where they are.
+    private var workRow: some View {
+        let wide = PodRow.wide(PodRow.atWork)
+        return buttons.frame(width: wide, height: PodRow.tall).clipShape(Capsule()).pillGlass()
+            .shadow(color: .black.opacity(0.18), radius: 7, y: 3)
+            .offset(x: OrbPod.shift(state.orbX, wide), y: OrbPod.margin + UnderOrb.height + UnderOrb.gap)
+            .transition(.opacity.combined(with: .offset(y: still ? 0 : -8)))
+    }
+
+    /// The ones there always are; Settings and Quit follow them at rest.
+    private var buttons: some View {
+        HStack(spacing: Self.between) {
+            PodButton(symbol: "waveform", over: state.lit == 0, help: "Talk to Jarvis", action: actions.talk)
+            PodButton(symbol: "keyboard", over: state.lit == 1, help: "Type to Jarvis", action: actions.type)
+            PodButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", over: state.lit == 2, help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { settings.speakReplies.toggle() }
+        }
     }
 
     /// Out of the orb, back into it, or from one content to the other while it is out.
@@ -221,10 +273,9 @@ private struct OrbPodView: View {
         case .buttons:
             VStack(spacing: 2) {
                 HStack(spacing: Self.between) {
-                    PodButton(symbol: "waveform", over: state.lit == 0, help: "Talk to Jarvis", action: actions.talk)
-                    PodButton(symbol: "keyboard", over: state.lit == 1, help: "Type to Jarvis", action: actions.type)
-                    PodButton(symbol: settings.speakReplies ? "speaker.wave.2" : "speaker.slash", over: state.lit == 2, help: settings.speakReplies ? "Stop reading answers aloud" : "Read answers aloud") { settings.speakReplies.toggle() }
+                    buttons
                     PodButton(symbol: "gearshape", over: state.lit == 3, help: "Settings", action: actions.settings)
+                    PodButton(symbol: "power", over: state.lit == 4, help: "Quit Jarvis", action: actions.quit)
                 }
                 if let trouble { Text(verbatim: trouble).font(.system(size: 11, weight: .medium)).foregroundStyle(.red).lineLimit(1) }
             }

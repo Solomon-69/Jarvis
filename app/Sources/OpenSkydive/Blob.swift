@@ -58,7 +58,7 @@ final class Blob {
     /// Where the typing bar and an answer begin: they hang on the orb, its lower edge just over theirs.
     var barTop: NSPoint { NSPoint(x: centre.x, y: centre.y - UnderOrb.begins * CGFloat(settings.hudScale)) }
     /// Under the pill, or in its place while there is none.
-    var answerTop: NSPoint { NSPoint(x: centre.x, y: centre.y - (pod.state.isOut ? UnderOrb.answer : UnderOrb.begins) * CGFloat(settings.hudScale)) }
+    var answerTop: NSPoint { NSPoint(x: centre.x, y: centre.y - (pod.state.row.height > 0 ? UnderOrb.answerBelowRow : pod.state.isOut ? UnderOrb.answer : UnderOrb.begins) * CGFloat(settings.hudScale)) }
     /// The pill came or went: an answer moves with it (OutputFloat.barChanged).
     var onPill: (() -> Void)?
     /// The bar is there: the pill makes way for it.
@@ -101,7 +101,7 @@ final class Blob {
             Task { @MainActor in self?.spot = nil; self?.place() }
         }
         settings.$orbSide.dropFirst().removeDuplicates().sink { [weak self] _ in Task { @MainActor in self?.goHome() } }.store(in: &subs)
-        pod = OrbPod(model: model, work: work, blob: state, settings: settings, supervisor: supervisor, actions: PodActions(talk: talk, type: type, settings: openSettings),
+        pod = OrbPod(model: model, work: work, blob: state, settings: settings, supervisor: supervisor, actions: PodActions(talk: talk, type: type, settings: openSettings, quit: { NSApp.terminate(nil) }),
                      orb: { [weak self] in self?.centre ?? .zero }, hover: { [weak self] in self?.hover($0) })
         pod.state.turned = { [weak self] in DispatchQueue.main.async { self?.onPill?() } }
         drag = BlobDrag(panel, radius: { settings.hudScale * Self.dot / 2 }, centre: { [weak self] in self?.centre ?? .zero }, move: { [weak self] in
@@ -189,7 +189,7 @@ final class Blob {
     /// Round the orb and the bar: here the bar stays.
     private var around: NSRect {
         let r = Self.ball * contentScale.value / 2, c = centre
-        return HoverArea.rect(orb: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), bar: pod.area, top: Self.screen.frame.maxY, scale: contentScale.value)
+        return HoverArea.rect(orb: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), bar: pod.whole, top: Self.screen.frame.maxY, scale: contentScale.value)
     }
 
     /// Opens at once; closes a moment after the pointer has left the whole area, so neither the way from the orb to the bar nor its edge closes it.

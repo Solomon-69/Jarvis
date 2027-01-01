@@ -98,6 +98,8 @@ final class HUDModel: ObservableObject {
     var foreign: Set<String> = []
     /// A task someone else gave Jarvis (another agent, a script): the orb works for it too. Ends with its final, or after 25 s of quiet.
     @Published var otherRun: String?
+    /// Typed and not sent when voice took the field (takeDraft).
+    var draft = ""
     var otherQuiet: Task<Void, Never>?
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?

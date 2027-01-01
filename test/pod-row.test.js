@@ -1,4 +1,4 @@
-// Which of the four buttons under the orb the pointer is on (PodRow.swift).
+// Which of the buttons under the orb the pointer is on (PodRow.swift).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";

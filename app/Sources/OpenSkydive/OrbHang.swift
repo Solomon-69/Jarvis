@@ -6,7 +6,9 @@ enum UnderOrb {
     /// From the orb's centre down to the pill: the ball reaches 5 points over it, and the words stay clear of it.
     static let begins: CGFloat = Blob.ball / 2 - 5
     /// The pill while Jarvis listens or works, and where an answer begins below it.
-    static let height: CGFloat = 32, answer: CGFloat = begins + height + 6
+    static let height: CGFloat = 32, gap: CGFloat = 6, answer: CGFloat = begins + height + gap
+    /// Below the buttons that come out under the pill while Jarvis works.
+    static let answerBelowRow: CGFloat = answer + PodRow.tall + gap
 
     /// How far a body of `width` moves aside with the orb near an edge of its panel, so that it stays whole.
     static func shift(_ orbX: CGFloat, _ width: CGFloat, in panel: CGFloat) -> CGFloat {

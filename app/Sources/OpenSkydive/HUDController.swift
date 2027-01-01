@@ -92,8 +92,12 @@ final class HUDController {
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.model.isBusy, self.model.text.isEmpty else { return }
-                self.hide()
+                guard let self else { return }
+                if !self.model.isBusy, self.model.text.isEmpty { return self.hide() }
+                // Jarvis's own click brought another app to the front: the person's next letters still belong in the field they are writing in.
+                try? await Task.sleep(for: .seconds(0.15))
+                guard self.model.phase == .running, self.panel.isVisible, !self.leaves.pressedJustNow, !self.model.text.isEmpty else { return }
+                self.panel.makeKey()
             }
         }
 
@@ -161,7 +165,7 @@ final class HUDController {
 
     var isVisible: Bool { panel.isVisible }
     private lazy var leaves = BarLeave(area: { [weak self] in self.map { $0.panel.frame.union(NSRect(origin: $0.blob.centre, size: .zero).insetBy(dx: -44, dy: -44)) } ?? .zero },
-                                       idle: { [weak self] in self.map { $0.settings.blob && $0.model.text.isEmpty && !$0.model.isListening && !$0.model.isBusy && !$0.model.outputOpen } ?? false },
+                                       idle: { [weak self] in self.map { $0.settings.blob && ($0.model.phase == .running || !$0.model.isListening) } ?? false },
                                        hide: { [weak self] in self?.hide() })
 
     /// A run starts or takes a correction: the bar steps aside for RunBadge (our mark and a talk capsule), in
@@ -191,6 +195,7 @@ final class HUDController {
     /// `listen` overrides listenOnOpen: an icon click follows AppSettings.iconClickListens.
     func show(takeKey: Bool = true, from anchor: NSPoint? = nil, listen: Bool? = nil) {
         model.capturePointer()
+        model.takeDraft()
         position()
         // With the blob on, every open comes out of it, whatever summoned the bar.
         let anchor = settings.blob ? blob.centre : anchor
