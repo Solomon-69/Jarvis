@@ -8,17 +8,18 @@ const REMINDERS_RE = /提醒事项|提醒我|[建增加设設记記][^，。,.]{
 export const wantsReminders = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && REMINDERS_RE.test(m.content));
 
-export const REMINDERS_HELP = "Add, change, list or complete reminders in Apple Reminders directly via Apple Events (much faster and more reliable than clicking Reminders UI). " +
+export const REMINDERS_HELP = "Add, change, list, complete or delete reminders in Apple Reminders directly via Apple Events (much faster and more reliable than clicking Reminders UI). " +
   "Pass due_date (YYYY-MM-DD, \"today\", or \"tomorrow\") and due_time (\"09:00\", \"9 AM\", \"14:30\") when a date or time is requested.";
 
 export const REMINDERS_PROPERTIES = {
-  action: { type: "string", enum: ["add", "change", "list", "complete", "make_list"], description: "Operation to perform in Reminders" },
-  title: { type: "string", description: "Reminder title (required for add, change and complete)" },
+  action: { type: "string", enum: ["add", "change", "list", "complete", "delete", "make_list"], description: "Operation to perform in Reminders" },
+  title: { type: "string", description: "Reminder title (required but for list)" },
   new_title: { type: "string", description: "change: its new title. change keeps everything that is not given: with due_time alone the day stays" },
   due_date: { type: "string", description: "Optional due date: YYYY-MM-DD, today, or tomorrow" },
   due_time: { type: "string", description: "Optional due time: HH:MM (24h) or 9 AM / 3:30 PM" },
   list: { type: "string", description: "Reminders list name, only when the user names a list; never guess one. Omitted, add uses the list open in Reminders (else the default list) and list reads the default list" },
   notes: { type: "string", description: "Optional notes body for the reminder" },
+  all: { type: "boolean", description: "delete: every one of that title" },
 };
 
 // Parse due_date + due_time into { year, month, day, hours, minutes } in local time, or null.
@@ -119,6 +120,23 @@ async function change(args, { run, now }) {
   return { text: `ok: changed; read back: "${name}"${m ? `, due ${m[1]}-${two(m[2])}-${two(m[3])} ${two(Math.floor(m[4] / 3600))}:${two(Math.floor((m[4] % 3600) / 60))}` : ", no date"}` };
 }
 
+/** One reminder deleted by its whole title. By clicks the row under the pointer had moved up, and the one below went with it (1 Jan 2027). There is no way back in Reminders. */
+async function remove(args, run) {
+  if (!args.title) return { text: "error: title is required for delete" };
+  const mine = `every reminder whose name is ${asq(args.title)} and completed is false`;
+  const out = String(await osascript(`tell application id ${asq(APP)}
+      set n to count of (${mine})
+      if n is 0 or (n > 1 and ${args.all ? "false" : "true"}) then return "no " & n
+      repeat n times
+        delete (first reminder whose name is ${asq(args.title)} and completed is false)
+      end repeat
+      return "left " & (count of (${mine})) & " of " & n
+    end tell`, 30000, run)).trim();
+  const [, how, a, b] = /^(no|left) (\d+)(?: of (\d+))?$/.exec(out) ?? [];
+  if (how === "no") return { text: Number(a) ? `error: ${a} open reminders are called "${args.title}"; nothing was deleted: with all: true every one of them goes` : `error: no open reminder is called "${args.title}"; give the whole title as list shows it` };
+  return { text: how === "left" && a === "0" ? `ok: deleted ${b === "1" ? "the reminder" : `${b} reminders called`} "${args.title}"` : `error: not sure that it was deleted (${out})` };
+}
+
 export async function runReminders(args = {}, { run = exec, now = () => new Date() } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "list") {
@@ -143,6 +161,7 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     end tell`, 30000, run);
     return { text: out === "done" ? `ok: completed reminder "${args.title}"` : `error: no incomplete reminder named "${args.title}"` };
   }
+  if (action === "delete") return remove(args, run);
   if (action === "make_list") {
     if (!args.list) return { text: "error: list is required for make_list" };
     const made = await osascript(`tell application id ${asq(APP)}

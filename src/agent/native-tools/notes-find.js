@@ -12,6 +12,7 @@ export const NOTES_FIND_PROPERTIES = {
   query: { type: "string", description: "Words to look for in titles and text" },
   add_to: { type: "string", description: "Title of a note to append text to" },
   text: { type: "string", description: "The text to append, with add_to" },
+  delete: { type: "array", items: { type: "string" }, description: "Titles of notes to put in Recently Deleted" },
 };
 
 const STOP = new Set("a an and any about all are at for from have i in is it made me my of on or our that the these this to was we what with wrote note notes".split(" "));
@@ -45,10 +46,26 @@ JSON.stringify(title.map((t, i) => ({ id: id[i], title: t, text: lock[i] ? "" : 
 export async function runNotesFind(args = {}, { run = exec } = {}) {
   const notes = JSON.parse(await jxa(READ, 30000, run)).filter((n) => !n.locked);
   if (args.add_to) return append(notes, args, run);
+  if (args.delete) return remove(notes, [args.delete].flat(), run);
   const found = rankNotes(notes, args.query);
   if (!found.length) return { text: `ok: no note mentions “${args.query}” (${notes.length} notes looked at)` };
   const shown = found.slice(0, MAX_NOTES).map((n) => `## ${n.title} (changed ${new Date(n.changed).toLocaleDateString("en-CA")})\n${n.text.slice(0, MAX_CHARS)}${n.text.length > MAX_CHARS ? " …" : ""}`);
   return { text: `ok: ${found.length} note${found.length === 1 ? "" : "s"}${found.length > MAX_NOTES ? `, the best ${MAX_NOTES} follow` : ""}\n${shown.join("\n\n")}`, ...(args.query && found[0].id && { id: found[0].id }) };
+}
+
+/** Notes put in Recently Deleted by their titles: all of them, or none when one is not plain. */
+async function remove(notes, titles, run) {
+  const low = (s) => String(s).trim().toLowerCase(), picks = [];
+  for (const t of titles) {
+    const same = notes.filter((n) => low(n.title) === low(t)), some = same.length ? same : notes.filter((n) => low(t).length > 3 && low(n.title).includes(low(t)));
+    if (some.length !== 1) return { text: `error: ${some.length ? `${some.length} notes` : "no note"} ${some.length ? `fit “${t}” (${some.slice(0, 5).map((n) => `“${n.title}”`).join(", ")})` : `is called “${t}”`}; nothing was deleted` };
+    if (!picks.includes(some[0])) picks.push(some[0]);
+  }
+  if (!picks.length) return { text: "error: delete needs titles" };
+  await jxa(`const N = Application("Notes"); for (const id of ${JSON.stringify(picks.map((n) => n.id))}) N.delete(N.notes.byId(id)); "done"`, 20000, run);
+  const left = new Set(JSON.parse(await jxa(READ, 30000, run)).map((n) => n.id)), still = picks.filter((n) => left.has(n.id));
+  const names = (xs) => xs.map((n) => `“${n.title}”`).join(", ");
+  return { text: still.length ? `error: still there: ${names(still)}` : `ok: deleted ${names(picks)}; in Recently Deleted for 30 days` };
 }
 
 async function append(notes, args, run) {
