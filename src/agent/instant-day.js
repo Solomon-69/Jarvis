@@ -17,6 +17,14 @@ export function clock(h, m, half) {
   if (half) hour = hour % 12 + (/pm/i.test(half) ? 12 : 0); else if (hour >= 1 && hour <= 7) hour += 12;
   return `${pad(hour)}:${pad(Number(m ?? 0))}`;
 }
+const COUNT = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"], ONE = `(${COUNT.join("|")}|\\d{1,2})`;
+const PAST = { "half past": 30, "quarter past": 15, "quarter to": 45 }, AFTER = { thirty: 30, fifteen: 15, "forty-five": 45, "forty five": 45 };
+const hourOf = (w) => (COUNT.indexOf(w.toLowerCase()) + 1) || Number(w);
+/** "at nine", "at half past nine", "at quarter to five", "at nine thirty" -> "at 9", "at 9:30", "at 4:45", "at 9:30". "At one of them" stays. */
+export const hourInDigits = (t) => String(t)
+  .replace(new RegExp(`\\bat (?:a )?(half past|quarter past|quarter to) ${ONE}\\b`, "gi"), (_, how, h) => { const min = PAST[how.toLowerCase()]; return `at ${min === 45 ? (hourOf(h) + 10) % 12 + 1 : hourOf(h)}:${min}`; })
+  .replace(new RegExp(`\\bat (${COUNT.join("|")})(?: (thirty|fifteen|forty[- ]five))?(?: o'?clock)?(?=$|[,.!?]| (?:am|pm|on|today|tomorrow|tonight|in the|and)\\b)`, "gi"), (_, h, min) => `at ${hourOf(h)}${min ? `:${AFTER[min.toLowerCase()]}` : ""}`);
+
 /** "today", "tomorrow", "friday" -> YYYY-MM-DD, or null. */
 export function dayOf(word, now = new Date()) {
   const w = String(word ?? "today").toLowerCase().replace(/^on\s+/, ""), d = new Date(now), at = DAYS.indexOf(w);
@@ -32,7 +40,8 @@ const MOVE = new RegExp(`^(?:move|change) (?:it|that|the event|that event) to ${
 const titleOf = (s) => { const t = bare(s), name = t === String(s).trim() ? t.replace(/^(?:a|an|the|my) (?=\S)/i, "") : t; return name[0].toUpperCase() + name.slice(1); };
 
 /** The calls for one sentence about the day, or null. */
-export function dayPlan(t, now = new Date()) {
+export function dayPlan(said, now = new Date()) {
+  const t = hourInDigits(said);
   const call = (name, args) => [{ name, args }];
   let m;
   if (!/^(?:add|create|put|schedule) (?:a |an )?(?:new )?(?:reminder|alarm|timer|note|task|to-?do)\b/i.test(t) && (m = EVENT.exec(t))) {

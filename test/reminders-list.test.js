@@ -46,8 +46,7 @@ test("reminders: falls back to the default list and says which one it was", asyn
   };
   for (const [why, f] of Object.entries(cases)) {
     const { text } = await add(f);
-    assert.match(text, /^ok: added reminder "Test" in list "Inbox", the default list, because/, why);
-    assert.match(text, /Tell the user it was saved in "Inbox"$/, why);
+    assert.match(text, /in list "Inbox", the default list$/, why);
   }
 });
 

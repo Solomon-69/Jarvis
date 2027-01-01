@@ -186,7 +186,7 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     end tell`, 30000, run);
   const [how, ...rest] = out.split("\n"), listName = rest.join("\n");
   const where = how === "shown" ? ", the list open in Reminders" : how === "default"
-    ? `, the default list, because the list open in Reminders could not be determined. Tell the user it was saved in "${listName}"` : "";
+    ? `, the default list` : "";
 
   const when = dt ? ` due ${dt.year}-${String(dt.month).padStart(2, "0")}-${String(dt.day).padStart(2, "0")} ${String(dt.hours).padStart(2, "0")}:${String(dt.minutes).padStart(2, "0")}` : "";
   return { text: `ok: added reminder "${args.title}"${when} in list "${listName}"${where}` };

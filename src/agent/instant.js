@@ -68,7 +68,8 @@ const done = (text) => () => ({ ok: true, text });
 const last = (fallback) => (texts) => ({ ok: true, text: sentence(dateInWords(placeInWords((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, "")))) || fallback });
 /** "Dentist on Wed 2027-01-06 10:00 to the calendar Home" as it is said: "… on Wednesday 6 January at 10:00". */
 export const dateInWords = (t) => String(t).replace(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?/g, (_, y, m, d, h, min) =>
-  `${new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}${h ? ` at ${Number(h)}:${min}` : ""}`).replace(/^(Added “.+?” on .+?) to the calendar [^,.]+/i, "$1");
+  `${new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}${h ? ` at ${Number(h)}:${min}` : ""}`).replace(/^(Added “.+?” on .+?) to the calendar [^,.]+/i, "$1")
+  .replace(/^added reminder "(.+?)"(?: due (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d))? in list .*$/i, (_, what, y, m, d, h, min) => `Added the reminder “${what}”${y ? ` for ${new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")} at ${Number(h)}:${min}` : ""}`);
 /** "~/Desktop/Holiday Plans" as somebody says it: “Holiday Plans” on your desktop. Only a place at the end of what is said of one thing; lists stay. */
 export const placeInWords = (t) => String(t).replace(/^((?:The folder|Made|Moved to|Unzipped to|Found) )~\/((?:[^/,:]+\/)*)([^/,:]+?)((?: (?:is made|was already there))?\.?)$/, (_, head, dirs, name, end) => {
   const in_ = dirs.split("/").filter(Boolean).at(-1); return `${head}“${name}” ${end.startsWith(" ") ? `${end.trim().replace(/\.$/, "")} ` : ""}${!in_ ? "in your home folder" : in_ === "Desktop" ? "on your desktop" : `in ${/^(?:Documents|Downloads|Pictures|Movies|Music)$/.test(in_) ? `your ${in_}` : `the folder “${in_}”`}`}.`;
@@ -159,7 +160,7 @@ function single(t, find, prev) {
     const text = parts ? `${parts[1]}\n${parts[2]}` : note[1].replace(/^["“](.*)["”]$/, "$1");
     return { rounds: [[call("new_note", { text })]], check: last("The note is made."), app: "Notes" };
   }
-  if ((m = /^(?:remind me to|add a reminder to|create a reminder to|set a reminder to)\s+(.+?)(?:\s+(today|tomorrow))?(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))?(?:\s+(today|tomorrow))?$/i.exec(t)) && !/\b(?:on|next|every|in \d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(m[1])) {
+  if ((m = /^(?:remind me to|add a reminder to|create a reminder to|set a reminder to)\s+(.+?)(?:\s+(today|tomorrow))?(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}))?(?:\s+(today|tomorrow))?$/i.exec(t)) && !/\b(?:on|next|every|in \d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:at|today|tomorrow|tonight) \S+(?: \S+)?$/i.test(m[1])) {
     const due = m[2] ?? m[4];
     return { rounds: [[call("reminders", { action: "add", title: m[1], ...((due || m[3]) && { due_date: (due ?? "today").toLowerCase() }), ...(m[3] && { due_time: m[3] }) })]], check: last("The reminder is added.") };
   }
