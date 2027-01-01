@@ -30,3 +30,8 @@ test("a page without a cursor is told apart from one with it", () => {
   assert.ok(nothingChosen(`${top}14 text Value: Nothing selected.${bar}`));
   assert.ok(!nothingChosen(`${top}14 pop up button Value: Helvetica${bar}`)); assert.ok(!nothingChosen(`33 radio button Description: Format, Value: 0`)); assert.ok(!nothingChosen(""));
 });
+
+test("a word for the middle of a line in Pages has a longer plain word behind it, of another size when a size was asked for", () => {
+  const x = styledText("**{red: Friday}**", 0, { rider: true });
+  assert.match(x, /;\}\\par\n\{\\f0\\fs24\\b\\cf1 Friday\}\{\\f0\\fs24\\cf0  x{6,}\}\\par\n\}$/); assert.match(styledText("Friday", 30, { rider: true }), /\\fs60\\cf0 Friday\}\{\\f0\\fs14/);
+});

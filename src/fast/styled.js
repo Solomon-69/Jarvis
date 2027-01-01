@@ -10,9 +10,14 @@ const BODY = 12, HEADS = [28, 20, 16], PASTED_MS = 450; // points; a pasted text
 const TOKEN = /\{([a-z]+|#[\da-f]{6}):\s*|\}|\*\*/gi;
 const rtf = (s) => [...s].map((c) => (/[\\{}]/.test(c) ? `\\${c}` : c === "\t" ? "\\tab " : c.charCodeAt(0) < 128 ? c : [...Array(c.length).keys()].map((i) => `\\u${(c.charCodeAt(i) << 16) >> 16}?`).join(""))).join("");
 
+/** Pages gives words pasted into a line the look of that line. As a paragraph of their own they keep it, but only what differs from most of that paragraph:
+ * so a longer plain word rides along behind them, and both paragraph ends and that word go again (`RIDDEN`). Without a size they take the line's own. */
+const RIDER = 7;
+export const RIDDEN = [{ key: "delete" }, { key: "alt+delete" }, { key: "delete" }, { key: "ctrl+a" }, { key: "delete" }];
+
 /** "# Museums in Porto", "{blue: words}", "**bold**" as RTF; `size` in points for all of it. Its last line has no end: one word put in place of another
  * must not break the line there (the macOS converter adds one, and makes every size a third bigger). */
-export function styledText(text, size) {
+export function styledText(text, size, { rider = false } = {}) {
   const own = Number(size) > 0 ? Math.min(200, Number(size)) : 0, colours = [];
   const number = (c) => { const i = colours.indexOf(c); return i < 0 ? colours.push(c) : i + 1; };
   const line = (l) => {
@@ -31,7 +36,7 @@ export function styledText(text, size) {
   };
   const lines = String(text).replace(/\r\n/g, "\n").split("\n").map(line);
   const table = colours.map((c) => `\\red${parseInt(c.slice(0, 2), 16)}\\green${parseInt(c.slice(2, 4), 16)}\\blue${parseInt(c.slice(4), 16)};`).join("");
-  return `{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0\\fswiss Helvetica;}}{\\colortbl;${table}}${lines.join("\\par\n")}}`;
+  return `{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0\\fswiss Helvetica;}}{\\colortbl;${table}}${rider ? "\\par\n" : ""}${lines.join("\\par\n")}${rider ? `{\\f0\\fs${2 * (own ? RIDER : BODY)}\\cf0  ${"x".repeat(Math.max(...lines.map((l) => l.length)))}}\\par\n` : ""}}`;
 }
 
 const keep = (dir) => `ObjC.import("AppKit"); const pb = $.NSPasteboard.generalPasteboard, types = ObjC.deepUnwrap(pb.types) || [], got = [];
@@ -40,10 +45,10 @@ const give = (dir, list) => `ObjC.import("AppKit"); const pb = $.NSPasteboard.ge
 ${JSON.stringify(list)}.forEach(([t, i]) => { const d = $.NSData.dataWithContentsOfFile(${JSON.stringify(dir)} + "/" + i); if (d && !d.isNil()) pb.setDataForType(d, t); }); "ok"`;
 
 /** `press()` pastes in the app. */
-export async function pasteStyled(text, size, press, { script = jxa, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function pasteStyled(text, size, press, { rider, script = jxa, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "jarvis-styled-"));
   try {
-    writeFileSync(join(dir, "s.rtf"), styledText(text, size), "latin1");
+    writeFileSync(join(dir, "s.rtf"), styledText(text, size, { rider }), "latin1");
     const before = JSON.parse(String(await script(keep(dir), 8000)).trim() || "[]");
     try {
       await script(give(dir, [["public.rtf", "s.rtf"]]), 8000);
