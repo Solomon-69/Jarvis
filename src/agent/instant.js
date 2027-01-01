@@ -9,7 +9,7 @@ import { keepPlan, ruledPlan } from "./kept-rules.js";
 import { parts } from "./live/split.js";
 import { soundPlan } from "./sound-rules.js"; import { onshapeCall } from "../onshape/tool.js";
 import { siteSearch, webPart } from "./live/sites.js";
-import { doubtful } from "./instant-doubt.js"; import { onlySays, tellAside } from "./aside.js";
+import { doubtful } from "./instant-doubt.js"; import { settled } from "./settled.js"; import { onlySays, tellAside } from "./aside.js";
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { darwinApps } from "./early-apps.js";
@@ -201,7 +201,7 @@ const NUDGE = /^(?:move|shift|push|nudge)\b.*\b(?:a (?:little|tiny)? ?bit|a litt
 /** "Remind me to um water the cactus tomorrow at uh half past nine" without the um and the uh; words to be written exactly stay. */
 export const unhemmed = (t) => (/["“”]|^\W*(?:type|write|say|spell|search|google)\b/i.test(t) ? t : t.replace(/(?<=\S)[\s,]+(?:u+h+m*|u+m+|erm+)\b(?:,(?=\s))?/gi, ""));
 export function instantPlan(said, options = {}) {
-  const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(unhemmed(said)))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
+  const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(settled(unhemmed(said))))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
   if (thanks) return { rounds: [[call("press_here", { name: thanks[1].replace(",", "").toLowerCase() })]], check: last("Done.") };
   if (drawsElsewhere(instruction) && !wantsDrawing(instruction)) return null; // "open Notes and draw a cat": there, not on Jarvis's own board
   if (NUDGE.test(String(instruction ?? ""))) return null; // a few points, not the left half of the screen
