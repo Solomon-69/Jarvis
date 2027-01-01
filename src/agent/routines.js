@@ -15,7 +15,7 @@ import { readLine } from "../fast/slim.js";
 import { View } from "../fast/view.js";
 import { platform } from "../platform/index.js";
 import { SAID_PLAY } from "../rules/words.js";
-import { heardRight, lasting, placed, secret, singles } from "./routine-names.js";
+import { fromToday, heardRight, lasting, loose, placed, secret, singles } from "./routine-names.js";
 import { isOff } from "./switches.js";
 
 const KEEP = 400, MAX_STEPS = 40, FAILS = 2;
@@ -23,7 +23,7 @@ const FILE = (name = "routines") => join(process.env.OPENSKYDIVE_LOG_DIR || plat
 let all = null, once = null;
 const read = (name) => { try { return JSON.parse(readFileSync(FILE(name), "utf8")); } catch { return {}; } };
 /** Rows from before a rule was made stricter count only as far as they keep it: right more than once, surely heard right, and no single page or file in a step. */
-const holds = ([key, r]) => (r.right ?? (r.used && heardRight(key, { spoken: true }) ? 2 : 1)) > 1 && mayKeep(key) && !r.calls.some(([name, args]) => placed(args.steps) || singles(name, args, key));
+const holds = ([key, r]) => (r.right ?? (r.used && heardRight(key, { spoken: true }) ? 2 : 1)) > 1 && mayKeep(key) && !fromToday(r.calls) && !r.calls.some(([name, args]) => placed(args.steps) || singles(name, args, key));
 const load = () => (all ??= Object.fromEntries(Object.entries(read()).filter(holds)));
 const newest = (rows) => Object.fromEntries(Object.entries(rows).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP));
 function write(name, rows) {
@@ -47,7 +47,7 @@ export const forgetRoutines = (key) => { load(); if (key) delete all[key]; else 
 export const reloadRoutines = () => { all = null; once = null; };
 
 /** The words without what changes nothing: case, politeness, full stops. */
-export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ")
+export const keyOf = (words) => String(words).toLowerCase().normalize("NFC").replace(/[“”"’'`.,!?;:]+/g, " ").replace(/(?<=\S)\s+(?:u+h+m*|u+m+|erm+)(?=\s)/g, "")
   .replace(/^\s*(?:(?:hey|ok|okay|jarvis|please|can you|could you|would you|will you|now|just)\s+)+/, "").replace(/\s+(?:please|for me|now|thanks|thank you)\s*$/, "").replace(/\s+/g, " ").trim();
 
 const QUESTION = /^(?:what|which|who|whose|when|where|why|how|is|are|do|does|did|was|were|tell|read|summari[sz]e|compare|check|explain|list|quel|quelle|qui|quand|comment|combien|que|cual)\b|\b(?:what|which|who|how (?:many|much|long|big))\b/;
@@ -124,7 +124,7 @@ export function keep(run, answer, now = Date.now()) {
   if (off(run) || !t || run.replayed || run.said.length > 1 || !t.calls.length) return null;
   const digits = (String(answer).match(/\d+/g) ?? []).filter((n) => !run.instruction.includes(n)); // the answer tells what was found
   const size = t.calls.reduce((n, [, a]) => n + (a.steps?.length ?? 1), 0);
-  const why = !mayKeep(key) ? "of its kind" : t.spoiled || (digits.length ? "its answer changes" : OTHER_WAY.test(answer) ? "it went another way" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : !heardRight(run.instruction, { spoken: run.stages?.heard > 0 || !!run.speak, apps: t.calls.map(([, a]) => a.app).filter(Boolean) }) ? "perhaps heard wrong" : "");
+  const why = !mayKeep(key) ? "of its kind" : fromToday(t.calls) ? "its steps count from today" : t.spoiled || (digits.length ? "its answer changes" : OTHER_WAY.test(answer) ? "it went another way" : size > MAX_STEPS ? "too long" : POINTS.test(key) && t.calls.some(([n]) => n !== "act") ? "it points at something" : !heardRight(run.instruction, { spoken: run.stages?.heard > 0 || !!run.speak, apps: t.calls.map(([, a]) => a.app).filter(Boolean) }) ? "perhaps heard wrong" : "");
   if (why) { run.rt?.log?.(`routine not kept: ${why}`); return null; }
   const had = load()[key];
   if (had && sum(had.calls) !== sum(t.calls)) { delete all[key]; store(); } // it was done another way: that one has to be right twice as well
@@ -135,9 +135,17 @@ export function keep(run, answer, now = Date.now()) {
   return all[key];
 }
 
+/** The saved job these words ask for: said the same way, or with the same words in another order, when only one job is meant by them. */
+function savedKey(words) {
+  const key = keyOf(words), rows = load(), bag = rows[key] ? null : loose(key);
+  if (!bag) return key;
+  const same = Object.keys(rows).filter((k) => loose(k) === bag);
+  return same.length === 1 ? same[0] : key;
+}
+
 /** Does a saved routine take these words now? */
 export function routineFor(words, front) {
-  const key = keyOf(words), r = mayKeep(key) ? load()[key] : null; // a row from before a rule was made stricter is not used either
+  const key = savedKey(words), r = mayKeep(key) ? load()[key] : null; // a row from before a rule was made stricter is not used either
   return r && (!r.front || r.front === front) ? { key, ...r } : null;
 }
 
@@ -146,7 +154,7 @@ export function replay(run) {
   if (off(run)) return false;
   const key = keyOf(run.instruction), t = (run.trail = { calls: [], looked: false, spoiled: "", front: null });
   const looked = POINTS.test(key) ? frontApp().then((f) => (t.front = f?.bundle ?? null), () => null) : null;
-  return load()[key] ? again(run, looked) : false;
+  return load()[savedKey(run.instruction)] ? again(run, looked) : false;
 }
 
 async function again(run, looked) {

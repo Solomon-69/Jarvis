@@ -29,6 +29,20 @@ function onePlace(v, known) {
   return oneThing(s.replace(/\/+$/, "").split("/").at(-1).replace(/\.\w{2,5}$/, ""), known);
 }
 
+/** Steps that count from today: "Go to Today" and twice to the right is March only in January (1 Jan 2027). */
+const TODAY = /\b(?:today|aujourd.?hui|hoy|heute|oggi)\b/i;
+export const fromToday = (calls) => calls.some(([, a]) => (a.steps ?? []).some((s) => [s.menu, s.click, s.press].some((v) => typeof v === "string" && TODAY.test(v)) || (s.repeat > 1 && /(?:left|right|up|down)$/i.test(String(s.key ?? "")) && /calendar|ical/i.test(a.app ?? ""))));
+
+// Words whose order or presence changes what is meant: with one of them a sentence is taken only as it was said the first time.
+const ORDER = /\b(?:from|into|onto|between|left|right|before|after|then|not|no|don t|never|except|without|only|instead|but|move|copy|put|drag|rename|swap|replace|change|turn|convert|translate|compare|over|under|next|type|write|say|call|called|named)\b/;
+const EMPTY = new Set("a an the my me please in on at of as to and for with by you could can show open go jump".split(" "));
+/** The words that carry the meaning, in no order; null when the order matters or too few are left. */
+export function loose(key) {
+  if (ORDER.test(key)) return null;
+  const all = key.split(" "), kept = [...new Set(all.filter((w) => !EMPTY.has(w)))];
+  return kept.length >= 3 ? kept.sort().join(" ") : null;
+}
+
 /** A place on the screen: two numbers or more in a row, wherever in a step they are. It is another one tomorrow. */
 export const placed = (v) => (Array.isArray(v) ? (v.length > 1 && v.every((n) => typeof n === "number")) || v.some(placed) : !!v && typeof v === "object" && Object.values(v).some(placed));
 const SECRET = /pass ?(?:word|code|phrase|key)|\bpin\b|\bcode\b|secret|card|mot de passe|contraseña|passwort/i;
