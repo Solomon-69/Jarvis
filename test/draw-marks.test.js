@@ -55,3 +55,8 @@ test("agency pictures in a list kept by an earlier version are never used; the s
   assert.deepEqual(await remembered({ keptPictures: () => [["a boy", [agency]]] }, find)("a boy", {}), [good]); assert.equal(asked, 1);
   assert.deepEqual(await remembered({ keptPictures: () => [["a boy", [agency, good]]] }, find)("a boy", {}), [good]); assert.equal(asked, 1);
 });
+
+test("an agency's name is seen in an address, however its words are joined", () => {
+  for (const n of ["Saguaro_Cactus_Adobe_Stock_by_Someone-scaled.jpg", "cactus-getty-images-1.jpg", "x%20shutter%20stock.jpg", "a+stock+photo.png"]) assert.ok(fromAgency({ url: `https://a.org/${n}` }), n);
+  for (const n of ["livestock-farm.jpg", "rolling-stock.jpg", "Stockholm_photo.jpg", "woodstock.jpg"]) assert.ok(!fromAgency({ url: `https://a.org/${n}` }), n);
+});
