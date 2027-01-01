@@ -65,7 +65,11 @@ const sumIn = (s) => s.replace(/^(?:quick (?:sum|question)|(?:tell me|let me kno
 const TELL = /,?\s*(?:and\s+)?(?:(?:tell|show|give|read)(?:\s+me)?|say|what is|what's)\s+(?:the\s+)?(?:answer|result|total)(?:\s+(?:shown|there|out loud|it shows))?$/i;
 const pretty = (e) => e.split("=").reduce((a, part) => `(${a})${part}`).replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/([\d)])-/g, "$1 − ");
 const done = (text) => () => ({ ok: true, text });
-const last = (fallback) => (texts) => ({ ok: true, text: sentence((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, "")) || fallback });
+const last = (fallback) => (texts) => ({ ok: true, text: sentence(placeInWords((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, ""))) || fallback });
+/** "~/Desktop/Holiday Plans" as somebody says it: “Holiday Plans” on your desktop. Only a place at the end of what is said of one thing; lists stay. */
+export const placeInWords = (t) => String(t).replace(/^((?:The folder|Made|Moved to|Unzipped to|Found) )~\/((?:[^/,:]+\/)*)([^/,:]+?)((?: (?:is made|was already there))?\.?)$/, (_, head, dirs, name, end) => {
+  const in_ = dirs.split("/").filter(Boolean).at(-1); return `${head}“${name}” ${end.startsWith(" ") ? `${end.trim().replace(/\.$/, "")} ` : ""}${!in_ ? "in your home folder" : in_ === "Desktop" ? "on your desktop" : `in ${/^(?:Documents|Downloads|Pictures|Movies|Music)$/.test(in_) ? `your ${in_}` : `the folder “${in_}”`}`}.`;
+});
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1).replace(/\.?$/, ".") : "");
 
 /** One request without "and": {rounds, check}, or null when it is not an instant action. */

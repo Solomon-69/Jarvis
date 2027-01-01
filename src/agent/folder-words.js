@@ -13,7 +13,8 @@ const LOOSE = /^(?:what|whatever|something|anything|after|as|how|like|it|that|th
 export function folderWords(said) {
   const t = String(said ?? "").trim().replace(/’/g, "'").replace(/[.!?]+$/, ""), m = SHAPE.exec(t);
   if (!m || (!new RegExp(`^${WANT}\\b`, "i").test(t) && !m[1].trim())) return null;
-  const name = m[4].trim().replace(/^["“”']+|["“”']+$/g, "").trim(), at = (m[2] ?? m[3] ?? m[5])?.toLowerCase();
+  // "called, uh, Holiday Plans" is heard as "called A Holiday Plans": no "a" stands before more than one.
+  const name = m[4].trim().replace(/^["“”']+|["“”']+$/g, "").trim().replace(/^(?:uh+|um+|er+m?|an?)[, ]+(?=.*[^sui]s$)/i, "").replace(/^(?:uh+|um+|erm)[, ]+/i, ""), at = (m[2] ?? m[3] ?? m[5])?.toLowerCase();
   if (!name || NO_NAME.test(name) || LOOSE.test(name) || name.split(/\s+/).length > MOST) return null;
   return { name, ...(at && { in: at }) };
 }
