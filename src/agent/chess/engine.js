@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const PROGRAM = "/System/Applications/Chess.app/Contents/Resources/sjeng.ChessEngine", EXTRA_MS = 8000;
+const PROGRAM = "/System/Applications/Chess.app/Contents/Resources/sjeng.ChessEngine", EXTRA_MS = 8000, CLOCK = 2300;
 
 /** One engine for one game: start(fen), best(seconds) → "e2e4" (played on its own board too), tell("e7e5"), stop(). */
 export function openEngine({ run = spawn, program = PROGRAM } = {}) {
@@ -23,7 +23,7 @@ export function openEngine({ run = spawn, program = PROGRAM } = {}) {
     tell(move) { say("force", move); },
     async best(seconds = 1) {
       text = "";
-      say(`st ${seconds}`, "go");
+      say("level 0 1 0", `time ${Math.round(seconds * CLOCK)}`, "go"); // "st 1" is not obeyed: it thought 5 s; its clock is (measured: 30 s left, 1.3 s a move)
       const end = Date.now() + seconds * 1000 + EXTRA_MS;
       for (;;) {
         const move = /^move ([a-h][1-8][a-h][1-8][qrbn]?)/m.exec(text)?.[1];

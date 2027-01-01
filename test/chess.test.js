@@ -1,7 +1,9 @@
 // Chess in the Mac's own app: the board is read by the app's names, in any language, and every move is made on the screen.
 import { test } from "node:test";
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { fenOf, moveBetween, played, readBoard, wordsOf } from "../src/agent/chess/board.js";
+import { openEngine } from "../src/agent/chess/engine.js";
 import { explain } from "../src/agent/chess/explain.js";
 import { runChess } from "../src/agent/native-tools/chess.js";
 
@@ -69,4 +71,12 @@ test("a board that stays as it was is said, and nothing is clicked again", async
   const { rt } = app({ replies: [] }); rt.engine.plan = async () => ({ ok: true });
   const t0 = Date.now, r = await runChess({ moves: 1 }, { ...with_(rt, ["e2e4"]), wait: async () => { Date.now = ((n) => () => n)(Date.now() + 1000); } }).finally(() => { Date.now = t0; });
   assert.match(r.text, /did not take the move e2e4/);
+});
+test("the engine of the Mac finds mate in one, in about a second", { skip: !existsSync("/System/Applications/Chess.app/Contents/Resources/sjeng.ChessEngine") }, async () => {
+  const e = openEngine(), t = Date.now();
+  try { e.start("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 1"); assert.equal(await e.best(1), "f3f7"); assert.ok(Date.now() - t < 6000); } finally { e.stop(); }
+});
+test("{board} only tells the best move, and a wrong position is said", async () => {
+  assert.equal((await runChess({ board: "8/8/8/4k3/8/8/4P3/4K3 w - - 0 1" }, { open: brain(["e1d2"]) })).text, "ok: the best move is e1d2");
+  assert.match((await runChess({ board: "the board" }, { open: brain([]) })).text, /^error/);
 });
