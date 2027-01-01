@@ -1,4 +1,5 @@
 [
+ {"version": "4.5", "line": "Web addresses in Chrome, and two pages side by side.", "changes": ["In Chrome, Jarvis opens the address it typed: before, the old one could open again, or the new one landed in the middle of it.", "Two pages side by side in one Chrome window: open, swap, widen, replace and close them by voice.", "When an app ignores a drag, such as the line between two halves of a window, Jarvis does it once more with the real mouse."]},
  {
   "version": "4.4",
   "line": "The finished drawing follows the size of its window.",

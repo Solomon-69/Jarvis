@@ -9,12 +9,15 @@ const GOODS = /^AX(Row|Cell|Outline|Table|List|Image|TextArea|TextField)$/; // f
 
 /** The window as a small picture, or null. Does not change what coordinates are measured on. */
 export async function look(x, app) {
-  try { const r = await x.op("frame", { app, max_width: WIDE }, 3000); return r?.png ? decodePng(Buffer.from(r.png, "base64")) : null; } catch { return null; }
+  try {
+    const r = await x.op("frame", { app, max_width: WIDE }, 3000), w = await x.op("window", { app }, 3000);
+    return r?.png ? { ...decodePng(Buffer.from(r.png, "base64")), place: [w.windowId, w.x, w.y, w.width, w.height].join() } : null; // a window that was moved looks the same inside
+  } catch { return null; }
 }
 
 /** Whether the strip from `from` to `to` (parts of the window, 0 to 1) differs: a film elsewhere in the window says nothing about the drag. Not known counts as changed. */
 export function changed(a, b, from, to) {
-  if (!a || !b || a.width !== b.width || a.height !== b.height) return true;
+  if (!a || !b || a.place !== b.place || a.width !== b.width || a.height !== b.height) return true;
   const c = a.data.length / (a.width * a.height), cut = (v, n) => Math.min(n - 1, Math.max(0, Math.round(v)));
   const span = (k, n, pad) => [cut(Math.min(from[k], to[k]) * n - pad, n), cut(Math.max(from[k], to[k]) * n + pad, n)];
   const [x0, x1] = span(0, a.width, BAND / 4), [y0, y1] = span(1, a.height, BAND);

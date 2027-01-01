@@ -16,10 +16,11 @@ test("only the strip of the drag counts: a film elsewhere is no change, a moved 
   assert.equal(changed(image(160), null, A, B), true);
 });
 
-const run = async ({ after, roles = ["AXGroup", "AXWindow"], stopped }) => {
+const PLACE = { windowId: 7, x: 0, y: 30, width: 1600, height: 900 };
+const run = async ({ after, roles = ["AXGroup", "AXWindow"], stopped, moved = 0 }) => {
   const calls = [], x = { lastSize: () => ({ width: 1280, height: 720 }), windows: new Map([["Chrome", { x: 0, y: 30, width: 1600, height: 900 }]]),
-    op: async () => ({ png: png(after) }), client: { call: async (op, a) => { calls.push([op, a.lines[0][0], a.lines[0].at(-1)]); return { stopped }; } } };
-  return { did: await dragAgain(x, "Chrome", [640, 432], [832, 432], image(160), { hit: async () => ({ roles }), wait: async () => {} }), calls };
+    op: async (op) => op === "window" ? { ...PLACE, x: moved } : { png: png(after) }, client: { call: async (op, a) => { calls.push([op, a.lines[0][0], a.lines[0].at(-1)]); return { stopped }; } } };
+  return { did: await dragAgain(x, "Chrome", [640, 432], [832, 432], { ...image(160), place: Object.values(PLACE).join() }, { hit: async () => ({ roles }), wait: async () => {} }), calls };
 };
 
 test("a drag that did nothing is done once more with the real mouse, in points of the screen", async () => {
@@ -28,6 +29,7 @@ test("a drag that did nothing is done once more with the real mouse, in points o
 
 test("never twice: not after it worked, not with files or messages; a person's hand on the mouse is not called done", async () => {
   assert.deepEqual(await run({ after: image(208) }), { did: false, calls: [] });
+  assert.deepEqual(await run({ after: image(160), moved: 192 }), { did: false, calls: [] }); // the window itself was dragged
   assert.deepEqual(await run({ after: image(160), roles: ["AXCell", "AXRow", "AXTable"] }), { did: false, calls: [] });
   assert.equal((await run({ after: image(160), roles: ["AXSplitter", "AXWebArea", "AXCell", "AXTable"] })).did, true);
   assert.equal((await run({ after: image(160), stopped: "hands" })).did, false);
