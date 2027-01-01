@@ -14,7 +14,7 @@ import { stageOf } from "./stage.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { appOfAddress, throughApp } from "../maps/app-links.js"; import { cloudAppFor, cloudNote } from "./cloud-game.js";
 import { readRoute, routeOf } from "../maps/route.js"; import { cardOf, cardThere } from "../maps/place.js";
-import { afterOpen, clearInResult } from "../popups/watch.js";
+import { afterOpen, clearInResult, wallIn } from "../popups/watch.js";
 import { resizeBar } from "./bar.js";
 import { placeBar } from "./barplace.js";
 import { changeSettings } from "./appsettings.js";
@@ -95,6 +95,9 @@ export class DelegateTools {
       if ((name === "observe" || name === "act") && args.app && !signal.aborted && await clearInResult(this.rt, String(args.app), result.content?.map((c) => c.text ?? "").join("\n"))) {
         result = name === "observe" ? await withRules(this.rules, () => this.rt.call(name, args, CLIENT, { signal }))
           : { ...result, content: [...result.content, text("A cookie question that covered the page was answered meanwhile: observe again before using element numbers.").content[0]] };
+      } else if (name === "observe" || name === "act") {
+        const wall = wallIn(result.content?.map((c) => c.text ?? "").join("\n"));
+        if (wall) result = { ...result, content: [...result.content, text(wall).content[0]] };
       }
     } catch (e) {
       result = text(`error: ${e.message}`, true);

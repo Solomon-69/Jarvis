@@ -41,3 +41,7 @@ export async function clearInResult(rt, app, text, { run = (fn) => rt.run(fn, { 
   if (!way || way.stuck || typeof x?.click !== "function") return false;
   try { return (await run(() => clearPopups(x, app, { only: "cookies", log: (m) => rt.log?.(m) }))).done.length > 0; } catch (e) { rt.log?.(`popups: ${app}: ${e.message}`); return false; }
 }
+
+/** Words for the agent when a question with no free way out ("accept or pay") lies over the page it has just read: the user sees only that. */
+export const wallIn = (text) => (isPage(text) && wayOut(text, { only: "cookies" })?.stuck
+  ? "A question that can only be accepted or paid covers this page, so the user sees only that, not what you can read. To show something, open the same thing on another site; never say the page is there to read." : "");

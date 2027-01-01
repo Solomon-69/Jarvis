@@ -17,7 +17,7 @@ const REFUSE = whole([
 const ANYWHERE = /cookie|all|tou[st]|todo|tutt|alle|necessary|essential|nécessaires|essentiels|notwendig|without (?:accepting|agreeing)|sans accepter|ohne/i; // "Decline" on its own could be a calendar's
 const CLOSE = whole(["close(?: (?:this|the))?(?: (?:dialog|modal|popup|pop-up|window|banner|message|overlay|button|ad|advert))*", "dismiss(?: .{1,20})?", "x", "×", "✕", "✖", "no,? thanks?(?: you)?(?:,? .{1,40})?", "not (?:now|today|interested)", "maybe later", "later", "remind me later", "skip(?: .{1,12})?", "stay (?:on|in) .{1,20}", "stay signed out", "continue (?:to|in|on|with) (?:the )?(?:site|web ?site|browser|web)", "continue without .{1,30}",
   "fermer(?: .{1,24})?", "plus tard", "pas maintenant", "non merci", "ignorer", "cerrar", "ahora no", "no,? gracias", "más tarde", "schließen", "nein,? danke", "später", "nicht jetzt", "chiudi", "no,? grazie", "sluiten", "fechar"]);
-const OPTIONS = whole(["(?:manage|more|cookie|privacy|show|customi[sz]e|set|change|view|edit)(?: (?:my|your|cookie|privacy|consent))* ?(?:options|preferences|settings|choices|purposes|cookies)?", "options", "settings", "preferences", "let me choose", "learn more and customi[sz]e", "gérer(?: .{1,30})?", "paramétrer(?: .{1,24})?", "personnaliser(?: .{1,20})?", "paramètres(?: .{1,20})?", "configurar(?: .{1,16})?", "gestionar(?: .{1,16})?", "einstellungen(?: .{1,16})?", "mehr optionen"]);
+const OPTIONS = whole(["(?!(?:more|show|set|change|view|edit|privacy)$)(?:manage|more|cookie|privacy|show|customi[sz]e|set|change|view|edit)(?: (?:my|your|cookie|privacy|consent))* ?(?:options|preferences|settings|choices|purposes|cookies)?", "options", "settings", "preferences", "let me choose", "learn more and customi[sz]e", "gérer(?: .{1,30})?", "paramétrer(?: .{1,24})?", "personnaliser(?: .{1,20})?", "paramètres(?: .{1,20})?", "configurar(?: .{1,16})?", "gestionar(?: .{1,16})?", "einstellungen(?: .{1,16})?", "mehr optionen"]);
 const SAVE = whole(["(?:confirm|save)(?: (?:my|your|and))*(?: (?:choices?|preferences|settings|selections?|exit|close|continue))*", "(?:confirmer|enregistrer|valider)(?: .{1,30})?", "confirmar(?: .{1,24})?", "guardar(?: .{1,24})?", "auswahl (?:bestätigen|speichern)", "(?:einstellungen )?speichern"]);
 const ACCEPT = whole(["(?:yes,? )?(?:i )?(?:accept|agree|consent|allow)(?: (?:all|to all|cookies|and|&|continue|close|proceed))*", "(?:tout )?accepter(?: (?:tout|et|continuer|fermer|les cookies))*", "aceptar(?: (?:todo|todas|y|continuar|las cookies))*", "(?:alle )?(?:cookies )?(?:akzeptieren|zustimmen)(?: und weiter)?", "akzeptieren und weiter", "accetta(?: (?:tutti|tutto|e|continua))*"]);
 const COOKIES = /\bcookies?\b|\bconsent|personal data|données personnelles|partners|partenaires|datenschutz|privacy|traceurs/i;
@@ -44,7 +44,9 @@ const by = (buttons, re) => buttons.find((b) => b.names.some((n) => re.test(n)))
 export function wayOut(tree, { tried = [], only = "" } = {}) {
   let stuck = null;
   const nodes = parse(tree), found = [];
-  nodes.forEach((n, i) => { if (DIALOG.test(n.rest)) found.push(within(nodes, i)); });
+  // While a page asks something, Safari calls its whole window a dialog. What holds the page itself is no pop-up: "More" in its menu was pressed there (1 Jan 2027).
+  const page = nodes.find((n) => FRAME.test(n.rest));
+  nodes.forEach((n, i) => { if (!DIALOG.test(n.rest)) return; const part = within(nodes, i); if (!page || !part.includes(page)) found.push(part); });
   // Many cookie questions are a small page of their own in a frame, with no dialog around it.
   nodes.filter((n) => FRAME.test(n.rest)).slice(1).forEach((n) => { const part = within(nodes, nodes.indexOf(n)); if (part.length < FRAME_MOST && COOKIES.test(part.map((c) => c.rest).join(" "))) found.push(part); });
   const pick = (b, how, about) => ({ index: b.index, label: b.names[0], how, about });

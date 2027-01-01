@@ -157,7 +157,7 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
 const SAID = [
   [/^(?:scroll|go|move|page)(?: scroll)*(?: (?:the|this) page)? (up|down)(?: (?:a )?(?:bit|little)(?: more)?| more| again| some more)?$/, (m, t) => ({ action: `scroll_${m[1]}`, ...(/\b(?:bit|little)\b/.test(t) && { pages: 0.4 }) })],
   // "Scroll down to the part about Mars": the whole way in one step.
-  [/^(?:(?:scroll|go|jump|move|skip)(?: (?:back|up|down))*|take me|show me|bring me) to (?:the |a )?(?:part|section|bit|paragraph|chapter|heading|place|passage)(?: (?:of|on|in) (?:the|this) (?:page|article))?(?: (?:about|on|called|named|titled|with|where (?:it|they) (?:talks?|says?|speaks?)(?: about| of)?|that (?:is about|talks about|says)))? (.+)$/, (m) => ({ action: "scroll_to", text: m[1].replace(/^(?:the|a|an) /, "") })],
+  [/^(?:(?:scroll|go|jump|move|skip)(?: (?:back|up|down))*|take me|show me|bring me) to (?:the |a )?(?:part|section|bit|paragraph|chapter|heading|place|passage)(?: (?:of|on|in) (?:the|this) (?:page|article))?(?: (?:about|on|called|named|titled|with|where (?:it|they) (?:talks?|says?|speaks?)(?: about| of)?|that (?:is about|talks about|says)))? (.+)$/, (m) => ({ action: "scroll_to", text: m[1].replace(/^(?:the|a|an|its|his|her|their) /, "") })],
   [/^keep scrolling(?: down)?$/, () => ({ action: "scroll_down" })],
   [/^(?:scroll|go) (?:all the way )?(?:back )?(?:up )?to the (top|bottom)(?: of (?:the|this) page)?$/, (m) => ({ action: m[1] })],
   [/^(?:close|shut) (?:this|the|that|the current) tab$/, () => ({ action: "close_tab" })],
