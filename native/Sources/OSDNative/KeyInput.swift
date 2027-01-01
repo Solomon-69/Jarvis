@@ -38,6 +38,13 @@ enum KeyInput {
         try postKey(pid: pid, keyCode: code, flags: flags, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, heldUs: heldUs, windowID: windowID)
     }
 
+    /// A key event made by AppKit carries another number in this field than one from a keyboard, and macOS then takes a plain "e" in a page for its own
+    /// shortcut globe-E: the emoji window opened over the page and stayed (found 1 Jan 2027 by sending both kinds to Safari, field by field).
+    static func markAsKeyboard(_ events: CGEvent...) {
+        guard let field = CGEventField(rawValue: 76), let real = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)?.getIntegerValueField(field) else { return }
+        for e in events { e.setIntegerValueField(field, value: real) }
+    }
+
     /// A game looks once for each of its pictures which keys are down; a press shorter than that never happened for it. Measured on a page that looks
     /// this way (1 Jan 2027): of ten presses of 8 ms it saw two. A finger stays longer on a key, so where no text is written the key does too: two
     /// pictures of a screen with 60 a second, and one between two presses. Nil: as quick as before (text, lists, shortcuts).
@@ -105,6 +112,7 @@ enum KeyInput {
         } else {
             throw NativeError.failed("failed to create CGEvent for keyCode \(keyCode)")
         }
+        markAsKeyboard(down, up)
         down.flags = flags
         up.flags = flags
         if let u = unicode, !u.isEmpty {

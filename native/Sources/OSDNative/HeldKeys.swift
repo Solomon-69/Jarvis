@@ -144,6 +144,7 @@ final class HeldKeys: @unchecked Sendable {
                                      windowNumber: Int(window), context: nil, characters: chars, charactersIgnoringModifiers: k.plain, isARepeat: again, keyCode: k.code)?.cgEvent
             ?? CGEvent(keyboardEventSource: nil, virtualKey: k.code, keyDown: down)
         guard let event else { return }
+        KeyInput.markAsKeyboard(event)
         event.flags = all
         event.setIntegerValueField(.keyboardEventAutorepeat, value: again ? 1 : 0)
         if InputRoute.useSkyLight(for: pid) { SkyLight.post(event, to: pid, keyboard: true) } else { event.postToPid(pid) }
