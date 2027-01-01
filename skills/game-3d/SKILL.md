@@ -19,6 +19,7 @@ Every step
 Matches with weapons
 - The start decides: choose a place with several houses close to where you are (open the map, mark it if that works), steer there from the first moment, and do not let the fall end over empty land.
 - First a weapon, then everything else. Things to pick up lie on floors and in chests inside houses, often upstairs; they shine or turn. Stand on them or look at them and use the key shown. Then choose the weapon's place with its number and check in the picture that it is in the hands.
+- Then protection: fill health and shield to the top before leaving the place of the landing, and again at once after every hit, out of sight (the best players have it back within about 15 s, every time).
 - An opponent in sight: turn so that the cross is on the chest and shoot in the same step ({look, at: 0, ms: 120}, {button: "left", at: 150, ms: 700}), look, correct by the pixels that are still missing, shoot again. Shoot long enough (1 to 2 s, or 5 to 8 single shots) and move sideways (a or d) meanwhile: your next look comes only seconds later. Best is an opponent who does not see you: shoot first, from close by. Without a weapon run out of sight, round a corner.
 - Life goes down and nobody is in sight: move at once, behind something solid, and only then look round.
 - Waiting: never more than 5 s without a picture, with the weapon in the hands and the view on the door or the stairs they must come through. Hiding for minutes wins no fight; go on looking for better weapons and shields meanwhile.
