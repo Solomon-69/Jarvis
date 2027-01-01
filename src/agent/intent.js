@@ -151,7 +151,8 @@ export function joinTakes(a, b) {
 /** "Let's write a little note." announces something and does not say what yet: nobody begins with it while the voice goes on. A note about the question before
  * was written while "It's for my neighbour …" was being said (1 Jan 2027). The pause after it: VoicePause.announced in SpeechInput+Pause.swift, the same words. */
 const ANNOUNCED = /^(?:(?:jarvis|hey|ok|okay|so|um|uh|and|now|please|well) )*(?:(?:let's|let us|i(?:'d| would)? (?:want|like|need)(?: you)? to|i(?:'m| am) going to|help me(?: to)?|we (?:need|have) to) (?:write|make|create|draft|compose|do|start|plan|prepare)|(?:(?:can|could|would) you |please )?(?:write|draft|compose))(?: me| us| up)* (?:a|an|another|some)(?: (?:little|short|quick|new|small|nice|friendly|proper))* (?:notes?|letter|message|e-?mail|mail|list|table|text|document|plan|invitation|card|speech|presentation|spreadsheet)$/;
-export const announced = (text) => ANNOUNCED.test((String(text ?? "").split(/[.?!]+(?=\s|$)/).filter((x) => x.trim()).at(-1) ?? "").toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'-]+/gu, " ").trim());
+const WHOM = /^\W*(?:it['’]s|it is|this is|that['’]s) (?:for|to) /i; // whom it is for is not yet what it says
+export const announced = (text) => ANNOUNCED.test((String(text ?? "").split(/[.?!]+(?=\s|$)/).filter((x) => x.trim() && !WHOM.test(x)).at(-1) ?? "").toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}'-]+/gu, " ").trim());
 
 /** Only the beginning of a request, and a breath after it: "can you?", "I want you to", "could you open the". A task was begun with these words alone and
  * asked back, while the request itself was said behind it and left out (M2, 27 Dec 2026). The next words belong to it: they count as said after the name. */

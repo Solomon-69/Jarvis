@@ -58,8 +58,9 @@ enum VoicePause {
         guard let last = words.last, !text.hasSuffix(",") else { return chosen }
         // Words to be written down come with pauses of their own.
         let sentence = text.split(whereSeparator: { ".?!。？！".contains($0) }).last.map(String.init) ?? text
-        let lastWords = sentence.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.joined(separator: " ")
-        if lastWords.range(of: announced, options: .regularExpression) != nil { return max(chosen, announcing) }
+        // "Let's write a little note. It's for my neighbour Paul.": whom it is for is not yet what it says.
+        let said = text.lowercased().replacingOccurrences(of: "’", with: "'").split(whereSeparator: { ".?!".contains($0) }).map { $0.split { !($0.isLetter || $0.isNumber || $0 == "'") }.joined(separator: " ") }.filter { !$0.isEmpty }
+        if let what = said.last(where: { $0.range(of: #"^(?:it's|it is|this is|that's) (?:for|to) "#, options: .regularExpression) == nil }), what.range(of: announced, options: .regularExpression) != nil { return max(chosen, announcing) }
         if SpokenClauses.isDictation(text), SpokenClauses.isDictation(sentence) || !SpokenClauses.holdsRequest(sentence) { return chosen }
         let ended = text.last.map { ".?!。？！".contains($0) } == true
         // "So I am planning a party" asks for nothing yet: the request is still to come, and an answer to it would be in the way.
