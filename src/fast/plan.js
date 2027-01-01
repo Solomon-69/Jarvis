@@ -56,6 +56,7 @@ export function segments(app, written, forms = new Map()) {
     if ("open" in step) {
       const v = String(step.open), own = appOfAddress(step.file ?? v);
       if (own) { list.push({ open: { app: (at = own), file: step.file ?? v } }); continue; }
+      if (/^mailto:/i.test(v)) { list.push({ open: { app: (at = "Mail"), url: v } }); continue; } // what follows goes on in Mail
       if (OUT.test(v) && !/\.app$/i.test(v) && !APP_ID.test(v)) { if (!isBrowser(at)) at = "Safari"; list.push({ open: { app: at, url: v } }); }
       else if ("search" in step && isBrowser(v)) list.push({ open: { app: (at = v), search: step.search } });
       // Maps takes a place by its address: its search box missed it when other parts ran beside it (30 December 2026).

@@ -1,8 +1,9 @@
 // Writes a new document (.docx: Pages, Word, TextEdit and Google Docs open it) with headings, text, lists and tables in one call,
 // saves it in Documents without replacing anything, reads it back and opens it behind the user's windows.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { docx } from "../../docx/write.js";
 import { exec, resolveHomePath, openFileArgs } from "./sh.js";
 
 export const DOCUMENT_HELP = "Make a new document file with a title, text and optional table, saved and opened, in one call. Use it for a letter, report, list or table in a new document.";
@@ -50,9 +51,8 @@ export async function runDocument(args = {}, { run = exec, home = homedir() } = 
   if (!table && !String(args.text ?? "").trim()) return { text: "error: text or table is required" };
   const dir = resolveHomePath(args.folder || "~/Documents", { home, searchDesktop: true });
   mkdirSync(dir, { recursive: true });
-  const file = freeName(dir, title), html = join(tmpdir(), `doc-${process.pid}-${Date.now()}.html`);
-  writeFileSync(html, toHtml({ title, text: args.text, table }));
-  try { await run("/usr/bin/textutil", ["-convert", "docx", "-output", file, html]); } finally { rmSync(html, { force: true }); }
+  const file = freeName(dir, title);
+  writeFileSync(file, docx(toHtml({ title, text: args.text, table })));
   const back = await run("/usr/bin/textutil", ["-convert", "txt", "-stdout", file]);
   const missing = [title, ...(table ? [...table.columns, ...table.rows.flat()] : [])].map(String).filter((s) => s.trim() && !back.includes(s.trim().split("\n")[0]));
   if (missing.length) return { text: `error: the document does not show ${missing.slice(0, 3).join(", ")}` };

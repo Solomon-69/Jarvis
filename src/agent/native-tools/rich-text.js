@@ -3,6 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { docx } from "../../docx/write.js";
 import { laidOut } from "./table-widths.js";
 
 const KINDS = { ".rtf": "rtf", ".docx": "docx", ".doc": "doc", ".odt": "odt" }, MS = 15_000;
@@ -67,6 +68,7 @@ const ROOM = 240; // twentieths of a point
 const roomy = (rtf) => rtf.replace(/\\clwWidth(\d+)/g, (_, w) => `\\clwWidth${Number(w) + ROOM}`);
 export async function writeText(file, text, run, like = text) {
   if (!isRich(file)) return writeFileSync(file, text, "utf8");
+  if (/\.docx$/i.test(file) && isPage(text) && /<table\b/i.test(text)) return writeFileSync(file, docx(text)); // textutil makes lines of a table
   const dir = mkdtempSync(join(tmpdir(), "jarvis-text-")), page = isPage(text), plain = join(dir, page ? "text.html" : "text.txt");
   try {
     writeFileSync(plain, page ? whole(text) : text, "utf8");
