@@ -222,5 +222,5 @@ export async function runCloseOpened({ keep = [] } = {}, { rt } = {}) {
   if (!book.close) return { text: "error: Jarvis's helper is not running" };
   const { closed, left } = await book.close({ keep: [keep].flat().map(String) });
   const rest = left.length ? ` Still open: ${left.map((l) => `${l.name} (${l.why})`).join("; ")}.` : "";
-  return { text: closed.length ? `ok: closed ${list(closed)}.${rest}` : `ok: nothing that I opened was left to close.${rest}` };
+  return { text: closed.length ? (closed.length > 2 ? `ok: Closed the ${closed.length} things I had opened.${rest}\nThese: ${list(closed)}` : `ok: closed ${list(closed)}.${rest}`) : `ok: nothing that I opened was left to close.${rest}` };
 }

@@ -1,5 +1,13 @@
 [
  {
+  "version": "6.1",
+  "line": "Closing a table without saving works, also with an \"uh\" in the sentence.",
+  "changes": [
+   "\"Close it without, uh, saving\" closes a new Numbers table. Before, Jarvis left it open.",
+   "\"Close what you opened\" gets a short answer instead of a long list of page titles."
+  ]
+ },
+ {
   "version": "6.0",
   "line": "Long web pages are saved as a PDF, and Jarvis is no longer held up by the menu bar.",
   "changes": [
