@@ -10,7 +10,7 @@ import { parseKey } from "../executor/front-input.js";
 import { readLayout } from "../executor/layout.js";
 import { areaOf, gistOf, glide, viewFor, viewOf, wentBack, zoomFor } from "./sheet.js";
 
-const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", LOOK_MS = 5000, LOAD_MS = 20_000;
+const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", LOOK_MS = 5000, LOAD_MS = 20_000, BUSY_MS = 15_000, TRIES = 6, ASTRAY = 40;
 const USUAL = { w: 1160, h: 768 }, SMALL = 0.7; // a picture as Jarvis makes them; a window that shows it smaller than this is made larger
 const AWAY_MS = 20_000; // so long the user may look at something else before the tab comes forward again for the last step
 const QUIET_S = 2; // and so long nobody may have typed before it does
@@ -201,7 +201,7 @@ export class Sheet {
   }
 
   async steps(steps, more = {}) {
-    this.keys ??= await this.layout().then((l) => Object.fromEntries(Object.entries(KEYS).map(([n, s]) => [n, parseKey(s, l)])));
+    this.keys ??= await this.layout().then((l) => ({ ...Object.fromEntries(Object.entries(KEYS).map(([n, s]) => [n, parseKey(s, l)])), full: [82, 0x100000] })); // the 0 of the number pad: the same on every layout
     return JSON.parse(String(await this.post({ app: SAFARI, keys: this.keys, pace: 0.014, steps, ...more })) || "[]");
   }
   get area() { return areaOf(this.win); }
@@ -247,6 +247,14 @@ export class Sheet {
     this.now = a && b ? viewOf(a, b) : null;
     return this.now;
   }
+  /** The same for a page that is still painting a full whiteboard: it is asked again until it answers. */
+  async sure() {
+    for (const end = Date.now() + BUSY_MS; ;) {
+      if (await this.look()) return this.now;
+      if (Date.now() > end) throw new Error("the whiteboard in Safari did not answer");
+      await this.wait(400);
+    }
+  }
   /** What lies on the whiteboard (sheet.js, gistOf). */
   async read() {
     const [g] = await this.steps([["key", "out"], ["key", "all"], ["copy", 30], ["key", "out"]]);
@@ -264,20 +272,26 @@ export class Sheet {
   /** One smooth movement to where `place` lies in the middle, as large as fits. Returns the view, measured. */
   async go(place, steps = 40) {
     const at = this.middle, to = viewFor(place, this.area);
-    if (!this.now && !(await this.look())) throw new Error("the whiteboard in Safari did not answer");
-    for (let n = 0; n < 4; n++) {
+    if (!this.now) await this.sure();
+    for (let n = 0; n < TRIES; n++) {
+      // Larger than full size the page does not follow the wheel evenly (1 Jan 2027: it went from 133 % to 181 % instead of to 82 %), so it goes to full size
+      // by its own key first. The same when the wheel did not bring it there.
+      if (this.now.k > 1.005 && to.k < this.now.k || n === 3) { await this.steps([["key", "out"], ["to", at.X, at.Y], ["key", "full"], ["wait", 0.15]]); await this.sure(); }
       const from = this.now, { turns, view } = glide(from, to, at, n ? 12 : steps);
       if (!turns.length) return from;
       await this.steps([["key", "out"], ["to", at.X, at.Y], ...turns.map(([x, y, zoom]) => ["turn", x * this.way, y * this.way, zoom ? 1 : 0]), ["wait", 0.12]]);
-      const got = await this.look();
-      if (!got) throw new Error("the whiteboard in Safari did not answer");
+      const got = await this.sure();
       // A Mac on which the wheel counts the other way round shows it here: the page went away from the place instead of to it.
       const off = (v) => Math.hypot((v.sx - view.sx) * view.k, (v.sy - view.sy) * view.k) + Math.abs(v.k - view.k) * 1000;
+      const say = (v) => `${Math.round(v.k * 100)}% ${Math.round(v.sx)},${Math.round(v.sy)}`;
+      if (off(got) >= NEAR * 2) this.log(`moving, try ${n + 1}: from ${say(from)}, meant ${say(view)}, got ${say(got)}, wheel ${this.way}, turns ${turns.length}`);
       // Only a clear step the wrong way counts, and never once it has come right: a page too busy to have moved yet looks the same by a hair
       // (1 Jan 2027: the whiteboard then zoomed in on the new drawing instead of showing them all).
       if (off(got) < NEAR * 2) { this.proven = true; return got; }
       if (!this.proven && wentBack(from, view, got)) this.way = -this.way;
     }
+    // Close enough to draw there; anything else would paint across the page and its bars, so nothing is painted.
+    if (Math.abs(this.now.k - to.k) > 0.03 || Math.hypot(this.now.sx - to.sx, this.now.sy - to.sy) * to.k > ASTRAY) throw new Error("the whiteboard in Safari did not go to its place");
     return this.now;
   }
 

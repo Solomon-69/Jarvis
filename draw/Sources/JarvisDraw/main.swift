@@ -90,11 +90,12 @@ func draw(_ data: Data, _ style: PainterStyle?) {
     let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
     if sheet { spot = (NSRect(origin: corner, size: CGSize(width: subject.width, height: subject.height)), nil); say("size", ["w": subject.width, "h": subject.height]) }
     guard board.ready(within: 25) else { say("error", ["why": board.missing == nil ? "board" : "offline", "page": board.missing ?? board.mood]); return }
-    if stopped { return }
+    // Always an answer: whoever asked waits for it (1 Jan 2027: a drawing whose place was never found stood at "Drawing" for good).
+    if stopped { say("stopped", ["strokes": 0]); return }
     if sheet { // no stroke before the page lies still and its place there is known
         let end = Date().addingTimeInterval(40)
         while !DispatchQueue.main.sync(execute: { spot?.at != nil }), !stopped, Date() < end { usleep(10_000) }
-        if stopped { return }
+        if stopped { say("stopped", ["strokes": 0]); return }
         guard Date() < end else { say("error", ["why": "place"]); return }
     }
     var limits = Hand.Limits()

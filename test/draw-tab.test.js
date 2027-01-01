@@ -27,7 +27,7 @@ function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0,
     p.chosen = list.map((e) => ({ ...e, id: `${e.id}-${++p.pastes}`, x: e.x + dx, y: e.y + dy })); p.elements.push(...p.chosen);
   };
   const copy = () => (p.slow-- > 0 ? null : p.chosen.length ? gistOf(text(p.chosen)) : null);
-  const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []),
+  const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []), full: () => { const { k, sx, sy } = p.view; p.fulls = (p.fulls ?? 0) + 1; p.view = { k: 1, sx: sx + p.at.X - p.at.X / k, sy: sy + p.at.Y - p.at.Y / k }; },
     remove: () => { p.removed.push(...p.chosen); p.elements = p.elements.filter((e) => !p.chosen.includes(e)); p.chosen = []; } };
   p.post = async ({ steps = [], screen, idle }) => {
     if (idle) return String(p.idle ?? 60);
@@ -37,7 +37,7 @@ function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0,
       if (front() !== "com.apple.Safari") throw new Error(`front-lost:${front()}:`);
       if (what === "key") keys[a]();
       else if (what === "to") p.at = { X: a, Y: b };
-      else if (what === "turn") p.view = c ? zoomed(p.view, b, p.at) : rolled(p.view, a, b);
+      else if (what === "turn") p.view = p.odd?.(p.view) ? { ...p.view, k: p.view.k + 0.01 } : c ? zoomed(p.view, b, p.at) : rolled(p.view, a, b);
       else if (what === "probe") {
         p.at = { X: a, Y: b }; paste([{ id: c, type: "rectangle", x: 0, y: 0, width: 1, height: 1, customData: { jarvis: { probe: c } } }]);
         const g = copy().probes[0]; if (!keep) keys.remove(); out.push({ X: a, Y: b, x: g.x, y: g.y });
@@ -261,4 +261,25 @@ test("the scripts for the tab compile in the worker that runs them (macOS)", { s
   await seenTab({ script: async (s) => { sent.push(s); return ""; } });
   assert.equal(sent.length, 2);
   for (const s of sent) assert.equal(await applescript(s.replace(/^tell application "Safari"$/m, 'if false then\n$&') + "\nend if\nreturn 7"), "7");
+});
+
+// 1 January 2027: the first drawing was painted at 375 %, across the whole window, because the page did not follow the wheel above full size.
+test("a page that is zoomed in goes to full size by its own key, and then to its place", async () => {
+  const p = page({ view: { k: 1.33, sx: -312, sy: -312 } }), sheet = sheetOn(p); p.odd = (v) => v.k > 1.005;
+  await sheet.open();
+  const got = await sheet.go({ x: 0, y: 0, w: 1160, h: 768 });
+  assert.equal(p.fulls, 1); assert.ok(got.k <= 1, `${got.k}`);
+});
+test("nothing is painted on a page that does not go to its place", async () => {
+  const p = page({ view: { k: 0.9, sx: 900, sy: 900 } }), sheet = sheetOn(p); p.odd = () => true;
+  await sheet.open();
+  await assert.rejects(sheet.go({ x: 0, y: 0, w: 1160, h: 768 }), /did not go to its place/);
+});
+// 1 January 2027: a whiteboard full of drawings answered late, and Jarvis hung at "Drawing a teapot".
+test("a busy page is asked again until it answers, and a helper that is stopped before its first stroke says so", async () => {
+  const p = page(), sheet = sheetOn(p), look = sheet.look.bind(sheet); let asked = 0;
+  await sheet.open(); sheet.now = null; sheet.look = async () => (++asked < 4 ? null : look());
+  assert.ok((await sheet.go({ x: 0, y: 0, w: 1160, h: 768 })).k > 0); assert.ok(asked >= 4);
+  const swift = readFileSync(new URL("../draw/Sources/JarvisDraw/main.swift", import.meta.url), "utf8"); // it answers on every way out: Jarvis waits for it
+  assert.doesNotMatch(swift, /if stopped \{ return \}/);
 });
