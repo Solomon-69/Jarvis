@@ -11,6 +11,9 @@ import { readLayout } from "../executor/layout.js";
 import { areaOf, gistOf, glide, viewFor, viewOf, wentBack, zoomFor } from "./sheet.js";
 
 const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", LOOK_MS = 5000, LOAD_MS = 20_000, BUSY_MS = 15_000, TRIES = 6, ASTRAY = 40;
+const PACE = 0.014, SLOWEST = 0.06, GLIDE_S = 1.2, BY_KEYS = 2; // seconds between two turns of the wheel; from this try on the page zooms by its keys
+/** What this Mac's page keeps up with, learned from its first miss. */
+const speed = { pace: PACE };
 const USUAL = { w: 1160, h: 768 }, SMALL = 0.7; // a picture as Jarvis makes them; a window that shows it smaller than this is made larger
 const AWAY_MS = 20_000; // so long the user may look at something else before the tab comes forward again for the last step
 const QUIET_S = 2; // and so long nobody may have typed before it does
@@ -201,8 +204,8 @@ export class Sheet {
   }
 
   async steps(steps, more = {}) {
-    this.keys ??= await this.layout().then((l) => ({ ...Object.fromEntries(Object.entries(KEYS).map(([n, s]) => [n, parseKey(s, l)])), full: [82, 0x100000] })); // the 0 of the number pad: the same on every layout
-    return JSON.parse(String(await this.post({ app: SAFARI, keys: this.keys, pace: 0.014, steps, ...more })) || "[]");
+    this.keys ??= await this.layout().then((l) => ({ ...Object.fromEntries(Object.entries(KEYS).map(([n, s]) => [n, parseKey(s, l)])), full: [82, 0x100000], smaller: [78, 0x100000] })); // the 0 and the minus of the number pad: the same on every layout
+    return JSON.parse(String(await this.post({ app: SAFARI, keys: this.keys, pace: PACE, steps, ...more })) || "[]");
   }
   get area() { return areaOf(this.win); }
   get middle() { const a = this.area; return { X: Math.round(a.X + a.W / 2), Y: Math.round(a.Y + a.H / 2) }; }
@@ -269,30 +272,44 @@ export class Sheet {
     return { ...all, count: all.count - 1, size: all.count === 1 ? 0 : all.size, probes };
   }
 
-  /** One smooth movement to where `place` lies in the middle, as large as fits. Returns the view, measured. */
+  /**
+   * One smooth movement to where `place` lies in the middle, as large as fits. Returns the view, measured.
+   * A page full of strokes paints slower than the wheel turns, and Safari then adds the waiting turns up into one. Sliding survives that, zooming does not:
+   * the page zooms a tenth at most for each, or even the wrong way (1 Jan 2027: 84 % became 113 % instead of 38 %). So after a miss the wheel turns
+   * slower, also for the next drawings, and after the second the page zooms by its own keys, which are never added up, and only slides by the wheel.
+   */
   async go(place, steps = 40) {
-    const at = this.middle, to = viewFor(place, this.area);
+    const at = this.middle;
+    let to = viewFor(place, this.area);
     if (!this.now) await this.sure();
     for (let n = 0; n < TRIES; n++) {
       // Larger than full size the page does not follow the wheel evenly (1 Jan 2027: it went from 133 % to 181 % instead of to 82 %), so it goes to full size
-      // by its own key first. The same when the wheel did not bring it there.
-      if (this.now.k > 1.005 && to.k < this.now.k || n === 3) { await this.steps([["key", "out"], ["to", at.X, at.Y], ["key", "full"], ["wait", 0.15]]); await this.sure(); }
-      const from = this.now, { turns, view } = glide(from, to, at, n ? 12 : steps);
+      // by its own key first.
+      if (n >= BY_KEYS) to = await this.byKeys(place, at);
+      else if (this.now.k > 1.005 && to.k < this.now.k) { await this.steps([["key", "out"], ["to", at.X, at.Y], ["key", "full"], ["wait", 0.15]]); await this.sure(); }
+      const from = this.now, { turns, view } = glide(from, to, at, Math.min(n ? 12 : steps, Math.max(12, Math.round(GLIDE_S / speed.pace))));
       if (!turns.length) return from;
-      await this.steps([["key", "out"], ["to", at.X, at.Y], ...turns.map(([x, y, zoom]) => ["turn", x * this.way, y * this.way, zoom ? 1 : 0]), ["wait", 0.12]]);
+      await this.steps([["key", "out"], ["to", at.X, at.Y], ...turns.map(([x, y, zoom]) => ["turn", x * this.way, y * this.way, zoom ? 1 : 0]), ["wait", 0.12]], { pace: speed.pace });
       const got = await this.sure();
       // A Mac on which the wheel counts the other way round shows it here: the page went away from the place instead of to it.
       const off = (v) => Math.hypot((v.sx - view.sx) * view.k, (v.sy - view.sy) * view.k) + Math.abs(v.k - view.k) * 1000;
       const say = (v) => `${Math.round(v.k * 100)}% ${Math.round(v.sx)},${Math.round(v.sy)}`;
-      if (off(got) >= NEAR * 2) this.log(`moving, try ${n + 1}: from ${say(from)}, meant ${say(view)}, got ${say(got)}, wheel ${this.way}, turns ${turns.length}`);
+      if (off(got) >= NEAR * 2) this.log(`moving, try ${n + 1}: from ${say(from)}, meant ${say(view)}, got ${say(got)}, wheel ${this.way}, turns ${turns.length}, pace ${speed.pace}`);
       // Only a clear step the wrong way counts, and never once it has come right: a page too busy to have moved yet looks the same by a hair
       // (1 Jan 2027: the whiteboard then zoomed in on the new drawing instead of showing them all).
       if (off(got) < NEAR * 2) { this.proven = true; return got; }
       if (!this.proven && wentBack(from, view, got)) this.way = -this.way;
+      else speed.pace = Math.min(SLOWEST, speed.pace * 3);
     }
     // Close enough to draw there; anything else would paint across the page and its bars, so nothing is painted.
     if (Math.abs(this.now.k - to.k) > 0.03 || Math.hypot(this.now.sx - to.sx, this.now.sy - to.sy) * to.k > ASTRAY) throw new Error("the whiteboard in Safari did not go to its place");
     return this.now;
+  }
+  /** The zoom by the page's own keys, in tenths, so that `place` fits. Returns where the page has to slide to. */
+  async byKeys(place, at) {
+    const tenths = Math.min(9, Math.ceil((1 - zoomFor(place, this.area)) * 10 - 1e-6));
+    await this.steps([["key", "out"], ["to", at.X, at.Y], ["key", "full"], ["wait", 0.15], ...Array.from({ length: tenths }, () => ["key", "smaller"]), ["wait", 0.15]]);
+    return viewFor(place, this.area, (await this.sure()).k);
   }
 
   /**

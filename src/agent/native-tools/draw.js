@@ -5,7 +5,7 @@ import { fetchPicture, findPictures, isOf, named } from "../../drawing/pictures.
 import { design } from "../../drawing/design.js";
 import { pick } from "../../drawing/pick.js";
 import { stockBytes, stockPhoto } from "../../drawing/stock.js";
-import { fromAgency, isClean } from "../../drawing/marks.js";
+import { fromAgency, isClean, isLettered } from "../../drawing/marks.js";
 import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
@@ -76,11 +76,16 @@ export async function choose(board, subject, { signal, find = findPictures, get 
       if (next && !next.picture.company) return next;
     }
   }
+  let second = null; // a poster or a collage, only when there is nothing better; the one who looked at the pictures has refused those already
   for (const p of order.slice(0, TRIES)) {
-    const bytes = await get(p, { signal }).catch(() => null);
-    if (bytes && await isClean(board, p, bytes, { wait: LETTERS_MS, log })) return { picture: p, bytes, ...(meant && { meant }) };
+    const bytes = await get(p, { signal }).catch(() => null), heard = {};
+    if (!bytes || !await isClean(board, p, bytes, { wait: LETTERS_MS, log, heard })) continue;
+    const taken = { picture: p, bytes, ...(meant && { meant }) };
+    if (order.picked || !isLettered(heard.words, whole)) return taken;
+    log?.("drawing: a picture full of lettering, so another one first");
+    second ??= taken;
   }
-  return kept();
+  return second ?? kept();
 }
 
 /** The photos that show it, best first. */
@@ -221,7 +226,7 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
   if (model) { subject = model.subject; place = model.place ?? place; }
-  subject = String(subject ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  subject = String(subject ?? "").replace(/\s+/g, " ").trim().replace(/^(?:(?:an?|the|some) )+(?=(?:an?|the|some) )/i, "").slice(0, 120); // "a, um, an octopus"
   if (!subject && anew) { subject = rt.askedToDraw?.subject ?? ""; shape ??= rt.askedToDraw?.shape; }
   if (!subject) return { text: "error: say what to draw" };
   if (UNFIT.test(subject)) return { text: "error: that is nothing Jarvis draws; suggest something else" };

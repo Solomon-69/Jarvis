@@ -60,3 +60,12 @@ test("an agency's name is seen in an address, however its words are joined", () 
   for (const n of ["Saguaro_Cactus_Adobe_Stock_by_Someone-scaled.jpg", "cactus-getty-images-1.jpg", "x%20shutter%20stock.jpg", "a+stock+photo.png"]) assert.ok(fromAgency({ url: `https://a.org/${n}` }), n);
   for (const n of ["livestock-farm.jpg", "rolling-stock.jpg", "Stockholm_photo.jpg", "woodstock.jpg"]) assert.ok(!fromAgency({ url: `https://a.org/${n}` }), n);
 });
+
+// 1 January 2027: "a red tractor" became a poster, "50 years, red row crop tractors", with four tractors on it.
+test("a poster or a collage is only drawn after when nothing better is there, or when lettering was asked for", async () => {
+  const find = async () => [1, 2].map((n) => ({ title: `Tractor ${n}`, url: `${n}`, score: 3 - n, from: "x.org" })), get = async (p) => Buffer.from(`photo ${p.url}`);
+  const poster = ["50 YEARS", "RED ROW CROP TRACTORS"], one = (all) => board((p) => ({ words: all || p === "photo 1" ? poster : ["FARMALL"] }));
+  assert.equal((await choose(one(false), "a red tractor", { find, get })).picture.url, "2");
+  assert.equal((await choose(one(true), "a red tractor", { find, get })).picture.url, "1");
+  assert.equal((await choose(one(false), "a tractor poster", { find, get })).picture.url, "1");
+});

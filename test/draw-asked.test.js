@@ -54,7 +54,7 @@ test("the AI is given the drawing tool alone, and told never to make the picture
 test("without a good picture it thinks one up; when that fails too it says so without a word about photos", async () => {
   let asked = 0;
   const board = () => ({ closed: false, tell() {}, ready: Promise.resolve(), next: async () => null, on() {} }), rt = { designer: { ask: async () => { asked++; return ""; } } };
-  for (const subject of ["a clockwork tiger", "a dragon"]) assert.match((await runDraw({ subject }, { rt, program: "x", open: board, find: async () => [], get: async () => null })).text, /^error: I can't draw (?:clockwork tiger|dragon) well enough right now/);
+  for (const subject of ["a clockwork tiger", "a dragon", "a an dragon"]) assert.match((await runDraw({ subject }, { rt, program: "x", open: board, find: async () => [], get: async () => null })).text, /^error: I can't draw (?:clockwork tiger|dragon) well enough right now/);
   assert.equal(asked, 2);
 });
 

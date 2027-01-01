@@ -27,9 +27,9 @@ function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0,
     p.chosen = list.map((e) => ({ ...e, id: `${e.id}-${++p.pastes}`, x: e.x + dx, y: e.y + dy })); p.elements.push(...p.chosen);
   };
   const copy = () => (p.slow-- > 0 ? null : p.chosen.length ? gistOf(text(p.chosen)) : null);
-  const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []), full: () => { const { k, sx, sy } = p.view; p.fulls = (p.fulls ?? 0) + 1; p.view = { k: 1, sx: sx + p.at.X - p.at.X / k, sy: sy + p.at.Y - p.at.Y / k }; },
+  const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []), smaller: () => { const { k, sx, sy } = p.view, n = Math.max(0.1, Math.round((k - 0.1) * 1e6) / 1e6); p.view = { k: n, sx: sx + 735 / n - 735 / k, sy: sy + 476 / n - 476 / k }; p.smaller = (p.smaller ?? 0) + 1; }, full: () => { const { k, sx, sy } = p.view; p.fulls = (p.fulls ?? 0) + 1; p.view = { k: 1, sx: sx + p.at.X - p.at.X / k, sy: sy + p.at.Y - p.at.Y / k }; },
     remove: () => { p.removed.push(...p.chosen); p.elements = p.elements.filter((e) => !p.chosen.includes(e)); p.chosen = []; } };
-  p.post = async ({ steps = [], screen, idle }) => {
+  p.post = async ({ steps = [], screen, idle, pace }) => {
     if (idle) return String(p.idle ?? 60);
     if (screen) return "[0,33,1470,919]";
     const out = [];
@@ -37,6 +37,7 @@ function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0,
       if (front() !== "com.apple.Safari") throw new Error(`front-lost:${front()}:`);
       if (what === "key") keys[a]();
       else if (what === "to") p.at = { X: a, Y: b };
+      else if (what === "turn" && c && p.merges?.(pace)) p.view = (p.lost = !p.lost) ? p.view : zoomed(p.view, b, p.at); // two turns became one
       else if (what === "turn") p.view = p.odd?.(p.view) ? { ...p.view, k: p.view.k + 0.01 } : c ? zoomed(p.view, b, p.at) : rolled(p.view, a, b);
       else if (what === "probe") {
         p.at = { X: a, Y: b }; paste([{ id: c, type: "rectangle", x: 0, y: 0, width: 1, height: 1, customData: { jarvis: { probe: c } } }]);
@@ -274,6 +275,18 @@ test("nothing is painted on a page that does not go to its place", async () => {
   const p = page({ view: { k: 0.9, sx: 900, sy: 900 } }), sheet = sheetOn(p); p.odd = () => true;
   await sheet.open();
   await assert.rejects(sheet.go({ x: 0, y: 0, w: 1160, h: 768 }), /did not go to its place/);
+});
+// 1 January 2027: with three drawings on it the page added the waiting turns of the wheel up into one, and the fourth drawing was never begun.
+test("a full page that loses turns of the wheel still comes to its place: slower first, then by its own keys", async () => {
+  const far = { x: 0, y: 0, w: 2400, h: 1616 };
+  const busy = page({ elements: picture() }), one = sheetOn(busy); await one.open();
+  busy.merges = (pace) => pace < 0.03;
+  const a = await one.go(far);
+  assert.ok(Math.abs((1200 + a.sx) * a.k - one.middle.X) < 3); assert.equal(busy.smaller, undefined);
+  const worse = page({ elements: picture() }), two = sheetOn(worse); await two.open();
+  worse.merges = () => true;
+  const b = await two.go(far);
+  assert.ok(worse.smaller > 0); assert.ok(Math.abs((1200 + b.sx) * b.k - two.middle.X) < 3); assert.ok(2400 * b.k <= two.area.W);
 });
 // 1 January 2027: a whiteboard full of drawings answered late, and Jarvis hung at "Drawing a teapot".
 test("a busy page is asked again until it answers, and a helper that is stopped before its first stroke says so", async () => {

@@ -22,14 +22,19 @@ export function markIn(lines) {
   return null;
 }
 
+/** A poster, a collage or a page with a headline: much lettering that nobody asked for (1 January 2027: "a red tractor" became a poster with four tractors). */
+const WRITTEN = /\b(?:posters?|signs?|signposts?|billboards?|covers?|books?|newspapers?|magazines?|maps?|menus?|logos?|labels?|letters?|stamps?|tickets?|banners?|calendars?|diagrams?|charts?|shops?|stores?|memes?|comics?)\b/i;
+export const isLettered = (lines, subject) => !WRITTEN.test(plain(subject)) && (lines ?? []).flatMap((l) => plain(l).match(/[\p{L}\p{N}]{3,}/gu) ?? []).length >= 4;
+
 /** True when the picture is clean. One that could not be read in time is only taken from the free stores, never from the open web. */
-export async function isClean(board, picture, bytes, { wait, log } = {}) {
+export async function isClean(board, picture, bytes, { wait, log, heard = {} } = {}) {
   const answer = board.next("letters");
   board.tell({ letters: bytes.toString("base64") });
   let timer;
   const { words } = await Promise.race([answer, new Promise((ok) => { timer = setTimeout(ok, wait, {}); })]);
   clearTimeout(timer);
   if (!Array.isArray(words)) { if (picture.web) log?.("drawing: its letters could not be read, so this picture from the web is left"); return !picture.web; }
+  heard.words = words;
   const mark = markIn(words);
   if (mark) log?.(`drawing: left a picture with a watermark: “${mark.slice(0, 60)}”`);
   return !mark;
