@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { pasteStyled, styledPage } from "../src/fast/styled.js";
 import { isMarked } from "../src/agent/native-tools/rich-text.js";
+import { nothingChosen } from "../src/fast/by-hand.js";
 
 test("a heading mark is big and bold, a colour mark is a colour, a size counts for all", () => {
   const big = styledPage("{blue: # Museums in Porto}");
@@ -23,4 +24,10 @@ test("what was on the clipboard comes back, also when the paste fails", async ()
 test("only a text with marks is a page with a look", () => {
   for (const t of ["# Title\nwords", "| a | b |\n| 1 | 2 |", "**bold**", "{red: words}"]) assert.ok(isMarked(t), t);
   for (const t of ["Dear Paul,\nthank you", "# ", "2 * 3 * 4", "{note}"]) assert.ok(!isMarked(t), t);
+});
+
+test("a page without a cursor is told apart from one with it", () => {
+  const top = "13 element Description: format\n", bar = "\n33 radio button Description: Format, Help: Show or hide, Value: 1";
+  assert.ok(nothingChosen(`${top}14 text Value: Nothing selected.${bar}`));
+  assert.ok(!nothingChosen(`${top}14 pop up button Value: Helvetica${bar}`)); assert.ok(!nothingChosen(`33 radio button Description: Format, Value: 0`)); assert.ok(!nothingChosen(""));
 });

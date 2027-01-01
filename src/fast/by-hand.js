@@ -53,6 +53,9 @@ async function isThere(run, app, name, again) {
  * is Notes' own "Body", for whoever has set new notes to begin with something else. */
 export const titled = (said) => { const [first, ...rest] = said.split("\n"); return rest.length ? [{ type: first }, { key: "return" }, { key: "cmd+shift+b" }, { type: rest.join("\n") }] : [{ type: said }]; };
 
+/** Apple's own page apps with their format panel open and nothing to format in it: no cursor and nothing chosen. Without the panel it cannot be told. */
+export const nothingChosen = (tree) => /radio button .*Value: 1\b/.test(tree) && /element Description: \S/.test(tree) && !/^\s*\d+ (?:pop ?up button|combo ?box|text field|stepper|incrementor|slider|colou?r well)\b/im.test(String(tree));
+
 const BOX_MS = 8000; // Calendar starts, reads the file and asks
 const HAND = {
   /** A note of its own. The fixed rule lets text only into a note that is still empty, so a "New Note" that did nothing harms no other note. */
@@ -90,6 +93,8 @@ const HAND = {
     if (typeof text !== "string" || !text) return null;
     if (action === "styled") {
       const to = app || "Pages";
+      // Keys alone do not put the cursor into a page that was just opened: the heading landed in a box of its own under the table (1 Jan 2027).
+      if (/^(?:pages|numbers|keynote)\b/i.test(to) && nothingChosen(await run.rt?.engine?.x?.ax?.(to).catch(() => ""))) return { text: `error: no cursor is in the page of ${to}, so nothing was put in. Click into the text there first (observe with picture shows where), go to the place (cmd+up: the top), then do this again` };
       await pasteStyled(text, size, () => steps(run, to, [{ key: "cmd+v" }]));
       return { text: `ok: “${unmarked(text).replace(/^#+\s*/gm, "").slice(0, 80)}” was put in at the cursor in ${to} with that look` };
     }
