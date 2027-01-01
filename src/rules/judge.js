@@ -110,7 +110,7 @@ export function judgeKey(key, probe = {}, said = [], app = "") {
   if (AI_TOOLS.test(id) && shift && last === "tab") return no("ai", `pressing ${key}, which changes how much it may do by itself`);
   const stranger = uninvited(id, said, `pressing ${key}`);
   if (stranger) return stranger;
-  if (cmd && alt && last === "d" && !W.asked(said, /\bdock\b/i)) return no("mac", `pressing ${key}, which hides or shows the Dock`);
+  if (cmd && alt && last === "d" && !W.asked(said, /\bdock\b|\b(?:show|hide|keep) the docs?\b/i)) return no("mac", `pressing ${key}, which hides or shows the Dock`);
   // Meant for Excalidraw ("send to back"), cmd+alt+[ took the window twice into the user's own tab groups (new-4, 27 Dec 2026).
   const typing = ["AXTextArea", "AXTextField", "AXComboBox"].includes(probe.role);
   if (/safari/.test(id) && cmd && ((alt && ["[", "]"].includes(last)) || (shift && !typing && ["up", "down"].includes(last))) && !W.asked(said, /\btab groups?\b/i)) return no("groups", `pressing ${key}`);

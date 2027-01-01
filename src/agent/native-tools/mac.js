@@ -192,7 +192,7 @@ const setting = (read, write, on, off, names) => async ({ state }, { run, rt }) 
 };
 const pref = (domain, key) => async (run) => /^(?:1|true|yes)$/i.test(await run("/usr/bin/defaults", ["read", domain, key]).catch(() => "0"));
 const dockHides = pref("com.apple.dock", "autohide");
-const dock = setting(dockHides, (_run, _v, rt) => systemKey(2, ["cmd", "alt"], rt), "The Dock hides by itself.", "The Dock stays on the screen.", /\bdock\b/i); // its own shortcut
+const dock = setting(dockHides, (_run, _v, rt) => systemKey(2, ["cmd", "alt"], rt), "The Dock hides by itself.", "The Dock stays on the screen.", /\bdock\b|\b(?:show|hide|keep) the docs?\b/i); // its own shortcut
 const stageManager = setting(pref("com.apple.WindowManager", "GloballyEnabled"), (run, v) => run("/usr/bin/defaults", ["write", "com.apple.WindowManager", "GloballyEnabled", "-bool", String(v)]), "Stage Manager is on.", "Stage Manager is off.");
 const hiddenFiles = setting(pref("com.apple.finder", "AppleShowAllFiles"), async (run, v, rt) => {
   if ((await frontApp().catch(() => null))?.bundle === "com.apple.finder") await systemKey(47, ["cmd", "shift"], rt);
