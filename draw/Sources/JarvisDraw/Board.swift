@@ -21,7 +21,7 @@ private final class Cover: NSView {
     override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
 }
 
-final class Board: NSObject, NSWindowDelegate {
+final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
     /// How far the page reaches past the window: left (the tools' panel and the colours that open beside it), top (the tools), right and bottom (zoom, help).
     static let past = NSEdgeInsets(top: 116, left: 460, bottom: 70, right: 60)
     private static let address = URL(string: "https://excalidraw.com")!
@@ -106,7 +106,18 @@ final class Board: NSObject, NSWindowDelegate {
         }
         // Nothing behind the round corners: a white sheet there showed as white corners and bars round the board (Solomon, 31 Dec 2026).
         if hidden { window.order(.below, relativeTo: 0) } else { window.orderFrontRegardless() }
+        page.navigationDelegate = self
         page.load(URLRequest(url: Self.address))
+    }
+
+    /// Why the page did not come, once asking again did not help either. Without it a Mac with no internet waited 25 seconds for nothing (1 Jan 2027).
+    private(set) var missing: String?
+    private var asked = 1
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        guard asked < 3 else { missing = error.localizedDescription; return }
+        asked += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in page.load(URLRequest(url: Self.address)) }
     }
 
     /// Command W closes the window like its red button. That needs a menu, and to be the app in use: otherwise the key would close something of another app.
@@ -381,7 +392,7 @@ final class Board: NSObject, NSWindowDelegate {
 
     /// Ready to draw: the page is there, the tool stays chosen after a stroke, edges are sharp and straight, shapes have no outline.
     func ready(within seconds: Double) -> Bool {
-        guard until(seconds, { ask("!!document.querySelector('[data-testid=toolbar-rectangle]')") == "true" && !state("isLoading").hasPrefix("t") }) else { return false }
+        guard until(seconds, { missing != nil || ask("!!document.querySelector('[data-testid=toolbar-rectangle]')") == "true" && !state("isLoading").hasPrefix("t") }), missing == nil else { return false }
         if began == nil { began = (state("scrollX"), state("scrollY")) }
         clearOrb()
         choose(.rectangle)

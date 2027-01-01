@@ -123,7 +123,7 @@ async function finish(rt, it, signal, at = null) {
   if (e.event === "done") { rt.drawn = Object.assign(it, { at: Date.now() }); if (it.failed) return { app: "Drawing", text: it.asked && it.other ? `error: ${it.failed}` : `ok: ${it.asked ? (it.did ? "Done." : "") : `Here is ${spoken(it.subject)}${manner(it.style)}.`} ${it.failed}` }; if (it.asked) return { app: "Drawing", text: "ok: Done." }; }
   if (e.event === "done") return { app: "Drawing", text: `ok: Here is ${spoken(it.subject)}${manner(it.style)}.` };
   if (it.board.crashed) return { crashed: true, text: CRASHED };
-  return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : `error: the drawing could not be finished (${e.why ?? e.event})` };
+  return { app: "Drawing", text: e.event === "closed" ? "error: the drawing window was closed before the picture was finished" : e.why === "offline" || e.why === "board" ? NO_PAGE : `error: the drawing could not be finished (${e.why ?? e.event})` };
 }
 
 /** "Give him a hat", said when the drawing was finished: only that part is drawn again. */
@@ -147,6 +147,7 @@ async function pictureOf(it) {
   return pictures?.[0] ? Buffer.from(pictures[0], "base64") : it.bytes;
 }
 
+const NO_PAGE = "error: I can't reach the page I draw on, excalidraw.com, so I can't draw right now; check the internet and ask me again";
 const CRASHED = "error: the drawing program stopped by itself, twice; ask me again, and if it happens again install Jarvis anew";
 /** A drawing program that broke down is started once more; nothing else is tried twice, and every reason stands in the log. */
 export async function runDraw(args = {}, o = {}) {

@@ -36,6 +36,15 @@ test("a window the user closed is not opened again", async () => {
   assert.equal(w.started.length, 1); assert.match(r.text, /window was closed/);
 });
 
+test("the drawing page that cannot be reached is told in plain words", async () => {
+  for (const why of ["offline", "board"]) {
+    const w = setup((c) => c.stdin.on("data", (d) => { // what it was told: the small pictures first, then the one to draw
+      c.stdout.write(`${JSON.stringify(/"look"/.test(d) ? { event: "looked", scores: [1] } : { event: "error", why })}\n`);
+    })), r = await runDraw(SAID, w.o);
+    assert.match(r.text, /^error: I can't reach the page I draw on/, why);
+  }
+});
+
 test("no program, no internet and busy photo sites are told each in their own words", async () => {
   const w = setup(() => {}), NONE = { subject: "a clockwork dragon walking" }, none = (m) => async (_s, { failed }) => { failed.push(m, m); return []; };
   assert.match((await runDraw(SAID, { ...w.o, program: null })).text, /program is missing/);

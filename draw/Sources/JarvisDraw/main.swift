@@ -53,7 +53,7 @@ func draw(_ data: Data, _ style: PainterStyle?) {
     stopped = false
     board.tight(empty: true)
     guard let subject = Subject(data: data, room: Place.room(frame.size, side)) else { say("error", ["why": "picture"]); return }
-    guard board.ready(within: 25) else { say("error", ["why": "board", "page": board.mood]); return }
+    guard board.ready(within: 25) else { say("error", ["why": board.missing == nil ? "board" : "offline", "page": board.missing ?? board.mood]); return }
     if stopped { return }
     var limits = Hand.Limits()
     if let n = option("strokes").flatMap({ Int($0) }) { limits.strokes = n }
