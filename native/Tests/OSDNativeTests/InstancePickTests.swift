@@ -73,4 +73,11 @@ final class InstancePickRegisteredTests: XCTestCase {
         XCTAssertFalse(InstancePick.sameBundle(URL(fileURLWithPath: "/Applications/A.app"), URL(fileURLWithPath: "/Users/x/Applications/A.app")))
         XCTAssertFalse(InstancePick.sameBundle(nil, URL(fileURLWithPath: "/Applications/A.app")))
     }
+
+    func testTheOneNearestTheFrontWinsBetweenEquals() {
+        let back = InstanceCandidate(pid: 1, regular: false, hasWindow: true, depth: 1)
+        let front = InstanceCandidate(pid: 2, regular: false, hasWindow: true, depth: 0)
+        XCTAssertEqual(InstancePick.best([back, front]), 1)
+        XCTAssertEqual(InstancePick.best([front, back]), 0)
+    }
 }

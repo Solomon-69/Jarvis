@@ -6,7 +6,8 @@ import Foundation
 /// a tool started) beside the one the user installed. The order NSWorkspace lists them in is
 /// arbitrary. The user means the one with a Dock icon at the location LaunchServices opens for that
 /// bundle id, so candidates rank by: regular activation policy, then that registered copy, then an
-/// on-screen window, then not hidden, then list order.
+/// on-screen window, then not hidden, then the window nearest the front (two drawings open: the one
+/// the user sees), then list order.
 public struct InstanceCandidate: Equatable {
     public let pid: Int32
     public let regular: Bool
@@ -14,13 +15,16 @@ public struct InstanceCandidate: Equatable {
     public let hidden: Bool
     /// The process runs the copy LaunchServices resolves for its bundle id.
     public let registered: Bool
+    /// How many windows lie before its foremost one; Int.max when it has none on the screen.
+    public let depth: Int
 
-    public init(pid: Int32, regular: Bool, hasWindow: Bool, hidden: Bool = false, registered: Bool = false) {
+    public init(pid: Int32, regular: Bool, hasWindow: Bool, hidden: Bool = false, registered: Bool = false, depth: Int = .max) {
         self.pid = pid
         self.regular = regular
         self.hasWindow = hasWindow
         self.hidden = hidden
         self.registered = registered
+        self.depth = depth
     }
 }
 
@@ -31,7 +35,7 @@ public enum InstancePick {
         var bestScore = -1
         for (i, c) in candidates.enumerated() {
             let score = (c.regular ? 8 : 0) + (c.registered ? 4 : 0) + (c.hasWindow ? 2 : 0) + (c.hidden ? 0 : 1)
-            if score > bestScore {
+            if score > bestScore || (score == bestScore && c.depth < candidates[bestIndex ?? i].depth) {
                 bestScore = score
                 bestIndex = i
             }

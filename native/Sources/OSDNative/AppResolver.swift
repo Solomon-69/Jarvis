@@ -169,6 +169,8 @@ enum AppResolver {
     /// location LaunchServices opens for its bundle id, else one with a window (InstancePick).
     private static func pick(_ apps: [NSRunningApplication]) -> NSRunningApplication? {
         if apps.count < 2 { return apps.first }
+        let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let owners = onScreen.filter { $0[kCGWindowLayer as String] as? Int == 0 }.map { $0[kCGWindowOwnerPID as String] as? pid_t ?? 0 } // front to back
         let candidates = apps.map { app in
             InstanceCandidate(
                 pid: app.processIdentifier,
@@ -177,7 +179,8 @@ enum AppResolver {
                 hidden: app.isHidden,
                 registered: app.bundleIdentifier.map {
                     InstancePick.sameBundle(app.bundleURL, NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0))
-                } ?? false
+                } ?? false,
+                depth: owners.firstIndex(of: app.processIdentifier) ?? .max
             )
         }
         return InstancePick.best(candidates).map { apps[$0] }
