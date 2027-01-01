@@ -57,6 +57,7 @@ final class Board: NSObject, NSWindowDelegate {
     init(frame: NSRect, hidden: Bool, paint: PointerPaint) {
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
+        setup.userContentController.addUserScript(WKUserScript(source: Self.calmer, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         setup.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
         window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
@@ -374,6 +375,17 @@ final class Board: NSObject, NSWindowDelegate {
     private func unsteady() {
         _ = ask("(()=>{const o=window.__jarvisColours;if(o)o.disconnect();window.__jarvisColours=null;for(const e of document.querySelectorAll('[data-jarvis-copy],#jarvis-colours-style'))e.remove();return 1})()")
     }
+
+    /// Excalidraw draws every stroke there is anew, 60 times a second. While Jarvis paints, 20 times are enough: 4,320 strokes instead of 3,604 in the same
+    /// time (measured 1 Jan 2027). At any other time the page keeps its own pace. Jarvis's pointer is not part of the page and stays smooth.
+    private static let calmer = """
+    (()=>{const real=window.requestAnimationFrame.bind(window),undo=window.cancelAnimationFrame.bind(window);let last=0,list=new Map(),on=false,id=-1;window.__jarvisEvery=0;
+    const run=(t)=>{if(performance.now()-last<window.__jarvisEvery-2){real(run);return}last=performance.now();on=false;const now=list;list=new Map();for(const i of [...now.keys()]){const f=now.get(i);if(!f)continue;now.delete(i);current=now;try{f(t)}catch(e){setTimeout(()=>{throw e})}}};let current=list;
+    window.requestAnimationFrame=(f)=>{if(!window.__jarvisEvery&&!on)return real(f);const i=id--;list.set(i,f);if(!on){on=true;real(run)}return i};
+    window.cancelAnimationFrame=(i)=>{if(i<0){list.delete(i);current.delete(i)}else undo(i)}})()
+    """
+    /// `ms`: the least time between two pictures of the page; 0 is its own pace.
+    func frames(every ms: Int) { _ = ask("window.__jarvisEvery=\(ms)") }
 
     /// Excalidraw's offer of its paid plan is not shown.
     private func plain() {

@@ -21,6 +21,9 @@ constexpr float SOFTER = .6f;          // how many of those begin half see-throu
 constexpr float ROUND = .8f;           // how many strokes are ellipses for sure where the picture runs no way
 constexpr float VAGUE = .25f;          // from how clear a direction on there are pen lines
 constexpr float EDGE = 4;              // how much an edge counts against a stroke where the picture has none
+constexpr float SEAM = 3;               // how much a border between two colours counts in calm places where the picture has none
+constexpr float STILL = .5f;            // a picture with more calm places than this (a sky, the sea) is painted for smooth gradients: bands first, borders counted, mist at the end
+constexpr float MIST[] = { 70, 45, 28, 18 }, MISTY = .2f; // after the finest layer the calm places once more, with larger strokes that take the borders away; each one's share of a layer
 constexpr int GLAZES = 6;
 constexpr int TRIES = 5, STARTS = 28, POLISH = 100, ROUNDS = 8;
 
@@ -50,13 +53,31 @@ bool cover(const Stroke &s, float z, int w, int h, vector<Cell> &out, const unsi
   return !out.empty();
 }
 
+/// How much less of borders that the picture does not have is left in calm places with this stroke than without it; below 0 when it makes new ones.
+double seams(const Stroke &s, const Map &m, const vector<Cell> &px) {
+  static thread_local vector<float> cov; if ((int)cov.size() < m.w * m.h) cov.assign(m.w * m.h, 0);
+  for (auto &q : px) cov[q.i] = q.a;
+  const float *W = m.want.data(), *C = m.cur.data(); double g = 0;
+  auto pair = [&](int i, int j) {
+    const float k = min(m.calm[i], m.calm[j]); if (k < .05f) return; const float a = cov[i], b = cov[j]; float t = 0;
+    for (int c = 0; c < 3; c++) { const float p = W[i * 3 + c] - C[i * 3 + c], q = W[j * 3 + c] - C[j * 3 + c], was = p - q, now = was - a * (s.c[c] - C[i * 3 + c]) + b * (s.c[c] - C[j * 3 + c]); t += was * was - now * now; }
+    g += k * k * t; };
+  for (auto &q : px) { const int x = q.i % m.w, y = q.i / m.w; if (x + 1 < m.w) pair(q.i, q.i + 1); if (y + 1 < m.h) pair(q.i, q.i + m.w); if (x > 0 && cov[q.i - 1] == 0) pair(q.i - 1, q.i); if (y > 0 && cov[q.i - m.w] == 0) pair(q.i - m.w, q.i); }
+  for (auto &q : px) cov[q.i] = 0;
+  return g;
+}
 /// Gives the stroke the colour that fits best and says how much nearer the board comes to the picture by it.
-double judge(Stroke &s, float z, const Map &m, vector<Cell> &px) {
+double judge(Stroke &s, float z, const Map &m, vector<Cell> &px, double beat = 0) {
   if (!cover(s, z, m.w, m.h, px, m.used.data())) return s.gain = -1;
   double A = 0, B[3] = { 0, 0, 0 }, E = 0; const float *W = m.want.data(), *C = m.cur.data();
   for (auto &q : px) { const float w = m.weight[q.i], a = q.a; A += w * a * a; for (int c = 0; c < 3; c++) { const float d = W[q.i * 3 + c] - C[q.i * 3 + c], r = d + a * C[q.i * 3 + c]; B[c] += w * a * r; E += w * (d * d - r * r); } }
   double e = 0; for (int c = 0; c < 3; c++) { s.c[c] = clip(B[c] / A, 0, 255); e += A * s.c[c] * s.c[c] - 2 * B[c] * s.c[c]; }
-  s.area = A; double k = 0, n = 0, u[3] = { 0, 0, 0 }, d = 0;
+  s.area = A;
+  if (m.still) {
+    const double plain = (E - e) * z * z; if (plain < beat * .6) return s.gain = -1; // too far behind the best one to win by its edges
+    return s.gain = plain + SEAM * z * seams(s, m, px);
+  }
+  double k = 0, n = 0, u[3] = { 0, 0, 0 }, d = 0;
   for (auto &q : px) { k += m.calm[q.i] * q.a; n += q.a; for (int c = 0; c < 3; c++) u[c] += C[q.i * 3 + c] * q.a; }
   for (int c = 0; c < 3; c++) d += (s.c[c] - u[c] / n) * (s.c[c] - u[c] / n);
   const float w = fabsf(s.x1 - s.x0), h = fabsf(s.y1 - s.y0), round = s.kind == 'l' ? 2 * hypotf(w, h) : (s.kind == 'e' ? 1.57f : 2) * (w + h);
@@ -88,6 +109,27 @@ vector<float> weights(const vector<float> &light, const uint8_t *focus, int W, i
     const double m = mean(S), var = max(0., mean(Q) - m * m);
     calm[y * W + x] = 30 / (var + 30);
     out[y * W + x] = pow(60 / (var + 60), .35) * (focus ? 1 + LOOK * focus[y * W + x] / 255.f : 1);
+  }
+  return out;
+}
+
+constexpr float WASH_SOFT = .02f, WASH_STEP = 2, WASH_THIN = 5; // the bands of the ground: over how much of the sheet they are evened out, how far apart in colour, how narrow
+/// A sky or a wall is laid in first, as a painter does: bands across the whole sheet, so little apart in colour that they run into each other.
+/// Only the calm places count for their colours; the rest is painted over them.
+vector<Stroke> washes(const vector<float> &want, const vector<float> &calm, int W, int H) {
+  vector<array<double, 3>> c(H, { 0, 0, 0 }), even(H); vector<double> n(H, 0);
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { const int i = y * W + x; const double w = pow(calm[i], 4); n[y] += w; for (int q = 0; q < 3; q++) c[y][q] += w * want[i * 3 + q]; }
+  // Each line's colour out of its neighbours', the nearer the more; lines without calm places take what lies on both sides.
+  const double R = H * WASH_SOFT;
+  for (int a = 0; a < H; a++) { double k = 1e-9; array<double, 3> t{ 0, 0, 0 }; for (int b = 0; b < H; b++) { const double d = (a - b) / R, g = 1 / (1 + d * d * d * d); k += n[b] * g; for (int q = 0; q < 3; q++) t[q] += c[b][q] * g; } for (int q = 0; q < 3; q++) even[a][q] = t[q] / k; }
+  vector<Stroke> out;
+  for (int a = 0; a < H;) {
+    int b = a + 1; auto far = [&](int y) { double d = 0; for (int q = 0; q < 3; q++) d = max(d, fabs(even[a][q] - even[y][q])); return d; };
+    while (b < H && (b - a < WASH_THIN || far(b) < WASH_STEP)) b++;
+    if (H - b < WASH_THIN) b = H;
+    Stroke s{ 'r', 0, (float)a, (float)W, (float)b, 0, 1 }; s.gain = 1e20; s.area = (double)(b - a) * W;
+    for (int q = 0; q < 3; q++) s.c[q] = roundf(clip(even[min(H - 1, (a + b) / 2)][q], 0, 255));
+    out.push_back(s); a = b;
   }
   return out;
 }
@@ -148,12 +190,15 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
   if (board) cur.assign(board, board + N * 3);
   vector<float> calm(N), weight = weights(light, focus, W, H, calm), place(where ? N : 0);
   for (int i = 0; i < (int)place.size(); i++) place[i] = where[i] / 255.f;
+  double even = 0; for (float c : calm) even += pow(c, 3);
+  const bool still = !board && !where && even > STILL * N;
   vector<PainterStroke> out; int done = 0, inksUsed = 0; float handX = 0, handY = 0;
   auto put = [&](const Stroke &s, int layer) {
     vector<Cell> px; cover(s, 1, W, H, px, nullptr); for (auto &q : px) for (int c = 0; c < 3; c++) cur[q.i * 3 + c] += q.a * (s.c[c] - cur[q.i * 3 + c]);
     out.push_back(told(s, layer)); done++; };
   auto hand = [&] { const int now = give(context, out.data(), (int)out.size()); out.clear(); if (now >= 0) total = now; return now >= 0; };
-  if (!board) { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return; }
+  if (!board) { Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; double m[3] = { 0, 0, 0 }; for (int i = 0; i < N * 3; i++) m[i % 3] += want[i]; for (int c = 0; c < 3; c++) s.c[c] = roundf(m[c] / N); s.ink = 0; s.gain = 1e30; put(s, 0); if (!hand()) return;
+    if (still) { for (auto &t : washes(want, calm, W, H)) { t.ink = ++inksUsed; put(t, 1); } if (!hand()) return; } }
   // Most of the picture has another light (night, snow, evening): glazes first, as a painter does. A few very large see-through strokes change it as a whole, and what is drawn stays.
   double share = 0; for (float v : place) share += v; if (board && share > N * .5) for (int g = 0; g < GLAZES; g++) {
     Map m = shrink(want, cur, weight, calm, W, H, 8); double before = 0; Stroke top; top.gain = 0; vector<Cell> px;
@@ -165,14 +210,15 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
   }
   double shares = 0; for (int L = 0; L < layers; L++) shares += pow(GROWTH, L);
   if (last) shares += pow(GROWTH, layers) * ENDING;
-  for (int L = 0; L < layers + (last ? 1 : 0); L++) {
-    const bool ending = L == layers; if (ending) for (int i = 0; i < N; i++) weight[i] *= last[i] / 255.f;
-    const float big = ending ? min(FINEST, smallest) : biggest * powf(smallest / biggest, layers > 1 ? (float)L / (layers - 1) : 1);
-    const int z = big > 100 ? 8 : big > 45 ? 4 : big > 18 ? 2 : 1, quota = max(8., (total - done) * (ending ? 1 : pow(GROWTH, L) / shares)); shares -= pow(GROWTH, L);
-    Map m = shrink(want, cur, weight, calm, W, H, z); const int M = m.w * m.h; vector<float> here(where ? M : 0);
+  const int mist = !still ? 0 : (int)(sizeof(MIST) / sizeof(*MIST)); if (mist) shares += pow(GROWTH, layers) * MISTY * mist;
+  for (int L = 0; L < layers + mist + (last ? 1 : 0); L++) {
+    const bool ending = L == layers + mist, misty = !ending && L >= layers; if (ending) for (int i = 0; i < N; i++) weight[i] *= last[i] / 255.f;
+    const float big = ending ? min(FINEST, smallest) : misty ? MIST[L - layers] : biggest * powf(smallest / biggest, layers > 1 ? (float)L / (layers - 1) : 1);
+    const int z = big > 100 ? 8 : big > 45 ? 4 : big > 18 ? 2 : 1, quota = max(8., (total - done) * (ending ? 1 : misty ? pow(GROWTH, layers) * MISTY / max(shares, 1e-9) : pow(GROWTH, L) / shares)); shares -= misty ? pow(GROWTH, layers) * MISTY : pow(GROWTH, L);
+    Map m = shrink(want, cur, weight, calm, W, H, z); m.still = still; const int M = m.w * m.h; vector<float> here(where ? M : 0);
     for (int i = 0; i < (int)here.size(); i++) { float a = 0; for (int q = 0; q < z; q++) for (int p = 0; p < z; p++) a += place[(i / m.w * z + q) * W + i % m.w * z + p]; here[i] = a / (z * z); m.weight[i] *= 1 + 5 * (1 - here[i]); } vector<Stroke> kept; vector<double> sum(M);
     for (int round = 0; round < ROUNDS && (int)kept.size() < quota; round++) {
-      double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } if (where) e *= here[i]; t += e * m.weight[i]; sum[i] = t; }
+      double t = 0; for (int i = 0; i < M; i++) { double e = 0; if (!m.used[i]) for (int c = 0; c < 3; c++) { const double d = m.want[i * 3 + c] - m.cur[i * 3 + c]; e += d * d; } if (where) e *= here[i]; if (misty) e *= m.calm[i] * m.calm[i]; t += e * m.weight[i]; sum[i] = t; }
       if (t <= 0) break;
       vector<vector<Stroke>> pool(T); vector<std::thread> crew; const int each = (quota - kept.size()) * TRIES / T + 8;
       for (int q = 0; q < T; q++) crew.emplace_back([&, q] {
@@ -189,14 +235,14 @@ void painter_change(const uint8_t *rgb, const uint8_t *focus, const uint8_t *las
             Stroke s; s.kind = big <= FORMS && U(0, 1) < runs * .4f ? 'l' : U(0, 1) < ROUND * (1 - runs) ? 'e' : "re"[g() % 2]; s.op = U(0, 1) < (big > FORMS ? SOFTER : SOFT) ? (g() % 2 ? .5f : .3f) : 1; s.wide = 0; const float r = big * U(.15f, .6f);
             if (s.kind == 'l') { s.wide = PEN * (1 << g() % 3); const float d = along + U(-.35f, .35f), l = min(140.f, r * U(.6f, 2)), gx = cosf(d) * l, gy = sinf(d) * l, o = U(-.5f, .5f) * s.wide; s.x0 = cx - gx - sinf(d) * o; s.y0 = cy - gy + cosf(d) * o; s.x1 = cx + gx - sinf(d) * o; s.y1 = cy + gy + cosf(d) * o; }
             else { const float a = big * U(.1f, .6f); s.x0 = cx - r; s.x1 = cx + r; s.y0 = cy - a; s.y1 = cy + a; }
-            fit(s); judge(s, z, m, px); if (s.gain > top.gain) top = s;
+            fit(s); judge(s, z, m, px, top.gain); if (s.gain > top.gain) top = s;
           }
           if (top.gain <= 0) continue;
           for (int k = 0, idle = 0; k < POLISH * 3 && idle < POLISH; k++, idle++) {
             Stroke s = top; const float r = max<float>(z, big * (idle < POLISH / 3 ? .15f : .04f)); const int c = g() % 10;
             if (c < 3) { s.x0 += U(-r, r); s.y0 += U(-r, r); } else if (c < 6) { s.x1 += U(-r, r); s.y1 += U(-r, r); } else if (c < 9) { const float a = U(-r, r), b = U(-r, r); s.x0 += a; s.x1 += a; s.y0 += b; s.y1 += b; }
             else if (g() % 2) s.op = s.op == 1 ? .5f : s.op == .5f ? (g() % 2 ? 1 : .3f) : .5f; else if (s.kind == 'l') s.wide = PEN * (1 << g() % 3);
-            fit(s); if (judge(s, z, m, px) > top.gain) { top = s; idle = 0; }
+            fit(s); if (judge(s, z, m, px, top.gain) > top.gain) { top = s; idle = 0; }
           }
           pool[q].push_back(top);
         } });

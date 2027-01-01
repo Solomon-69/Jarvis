@@ -73,7 +73,9 @@ func draw(_ data: Data, _ style: PainterStyle?) {
 /// Draws what there is to draw, and says how it went. `past`: changes already told of.
 func run(_ h: Hand, _ began: Date) {
     board.tight(empty: false) // a change to a drawing that was handed over
+    board.frames(every: 50)
     let subject = h.subject, whole = h.draw()
+    board.frames(every: 0)
     DispatchQueue.main.async { board.arrow.hide() }
     let seconds = (Date().timeIntervalSince(began) * 10).rounded() / 10
     say(whole ? "done" : "stopped", ["strokes": h.drawn, "there": board.strokesThere, "again": h.lost, "colours": h.colours, "seconds": seconds, "spent": board.spent.mapValues { Int($0 * 1000) }, "missed": board.missed.sorted(), "warning": board.warning])
