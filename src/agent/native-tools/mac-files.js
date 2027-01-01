@@ -10,7 +10,8 @@ import { platform } from "../../platform/index.js";
 import { setSubject, subject } from "../subject.js";
 import { compare, doubles } from "./folders.js";
 import { freshPath, helper, toClipboard } from "./mac.js";
-import { exec, jxa, osascript, resolveHomePath, openFileArgs } from "./sh.js";
+import { asq, exec, jxa, osascript, resolveHomePath, openFileArgs } from "./sh.js";
+import { mayNow } from "./may-script.js";
 import { openBehind } from "../../hands.js";
 
 const short = (p) => p.replace(homedir(), "~");
@@ -105,7 +106,12 @@ const move = async ({ path, to }, { run }) => {
   return ok(`Moved to ${short(out)}.`);
 };
 const bin = async ({ path }, { run, rt }) => {
-  const from = await goes(path, run), there = (await helper(rt)("trash", { path: from })).path;
+  const from = await goes(path, run);
+  // A document that belongs to an app (Pages) is not Jarvis's to move; the Finder may (1 Jan 2027: 15 s by hand).
+  const there = (await helper(rt)("trash", { path: from }).catch(async (e) => {
+    if (!/permission/i.test(e.message) || !(await mayNow("com.apple.finder"))) throw e;
+    return { path: String(await osascript(`tell application id "com.apple.finder" to return POSIX path of ((delete (POSIX file ${asq(from)} as alias)) as alias)`, 15000, run)).trim() };
+  })).path;
   if (existsSync(from)) fail("it is still there");
   setSubject({ binned: { from, there } });
   return ok(`${basename(from)} is in the bin.`);

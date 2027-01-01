@@ -1,6 +1,6 @@
 // macOS iWork (Numbers, Pages) and TextEdit direct tools via Apple Events / UTF-8 file write.
 import { seen, stepsOf, writeLive } from "./write-live.js";
-import { fromMarks, isPage, isRich, textIn, writeText } from "./rich-text.js";
+import { fromMarks, isMarked, isPage, isRich, textIn, writeText } from "./rich-text.js";
 import { openTarget } from "../../platform/newest.js";
 import { existsSync, mkdirSync } from "node:fs";
 import { heardText, checkOpen, checkReplace, checkWrite, newPageAsked, savedBeside } from "../../rules/index.js";
@@ -46,9 +46,11 @@ export const NUMBERS_PROPERTIES = {
 
 export const PAGES_HELP = "Create or write text into an Apple Pages document directly via Apple Events.";
 export const PAGES_PROPERTIES = {
-  action: { type: "string", enum: ["write_document"], description: "Write body text into a new (or empty open) Pages document" },
-  text: { type: "string", description: "Full text content to write into the Pages document" },
-  new_document: { type: "boolean", description: "If true, always create a new document even if a blank one is already open" },
+  action: { type: "string", enum: ["write_document", "styled"] },
+  text: { type: "string" },
+  size: { type: "number", description: "styled: points" },
+  app: { type: "string" },
+  new_document: { type: "boolean", description: "Even if a blank one is open" },
 };
 
 export const TEXTEDIT_HELP = "Write plain text or code (such as HTML) in TextEdit and optionally save it to a file inside the user's home folder, without rich-text escaping or Save dialogs.";
@@ -178,8 +180,9 @@ export async function runNumbers(args = {}, { run = exec, agent, said = [heardTe
 
 export async function runPages(args = {}, { run = exec } = {}) {
   const action = String(args.action ?? "").toLowerCase();
-  if (action !== "write_document") return { text: "error: action must be write_document" };
   if (typeof args.text !== "string" || !args.text.length) return { text: "error: text is required" };
+  if (action === "styled" || (action === "write_document" && isMarked(args.text))) return { text: "error: a script cannot give it that look" }; // fast/by-hand.js does
+  if (action !== "write_document") return { text: "error: action must be write_document or styled" };
   // Build AppleScript string with explicit `return` for line breaks so paragraphs render cleanly.
   const parts = args.text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & return & ");
   const forceNew = args.new_document === true;

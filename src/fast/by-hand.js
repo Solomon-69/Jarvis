@@ -9,6 +9,9 @@ import { decimalMark, localRows } from "../platform/number-format.js";
 import { dataOf } from "./plan.js";
 import { rememberNote } from "../rules/own-files.js";
 import { boxSteps, hasBoxes, unboxed } from "../rules/checklist.js";
+import { exec } from "../agent/native-tools/sh.js";
+import { fromMarks, isMarked, unmarked, writeText } from "../agent/native-tools/rich-text.js";
+import { pasteStyled } from "./styled.js";
 import { madeTable } from "../agent/native-tools/which-table.js";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,10 +85,22 @@ const HAND = {
     await steps(run, "TextEdit", [{ menu: "File > New" }, { type: text }]);
     return { text: `ok: a new TextEdit document holds the text (${wordsIn(text)} words)` };
   },
-  /** Pages opens a text file as a new document of its own. */
-  async pages({ action, text }, run) {
-    if (action !== "write_document" || typeof text !== "string" || !text) return null;
-    const name = plain(text.split("\n").find((l) => l.trim())) || "Text";
+  /** Pages opens a text file as a new document of its own; one with headings, a table or colours as a Word page, which it turns into its own. */
+  async pages({ action, text, app, size }, run) {
+    if (typeof text !== "string" || !text) return null;
+    if (action === "styled") {
+      const to = app || "Pages";
+      await pasteStyled(text, size, () => steps(run, to, [{ key: "cmd+v" }]));
+      return { text: `ok: “${unmarked(text).replace(/^#+\s*/gm, "").slice(0, 80)}” was put in at the cursor in ${to} with that look` };
+    }
+    if (action !== "write_document") return null;
+    const name = plain(unmarked(text.split("\n").find((l) => l.trim())).replace(/^[#\s|*]+/, "").split("|")[0].trim()) || "Text";
+    if (isMarked(text)) {
+      const file = temp(`${name}.docx`, ""), show = () => open(run, { app: "Pages", file });
+      await writeText(file, fromMarks(text, { heading: true }), exec);
+      await show();
+      return await isThere(run, "Pages", name, show) ? { text: `ok: a new Pages document “${name}” is open with its headings, table and colours. That is all of it: do not make it again` } : { text: `error: Pages was given “${name}” but shows no window with it` };
+    }
     await open(run, { app: "Pages", file: temp(`${name}.txt`, text) });
     return { text: `ok: a new Pages document “${name}” is open and holds the text` };
   },

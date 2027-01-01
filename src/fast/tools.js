@@ -21,10 +21,10 @@ const JOBS = {
   reminders: "Add, change, list or complete reminders.",
   document: "A new document file: title, text, optional table; saved and opened.",
   textedit: "Write plain text or code in TextEdit, saved to save_path when given; a whole page with a table and text in one go: write_document with # Title, | cell | cell | rows (headings first, no dashes) and text, save_path ending in .rtf; or a table on a page: create_table, read_table, and edit_table for every change to it, also bold or coloured rows (style), never by clicks.",
-  pages: "A new Pages document with this text.",
+  pages: "A new Pages document (write_document: # Title, | cell | cell | rows, **bold**, {blue: words}); styled: text with such a look at the cursor or over the selection, in any app",
   numbers: "A new Numbers table from rows (create_table); read the open one; or sort it, add rows with sums and set cells, all in one edit_table.",
   keynote: "Change the chart on the current Keynote slide.",
-  quicktime: "The open film: go to the first frame of a colour and pause (find_color), look at frames (sample_frames), jump to a second (seek).",
+  quicktime: "The open film: find_color (pauses at the first frame of a colour), sample_frames, seek.",
   check_dates: "Which events overlap. Always use it before saying whether dates clash.",
   calculate: "Exact sums: amounts by kind, or an expression.",
   mac_settings: "Open a page of System Settings (page), or set the sound volume.",
@@ -34,9 +34,9 @@ const JOBS = {
   shortcuts: "Create, list or run Apple Shortcuts.",
   in_front: "One small thing in the app in front: scroll, tabs, back, reload, full screen, play, pause, zoom, undo.",
   close_opened: "Closes all you opened in this conversation (windows, tabs, Finder, apps) and nothing of the user's; for that always this, never one by one.",
-  login: "A page or app the task needs wants the user signed in: says how this site is signed in to, or asks them once and remembers it.",
-  sound_rule: "Do one thing whenever a sound is heard: \"when I clap, stop the music\". words: one plain command without thinking (press the space key, pause, press <exact button name>). Set it as soon as the thing it acts on is there.",
-  hand_to_user: "A check that the user is human, or a sign-in code: hands the screen over and waits.",
+  login: "The task needs the user signed in: says how this site is signed in to, or asks once and remembers it.",
+  sound_rule: "Do one thing whenever a sound is heard: \"when I clap, stop the music\". words: one plain command (press the space key, pause, press <exact button name>). ",
+  hand_to_user: "A human check or sign-in code: hands the screen over and waits.",
 };
 const PARAM_CUT = 90;
 
@@ -50,7 +50,7 @@ function lean(schema) {
 export const ACT = {
   name: "act",
   description: `A whole job in one call: steps run in order and stop at the first that fails. Steps:
-{open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
+{open: "App"} or {open: "https://…"} (app: the browser; own tab; again: back to it), an email draft {open: "mailto:ADDRESS?subject=…&body=…"} (no address known: leave it out, say so) or {open: "App", search: "words"} or {open: "App", file: "~/x.pdf"}
 {menu: "Edit > Find > Find…"} any menu command
 {press: 12} or {press: "Send"} an element by number or name; a name is waited for (4 s), so later screens can be planned now. times: 6 presses it six times, {press: [14, 14, 19]} one after another; count: 2 double-clicks; button: "right" opens an item's menu (then press the entry by name); option: "Title" picks from a pop-up menu
 {type: "text", into: "Search", replace: true} into and replace are optional; {type: "70%", into: "Dock Size"} sets a slider
