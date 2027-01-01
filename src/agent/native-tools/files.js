@@ -8,6 +8,7 @@ import { existsSync, readdirSync, renameSync, statSync } from "node:fs";
 import { isOwnFile, movedOwn } from "../../rules/own-files.js";
 import { basename, extname, join } from "node:path";
 import { platform } from "../../platform/index.js";
+import { inFolder, isFolder } from "../../rules/in-folder.js";
 import { isMore, runMore } from "./files-more.js";
 import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
 
@@ -88,7 +89,7 @@ export async function runFiles(args = {}, { os = platform.name, run = exec, home
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return { text: notThere("folder", dir, { home: home ?? homedir(), folders: true }) };
     const names = readdirSync(dir).filter((n) => !n.startsWith(".")).sort();
     const docs = names.filter((n) => /\.(?:txt|md|pdf|docx?|xlsx|pptx|rtf|csv|html?)$/i.test(n)).length;
-    return { text: `ok: ${dir} (${names.length} items):\n${names.join("\n")}${docs > 1 ? `\n(read with path ${dir} gives the text of all ${docs} documents in one call)` : ""}` };
+    return { text: `ok: ${dir} (${inFolder(dir, names)}${names.some((n) => isFolder(join(dir, n))) ? "; folders end in /" : ""}):\n${names.map((n) => (isFolder(join(dir, n)) ? `${n}/` : n)).join("\n")}${docs > 1 ? `\n(read with path ${dir} gives the text of all ${docs} documents in one call)` : ""}` };
   }
 
   if (action === "rename" || action === "rename_all") {
