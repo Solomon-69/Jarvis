@@ -26,6 +26,9 @@ const PID_TTL_MS = 10000;
 // Where the time of a click goes: a file named time-ops in the state folder writes each step of the helper to the log.
 const TIMED = existsSync(join(platform.stateDir(), "time-ops"));
 
+/** The menu bar itself, told as a box of the program that draws it: 30 of 30 times it was the weather up there (1 Jan 2027). Its notices are banners and stay. */
+export const menuBar = (p) => /^com\.apple\.menubaragent$/i.test(p.app ?? p.bundle ?? "") && p.kind !== "banner";
+
 export class NativeExecutor extends NativeInput {
   constructor({ socket = DEFAULT_SOCKET, nativeApp, timeoutMs = 30000, launchWaitMs = 15000 } = {}, log = () => {}, deps = {}) {
     super();
@@ -233,7 +236,7 @@ export class NativeExecutor extends NativeInput {
   async mayControl(target, { ask = false } = {}) { return (await this.op("maycontrol", { target, ask }, ask ? 120000 : 3000)).state; }
   /** Frames of a film file: their mean colours, and one sheet of them when `columns` is given (native/ Film.swift). */
   film(path, times, { side, columns } = {}) { return this.op("film", { path, times, ...(side && { side }), ...(columns && { columns }) }, 30000); }
-  async popups(app, { banners = false, strict = false, system = false } = {}) { try { return (await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []; } catch (e) { if (strict) throw e; return []; } }
+  async popups(app, { banners = false, strict = false, system = false } = {}) { try { return ((await this.op("popups", { ...(app && { app }), ...(banners && { banners }), ...(system && { system }) }, 2000)).popups ?? []).filter((p) => !menuBar(p)); } catch (e) { if (strict) throw e; return []; } }
   /** Remembers how the place at a point looks; likeNext says where the next one is (Follow.swift): {at, new, over}, at null when none came. */
   /** What lights up in an area, in its order, or the moment a place looks different (Watch.swift). */
   async watchStop(app) { return this.op("watch_stop", { app }, 2000); }
