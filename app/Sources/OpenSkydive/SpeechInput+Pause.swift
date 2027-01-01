@@ -58,10 +58,10 @@ enum VoicePause {
         guard let last = words.last, !text.hasSuffix(",") else { return chosen }
         // Words to be written down come with pauses of their own.
         let sentence = text.split(whereSeparator: { ".?!。？！".contains($0) }).last.map(String.init) ?? text
-        if SpokenClauses.isDictation(text), SpokenClauses.isDictation(sentence) || !SpokenClauses.holdsRequest(sentence) { return chosen }
-        let ended = text.last.map { ".?!。？！".contains($0) } == true
         let lastWords = sentence.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.joined(separator: " ")
         if lastWords.range(of: announced, options: .regularExpression) != nil { return max(chosen, announcing) }
+        if SpokenClauses.isDictation(text), SpokenClauses.isDictation(sentence) || !SpokenClauses.holdsRequest(sentence) { return chosen }
+        let ended = text.last.map { ".?!。？！".contains($0) } == true
         // "So I am planning a party" asks for nothing yet: the request is still to come, and an answer to it would be in the way.
         guard goesOn || SpokenClauses.holdsRequest(text) else { return chosen }
         guard words.count >= 3 else { return ended ? min(chosen, careful) : chosen }
