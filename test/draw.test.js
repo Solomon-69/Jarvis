@@ -61,20 +61,20 @@ const PHOTOS = [{ title: "Fox one", url: "1", score: 3, from: "Openverse", by: "
 const sources = { program: "x", find: async () => PHOTOS, get: async (p) => Buffer.from(`photo ${p.url}`) };
 
 test("the best looking photo is drawn, and Jarvis knows where it came from", async () => {
-  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [0.1, 2] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } });
+  const b = pretend((a, say) => { if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [0.1, 2] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } });
   const rt = {}, agent = {}, r = await runDraw({ subject: "a red fox" }, { rt, agent, open: b.open, ...sources });
   assert.equal(r.text, "ok: Here is your red fox."); assert.equal(Buffer.from(b.told.at(-1).picture, "base64").toString(), "photo 2");
   assert.equal(agent.did[0].steps[0], "draws a red fox with its own mouse on its drawing board"); assert.ok(!/photo|Fox two|Openverse/i.test(JSON.stringify(agent.did))); // asked about the picture, it has no title to quote (Solomon, 31 Dec 2026) assert.equal(rt.drawing, null); assert.ok(rt.drawnFrom.has("2"));
 });
 
 test("a photo that was drawn before is not taken again", async () => {
-  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: a.look.map(() => 0) }); });
+  const b = pretend((a, say) => { if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: a.look.map(() => 0) }); });
   const c = await choose(b.open("x", []), "a fox", { ...sources, used: new Set(["1"]) });
   assert.equal(c.picture.url, "2");
 });
 
 test("stopped it pauses, and the same words go on with it", async () => {
-  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.go) say({ event: "done" }); });
+  const b = pretend((a, say) => { if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.go) say({ event: "done" }); });
   const rt = {}, stop = new AbortController(), run = runDraw({ subject: "a fox" }, { rt, signal: stop.signal, open: b.open, ...sources });
   while (!b.told.some((a) => a.picture)) await new Promise((ok) => setTimeout(ok, 2));
   stop.abort(); assert.equal((await run).text, "stopped by the user"); await new Promise((ok) => setImmediate(ok));
@@ -113,7 +113,7 @@ test("Claude's look decides: the picture it names, none of them, or the Mac's ow
 });
 
 test("it says so when nothing was found, the window was closed, or the program is missing", async () => {
-  const none = pretend(), closed = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [] }); if (a.picture) say({ event: "closed" }); });
+  const none = pretend(), closed = pretend((a, say) => { if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [] }); if (a.picture) say({ event: "closed" }); });
   assert.match((await runDraw({ subject: "a paper dragon" }, { open: none.open, ...sources, find: async () => [] })).text, /^error: I can't draw paper dragon well enough/); assert.ok(none.told.at(-1).close);
   assert.match((await runDraw({ subject: "a fox" }, { open: closed.open, ...sources })).text, /window was closed/);
   assert.match((await runDraw({ subject: "a fox" }, { program: null })).text, /^error: the drawing program is missing/);
@@ -123,7 +123,7 @@ test("it says so when nothing was found, the window was closed, or the program i
 
 test("the pointer turns orange with the circle, also when Claude is known only after the board has opened", async () => {
   let done;
-  const b = pretend((a, say) => { if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.picture) done = () => say({ event: "done" }); });
+  const b = pretend((a, say) => { if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [1, 1] }); if (a.picture) done = () => say({ event: "done" }); });
   const claude = new ClaudeControl(() => {}), run = runDraw({ subject: "a fox" }, { rt: { claude }, open: b.open, ...sources }), colours = () => b.told.filter((a) => "colours" in a).map((a) => a.colours);
   await new Promise((ok) => setImmediate(ok));
   assert.deepEqual(colours(), []);

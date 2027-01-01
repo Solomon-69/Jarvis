@@ -5,6 +5,7 @@ import { fetchPicture, findPictures, isOf, named } from "../../drawing/pictures.
 import { design } from "../../drawing/design.js";
 import { pick } from "../../drawing/pick.js";
 import { stockBytes, stockPhoto } from "../../drawing/stock.js";
+import { isClean } from "../../drawing/marks.js";
 import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
@@ -30,7 +31,7 @@ const ANEW_MS = 2500;
 const LIKENESS = /\b(?:figures?|wax(?:works?)?|madame tussauds|statues?|busts?|signatures?|signed|autographs?|graves?|tomb(?:stone)?|plaques?|murals?|logos?|collage)\b/i;
 /** Until the first stroke: when it says that it takes a moment, when a picture of its own is begun in case the search ends with nothing, and when that one is taken. */
 const SAY_MS = 10_000, OWN_MS = 7000, DUE_MS = 17_000, SEEN = 40;
-const CANDIDATES = 10, LOOK_MS = 4200, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
+const CANDIDATES = 10, LOOK_MS = 4200, SMALL_MS = 1500, LETTERS_MS = 4000, TRIES = 6, OPEN = 2;
 export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on the Excalidraw whiteboard in Safari by itself, beside what is there already, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way. `there: true` when they want it in the drawing window or tab that is already open. Every drawing is saved by itself in Pictures, in “Jarvis Drawings”, and stays open in Excalidraw to be changed by hand.";
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, shape: { type: "string", enum: ["tall", "wide"] }, style: { type: "string" }, same: { type: "boolean" }, there: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
@@ -77,7 +78,7 @@ export async function choose(board, subject, { signal, find = findPictures, get 
   }
   for (const p of order.slice(0, TRIES)) {
     const bytes = await get(p, { signal }).catch(() => null);
-    if (bytes) return { picture: p, bytes, ...(meant && { meant }) };
+    if (bytes && await isClean(board, p, bytes, { wait: LETTERS_MS, log })) return { picture: p, bytes, ...(meant && { meant }) };
   }
   return kept();
 }

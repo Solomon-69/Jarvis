@@ -57,7 +57,7 @@ function hidden(parts = picture(), { size = { w: 1160, h: 768 } } = {}) {
   const say = (e) => child.stdout.write(`${JSON.stringify(e)}\n`);
   child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) {
     const a = JSON.parse(l); told.push(a);
-    if (a.look) say({ event: "looked", scores: [2, 1] });
+    if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [2, 1] });
     if (a.picture) say({ event: "size", ...size });
     if (a.place && !told.some((t) => t.done)) { told.push({ done: true }); say({ event: "first" }); say({ event: "done" }); }
     if (Number.isInteger(a.parts)) say({ event: "parts", from: a.parts, parts: JSON.stringify(parts.slice(a.parts)) });

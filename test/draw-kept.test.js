@@ -10,7 +10,7 @@ import { keptAs, runDraw } from "../src/agent/native-tools/draw.js";
 function pretend() {
   const told = [], child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), unref() {} });
   const say = (e) => child.stdout.write(`${JSON.stringify(e)}\n`);
-  child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); if (a.look) say({ event: "looked", scores: [2, 1] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } } });
+  child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); if (a.letters) say({ event: "letters", words: [] }); if (a.look) say({ event: "looked", scores: [2, 1] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } } });
   let opened = 0;
   return { told, get opened() { return opened; }, open: (program, args) => { opened += 1; return new DrawingBoard(program, args, { launch: () => child }); } };
 }

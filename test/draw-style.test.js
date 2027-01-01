@@ -51,7 +51,7 @@ function board() {
     tell(o) {
       b.told.push(o);
       const say = (e) => setImmediate(() => b.emit("event", e));
-      if (o.look) say({ event: "looked", scores: o.look.map(() => 1), other: [] });
+      if (o.letters) say({ event: "letters", words: [] }); if (o.look) say({ event: "looked", scores: o.look.map(() => 1), other: [] });
       if (o.picture) say({ event: "done" });
       if (o.whole) say({ event: "whole", pictures: [Buffer.from("changed").toString("base64")] });
     },

@@ -200,6 +200,7 @@ func shot(_ file: String) {
     }
 }
 
+Thread.detachNewThread { Reader.wake() }
 Thread.detachNewThread {
     while let l = readLine() {
         guard let a = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
@@ -215,6 +216,7 @@ Thread.detachNewThread {
                 say("looked", ["scores": scores, "why": why, "other": other, "company": company, "vague": vague])
             }
         }
+        if let p = a["letters"] as? String { Thread.detachNewThread { say("letters", Data(base64Encoded: p).flatMap { letters(in: $0) }.map { ["words": $0] } ?? [:]) } }
         if let p = a["picture"] as? String, let d = Data(base64Encoded: p) { let style = (a["style"] as? [String: Any]).map { PainterStyle($0) }; kept = a["save"] as? String; hand?.stop(); Thread.detachNewThread { draw(d, style) } }
         if a["whole"] != nil { changing.async { say("whole", ["pictures": [whole()].compactMap { $0 }]) } }
         if let words = a["colours"] as? String { DispatchQueue.main.async { board.arrow.paint(paint(words)) } }

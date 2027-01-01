@@ -1,6 +1,7 @@
 // A free, large, clear photo of the thing to draw, from which Jarvis draws (never shown). Several free sources are asked at once, because the first is
 // often too busy: Wikimedia Commons (its featured and its quality pictures), the picture of the Wikipedia article, iNaturalist (animals and plants) and,
 // only when those have nothing that fits, Openverse: without a key it answers ten searches a day.
+import { fromAgency } from "./marks.js";
 import { IMAGINED, mainThing, nameIn, searchWords, UNFIT } from "./words.js";
 
 const AGENT = "picture-finder/1.0", WIDE = 1920, SMALL = 500, LEAST = 1000, ENOUGH_MS = 1800, RIGHT_MS = 2500, LAST_MS = 9000, SEARCH_MS = 9000, SPARE_MS = 2500, BIGGEST = 25e6;
@@ -36,7 +37,7 @@ export function named(title, subject) {
 /** How Wikipedia describes a person in one line: "American professional golfer (born 1975)". */
 const LIVED = /\(born\b|\(c?\.? ?\d{3,4} ?[–-] ?\d{3,4}\)/i;
 /** Large, of a usual shape, and a photo. */
-export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`);
+export const usable = (p) => !!p?.url && p.width >= LEAST && p.height >= 600 && p.width / p.height >= 0.5 && p.width / p.height <= 2.4 && !UNFIT.test(`${p.title} ${p.about ?? ""}`) && !fromAgency(p);
 const score = (p, wanted, made = false) => p.worth + 2 * fits(p.title, wanted) + about(p.title, wanted) - (POOR.test(name(p.title)) && !POOR.test(wanted) && !made && !p.web ? 1.5 : 0) + (p.width / p.height >= 0.7 && p.width / p.height <= 1.9 ? 0.3 : 0) - p.at * 0.08;
 
 const BUSY = /busy|ratelimited|maxlag|answer 5\d\d/, AGAIN_MS = [300, 900];
@@ -155,8 +156,15 @@ export function webPictures(page) {
   }
   return out;
 }
+/** Everyday scenes ("a boy doing his homework") are nearly all from picture agencies, whose pictures carry watermarks: then the pictures that are free to use are asked for as well. */
+const FEW = 6, FREE = "+filterui:license-L2_L3_L4_L5_L6_L7";
 async function web(wanted, { fetch, signal, shape }, subject = wanted) {
-  const r = await fetch(`${WEB}?${new URLSearchParams({ q: plain(subject).slice(0, 100), qft: `+filterui:imagesize-large${shape ? `+filterui:aspect-${shape}` : ""}`, form: "IRFLTR", adlt: "strict", first: "1" })}`, { headers: { "user-agent": AGENT, "accept-language": "en-US,en;q=0.9" }, signal });
+  const found = await searched(subject, { fetch, signal, shape });
+  if (!found.length || found.filter(usable).length >= FEW) return found;
+  return [...found, ...await searched(subject, { fetch, signal, shape, only: FREE }).catch(() => [])];
+}
+async function searched(subject, { fetch, signal, shape, only = "" }) {
+  const r = await fetch(`${WEB}?${new URLSearchParams({ q: plain(subject).slice(0, 100), qft: `+filterui:imagesize-large${only}${shape ? `+filterui:aspect-${shape}` : ""}`, form: "IRFLTR", adlt: "strict", first: "1" })}`, { headers: { "user-agent": AGENT, "accept-language": "en-US,en;q=0.9" }, signal });
   if (!r.ok) throw new Error(`answer ${r.status}`);
   return webPictures(await r.text());
 }

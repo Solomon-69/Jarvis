@@ -58,7 +58,7 @@ test("a wish that can't be done meanwhile is kept and done after the last stroke
 const picture = { url: "https://x/p.jpg", title: "a man", from: "x" };
 async function drawing(board, rt) {
   const run = runDraw({ subject: "a man" }, { rt, program: "p", open: () => board, find: async () => [{ ...picture, score: 1 }], get: async () => Buffer.from("x") });
-  for (let i = 0; i < 50 && !rt.drawing; i++) { board.say({ event: "looked", scores: [1] }); await new Promise((ok) => setTimeout(ok, 5)); }
+  for (let i = 0; i < 50 && !rt.drawing; i++) { board.say({ event: "looked", scores: [1] }); board.say({ event: "letters", words: [] }); await new Promise((ok) => setTimeout(ok, 5)); }
   return run;
 }
 
