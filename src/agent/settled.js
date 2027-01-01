@@ -10,7 +10,14 @@ const NO = "[\\s,.–—-]+(?:(?:uh+|um+|oh|er+)[\\s,]+)*(?:no|sorry|actually|i 
 const AGAIN = new RegExp(`\\b(on|in|at|to|for|from|with|by|about)\\s+((?:[\\p{L}\\d'-]+\\s+){0,2}?[\\p{L}\\d'-]+)${NO}\\1\\s+`, "giu");
 const NAMED = new RegExp(`\\b(called|named)\\s+(?:(?:uh+|um+|like)[\\s,]+)*[^,.;]{1,40}?${NO}(?:call|name) it\\s+`, "giu");
 
+// "The Roman Baths, the Fashion Museum, no, sorry, the Jane Austen Centre and …": one name of a list is taken back, the ones before it stay.
+const WORD = "[\\p{L}\\d'’&-]+", NAME = `(?:(?:the|a|an|my|some)\\s+${WORD}|\\p{Lu}[\\p{L}\\d'’&-]*)(?:\\s+(?!(?:and|or|no|sorry|wait|is|are)\\b)${WORD}){0,4}`;
+const TURNS = "[\\s,.–—-]+(?:(?:uh+|um+|oh|er+)[\\s,]+)*(?:(?:no|sorry|wait|actually|i mean)[\\s,.–—-]+(?:no|sorry|wait|actually|i mean)|(?:no|sorry|wait|actually)(?=[,.–—-]))[\\s,.–—-]+";
+const LISTED = new RegExp(`(${WORD},\\s+(?:and\\s+)?)${NAME}${TURNS}(?=${NAME}(?:[,.!?]|\\s+(?:and|or|is|are)\\b|$))`, "gu");
+/** A list of names with the one that was taken back left out. */
+export const listed = (text) => String(text ?? "").replace(LISTED, "$1");
+
 /** The request with a value that was corrected on the spot left out. */
 export function settled(text) {
-  return RULES.reduce((s, re) => s.replace(re, ""), String(text ?? "")).replace(AGAIN, "$1 ").replace(NAMED, "$1 ");
+  return RULES.reduce((s, re) => s.replace(re, ""), String(text ?? "")).replace(AGAIN, "$1 ").replace(NAMED, "$1 ").replace(LISTED, "$1");
 }

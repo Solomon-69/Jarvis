@@ -1,6 +1,7 @@
 // A sentence as it is being spoken, cut into the things it asks for: "Open Safari, go to YouTube, search for piano music and play the
 // first one" is four. A part is over as soon as the next one has begun with a word that asks for something. Words that are dictated or
 // looked up ("make a note saying buy milk and call mum") are never cut. "No wait, Notes instead" puts right the part before it.
+import { listed } from "../settled.js";
 import { onlyWhere } from "../only-where.js";
 
 const JOINS = new Set("and then also et puis ensuite y luego und dann".split(" "));
@@ -88,7 +89,7 @@ function turn(rest, lost) {
 
 /** { parts: [{ text, over }], back }: `back` says that the last part was taken back and nothing has come in its place yet. */
 export function parts(text) {
-  let rest = meant(String(text ?? "").trim()), done = [], back = false;
+  let rest = meant(listed(text).trim()), done = [], back = false;
   for (let guard = 0; guard < 6; guard++) {
     const m = turn(rest, done.lost);
     const before = m ? rest.slice(0, m.index) : rest;
