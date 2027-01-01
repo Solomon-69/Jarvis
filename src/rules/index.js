@@ -80,7 +80,7 @@ export async function checkInput(x, app, method, args) {
     if (method === "holdKeys" || method === "keysDown") { // held together they work as one: cmd and q is cmd+q
       p = await probe(x, app);
       if (method === "keysDown") x.heldNow = [...new Set([...(x.holding ? x.heldNow ?? [] : []), ...args[0]])];
-      const keys = [...(x.holding ? x.heldNow ?? [] : []), ...(method === "keysDown" ? args[0] : args[0].map((h) => h.key))];
+      const keys = [...(x.holding ? x.heldNow ?? [] : []), ...(method === "keysDown" ? args[0] : args[0].map((h) => h.key).filter(Boolean))];
       return chords([...new Set(keys)]).map((k) => judgeKey(k, p, said(), app)).find(Boolean) ?? null;
     }
     if (method === "type") { p = await probe(x, app); return judgeType(String(args[0] ?? ""), p, said(), app); }

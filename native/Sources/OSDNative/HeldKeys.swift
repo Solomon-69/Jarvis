@@ -59,7 +59,7 @@ final class HeldKeys: @unchecked Sendable {
     }
 
     /// "hold": a whole timeline in one request, so that no wait of the network or the AI lies between two keys.
-    func play(_ presses: [KeyTimeline.Press], pid: pid_t, beat: (mark: Int, phase: Double)? = nil) throws -> [String: Any] {
+    func play(_ presses: [KeyTimeline.Press], mouse: [KeyTimeline.Mouse] = [], pid: pid_t, beat: (mark: Int, phase: Double)? = nil) throws -> [String: Any] {
         let keys = Dictionary(try presses.map { p in (p.key, try Self.key(p.key, with: presses.map(\.key))) }, uniquingKeysWith: { a, _ in a })
         let window = AppResolver.mainWindow(pid: pid)?.id ?? 0
         let screen = beat == nil ? nil : ScreenBeat.read(), clock = CACurrentMediaTime()
@@ -67,8 +67,12 @@ final class HeldKeys: @unchecked Sendable {
         var late: TimeInterval = 0
         let mine = lock.withLock { () -> Int in timeline += 1; return timeline }
         var cut: Bool { lock.withLock { timeline != mine } }
-        defer { lock.withLock { if timeline == mine { for k in keys.values { release(k.code, pid: pid) } } } }
-        for b in KeyTimeline.beats(presses) {
+        let hand = mouse.isEmpty ? nil : GameMouse(pid: pid)
+        if let hand, mouse.contains(where: { $0.button != nil }), !hand.mayPress() { throw NativeError.failed("a button or a field lies in the middle of the window: press it by its name; {button} is for a game with a 3D view") }
+        defer { hand?.letGo(); lock.withLock { if timeline == mine { for k in keys.values { release(k.code, pid: pid) } } } }
+        enum Act { case key(KeyTimeline.Beat), mouse(KeyTimeline.MouseBeat); var at: Int { switch self { case .key(let b): return b.at; case .mouse(let b): return b.at } } }
+        let acts = (KeyTimeline.beats(presses).map(Act.key) + KeyTimeline.mouseBeats(mouse).map(Act.mouse)).enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
+        for b in acts {
             while true {
                 let left = began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow
                 if left <= 0 { break }
@@ -80,14 +84,15 @@ final class HeldKeys: @unchecked Sendable {
             }
             try Halt.check()
             if cut { return ["cut": true, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)] }
-            guard let k = keys[b.key] else { continue }
+            if case .mouse(let m) = b { lock.withLock { asked = Date() }; hand?.play(m); continue }
+            guard case .key(let b) = b, let k = keys[b.key] else { continue }
             late = max(late, -began.addingTimeInterval(Double(b.at) / 1000).timeIntervalSinceNow)
             lock.withLock {
                 asked = Date()
                 if b.down { press(k, pid: pid, window: window); startWatch() } else { release(k.code, pid: pid) }
             }
         }
-        return ["pressed": presses.count, "on_beat": screen != nil, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)]
+        return ["pressed": presses.count + mouse.count, "on_beat": screen != nil, "ms": Int(Date().timeIntervalSince(began) * 1000), "late_us": Int(late * 1_000_000)]
     }
 
     @discardableResult func releaseAll() -> Int {
@@ -175,11 +180,16 @@ extension Router {
             return try HeldKeys.shared.down(names, pid: app.pid)
         }
         guard let list = req["presses"] as? [[String: Any]], !list.isEmpty else { throw NativeError.invalidArgs("hold requires presses") }
+        let number = { (v: Any?) in (v as? NSNumber)?.intValue ?? 0 }
+        let mouse = list.prefix(2000).compactMap { p -> KeyTimeline.Mouse? in
+            if let l = p["look"] as? [Any], l.count == 2 { return .init(at: number(p["at"]), ms: number(p["ms"]), look: (number(l[0]), number(l[1]))) }
+            return (p["button"] as? String).map { .init(at: number(p["at"]), ms: number(p["ms"]), button: $0) }
+        }
         let presses = list.prefix(2000).flatMap { p in
             KeyTimeline.split(p["key"] as? String ?? "").map { KeyTimeline.Press(key: $0, at: (p["at"] as? NSNumber)?.intValue ?? 0, ms: (p["ms"] as? NSNumber)?.intValue ?? 50) }
         }
-        guard !presses.isEmpty else { throw NativeError.invalidArgs("hold requires keys") }
+        guard !presses.isEmpty || !mouse.isEmpty else { throw NativeError.invalidArgs("hold requires keys") }
         let beat = (req["beat"] as? NSNumber).map { (mark: $0.intValue, phase: (req["phase"] as? NSNumber)?.doubleValue ?? 0.5) }
-        return try HeldKeys.shared.play(presses, pid: app.pid, beat: beat)
+        return try HeldKeys.shared.play(presses, mouse: mouse, pid: app.pid, beat: beat)
     }
 }

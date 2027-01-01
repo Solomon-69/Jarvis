@@ -10,7 +10,15 @@ const names = (v) => (Array.isArray(v) ? v : [v]).flatMap((k) => String(k ?? "")
 export function presses(step) {
   const v = step.hold, many = Array.isArray(v) && v.some((p) => p && typeof p === "object");
   const each = (key, at, ms) => names(key).map((k) => ({ key: k, at: Math.round(Number(at) || 0), ms: Math.round(Number(ms)) }));
-  const all = many ? v.flatMap((p) => each(p.key ?? p.keys, p.at, p.ms ?? step.ms)) : each(v, 0, step.ms);
+  // In a 3D view that has taken the mouse: {look: [right, down]} turns it, {button: "left"} shoots or digs, beside the keys.
+  const mouse = (p) => {
+    const t = { at: Math.round(Number(p.at) || 0), ms: Math.round(Number(p.ms ?? step.ms ?? (p.look ? 250 : 80))) };
+    if (!p.look) return [{ button: p.button === "right" ? "right" : "left", ...t }];
+    const by = [].concat(p.look).map(Number);
+    if (by.length !== 2 || !by.every(Number.isFinite)) throw new Error("look needs two numbers, [right, down]: {look: [300, 0], ms: 250}; to the left and up they are below zero");
+    return [{ look: by.map(Math.round), ...t }];
+  };
+  const all = many ? v.flatMap((p) => (p.look || p.button ? mouse(p) : each(p.key ?? p.keys, p.at, p.ms ?? step.ms))) : each(v, 0, step.ms);
   if (!all.length) throw new Error('hold needs a key, for example {hold: "w+a", ms: 1500}');
   if (all.some((p) => !(p.ms > 0))) throw new Error('hold needs ms, how long the key stays down; for a key without an end use {keydown: "w"} and later {keyup: "w"}');
   if (all.some((p) => p.at < 0 || p.at + p.ms > LONGEST_MS)) throw new Error("one hold lasts ten minutes at most; for longer use keydown and keyup");
@@ -34,8 +42,9 @@ export async function heldStep(x, app, step, { signal, on }) {
     return `${keys.join(" and ")} stay down until keyup`;
   }
   const list = presses(step);
-  await on("key", null, null, [...new Set(list.map((p) => p.key))].join("+"));
+  const named = [...new Set(list.map((p) => p.key ?? (p.look ? "look" : "mouse")))];
+  await on("key", null, null, named.join("+"));
   if (signal?.aborted) throw signal.reason ?? new Error("aborted");
   const ms = await x.holdKeys(app, list);
-  return `held ${[...new Set(list.map((p) => p.key))].join(", ")} for ${(ms / 1000).toFixed(1)} s`;
+  return `held ${named.join(", ")} for ${(ms / 1000).toFixed(1)} s`;
 }

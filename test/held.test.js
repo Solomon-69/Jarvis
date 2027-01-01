@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { checkInput } from "../src/rules/index.js";
 import { chords, heldStep, presses } from "../src/fast/held.js";
 import { isFastStep } from "../src/fast/steps.js";
 import { NativeInput } from "../src/executor/native/input.js";
@@ -13,6 +14,14 @@ test("one hold may take several keys together, or a whole run with its own times
   assert.throws(() => presses({ hold: "w" }), /ms/);
   assert.throws(() => presses({ hold: "w", ms: 700_000 }), /ten minutes/);
   for (const k of ["hold", "keydown", "keyup"]) assert.ok(isFastStep({ [k]: "w" }));
+});
+
+test("in a 3D view one hold runs, turns and shoots at the same time", async () => {
+  const hold = [{ key: "w", at: 0, ms: 2000 }, { look: [300.4, -40], at: 200 }, { button: "left", at: 500, ms: 400 }];
+  assert.deepEqual(presses({ hold }), [{ key: "w", at: 0, ms: 2000 }, { look: [300, -40], at: 200, ms: 250 }, { button: "left", at: 500, ms: 400 }]);
+  assert.throws(() => presses({ hold: [{ look: "left" }] }), /two numbers/);
+  assert.match(await heldStep({ holdKeys: async () => 2000 }, "Safari", { hold }, { on: async () => {} }), /held w, look, mouse for 2\.0 s/);
+  assert.equal(await checkInput({}, "Safari", "holdKeys", [presses({ hold })]), undefined); // a turn has no key for the rules to judge
 });
 
 test("keys held together are judged as the shortcut they make", () => {
