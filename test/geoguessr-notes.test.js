@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.OPENSKYDIVE_LOG_DIR = mkdtempSync(join(tmpdir(), "geo-notes-"));
+const { styleIn } = await import("../src/agent/geoguessr/styles.js");
 const { answerWhy, asksWhy, asksWhyLater, beginNotes, endNotes, lookBack, NO_NOTES, noteText, roundAsked, savedRounds, think } = await import("../src/agent/geoguessr/notes.js");
 const { isExact, setExact, wantsExact } = await import("../src/agent/geoguessr/exact.js");
 const { acrossFrom, shownAfter } = await import("../src/maps/pin.js");
@@ -42,6 +43,14 @@ test("which round is meant", () => {
 test("questions about a round are told from others", () => {
   for (const w of ["Why didn't you get 5,000?", "why did you guess there?", "how come you pinned it in Peru", "What went wrong in round 3?", "why not 5k"]) assert.ok(asksWhy(w) && asksWhyLater(w), w);
   for (const w of ["why is this score wrong", "why is the sky blue", "guess the word", "get 5,000 points"]) assert.ok(!asksWhyLater(w), w);
+});
+
+test("the way through a round that is over is told; before or during a round the same words are a way to play", () => {
+  for (const w of ["Walk me through your thinking on that last round", "Talk me through your third guess", "How did you figure out round two", "What gave it away in round one?"]) { assert.ok(asksWhy(w) && asksWhyLater(w), w); assert.equal(styleIn(w), null, w); }
+  for (const w of ["Walk me through your thinking", "Explain as you go", "Open GeoGuessr and explain every round", "Play a round and walk me through it", "Explain the formula in this table", "Walk me through setting up a printer"]) assert.ok(!asksWhyLater(w), w);
+  assert.equal(styleIn("Walk me through your thinking").set.explain, true); assert.equal(styleIn("Play a round and walk me through your thinking").set.explain, true);
+  const rounds = [{ at: 10, round: 1, points: 5000 }, { at: 20, round: 2, points: 3100 }];
+  assert.equal(roundAsked("Take me through how you got 5,000 there", { rounds, now: 30 }).round, 1);
 });
 
 test("the words that ask for full points switch the profile on, questions do not", () => {

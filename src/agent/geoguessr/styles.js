@@ -1,6 +1,7 @@
 // The ways to play GeoGuessr, said before or during a game and changed at once (Solomon, 29 Dec 2026): "get 5k every time" (exact.js), "explain as you
 // go", "play fast", "play normally". They can be combined; of two that exclude each other the last one said counts.
 import { setExact, wantsExact } from "./exact.js";
+import { walksBack } from "./notes.js";
 
 const of = new WeakMap();
 export const styleOf = (x) => of.get(x) ?? { fast: false, explain: false };
@@ -26,7 +27,7 @@ const FILLER = /\b(?:and|please|no|nope|nah|wait|sorry|actually|instead|but|well
 export function styleIn(words) {
   let rest = String(words ?? "").replace(/[’]/g, "'"), exact = null;
   const set = {};
-  if (/^\W*(?:why|how|what|did|do you|does|is|was|were|when|who)\b/i.test(rest)) return null;
+  if (/^\W*(?:why|how|what|did|do you|does|is|was|were|when|who)\b/i.test(rest) || walksBack(rest)) return null;
   if (wantsExact(rest)) { exact = true; set.fast = false; rest = rest.replace(/\b(?:get |score |make )?(?:the )?(?:5[,. ]?000|5 ?k|25[,. ]?000|25 ?k|(?:twenty[- ]?)?five thousand|full (?:points|score)|perfect score)\b/gi, " "); }
   const still = STILL.find((r) => r.re.test(rest));
   if (still) { set.still = still.still; rest = rest.replace(still.re, " "); }

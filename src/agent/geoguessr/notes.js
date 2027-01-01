@@ -92,7 +92,10 @@ export function noteText(note) {
 
 const WHY = /\b(?:why|how come|what made you|what went wrong|what did you (?:miss|see|think|get wrong)|reason|pourquoi|warum|por qu[eé])\b/i;
 const OF_ROUND = /\b(?:5[,. ]?000|5k|five thousand|full (?:points|score)|perfect|guess\w*|pin(?:ned)?|points?|score|rounds?|place|spot|country|region|there|wrong|miss(?:ed)?|far (?:off|away)|geo ?guess\w*)\b/i;
-export const asksWhy = (words) => WHY.test(String(words ?? "")) && OF_ROUND.test(String(words ?? ""));
+/** "Walk me through that round" asks the same of a round that is over; with "as you go" or "play" it is about the one to come (styles.js). */
+const THROUGH = /\b(?:(?:walk|talk|take|run) me through|how did you (?:know|figure|work|get|find|tell|decide)|explain|what gave (?:it|that) away)\b/i, TO_COME = /\b(?:as|while|when) (?:you|we)\b|\b(?:play|start|open|begin|next|every|each)\b/i;
+export const walksBack = (words) => THROUGH.test(String(words ?? "")) && !TO_COME.test(String(words ?? "")) && OF_ROUND.test(String(words ?? ""));
+export const asksWhy = (words) => WHY.test(String(words ?? "")) && OF_ROUND.test(String(words ?? "")) || walksBack(words);
 /** The same when no game is open: the words themselves have to be about one ("why is this score wrong?" may be about a table). */
 export const asksWhyLater = (words) => asksWhy(words) && /\b(?:5[,. ]?000|5k|five thousand|full points|guess\w*|pin(?:ned)?|rounds?|geo ?guess\w*)\b/i.test(String(words));
 
@@ -102,6 +105,7 @@ export function roundAsked(words, { rounds = savedRounds(), now = Date.now() } =
   const named = /\bround (?:number )?(\d|one|two|three|four|five)\b|\b(first|second|third|fourth|fifth) round\b/.exec(t);
   if (named) { const n = Number(named[1]) || ["one", "two", "three", "four", "five"].indexOf(named[1]) + 1 || ["first", "second", "third", "fourth", "fifth"].indexOf(named[2]) + 1; return recent.findLast((r) => r.round === n) ?? null; }
   const short = /5[,. ]?000|5k|five thousand|full|perfect/.test(t), over = recent.filter((r) => r.points !== undefined);
+  if (short && walksBack(t)) return over.findLast((r) => r.points >= FULL) ?? recent.at(-1) ?? null; // "how did you get 5,000?"
   return (short ? over.findLast((r) => r.points < FULL) : recent.at(-1)) ?? recent.at(-1) ?? null;
 }
 
