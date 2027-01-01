@@ -691,7 +691,6 @@
 "Pick another model under Settings › Model." = "請在「設定 › 模型」中選擇另一個模型。";
 "Step-by-step guides the agent follows when your words name a task: your own and the built-in ones." = "當你的話語提到某項任務時，代理會遵循的逐步指南：包括你自己的和內建的。";
 "About" = "關於";
-"The original project" = "原始專案";
 "Small blob at the top of the screen" = "螢幕頂部的小圓點";
 "Reading…" = "讀取中…";
 "A skill comes into a task only when your words contain one of its triggers, so the agent reads just the guides that task needs. Your own playbooks win over the built-in ones of the same name." = "只有當你的話語包含某項技能的觸發詞時，該技能才會進入任務，因此代理只讀取該任務需要的指南。你自己的操作手冊優先於同名的內建手冊。";

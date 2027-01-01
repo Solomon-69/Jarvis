@@ -3,9 +3,6 @@ import AppKit
 
 enum AppVersion {
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-    /// The original project, credited as its MIT licence asks.
-    static let original = URL(string: "https://github.com/Mars-CRM-Agent/OpenSkydive")!
-
     /// Everything that changed in a version, on GitHub.
     static func page(of version: String) -> URL { URL(string: "https://github.com/Solomon-69/Jarvis/releases/tag/v\(version)")! }
 

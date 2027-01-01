@@ -7,7 +7,6 @@
         {
           "slug": "onboarding-live-demo",
           "tag": "new",
-          "shot": ["--show", "onboarding", "--onboarding-page", "0"],
           "heading": {
             "en": "A three-page welcome that shows what it does",
             "zh-Hans": "三页欢迎引导，边看边懂",
@@ -27,7 +26,6 @@
         {
           "slug": "settings-sidebar",
           "tag": "new",
-          "shot": ["--show", "settings", "--settings-tab", "shortcuts"],
           "heading": {
             "en": "Settings, laid out like System Settings",
             "zh-Hans": "设置改成了系统设置的样子",
@@ -47,7 +45,6 @@
         {
           "slug": "three-languages",
           "tag": "new",
-          "shot": ["--show", "settings", "--settings-tab", "general"],
           "heading": {
             "en": "English, Simplified Chinese and Traditional Chinese",
             "zh-Hans": "界面支持英文、简体中文和繁体中文",
@@ -67,7 +64,6 @@
         {
           "slug": "every-task-in-the-bar",
           "tag": "improved",
-          "shot": ["--show", "tasks"],
           "heading": {
             "en": "See every task working on your Mac",
             "zh-Hans": "命令栏列出正在操作 Mac 的每个任务",
@@ -87,7 +83,6 @@
         {
           "slug": "streaming-voice",
           "tag": "new",
-          "shot": ["--show", "listening"],
           "heading": {
             "en": "Voice that writes as you speak",
             "zh-Hans": "边说边出字的语音输入",
