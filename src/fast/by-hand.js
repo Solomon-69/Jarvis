@@ -95,7 +95,9 @@ const HAND = {
       const to = app || "Pages";
       // Keys alone do not put the cursor into a page that was just opened: the heading landed in a box of its own under the table (1 Jan 2027).
       if (/^(?:pages|numbers|keynote)\b/i.test(to) && nothingChosen(await run.rt?.engine?.x?.ax?.(to).catch(() => ""))) return { text: `error: no cursor is in the page of ${to}, so nothing was put in. Click into the text there first (observe with picture shows where), go to the place (cmd+up: the top), then do this again` };
-      await pasteStyled(text, size, () => steps(run, to, [{ key: "cmd+v" }]));
+      // Pages gives words pasted into a line the look of that line, and keeps their own only with the end of a paragraph: so with one, which then goes again.
+      const ends = /\bpages\b/i.test(to) && !text.endsWith("\n");
+      await pasteStyled(ends ? `${text}\n` : text, size, () => steps(run, to, [{ key: "cmd+v" }, ...(ends ? [{ key: "delete" }] : [])]));
       return { text: `ok: “${unmarked(text).replace(/^#+\s*/gm, "").slice(0, 80)}” was put in at the cursor in ${to} with that look` };
     }
     if (action !== "write_document") return null;
