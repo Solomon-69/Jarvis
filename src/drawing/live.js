@@ -34,7 +34,7 @@ export class Live {
     const size = await within(this.board.next("size", "closed", "error"), SIZE_MS);
     if (size?.event !== "size") return;
     this.slot = slotFor(this.there, { w: size.w, h: size.h });
-    await this.turn(() => this.show());
+    await this.turn(async () => { await this.show(); await this.sheet.steady(() => this.sheet.tool("pen"), this.signal); }); // measuring leaves the arrow chosen
     this.watch();
   }
   async show() {
@@ -94,7 +94,8 @@ export class Live {
       if (parts.length && !this.laid && this.stirred) await this.make();
       const had = this.held ?? this.there.count;
       if (parts.length) await this.sheet.steady(async () => {
-        if (!(await this.sheet.look())) await this.sheet.open();
+        // Nobody touched the page: it stands where it was measured, and a second mark would only make its panel flash.
+        if ((tries || this.stirred || !this.sheet.now) && !(await this.sheet.look())) await this.sheet.open();
         if (tries++ && (await this.sheet.read()).lots.some((l) => l.id === lot)) return; // it came in just before something else came to the front
         this.place(); // the user may have moved the page meanwhile
         const middle = boxOf(parts), at = { x: middle.x + this.slot.x - this.ground.x, y: middle.y + this.slot.y - this.ground.y };
