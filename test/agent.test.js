@@ -28,7 +28,7 @@ test("a fragmented tool call is handed over before the stream ends", async () =>
   const r = await new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }).turn({ messages: [], tools: [], onToolCall: (c) => got.push([c.function.name, Date.now() - t0]) });
   llm.close();
   assert.deepEqual(got.map((g) => g[0]), ["press_key", "type_text"]);
-  assert.ok(got[0][1] < 250, `first call handed over at ${got[0][1]} ms, before the 300 ms gap`);
+  assert.ok(got[1][1] - got[0][1] > 200, `first call handed over ${got[1][1] - got[0][1]} ms before the second, which comes after a gap of 300 ms`); // one against the other: a busy Mac delays both
   assert.equal(r.toolCalls.length, 2);
   assert.equal(JSON.parse(r.toolCalls[0].function.arguments).key, "Escape");
 });
