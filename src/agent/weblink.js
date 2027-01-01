@@ -144,6 +144,9 @@ const label = (u) => { try { return new URL(u).host.replace(/^www\./, "").split(
 /** The same site, whatever its country or language: m.youtube.com for youtube.com, amazon.fr for amazon.com. */
 export const related = (a, b) => { const x = label(a), y = label(b); return x.some((w) => w.length > 1 && y.includes(w)); };
 
+/** A search that leads straight to an article: "volcanoes" ends on "Volcano - Wikipedia", and the second time that page is there already. */
+export const sentOn = (query, title) => String(query ?? "").toLowerCase().match(/[\p{L}\d]{4,}/gu)?.some((w) => String(title ?? "").toLowerCase().split(/[^\p{L}\d]+/u).some((t) => t.length > 3 && (t.startsWith(w.slice(0, Math.max(4, w.length - 3)))))) ?? false;
+
 // The page as the browser itself has it (the helper's page op: address, name, loaded), asked for every 50 ms: far cheaper than reading the
 // window, so the task goes on as soon as the page is there. Null after timeoutMs, or when nothing can be read. {file: true} when the page
 // from before simply stays, loaded, for three seconds: an address that gives a file (…/export/pdf) shows no page (26 Dec 2026: 12 s of waiting).
@@ -153,7 +156,7 @@ export async function awaitLoaded(app, was, target, { page, signal = null, timeo
   let since = null, still = null;
   while (now() - t0 < timeoutMs && !signal?.aborted) {
     const p = await page(app).catch(() => null), url = p?.url ?? "";
-    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (!at(url) && related(url, target.url) && now() - t0 > 2500)); // or sent on to where it was: amazon.com to amazon.fr
+    const fresh = /^(?:https?|file):/.test(url) && (url !== was || (same(url) && now() - t0 > 700) || (!at(url) && related(url, target.url) && now() - t0 > 2500) || (at(url) && sentOn(target.query, p.title) && now() - t0 > 1500)); // or sent on to where it was: amazon.com to amazon.fr
     if (was && url === was && p.loaded && FILE.test(target.url)) { still ??= now(); if (now() - still > NO_PAGE_MS) return { file: true }; } else still = null;
     if (!fresh || !p.title) since = null;
     else {
