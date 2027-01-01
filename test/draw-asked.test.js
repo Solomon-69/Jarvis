@@ -8,6 +8,7 @@ import { instantPlan } from "../src/agent/instant.js";
 import { BOARD_NOTE, ownBoard, toolsFor } from "../src/agent/tools.js";
 import { runDraw } from "../src/agent/native-tools/draw.js";
 import { runPopup } from "../src/agent/native-tools/popup.js";
+import { freeformUnasked } from "../src/agent/tools.js";
 import { WEIGHTY } from "../src/agent/live/weighty.js";
 
 const TIGER = "a tiger in the forest at sunset";
@@ -89,4 +90,26 @@ test("begun, broken off and begun again: the last beginning counts, however “n
   for (const w of ["Try again, draw no weight, draw a lion.", "Try again, draw a, no wait, draw a lion.", "Draw a, sorry, draw a lion"]) assert.equal(wantsDrawing(w)?.subject, "a lion", w);
   assert.equal(wantsDrawing("Draw a dog. No wait, draw a cat.")?.subject, "a cat");
   assert.equal(wantsDrawing("draw a horse, wait no, a sailing boat on the sea")?.subject, "a sailing boat on the sea");
+});
+
+test("a request in two sentences is a request for a picture, and never ends in Freeform (Solomon, 1 January 2027)", () => {
+  const subject = (t) => wantsDrawing(t)?.subject;
+  assert.equal(subject("Hey, draw this. Draw Chris Hemsworth shirtless."), "Chris Hemsworth shirtless"); // as it was said: the AI got it, and opened Freeform
+  assert.equal(subject("Hey Jarvis, can you draw something for me? Draw a red fox."), "a red fox");
+  assert.equal(subject("I want a drawing. Draw the Eiffel Tower"), "the Eiffel Tower");
+  assert.equal(subject("Okay, let's draw something. Make a picture of a lion."), "a lion");
+  assert.equal(subject("Draw me something, a lion"), "a lion");
+  assert.deepEqual(wantsDrawing("In this same tab can you draw A McLaren P1."), { subject: "A McLaren P1", place: "full", there: true });
+  assert.deepEqual(wantsDrawing("On the same whiteboard, draw a cat"), { subject: "a cat", place: "full", there: true });
+  for (const t of ["Open Notes. Draw a cat", "My dog is sick. Draw a cat", "Draw a cat. Then draw a dog.", "Hey draw this. Draw a flowchart"]) assert.equal(wantsDrawing(t), null, t);
+});
+
+test("the AI opens Freeform only when the user names it", () => {
+  const said = ["Could you put a dragon on paper for me, as a drawing"];
+  assert.equal(freeformUnasked("open_app", { app: "Freeform" }, said), true);
+  assert.equal(freeformUnasked("act", { steps: [{ open: "Freeform" }] }, ["draw the harbour where the old boats lie, as you think best"]), true);
+  assert.equal(freeformUnasked("open_app", { app: "Freeform" }, ["Open Freeform and put a yellow note on it"]), false);
+  assert.equal(freeformUnasked("open_app", { app: "Free Form" }, ["open free form"]), false);
+  assert.equal(freeformUnasked("type_text", { text: "Ideas: Freeform, Notes" }, ["write down apps for a mind map"]), false);
+  assert.equal(freeformUnasked("open_app", { app: "Notes" }, said), false);
 });

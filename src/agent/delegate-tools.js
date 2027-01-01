@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { isNativeTool, nativeContext, runNativeTool } from "./native-tools/index.js";
 import { quickest } from "../fast/quickest.js"; import { watched } from "./opened.js";
 import { withRules } from "../rules/index.js";
-import { openApp, openSettings, ownBoard, wantsDraw } from "./tools.js";
+import { NO_FREEFORM, freeformUnasked, openApp, openSettings, ownBoard, wantsDraw } from "./tools.js";
 import { wantsDrawing } from "../drawing/words.js";
 import { surelyInFront } from "./in-front.js";
 import { stageOf } from "./stage.js";
@@ -71,6 +71,7 @@ export class DelegateTools {
     if (this.said?.length && name !== "draw_picture" && (draws || PICTURE_PAGE.test(JSON.stringify(args ?? {})) || searchesForDrawing(name, args, this.said.at(-1))) && ownBoard([{ role: "user", content: this.said.at(-1) }])) {
       return text("not run: call draw_picture now, with what the user wants to see as its subject: it draws the picture on a board of its own. Earlier drawings do not count for this request. Only if draw_picture itself answers with an error, tell the user so and stop; never make the picture from shapes.", true);
     }
+    if (freeformUnasked(name, args, this.said)) return text(NO_FREEFORM, true);
     this.stats.tool_calls++;
     this.emit({ type: "tool", name, args, state: "started" });
     this.status("acting", name);

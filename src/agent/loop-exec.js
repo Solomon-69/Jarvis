@@ -10,7 +10,7 @@ import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints, markScreen } from "../point/agent-tool.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
-import { notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
+import { NO_FREEFORM, freeformUnasked, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { quotesPixels } from "./shots.js";
@@ -49,6 +49,7 @@ export class LoopExec {
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
     const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
       : guard && !guard[0](this.saidMessages()) ? { error: guard[1] }
+      : freeformUnasked(name, args, this.saidMessages().map((m) => m.content)) ? { error: NO_FREEFORM }
       : name === "quit_app" && unnamedWatcher(args.app, this.saidMessages()) ? { error: `${args.app} stays open: somebody may be watching or controlling the Mac with it, and the user did not name it` } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };

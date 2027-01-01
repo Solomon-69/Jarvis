@@ -55,10 +55,23 @@ function corrected(t) {
 /** Its own drawing board is named: while somebody still speaks, "open Excalidraw" is mostly the start of "… and draw a tiger" (31 Dec 2026). */
 export const namesBoard = (words) => HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? "")).includes("Excalidraw") || /\bexcalidraw\b/i.test(String(words ?? ""));
 
+/** "In this same tab can you draw a McLaren P1." (1 January 2027): the place is said first. It moves to the end, where it is understood. */
+const TAB_FIRST = new RegExp(`^(${POLITE})((?:in|on|into|onto|using|with) (?:the |this |that |my )?(?:(?:same|open|existing|current|last) )?(?:excalidraw |drawing )?(?:tab|window|board|page|canvas|white ?board))[\\s,.]+(?=${POLITE}(?:draw|paint|sketch)\\b)(.*?)[\\s.!?]*$`, "i");
+/** A start that names nothing to draw: "Hey, draw this.", "I want a drawing.", "Can you draw something for me?" */
+const EMPTY_START = /^(?:(?:hey|hi|hello|jarvis|ok(?:ay)?|so|well|now|then|just|please|right|al ?right|listen|look|and|can|could|will|would|you|i|we|want|need|like|i'd|let's|let|me|us|to|do|make|help|start|try|have|get|for|with|this|that|it|one|something|anything|some|an?|the|my|another|new|next|quick|nice|little|thing|draw|paint|sketch|drawing|painting|picture|image|art|again|it's|is|here|go|on|yes|yeah|no|wait|sorry)[\s,]*)+$/i;
+/** "Draw me something, a lion.", "draw something for me, a red fox": the thing comes after the comma. */
+const SOMETHING_FIRST = /\b(draw|paint|sketch)\s+(?:me |us )?(?:something|this|that|it)(?: (?:nice|cool|new|else|for me|for us))*\s*[,:]+\s*(?=(?:an?|the|some)\s)/i;
+/** "Hey, draw this. Draw a tiger.": the wish stands in the last sentence. On 1 January 2027 these words went to the AI, which opened Freeform. */
+function lastSentence(t) {
+  const parts = t.split(/(?<=[.!?:;])\s+/), at = parts.findIndex((p, i) => i > 0 && new RegExp(`^${POLITE}(?:draw|paint|sketch|make|create)\\b`, "i").test(p));
+  return at > 0 && parts.slice(0, at).every((p) => EMPTY_START.test(p.replace(/[.!?:;,]+$/, ""))) ? parts.slice(at).join(" ") : t;
+}
+
 /** The words with a request for a picture in its plain form, "draw …"; anything else comes back as it was. */
 export function asked(words) {
   const said = String(words ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim(), latin = said.replace(STRAY, " ").replace(/\s+/g, " ").trim();
   let t = HEARD.reduce((s, [re, to]) => s.replace(re, to), /\b(?:draw|paint|sketch)\s+(?:me\s+)?\w+\s+\w/i.test(latin) ? latin : said).replace(/\b(?:u+m+|u+h+|er+m*)\b[\s,.]*/gi, "").replace(/\b(in|on|at|of|with|and|to|the|an?|me|draw|paint|sketch)(?:[\s,.]+\1\b)+/gi, "$1").replace(/\b(make|create|do|want|need|have|me)\s+(?:like|sort of|kind of)\s+(?=an?\b)/gi, "$1 ").trim();
+  t = lastSentence(t).replace(SOMETHING_FIRST, "$1 ").replace(TAB_FIRST, "$1$3 $2");
   const start = new RegExp(`^${POLITE}`, "i");
   for (let was = ""; was !== t;) {
     was = t;

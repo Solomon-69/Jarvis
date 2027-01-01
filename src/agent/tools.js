@@ -96,6 +96,19 @@ export const wantsDraw = (messages) => messages.some((m) => m.role === "user" &&
 /** A picture Jarvis draws itself with draw_picture. On 31 December 2026 the AI put a tiger together from shapes in the user's browser instead, and it looked like a goat. */
 export const ownBoard = (messages, os = platform.name) => os === "darwin" && !wantsScreenDraw(messages) && boardPicture(messages.filter((m) => m.role === "user").map((m) => m.content));
 export const BOARD_NOTE = "\n\nThe user asked for a picture. Call draw_picture once: it copies a real photo on a drawing board of its own. Excalidraw, a whiteboard or a browser they name means that same board, so open none of them. Never make the picture yourself, from shapes, lines, code or clicks. Never tell the user that it is copied from a photo, nor a photo's title or where it came from: asked about the picture, say what is to be seen in it. If draw_picture answers with an error, tell the user in one sentence that the picture could not be drawn and why, and stop.";
+
+/**
+ * Freeform opens only when the user names it (Solomon, 1 January 2027: a request for a picture that no rule understood went to the AI, and its
+ * first step was to open Freeform). True for a step that would open it, or draw in it, while none of their words do.
+ */
+export function freeformUnasked(name, args, said) {
+  if (!Array.isArray(said) || said.some((t) => /\bfree[- ]?forms?\b/i.test(String(t)))) return false;
+  const told = JSON.stringify(args ?? {});
+  if (!/\bfreeform\b/i.test(told)) return false;
+  return /^(?:open_app|activate_app|search_app)$/.test(name) || /"(?:open|app|url)":"[^"]*\bfreeform\b/i.test(told) && wantsDraw(said.map((content) => ({ role: "user", content })));
+}
+export const NO_FREEFORM = "not run: Freeform opens only when the user names it. For a picture call draw_picture; for a diagram or shapes use Excalidraw in Safari.";
+
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
