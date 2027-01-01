@@ -15,4 +15,11 @@ final class PageKeysTests: XCTestCase {
         XCTAssertFalse(AddressField.same("https://en.wikipedia.org/wiki/Mars", "https://en.wikipedia.org/wiki/Main_Page"))
         XCTAssertFalse(AddressField.same("", ""))
     }
+
+    func testOnlyWhatTheBrowserAddedIsTakenAway() {
+        XCTAssertTrue(AddressField.completed("bbc.co.uk/weather", typed: "bbc.co.uk", selected: "/weather"))
+        XCTAssertFalse(AddressField.completed("bbc.co.uk", typed: "bbc.co.uk", selected: ""))
+        XCTAssertFalse(AddressField.completed("bbc.co.uk", typed: "bbc.co.uk", selected: "bbc.co.uk"))
+        XCTAssertFalse(AddressField.completed("old.com/page", typed: "bbc.co.uk", selected: "/page"))
+    }
 }

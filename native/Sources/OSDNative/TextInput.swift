@@ -61,24 +61,32 @@ enum TextInput {
             }
         }
 
+        let address = editable.flatMap { AddressKeys.wanted(pid: pid, $0) ? $0 : nil }
+        if address != nil { axInsertRejected = true }
+
         let beforeVal = editable.map { AXHelpers.str($0, kAXValueAttribute) }
         try KeyInput.withTargetWindow(pid: pid) { winID in
             var run = ""
+            func send() throws {
+                try sendRun(pid: pid, text: run, editable: axInsertRejected ? nil : editable, isElectron: isElectron, skipAX: axInsertRejected, windowID: winID)
+                if let address { AddressKeys.dropCompletion(address, typed: run) }
+                run = ""
+            }
             for ch in text {
                 if ch == "\n" || ch == "\r" {
-                    if !run.isEmpty { try sendRun(pid: pid, text: run, editable: axInsertRejected ? nil : editable, isElectron: isElectron, skipAX: axInsertRejected, windowID: winID); run = "" }
+                    if !run.isEmpty { try send() }
                     if !confirmSingleLine(pid: pid, editable: editable) {
                         try KeyInput.postKey(pid: pid, keyCode: CGKeyCode(kVK_Return), chars: "\r", charsIgnoring: "\r", windowID: winID)
                     }
                 } else if ch == "\t" {
-                    if !run.isEmpty { try sendRun(pid: pid, text: run, editable: axInsertRejected ? nil : editable, isElectron: isElectron, skipAX: axInsertRejected, windowID: winID); run = "" }
+                    if !run.isEmpty { try send() }
                     try KeyInput.postKey(pid: pid, keyCode: CGKeyCode(kVK_Tab), chars: "\t", charsIgnoring: "\t", windowID: winID)
                 } else {
                     run.append(ch)
                 }
             }
             if !run.isEmpty {
-                try sendRun(pid: pid, text: run, editable: axInsertRejected ? nil : editable, isElectron: isElectron, skipAX: axInsertRejected, windowID: winID)
+                try send()
             }
         }
 

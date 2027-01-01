@@ -12,4 +12,9 @@ public enum AddressField {
         let v = value.trimmingCharacters(in: .whitespaces)
         return v.isEmpty || url.contains(v) || (url.removingPercentEncoding ?? url).contains(v)
     }
+
+    /// The browser added to what was typed, and its part is selected.
+    public static func completed(_ value: String, typed: String, selected: String) -> Bool {
+        !selected.isEmpty && selected != typed && value.count > typed.count && value.hasSuffix(selected) && String(value.dropLast(selected.count)).hasSuffix(typed)
+    }
 }
