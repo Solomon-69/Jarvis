@@ -1,5 +1,16 @@
 [
  {
+  "version": "5.7",
+  "line": "Reminders and notes are deleted by their name, in seconds.",
+  "changes": [
+   "\"Delete the reminder for tomorrow, keep the one on Sunday\" takes about four seconds. By clicking, a wrong row could be hit.",
+   "Notes are deleted by name too, and go to Recently Deleted.",
+   "Notes that are already in Recently Deleted are no longer read as if they were still there.",
+   "\"Tomorrow at nine\" and \"at half past five\" are understood when the hour is said as a word.",
+   "Jarvis says dates the way people do: \"for Saturday 2 January at 9:00\"."
+  ]
+ },
+ {
   "version": "5.6",
   "line": "Web pages stay where they are, and appointments get the right name.",
   "changes": [

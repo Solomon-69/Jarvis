@@ -38,10 +38,10 @@ export function rankNotes(notes, query) {
 const TRASH = ["Recently Deleted", "Suppressions récentes", "Supprimées récemment", "Supprimés récemment", "Zuletzt gelöscht", "Eliminado", "Eliminados", "Eliminadas recientemente", "Eliminados recientemente", "Eliminate di recente", "Eliminati di recente", "Apagadas", "Apagados", "Apagadas Recentemente",
   "最近删除", "最近刪除", "最近削除した項目", "최근 삭제된 항목", "Недавно удаленные", "נמחקו לאחרונה", "المحذوفة مؤخرًا", "Onlangs verwijderd"];
 const READ = `const N = Application("Notes"); const all = N.notes, trash = new Set(${JSON.stringify(TRASH)});
-const names = N.folders.name(), gone = new Set(N.folders.id().filter((x, i) => trash.has(names[i])));
-let where = []; try { where = all.container.id(); } catch (e) {}
+const names = N.folders.name(), gone = new Set(); // asked of the trash itself: a deleted note goes on naming its old folder (1 Jan 2027)
+N.folders.id().forEach((x, i) => { if (trash.has(names[i])) for (const n of N.folders.byId(x).notes.id()) gone.add(n); });
 const title = all.name(), text = all.plaintext(), changed = all.modificationDate(), lock = all.passwordProtected(), id = all.id();
-JSON.stringify(title.map((t, i) => ({ id: id[i], title: t, text: lock[i] ? "" : text[i], changed: +changed[i], locked: lock[i] })).filter((n, i) => !gone.has(where[i])))`;
+JSON.stringify(title.map((t, i) => ({ id: id[i], title: t, text: lock[i] ? "" : text[i], changed: +changed[i], locked: lock[i] })).filter((n) => !gone.has(n.id)))`;
 
 export async function runNotesFind(args = {}, { run = exec } = {}) {
   const notes = JSON.parse(await jxa(READ, 30000, run)).filter((n) => !n.locked);
