@@ -154,3 +154,13 @@ test("somebody who calls and is hardly told from the last user is heard to the e
     assert.ok(await feed(own, say(2, 5)) > 20 && own.user, `alike ${like}: a stranger who talks on after the user's request stays out`);
   }
 });
+
+// "Ask whether they are open on Sunday" was heard and thrown away: the caller's first words were a little like the last user's, the later ones not (1 Jan 2027).
+test("a caller whose first words are a little like the last user's keeps all the later ones", async () => {
+  const face = (like) => AVERAGE.map((_, i) => like * FACES[1][i] + Math.sqrt(1 - like * like) * FACES[2][i]), early = face(0.44), late = face(0.1);
+  const printed = async (x) => { const said = x.filter((v) => v).length || 1, of = (k) => x.filter((v) => v === k).length / said, [a1, a2, a3] = [of(1), of(2), of(3)]; return AVERAGE.map((a, i) => a + a1 * FACES[1][i] + a2 * early[i] + a3 * late[i]); };
+  const feed = async (whose, sound) => { let silenced = 0; for (let i = 0; i < sound.length; i += WINDOW) { const w = sound.subarray(i, i + WINDOW); if (!whose.feed(w, w[0] !== 0) && w[0]) silenced += 1; await new Promise((r) => setImmediate(r)); } return silenced; };
+  const whose = new Whose({ print: printed }); await listen([[1, 4], [0, 1.5]], { whose }); await whose.meant("ann 4.0");
+  await feed(whose, say(2, 0.8)); whose.calledBy(whose.at - 0.8 * RATE); await feed(whose, say(0, 1)); await feed(whose, say(2, 4)); await feed(whose, say(0, 1));
+  const rest = say(3, 4); assert.equal(await feed(whose, rest), 0); assert.equal((await whose.only(rest, whose.at - rest.length)).theirs, 0);
+});

@@ -151,9 +151,9 @@ export class Whose {
    *  counted as a stranger little by little, never became the user, and the end of the sentence was silenced ("... for no five", 31 Dec 2026). The
    *  time is counted in speech, so a pause after the name takes nothing from it. Once the user's own voice has answered, their call is over. */
   handedOver(like) {
-    if (this.at - this.called > AGAIN || this.spokenSince > AFTER_CALL) return false;
-    if (like >= this.limit + HARDLY) this.answered = true;
-    if (this.answered || this.low < (like < this.limit ? 1 : 0.67)) return false;
+    if (this.at - this.called > AGAIN) return false;
+    if (like >= ALIKE) this.answered = true; // surely the same person; "not plainly another" was enough before, and half of a caller's request was thrown away (1 Jan 2027)
+    if (this.answered || (this.spokenSince <= AFTER_CALL && this.low < (like < this.limit ? 1 : 0.67))) return false;
     return this.handOver();
   }
 
