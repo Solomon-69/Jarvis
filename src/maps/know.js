@@ -67,7 +67,12 @@ const SAFARI = {
   lines: [["sound mute unmute silent quiet volume loud off", "silence a page by its own sound button. The speaker in the address bar opens a small menu: choose in it, then press escape; while it stays open Safari answers nothing"]],
 };
 
-const ALL = [SAFARI, PREMIERE, MUSIC, QUICKTIME, NOTES], MOST = 7;
+const CHESS = {
+  of: /^com\.apple\.Chess$/,
+  always: "To play, take the step {chess: {moves: 5}} (that many moves of the user's side), or {chess: {}} for the whole game: it reads the board, works out each move and plays it with the mouse, in seconds. A new game first when one is wanted: cmd+n, then the button Start. It tells how the game stands and why each move was good.",
+};
+
+const ALL = [CHESS, SAFARI, PREMIERE, MUSIC, QUICKTIME, NOTES], MOST = 7;
 /** The lines about what the request speaks of: a line counts by its words that were said, the ones few lines have most. */
 export function bestKnow(want, lines) {
   const sets = lines.map((l) => new Set(tokens(l[0]))), held = (w) => sets.filter((s) => s.has(w)).length;
