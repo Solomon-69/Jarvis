@@ -17,7 +17,7 @@ enum MainMenu {
         bar.target = target
         let perms = app.addItem(withTitle: String(ui: "Permissions…"), action: #selector(AppDelegate.openOnboarding), keyEquivalent: "")
         perms.target = target
-        if WhatsNewFeed.shared != nil {
+        if !News.all.isEmpty {
             let news = app.addItem(withTitle: String(ui: "What's New"), action: #selector(AppDelegate.openWhatsNew), keyEquivalent: "")
             news.target = target
         }

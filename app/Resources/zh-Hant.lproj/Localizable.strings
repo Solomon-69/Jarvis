@@ -292,10 +292,6 @@
 /* What's New */
 "What's New" = "最新動態";
 "What we changed in Jarvis, newest first." = "Jarvis 最近更新了什麼，最新的在最上面。";
-"New" = "新功能";
-"Improved" = "改進";
-"Fixed" = "修正";
-"Open full size" = "檢視原圖";
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
 "Command bar position" = "命令列位置";

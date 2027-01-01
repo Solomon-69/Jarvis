@@ -77,9 +77,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             show(surface: surface)
         } else if !settings.onboardingDone || !Permissions.requiredGranted {
             showOnboarding(activate: false, page: settings.onboardingDone ? OnboardingView.Page.permissions : settings.onboardingPage)
-        } else if WhatsNewFeed.hasUnseen {
-            // Once per release, after onboarding: what changed since the last one this user saw.
-            showWhatsNew(activate: false)
         }
         // Links that launched the app waited for the command bar (LinkInbox); they come last, in order.
         handleLinks(links.open())
@@ -164,8 +161,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func finishOnboarding() {
-        // A new user learns the current app here, so this release's What's New is not shown to them.
-        if !settings.onboardingDone { WhatsNewFeed.markSeen() }
         settings.onboardingDone = true
         settings.onboardingPage = 0
         onboarding?.close()
@@ -190,13 +185,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         present(settingsWindow!, activate: activate)
     }
 
-    /// The updates of the bundled feed (WhatsNewView); opening it records the newest release as seen.
+    /// What changed in each version (WhatsNewView).
     @objc func showWhatsNew(activate: Bool = true) {
-        guard let feed = WhatsNewFeed.shared else { return }
+        guard !News.all.isEmpty else { return }
         if whatsNewWindow == nil {
-            whatsNewWindow = makeWindow(title: String(ui: "What's New"), view: WhatsNewView(feed: feed), size: WhatsNewView.size)
+            whatsNewWindow = makeWindow(title: String(ui: "What's New"), view: WhatsNewView(news: News.all), size: WhatsNewView.size)
         }
-        WhatsNewFeed.markSeen()
         present(whatsNewWindow!, activate: activate)
     }
 

@@ -71,9 +71,6 @@ cp -R "$APP_DIR"/Resources/*.lproj "$OUT/Contents/Resources/"
 # Model makers' marks for the voice model cards (NOTICE.md: trademarks of their owners).
 cp -R "$APP_DIR/Resources/Brands" "$OUT/Contents/Resources/"
 node "$APP_DIR/l10n.js" "$LOC_KEYS" || print -u2 "note: the l10n check found a broken table (see above)"
-#    What's New: the update feed and its screenshots (app/WhatsNew, shots from app/whats-new-shots.js).
-[[ -f "$APP_DIR/WhatsNew/whats-new.json" ]] && rsync -a --delete "$APP_DIR/WhatsNew/" "$OUT/Contents/Resources/WhatsNew/"
-
 #    Icon, tiles, menu bar and companion images, drawn by the app itself (BrandMark.swift).
 BRAND="$APP_DIR/build/brand"
 rm -rf "$BRAND"

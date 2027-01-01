@@ -4,7 +4,8 @@
   "line": "Jobs you ask for often are quicker, and only Jarvis's own logo is left in the app.",
   "changes": [
    "A job that was right twice is done from memory, also when you say it in other words: a folder as a gallery in 0.6 seconds instead of 2.7.",
-   "The old pictures under \"What's New\" are gone. Everywhere in the app you see Jarvis's own logo.",
+   "Everywhere in the app you see Jarvis's own logo; the old pictures under \"What's New\" are gone.",
+   "\"What's New\" in the menu shows every version with the newest first. Before, it stopped at 16 December.",
    "Searching for something whose page is open already counts as done."
   ]
  },

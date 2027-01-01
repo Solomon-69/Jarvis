@@ -15,7 +15,7 @@ Microphone), hosts the local service and gives you a command bar to hand tasks t
 | Dock | The app shows a Dock tile and a menu bar item. Clicking the tile toggles the command bar: the cursor (the white pointer) flies up out of the tile and opens into the bar while the tile switches to the check; closing folds the bar back into the cursor, which flies down into the tile, and the tile shows the pointer again. Settings › General › App can hide the tile (menu bar only). |
 | Language | English, Simplified Chinese and Traditional Chinese, following macOS. Settings › General › App › Interface language picks one for this app and switches to it at once, without a relaunch (`AppLanguage.swift`; also saved as its own `AppleLanguages` for the next launch). Tables: `app/Resources/<lang>.lproj` (`Localizable.strings` keyed by the English text, `Runtime.strings` for words the service sends, `InfoPlist.strings`). `build.sh` has the compiler list every key and `app/l10n.js` reports the ones a table lacks; `-AppleLanguages "(zh-Hant)"` launches one language for a check. |
 | Settings | Open it from the menu bar item (⌘,), with the gear capsule beside the command bar's status row, by asking the command bar ("open settings", "打开设置界面"), or with `open jarvis://settings`. A sidebar like System Settings, with search and drawn pane icons, picks the pane: General, Shortcuts, Voice, Model, Connected Agents, Service and Permissions; each pane opens with a header card saying what it covers. Shortcuts, focus and voice options, model provider, speed and custom instructions (written to `~/.config/jarvis/config.json`, unknown keys kept), reset memory, connected agents (from the service log) and service status. |
-| What's New | One page that says what changed, newest release first, a `date • version` heading over one card per update with its kind (New, Improved, Fixed), heading, lead, details and a screenshot in the interface language (a click opens it full size). It opens by itself once per release after onboarding (a new install skips the release it starts on), and from the menu bar item, the app menu or `open jarvis://whats-new`. The updates live in `app/WhatsNew/whats-new.json` (copy in en, zh-Hans and zh-Hant); `jarvis queue -- node app/whats-new-shots.js` writes each update's `<slug>.<lang>.webp` from the launch options in its `shot`, using `app/build/Jarvis.app`; `test/whats-new.test.js` checks every update has its copy and pictures. |
+| What's New | One page that says what changed in each version, newest first: the number, one line, then each change. It reads `docs/product/news.json`, the list the service answers "what's new?" from, and opens from the menu bar item, the app menu or `open jarvis://whats-new`, never by itself. |
 
 ## Build
 
@@ -50,7 +50,6 @@ Node 20 or later for the build.
 | `--run "<task>"` | Send a task from the command bar (end-to-end checks; the bar does not take the keyboard) |
 | `--voice` | Start voice mode in the command bar; with `OPENSKYDIVE_VOICE_FILE` (audio paths joined by `:`) each take plays the next file instead of the microphone |
 | `--window-list <file>` | Write the app's visible window numbers, for `screencapture -l` |
-| `OPENSKYDIVE_WHATS_NEW` | Read the What's New feed and screenshots from this folder (for example `app/WhatsNew`) instead of the bundle |
 
 ## Agent contract
 
