@@ -196,13 +196,14 @@ void painter_style(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last
   w.recolour(); w.directions(); w.edges();
   vector<float> light(N), calm(N), busy(N); for (int i = 0; i < N; i++) light[i] = lum(&w.want[i * 3]);
   weights(light, nullptr, W, H, calm); for (int i = 0; i < N; i++) busy[i] = clip((1 - calm[i]) * .7f + (focus ? focus[i] / 255.f * .6f : 0), .03f, 1);
-  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) * (style->outline > FULL ? 1.6f : 1) : 0, faces = last ? FACES : 0;
+  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) * (style->outline > FULL ? 2.2f : 1) : 0, faces = last ? FACES : 0;
   auto finish = [&] { if (result) for (int i = 0; i < N * 3; i++) result[i] = clip(roundf(w.cur[i]), 0, 255); };
   vector<float> smudged; // under the hatching the shades lie softly, as chalk that was rubbed
   if (style->mark == 'h') {
     const float paper[3] = { (float)(style->paper >> 16), (float)(style->paper >> 8 & 255), (float)(style->paper & 255) }; smudged = w.want; melt(smudged, W, H, 4);
     for (int i = 0; i < N; i++) { const float l = lum(&smudged[i * 3]), part = RUBBED * clip((235 - l) / 235, 0, 1); for (int c = 0; c < 3; c++) smudged[i * 3 + c] = paper[c] + part * (smudged[i * 3 + c] * .4f - paper[c]); }
     Stroke s{ 'r', 0, 0, (float)W, (float)H, 0, 1 }; s.c[0] = style->paper >> 16; s.c[1] = style->paper >> 8 & 255; s.c[2] = style->paper & 255; s.gain = 1; s.ink = 0; w.put(s, 0); if (!w.hand() || !w.paint(smudged, focus, nullptr, total * GROUND * 1.5f, 6, colours / 3, 260, 20, 1)) return;
+    if (last && !w.paint(smudged, focus, last, total * faces, 3, 24, 14, 3.6f, 1)) return; // a face gets its finer shades before the lines, which then lie over it as everywhere
   } else if (!w.paint(w.want, focus, nullptr, total * (smooth ? 1 - lines - faces : GROUND), smooth ? 10 : 5, smooth ? colours : colours / 2, 260, smooth ? 5 : 34, 1)) return;
   if (!smooth) {
     // Coarse marks all over, then finer ones where they are missed. How large they are follows from how many there is time for as well.
@@ -212,7 +213,7 @@ void painter_style(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last
     const float share[3] = { .56f, .28f, .16f };
     for (int k = 0; k < 3; k++) { const int most = max(0., (w.total * (1. - lines - faces - GROUND)) * share[k]); auto kept = w.marks(most, wide[k], k, busy); if (!w.lay(kept, colours, 2 + k)) return; }
   }
-  if (last && !w.paint(w.want, focus, last, w.total * faces, 3, 24, 14, 3.6f, 6)) return;
+  if (last && style->mark != 'h' && !w.paint(w.want, focus, last, w.total * faces, 3, 24, 14, 3.6f, 6)) return;
   if (lined) { auto kept = w.outlines(w.total * lines); if (!w.lay(kept, 10, 7)) return; }
   finish();
 }
