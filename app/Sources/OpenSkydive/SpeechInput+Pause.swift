@@ -36,6 +36,9 @@ enum VoicePause {
     static let thinking = 4.5
     /// "I want to know…": the beginning of a request.
     private static let leadIn = #"^(?!.*\b(?:what|which|where|how|who|quoi|qué|was)\b).*\b(?:i|we)(?:'d)? (?:want|need|like|would like)(?: you)?(?: to(?: (?:know|see|find|find out|do|make|have))?)?$|\bje (?:veux|voudrais)(?: (?:que tu|savoir))?$|\bquiero(?: saber| que)?$|\bich (?:möchte|will)(?: wissen)?$"#
+    /// "Let's write a little note." says that something is coming, and not yet what: a note about something else was written while "It's for my neighbour …"
+    /// was being said (1 Jan 2027). The same words as `announced` in src/agent/intent.js.
+    private static let announced = #"^(?:(?:jarvis|hey|ok|okay|so|um|uh|and|now|please|well) )*(?:(?:let's|let us|i(?:'d| would)? (?:want|like|need)(?: you)? to|i(?:'m| am) going to|help me(?: to)?|we (?:need|have) to) (?:write|make|create|draft|compose|do|start|plan|prepare)|(?:(?:can|could|would) you |please )?(?:write|draft|compose))(?: me| us| up)* (?:a|an|another|some)(?: (?:little|short|quick|new|small|nice|friendly|proper))* (?:notes?|letter|message|e-?mail|mail|list|table|text|document|plan|invitation|card|speech|presentation|spreadsheet)$"#
     static func isOpen(_ word: String) -> Bool { open.contains(word) }
     /// "… and the sea they flow into.": the last word looks like the middle of a sentence, and is its end.
     private static let ends = #"(?:\S+ ){4,}(?:they|it|he|she|we|you|i)(?:'\w+)?(?: \w+){1,2} (?:into|from|with|for|to|about|of|in|on)$"#
@@ -56,6 +59,8 @@ enum VoicePause {
         let sentence = text.split(whereSeparator: { ".?!。？！".contains($0) }).last.map(String.init) ?? text
         if SpokenClauses.isDictation(text), SpokenClauses.isDictation(sentence) || !SpokenClauses.holdsRequest(sentence) { return chosen }
         let ended = text.last.map { ".?!。？！".contains($0) } == true
+        let lastWords = sentence.lowercased().replacingOccurrences(of: "’", with: "'").split { !($0.isLetter || $0.isNumber || $0 == "'") }.joined(separator: " ")
+        if lastWords.range(of: announced, options: .regularExpression) != nil { return chosen }
         // "So I am planning a party" asks for nothing yet: the request is still to come, and an answer to it would be in the way.
         guard goesOn || SpokenClauses.holdsRequest(text) else { return chosen }
         guard words.count >= 3 else { return ended ? min(chosen, careful) : chosen }

@@ -2,7 +2,7 @@
 // part is done as soon as it is over, or has stood still for a moment, while the rest is still being said. Plain parts are done by Jarvis
 // itself (plan.js); from the first one that needs thinking on, the connected agent works, and gets the words as they come. "No wait" takes
 // back what was just done. What sends, deletes or buys waits for the end of the sentence, which can still change who or what it is about.
-import { onlyBegun } from "../intent.js";
+import { announced, onlyBegun } from "../intent.js";
 import { planPart, WEIGHTY } from "./plan.js";
 import { isLong } from "../long.js";
 import { HALF_SAID } from "../native-tools/press-here.js";
@@ -247,6 +247,7 @@ export class Live {
   think(t, i) {
     const p = t.list[i];
     if (t.agentRun || !(asks(p.text) || tells(p.text)) || p.text.split(" ").length < 3 || onlyBegun(p.text)) return false;
+    if (!t.final && i === t.list.length - 1 && announced(p.text)) return false; // what it is to say comes now
     if (t.reading === p.text && !p.waited) { p.waited = true; this.later(t, i, READ_MS); return false; } // about to be known: often nobody has to think
     let open;
     const speaking = { open: true, over: new Promise((ok) => (open = ok)) };
