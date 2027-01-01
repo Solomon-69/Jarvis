@@ -164,8 +164,11 @@ export class Engine {
       const { from, to } = step.drag;
       await on("drag", from, this.x.lastSize?.(app), "drag");
       checkAbort(sig);
-      await (modifiersOf(step) ? this.x.drag(app, from, to, { modifiers: modifiersOf(step) }) : this.x.drag(app, from, to));
-      return "dragged";
+      if (modifiersOf(step)) { await this.x.drag(app, from, to, { modifiers: modifiersOf(step) }); return "dragged"; }
+      const before = await this.x.beforeDrag?.(app);
+      await this.x.drag(app, from, to);
+      checkAbort(sig);
+      return await this.x.dragAgain?.(app, from, to, before) ? "dragged (with the real mouse: the app did not take the first one)" : "dragged";
     }
     if ("strokes" in step) {
       const lines = step.strokes.filter((l) => Array.isArray(l) && l.length > 1);

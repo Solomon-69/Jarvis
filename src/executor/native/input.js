@@ -3,6 +3,7 @@ import { drawFront } from "../pen.js";
 import { clickNote, keyAfterFrontClick } from "../canvas-click.js";
 import { platform } from "../../platform/index.js";
 import { hands } from "../../hands.js";
+import { dragAgain, look } from "../real-drag.js";
 
 const QUICK_MS = 1000;
 
@@ -60,6 +61,10 @@ export class NativeInput {
   /** Stop, in the middle of a step: the helper ends what it is doing and lets go of every key. Never waits its turn. */
   halt() { this.holding = false; return this.client.call("halt", {}, { timeoutMs: 2000, launch: false }).catch((e) => { this.log?.(`halt: ${e.message}`); return null; }); }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
+
+  /** For a step that is one drag: a look before it, and the drag once more with the real mouse when it did nothing (real-drag.js). */
+  async beforeDrag(app) { return platform.name === "darwin" && !this.cdp && !hands.apart ? look(this, app) : null; }
+  async dragAgain(app, from, to, before) { return before ? dragAgain(this, app, from, to, before).catch((e) => { this.log?.(`drag again: ${e.message}`); return false; }) : false; }
 
   // Polylines: each segment is one background drag. Returns the number of segments drawn.
   async strokes(app, lines) {
