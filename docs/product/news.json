@@ -3,6 +3,8 @@
   "version": "6.3",
   "line": "Drawings are made on one whiteboard in Safari, side by side, and stay where they were painted.",
   "changes": [
+   "Type to Jarvis while it works: point at the orb, choose the keyboard, and your words go into the running task.",
+   "Quit is in the bar at the orb, and the text field hides when the mouse leaves it. Words not sent yet are kept.",
    "Every drawing goes onto the Excalidraw page that is already open in Safari. Earlier drawings move aside, and all of them stand in one tidy row.",
    "The finished drawing no longer jumps or slips to the side at the end.",
    "Freeform opens only when you name it, also for the very first request.",
