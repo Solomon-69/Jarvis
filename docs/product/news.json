@@ -1,5 +1,13 @@
 [
  {
+  "version": "6.0",
+  "line": "Long web pages are saved as a PDF, and Jarvis is no longer held up by the menu bar.",
+  "changes": [
+   "\"Save this page as a PDF on my desktop\" works on very long pages too, in about five seconds. Before, Jarvis did not see the save window there.",
+   "The weather in the menu bar is no longer taken for a window that stands in the way. Opening a PDF and counting its pages went from 15 to about 4 seconds."
+  ]
+ },
+ {
   "version": "5.9",
   "line": "Questions about the weather are answered, also for where you are.",
   "changes": [
