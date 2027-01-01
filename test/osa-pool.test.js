@@ -167,6 +167,12 @@ test("the worker runs JXA and AppleScript the way osascript prints them (macOS)"
 // Issue #215: the worker never runs its run loop on its own, so NSWorkspace's app list and front app
 // would keep the values of their first read. The worker runs it once before each script, and every
 // JXA poll of the front app runs it before each read.
+test("an AppleScript with a handler of its own runs in the worker, and its errors still come back (macOS)", { skip: !mac }, async () => {
+  const own = "on twice(n)\nif n is 0 then return 0\nreturn n * 2\nend twice\n";
+  assert.equal(await applescript(`${own}tell me to return my twice(21)`), "42");
+  await assert.rejects(applescript(`${own}error "no " & twice(4)`), /execution error: no 8/);
+});
+
 test("the worker and every front-app poll refresh NSWorkspace state first", () => {
   const root = join(here, "..", "src");
   const spin = "$.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date)";

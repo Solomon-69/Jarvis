@@ -28,11 +28,13 @@ function asText(d) {
 }
 
 // The error out-parameter of executeAndReturnError crashes JXA (segfault on reading it), so a
-// runtime error is caught in AppleScript itself and returned behind a marker. The scripts carry no
-// handlers or `use` lines, which a try block could not hold.
+// runtime error is caught in AppleScript itself and returned behind a marker. A script's own
+// handlers stay outside, because a try block cannot hold them; the scripts carry no `use` lines.
+const HANDLER = /^on (\w+)\([^\n]*\)\n[\s\S]*?\nend \1[ \t]*(?:\n|$)/gm;
 const MARK = "\u001eOSAERR";
 function runAppleScript(src) {
-  const wrapped = `try\n${src}\non error errMsg number errNum\nreturn (character id 30) & "OSAERR" & errNum & (character id 30) & errMsg\nend try`;
+  const own = (src.match(HANDLER) ?? []).join("\n");
+  const wrapped = `${own}\ntry\n${src.replace(HANDLER, "")}\non error errMsg number errNum\nreturn (character id 30) & "OSAERR" & errNum & (character id 30) & errMsg\nend try`;
   const script = $.NSAppleScript.alloc.initWithSource($(wrapped));
   const res = script.executeAndReturnError(null);
   if (res.isNil()) throw new Error("syntax error: the AppleScript did not compile");

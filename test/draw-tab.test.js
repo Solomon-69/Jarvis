@@ -251,3 +251,14 @@ test("the real steps: only what is exactly this lot is taken away", () => {
   const one = gives([{ ...line("a", 0, 0), customData: { jarvis: { lot: "L" } } }]); assert.deepEqual(one.run(["drop", "L", 1]), [true]); assert.deepEqual(one.keys, ["copy", "remove"]);
   const more = gives([{ ...line("a", 0, 0), customData: { jarvis: { lot: "L" } } }, line("users", 0, 0)]); assert.deepEqual(more.run(["drop", "L", 1]), [false]); assert.deepEqual(more.keys, ["copy"]);
 });
+
+// 1 January 2027: these scripts never compiled inside the resident worker, so every drawing went to a window of Jarvis's own. Here they are
+// compiled the way the app does it, with their steps switched off.
+test("the scripts for the tab compile in the worker that runs them (macOS)", { skip: process.platform !== "darwin" }, async () => {
+  const { applescript } = await import("../src/osa/pool.js");
+  const sent = [];
+  await showTab({ script: async (s) => { sent.push(s); return ""; } });
+  await seenTab({ script: async (s) => { sent.push(s); return ""; } });
+  assert.equal(sent.length, 2);
+  for (const s of sent) assert.equal(await applescript(s.replace(/^tell application "Safari"$/m, 'if false then\n$&') + "\nend if\nreturn 7"), "7");
+});
