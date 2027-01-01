@@ -11,7 +11,10 @@ namespace {
 constexpr float GROUND = .14f, LINES = .12f, FACES = .07f; // shares of all strokes: under the marks, round the forms, and the places people look at
 constexpr float FIELD = 120, TURN = 2.4f; // how large the whirls are, in points, and how far they turn
 constexpr float DARK[3] = { .22f, .48f, .7f }, CROSS[3] = { 0, .9f, -.8f }; // hatching: from how dark on each layer lies, and how it is turned
-constexpr float RUBBED = .8f;            // how dark the shades under the hatching are
+constexpr float SAME = .16f;             // how far the shade may change along one line
+constexpr float RUBBED = .5f;            // how dark the shades under the hatching are
+constexpr float SHARE[3] = { .3f, .4f, .3f }; // of the three colours in an edge
+constexpr float FULL = .95f;             // from here on the lines are leads: thick, and round every piece
 constexpr float FAINT = 9;             // from how strong an edge on there is a line
 
 float lum(const float *c) { return .3f * c[0] + .59f * c[1] + .11f * c[2]; }
@@ -136,13 +139,19 @@ struct Work {
       const float x = i % W + .5f, y = i / W + .5f; Stroke s; s.op = 1; s.wide = 0;
       if (line) {
         float t = way[i] + U(-.12f, .12f); float dark = 0; if (style.mark == 'h') { dark = 1 - lum(&want[i * 3]) / 255; if (dark < DARK[turn] + U(-.07f, .07f)) continue; t += CROSS[turn]; }
-        const float l = wide * (1.5f + 5 * style.length) * U(.7f, 1.3f) * (1 - .45f * min(1.f, busy[i])) + 1.5f;
-        s.kind = 'l'; s.wide = wide; s.x0 = x - cosf(t) * l; s.y0 = y - sinf(t) * l; s.x1 = x + cosf(t) * l; s.y1 = y + sinf(t) * l; const float r = wide * .5f;
+        const float l = style.mark == 'h' ? (7 + 22 * style.length) * U(.7f, 1.3f) : wide * (1.5f + 5 * style.length) * U(.7f, 1.3f) * (1 - .45f * min(1.f, busy[i])) + 1.5f;
+        auto far = [&](float to) { // a hatching line ends where its shade ends
+          if (style.mark != 'h') return l;
+          for (float k = 2; k < l; k += 1.5f) { const int u = x + to * cosf(t) * k, v = y + to * sinf(t) * k; if (u < 0 || v < 0 || u >= W || v >= H) return k; const float d = 1 - lum(&want[(v * W + u) * 3]) / 255; if (d < DARK[turn] - .05f || fabsf(d - dark) > SAME) return k - 1; }
+          return l;
+        };
+        const float back = far(-1), on = far(1);
+        s.kind = 'l'; s.wide = wide; s.x0 = x - cosf(t) * back; s.y0 = y - sinf(t) * back; s.x1 = x + cosf(t) * on; s.y1 = y + sinf(t) * on; const float r = wide * .5f;
         s.x0 = clip(s.x0, r, W - r); s.x1 = clip(s.x1, r, W - r); s.y0 = clip(s.y0, r, H - r); s.y1 = clip(s.y1, r, H - r); if (hypotf(s.x1 - s.x0, s.y1 - s.y0) < 3) continue;
       } else if (style.mark == 'o') { const float r = wide * U(.8f, 1.15f) * .5f; s.kind = 'e'; s.x0 = x - r; s.x1 = x + r; s.y0 = y - r; s.y1 = y + r; }
       else { const float a = wide * U(.6f, 1.6f) * .5f, b = wide * U(.6f, 1.6f) * .5f; s.kind = 'r'; s.x0 = max(0.f, roundf(x - a)); s.x1 = min((float)W, roundf(x + a)); s.y0 = max(0.f, roundf(y - b)); s.y1 = min((float)H, roundf(y + b)); }
       if (!cover(s, 1, W, H, px, used.data())) continue;
-      colourOf(s, px); s.area = px.size(); if (style.mark == 'h') { for (int c = 0; c < 3; c++) s.c[c] = clip(s.c[c] * .45f, 0, 255); }
+      colourOf(s, px); s.area = px.size(); if (style.mark == 'h') { for (int c = 0; c < 3; c++) s.c[c] = clip(s.c[c] * (.3f + .35f * s.c[c] / 255), 0, 255); }
       Stroke core = s; if (line) core.wide *= spare; else { const float cx = (s.x0 + s.x1) / 2, cy = (s.y0 + s.y1) / 2; core.x0 = cx + (s.x0 - cx) * spare; core.x1 = cx + (s.x1 - cx) * spare; core.y0 = cy + (s.y0 - cy) * spare; core.y1 = cy + (s.y1 - cy) * spare; }
       if (!cover(core, 1, W, H, px, nullptr)) cover(s, 1, W, H, px, nullptr); for (auto &q : px) if (q.a > .3f) used[q.i] = 1;
       kept.push_back(s);
@@ -160,17 +169,23 @@ struct Work {
       if ((int)kept.size() >= most) break; if (used[i]) continue;
       auto reach = [&](float dir) { float x = i % W, y = i / W; const float t = edgeWay[i]; for (int k = 0; k < 26; k++) { const float nx = x + dir * cosf(t), ny = y + dir * sinf(t); const int j = (int)clip(roundf(ny), 0, H - 1) * W + (int)clip(roundf(nx), 0, W - 1); float turn = fabsf(edgeWay[j] - t); turn = min(turn, (float)M_PI - turn); if (edge[j] < from * .6f || turn > .3f) break; x = nx; y = ny; } return std::make_pair(x + .5f, y + .5f); };
       const auto a = reach(-1), b = reach(1); if (hypotf(a.first - b.first, a.second - b.second) < 5) continue;
-      Stroke s; s.kind = 'l'; s.op = 1; s.wide = PEN * (style.outline > .7f && edge[i] > 60 ? 2 : 1); const float r = s.wide / 2; s.x0 = clip(a.first, r, W - r); s.y0 = clip(a.second, r, H - r); s.x1 = clip(b.first, r, W - r); s.y1 = clip(b.second, r, H - r);
+      Stroke s; s.kind = 'l'; s.op = 1; s.wide = PEN * (style.outline > FULL ? edge[i] > 60 ? 4 : 2 : style.outline > .7f && edge[i] > 60 ? 2 : 1); const float r = s.wide / 2; s.x0 = clip(a.first, r, W - r); s.y0 = clip(a.second, r, H - r); s.x1 = clip(b.first, r, W - r); s.y1 = clip(b.second, r, H - r);
       if (!cover(s, 1, W, H, px, nullptr)) continue; s.area = px.size(); for (int c = 0; c < 3; c++) s.c[c] = clip(ink[c] + .15f * want[i * 3 + c], 0, 255);
-      Stroke wide = s; wide.wide = s.wide + 5; vector<Cell> round; if (cover(wide, 1, W, H, round, nullptr)) for (auto &q : round) used[q.i] = 1; for (auto &q : px) used[q.i] = 1;
+      // Free again just before both ends, so that the next line joins this one.
+      Stroke wide = s; wide.wide = s.wide + 5; const float len = hypotf(s.x1 - s.x0, s.y1 - s.y0), cut = min(wide.wide / 2, len * .45f) / len, du = (s.x1 - s.x0) * cut, dv = (s.y1 - s.y0) * cut; wide.x0 += du; wide.x1 -= du; wide.y0 += dv; wide.y1 -= dv; vector<Cell> round; if (cover(wide, 1, W, H, round, nullptr)) for (auto &q : round) used[q.i] = 1; for (auto &q : px) used[q.i] = 1;
       kept.push_back(s);
     }
     return kept;
   }
   vector<float> edgeWay;
   void edges() { // the way of each edge itself, whatever way the marks run
-    vector<float> l(N), a(N), b(N); edgeWay.resize(N); for (int i = 0; i < N; i++) l[i] = lum(&want[i * 3]); blur(l, W, H, 1);
-    for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) { const int i = y * W + x; const float u = l[i + 1] - l[i - 1], v = l[i + W] - l[i - W]; a[i] = u * u - v * v; b[i] = 2 * u * v; }
+    // By colour, not by light alone: red beside green of the same light is an edge too.
+    vector<float> l(N), a(N), b(N), all(N); edgeWay.resize(N);
+    for (int k = 0; k < 3; k++) {
+      for (int i = 0; i < N; i++) l[i] = want[i * 3 + k]; blur(l, W, H, 1);
+      for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) { const int i = y * W + x; const float u = l[i + 1] - l[i - 1], v = l[i + W] - l[i - W]; a[i] += SHARE[k] * (u * u - v * v); b[i] += SHARE[k] * 2 * u * v; all[i] += SHARE[k] * (u * u + v * v); }
+    }
+    for (int i = 0; i < N; i++) edge[i] = sqrtf(all[i]);
     blur(a, W, H, 1); blur(b, W, H, 1); for (int i = 0; i < N; i++) edgeWay[i] = .5f * atan2f(-b[i], -a[i]);
   }
 };
@@ -181,7 +196,7 @@ void painter_style(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last
   w.recolour(); w.directions(); w.edges();
   vector<float> light(N), calm(N), busy(N); for (int i = 0; i < N; i++) light[i] = lum(&w.want[i * 3]);
   weights(light, nullptr, W, H, calm); for (int i = 0; i < N; i++) busy[i] = clip((1 - calm[i]) * .7f + (focus ? focus[i] / 255.f * .6f : 0), .03f, 1);
-  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) : 0, faces = last ? FACES : 0;
+  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) * (style->outline > FULL ? 1.6f : 1) : 0, faces = last ? FACES : 0;
   auto finish = [&] { if (result) for (int i = 0; i < N * 3; i++) result[i] = clip(roundf(w.cur[i]), 0, 255); };
   vector<float> smudged; // under the hatching the shades lie softly, as chalk that was rubbed
   if (style->mark == 'h') {
