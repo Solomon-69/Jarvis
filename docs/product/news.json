@@ -1,5 +1,14 @@
 [
  {
+  "version": "5.8",
+  "line": "The size of the mouse pointer, reduce motion and more contrast are really changed.",
+  "changes": [
+   "\"Make the mouse pointer a bit bigger\" changes the size. Before, only the settings page was opened.",
+   "\"Turn on reduce motion\" and \"increase contrast\" are carried out too.",
+   "The page that lets other apps steer your Mac stays guarded as before."
+  ]
+ },
+ {
   "version": "5.7",
   "line": "Reminders and notes are deleted by their name, in seconds.",
   "changes": [
