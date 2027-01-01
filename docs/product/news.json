@@ -1,5 +1,14 @@
 [
  {
+  "version": "6.2",
+  "line": "Jobs you ask for often are quicker, and only Jarvis's own logo is left in the app.",
+  "changes": [
+   "A job that was right twice is done from memory, also when you say it in other words: a folder as a gallery in 0.6 seconds instead of 2.7.",
+   "The old pictures under \"What's New\" are gone. Everywhere in the app you see Jarvis's own logo.",
+   "Searching for something whose page is open already counts as done."
+  ]
+ },
+ {
   "version": "6.1",
   "line": "Closing a table without saving works, also with an \"uh\" in the sentence.",
   "changes": [
