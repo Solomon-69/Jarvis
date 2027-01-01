@@ -43,15 +43,15 @@ final class ReplyRecall {
 
     private static let tooFast = ["来不及看", "来不及读", "没来得及", "没看清", "没看到", "看不清", "太快了", "消失太快", "一下就没了",
                                   "來不及看", "來不及讀", "沒來得及", "沒看清", "沒看到", "看不清", "消失太快", "一下就沒了",
-                                  "toofast", "didntcatch", "missedit", "couldntread", "didntseeit"]
+                                  "too fast", "didnt catch", "did not catch", "missed it", "couldnt read", "could not read", "didnt see it", "did not see it"]
     private static let again = ["刚才说什么", "刚才说了什么", "刚刚说什么", "刚刚说了什么", "你说什么", "再说一遍", "再说一次", "重复一遍",
                                 "刚才的回复", "刚才的结果", "上次的回复", "最近的回复", "再显示一下", "再给我看看",
                                 "剛才說什麼", "剛才說了什麼", "剛剛說什麼", "你說什麼", "再說一遍", "再說一次", "重複一遍",
                                 "剛才的回覆", "剛才的結果", "上次的回覆", "最近的回覆", "再顯示一下",
-                                "saythatagain", "whatdidyousay", "repeatthat", "showthatagain", "lastreply", "showmethelastreply"]
+                                "say that again", "what did you say", "repeat that", "show that again", "last reply"]
     private static let earlier = ["上一条回复", "前一条回复", "更早的回复", "再往前一条", "上一条结果",
                                   "上一則回覆", "前一則回覆", "更早的回覆", "再往前一則", "上一則結果",
-                                  "previousreply", "earlierreply", "theonebefore"]
+                                  "previous reply", "earlier reply", "the one before"]
 
     /// What a short instruction asks for, or nil for anything else (a real task, which may well mention
     /// "the previous message", is long or names something to act on).
@@ -59,9 +59,13 @@ final class ReplyRecall {
         let s = said.lowercased().filter { $0.isLetter || $0.isNumber }
         let cjk = s.unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
         guard !s.isEmpty, s.count <= (cjk ? 14 : 40) else { return nil }
-        if earlier.contains(where: s.contains) { return .earlier }
-        if tooFast.contains(where: s.contains) { return .tooFast }
-        if again.contains(where: s.contains) { return .again }
+        // Chinese has no spaces; everywhere else whole words count: "a photo of a steam train" holds the letters of "too fast" (1 Jan 2027).
+        let bare = said.lowercased().filter { $0 != "'" && $0 != "\u{2019}" }
+        let words = " " + bare.split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " "
+        func says(_ phrases: [String]) -> Bool { phrases.contains { $0.allSatisfy(\.isASCII) ? words.contains(" \($0) ") : s.contains($0) } }
+        if says(earlier) { return .earlier }
+        if says(tooFast) { return .tooFast }
+        if says(again) { return .again }
         return nil
     }
 }
