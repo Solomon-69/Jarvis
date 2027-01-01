@@ -120,21 +120,33 @@ async function change(args, { run, now }) {
   return { text: `ok: changed; read back: "${name}"${m ? `, due ${m[1]}-${two(m[2])}-${two(m[3])} ${two(Math.floor(m[4] / 3600))}:${two(Math.floor((m[4] % 3600) / 60))}` : ", no date"}` };
 }
 
-/** One reminder deleted by its whole title. By clicks the row under the pointer had moved up, and the one below went with it (1 Jan 2027). There is no way back in Reminders. */
-async function remove(args, run) {
+/** One reminder deleted by its whole title, and its day where that is given. By clicks the row under the pointer had moved up, and the one below went with it (1 Jan 2027). There is no way back in Reminders. */
+async function remove(args, { run, now }) {
   if (!args.title) return { text: "error: title is required for delete" };
-  const mine = `every reminder whose name is ${asq(args.title)} and completed is false`;
+  let dt;
+  try { dt = parseDueDateTime(args.due_date, args.due_time, now()); } catch (e) { return { text: `error: ${e.message}` }; }
+  const day = dt && args.due_date ? `(d is not missing value and (year of d) is ${dt.year} and ((month of d) as integer) is ${dt.month} and (day of d) is ${dt.day})` : "true";
+  const hour = dt && args.due_time ? `(d is not missing value and (time of d) is ${dt.hours * 3600 + dt.minutes * 60})` : "true";
   const out = String(await osascript(`tell application id ${asq(APP)}
-      set n to count of (${mine})
-      if n is 0 or (n > 1 and ${args.all ? "false" : "true"}) then return "no " & n
-      repeat n times
-        delete (first reminder whose name is ${asq(args.title)} and completed is false)
+      set ids to {}
+      repeat with r in (every reminder whose name is ${asq(args.title)} and completed is false)
+        set d to due date of r
+        if ${day} and ${hour} then set end of ids to id of r
       end repeat
-      return "left " & (count of (${mine})) & " of " & n
+      set n to count of ids
+      if n is 0 or (n > 1 and ${args.all ? "false" : "true"}) then return "no " & n
+      repeat with i in ids
+        delete (first reminder whose id is (contents of i))
+      end repeat
+      set k to 0
+      repeat with i in ids
+        if (count of (every reminder whose id is (contents of i))) > 0 then set k to k + 1
+      end repeat
+      return "left " & k & " of " & n
     end tell`, 30000, run)).trim();
-  const [, how, a, b] = /^(no|left) (\d+)(?: of (\d+))?$/.exec(out) ?? [];
-  if (how === "no") return { text: Number(a) ? `error: ${a} open reminders are called "${args.title}"; nothing was deleted: with all: true every one of them goes` : `error: no open reminder is called "${args.title}"; give the whole title as list shows it` };
-  return { text: how === "left" && a === "0" ? `ok: deleted ${b === "1" ? "the reminder" : `${b} reminders called`} "${args.title}"` : `error: not sure that it was deleted (${out})` };
+  const [, how, a, b] = /^(no|left) (\d+)(?: of (\d+))?$/.exec(out) ?? [], when = args.due_date ? ` for ${args.due_date}` : "";
+  if (how === "no") return { text: Number(a) ? `error: ${a} open reminders are called "${args.title}"${when}; nothing was deleted: give the due_date (and due_time) of the one that is meant, or all: true for every one of them` : `error: no open reminder is called "${args.title}"${when}; give the whole title as list shows it` };
+  return { text: how === "left" && a === "0" ? `ok: deleted ${b === "1" ? "the reminder" : `${b} reminders called`} "${args.title}"${when}` : `error: not sure that it was deleted (${out})` };
 }
 
 export async function runReminders(args = {}, { run = exec, now = () => new Date() } = {}) {
@@ -161,7 +173,7 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     end tell`, 30000, run);
     return { text: out === "done" ? `ok: completed reminder "${args.title}"` : `error: no incomplete reminder named "${args.title}"` };
   }
-  if (action === "delete") return remove(args, run);
+  if (action === "delete") return remove(args, { run, now });
   if (action === "make_list") {
     if (!args.list) return { text: "error: list is required for make_list" };
     const made = await osascript(`tell application id ${asq(APP)}

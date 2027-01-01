@@ -1,6 +1,6 @@
 // macOS Notes tool: find the notes that match some words and read them whole, in one call, without opening Notes on screen.
 // The scoring is here, not in Notes: "whose body contains" is slow and misses a word in another form.
-import { exec, jxa } from "./sh.js";
+import { asq, exec, jxa, osascript } from "./sh.js";
 import { spoiltByScript } from "../../rules/checklist.js";
 import { passNote } from "../../rules/own-files.js";
 
@@ -62,7 +62,7 @@ async function remove(notes, titles, run) {
     if (!picks.includes(some[0])) picks.push(some[0]);
   }
   if (!picks.length) return { text: "error: delete needs titles" };
-  await jxa(`const N = Application("Notes"); for (const id of ${JSON.stringify(picks.map((n) => n.id))}) N.delete(N.notes.byId(id)); "done"`, 20000, run);
+  await osascript(`tell application id "com.apple.Notes"\n${picks.map((n) => `delete note id ${asq(n.id)}`).join("\n")}\nend tell`, 20000, run);
   const left = new Set(JSON.parse(await jxa(READ, 30000, run)).map((n) => n.id)), still = picks.filter((n) => left.has(n.id));
   const names = (xs) => xs.map((n) => `“${n.title}”`).join(", ");
   return { text: still.length ? `error: still there: ${names(still)}` : `ok: deleted ${names(picks)}; in Recently Deleted for 30 days` };
