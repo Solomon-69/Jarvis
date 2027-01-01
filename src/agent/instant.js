@@ -198,8 +198,10 @@ const corrected = (t) => t.replace(TOOK_BACK, "$1 $3");
 /** "Press no, thank you", "click No Thanks": the button of that name, not "no" and a word of thanks. */
 const NO_THANKS = /^(?:(?:please|just)[\s,]+)*(?:click|press|tap|hit|push|choose|select)(?: on)?(?: the)?[\s,"“]+(no,? (?:thanks|thank you))["”]?(?: button)?(?:[\s,]+(?:please|for me))*[.!]*$/i;
 const NUDGE = /^(?:move|shift|push|nudge)\b.*\b(?:a (?:little|tiny)? ?bit|a little|slightly)\b/i;
+/** "Remind me to um water the cactus tomorrow at uh half past nine" without the um and the uh; words to be written exactly stay. */
+export const unhemmed = (t) => (/["“”]|^\W*(?:type|write|say|spell|search|google)\b/i.test(t) ? t : t.replace(/(?<=\S)[\s,]+(?:u+h+m*|u+m+|erm+)\b(?:,(?=\s))?/gi, ""));
 export function instantPlan(said, options = {}) {
-  const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(said))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
+  const instruction = typeof said === "string" ? corrected(heardNames(plainSpeech(unhemmed(said)))) : said, thanks = (options.os ?? platform.name) === "darwin" && NO_THANKS.exec(String(instruction ?? ""));
   if (thanks) return { rounds: [[call("press_here", { name: thanks[1].replace(",", "").toLowerCase() })]], check: last("Done.") };
   if (drawsElsewhere(instruction) && !wantsDrawing(instruction)) return null; // "open Notes and draw a cat": there, not on Jarvis's own board
   if (NUDGE.test(String(instruction ?? ""))) return null; // a few points, not the left half of the screen

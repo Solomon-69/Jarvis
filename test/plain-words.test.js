@@ -13,7 +13,7 @@ test("spoken settings run without a model, whatever is wrapped around them", () 
 });
 
 test("words to write, and anything left over, go to the brain", () => {
-  assert.deepEqual(calls("make a note saying um turn the volume down"), ["new_note um turn the volume down"]);
+  assert.deepEqual(calls("make a note saying um turn the volume down"), ["new_note turn the volume down"]);
   for (const s of ["make it dark like the photo I sent Ana", "turn the sound up to seventy and tell Leo I'm ready", "make the title dark blue"]) assert.equal(calls(s), undefined, s);
 });
 

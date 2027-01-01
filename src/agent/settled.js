@@ -15,7 +15,8 @@ const WORD = "[\\p{L}\\d'’&-]+", NAME = `(?:(?:the|a|an|my|some)\\s+${WORD}|\\
 const TURNS = "[\\s,.–—-]+(?:(?:uh+|um+|oh|er+)[\\s,]+)*(?:(?:no|sorry|wait|actually|i mean)[\\s,.–—-]+(?:no|sorry|wait|actually|i mean)|(?:no|sorry|wait|actually)(?=[,.–—-]))[\\s,.–—-]+";
 const LISTED = new RegExp(`(${WORD},\\s+(?:and\\s+)?)${NAME}${TURNS}(?=${NAME}(?:[,.!?]|\\s+(?:and|or|is|are)\\b|$))`, "gu");
 /** "No. 1 Royal Crescent": how the recogniser writes "number one". It takes nothing back. */
-export const numbered = (text) => String(text ?? "").replace(/(?<=[^\s.!?]\s+)No\.\s*(?=\d)/g, "Number ");
+export const numbered = (text) => String(text ?? "").replace(/(?<=[^\s.!?]\s+)No\.\s*(?=\d)/g, "Number ")
+  .replace(/\bno,? weight\b(?=[\s,]+(?:on|at|to|for|in|the)\b)/gi, "no wait"); // "at, no wait, on Monday" as it is heard
 /** A list of names with the one that was taken back left out. */
 export const listed = (text) => numbered(text).replace(LISTED, "$1");
 
