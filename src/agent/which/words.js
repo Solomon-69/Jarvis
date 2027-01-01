@@ -14,6 +14,9 @@ const EXCEPT = /,?\s+(?:except(?: for)?|excluding|besides?|apart from|other than
 /** Places in a row and words that point: not names, and no title is looked for by them. */
 const NO_NAME = /^(?:(?:first|second|third|fourth|fifth|last|next|previous|left|right|middle|newest|oldest|other|others|rest|remaining|same|new|old|two|three|four|five|both|some|few|most|half|any|all|every|each|everything|anything|nothing|something|it|its|them|they|these|those|this|that|there|here|one|me|my|you|your|yourself|jarvis|up|down|off|out|again|app|apps|door|eyes|mouth|deal|sale)\b.*|.*\b(?:which|who|whose|when|because|if|until|unless|after|before|while|i|i'm|i've|we|you|open|close|please|then|every ?day|minutes?|hours?|tomorrow|to the)\b.*)$/;
 
+/** "… and quit PowerPoint", "don't save Monthly Costs", "the recipe page in Safari" in the middle: a second job or a place, no name (1 Jan 2027). */
+const OTHER_JOB = new RegExp(`^(?:quit|save|delete|play|pause|stop|send|write|make|put|move|find|tell|turn|start|read)\\s+\\S|\\s(?:in|on|from) (?:my |the )?(?:${APP})$`);
+
 const clean = (s) => s.replace(/^(?:(?:and|then|also|but|or|so|after that|afterwards|next|now|finally|please|just now|ok|okay|well|um|uh)\b[\s,]*)+/, "").replace(/(?:[\s,]+(?:please|thanks|thank you|now|for me|then|too|as well|again please|if you can))+$/, "").trim();
 const kindOf = (noun) => (!noun || /^ones?$/.test(noun) ? null : /^(?:tab|page|web)/.test(noun) ? "tab" : /^window/.test(noun) ? "window" : "document");
 
@@ -27,6 +30,7 @@ function names(words) {
     if (after) { if (!of) { kind ??= kindOf(after[2]); many ||= /s$/.test(after[2]); } s = after[1]; } else if (of) s = of[2];
     return s.replace(/^["“'](.*)["”']$/, "$1").trim();
   });
+  if (list.some((n) => OTHER_JOB.test(n))) return null;
   if (!list.length || list.length > 8 || list.some((n) => !n || n.split(" ").length > 6 || NO_NAME.test(n) || !/[\p{L}\p{N}]/u.test(n))) return null;
   return { names: list, kind, ...(many && list.length === 1 && { many: true }) };
 }

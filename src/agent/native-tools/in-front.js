@@ -67,6 +67,14 @@ async function closeTab(rt, x, app) {
   return (await gone(LATE_TRIES)) ? "gone" : dumb ? "asks" : "there";
 }
 
+/** The part of a page about some words. "Intelligence maze and problem-solving experiments" stands nowhere as it is: then the first words of it count, down to one. */
+async function partOf(x, app, asked) {
+  const all = asked.split(/\s+/), tries = [asked, ...[3, 2, 1].filter((n) => n < all.length).map((n) => all.slice(0, n).join(" ")).filter((w) => w.length > 4 && !/\s(?:and|or|of|the|a|in|to|for)$/i.test(w))];
+  let at;
+  for (const words of tries) { at = await x.pagePart(app, words); if (at.no !== "words") return { at, words }; }
+  return { at, words: asked };
+}
+
 const showApp = async (...a) => (await import("../live/show-app.js")).runShowApp(...a);
 
 export async function runInFront(args = {}, { rt, os = platform.name, front = frontApp, run = exec, show = showApp } = {}) {
@@ -87,9 +95,9 @@ export async function runInFront(args = {}, { rt, os = platform.name, front = fr
       return { app, text: "ok: Scrolled." };
     }
     if (action === "scroll_to") {
-      const words = String(args.text ?? "").trim();
-      if (!words) return { text: "error: scroll_to needs text" };
-      const at = await x.pagePart(app, words);
+      const asked = String(args.text ?? "").trim();
+      if (!asked) return { text: "error: scroll_to needs text" };
+      const { at, words } = await partOf(x, app, asked);
       if (at.no || !at.shown) return { app, text: `error: ${at.no === "words" ? `the page never says "${words}" as text; look whether it uses another word` : "the part could not be brought up: scroll and look"}` };
       return { app, text: `ok: ${at.under ? `The part about ${words} is on the screen${at.heading ? `, under “${at.heading}”` : ""}.` : `The part “${at.heading}” is on the screen.`}` };
     }
