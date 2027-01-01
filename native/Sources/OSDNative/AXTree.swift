@@ -166,6 +166,11 @@ enum AXTree {
             lines[lines.count - 1] += " (\(kids.count) in all, those in view follow)"
             kids = shown
         }
+        // A save panel over a long page came after more things than are read, so nobody saw it (Wikipedia, 1 Jan 2027): what lies on top is read first.
+        if !page, depth < 4, kids.count > 1 {
+            let sheets = kids.filter { AXHelpers.str($0, kAXRoleAttribute) == kAXSheetRole }
+            if !sheets.isEmpty { kids = sheets + kids.filter { AXHelpers.str($0, kAXRoleAttribute) != kAXSheetRole } }
+        }
         let limit = isList ? min(kids.count, maxListChildren) : kids.count
         for i in 0..<limit {
             if nextIndex.count >= most { break }
