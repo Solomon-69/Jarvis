@@ -49,12 +49,14 @@ void blur(vector<float> &v, int W, int H, int r) {
 
 struct Work {
   const int W, H, N; const PainterStyle &style; vector<float> want, cur; vector<unsigned char> eyes; vector<PainterStroke> out; float handX = 0, handY = 0; int inks = 0, done = 0, total; std::mt19937 g{ 11 };
-  int (*give)(void *, const PainterStroke *, int); void *context;
+  int (*give)(void *, const PainterStroke *, int); void *context; const uint8_t *face = nullptr; // the places people look at, if the lines are to be finer there
   float U(float a, float b) { return a + (b - a) * (g() / 4294967296.f); }
 
   /// The colours and the light the manner has.
   void recolour() {
+    const vector<float> sharp = face ? want : vector<float>();
     if (style.smooth > 0) melt(want, W, H, 2 + (int)lroundf(style.smooth * 10));
+    if (face) { vector<float> near = sharp; melt(near, W, H, 1); for (int i = 0; i < N; i++) for (int k = 0; k < 3; k++) want[i * 3 + k] += face[i] / 255.f * (near[i * 3 + k] - want[i * 3 + k]); }
     const float pull = clip(style.pull, 0, 1);
     for (int i = 0; i < N; i++) {
       float *c = &want[i * 3]; float l = lum(c);
@@ -129,20 +131,20 @@ struct Work {
   }
 
   /// One layer of marks. `most`: how many. `fine`: 0 for the first layer, all over the picture; then only where there is more to show.
-  vector<Stroke> marks(int most, float wide, int turn, const vector<float> &busy) {
+  vector<Stroke> marks(int most, float wide, int turn, const vector<float> &busy, bool faces = false) {
     const bool fine = turn > 0 && style.mark != 'h';
     vector<Stroke> kept; vector<unsigned char> used(N, 0); vector<Cell> px; vector<double> sum;
     if (fine) { sum.resize(N); double t = 0; for (int i = 0; i < N; i++) { double e = 0; for (int c = 0; c < 3; c++) { const double d = want[i * 3 + c] - cur[i * 3 + c]; e += d * d; } t += e * busy[i]; sum[i] = t; } if (t <= 0) return kept; }
     const bool line = style.mark == 'd' || style.mark == 'h'; const float spare = style.mark == 'h' ? 3.2f - 1.6f * clip(style.cover, 0, 1) : 1.25f - .6f * clip(style.cover, 0, 1);
-    for (int tries = 0; tries < most * 14 && (int)kept.size() < most; tries++) {
-      const int i = fine ? min<int>(N - 1, std::lower_bound(sum.begin(), sum.end(), U(0, 1) * sum.back()) - sum.begin()) : min(N - 1, (int)(U(0, 1) * N)); if (used[i]) continue;
+    for (int tries = 0; tries < most * (faces ? 200 : 14) && (int)kept.size() < most; tries++) {
+      const int i = fine ? min<int>(N - 1, std::lower_bound(sum.begin(), sum.end(), U(0, 1) * sum.back()) - sum.begin()) : min(N - 1, (int)(U(0, 1) * N)); if (used[i] || (faces && !face[i])) continue;
       const float x = i % W + .5f, y = i / W + .5f; Stroke s; s.op = 1; s.wide = 0;
       if (line) {
-        float t = way[i] + U(-.12f, .12f); float dark = 0; if (style.mark == 'h') { dark = 1 - lum(&want[i * 3]) / 255; if (dark < DARK[turn] + U(-.07f, .07f)) continue; t += CROSS[turn]; }
-        const float l = style.mark == 'h' ? (7 + 22 * style.length) * U(.7f, 1.3f) : wide * (1.5f + 5 * style.length) * U(.7f, 1.3f) * (1 - .45f * min(1.f, busy[i])) + 1.5f;
+        float t = way[i] + U(-.12f, .12f); float dark = 0; if (style.mark == 'h') { dark = 1 - lum(&want[i * 3]) / 255; if (dark < DARK[turn] + U(-.07f, .07f) - (faces ? .06f : 0)) continue; t += CROSS[turn]; }
+        const float l = style.mark == 'h' ? (7 + 22 * style.length) * U(.7f, 1.3f) * (face && face[i] ? .5f : 1) : wide * (1.5f + 5 * style.length) * U(.7f, 1.3f) * (1 - .45f * min(1.f, busy[i])) + 1.5f;
         auto far = [&](float to) { // a hatching line ends where its shade ends
           if (style.mark != 'h') return l;
-          for (float k = 2; k < l; k += 1.5f) { const int u = x + to * cosf(t) * k, v = y + to * sinf(t) * k; if (u < 0 || v < 0 || u >= W || v >= H) return k; const float d = 1 - lum(&want[(v * W + u) * 3]) / 255; if (d < DARK[turn] - .05f || fabsf(d - dark) > SAME) return k - 1; }
+          for (float k = 2; k < l; k += 1.5f) { const int u = x + to * cosf(t) * k, v = y + to * sinf(t) * k; if (u < 0 || v < 0 || u >= W || v >= H) return k; const float d = 1 - lum(&want[(v * W + u) * 3]) / 255; if (d < DARK[turn] - .05f || fabsf(d - dark) > (face && face[i] ? SAME * .5f : SAME)) return k - 1; }
           return l;
         };
         const float back = far(-1), on = far(1);
@@ -151,7 +153,7 @@ struct Work {
       } else if (style.mark == 'o') { const float r = wide * U(.8f, 1.15f) * .5f; s.kind = 'e'; s.x0 = x - r; s.x1 = x + r; s.y0 = y - r; s.y1 = y + r; }
       else { const float a = wide * U(.6f, 1.6f) * .5f, b = wide * U(.6f, 1.6f) * .5f; s.kind = 'r'; s.x0 = max(0.f, roundf(x - a)); s.x1 = min((float)W, roundf(x + a)); s.y0 = max(0.f, roundf(y - b)); s.y1 = min((float)H, roundf(y + b)); }
       if (!cover(s, 1, W, H, px, used.data())) continue;
-      colourOf(s, px); s.area = px.size(); if (style.mark == 'h') { for (int c = 0; c < 3; c++) s.c[c] = clip(s.c[c] * (.3f + .35f * s.c[c] / 255), 0, 255); }
+      colourOf(s, px); s.area = px.size(); if (style.mark == 'h') { for (int c = 0; c < 3; c++) s.c[c] = clip(s.c[c] * ((faces ? .5f : .3f) + .35f * s.c[c] / 255), 0, 255); }
       Stroke core = s; if (line) core.wide *= spare; else { const float cx = (s.x0 + s.x1) / 2, cy = (s.y0 + s.y1) / 2; core.x0 = cx + (s.x0 - cx) * spare; core.x1 = cx + (s.x1 - cx) * spare; core.y0 = cy + (s.y0 - cy) * spare; core.y1 = cy + (s.y1 - cy) * spare; }
       if (!cover(core, 1, W, H, px, nullptr)) cover(s, 1, W, H, px, nullptr); for (auto &q : px) if (q.a > .3f) used[q.i] = 1;
       kept.push_back(s);
@@ -163,7 +165,8 @@ struct Work {
   vector<Stroke> outlines(int most) {
     vector<Stroke> kept; vector<int> at; vector<unsigned char> used(N, 0); vector<Cell> px; const float from = FAINT + 26 * (1 - style.outline);
     for (int y = 2; y < H - 2; y++) for (int x = 2; x < W - 2; x++) { const int i = y * W + x; const float c = cosf(edgeWay[i]), s = sinf(edgeWay[i]); const int u = lroundf(-s), v = lroundf(c); if (edge[i] > from && edge[i] >= edge[i + v * W + u] && edge[i] >= edge[i - v * W - u]) at.push_back(i); }
-    std::stable_sort(at.begin(), at.end(), [&](int a, int b) { return edge[a] > edge[b]; });
+    auto weight = [&](int i) { return edge[i] * (face && face[i] ? 2.5f : 1); };
+    std::stable_sort(at.begin(), at.end(), [&](int a, int b) { return weight(a) > weight(b); });
     const float ink[3] = { (float)(style.ink >> 16), (float)(style.ink >> 8 & 255), (float)(style.ink & 255) };
     for (int i : at) {
       if ((int)kept.size() >= most) break; if (used[i]) continue;
@@ -192,11 +195,11 @@ struct Work {
 }
 
 void painter_style(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last, int W, int H, const PainterStyle *style, int total, int colours, int (*give)(void *, const PainterStroke *, int), void *context, uint8_t *result) {
-  const int N = W * H; Work w{ W, H, N, *style, vector<float>(rgb, rgb + N * 3), vector<float>(N * 3, 255) }; w.total = total; w.give = give; w.context = context;
+  const int N = W * H; Work w{ W, H, N, *style, vector<float>(rgb, rgb + N * 3), vector<float>(N * 3, 255) }; w.total = total; w.give = give; w.context = context; if (style->mark == 'h') w.face = last;
   w.recolour(); w.directions(); w.edges();
   vector<float> light(N), calm(N), busy(N); for (int i = 0; i < N; i++) light[i] = lum(&w.want[i * 3]);
   weights(light, nullptr, W, H, calm); for (int i = 0; i < N; i++) busy[i] = clip((1 - calm[i]) * .7f + (focus ? focus[i] / 255.f * .6f : 0), .03f, 1);
-  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) * (style->outline > FULL ? 2.2f : 1) : 0, faces = last ? FACES : 0;
+  const bool lined = style->outline > .05f, smooth = style->mark == 's'; const float lines = lined ? LINES * (.5f + style->outline) * (style->outline > FULL ? 1.6f : 1) : 0, faces = last ? FACES : 0;
   auto finish = [&] { if (result) for (int i = 0; i < N * 3; i++) result[i] = clip(roundf(w.cur[i]), 0, 255); };
   vector<float> smudged; // under the hatching the shades lie softly, as chalk that was rubbed
   if (style->mark == 'h') {
@@ -211,8 +214,9 @@ void painter_style(const uint8_t *rgb, const uint8_t *focus, const uint8_t *last
     if (pen) { const int top = size > .5f ? 2 : size > .15f ? 1 : 0; for (int k = 0; k < 3; k++) wide[k] = PEN * (style->mark == 'h' ? size > .7f && k == 2 ? 2 : 1 : 1 << max(0, top - k)); }
     else { const float big = style->mark == 'o' ? 7 + 11 * size : 14 + 50 * size; for (int k = 0; k < 3; k++) wide[k] = big * powf(.6f, k); }
     const float share[3] = { .56f, .28f, .16f };
-    for (int k = 0; k < 3; k++) { const int most = max(0., (w.total * (1. - lines - faces - GROUND)) * share[k]); auto kept = w.marks(most, wide[k], k, busy); if (!w.lay(kept, colours, 2 + k)) return; }
+    for (int k = 0; k < 3; k++) { const int most = max(0., (w.total * (1. - lines - (w.face ? 4 : 1) * faces - GROUND)) * share[k]); auto kept = w.marks(most, wide[k], k, busy); if (!w.lay(kept, colours, 2 + k)) return; }
   }
+  if (w.face) for (int k = 0; k < 3; k++) { auto kept = w.marks(w.total * faces, PEN, k, busy, true); if (!w.lay(kept, colours / 2, 6)) return; } // once more there, closer together
   if (last && style->mark != 'h' && !w.paint(w.want, focus, last, w.total * faces, 3, 24, 14, 3.6f, 6)) return;
   if (lined) { auto kept = w.outlines(w.total * lines); if (!w.lay(kept, 10, 7)) return; }
   finish();
