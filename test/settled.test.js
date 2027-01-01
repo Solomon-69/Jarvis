@@ -31,3 +31,11 @@ test("one name of a list is taken back, the others stay", () => {
   assert.equal(settled("Find the inhabitants of Iceland, Sweden, no wait, Norway and Finland."), "Find the inhabitants of Iceland, Norway and Finland.");
   for (const same of ["Open Notes, no, sorry, Mail.", "Close everything, the tabs, no the tabs stay open.", "I want the blue one, the red one and no sugar.", "Show me Paris, Rome, and no hotels."]) assert.equal(settled(same), same);
 });
+
+test("a house number is no correction", () => {
+  const t = "Find out when the Roman Baths, the Fashion Museum, no, sorry, the Jane Austen Centre, No. 1 Royal Crescent, and the American Museum are open";
+  const right = "Find out when the Roman Baths, the Jane Austen Centre, Number 1 Royal Crescent, and the American Museum are open";
+  assert.equal(settled(t), right);
+  assert.deepEqual(parts(t).parts.map((p) => p.text), [right]);
+  assert.equal(settled("Set it to 5. No. 6"), "Set it to 5. No. 6");
+});

@@ -14,10 +14,12 @@ const NAMED = new RegExp(`\\b(called|named)\\s+(?:(?:uh+|um+|like)[\\s,]+)*[^,.;
 const WORD = "[\\p{L}\\d'’&-]+", NAME = `(?:(?:the|a|an|my|some)\\s+${WORD}|\\p{Lu}[\\p{L}\\d'’&-]*)(?:\\s+(?!(?:and|or|no|sorry|wait|is|are)\\b)${WORD}){0,4}`;
 const TURNS = "[\\s,.–—-]+(?:(?:uh+|um+|oh|er+)[\\s,]+)*(?:(?:no|sorry|wait|actually|i mean)[\\s,.–—-]+(?:no|sorry|wait|actually|i mean)|(?:no|sorry|wait|actually)(?=[,.–—-]))[\\s,.–—-]+";
 const LISTED = new RegExp(`(${WORD},\\s+(?:and\\s+)?)${NAME}${TURNS}(?=${NAME}(?:[,.!?]|\\s+(?:and|or|is|are)\\b|$))`, "gu");
+/** "No. 1 Royal Crescent": how the recogniser writes "number one". It takes nothing back. */
+export const numbered = (text) => String(text ?? "").replace(/(?<=[^\s.!?]\s+)No\.\s*(?=\d)/g, "Number ");
 /** A list of names with the one that was taken back left out. */
-export const listed = (text) => String(text ?? "").replace(LISTED, "$1");
+export const listed = (text) => numbered(text).replace(LISTED, "$1");
 
 /** The request with a value that was corrected on the spot left out. */
 export function settled(text) {
-  return RULES.reduce((s, re) => s.replace(re, ""), String(text ?? "")).replace(AGAIN, "$1 ").replace(NAMED, "$1 ").replace(LISTED, "$1");
+  return RULES.reduce((s, re) => s.replace(re, ""), numbered(text)).replace(AGAIN, "$1 ").replace(NAMED, "$1 ").replace(LISTED, "$1");
 }

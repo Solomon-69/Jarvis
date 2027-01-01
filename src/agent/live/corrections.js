@@ -1,5 +1,6 @@
 // "Actually, Nara instead", "no, three", "make it 3 people", "I mean Kobe": where a sentence turns round, and how it would have been said right
 // straight away. "With no gaps" and "no Himeji" turn nothing round: they are a part of what is asked.
+import { numbered } from "../settled.js";
 import { alike, bare, wordsOf } from "./certain.js";
 
 const NUMBER = /^(?:€|\$|£|¥)?(?:\d[\d.,:]*(?:am|pm|k|%)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)$/i;
@@ -34,7 +35,7 @@ function insteadAt(all, plain, i) {
 
 /** The places in `text` where it turns round: [{ at, words }], `at` the first word that says so. */
 export function turnsIn(text) {
-  const all = wordsOf(text), plain = all.map(bare), out = [];
+  const all = wordsOf(numbered(text)), plain = all.map(bare), out = [];
   for (let i = 0; i < all.length; i++) {
     let n = turnAt(all, plain, i);
     if (n) { const at = i; for (i += n; i < all.length; i += n) { n = turnAt(all, plain, i) || (plain[i] === "no" ? 1 : 0); if (!n || (plain[i] === "no" && !stops(all[i]))) break; } out.push({ at, words: i - at, kind: plain[at] === "make" ? "make" : "no" }); i--; }
@@ -84,6 +85,7 @@ const bareText = (t) => wordsOf(t).map(bare).join(" ");
  * turn (searches.js). `held`: the turn has begun and its new words are not there yet, so the last search waits.
  */
 export function righted(text, read) {
+  text = numbered(text);
   const all = wordsOf(text), plain = all.map(bare), turns = turnsIn(text);
   let dropped = false, { app, items } = read(turns.length ? all.slice(0, turns[0].at).join(" ") : text), held = false, more = []; const gone = { at: -1 };
   if (turns.length) items = items.map((it) => ({ ...it, closed: true }));
