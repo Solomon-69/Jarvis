@@ -8,7 +8,7 @@ A 3D view only moves when it is turned: {hold: [{look: [right, down], at, ms}, {
 
 Measure once, at the start, while nothing is dangerous
 - Turn look [300, 0] and compare the two pictures: how many pixels did a thing near the middle move, or how many degrees does the compass show? From then on a thing that is d pixels right of the middle is reached with look = d x 300 / moved. Below the middle: down is above zero. Do the sum, never guess.
-- A full turn shows everything around: four turns of a quarter, a picture after each.
+- Find the full turn too: turn until the first picture is back, and keep that number (a half of it is behind you, a quarter is to the side). Four quarters with a picture after each show everything around.
 
 Every step
 - Look at the last picture, name to yourself the one thing you go to (a door, an item, a person, cover), put it in the middle with one turn, and walk to it. Steps of 1 to 3 s near things, up to 8 s over open land. Never hold a key for longer without a picture.
@@ -19,8 +19,9 @@ Every step
 Matches with weapons
 - The start decides: choose a place with several houses close to where you are (open the map, mark it if that works), steer there from the first moment, and do not let the fall end over empty land.
 - First a weapon, then everything else. Things to pick up lie on floors and in chests inside houses, often upstairs; they shine or turn. Stand on them or look at them and use the key shown. Then choose the weapon's place with its number and check in the picture that it is in the hands.
-- An opponent in sight: turn so that the cross is on the chest and shoot in the same step ({look, at: 0, ms: 120}, {button: "left", at: 150, ms: 700}), look, correct by the pixels that are still missing, shoot again. Move sideways (a or d) meanwhile. Without a weapon run out of sight, round a corner.
+- An opponent in sight: turn so that the cross is on the chest and shoot in the same step ({look, at: 0, ms: 120}, {button: "left", at: 150, ms: 700}), look, correct by the pixels that are still missing, shoot again. Shoot long enough (1 to 2 s, or 5 to 8 single shots) and move sideways (a or d) meanwhile: your next look comes only seconds later. Best is an opponent who does not see you: shoot first, from close by. Without a weapon run out of sight, round a corner.
 - Life goes down and nobody is in sight: move at once, behind something solid, and only then look round.
+- Waiting: never more than 5 s without a picture, with the weapon in the hands and the view on the door or the stairs they must come through. Hiding for minutes wins no fight; go on looking for better weapons and shields meanwhile.
 - Reload after each fight. Keep inside the safe area: its edge and the time left are on the map.
 
 At the end tell the place, the points and what ended it, as the screen shows them.
