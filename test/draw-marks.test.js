@@ -1,4 +1,5 @@
 // Solomon, 1 January 2027: a drawing carried "iStock, Credit: …" from the photo it was drawn after. Never again, whoever sells the picture.
+import { remembered } from "../src/agent/native-tools/draw.js";
 import { wakeReader } from "../src/drawing/board.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -46,4 +47,11 @@ test("the reader of letters is made ready when Jarvis starts, and only by Jarvis
   wakeReader({ program: "/own", there: () => true, run: (...a) => { ran.push(a); return child; }, log: (m) => said.push(m) });
   assert.deepEqual(ran[0].slice(0, 2), ["/own", ["--wake"]]);
   child.exit(0); assert.match(said[0], /is awake after \d+ ms/);
+});
+
+test("agency pictures in a list kept by an earlier version are never used; the search is made again", async () => {
+  const agency = { url: "https://media.istockphoto.com/a.jpg" }, good = { url: "https://upload.wikimedia.org/b.jpg" };
+  let asked = 0; const find = async () => { asked++; return [good]; };
+  assert.deepEqual(await remembered({ keptPictures: () => [["a boy", [agency]]] }, find)("a boy", {}), [good]); assert.equal(asked, 1);
+  assert.deepEqual(await remembered({ keptPictures: () => [["a boy", [agency, good]]] }, find)("a boy", {}), [good]); assert.equal(asked, 1);
 });

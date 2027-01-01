@@ -5,7 +5,7 @@ import { fetchPicture, findPictures, isOf, named } from "../../drawing/pictures.
 import { design } from "../../drawing/design.js";
 import { pick } from "../../drawing/pick.js";
 import { stockBytes, stockPhoto } from "../../drawing/stock.js";
-import { isClean } from "../../drawing/marks.js";
+import { fromAgency, isClean } from "../../drawing/marks.js";
 import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
@@ -168,8 +168,9 @@ const nothing = (subject, failed) => (failed.length && failed.every((m) => /fetc
   : `error: I can't draw ${bare(subject)} well enough right now; ask me again in a minute, or in other words`);
 const later = (ms) => new Promise((ok) => setTimeout(ok, ms).unref?.());
 /** What was found for a request, for the next time it is asked. */
-const remembered = (rt, find) => async (subject, o) => {
-  const kept = (rt.pictures ??= new Map(rt.keptPictures?.() ?? [])), key = subject.toLowerCase() + (find.shape ? ` (${find.shape})` : ""), used = rt.drawnFrom ?? new Set(), had = kept.get(key);
+export const remembered = (rt, find) => async (subject, o) => {
+  const kept = (rt.pictures ??= new Map(rt.keptPictures?.() ?? [])), key = subject.toLowerCase() + (find.shape ? ` (${find.shape})` : ""), used = rt.drawnFrom ?? new Set();
+  const had = kept.get(key)?.filter((p) => !fromAgency(p)); // lists of earlier versions still hold agency pictures
   if (!o.thorough && had?.some((p) => !used.has(p.url))) return had;
   const list = await find(subject, o);
   if (list.length) { kept.delete(key); kept.set(key, list); if (kept.size > SEEN) kept.delete(kept.keys().next().value); rt.keepPictures?.(kept); }
