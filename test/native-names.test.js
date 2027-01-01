@@ -45,3 +45,20 @@ test("an app's screenshots keep the max_width last asked for it", () => {
   assert.equal(keep.call(rt, "act", { app: "mspaint.exe", max_width: 1280 }).max_width, 1280);
   assert.equal(keep.call(rt, "observe", { app: "mspaint.exe" }).max_width, 1280);
 });
+
+test("a point counts in the newest picture of the app, whichever of its names the picture was taken under", async () => {
+  const pids = { Safari: 7, "com.apple.Safari": 7, Notes: 9 };
+  const x = new NativeExecutor({}, () => {}, {
+    names: { resolve: async (n) => n },
+    client: { connected: true, call: async (op, a) => (op === "pid" ? { pid: pids[a.app] ?? 0 } : { png: "", width: a.max_width ?? 2940, height: 720, window: { id: pids[a.app] * 10 } }) },
+  });
+  await x.capture("com.apple.Safari");
+  await x.capture("Safari", false, 1280);
+  await x.capture("Notes", false, 900);
+  await x.samePicture("com.apple.Safari");
+  assert.equal(x.lastSize("com.apple.Safari").width, 1280);
+  await x.capture("com.apple.Safari");
+  await x.samePicture("com.apple.Safari"); // its own is the newest now
+  assert.equal(x.lastSize("com.apple.Safari").width, 2940);
+  assert.equal(x.lastSize("Notes").width, 900);
+});

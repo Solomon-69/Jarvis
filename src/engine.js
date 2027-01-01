@@ -254,6 +254,7 @@ export class Engine {
     this.lastDumps.delete(app);
     const all = [...steps, ...(until ? [{ wait: until }] : [])];
     const needHash = all.some((s) => s.wait?.screen_changed);
+    if (all.some((s) => Array.isArray(s.click) || s.drag || s.strokes || s.draw || Array.isArray(s.scroll?.target))) await this.x.samePicture?.(app);
     const events = [], once = {}; let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = stateMode === "settled" ? namedTargets(this.x, app, { signal: hooks.signal }) : elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.

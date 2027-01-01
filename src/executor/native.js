@@ -175,7 +175,7 @@ export class NativeExecutor extends NativeInput {
       r.width = maxWidth;
     }
     this.blanks.set(app, r.blank === true); // the window showed nothing below its title bar (docs/windows-executor.md)
-    if (r.width && r.height) this.sizes.set(app, { width: r.width, height: r.height });
+    if (r.width && r.height) { this.sizes.delete(app); this.sizes.set(app, { width: r.width, height: r.height }); } // the newest picture stands last
     if (r.scale) this.scales.set(app, r.scale);
     if (r.window) this.windows.set(app, r.window);
     return { png, width: r.width, height: r.height, window: r.window, text: r.text ?? [] };
@@ -183,6 +183,18 @@ export class NativeExecutor extends NativeInput {
 
   // Size of the last frame captured for app (the space of coordinates a model saw), or null.
   lastSize(app) { return this.sizes.get(app) ?? null; }
+  /** One app goes by several names ("Safari", "com.apple.Safari"). A point counts in the newest picture of the app, whichever name it was taken under. */
+  async samePicture(app) {
+    const names = [...this.sizes.keys()].reverse();
+    if (!names.length || names[0] === app) return;
+    const key = await this.laneKey(app);
+    for (const name of names) {
+      if (name === app) return;
+      if ((await this.laneKey(name)) !== key) continue;
+      for (const m of [this.sizes, this.windows, this.scales]) m.has(name) ? m.set(app, m.get(name)) : m.delete(app);
+      return;
+    }
+  }
   lastBlank(app) { return this.blanks.get(app) ?? false; }
 
   async hash(app) { return String((await this.op("hash", { app })).hash); }
