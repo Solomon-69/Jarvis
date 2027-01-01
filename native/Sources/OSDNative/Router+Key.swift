@@ -49,9 +49,10 @@ extension Router {
                 return out
             }
             PageKeys.reachPage(pid: app.pid, spec: lower)
+            let finger = KeyInput.finger(pid: app.pid, spec: key)
             for i in 0..<times {
-                if i > 0 { usleep(10_000) }
-                try KeyInput.press(pid: app.pid, spec: key)
+                if i > 0 { usleep(finger == nil ? 10_000 : KeyInput.liftUs) }
+                try KeyInput.press(pid: app.pid, spec: key, heldUs: finger)
             }
             let hasCmd = lower.contains("super+") || lower.contains("cmd+") || lower.contains("command+")
             var out = handleFocusAfterInput(prev: prevFront, targetPID: app.pid, before: beforeSnap, waitMs: hasCmd ? 300 : 30, allowNewPanel: hasCmd)
@@ -64,13 +65,15 @@ extension Router {
     func keysOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
         guard let keys = req["keys"] as? [String], !keys.isEmpty else { throw NativeError.invalidArgs("keys requires a list of keys") }
         var window: CGWindowID? // looked up once for a run, and again after a key that may have opened another window
+        var finger: useconds_t?
         for (i, key) in keys.prefix(200).enumerated() {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid, !TabClose.means(key) else { _ = try keyOp(app: app, req: ["key": key]); continue }
             let opens = key.lowercased().contains(#/cmd|command|return|enter|escape/#)
+            if keys.count <= 40 { finger = KeyInput.finger(pid: app.pid, spec: key) } // a long row is an editor's work, or a game that counts events
             if window == nil, !opens { window = AppResolver.mainWindow(pid: app.pid)?.id }
-            try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key, paceUs: opens ? 8_000 : 2_000, windowID: opens ? nil : window) } }
+            try inputGate.shared { try gestures.with(app.pid) { try KeyInput.press(pid: app.pid, spec: key, paceUs: opens ? 8_000 : 2_000, heldUs: finger, windowID: opens ? nil : window) } }
             if opens { window = nil }
-            if i + 1 < keys.count { usleep(opens ? 6_000 : 2_000) }
+            if i + 1 < keys.count { usleep(finger != nil ? KeyInput.liftUs : opens ? 6_000 : 2_000) }
         }
         return ["pressed": keys.count]
     }

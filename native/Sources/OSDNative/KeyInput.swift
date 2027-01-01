@@ -8,7 +8,7 @@ import OSDNativeSupport
 /// Parses xdotool-style key specifications (`Return`, `Escape`, `super+a`, `ctrl+shift+Tab`)
 /// and posts CGEvent keystrokes directly to a target process without activating it or stealing focus.
 enum KeyInput {
-    static func press(pid: pid_t, spec: String, paceUs: useconds_t = 8_000, windowID: CGWindowID? = nil) throws {
+    static func press(pid: pid_t, spec: String, paceUs: useconds_t = 8_000, heldUs: useconds_t? = nil, windowID: CGWindowID? = nil) throws {
         guard AXIsProcessTrusted() else {
             throw NativeError.permission("accessibility")
         }
@@ -35,22 +35,34 @@ enum KeyInput {
         }
         if needsShift { flags.insert(.maskShift) }
         let (chars, charsIgnoring) = keyCharacters(for: keyToken, flags: flags)
-        try postKey(pid: pid, keyCode: code, flags: flags, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, windowID: windowID)
+        try postKey(pid: pid, keyCode: code, flags: flags, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, heldUs: heldUs, windowID: windowID)
     }
+
+    /// A game looks once for each of its pictures which keys are down; a press shorter than that never happened for it. Measured on a page that looks
+    /// this way (1 Jan 2027): of ten presses of 8 ms it saw two. A finger stays longer on a key, so where no text is written the key does too: two
+    /// pictures of a screen with 60 a second, and one between two presses. Nil: as quick as before (text, lists, shortcuts).
+    static let fingerUs: useconds_t = 40_000, liftUs: useconds_t = 20_000
+    static func finger(pid: pid_t, spec: String) -> useconds_t? {
+        let mods = spec.lowercased().split(separator: "+").dropLast()
+        guard mods.allSatisfy({ $0.trimmingCharacters(in: .whitespaces) == "shift" }), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return nil }
+        guard let f = AXHelpers.attr(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute) else { return fingerUs }
+        return pictures.contains(AXHelpers.str(f as! AXUIElement, kAXRoleAttribute)) ? fingerUs : nil
+    }
+    private static let pictures: Set<String> = ["", "AXWebArea", "AXGroup", "AXImage", "AXCanvas", "AXWindow", "AXUnknown"]
 
     static func postKey(
         pid: pid_t, keyCode: CGKeyCode, flags: CGEventFlags = [], unicode: [UniChar]? = nil,
-        chars: String? = nil, charsIgnoring: String? = nil, paceUs: useconds_t = 8_000,
+        chars: String? = nil, charsIgnoring: String? = nil, paceUs: useconds_t = 8_000, heldUs: useconds_t? = nil,
         windowID: CGWindowID? = nil
     ) throws {
         if KeyLayout.shared.quits(keyCode, command: flags.contains(.maskCommand), meant: chars) { throw NativeError.invalidArgs("this key would quit the app on the keyboard chosen here; nothing was pressed") }
         if pressInPanel(pid: pid, keyCode: keyCode, flags: flags, unicode: unicode, paceUs: paceUs) { return }
         if let winID = windowID {
-            try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs)
+            try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, heldUs: heldUs)
             return
         }
         try withTargetWindow(pid: pid) { winID in
-            try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs)
+            try postKeyToWindow(pid: pid, winID: winID, keyCode: keyCode, flags: flags, unicode: unicode, chars: chars, charsIgnoring: charsIgnoring, paceUs: paceUs, heldUs: heldUs)
         }
     }
 
@@ -63,7 +75,7 @@ enum KeyInput {
 
     private static func postKeyToWindow(
         pid: pid_t, winID: CGWindowID, keyCode: CGKeyCode, flags: CGEventFlags, unicode: [UniChar]?,
-        chars: String?, charsIgnoring: String?, paceUs: useconds_t
+        chars: String?, charsIgnoring: String?, paceUs: useconds_t, heldUs: useconds_t?
     ) throws {
         try Halt.check()
         let evChars = unicode.map { String(utf16CodeUnits: $0, count: $0.count) } ?? chars ?? ""
@@ -103,7 +115,7 @@ enum KeyInput {
         }
         let useSL = InputRoute.useSkyLight(for: pid)
         if useSL { SkyLight.post(down, to: pid, keyboard: true) } else { down.postToPid(pid) }
-        usleep(paceUs)
+        if let heldUs { _ = Halt.rest(heldUs) } else { usleep(paceUs) }
         if useSL { SkyLight.post(up, to: pid, keyboard: true) } else { up.postToPid(pid) }
         usleep(paceUs)
     }
