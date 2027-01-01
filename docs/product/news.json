@@ -1,5 +1,17 @@
 [
  {
+  "version": "6.3",
+  "line": "Drawings are made on one whiteboard in Safari, side by side, and stay where they were painted.",
+  "changes": [
+   "Every drawing goes onto the Excalidraw page that is already open in Safari. Earlier drawings move aside, and all of them stand in one tidy row.",
+   "The finished drawing no longer jumps or slips to the side at the end.",
+   "Freeform opens only when you name it, also for the very first request.",
+   "Pictures with a watermark, such as those of iStock or Getty Images, are never drawn after.",
+   "Jarvis plays chess against the computer in the Chess app, about a second a move.",
+   "\"How many files\" counts files and folders apart."
+  ]
+ },
+ {
   "version": "6.2",
   "line": "Jobs you ask for often are quicker, and only Jarvis's own logo is left in the app.",
   "changes": [
