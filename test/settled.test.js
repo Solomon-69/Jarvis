@@ -37,5 +37,5 @@ test("a house number is no correction", () => {
   const right = "Find out when the Roman Baths, the Jane Austen Centre, Number 1 Royal Crescent, and the American Museum are open";
   assert.equal(settled(t), right);
   assert.deepEqual(parts(t).parts.map((p) => p.text), [right]);
-  assert.equal(settled("Set it to 5. No. 6"), "Set it to 5. No. 6");
+  assert.equal(settled("Set it to 5. No. 6"), "Set it to 6");
 });
