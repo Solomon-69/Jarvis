@@ -1,23 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { pasteStyled, styledPage } from "../src/fast/styled.js";
+import { pasteStyled, styledText } from "../src/fast/styled.js";
 import { isMarked } from "../src/agent/native-tools/rich-text.js";
 import { nothingChosen } from "../src/fast/by-hand.js";
 
-test("a heading mark is big and bold, a colour mark is a colour, a size counts for all", () => {
-  const big = styledPage("{blue: # Museums in Porto}");
-  assert.match(big, /font-size:28pt/); assert.match(big, /<b><font color="#0050C8">Museums in Porto<\/font><\/b>/);
-  assert.match(styledPage("# {blue: Museums}", 40), /font-size:40pt"><b><font color="#0050C8">Museums/);
-  assert.match(styledPage("a & b"), /font-size:12pt">a &amp; b</);
+test("a heading mark is big and bold, a colour mark is a colour, a size counts for all, and no line ends behind the last word", () => {
+  const big = styledText("{blue: # Museums in Porto}");
+  assert.match(big, /\\colortbl;\\red0\\green80\\blue200;/); assert.match(big, /\{\\f0\\fs56\\b\\cf1 Museums in Porto\}\}$/);
+  assert.match(styledText("**{green: High} {red: Mountains}**", 32), /\\fs64\\b\\cf1 High\}\{\\f0\\fs64\\b\\cf0  \}\{\\f0\\fs64\\b\\cf2 Mountains/);
+  assert.match(styledText("a {b} é 😀\nc"), /\\fs24\\cf0 a \\\{b\\\} \\u233\? \\u-10179\?\\u-8704\?\}\\par\n/);
 });
 
 test("what was on the clipboard comes back, also when the paste fails", async () => {
-  const calls = [], script = async (s) => { calls.push(s); return s.includes("JSON.stringify(got)") ? '[["public.png",0]]' : "ok"; }, run = async (_, a) => { writeFileSync(a.at(-1), "{\\rtf1}"); return ""; }, wait = async () => {};
-  await pasteStyled("# A", 0, async () => calls.push("paste"), { run, script, wait });
+  const calls = [], script = async (s) => { calls.push(s); return s.includes("JSON.stringify(got)") ? '[["public.png",0]]' : "ok"; }, wait = async () => {};
+  await pasteStyled("# A", 0, async () => calls.push("paste"), { script, wait });
   assert.equal(calls[2], "paste"); assert.match(calls[1], /public\.rtf/); assert.match(calls[3], /public\.png/);
   calls.length = 0;
-  await assert.rejects(pasteStyled("# A", 0, async () => { throw new Error("no"); }, { run, script, wait }));
+  await assert.rejects(pasteStyled("# A", 0, async () => { throw new Error("no"); }, { script, wait }));
   assert.match(calls.at(-1), /public\.png/);
 });
 

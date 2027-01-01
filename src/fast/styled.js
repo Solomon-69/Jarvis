@@ -1,21 +1,37 @@
 // Words with a look (big, bold, in a colour) put into whatever app is open, as a person pastes them: Pages has no quick way to a colour, and looking for
 // it with the mouse took over a minute (1 Jan 2027). What was on the clipboard is there again afterwards.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exec, jxa } from "../agent/native-tools/sh.js";
-import { inline, writeText } from "../agent/native-tools/rich-text.js";
+import { jxa } from "../agent/native-tools/sh.js";
+import { colourOf } from "../agent/native-tools/rich-text.js";
 
 const BODY = 12, HEADS = [28, 20, 16], PASTED_MS = 450; // points; a pasted text is taken from the clipboard a moment after the keys
-/** "# Museums in Porto", "{blue: words}", "**bold**" as a page of its own; `size` in points for all of it. */
-export function styledPage(text, size) {
-  const own = Number(size) > 0 ? Math.min(200, Number(size)) : 0;
-  const lines = String(text).replace(/\r\n/g, "\n").split("\n").map((l) => {
+const TOKEN = /\{([a-z]+|#[\da-f]{6}):\s*|\}|\*\*/gi;
+const rtf = (s) => [...s].map((c) => (/[\\{}]/.test(c) ? `\\${c}` : c === "\t" ? "\\tab " : c.charCodeAt(0) < 128 ? c : [...Array(c.length).keys()].map((i) => `\\u${(c.charCodeAt(i) << 16) >> 16}?`).join(""))).join("");
+
+/** "# Museums in Porto", "{blue: words}", "**bold**" as RTF; `size` in points for all of it. Its last line has no end: one word put in place of another
+ * must not break the line there (the macOS converter adds one, and makes every size a third bigger). */
+export function styledText(text, size) {
+  const own = Number(size) > 0 ? Math.min(200, Number(size)) : 0, colours = [];
+  const number = (c) => { const i = colours.indexOf(c); return i < 0 ? colours.push(c) : i + 1; };
+  const line = (l) => {
     // The colour may stand round the heading mark or inside it.
-    const m = /^(\{[^:{}]+:\s*)?(#{1,3})\s+(.+)$/.exec(l), words = m ? `${m[1] ?? ""}${m[3]}` : l, pt = own || (m ? HEADS[m[2].length - 1] : BODY);
-    return `<p style="margin:0;font-family:Helvetica;font-size:${pt}pt">${m ? "<b>" : ""}${inline(words) || "<br>"}${m ? "</b>" : ""}</p>`;
-  });
-  return `<html><head><meta charset="utf-8"></head><body>${lines.join("\n")}</body></html>`;
+    const m = /^(\{[^:{}]+:\s*)?(#{1,3})\s+(.+)$/.exec(l), words = m ? `${m[1] ?? ""}${m[3]}` : l, at = own || (m ? HEADS[m[2].length - 1] : BODY);
+    let bold = false, paint = [], from = 0, out = "";
+    const put = (s) => { if (s) out += `{\\f0\\fs${Math.round(at * 2)}${m || bold ? "\\b" : ""}\\cf${paint.at(-1) ?? 0} ${rtf(s)}}`; };
+    for (const t of words.matchAll(TOKEN)) {
+      const colour = t[1] && colourOf(t[1]);
+      if ((t[1] && !colour) || (t[0] === "}" && !paint.length)) continue; // words, not a mark
+      put(words.slice(from, t.index)); from = t.index + t[0].length;
+      if (colour) paint = [...paint, number(colour)]; else if (t[0] === "}") paint = paint.slice(0, -1); else bold = !bold;
+    }
+    put(words.slice(from));
+    return out;
+  };
+  const lines = String(text).replace(/\r\n/g, "\n").split("\n").map(line);
+  const table = colours.map((c) => `\\red${parseInt(c.slice(0, 2), 16)}\\green${parseInt(c.slice(2, 4), 16)}\\blue${parseInt(c.slice(4), 16)};`).join("");
+  return `{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0\\fswiss Helvetica;}}{\\colortbl;${table}}${lines.join("\\par\n")}}`;
 }
 
 const keep = (dir) => `ObjC.import("AppKit"); const pb = $.NSPasteboard.generalPasteboard, types = ObjC.deepUnwrap(pb.types) || [], got = [];
@@ -24,10 +40,10 @@ const give = (dir, list) => `ObjC.import("AppKit"); const pb = $.NSPasteboard.ge
 ${JSON.stringify(list)}.forEach(([t, i]) => { const d = $.NSData.dataWithContentsOfFile(${JSON.stringify(dir)} + "/" + i); if (d && !d.isNil()) pb.setDataForType(d, t); }); "ok"`;
 
 /** `press()` pastes in the app. */
-export async function pasteStyled(text, size, press, { run = exec, script = jxa, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function pasteStyled(text, size, press, { script = jxa, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "jarvis-styled-"));
   try {
-    await writeText(join(dir, "s.rtf"), styledPage(text, size), run);
+    writeFileSync(join(dir, "s.rtf"), styledText(text, size), "latin1");
     const before = JSON.parse(String(await script(keep(dir), 8000)).trim() || "[]");
     try {
       await script(give(dir, [["public.rtf", "s.rtf"]]), 8000);

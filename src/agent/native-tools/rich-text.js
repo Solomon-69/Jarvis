@@ -25,7 +25,7 @@ export const coloured = (html) => html.replace(MARK, (_, c, t) => `<font color="
 export const unmarked = (text) => String(text).replace(MARK, "$2");
 /** { colour, words } of a text that is one marked place as a whole, or null. */
 export const markedWhole = (text) => { const m = new RegExp(`^${MARK.source}$`, "i").exec(String(text)); return m ? { colour: m[1], words: m[2] } : null; };
-export const inline = (s) => coloured(s.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"));
+const inline = (s) => coloured(s.trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"));
 const cells = (line) => ROW.exec(line)[1].split(/(?<!\\)\|/).map((c) => inline(c.replace(/\\\|/g, "|")));
 /** A page written with the short marks "# title" and "| cell | cell |" as HTML; every other text as it was. A third of what Claude writes for a table in HTML
  * is tags, and each second it writes is waited for (28 Dec 2026). Only a text with a real table is taken for one: at least two rows with as many cells. */
