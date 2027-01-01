@@ -25,13 +25,14 @@ func paint(_ words: String?) -> PointerPaint {
     let wished = words?.split(separator: ",").compactMap { UInt32($0, radix: 16) } ?? [], c = wished.count == 5 ? wished : [0xa9c3ff, 0x3c68dc, 0x2149b8, 0x17348c, 0x040c2c]
     return PointerPaint(tip: c[0], sky: c[1], azure: c[2], tail: c[3], shadow: c[4])
 }
-let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")))
+let tools = hidden ? CGSize.zero : side == "left" || side == "right" ? CGSize(width: 0, height: 116) : CGSize(width: 236, height: 116)
+let board = Board(frame: frame, hidden: hidden, paint: paint(option("colours")), tools: tools)
 var hand: Hand?, stopped = false
 /// Where the next finished drawing is kept, without its ending.
 var kept: String?
 if !hidden { board.takeKeys() }
 Place.toolsAbove = !hidden
-if !hidden { board.tools = side == "left" || side == "right" ? CGSize(width: 0, height: 116) : CGSize(width: 236, height: 116) }
+if !hidden { board.tools = tools }
 /// "--sheet": the picture is made on the user's own Excalidraw page in the browser. Says "size", waits for {"place": {x, y, zoom}}, and shows only the
 /// picture's piece of the board exactly there, stroke by stroke; {"cover": false} takes it away, once the page itself has the drawing.
 /// The pointer is shown over everything, moving along each stroke as it is made; it takes no click.

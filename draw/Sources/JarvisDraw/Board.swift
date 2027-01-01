@@ -55,10 +55,11 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
         return work()
     }
 
-    init(frame: NSRect, hidden: Bool, paint: PointerPaint) {
+    init(frame: NSRect, hidden: Bool, paint: PointerPaint, tools: CGSize = .zero) {
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.userContentController.addUserScript(WKUserScript(source: Self.calmer, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        setup.userContentController.addUserScript(WKUserScript(source: Self.dressed(Welcome.style(past: Self.past.left, strip: tools.width)), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         setup.applicationNameForUserAgent = "Version/27.0 Safari/605.1.15"
         window = Pane(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         let size = frame.size, p = Self.past, cover = Cover(frame: NSRect(origin: .zero, size: size))
@@ -250,8 +251,7 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
         var wide = 0.0
         DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
-        // Excalidraw's own offer of its paid plan is no part of Jarvis.
-        plain()
+        _ = ask("(()=>{document.getElementById('jarvis-welcome')?.remove();return 1})()") // the whole page is in view now, its welcome words too
         unsteady()
         clearOrb()
         // The whole drawing in view, under the row of tools.
@@ -455,9 +455,9 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
     /// `ms`: the least time between two pictures of the page; 0 is its own pace.
     func frames(every ms: Int) { _ = ask("window.__jarvisEvery=\(ms)") }
 
-    /// Excalidraw's offer of its paid plan is not shown.
-    private func plain() {
-        _ = ask("(()=>{if(document.getElementById('jarvis-plain'))return 1;const s=document.createElement('style');s.id='jarvis-plain';s.textContent='a[href*=plus\\\\.excalidraw],.plus-banner,.plus-button{display:none!important}';document.head.appendChild(s);return 1})()")
+    /// Both styles are there before the page shows anything: Excalidraw's offer of its paid plan is not shown, and its welcome words are never seen in pieces.
+    private static func dressed(_ welcome: String) -> String {
+        "(()=>{const add=(id,css)=>{const s=document.createElement('style');s.id=id;s.textContent=css;document.documentElement.appendChild(s)};add('jarvis-plain','a[href*=\"plus.excalidraw\"],.plus-banner,.plus-button{display:none!important}');add('jarvis-welcome','\(welcome)')})()"
     }
 
     /// Jarvis's round button hangs at the top middle of the screen: Excalidraw's row of tools moves aside, so that every tool is seen (Solomon, 31 Dec 2026).
@@ -471,7 +471,6 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
             middle = window.frame.maxY > screen.frame.maxY - 130 ? here.x - page.frame.minX : -9999 // lower down the button hangs over nothing
             half = 34 * stage.bounds.width / max(1, stage.frame.width)
         }
-        plain()
         guard middle.isFinite else { return }
         // The tools have the size they have on Excalidraw's own page, however much the board is scaled down to fit the window (Solomon, 31 Dec 2026).
         _ = ask("((c,h,k)=>{const e=document.querySelector('.App-toolbar-container')||document.querySelector('.App-toolbar');if(!e)return 0;e.style.transform='';const r=e.getBoundingClientRect();if(r.right<c-h||r.left>c+h)return 0;const room=c-h-20,over=window.innerWidth-c-h-20;if(room<r.width&&over>=r.width){e.style.transform='translateX('+Math.round(c+h+12-r.left)+'px)';return 1}const s=Math.max(1,Math.min(k,room/r.width));e.style.transformOrigin='right top';const d=Math.round(c-h-12-r.right);e.style.transform='translateX('+d+'px) scale('+s.toFixed(3)+')';return d})(\(Int(middle)),\(Int(half)),\(Double(half) / 34))")
