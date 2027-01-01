@@ -1,6 +1,6 @@
-// JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--plan file.png]
-// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>", "style": {…}}, {"whole": true}, {"pause": true}, {"go": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
-// Says one a line: ready, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
+// JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--sheet] [--plan file.png]
+// Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>", "style": {…}}, {"whole": true}, {"pause": true}, {"go": true}, {"place": {…}}, {"cover": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
+// Says one a line: ready, size, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
 import AppKit
 import Painter
 
@@ -32,11 +32,13 @@ var kept: String?
 if !hidden { board.takeKeys() }
 Place.toolsAbove = !hidden
 if !hidden { board.tools = side == "left" || side == "right" ? CGSize(width: 0, height: 116) : CGSize(width: 236, height: 116) }
-/// "--over x,y": the strokes are made out of sight and come up in another window, whose middle lies there on the screen (from its top left corner).
-/// The pointer is shown there, over everything, moving along each stroke as it is made; it takes no click.
-let over: CGPoint? = { let p = option("over")?.split(separator: ",").compactMap({ Double($0) }) ?? []; return hidden && p.count == 2 ? CGPoint(x: p[0], y: p[1]) : nil }()
+/// "--sheet": the picture is made on the user's own Excalidraw page in the browser. Says "size", waits for {"place": {x, y, zoom}}, and shows only the
+/// picture's piece of the board exactly there, stroke by stroke; {"cover": false} takes it away, once the page itself has the drawing.
+/// The pointer is shown over everything, moving along each stroke as it is made; it takes no click.
+let sheet = hidden && given.contains("--sheet")
 var glass: NSWindow?
-if over != nil {
+if sheet {
+    board.asSheet()
     let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
     w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false; w.ignoresMouseEvents = true; w.level = .statusBar
     w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
@@ -48,26 +50,44 @@ if over != nil {
 }
 board.closed = { hand?.stop(); say("closed"); exit(0) }
 
+/// The picture's place on the board, and where its top left corner lies on the screen (from the screen's top left corner) at which size. Main thread only.
+var spot: (on: NSRect, at: (x: CGFloat, y: CGFloat, zoom: CGFloat)?)?
+/// White round the picture, in points of the screen: as RIM in src/drawing/sheet.js.
+let rim: CGFloat = 12
+func place(_ x: Double, _ y: Double, _ zoom: Double) {
+    guard let on = spot?.on, zoom > 0 else { return }
+    let k = CGFloat(zoom), r = on.insetBy(dx: -rim / k, dy: -rim / k), size = CGSize(width: r.width * k, height: r.height * k)
+    spot?.at = (CGFloat(x), CGFloat(y), k)
+    board.arrow.zoom = k
+    board.arrow.shift = CGPoint(x: CGFloat(x) - on.minX * k, y: CGFloat(y) - on.minY * k)
+    board.lay(r, at: NSRect(origin: CGPoint(x: screen.frame.minX + CGFloat(x) - rim, y: screen.frame.maxY - CGFloat(y) + rim - size.height), size: size))
+    board.seen(true)
+}
+
 func draw(_ data: Data, _ style: PainterStyle?) {
     while working.withLock({ busy }) { usleep(50_000) } // a drawing on this board is being stopped
     stopped = false
     board.tight(empty: true)
     guard let subject = Subject(data: data, room: Place.room(frame.size, side)) else { say("error", ["why": "picture"]); return }
+    let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
+    if sheet { spot = (NSRect(origin: corner, size: CGSize(width: subject.width, height: subject.height)), nil); say("size", ["w": subject.width, "h": subject.height]) }
     guard board.ready(within: 25) else { say("error", ["why": board.missing == nil ? "board" : "offline", "page": board.missing ?? board.mood]); return }
     if stopped { return }
+    if sheet { // no stroke before the page lies still and its place there is known
+        let end = Date().addingTimeInterval(40)
+        while !DispatchQueue.main.sync(execute: { spot?.at != nil }), !stopped, Date() < end { usleep(10_000) }
+        if stopped { return }
+        guard Date() < end else { say("error", ["why": "place"]); return }
+    }
     var limits = Hand.Limits()
     if let n = option("strokes").flatMap({ Int($0) }) { limits.strokes = n }
     if let n = option("seconds").flatMap({ Double($0) }) { limits.seconds = n }
-    let corner = Place.corner(CGSize(width: subject.width, height: subject.height), in: frame.size, side)
     let h = Hand(board: board, subject: subject, corner: corner, limits: limits, style: style), began = Date()
     hand = h
     working.withLock { busy = true }
     sheets = []
     h.first = { say("first") }
-    DispatchQueue.main.async {
-        if let o = over { board.arrow.shift = CGPoint(x: o.x - corner.x - CGFloat(subject.width) / 2, y: o.y - corner.y - CGFloat(subject.height) / 2) }
-        board.arrow.show()
-    }
+    DispatchQueue.main.async { board.arrow.show() }
     run(h, began)
 }
 /// Draws what there is to draw, and says how it went. `past`: changes already told of.
@@ -186,6 +206,8 @@ Thread.detachNewThread {
         if a["view"] != nil { changing.async { say("view", ["pictures": views(), "width": hand?.subject.width ?? 0, "height": hand?.subject.height ?? 0]) } }
         if let n = a["parts"] as? Int { Thread.detachNewThread { say("parts", board.parts(from: n)) } }
         if let f = a["shot"] as? String { shot(f) }
+        if let p = a["place"] as? [String: Any], let x = p["x"] as? Double, let y = p["y"] as? Double, let k = p["zoom"] as? Double { DispatchQueue.main.async { place(x, y, k); say("placed") } }
+        if let on = a["cover"] as? Bool { DispatchQueue.main.async { board.seen(on); say("covered", ["on": on]) } }
         if a["pause"] != nil { hand?.pause(true) }
         if a["front"] != nil || a["go"] != nil { DispatchQueue.main.async { board.front() } }
         if a["go"] != nil { hand?.pause(false) }

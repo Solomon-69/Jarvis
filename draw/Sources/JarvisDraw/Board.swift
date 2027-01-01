@@ -175,6 +175,29 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
     }
     /// Closed by Jarvis: like the red button.
     func end() { DispatchQueue.main.async { if self.windowShouldClose(self.window) { self.window.close() } } }
+    /// Only this piece of the board is shown, as a sheet on the user's own Excalidraw page (src/drawing/tab.js): the window is no window of its own, it has
+    /// no edge and no shadow, clicks go through it to the page below.
+    private var piece: NSRect?
+    func asSheet() {
+        window.styleMask = [.borderless]
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.contentMinSize = .zero
+        window.alphaValue = 0
+        window.animationBehavior = .none
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        window.level = .floating
+        window.orderFrontRegardless()
+    }
+    /// The sheet lies here on the screen (from its bottom left corner, as macOS counts) and shows this piece of the board.
+    func lay(_ piece: NSRect, at place: NSRect) {
+        self.piece = piece
+        window.setFrame(place, display: true)
+        fit()
+    }
+    /// Seen or not, at once: the user may be looking at something else, and at the end the page itself has the drawing.
+    func seen(_ on: Bool) { window.alphaValue = on ? 1 : 0; arrow.isHidden = !on; if on { window.orderFrontRegardless() } }
+
     /// The whole board, as large as the window lets it be, in its middle.
     private func fit() {
         guard let all = window.contentView?.bounds.size, all.width > 0, all.height > 0 else { return }
@@ -186,6 +209,11 @@ final class Board: NSObject, NSWindowDelegate, WKNavigationDelegate {
             return
         }
         page.frame = home
+        if let piece {
+            stage.frame = NSRect(origin: .zero, size: all)
+            stage.bounds = piece
+            return
+        }
         // Excalidraw's tools are seen while Jarvis draws: the row at the top and the panel with the colours at the left (Solomon, 31 Dec 2026).
         let whole = CGSize(width: made.width + tools.width, height: made.height + tools.height)
         let k = min(all.width / whole.width, all.height / whole.height), size = CGSize(width: (whole.width * k).rounded(), height: (whole.height * k).rounded())

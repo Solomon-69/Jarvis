@@ -1,38 +1,132 @@
-// "Draw it in my Excalidraw tab": the drawing goes into a tab of the user's own browser that is open already. Jarvis makes the strokes on a board
-// out of sight, as fast as always, and hands them to the tab a few at a time, each lot laid where it belongs: the pointer goes there, then the
-// lot comes in through the clipboard, as a person pastes. The page is not scripted, so no setting of Safari is needed. The clipboard comes back.
+// The whiteboard in the user's own Safari tab. Jarvis makes the strokes on a board of its own that lies exactly over the picture's place in the tab,
+// at the tab's own zoom, and at the end the whole drawing comes into the tab underneath, once, through the clipboard, as a person pastes. So the
+// last stroke stays where it is (Solomon, 1 Jan 2027: the picture slipped at the end). The page is not scripted, so no setting of Safari is needed:
+// only keys, the wheel and the clipboard, which comes back. Where the page stands is measured with a mark nobody sees.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applescript, jxa } from "../osa/pool.js";
 import { parseKey } from "../executor/front-input.js";
 import { readLayout } from "../executor/layout.js";
+import { areaOf, gistOf, glide, viewFor, viewOf, zoomFor } from "./sheet.js";
 
-const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", BARS = 46; // half of what Safari and Excalidraw keep at the top
-const MOST_SCREENS = 40, LOOK_MS = 5000, SETTLE = 0.3, BRIEF = 0.12; // a lot that has come in is marked with frames until Escape: only for a moment while more follow
+const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", LOOK_MS = 5000, LOAD_MS = 20_000;
+const USUAL = { w: 1160, h: 768 }, SMALL = 0.7; // a picture as Jarvis makes them; a window that shows it smaller than this is made larger
+const AWAY_MS = 20_000; // so long the user may look at something else before the tab comes forward again for the last step
+const NEAR = 0.75; // points: a view this close to the wish is right
 
-/** The tab with Excalidraw comes to the front. Returns the middle of its board on the screen and its width, or null when there is no such tab. */
-export async function showTab({ script = applescript } = {}) {
-  try {
-    const out = String(await script(`tell application "System Events" to set isOn to exists process "Safari"
-if not isOn then return ""
-tell application "Safari"
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const box = (out) => { const b = String(out).match(/-?\d+/g)?.map(Number); return b?.length === 4 ? { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] } : null; };
+
+/**
+ * The tab with Excalidraw comes to the front; only when there is none is one opened, in the window that is in front. Returns
+ * { win, opened }: the window on the screen, and whether the tab is new.
+ */
+export async function showTab({ script = applescript, open = true } = {}) {
+  const out = String(await script(`tell application "Safari"
+if not running then
+if not ${open} then return ""
+launch
+end if
 repeat with w in windows
 set found to (tabs of w whose URL contains "${PAGE}")
 if (count of found) > 0 then
 set current tab of w to item 1 of found
+if miniaturized of w then set miniaturized of w to false
 set index of w to 1
 activate
-return bounds of w
+return {"old", bounds of w}
 end if
 end repeat
-end tell
-return ""`, { timeout: LOOK_MS }));
-    const b = out.match(/-?\d+/g)?.map(Number);
-    if (b?.length !== 4) return null;
-    return { x: Math.round((b[0] + b[2]) / 2), y: Math.round((b[1] + b[3]) / 2) + BARS, wide: b[2] - b[0] };
+if not ${open} then return ""
+if (count of (windows whose visible is true)) is 0 then
+make new document with properties {URL:"https://${PAGE}"}
+else
+tell window 1 to set current tab to (make new tab with properties {URL:"https://${PAGE}"})
+end if
+activate
+return {"new", bounds of window 1}
+end tell`, { timeout: LOOK_MS * 2 }));
+  const win = box(out);
+  return win ? { win, opened: out.includes("new") } : null;
+}
+
+/** The window while the whiteboard is what the user sees; null when another app or another tab is in front. */
+export async function seenTab({ script = applescript } = {}) {
+  try {
+    return box(await script(`tell application "Safari"
+if not running then return ""
+if not frontmost then return ""
+if URL of current tab of window 1 does not contain "${PAGE}" then return ""
+return bounds of window 1
+end tell`, { timeout: LOOK_MS }));
   } catch { return null; }
 }
+
+/** The page has come: its tab carries its name. */
+const named = async (script) => /excalidraw/i.test(String(await script(`tell application "Safari" to return name of current tab of window 1`, { timeout: LOOK_MS })));
+
+// A list of small steps, done one after the other, each only while Safari is in front: nothing is typed into another app.
+const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
+const gistOf = ${gistOf};
+function run(argv) {
+  const a = JSON.parse(argv[0]), out = [], k = a.keys;
+  if (a.screen) { const s = $.NSScreen.screens.objectAtIndex(0), f = s.visibleFrame; return JSON.stringify([f.origin.x, s.frame.size.height - f.origin.y - f.size.height, f.origin.x + f.size.width, s.frame.size.height - f.origin.y]); }
+  const src = $.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);
+  const must = () => { $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date); const f = $.NSWorkspace.sharedWorkspace.frontmostApplication; if (ObjC.unwrap(f.bundleIdentifier) !== a.app) throw new Error('front-lost:' + ObjC.unwrap(f.localizedName) + ':'); };
+  const post = (e) => $.CGEventPost($.kCGHIDEventTap, e);
+  const key = (c) => {
+    const d = $.CGEventCreateKeyboardEvent(src, c[0], true), u = $.CGEventCreateKeyboardEvent(src, c[0], false);
+    $.CGEventSetFlags(d, c[1]); $.CGEventSetFlags(u, c[1]);
+    must(); post(d); delay(0.03); post(u); delay(0.05);
+  };
+  const mouse = (t, x, y) => { must(); post($.CGEventCreateMouseEvent(src, t, $.CGPointMake(x, y), 0)); delay(0.04); };
+  const to = (x, y) => { mouse($.kCGEventMouseMoved, x - 1, y); mouse($.kCGEventMouseMoved, x, y); };
+  const pb = $.NSPasteboard.generalPasteboard, saved = [], items = pb.pasteboardItems;
+  const uses = a.steps.some((s) => ['probe', 'copy', 'paste'].includes(s[0]));
+  for (let i = 0; i < (!uses || items.isNil() ? 0 : items.count); i++) {
+    const it = items.objectAtIndex(i), types = it.types, kept = [];
+    for (let j = 0; j < types.count; j++) { const t = types.objectAtIndex(j), d = it.dataForType(t); if (!d.isNil()) kept.push([t, d]); }
+    saved.push(kept);
+  }
+  const put = (text) => { pb.clearContents; pb.setStringForType(text, $.NSPasteboardTypeString); };
+  const copy = (most) => {
+    pb.clearContents; const n = pb.changeCount; key(k.copy);
+    for (let i = 0; i < most && pb.changeCount === n; i++) delay(0.05);
+    const t = pb.stringForType($.NSPasteboardTypeString); return t.isNil() ? null : gistOf(ObjC.unwrap(t));
+  };
+  try {
+    for (const s of a.steps) {
+      if (s[0] === 'key') key(k[s[1]]);
+      else if (s[0] === 'to') to(s[1], s[2]);
+      else if (s[0] === 'wait') delay(s[1]);
+      else if (s[0] === 'click') { to(s[1], s[2]); mouse($.kCGEventLeftMouseDown, s[1], s[2]); mouse($.kCGEventLeftMouseUp, s[1], s[2]); }
+      else if (s[0] === 'turn') {
+        const e = $.CGEventCreateScrollWheelEvent2(src, $.kCGScrollEventUnitPixel, 2, -s[2], -s[1], 0);
+        $.CGEventSetFlags(e, s[3] ? 0x100000 : 0); must(); post(e); delay(a.pace);
+      } else if (s[0] === 'probe') { // a mark of one point that cannot be seen; taken away only when it is what is marked
+        const id = s[3]; to(s[1], s[2]);
+        put(JSON.stringify({ type: 'excalidraw/clipboard', elements: [{ id, type: 'rectangle', x: 0, y: 0, width: 1, height: 1, angle: 0, opacity: 0, strokeColor: 'transparent', backgroundColor: 'transparent', fillStyle: 'solid', strokeWidth: 1, strokeStyle: 'solid', roughness: 0, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, customData: { jarvis: { probe: id } } }], files: {} }));
+        key(k.paste); let g = null;
+        for (let i = 0; i < 5; i++) { delay(0.06); g = copy(6); if (g && g.count === 1 && g.probes.length === 1 && g.probes[0].id === id) break; g = null; }
+        if (g) { key(k.remove); out.push({ X: s[1], Y: s[2], x: g.probes[0].x, y: g.probes[0].y }); } else { key(k.out); out.push(null); break; }
+      } else if (s[0] === 'copy') out.push(copy(s[1] || 30));
+      else if (s[0] === 'paste') {
+        const text = $.NSString.stringWithContentsOfFileEncodingError(s[1], $.NSUTF8StringEncoding, null);
+        if (text.isNil()) throw new Error('unreadable ' + s[1]);
+        put(text); key(k.paste);
+      }
+    }
+  } finally {
+    if (uses) pb.clearContents;
+    if (saved.length) {
+      const all = $.NSMutableArray.array;
+      for (const kept of saved) { const it = $.NSPasteboardItem.alloc.init; for (const [t, d] of kept) it.setDataForType(d, t); all.addObject(it); }
+      pb.writeObjects(all);
+    }
+  }
+  return JSON.stringify(out);
+}`;
 
 /** Where a lot of strokes lies: Excalidraw puts the middle of this box under the pointer. */
 export function boxOf(parts) {
@@ -44,123 +138,114 @@ export function boxOf(parts) {
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
 }
 
-/** The point on the screen for a lot, so that the picture's middle `picture` lies on `middle`. */
-export const spot = (parts, picture, middle, zoom = 1) => { const b = boxOf(parts); return { x: Math.round(middle.x + (b.x - picture.x) * zoom), y: Math.round(middle.y + (b.y - picture.y) * zoom) }; };
-
-/** The box round everything in Excalidraw's clipboard text; null when it is something else, or empty. Runs inside JXA too: nothing from outside. */
-export function boundsOf(text) {
-  let all; try { all = JSON.parse(text); } catch { return null; }
-  if (!all || all.type !== "excalidraw/clipboard" || !Array.isArray(all.elements) || !all.elements.length) return null;
-  let x0 = Infinity, x1 = -Infinity;
-  for (const e of all.elements) { const xs = Array.isArray(e.points) && e.points.length ? e.points.map((p) => p[0]) : [0, e.width || 0]; for (const x of xs) { x0 = Math.min(x0, e.x + x); x1 = Math.max(x1, e.x + x); } }
-  return { width: x1 - x0, size: text.length };
-}
-
-const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
-function run(argv) {
-  const a = JSON.parse(argv[0]);
-  const src = $.CGEventSourceCreate($.kCGEventSourceStateHIDSystemState);
-  const must = () => { $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date); const f = $.NSWorkspace.sharedWorkspace.frontmostApplication; if (ObjC.unwrap(f.bundleIdentifier) !== a.app) throw new Error('front-lost:' + ObjC.unwrap(f.localizedName) + ':'); };
-  const key = (code, flags) => {
-    const d = $.CGEventCreateKeyboardEvent(src, code, true), u = $.CGEventCreateKeyboardEvent(src, code, false);
-    $.CGEventSetFlags(d, flags); $.CGEventSetFlags(u, flags);
-    must(); $.CGEventPost($.kCGHIDEventTap, d); delay(0.03); $.CGEventPost($.kCGHIDEventTap, u); delay(0.05);
-  };
-  const to = (x, y) => { must(); $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(src, $.kCGEventMouseMoved, $.CGPointMake(x, y), 0)); delay(0.04); };
-  if (!a.file && !a.read) { for (const [c, f] of a.keys) key(c, f); return 'ok'; }
-  const text = a.read ? null : $.NSString.stringWithContentsOfFileEncodingError(a.file, $.NSUTF8StringEncoding, null);
-  if (text && text.isNil()) throw new Error('unreadable ' + a.file);
-  const pb = $.NSPasteboard.generalPasteboard, saved = [], items = pb.pasteboardItems;
-  for (let i = 0; i < (items.isNil() ? 0 : items.count); i++) {
-    const it = items.objectAtIndex(i), types = it.types, kept = [];
-    for (let j = 0; j < types.count; j++) { const t = types.objectAtIndex(j), d = it.dataForType(t); if (!d.isNil()) kept.push([t, d]); }
-    saved.push(kept);
-  }
-  let seen = 'ok';
-  try {
-    if (a.read) {
-      pb.clearContents; const n = pb.changeCount;
-      for (const [c, f] of a.keys) key(c, f);
-      for (let i = 0; i < 30 && pb.changeCount === n; i++) delay(0.05);
-      key(a.esc[0], a.esc[1]);
-      const t = pb.stringForType($.NSPasteboardTypeString); seen = t.isNil() ? '' : ObjC.unwrap(t);
-      if (a.box) seen = JSON.stringify((${boundsOf})(seen));
-      return seen;
-    }
-    pb.clearContents; pb.setStringForType(text, $.NSPasteboardTypeString);
-    to(a.x - 1, a.y); to(a.x, a.y);
-    key(a.v[0], a.v[1]); delay(a.settle);
-    key(a.esc[0], a.esc[1]); // the lot is no longer marked
-  } finally {
-    pb.clearContents;
-    if (saved.length) {
-      const out = $.NSMutableArray.array;
-      for (const kept of saved) { const it = $.NSPasteboardItem.alloc.init; for (const [t, d] of kept) it.setDataForType(d, t); out.addObject(it); }
-      pb.writeObjects(out);
-    }
-  }
-  return 'ok';
-}`;
-
-/** Lays one lot of strokes into the tab at `at`. Throws when another app has come to the front: nothing is typed into it. */
-export async function putParts(parts, at, { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 20000 }), layout = readLayout, folder, settle = SETTLE } = {}) {
-  const keys = await layout(), v = parseKey("cmd+v", keys), esc = parseKey("escape", keys), dir = folder ?? mkdtempSync(join(tmpdir(), "jarvis-tab-")), file = join(dir, "parts.json");
-  try {
-    writeFileSync(file, JSON.stringify({ type: "excalidraw/clipboard", elements: parts, files: {} }));
-    await post({ app: SAFARI, file, x: at.x, y: at.y, v, esc, settle });
-  } catch (e) {
-    const lost = /front-lost:([^:]*):/.exec(e.message);
-    throw lost ? new Error(`another app (${lost[1] || "?"}) came to the front; the drawing in the tab stopped`) : e;
-  } finally { if (!folder) rmSync(dir, { recursive: true, force: true }); }
-}
-
-/** The whole picture comes into view, by Excalidraw's own key (Shift 1); Command 0 is its key for full size. Left out when another app is in front. */
-export async function fitTab(key = "shift+1", { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 10000 }), layout = readLayout } = {}) {
-  try { await post({ app: SAFARI, keys: [parseKey(key, await layout())] }); return true; } catch { return false; }
-}
-
-/**
- * Free room in the tab at full size: what the user has there already is not drawn over. It is measured by Excalidraw's own keys (all, copy), the
- * clipboard comes back; then the view goes to the middle of it (Shift 1, Command 0) and as many screens to the right as it is wide (Shift Page Down).
- * Returns what was there ({ width, size }), or null. `wide`: the width of the board on the screen.
- */
-export async function freeRoom(wide, { post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 20000 }), layout = readLayout } = {}) {
-  try {
-    const keys = await layout(), k = (s) => parseKey(s, keys);
-    const there = JSON.parse(String(await post({ app: SAFARI, read: true, box: true, keys: [k("cmd+a"), k("cmd+c")], esc: k("escape") })) || "null");
-    if (!there) { await post({ app: SAFARI, keys: [k("cmd+0")] }); return null; }
-    const screens = Math.min(MOST_SCREENS, Math.ceil((there.width / 2 + wide / 2) / wide));
-    await post({ app: SAFARI, keys: [k("shift+1"), k("cmd+0"), ...Array(screens).fill(k("shift+page_down"))] });
-    return there;
-  } catch { return null; }
-}
-
 /** Excalidraw's page keeps about 5 million characters; a drawing has 1.2 to 2 million (31 Dec 2026). Past that it saves no change any more, the user's own neither. */
-export const tooFull = (size) => size + 1_800_000 > 5_000_000;
+export const tooFull = (size) => size > 5_000_000;
 
-/**
- * Takes the strokes from the board out of sight to the tab until the board says it is done. `board`: a DrawingBoard that is drawing.
- * Returns how many strokes went over.
- */
-export async function feedTab(board, middle, { signal, every = 600, put = putParts, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), zoom = 1 } = {}) {
-  const sent = new Set();
-  let at = 0, over = false, ended = null, picture = null;
-  board.next("done", "stopped").then((e) => { ended = e; });
-  for (;;) {
-    if (signal?.aborted) return { strokes: sent.size, stopped: true };
-    const last = !!ended || board.closed;
-    board.tell({ parts: Math.max(0, at - 40) });
-    const e = await board.next("parts");
-    if (e.event !== "parts") return { strokes: sent.size, why: e.why ?? e.event };
-    let all = []; try { all = JSON.parse(e.parts || "[]"); } catch { /* the page was busy: next time */ }
-    const fresh = all.filter((p) => !sent.has(p.id)), lot = last ? fresh : fresh.slice(0, -1); // the newest may still be growing
-    if (lot.length) {
-      picture ??= boxOf(lot.slice(0, 1)); // the first thing drawn is the ground the picture stands on
-      await put(lot, spot(lot, picture, middle, zoom), { settle: last ? SETTLE : BRIEF });
-      for (const p of lot) sent.add(p.id);
-      at = (e.from ?? 0) + all.length - 1;
+const KEYS = { copy: "cmd+c", paste: "cmd+v", all: "cmd+a", out: "escape", remove: "backspace", pen: "p", hand: "v" };
+const lostTo = (e) => /front-lost:([^:]*):/.exec(e?.message ?? "");
+
+/** One whiteboard in one tab. `post(arg)` does the steps (above); everything else is arithmetic (sheet.js). */
+export class Sheet {
+  constructor({ post = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 60_000 }), layout = readLayout, show = showTab, seen = seenTab, script = applescript, wait = pause, folder, log = () => {} } = {}) {
+    Object.assign(this, { post, layout, show, seen, script, wait, folder, log, win: null, now: null, marks: 0, way: 1 });
+  }
+
+  async steps(steps, more = {}) {
+    this.keys ??= await this.layout().then((l) => Object.fromEntries(Object.entries(KEYS).map(([n, s]) => [n, parseKey(s, l)])));
+    return JSON.parse(String(await this.post({ app: SAFARI, keys: this.keys, pace: 0.014, steps, ...more })) || "[]");
+  }
+  get area() { return areaOf(this.win); }
+  get middle() { const a = this.area; return { X: Math.round(a.X + a.W / 2), Y: Math.round(a.Y + a.H / 2) }; }
+
+  /** The tab is in front and its page answers. Throws when Safari or the page cannot be used: then Jarvis draws on a board of its own. */
+  async open() {
+    const t = await this.show();
+    if (!t) throw new Error("no whiteboard in Safari");
+    this.win = t.win; this.opened = t.opened;
+    if (zoomFor(USUAL, this.area) < SMALL) await this.widen();
+    const end = Date.now() + LOAD_MS;
+    if (t.opened) while (Date.now() < end && !(await named(this.script).catch(() => false))) await this.wait(200);
+    for (let n = 0; ; n++) {
+      // A tab just opened may still have its keys in the address: a click gives them to the page. In a tab that was there, only when nothing answers.
+      if (t.opened ? n % 3 === 0 : n === 2) await this.steps([["key", "out"], ["click", this.middle.X, this.middle.Y], ["key", "out"]]);
+      if (await this.look()) return this;
+      if (Date.now() > end) throw new Error("the whiteboard in Safari did not answer");
+      await this.wait(250);
     }
-    if (over) return { strokes: sent.size, ...(ended?.event === "stopped" && { stopped: true }) };
-    if (last) over = true; else await wait(every); // once more after the end: what came in the last moment
+  }
+  /** A small window grows to the screen: in it a drawing would be too small to see. */
+  async widen() {
+    const s = JSON.parse(String(await this.post({ screen: true })) || "null");
+    if (!s || (s[2] - s[0]) * (s[3] - s[1]) <= this.win.w * this.win.h) return;
+    this.win = box(await this.script(`tell application "Safari"\nset bounds of window 1 to {${s.map(Math.round).join(", ")}}\ndelay 0.3\nreturn bounds of window 1\nend tell`, { timeout: LOOK_MS })) ?? this.win;
+  }
+
+  /** Where the page stands now, measured with two marks; null when the page did not take them. */
+  async look() {
+    const { X, Y } = this.middle, d = Math.round(Math.min(this.area.W, this.area.H) * 0.3), id = () => `jarvis-mark-${++this.marks}`;
+    const [a, b] = await this.steps([["key", "out"], ["probe", X - d, Y - d, id()], ["probe", X + d, Y + d, id()], ["key", "out"]]);
+    this.now = a && b ? viewOf(a, b) : null;
+    return this.now;
+  }
+  /** What lies on the whiteboard (sheet.js, gistOf). */
+  async read() {
+    const [g] = await this.steps([["key", "out"], ["key", "all"], ["copy", 60], ["key", "out"]]);
+    return g ?? { count: 0, size: 0, drawings: [], probes: [], other: null };
+  }
+
+  /** One smooth movement to where `place` lies in the middle, as large as fits. Returns the view, measured. */
+  async go(place, steps = 40) {
+    const at = this.middle, to = viewFor(place, this.area);
+    if (!this.now && !(await this.look())) throw new Error("the whiteboard in Safari did not answer");
+    for (let n = 0; n < 4; n++) {
+      const from = this.now, { turns, view } = glide(from, to, at, n ? 12 : steps);
+      if (!turns.length) return from;
+      await this.steps([["key", "out"], ["to", at.X, at.Y], ...turns.map(([x, y, zoom]) => ["turn", x * this.way, y * this.way, zoom ? 1 : 0]), ["wait", 0.12]]);
+      const got = await this.look();
+      if (!got) throw new Error("the whiteboard in Safari did not answer");
+      // A Mac on which the wheel counts the other way round shows it here: the page went away from the place instead of to it.
+      const off = (v) => Math.hypot((v.sx - view.sx) * view.k, (v.sy - view.sy) * view.k) + Math.abs(v.k - view.k) * 1000;
+      if (off(got) > NEAR * 2 && off(got) > off(from)) this.way = -this.way;
+      if (off(got) < NEAR * 2) return got;
+    }
+    return this.now;
+  }
+
+  /** The whole drawing comes in, once. `parts`: Excalidraw's own, `at`: where on the whiteboard the middle of their box belongs. Returns how long the board's text is now. */
+  async lay(parts, at, before = 0) {
+    const dir = this.folder ?? mkdtempSync(join(tmpdir(), "jarvis-tab-")), file = join(dir, "parts.json"), text = JSON.stringify({ type: "excalidraw/clipboard", elements: parts, files: {} });
+    const X = Math.round((at.x + this.now.sx) * this.now.k), Y = Math.round((at.y + this.now.sy) * this.now.k);
+    try {
+      writeFileSync(file, text);
+      for (let n = 0; n < 2; n++) {
+        let [g] = await this.steps([["key", "out"], ["to", X, Y], ["paste", file], ["wait", 0.15], ["copy", 60]]);
+        for (let i = 0; i < 12 && g?.count !== parts.length; i++) { await this.wait(250); [g] = await this.steps([["copy", 30]]); }
+        if (g?.count === parts.length) { await this.steps([["key", "out"]]); return before + text.length; }
+        if (g?.count) break; // something came in, but not all: a second time would lay it there twice
+      }
+      throw new Error("the tab did not take the drawing");
+    } finally { if (!this.folder) rmSync(dir, { recursive: true, force: true }); }
+  }
+  /** The pen is the chosen tool while Jarvis draws, so its panel is seen; afterwards the arrow, so that the user can take every part. */
+  async tool(name) { await this.steps([["key", "out"], ["key", name]]); }
+
+  /** Does `work`; when the user looks at something else meanwhile, it waits for them, then brings the tab forward, and does it again. */
+  async steady(work, signal) {
+    for (let n = 0; ; n++) {
+      try { return await work(); } catch (e) {
+        const other = lostTo(e);
+        if (!other || n >= 3 || signal?.aborted) throw other ? new Error(`another app (${other[1] || "?"}) came to the front; the drawing in the tab stopped`) : e;
+        await this.back(signal);
+      }
+    }
+  }
+  /** The whiteboard is in front again: by the user, or after a while by Jarvis. The page may have moved meanwhile. */
+  async back(signal) {
+    const end = Date.now() + AWAY_MS;
+    let win = await this.seen({ script: this.script });
+    while (!win && Date.now() < end && !signal?.aborted) { await this.wait(700); win = await this.seen({ script: this.script }); }
+    if (!win) { const t = await this.show(); if (!t) throw new Error("the tab with the whiteboard is gone"); win = t.win; await this.wait(400); }
+    this.win = win; this.now = null;
+    await this.look();
   }
 }

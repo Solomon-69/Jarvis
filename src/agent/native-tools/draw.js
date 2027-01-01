@@ -1,4 +1,4 @@
-// "Draw a tiger": a board (Excalidraw, in a window of its own) opens at once; out of sight a free photo is found, the best of several is chosen by the
+// "Draw a tiger": the whiteboard (Excalidraw, in a tab of Safari; the one that is open, if there is one) comes up at once; out of sight a free photo is found, the best of several is chosen by the
 // Mac's own picture recognition, and Jarvis draws it stroke by stroke with its own mouse. Needs no AI. Stopped, it can be gone on with.
 import { DrawingBoard, drawProgram } from "../../drawing/board.js";
 import { fetchPicture, findPictures, isOf, named } from "../../drawing/pictures.js";
@@ -9,7 +9,8 @@ import { isClaude } from "../../claude-control.js";
 import { hasSetting, IMAGINED, isName, isScene, isOne, mainThing, searchWords, UNFIT } from "../../drawing/words.js";
 import { changeDrawing, drawingNow, laterChanges } from "../../drawing/change.js";
 import { describeStyle } from "../../drawing/style.js";
-import { feedTab, fitTab, freeRoom, showTab, tooFull } from "../../drawing/tab.js";
+import { Live } from "../../drawing/live.js";
+import { Sheet } from "../../drawing/tab.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -30,7 +31,7 @@ const LIKENESS = /\b(?:figures?|wax(?:works?)?|madame tussauds|statues?|busts?|s
 /** Until the first stroke: when it says that it takes a moment, when a picture of its own is begun in case the search ends with nothing, and when that one is taken. */
 const SAY_MS = 10_000, OWN_MS = 7000, DUE_MS = 17_000, SEEN = 40;
 const CANDIDATES = 10, LOOK_MS = 4200, SMALL_MS = 1500, TRIES = 4, OPEN = 2;
-export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on a drawing board by itself, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way. `there: true` when they want it in the drawing window or tab that is already open. Every drawing is saved by itself in Pictures, in “Jarvis Drawings”, and stays open in Excalidraw to be changed by hand.";
+export const DRAW_HELP = "- `draw_picture`: `{subject, place?, shape?, style?}` — draws a picture of anything (animal, person, place, thing, scene) on the Excalidraw whiteboard in Safari by itself, beside what is there already, stroke by stroke, in about two minutes. Use it for every request to draw, paint or sketch something, unless the user names another app or wants a diagram. `subject`: what to draw in a few English words (\"a red fox in the snow\"). `place`: full (default), left or right half of the screen. `style`: only when they name a manner (\"Van Gogh\", \"a pencil drawing\"); with `same: true` the drawing on the screen is painted again that way. `there: true` when they want it in the drawing window or tab that is already open. Every drawing is saved by itself in Pictures, in “Jarvis Drawings”, and stays open in Excalidraw to be changed by hand.";
 export const DRAW_PROPERTIES = { subject: { type: "string" }, place: { type: "string", enum: ["full", "left", "right"] }, shape: { type: "string", enum: ["tall", "wide"] }, style: { type: "string" }, same: { type: "boolean" }, there: { type: "boolean" } };
 const ASKED = /\b(?:draw|drawing|paint|painting|sketch|excalidraw|whiteboard|illustration|portrait|(?:picture|image) of|zeichne\w*|mal(?:e|en)?|dessin\w*|peins|dibuj\w*|teken\w*)\b/i;
 export const wantsPicture = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && ASKED.test(m.content));
@@ -132,10 +133,11 @@ async function again(rt, words, signal) {
   if (!it || it.board.closed) return { text: "error: there is no drawing on the screen any more" };
   const more = it.paused; // stopped in the middle: it goes on with the change
   Object.assign(it, { paused: false, asked: true, did: false, other: false, failed: null });
+  if (it.live) { const why = await it.live.again().catch((e) => `I could not get at the whiteboard in Safari (${e.message})`); if (why) return { text: `error: ${why}` }; }
   rt.drawing = it;
   if (it.wish !== words) { it.wish = words; void changeDrawing(rt, it, words); }
-  if (more) { const end = finish(rt, it, signal); it.board.tell({ go: true }); return end; }
-  return finish(rt, it, signal, { event: "done" }); // nothing is painted until the change is known
+  if (more) { const end = finish(rt, it, signal); it.board.tell({ go: true }); return onPage(rt, it, end); }
+  return onPage(rt, it, finish(rt, it, signal, { event: "done" })); // nothing is painted until the change is known
 }
 
 const WHOLE_MS = 5000;
@@ -191,16 +193,19 @@ async function chosenFor(rt, board, subject, { signal, find = findPictures, own 
   return found;
 }
 
-/** The end of a drawing that went into a tab of the user's browser: the board out of sight is not needed any more, and the tab is theirs. */
-async function inTab(rt, it, end, laid, beside, fit, log) {
-  const [told, went] = await Promise.all([end, laid]);
-  it.board.tell({ close: true });
-  if (rt.drawn === it) rt.drawn = null; // nothing of Jarvis's own is open to change
-  log(`drawing: ${went.strokes ?? 0} strokes laid into the open tab${went.why ? `; ${went.why}` : ""}`);
-  if (went.why && /^ok/.test(told.text)) return { app: "Drawing", text: `error: I could not finish the drawing in your tab (${went.why}); it is saved in Pictures, Jarvis Drawings` };
+/** The end of a drawing on the whiteboard in Safari: the page gets it, then all drawings there are seen together. */
+const onPage = (rt, it, end) => { const over = laidDown(rt, it, end); if (it.live) it.live.over = over.catch(() => {}); return over; };
+async function laidDown(rt, it, end) {
+  const told = await end, { live } = it;
+  if (!live || told.crashed) { live?.rest(); return told; }
+  const laid = live.settle().then(() => null, (e) => e.message);
+  if (it.paused) { void laid.then((why) => why && rt.log?.(`drawing: ${why}`)); return told; } // "stop" is answered at once
+  const why = await laid;
+  rt.log?.(`drawing: ${live.laid} parts on the whiteboard${why ? `; ${why}` : ""}`);
   if (!/^ok/.test(told.text)) return told;
-  if (!beside) await fit();
-  return beside && tooFull(beside.size) ? { ...told, text: `${told.text} This Excalidraw tab is full now and won't keep further changes, so I'd use a new one next time. The drawing is saved in Pictures.` } : told;
+  if (why) return { app: "Drawing", text: `error: I could not finish the drawing on your whiteboard (${why}); it is saved in Pictures, Jarvis Drawings` };
+  await live.all().catch((e) => rt.log?.(`drawing: ${e.message}`));
+  return live.full ? { ...told, text: `${told.text} This whiteboard is full now and won't keep further changes by itself. The drawing is saved in Pictures, Jarvis Drawings.` } : told;
 }
 
 /** Where a finished drawing is kept, without its ending: Jarvis saves every drawing by itself (Solomon, 31 Dec 2026). Pictures needs no permission. */
@@ -209,7 +214,7 @@ export function keptAs(subject, { now = new Date(), folder = join(homedir(), "Pi
   return join(folder, `${name[0].toUpperCase()}${name.slice(1)} ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`);
 }
 
-async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder, tab = process.platform === "darwin" && !process.env.NODE_TEST_CONTEXT ? showTab : null, feed = feedTab, fit = fitTab, room = freeRoom } = {}) {
+async function drawOnce({ subject, place = "full", shape, change, style: wanted, same, there, again: anew } = {}, { rt = {}, agent, signal, program = drawProgram(), open = (...a) => new DrawingBoard(...a), find, get, folder, sheet = process.platform === "darwin" && !process.env.NODE_TEST_CONTEXT ? (o) => new Sheet(o) : null } = {}) {
   if (change) return again(rt, String(change), signal);
   const model = same && wanted ? drawingNow(rt) : null; // "make the same image in Van Gogh style"
   if (same && !model && !subject) return { text: "error: there is no drawing on the screen any more; say what to draw" };
@@ -227,28 +232,37 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   if (model) { const bytes = await pictureOf(model); if (bytes) chosen = { picture: model.picture, bytes }; }
   const old = rt.drawing;
   if (old && !old.board.closed) {
-    if (old.paused && old.subject === subject && !wanted && !anew) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return end; }
+    if (old.paused && old.subject === subject && !wanted && !anew) { 
+      const why = old.live && await old.live.again().catch((e) => e.message);
+      if (!why) { old.paused = false; told(old.picture); const end = finish(rt, old, signal); old.board.tell({ go: true }); return onPage(rt, old, end); }
+      log(`drawing: begun anew, ${why}`);
+    }
     old.board.tell({ stop: true });
   }
   rt.drawing = null;
   const boards = (rt.boards = (rt.boards ?? []).filter((b) => !b.closed));
-  // "In the open tab": the board that is open is drawn on again, with no page to load.
-  const mine = there ? boards.findLast((b) => !b.closed) : null;
-  // No board of Jarvis's own is open, but Excalidraw is in a tab of the user's browser: the drawing goes there. It is made on a board out of
-  // sight, as fast as always, and laid into the tab a few strokes at a time (src/drawing/tab.js). Its pointer is seen over the tab, painting.
-  const middle = there && !mine && tab ? await tab() : null;
-  const beside = middle ? await room(middle.wide) : null; // full size, beside what is there: a lot is laid by its place on the screen
-  while (!mine && !middle && boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
-  const board = mine ?? open(program, middle ? ["--hidden", "--place", "full", "--over", `${middle.x},${middle.y}`] : ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+  // Always on the whiteboard in Safari (Solomon, 1 Jan 2027). A window of Jarvis's own is only for a Mac on which Safari cannot be used.
+  const before = sheet ? rt.onPage : null; // a drawing that is being stopped is laid down first
+  let mine = !sheet && there ? boards.findLast((b) => !b.closed) : null;
+  const own = () => {
+    while (boards.length >= OPEN) boards.shift().tell({ close: true }); // a page each: they would fill the memory
+    const b = open(program, ["--place", ["left", "right"].includes(place) ? place : "full"], { log });
+    boards.push(b);
+    return b;
+  };
+  let board = mine ?? (sheet ? open(program, ["--hidden", "--sheet", "--place", "full"], { log }) : own());
+  let live = sheet ? new Live({ sheet: sheet({ log }), board, signal, log }) : null;
+  const up = live && Promise.resolve(before?.over).then(() => before?.last).then(() => { before?.board.tell({ close: true }); return live.ready(); });
+  if (live) rt.onPage = live;
   colour(rt, board);
-  if (!mine && !middle) boards.push(board);
-  const shut = () => { if (!mine) board.tell({ close: true }); }; // a board that was open before stays, with what is on it
+  const shut = () => { if (!mine) board.tell({ close: true }); if (live) { if (rt.onPage === live) rt.onPage = null; void up.then((ok) => ok && live.turn(() => live.sheet.tool("hand"))).catch(() => {}); } }; // a board that was open before stays, with what is on it
   const used = (rt.drawnFrom ??= new Set());
   const failed = [];
   // The board is still empty after ten seconds: one sentence, without a time that sounds like the whole drawing, and gone at the first stroke (Solomon, 31 Dec 2026).
   let said = false; const wait = setTimeout(() => { said = true; agent?.emit?.({ type: "aside", text: WAIT_WORDS, beside: true }); }, SAY_MS);
   const quiet = () => { clearTimeout(wait); if (said) agent?.emit?.({ type: "aside", text: "", beside: true }); said = false; };
-  board.next("first", "closed").then(quiet);
+  const first = () => board.next("first", "closed").then(quiet);
+  first();
   const sought = find ?? findPictures, shaped = ["tall", "wide"].includes(shape) ? Object.assign((q, o) => sought(q, { ...o, shape }), { shape }) : find;
   chosen ??= await chosenFor(rt, board, subject, { signal, log, used, failed, ...(shaped && { find: shaped }), ...(get && { get }) });
   if (!chosen) quiet();
@@ -261,12 +275,22 @@ async function drawOnce({ subject, place = "full", shape, change, style: wanted,
   if (wanted && !style) { shut(); if (model) rt.drawn = model; return { text: `error: I could not work out how “${wanted}” looks${rt.styler ? "" : "; for that I need Claude Code on this Mac"}` }; }
   if (style?.none) style = null; // the words were no manner
   if (signal?.aborted) { shut(); return { text: "stopped by the user" }; }
+  if (live && !(await up)) { // Safari cannot be used here
+    board.tell({ close: true });
+    live = rt.onPage = null;
+    board = boards.findLast((b) => !b.closed) ?? own();
+    mine = null;
+    colour(rt, board); first();
+  }
+  if (signal?.aborted) { shut(); return { text: "stopped by the user" }; }
   used.add(chosen.picture.url);
   log(`drawing: ${subject} from ${chosen.picture.from}: ${chosen.picture.title}, ${chosen.picture.licence ?? ""} ${chosen.picture.url}`);
   told(chosen.picture); shown(agent, chosen.bytes);
-  const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false }), end = finish(rt, it, signal);
-  const laid = middle ? feed(board, middle, { signal }).catch((e) => ({ why: e.message })) : null;
+  const it = (rt.drawing = { board, subject, place, picture: chosen.picture, bytes: chosen.bytes, style, paused: false, live }), end = finish(rt, it, signal);
+  const begun = live?.begin().catch((e) => { log(`drawing: ${e.message}`); it.lost = e.message; board.tell({ stop: true }); });
   board.tell({ picture: chosen.bytes.toString("base64"), ...(style && { style }), save: keptAs(subject, { folder }) });
-  if (laid) return inTab(rt, it, end, laid, beside, fit, log); // beside another picture the view stays: fitting would show both, small
-  return end;
+  if (!live) return end;
+  const r = await onPage(rt, it, end);
+  await Promise.race([begun, later(0)]);
+  return it.lost ? { app: "Drawing", text: `error: I could not draw on the whiteboard in Safari (${it.lost})` } : r;
 }

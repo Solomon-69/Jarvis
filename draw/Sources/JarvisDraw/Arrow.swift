@@ -13,6 +13,8 @@ final class Arrow: NSView {
     var goal = CGPoint.zero
     /// How far the place it is shown at lies from the place it draws at: the strokes are made on a board out of sight and come up somewhere else.
     var shift = CGPoint.zero
+    /// How large the board is shown there.
+    var zoom: CGFloat = 1
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -57,7 +59,7 @@ final class Arrow: NSView {
     @objc private func step() {
         let now = CACurrentMediaTime(), gone = max(0.001, now - last), part = 1 - exp(-gone / Self.lag), keep = exp(-gone / Self.calm)
         last = now
-        let to = CGPoint(x: at.x + (goal.x + shift.x - at.x) * part, y: at.y + (goal.y + shift.y - at.y) * part)
+        let to = CGPoint(x: at.x + (goal.x * zoom + shift.x - at.x) * part, y: at.y + (goal.y * zoom + shift.y - at.y) * part)
         speed = CGVector(dx: speed.dx * keep + (to.x - at.x) / gone * (1 - keep), dy: speed.dy * keep + (to.y - at.y) / gone * (1 - keep))
         at = to
         stretch.flow(CGVector(dx: speed.dx, dy: -speed.dy)) // this view counts y downwards, PointerStretch gives layers that count it upwards

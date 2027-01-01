@@ -1,93 +1,147 @@
-// "Draw it in my Excalidraw tab" (Solomon, 31 Dec 2026): the strokes of a board out of sight are laid into a tab of the user's own browser.
+// The whiteboard in Safari (Solomon, 1 Jan 2027): one tab, one whiteboard, every drawing in its own place, and the picture stays where it is when it is finished.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { readLayout } from "../src/executor/layout.js";
-import { boundsOf, boxOf, feedTab, fitTab, freeRoom, putParts, showTab, spot, tooFull } from "../src/drawing/tab.js";
+import { DrawingBoard } from "../src/drawing/board.js";
+import { runDraw } from "../src/agent/native-tools/draw.js";
+import { Live } from "../src/drawing/live.js";
+import { gistOf, onScreen, rolled, zoomed } from "../src/drawing/sheet.js";
+import { Sheet, boxOf, seenTab, showTab, tooFull } from "../src/drawing/tab.js";
 
-const line = (id, x, y) => ({ id, type: "freedraw", x, y, points: [[0, 0], [10, 20]] });
-const ground = { id: "g", type: "rectangle", x: 100, y: 200, width: 400, height: 300 };
+const WIN = { x: 0, y: 33, w: 1470, h: 886 };
+const line = (id, x, y) => ({ id, type: "freedraw", x, y, width: 10, height: 20, points: [[0, 0], [10, 20]] });
+const picture = (n = 6) => [{ id: "g", type: "rectangle", x: 100, y: 200, width: 1160, height: 768 }, ...Array.from({ length: n }, (_, i) => line(`s${i}`, 120 + i * 60, 220 + i * 50))];
 
-test("a lot of strokes is laid where it belongs in the picture", () => {
-  assert.deepEqual(boxOf([ground]), { x: 300, y: 350 });
-  assert.deepEqual(boxOf([line("a", 0, 0), line("b", 90, 80)]), { x: 50, y: 50 });
-  assert.deepEqual(spot([ground], { x: 300, y: 350 }, { x: 700, y: 500 }), { x: 700, y: 500 });
-  assert.deepEqual(spot([line("a", 395, 490)], { x: 300, y: 350 }, { x: 700, y: 500 }), { x: 800, y: 650 });
-  assert.deepEqual(spot([line("a", 395, 490)], { x: 300, y: 350 }, { x: 700, y: 500 }, 0.5), { x: 750, y: 575 });
-});
+/** excalidraw.com in a tab, as far as Jarvis can touch it: keys, wheel, clipboard. Its sums were checked against the real page on 1 Jan 2027. */
+function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0, sy: 0, k: 1 } } = {}) {
+  const p = { elements, view, chosen: [], tool: "hand", pastes: 0, removed: [], at: { X: 0, Y: 0 } };
+  const text = (list) => JSON.stringify({ type: "excalidraw/clipboard", elements: list });
+  const paste = (list) => {
+    const m = boxOf(list), dx = p.at.X / p.view.k - p.view.sx - m.x, dy = p.at.Y / p.view.k - p.view.sy - m.y;
+    p.chosen = list.map((e) => ({ ...e, id: `${e.id}-${++p.pastes}`, x: e.x + dx, y: e.y + dy })); p.elements.push(...p.chosen);
+  };
+  const copy = () => (p.chosen.length ? gistOf(text(p.chosen)) : null);
+  const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []),
+    remove: () => { p.removed.push(...p.chosen); p.elements = p.elements.filter((e) => !p.chosen.includes(e)); p.chosen = []; } };
+  p.post = async ({ steps = [], screen }) => {
+    if (screen) return "[0,33,1470,919]";
+    const out = [];
+    for (const [what, a, b, c] of steps) {
+      if (front() !== "com.apple.Safari") throw new Error(`front-lost:${front()}:`);
+      if (what === "key") keys[a]();
+      else if (what === "to") p.at = { X: a, Y: b };
+      else if (what === "turn") p.view = c ? zoomed(p.view, b, p.at) : rolled(p.view, a, b);
+      else if (what === "probe") {
+        p.at = { X: a, Y: b }; paste([{ id: c, type: "rectangle", x: 0, y: 0, width: 1, height: 1, customData: { jarvis: { probe: c } } }]);
+        const g = copy().probes[0]; keys.remove(); out.push({ X: a, Y: b, x: g.x, y: g.y });
+      } else if (what === "copy") out.push(copy());
+      else if (what === "paste") { paste(JSON.parse(readFileSync(a, "utf8")).elements); p.onPaste?.(); }
+    }
+    return JSON.stringify(out);
+  };
+  return p;
+}
+const sheetOn = (p, more = {}) => new Sheet({ post: p.post, layout: () => readLayout("British"), wait: async () => {}, show: async () => ({ win: WIN, opened: false }), seen: async () => WIN, script: async () => "Excalidraw", ...more });
 
-test("the tab is found by its page, and no tab means no place", async () => {
-  let asked = "";
-  assert.deepEqual(await showTab({ script: async (s) => { asked = s; return "0, 25, 1470, 919"; } }), { x: 735, y: 518, wide: 1470 });
-  assert.match(asked, /URL contains "excalidraw\.com"/);
-  assert.equal(await showTab({ script: async () => "" }), null);
-  assert.equal(await showTab({ script: async () => { throw new Error("not allowed"); } }), null);
-});
-
-test("a lot goes over as Excalidraw's own clipboard text, and another app in front stops it", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "tab-")), posted = [];
-  await putParts([ground], { x: 5, y: 6 }, { folder, layout: () => readLayout("British"), post: async (a) => { posted.push(a); } });
-  assert.deepEqual(JSON.parse(readFileSync(join(folder, "parts.json"), "utf8")), { type: "excalidraw/clipboard", elements: [ground], files: {} });
-  assert.equal(posted[0].app, "com.apple.Safari"); assert.equal(posted[0].x, 5); assert.equal(posted[0].v[1], 0x100000);
-  await assert.rejects(putParts([ground], { x: 5, y: 6 }, { folder, layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), /another app \(Mail\) came to the front/);
-  assert.equal(await fitTab("shift+1", { layout: () => readLayout("British"), post: async (a) => { posted.push(a); } }), true);
-  assert.equal(posted.at(-1).keys[0][1], 0x20000);
-  assert.equal(await fitTab("cmd+0", { layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), false);
-});
-
-/** A board that draws: every look finds more strokes, the newest still growing; then it is done. */
-function drawing(steps) {
-  let n = 0, done = null; const asked = [];
-  const all = [ground, ...Array.from({ length: 9 }, (_, i) => line(`s${i}`, 100 + i * 40, 200 + i * 30))];
-  return { asked, closed: false, tell(w) { asked.push(w.parts); n++; if (n === steps.length) done?.({ event: "done" }); },
-    next(...ev) { if (ev.includes("done")) return new Promise((ok) => { done = ok; });
-      const from = asked.at(-1); return Promise.resolve({ event: "parts", from, parts: JSON.stringify(all.slice(from, steps[Math.min(n, steps.length) - 1])) }); } };
+/** A board out of sight that paints `parts`, and tells what it was told. */
+function hidden(parts = picture(), { size = { w: 1160, h: 768 } } = {}) {
+  const told = [], child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), unref() {} });
+  const say = (e) => child.stdout.write(`${JSON.stringify(e)}\n`);
+  child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) {
+    const a = JSON.parse(l); told.push(a);
+    if (a.look) say({ event: "looked", scores: [2, 1] });
+    if (a.picture) say({ event: "size", ...size });
+    if (a.place && !told.some((t) => t.done)) { told.push({ done: true }); say({ event: "first" }); say({ event: "done" }); }
+    if (Number.isInteger(a.parts)) say({ event: "parts", from: a.parts, parts: JSON.stringify(parts.slice(a.parts)) });
+    if (a.close) { child.stdout.end(); child.emit("exit", 0); }
+  } });
+  return { told, say, child, board: () => new DrawingBoard("x", [], { launch: () => child }) };
 }
 
-test("every stroke reaches the tab once, the growing one only when it is finished", async () => {
-  const board = drawing([3, 6, 10, 10]), lots = [];
-  const r = await feedTab(board, { x: 700, y: 500 }, { wait: async () => {}, put: async (lot, at) => { lots.push({ ids: lot.map((p) => p.id), at }); } });
-  assert.equal(r.strokes, 10);
-  const ids = lots.flatMap((l) => l.ids);
-  assert.deepEqual(ids, ["g", ...Array.from({ length: 9 }, (_, i) => `s${i}`)]);
-  assert.deepEqual(lots[0].ids, ["g", "s0"]); // s1 was still growing
-  assert.deepEqual(lots[0].at, spot([ground, line("s0", 100, 200)], { x: 300, y: 350 }, { x: 700, y: 500 }));
+test("the tab is found by its page; a new one is opened only when there is none", async () => {
+  let asked = "";
+  assert.deepEqual(await showTab({ script: async (s) => { asked = s; return "old, 0, 33, 1470, 919"; } }), { win: WIN, opened: false });
+  assert.ok(asked.indexOf('URL contains "excalidraw.com"') < asked.indexOf("make new tab"), "it looks for the open one first");
+  assert.match(asked, /return \{"old", bounds of w\}/);
+  assert.deepEqual(await showTab({ script: async () => "new, 0, 33, 1470, 919" }), { win: WIN, opened: true });
+  assert.equal(await showTab({ script: async () => "" }), null);
+  assert.equal(await seenTab({ script: async () => "" }), null);
+  assert.equal(await seenTab({ script: async () => { throw new Error("not allowed"); } }), null);
+  assert.deepEqual(await seenTab({ script: async () => "0, 33, 1470, 919" }), WIN);
+  assert.equal(tooFull(1_700_000), false); assert.equal(tooFull(5_700_000), true);
 });
 
-test("a stop, or a board that breaks, ends the laying with what went over", async () => {
-  const stop = new AbortController(); stop.abort();
-  assert.deepEqual(await feedTab(drawing([3]), { x: 1, y: 1 }, { signal: stop.signal, put: async () => {} }), { strokes: 0, stopped: true });
-  const broken = { closed: false, tell() {}, next: (...ev) => (ev.includes("done") ? new Promise(() => {}) : Promise.resolve({ event: "closed", why: "it stopped by itself (9)" })) };
-  assert.deepEqual(await feedTab(broken, { x: 1, y: 1 }, { put: async () => {} }), { strokes: 0, why: "it stopped by itself (9)" });
+test("the finished drawing lies exactly where it was painted: no slip, no other size", async () => {
+  const p = page({ view: { sx: 300, sy: -120, k: 0.55 } }), h = hidden(), board = h.board(), sheet = sheetOn(p), live = new Live({ sheet, board, watch: 1e6 });
+  assert.equal(await live.ready(), true);
+  const begun = live.begin(); board.tell({ picture: "x" }); await begun;
+  const shown = h.told.find((t) => t.place).place;
+  await live.settle();
+  const ground = p.elements.find((e) => e.customData?.jarvis?.id), { X, Y } = onScreen(p.view, ground);
+  assert.ok(Math.abs(X - shown.x) < 0.75 && Math.abs(Y - shown.y) < 0.75, `${X},${Y} against ${shown.x},${shown.y}`);
+  assert.ok(Math.abs(p.view.k - shown.zoom) < 1e-9); assert.equal(ground.width, 1160);
+  assert.equal(p.elements.length, 7); assert.equal(p.tool, "hand", "the user can take every part at once");
+  const last = h.told.filter((t) => t.place || "cover" in t || "parts" in t).map((t) => Object.keys(t)[0]);
+  assert.equal(last.at(-1), "cover", "the sheet goes away after the page has the drawing"); assert.equal(h.told.at(-1).cover, false);
+  const before = p.view; await live.all(); assert.deepEqual(p.view, before, "a single drawing is not moved afterwards");
+  assert.ok(p.removed.every((e) => e.customData?.jarvis?.probe), "only Jarvis's own marks were ever taken away");
 });
 
-test("asked for the open tab with no board of its own: it draws out of sight and lays it into the browser tab", async () => {
-  const { EventEmitter } = await import("node:events"), { PassThrough } = await import("node:stream");
-  const { DrawingBoard } = await import("../src/drawing/board.js"), { runDraw } = await import("../src/agent/native-tools/draw.js");
-  const told = [], opened = [], child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), unref() {} });
-  const say = (e) => child.stdout.write(`${JSON.stringify(e)}\n`);
-  child.stdin.on("data", (d) => { for (const l of String(d).split("\n").filter(Boolean)) { const a = JSON.parse(l); told.push(a); if (a.look) say({ event: "looked", scores: [2, 1] }); if (a.picture) { say({ event: "first" }); say({ event: "done", strokes: 4000 }); } } });
-  const world = { program: "x", folder: "/kept", open: (p, args) => { opened.push(args); return new DrawingBoard(p, args, { launch: () => child }); },
-    find: async () => [{ title: "One", url: "1", score: 3, from: "Openverse" }], get: async (p) => Buffer.from(`photo ${p.url}`) };
-  let fed = null; const fitted = [], roomFor = []; const rt = {};
-  const r = await runDraw({ subject: "a tiger", there: true }, { rt, ...world, tab: async () => ({ x: 700, y: 500, wide: 1400 }), room: async (w) => { roomFor.push(w); return null; }, feed: async (b, m) => { fed = m; return { strokes: 4000 }; }, fit: async (k) => { fitted.push(k); } });
-  assert.match(r.text, /^ok/); assert.deepEqual(fed, { x: 700, y: 500, wide: 1400 }); assert.deepEqual(roomFor, [1400]); assert.deepEqual(fitted, [undefined]);
-  assert.ok(opened[0].includes("--hidden")); assert.match(opened[0][opened[0].indexOf("--over") + 1], /^\d+,\d+$/, "the pointer is shown over the tab"); assert.ok(told.some((a) => a.close), "the hidden board is ended"); assert.equal(rt.drawn, null);
-  assert.equal((rt.boards ?? []).length, 0, "it is no board to draw on again");
-  const src = readFileSync(new URL("../src/agent/native-tools/draw.js", import.meta.url), "utf8"); assert.doesNotMatch(src, /Tell the user/, "the end of a drawing is spoken as it stands: no notes to the AI in it");
+/** "Draw …" in the whole: a fake photo, a fake hidden board, the page above. */
+const world = (p, rt, boards, more = {}) => ({ rt, program: "x", folder: "/kept", sheet: () => sheetOn(p, more.sheet), open: (_, args) => { const h = hidden(); h.args = args; boards.push(h); return h.board(); },
+  find: async () => [{ title: "One", url: "1", score: 3, from: "Openverse" }], get: async (q) => Buffer.from(`photo ${q.url}`) });
+
+test("four drawings: one whiteboard, each beside the others, level and with the same space; what lay there is untouched", async () => {
+  const mine = [line("letter", -900, -300)], p = page({ elements: [...mine] }), rt = {}, boards = [];
+  let opened = 0; const show = async () => ({ win: WIN, opened: opened++ === 0 });
+  for (const subject of ["a tiger", "a lighthouse", "a teapot", "a castle"]) assert.match((await runDraw({ subject }, { ...world(p, rt, boards, { sheet: { show } }) })).text, /^ok/);
+  assert.equal(boards.length, 4); assert.ok(boards.every((b) => b.args.includes("--hidden") && b.args.includes("--sheet")), "no window of its own");
+  const d = gistOf(JSON.stringify({ type: "excalidraw/clipboard", elements: p.elements })).drawings;
+  assert.equal(d.length, 4); assert.equal(p.elements[0], mine[0]);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 3, `${a} and ${b}`);
+  near(d[1].y, d[0].y); near(d[3].y, d[2].y); near(d[2].x, d[0].x); near(d[1].x - d[0].x - d[0].w, 80); near(d[2].y - d[0].y - d[0].h, 80);
+  for (const q of d) { const a = onScreen(p.view, q), b = onScreen(p.view, { x: q.x + q.w, y: q.y + q.h }); assert.ok(a.X > 0 && a.Y > 100 && b.X < 1470 && b.Y < 919, "all of them are seen at the end"); }
+  assert.ok(boards.slice(0, 3).every((b) => b.told.some((t) => t.close)), "only the newest hidden board is kept");
 });
 
-test("what is in the tab already is not drawn over: the view goes beside it, and an empty tab stays where it is", async () => {
-  const text = (elements) => JSON.stringify({ type: "excalidraw/clipboard", elements });
-  assert.deepEqual(boundsOf(text([ground, line("a", 900, 0)])), { width: 810, size: text([ground, line("a", 900, 0)]).length });
-  assert.equal(boundsOf(text([])), null); assert.equal(boundsOf("a letter to Ann"), null); assert.equal(boundsOf(""), null);
-  const go = async (there) => { const posted = []; const was = await freeRoom(1400, { layout: () => readLayout("British"), post: async (a) => { posted.push(a); return a.read ? JSON.stringify(there) : "ok"; } }); return { was, keys: posted.at(-1).keys }; };
-  const none = await go(null), one = await go({ width: 1000 }), three = await go({ width: 4300 });
-  assert.equal(none.was, null); assert.equal(none.keys.length, 1);
-  assert.deepEqual(one.was, { width: 1000 }); assert.equal(one.keys.length, 2 + 1); assert.deepEqual(one.keys.at(-1), [121, 0x20000]);
-  assert.equal(three.keys.length, 2 + 3);
-  assert.equal(await freeRoom(1400, { layout: () => readLayout("British"), post: async () => { throw new Error("front-lost:Mail:"); } }), null);
-  assert.equal(tooFull(1_700_000), false); assert.equal(tooFull(3_700_000), true);
+test("something else comes to the front at the end: it waits, and the drawing comes in once only", async () => {
+  let front = "com.apple.Safari"; const p = page({ front: () => front }), h = hidden(), board = h.board();
+  const live = new Live({ sheet: sheetOn(p, { seen: async () => { front = "com.apple.Safari"; return WIN; } }), board, watch: 1e6 });
+  await live.ready(); const begun = live.begin(); board.tell({ picture: "x" }); await begun;
+  p.onPaste = () => { front = "com.apple.mail"; p.onPaste = null; };
+  await live.settle();
+  assert.equal(p.elements.length, 7);
+});
+
+test("the sheet is not seen over another app or another tab, and comes back with the whiteboard", async () => {
+  let win = WIN; const p = page(), h = hidden(), board = h.board(), live = new Live({ sheet: sheetOn(p, { seen: async () => win }), board, watch: 5 });
+  const until = async (ok) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(ok()); };
+  await live.ready(); const begun = live.begin(); board.tell({ picture: "x" }); await begun;
+  win = null; await until(() => h.told.at(-1).cover === false);
+  const places = h.told.filter((t) => t.place).length;
+  win = { ...WIN, x: 40 }; await until(() => h.told.filter((t) => t.place).length > places);
+  live.rest();
+});
+
+test("Safari can't be used: a window of Jarvis's own, and still no other app", async () => {
+  const boards = [], rt = {}, p = page(), w = world(p, rt, boards, { sheet: { show: async () => null } });
+  const open = (a, args) => { const h = hidden(); h.args = args; boards.push(h); if (!args.includes("--sheet")) h.child.stdin.on("data", (d) => { if (/"picture"/.test(d)) { h.say({ event: "first" }); h.say({ event: "done" }); } }); return h.board(); };
+  assert.match((await runDraw({ subject: "a tiger" }, { ...w, open })).text, /^ok/);
+  assert.ok(boards[0].told.some((t) => t.close)); assert.ok(!boards.at(-1).args.includes("--sheet")); assert.equal(p.elements.length, 0);
+});
+
+test("painting into a drawing again: only what is new goes over, and a drawing the user took away is not painted on", async () => {
+  const parts = picture(), p = page(), h = hidden(parts), board = h.board(), live = new Live({ sheet: sheetOn(p), board, watch: 1e6 });
+  await live.ready(); const begun = live.begin(); board.tell({ picture: "x" }); await begun; await live.settle();
+  for (const e of p.elements) { e.x += 500; e.y -= 90; } // the user moved it
+  assert.equal(await live.again(), null); parts.push(line("hat", 300, 240)); await live.settle();
+  assert.equal(p.elements.length, 8);
+  const ground = p.elements[0], hat = p.elements.at(-1);
+  assert.ok(Math.abs(hat.x - ground.x - 200) < 2 && Math.abs(hat.y - ground.y - 40) < 2, "the hat sits where it belongs");
+  p.elements.length = 0; assert.match(await live.again(), /not on the whiteboard any more/); live.rest();
 });
