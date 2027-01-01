@@ -20,7 +20,7 @@ const RULES = [
   { re: /\b(?:play|go|guess|be) (?:it |a bit |a lot |much |really |very )?(?:fast(?:er)?|quick(?:ly|er)?)\b|\bspeed (?:it )?up\b|\bspeed ?run\b/i, set: { fast: true }, exact: false },
   { re: /\b(?:play|go|back to|be) (?:it )?(?:normal(?:ly)?|the (?:normal|usual) way|as (?:usual|before))\b|\b(?:normal|usual) (?:way|speed|mode|style)\b/i, set: { fast: false, explain: false }, exact: false },
 ];
-const FILLER = /\b(?:and|please|now|then|just|ok(?:ay)?|hey|jarvis|from now on|again|a bit|every (?:time|round)|in (?:each|every|this|the) (?:round|game)|for me|can you|could you|will you|you|get|it|the rest|points)\b|[^\p{L}\p{N}]+/giu;
+const FILLER = /\b(?:and|please|no|nope|nah|wait|sorry|actually|instead|but|well|so|oh|uh|uhm|um|i mean|now|then|just|ok(?:ay)?|hey|jarvis|from now on|again|a bit|every (?:time|round)|in (?:each|every|this|the) (?:round|game)|for me|can you|could you|will you|you|get|it|the rest|points)\b|[^\p{L}\p{N}]+/giu;
 
 /** What the words ask for: {set, exact, only}; `only`: they say nothing else. Null when they name no style. A question about it changes nothing. */
 export function styleIn(words) {

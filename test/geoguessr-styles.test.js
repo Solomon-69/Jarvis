@@ -30,3 +30,8 @@ test("No Move and NMPZ are rules of the game, kept by the hands", () => {
   for (const w of ["play geoguessr", "play geoguessr and get 5k", "play geoguessr fast", "play the moving map in geoguessr"]) assert.ok(!still(w), w);
   assert.equal(still("you can move again"), false);
 });
+
+test("a style said as a correction, with the small words of speech, is still only a style", () => { // "No, play it fast, and stop explaining." ended the game and began again, 20 s lost (1 Jan 2027)
+  for (const w of ["No, play it fast, and stop explaining.", "Uh, no wait, play faster", "Actually, don't move", "Oh sorry, I mean play normally"]) assert.equal(styleIn(w)?.only, true, w);
+  for (const w of ["No, stop, play fast in Chess", "play it fast and then open Notes"]) assert.notEqual(styleIn(w)?.only, true, w);
+});
