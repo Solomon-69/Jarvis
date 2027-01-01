@@ -47,6 +47,7 @@ final class Board: NSObject, NSWindowDelegate {
     private var places: [String: CGPoint] = [:]
     /// Seconds spent on each kind of step, for the log.
     private(set) var spent: [String: Double] = [:]
+    private var still: NSView?
     private(set) var missed: Set<String> = []
     private func timed<T>(_ what: String, _ work: () -> T) -> T {
         let from = Date()
@@ -206,7 +207,7 @@ final class Board: NSObject, NSWindowDelegate {
         turn.lock(); defer { turn.unlock() }
         guard !free else { return }
         _ = ask("(a=>{const s=a.state;window.__jarvis={currentItemStrokeColor:s.currentItemStrokeColor,currentItemBackgroundColor:s.currentItemBackgroundColor,currentItemRoundness:s.currentItemRoundness,currentItemRoughness:s.currentItemRoughness,currentItemOpacity:s.currentItemOpacity,};a.setState(p=>({currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'transparent',currentItemRoundness:'round',currentItemRoughness:1,currentItemOpacity:100,openMenu:null,openPopup:null,activeTool:{...p.activeTool,type:'selection',customType:null,lastActiveTool:null,locked:false}}));return 1})(\(Self.theApp))")
-        let still = cover()
+        defer { uncovered() }
         var wide = 0.0
         DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
@@ -218,14 +219,10 @@ final class Board: NSObject, NSWindowDelegate {
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24;window.__jarvisView={W,H};const w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
         Thread.sleep(forTimeInterval: 0.12) // the page has drawn itself in its new place
-        DispatchQueue.main.async {
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; still?.animator().alphaValue = 0 }, completionHandler: { still?.removeFromSuperview() })
-        }
     }
-    /// A picture of the page as it is, over the page: while it is handed over the drawing would jump to the side for a moment.
-    private func cover() -> NSView? {
+    /// A picture of the page as it is, over the page: while the drawing is saved and handed over it would jump about for a moment.
+    func cover() {
         let done = DispatchSemaphore(value: 0)
-        var still: NSImageView?
         DispatchQueue.main.async { [self] in
             page.takeSnapshot(with: nil) { [self] image, _ in
                 defer { done.signal() }
@@ -239,7 +236,13 @@ final class Board: NSObject, NSWindowDelegate {
             }
         }
         _ = done.wait(timeout: .now() + 2)
-        return still
+    }
+    private func uncovered() {
+        DispatchQueue.main.async { [self] in
+            guard let v = still else { return }
+            still = nil
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; v.animator().alphaValue = 0 }, completionHandler: { v.removeFromSuperview() })
+        }
     }
     /// Takes the board back to draw on it: as it was while drawing, empty when a new picture comes.
     func tight(empty: Bool) {

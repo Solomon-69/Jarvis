@@ -81,6 +81,7 @@ func run(_ h: Hand, _ began: Date) {
     say(whole ? "done" : "stopped", ["strokes": h.drawn, "there": board.strokesThere, "again": h.lost, "colours": h.colours, "seconds": seconds, "spent": board.spent.mapValues { Int($0 * 1000) }, "missed": board.missed.sorted(), "warning": board.warning])
     if let file = option("plan") { save(h.result, subject.width, subject.height, file); shot(file.replacingOccurrences(of: ".png", with: "-board.png")) }
     // Jarvis keeps every drawing by itself, then it is the user's: Excalidraw with its tools, every part to be taken and changed (Solomon, 31 Dec 2026).
+    if !hidden { board.cover() }
     if h.drawn > 0, let base = kept, board.keep(base) { say("saved", ["file": base + ".excalidraw"]) }
     if !hidden { board.loose() }
     working.withLock { busy = false }
