@@ -4,10 +4,12 @@
 import { around, isFree, onScreen, slotFor } from "./sheet.js";
 import { boxOf, tooFull } from "./tab.js";
 
-const WATCH_MS = 900, PARTS_MS = 20_000, SIZE_MS = 60_000, SETTLE_S = 0.25, SAME = 0.01, QUIET_MS = 600;
+const WATCH_MS = 900, PARTS_MS = 20_000, SIZE_MS = 60_000, SAME = 0.01, QUIET_MS = 600;
 const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms, null).unref?.())]);
 /** The page paints everything again at every turn of the wheel: 10,000 strokes take it a tenth of a second (measured 1 Jan 2027), so a full one glides in fewer. */
 const pace = (strokes = 0) => Math.max(14, Math.min(40, Math.round(160_000 / Math.max(1, strokes))));
+/** The page says that it has the drawing before Safari shows it: with 2,450 strokes there was nothing to be seen 0.25 s later (1 Jan 2027). Until then the sheet stays. */
+export const shown = (strokes = 0) => Math.min(1800, Math.round(300 + strokes * 0.5));
 let names = 0;
 
 export class Live {
@@ -102,7 +104,7 @@ export class Live {
         this.size = await this.sheet.lay(parts, at, this.size ?? this.there.size, lot);
       });
       this.laid += parts.length; this.held = had + parts.length;
-      await this.sheet.steady(async () => { await this.sheet.tool("hand"); await this.sheet.wait(SETTLE_S * 1000); });
+      await this.sheet.steady(async () => { await this.sheet.tool("hand"); await this.sheet.wait(shown(this.held)); });
     }).finally(() => this.cover(false));
   }
   /** The user was at work on the page meanwhile: when something lies on the drawing's place now, it gets another one. */

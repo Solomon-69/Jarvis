@@ -10,7 +10,7 @@ import { PassThrough } from "node:stream";
 import { readLayout } from "../src/executor/layout.js";
 import { DrawingBoard } from "../src/drawing/board.js";
 import { runDraw } from "../src/agent/native-tools/draw.js";
-import { Live } from "../src/drawing/live.js";
+import { Live, shown as untilShown } from "../src/drawing/live.js";
 import { gistOf, isFree, onScreen, rolled, zoomed } from "../src/drawing/sheet.js";
 import { JXA, Sheet, boxOf, isBoard, seenTab, showTab, tooFull } from "../src/drawing/tab.js";
 
@@ -85,7 +85,9 @@ test("the finished drawing lies exactly where it was painted: no slip, no other 
   assert.equal(await live.ready(), true);
   const begun = live.begin(); board.tell({ picture: "x" }); await begun;
   const shown = h.told.find((t) => t.place).place;
+  let held = 0; sheet.wait = async (ms) => { if (h.told.at(-1).cover !== false) held = Math.max(held, ms); };
   await live.settle();
+  assert.ok(held >= untilShown(live.held), "the sheet stays until Safari had time to show the drawing, or the picture blinks away"); assert.ok(untilShown(2450) > 1400 && untilShown(1e6) < 2000);
   const ground = p.elements.find((e) => e.customData?.jarvis?.id), { X, Y } = onScreen(p.view, ground);
   assert.ok(Math.abs(X - shown.x) < 0.75 && Math.abs(Y - shown.y) < 0.75, `${X},${Y} against ${shown.x},${shown.y}`);
   assert.ok(Math.abs(p.view.k - shown.zoom) < 1e-9); assert.equal(ground.width, 1160);
