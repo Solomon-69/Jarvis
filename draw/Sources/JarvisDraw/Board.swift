@@ -218,16 +218,18 @@ final class Board: NSObject, NSWindowDelegate {
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24;window.__jarvisView={W,H};const w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
-        Thread.sleep(forTimeInterval: 0.12) // the page has drawn itself in its new place
+        Thread.sleep(forTimeInterval: 0.45) // the page has drawn itself in its new place
     }
     /// A picture of the page as it is, over the page: while the drawing is saved and handed over it would jump about for a moment.
     func cover() {
         let done = DispatchSemaphore(value: 0)
         DispatchQueue.main.async { [self] in
-            page.takeSnapshot(with: nil) { [self] image, _ in
+            let c = WKSnapshotConfiguration(), seen = stage.bounds
+            c.rect = page.convert(seen, from: stage) // without it only the seen part comes, stretched to the whole page
+            page.takeSnapshot(with: c) { [self] image, _ in
                 defer { done.signal() }
                 guard let image else { return }
-                let v = NSImageView(frame: page.frame)
+                let v = NSImageView(frame: seen)
                 v.image = image
                 v.imageScaling = .scaleAxesIndependently
                 v.wantsLayer = true
