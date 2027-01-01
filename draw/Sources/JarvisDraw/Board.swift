@@ -228,12 +228,12 @@ final class Board: NSObject, NSWindowDelegate {
             c.rect = page.convert(seen, from: stage) // without it only the seen part comes, stretched to the whole page
             page.takeSnapshot(with: c) { [self] image, _ in
                 defer { done.signal() }
-                guard let image else { return }
-                let v = NSImageView(frame: seen)
+                guard let image, let whole = window.contentView else { return }
+                let v = NSImageView(frame: whole.convert(seen, from: stage)) // on the window: the stage changes its scale at the handover
                 v.image = image
                 v.imageScaling = .scaleAxesIndependently
                 v.wantsLayer = true
-                stage.addSubview(v, positioned: .above, relativeTo: page)
+                whole.addSubview(v, positioned: .above, relativeTo: stage)
                 still = v
             }
         }
