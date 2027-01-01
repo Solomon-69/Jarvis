@@ -4,7 +4,7 @@
 const NUM = "(?:\\d+(?:[.:]\\d+)?\\s*(?:%|percent|am|pm|a\\.m\\.|p\\.m\\.)?|(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|a hundred)(?:\\s*(?:percent|am|pm|o'clock))?)";
 const DAY = "(?:(?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|tomorrow|today|tonight)";
 const BACK = "(?:[\\s,.–—-]+(?:uh+|um+|er+|like))*[\\s,.–—-]+(?:(?:oh |um |uh )?(?:no|nah|sorry|i mean|actually|wait|scratch that|rather|make (?:it|that))[\\s,.–—-]+)+(?:(?:make|set) (?:it|that) (?:to |at |for )?|let's say |to |at |on |like |uh |um )*";
-const RULES = [NUM, DAY].map((v) => new RegExp(`\\b${v}(?![\\w])${BACK}(?=${v}(?![\\w]))`, "gi"));
+const RULES = [NUM, DAY].map((v) => new RegExp(`\\b${v}(?![\\w])(?:\\s+(?:at|on|for|to|in)\\b)?${BACK}(?=${v}(?![\\w]))`, "gi"));
 
 const NO = "[\\s,.–—-]+(?:(?:uh+|um+|oh|er+)[\\s,]+)*(?:no|sorry|actually|i mean|scratch that)[\\s,.–—-]+(?:(?:wait|sorry|actually|i mean|uh+|um+|no)[\\s,.–—-]+)*";
 const AGAIN = new RegExp(`\\b(on|in|at|to|for|from|with|by|about)\\s+((?:[\\p{L}\\d'-]+\\s+){0,2}?[\\p{L}\\d'-]+)${NO}\\1\\s+`, "giu");

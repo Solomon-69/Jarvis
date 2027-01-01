@@ -24,9 +24,12 @@ export function dayOf(word, now = new Date()) {
   return iso(d);
 }
 const DAY = `(today|tomorrow|(?:on )?(?:${DAYS.join("|")}))`;
-const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?)(?: (?:to|in|on) (?:my|the) calendar)?,? ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
+const EVENT = new RegExp(`^(?:add|create|schedule|put)(?: an? (?:event|appointment|meeting)(?: called)?)? (.+?)(?: (?:to|in|on) (?:my|the) calendar)?(?: for)?,? ${DAY} at ${HOUR}(?: (?:to|in|on) my calendar)?$`, "i");
 const REMIND = new RegExp(`^(?:remind me to|(?:add|set|create|make) (?:a |an )?(?:new )?reminder (?:to|called|named|for|:)) (.+?)(?: (?:for )?${DAY})? at ${HOUR}(?: ${DAY})?$`, "i");
 const MOVE = new RegExp(`^(?:move|change) (?:it|that|the event|that event) to ${HOUR}$`, "i");
+
+/** "a dentist appointment" -> "Dentist appointment". A name in quotation marks stays as it is. */
+const titleOf = (s) => { const t = bare(s), name = t === String(s).trim() ? t.replace(/^(?:a|an|the|my) (?=\S)/i, "") : t; return name[0].toUpperCase() + name.slice(1); };
 
 /** The calls for one sentence about the day, or null. */
 export function dayPlan(t, now = new Date()) {
@@ -34,7 +37,9 @@ export function dayPlan(t, now = new Date()) {
   let m;
   if (!/^(?:add|create|put|schedule) (?:a |an )?(?:new )?(?:reminder|alarm|timer|note|task|to-?do)\b/i.test(t) && (m = EVENT.exec(t))) {
     const day = dayOf(m[2], now), at = clock(m[3], m[4], m[5]);
-    return day && at ? call("calendar", { action: "add", title: bare(m[1]), start: `${day} ${at}` }) : null;
+    // "… for next Tuesday at, no wait, Wednesday at ten": words of the day or of a slip were the name of the event (1 Jan 2027). Then it is no plain sentence.
+    if (/\b(?:no|wait|sorry|actually|calendar)\b|\b(?:next|this|coming|for|on|at)$/i.test(m[1])) return null;
+    return day && at ? call("calendar", { action: "add", title: titleOf(m[1]), start: `${day} ${at}` }) : null;
   }
   const event = subject("event");
   if (event && (m = MOVE.exec(t))) { const at = clock(m[1], m[2], m[3]); return at ? call("calendar", { action: "change", title: event.title, from: event.day, start: `${event.day} ${at}` }) : null; }

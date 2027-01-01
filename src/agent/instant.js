@@ -65,7 +65,10 @@ const sumIn = (s) => s.replace(/^(?:quick (?:sum|question)|(?:tell me|let me kno
 const TELL = /,?\s*(?:and\s+)?(?:(?:tell|show|give|read)(?:\s+me)?|say|what is|what's)\s+(?:the\s+)?(?:answer|result|total)(?:\s+(?:shown|there|out loud|it shows))?$/i;
 const pretty = (e) => e.split("=").reduce((a, part) => `(${a})${part}`).replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\+/g, " + ").replace(/([\d)])-/g, "$1 − ");
 const done = (text) => () => ({ ok: true, text });
-const last = (fallback) => (texts) => ({ ok: true, text: sentence(placeInWords((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, ""))) || fallback });
+const last = (fallback) => (texts) => ({ ok: true, text: sentence(dateInWords(placeInWords((texts.at(-1) ?? "").split("\n")[0].replace(/^ok:\s*/, "")))) || fallback });
+/** "Dentist on Wed 2027-01-06 10:00 to the calendar Home" as it is said: "… on Wednesday 6 January at 10:00". */
+export const dateInWords = (t) => String(t).replace(/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?/g, (_, y, m, d, h, min) =>
+  `${new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}${h ? ` at ${Number(h)}:${min}` : ""}`).replace(/^(Added “.+?” on .+?) to the calendar [^,.]+/i, "$1");
 /** "~/Desktop/Holiday Plans" as somebody says it: “Holiday Plans” on your desktop. Only a place at the end of what is said of one thing; lists stay. */
 export const placeInWords = (t) => String(t).replace(/^((?:The folder|Made|Moved to|Unzipped to|Found) )~\/((?:[^/,:]+\/)*)([^/,:]+?)((?: (?:is made|was already there))?\.?)$/, (_, head, dirs, name, end) => {
   const in_ = dirs.split("/").filter(Boolean).at(-1); return `${head}“${name}” ${end.startsWith(" ") ? `${end.trim().replace(/\.$/, "")} ` : ""}${!in_ ? "in your home folder" : in_ === "Desktop" ? "on your desktop" : `in ${/^(?:Documents|Downloads|Pictures|Movies|Music)$/.test(in_) ? `your ${in_}` : `the folder “${in_}”`}`}.`;
