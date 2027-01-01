@@ -95,6 +95,13 @@ export function zoomed(v, d, at) {
 /** And without Command: the sheet moves against the wheel. */
 export const rolled = (v, dx, dy) => ({ ...v, sx: v.sx - dx / v.k, sy: v.sy - dy / v.k });
 
+/** Did the page go clearly the other way? `from`: the view before, `plan`: where it should stand now, `got`: where it stands. */
+export function wentBack(from, plan, got) {
+  const way = (v) => [(v.sx - from.sx) * from.k, (v.sy - from.sy) * from.k, (v.k - from.k) * 1000], a = way(plan), b = way(got);
+  const all = a.reduce((n, x) => n + x * x, 0);
+  return all > 0 && a.reduce((n, x, i) => n + x * b[i], 0) < -0.3 * all;
+}
+
 const ease = (t) => t * t * (3 - 2 * t);
 /**
  * The turns of the wheel that take one view to another in one smooth movement, and the view they end at. Each: [dx, dy, zoom?]. Only whole points

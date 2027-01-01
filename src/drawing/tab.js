@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { applescript, jxa } from "../osa/pool.js";
 import { parseKey } from "../executor/front-input.js";
 import { readLayout } from "../executor/layout.js";
-import { areaOf, gistOf, glide, viewFor, viewOf, zoomFor } from "./sheet.js";
+import { areaOf, gistOf, glide, viewFor, viewOf, wentBack, zoomFor } from "./sheet.js";
 
 const SAFARI = "com.apple.Safari", PAGE = "excalidraw.com", LOOK_MS = 5000, LOAD_MS = 20_000;
 const USUAL = { w: 1160, h: 768 }, SMALL = 0.7; // a picture as Jarvis makes them; a window that shows it smaller than this is made larger
@@ -273,8 +273,10 @@ export class Sheet {
       if (!got) throw new Error("the whiteboard in Safari did not answer");
       // A Mac on which the wheel counts the other way round shows it here: the page went away from the place instead of to it.
       const off = (v) => Math.hypot((v.sx - view.sx) * view.k, (v.sy - view.sy) * view.k) + Math.abs(v.k - view.k) * 1000;
-      if (off(got) > NEAR * 2 && off(got) > off(from)) this.way = -this.way;
-      if (off(got) < NEAR * 2) return got;
+      // Only a clear step the wrong way counts, and never once it has come right: a page too busy to have moved yet looks the same by a hair
+      // (1 Jan 2027: the whiteboard then zoomed in on the new drawing instead of showing them all).
+      if (off(got) < NEAR * 2) { this.proven = true; return got; }
+      if (!this.proven && wentBack(from, view, got)) this.way = -this.way;
     }
     return this.now;
   }
