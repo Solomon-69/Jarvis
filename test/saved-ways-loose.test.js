@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fromToday, loose } from "../src/agent/routine-names.js";
-import { keyOf } from "../src/agent/routines.js";
+import { keyOf, unwaited } from "../src/agent/routines.js";
 
 const same = (a, b) => { const x = loose(keyOf(a)); return x !== null && x === loose(keyOf(b)); };
 test("other words for the same job, and near neighbours that are another job", () => {
@@ -17,4 +17,9 @@ test("where the order matters only the same sentence counts", () => {
 test("steps that count from today are not kept", () => {
   assert.ok(fromToday([["act", { app: "Calendar", steps: [{ menu: "View > Go to Today" }, { key: "cmd+right", repeat: 2 }] }]]));
   assert.ok(!fromToday([["act", { app: "Finder", steps: [{ menu: "View > as Gallery" }] }]]));
+});
+test("an opened page is not waited for twice, other waits stay", () => {
+  const wait = { wait: { ax_contains: "Atmosphere" } }, url = { open: "https://en.wikipedia.org/wiki/Mars#Atmosphere" };
+  assert.deepEqual(unwaited([["act", { app: "Safari", steps: [url, wait] }]])[0][1].steps, [url]);
+  for (const steps of [[url, wait, { click: "Jobs" }], [{ open: "Notes" }, wait]]) assert.equal(unwaited([["act", { steps }]])[0][1].steps.length, steps.length);
 });

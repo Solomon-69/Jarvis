@@ -125,7 +125,7 @@ function single(t, find, prev) {
   // A control by its name: "click Save in Pages", "in Pages, press the Save button".
   if ((m = /^(?:click|press|tap|hit)(?: on)? (?:the )?["“]?(.+?)["”]?(?: (?:button|link|tab|checkbox))? (?:in|on|inside) (?:the )?(.+?)(?: app| window)?$/i.exec(t) ?? /^(?:in|on) (?:the )?(.+?)(?: app| window)?,?\s+(?:click|press|tap|hit)(?: on)? (?:the )?["“]?(.+?)["”]?(?: (?:button|link|tab|checkbox))?$/i.exec(t))) {
     const [name, where] = /^(?:click|press|tap|hit)/i.test(t) ? [m[1], m[2]] : [m[2], m[1]], app = appNamed(where, find);
-    if (app && !/\b(?:key|enter|return|escape|space|first|second|third|last|next to|it|that|this)\b/i.test(name)) return { rounds: [[call("press_named", { app, name })]], check: last("Done."), app };
+    if (app && !/\b(?:key|enter|return|escape|space|first|second|third|last|next to|it|that|this|then)\b/i.test(name)) return { rounds: [[call("press_named", { app, name })]], check: last("Done."), app };
   }
   // A macOS pop-up: "press allow", "allow it", "say no to the pop-up".
   const pop = "(?:\\s+(?:it|that|this))?(?:\\s+(?:on|in|to|for)?\\s*(?:the|that|this)?\\s*(?:pop.?up|dialog|prompt|alert|request|question|message|warning|window))?";
