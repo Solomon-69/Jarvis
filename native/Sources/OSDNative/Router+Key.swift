@@ -8,7 +8,7 @@ import Foundation
 extension Router {
     func keyOp(app: ResolvedApp, req: [String: Any]) throws -> [String: Any] {
         guard let key = req["key"] as? String, let text = KeyReadback(pid: app.pid, spec: key) else { return try pressOp(app: app, req: req) }
-        if AppResolver.isElectron(pid: app.pid), (req["repeat"] as? NSNumber)?.intValue ?? 1 == 1, let done = try inputGate.shared({ text.direct() }) { return done }
+        if AppResolver.isElectron(pid: app.pid) || text.selectsAddress(pid: app.pid), (req["repeat"] as? NSNumber)?.intValue ?? 1 == 1, let done = try inputGate.shared({ text.direct() }) { return done }
         return text.check(try pressOp(app: app, req: req))
     }
 

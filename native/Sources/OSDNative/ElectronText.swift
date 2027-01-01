@@ -121,6 +121,9 @@ struct KeyReadback {
         before = AXHelpers.str(box, kAXValueAttribute)
     }
 
+    /// Chrome's address field does not listen to cmd+a after a click: the new address was typed into the middle of the old one. Selected directly, it is.
+    func selectsAddress(pid: pid_t) -> Bool { selects && AddressKeys.wanted(pid: pid, box) }
+
     /// Done without a key, in an Electron or web box: nil when only the key can do it.
     func direct() -> [String: Any]? {
         guard selects ? ElectronText.selectAll(box) : ElectronText.clearSelected(box) else { return nil }
