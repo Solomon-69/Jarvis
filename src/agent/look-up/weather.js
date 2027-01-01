@@ -21,6 +21,10 @@ export function placeOf(name, facts) {
   return /\p{L}{2}/u.test(place) && place.length <= 60 ? place : null;
 }
 
+// "here" was found as Hères, a village in the south of France (1 Jan 2027). Where the Mac stands, its own Weather app knows.
+const HERE = /^(?:(?:right |around |just )?here|outside|(?:my|our|this|the current|current) (?:location|place|position|town|city|area|home)|where (?:i am|we are|i live)|home|ici|aqu[ií])$/i;
+const HERE_IS = "ok: the weather here stands in the Mac's own Weather app, which knows the place: open_app Weather, then in one act {menu: \"View > Show Sidebar\"} if no list of places is seen and a click on “My Location”, the first one, and read it. Look nothing up on the web and do not ask where the user is, unless “My Location” is missing there";
+
 async function ask(url, params, get, signal) {
   const limit = AbortSignal.timeout(LIMIT_MS), r = await get(`${url}?${new URLSearchParams(params)}`, { headers: { "user-agent": AGENT }, signal: signal ? AbortSignal.any([signal, limit]) : limit });
   if (!r.ok) throw new Error(`weather: ${r.status}`);
@@ -60,6 +64,7 @@ export function told(p, f) {
 /** The answer of look_up when every name asks for the weather of a place, else null: then the web is asked. */
 export async function weatherOf(names, facts, { get = fetch, signal, log } = {}) {
   const places = names.map((n) => placeOf(n, facts));
+  if (places.length === 1 && HERE.test(places[0] ?? "")) return HERE_IS;
   if (!places.length || !places.every(Boolean)) return null;
   try {
     const all = await Promise.all(places.map(async (place) => {
