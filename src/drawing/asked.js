@@ -61,10 +61,15 @@ const TAB_FIRST = new RegExp(`^(${POLITE})((?:in|on|into|onto|using|with) (?:the
 const EMPTY_START = /^(?:(?:hey|hi|hello|jarvis|ok(?:ay)?|so|well|now|then|just|please|right|al ?right|listen|look|and|can|could|will|would|you|i|we|want|need|like|i'd|let's|let|me|us|to|do|make|help|start|try|have|get|for|with|this|that|it|one|something|anything|some|an?|the|my|another|new|next|quick|nice|little|thing|draw|paint|sketch|drawing|painting|picture|image|art|again|it's|is|here|go|on|yes|yeah|no|wait|sorry)[\s,]*)+$/i;
 /** "Draw me something, a lion.", "draw something for me, a red fox": the thing comes after the comma. */
 const SOMETHING_FIRST = /\b(draw|paint|sketch)\s+(?:me |us )?(?:something|this|that|it)(?: (?:nice|cool|new|else|for me|for us))*\s*[,:]+\s*(?=(?:an?|the|some)\s)/i;
+/** "Can you draw something for me. I want a hedgehog.": the second sentence only names the thing (1 January 2027, the AI put it together from lines). */
+const NAMED_AFTER = new RegExp(`^${POLITE}(?:(?:i(?:'d| would)? (?:really )?(?:want|like|love)|make it|how about|maybe|perhaps|let's (?:do|say|take)|let it be|something like)\\s+)?((?:an?|the|some|two|three|four|five)\\s+(?!(?:\\w+ )?ones?\\b)[^.!?;:]+)[.!?]*$`, "i");
 /** "Hey, draw this. Draw a tiger.": the wish stands in the last sentence. On 1 January 2027 these words went to the AI, which opened Freeform. */
 function lastSentence(t) {
   const parts = t.split(/(?<=[.!?:;])\s+/), at = parts.findIndex((p, i) => i > 0 && new RegExp(`^${POLITE}(?:draw|paint|sketch|make|create)\\b`, "i").test(p));
-  return at > 0 && parts.slice(0, at).every((p) => EMPTY_START.test(p.replace(/[.!?:;,]+$/, ""))) ? parts.slice(at).join(" ") : t;
+  const empty = (list) => list.length > 0 && list.every((p) => EMPTY_START.test(p.replace(/[.!?:;,]+$/, "")));
+  const named = at < 0 && empty(parts.slice(0, -1)) && /\b(?:draw|paint|sketch|drawing|painting)\b/i.test(parts.slice(0, -1).join(" ")) && !/\bi (?:like|love|enjoy)\b/i.test(parts[0]) && NAMED_AFTER.exec(parts.at(-1));
+  if (named) return `draw ${named[1]}`;
+  return at > 0 && empty(parts.slice(0, at)) ? parts.slice(at).join(" ") : t;
 }
 
 /** The words with a request for a picture in its plain form, "draw …"; anything else comes back as it was. */

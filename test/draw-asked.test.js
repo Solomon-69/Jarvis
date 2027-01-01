@@ -99,6 +99,10 @@ test("a request in two sentences is a request for a picture, and never ends in F
   assert.equal(subject("I want a drawing. Draw the Eiffel Tower"), "the Eiffel Tower");
   assert.equal(subject("Okay, let's draw something. Make a picture of a lion."), "a lion");
   assert.equal(subject("Draw me something, a lion"), "a lion");
+  assert.equal(subject("Can you draw something for me. I want a hedgehog"), "a hedgehog"); // the thing is only named: the AI drew it from lines
+  assert.equal(subject("I want a drawing. How about the Golden Gate Bridge at sunset?"), "the Golden Gate Bridge at sunset");
+  assert.equal(subject("Hey Jarvis, can you paint something? A bowl of fruit."), "a bowl of fruit".replace("a b", "A b"));
+  for (const t of ["I like to draw. Maybe a coffee first", "Can you draw something for me. Make it a nice one", "Help me. I want a hedgehog"]) assert.equal(wantsDrawing(t), null, t);
   assert.deepEqual(wantsDrawing("In this same tab can you draw A McLaren P1."), { subject: "A McLaren P1", place: "full", there: true });
   assert.deepEqual(wantsDrawing("On the same whiteboard, draw a cat"), { subject: "a cat", place: "full", there: true });
   for (const t of ["Open Notes. Draw a cat", "My dog is sick. Draw a cat", "Draw a cat. Then draw a dog.", "Hey draw this. Draw a flowchart"]) assert.equal(wantsDrawing(t), null, t);
