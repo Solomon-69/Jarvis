@@ -159,8 +159,8 @@ export function replay(run) {
 
 /** An opened page is checked by the opening itself (it names the page it shows): waiting for a word on it as well cost 1.7 s on a long one. */
 export const unwaited = (calls) => calls.map(([name, args]) => {
-  const s = args.steps ?? [], onlyWaits = name === "act" && s.length > 1 && /^https?:/.test(String(s[0].open ?? "")) && s.slice(1).every((x) => Object.keys(x).join() === "wait");
-  return onlyWaits ? [name, { ...args, steps: s.slice(0, 1) }] : [name, args];
+  const s = args.steps ?? [], onlyWaits = name === "act" && s.length > 0 && /^https?:/.test(String(s[0].open ?? "")) && s.slice(1).every((x) => Object.keys(x).join() === "wait");
+  return onlyWaits ? [name, { ...args, steps: s.slice(0, 1), unread: true }] : [name, args];
 });
 
 async function again(run, looked) {
