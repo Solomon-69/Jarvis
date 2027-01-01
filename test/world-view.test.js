@@ -26,13 +26,13 @@ test("a point in the water moves to the nearest land, far out there is none", ()
 });
 test("a world map is recognised, and a place lies within 30 km of its point", () => {
   for (const view of [{ x: 40, y: 90, size: 610 }, { x: -20, y: 130, size: 820 }, { x: 300, y: 200, size: 1024 }]) {
-    const w = 640, h = 420, t = Date.now(), got = findView(samplesOf(picture(view, w, h), 2), { width: w, height: h });
+    const w = 640, h = 420, t = process.cpuUsage(), got = findView(samplesOf(picture(view, w, h), 2), { width: w, height: h }), spent = process.cpuUsage(t).user / 1000; // its own work, not the time a busy Mac makes it wait
     assert.ok(got, `not found ${JSON.stringify(view)}`);
     for (const [lat, lon] of [[52, 21], [-23, -47], [35, 137]]) {
       const p = pointOf(view, lat, lon, w); if (p.x < 0 || p.x > w || p.y < 0 || p.y > h) continue;
       const off = km({ lat, lon }, placeAt(got, p.x, p.y)); assert.ok(off < 30, `${off.toFixed(1)} km off at ${view.size}`);
     }
-    assert.ok(Date.now() - t < 4000, `${Date.now() - t} ms`);
+    assert.ok(spent < 4000, `${spent} ms`);
   }
 });
 test("after a zoom the view is found again from about where it must be", () => {
