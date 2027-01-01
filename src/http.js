@@ -3,6 +3,7 @@
 // vision provider, request queue) is shared, so agents never fight over the same window.
 // The HUD drives the built-in agent through /agent, /agent/steer, /agent/stop and /events (SSE);
 // an MCP agent that takes over its decisions attaches through /channel/* (agent/channel.js).
+import { wakeReader } from "./drawing/board.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { CheckMac, checkRoute } from "./telemetry/check-mac.js";
 import { skipAds } from "./popups/ads.js";
@@ -236,6 +237,7 @@ export function serve({ port = 18950, host = "127.0.0.1", token = process.env.OP
     rt.log(`app: listening on http://${host}:${port}/mcp`);
     runs.agents.sync();
     keepLearning(rt);
+    wakeReader({ log: (m) => rt.log(m) });
   });
   const stop = async () => { voice.stop(); voice.natural.stop(); brains.stop(); runs.agents.stop(); runs.talker.stop(); rt.placer.stop(); rt.changer.stop(); rt.styler.stop(); rt.designer.stop(); rt.picker.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);

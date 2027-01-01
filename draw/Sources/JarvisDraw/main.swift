@@ -1,4 +1,4 @@
-// JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--sheet] [--plan file.png]
+// JarvisDraw [--place full|left|right] [--frame x,y,w,h] [--colours tip,middle,body,tail,shadow] [--strokes n] [--seconds n] [--hidden] [--sheet] [--plan file.png] [--wake]
 // Opens an empty board at once. Reads one JSON object a line: {"picture": "<base64>", "style": {…}}, {"whole": true}, {"pause": true}, {"go": true}, {"place": {…}}, {"cover": true}, {"stop": true}, {"view": true}, {"change": …}, {"finer": …}, {"colours": "<five, or empty for blue>"}.
 // Says one a line: ready, size, first (stroke), done, stopped, error, closed. The board stays open until its window is closed.
 import AppKit
@@ -7,6 +7,7 @@ import Painter
 signal(SIGPIPE, SIG_IGN) // the service may be gone; the drawing stays
 setvbuf(stdout, nil, _IOLBF, 0)
 let born = Date(), given = CommandLine.arguments
+if given.contains("--wake") { Reader.wake(); exit(0) } // no board: only makes this Mac's reader of letters ready (src/drawing/board.js, wakeReader)
 func option(_ name: String) -> String? { given.firstIndex(of: "--" + name).flatMap { $0 + 1 < given.count ? given[$0 + 1] : nil } }
 func say(_ what: String, _ more: [String: Any] = [:]) {
     var all = more

@@ -1,4 +1,5 @@
 // Solomon, 1 January 2027: a drawing carried "iStock, Credit: …" from the photo it was drawn after. Never again, whoever sells the picture.
+import { wakeReader } from "../src/drawing/board.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fromAgency, markIn, isClean } from "../src/drawing/marks.js";
@@ -38,3 +39,11 @@ test("when agencies fill the web's answer, the pictures that are free to use are
   assert.equal(asked.length, 2); assert.deepEqual(found.map((p) => p.from), ["flickr.com"]);
 });
 test("whoever chooses is told to refuse every watermark", () => assert.match(PICK_PROMPT, /never taken, and neither is one with a watermark/));
+
+test("the reader of letters is made ready when Jarvis starts, and only by Jarvis's own helper", () => {
+  const ran = [], said = [], child = { on(what, f) { this[what] = f; return this; }, unref() {} };
+  assert.equal(wakeReader({ program: "/none", there: () => false, run: () => assert.fail("nothing to run") }), null);
+  wakeReader({ program: "/own", there: () => true, run: (...a) => { ran.push(a); return child; }, log: (m) => said.push(m) });
+  assert.deepEqual(ran[0].slice(0, 2), ["/own", ["--wake"]]);
+  child.exit(0); assert.match(said[0], /is awake after \d+ ms/);
+});

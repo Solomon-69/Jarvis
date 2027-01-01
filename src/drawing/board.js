@@ -11,6 +11,18 @@ export function drawProgram({ platform = process.platform, env = process.env, ex
   return [env.JARVIS_DRAW, join(HERE, "../../../../Helpers/JarvisDraw"), "/Applications/Jarvis.app/Contents/Helpers/JarvisDraw", join(HERE, "../../draw/.build/release/JarvisDraw")].find((p) => p && exists(p)) ?? null;
 }
 
+const WAKE_MS = 180000;
+/** The Mac's reader of letters takes up to a minute the first time a new version uses it, too long for a drawing that waits to hear whether its photo has a watermark
+ *  (1 Jan 2027: every good photo was left and a wrong one drawn). So it is made ready, out of sight, when Jarvis starts. Only Jarvis's own helper knows how. */
+export function wakeReader({ program = join(HERE, "../../../../Helpers/JarvisDraw"), run = spawn, there = existsSync, log } = {}) {
+  if (!there(program)) return null;
+  const t = Date.now(), child = run(program, ["--wake"], { stdio: "ignore", timeout: WAKE_MS });
+  child.on("error", (e) => log?.(`drawing: the reader of letters did not wake: ${e.message}`));
+  child.on("exit", (code) => log?.(`drawing: the reader of letters is ${code === 0 ? "awake" : "not awake"} after ${Date.now() - t} ms`));
+  child.unref?.();
+  return child;
+}
+
 /** One board. `next(...events)` waits for one of these events; "closed" and "error" always end a wait. It stays open when Jarvis quits. */
 export class DrawingBoard {
   constructor(program, args = [], { launch = spawn, log } = {}) {
