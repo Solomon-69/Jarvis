@@ -54,13 +54,29 @@ board.closed = { hand?.stop(); say("closed"); exit(0) }
 var spot: (on: NSRect, at: (x: CGFloat, y: CGFloat, zoom: CGFloat)?)?
 /// White round the picture, in points of the screen: as RIM in src/drawing/sheet.js.
 let rim: CGFloat = 12
+/// The glass lies on the display the picture is on: places are counted from the top left corner of the first display, as Safari's windows are.
+func display(at p: CGPoint) -> NSRect { (NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main ?? NSScreen.screens[0]).frame }
+/// The user's own hand on the page while the picture lies over it: scrolling, zooming or a click moves what is underneath, so Jarvis is told.
+/// What programs send carries their number, and does not count.
+var feeling: Any?, felt = Date.distantPast
+func feel() {
+    guard feeling == nil else { return }
+    feeling = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel, .magnify, .leftMouseDown]) { e in
+        guard e.cgEvent?.getIntegerValueField(.eventSourceUnixProcessID) ?? 0 == 0, glass?.frame.contains(NSEvent.mouseLocation) == true, Date().timeIntervalSince(felt) > 0.15 else { return }
+        felt = Date(); say("touched")
+    }
+}
 func place(_ x: Double, _ y: Double, _ zoom: Double) {
     guard let on = spot?.on, zoom > 0 else { return }
     let k = CGFloat(zoom), r = on.insetBy(dx: -rim / k, dy: -rim / k), size = CGSize(width: r.width * k, height: r.height * k)
     spot?.at = (CGFloat(x), CGFloat(y), k)
     board.arrow.zoom = k
-    board.arrow.shift = CGPoint(x: CGFloat(x) - on.minX * k, y: CGFloat(y) - on.minY * k)
-    board.lay(r, at: NSRect(origin: CGPoint(x: screen.frame.minX + CGFloat(x) - rim, y: screen.frame.maxY - CGFloat(y) + rim - size.height), size: size))
+    let top = NSScreen.screens[0].frame.maxY, lies = NSRect(origin: CGPoint(x: CGFloat(x) - rim, y: top - CGFloat(y) + rim - size.height), size: size)
+    let area = display(at: CGPoint(x: lies.midX, y: lies.midY))
+    if let glass, glass.frame != area { glass.setFrame(area, display: true); board.arrow.frame = NSRect(origin: .zero, size: area.size) }
+    board.arrow.shift = CGPoint(x: CGFloat(x) - area.minX - on.minX * k, y: CGFloat(y) - (top - area.maxY) - on.minY * k)
+    board.lay(r, at: lies)
+    feel()
     board.seen(true)
 }
 

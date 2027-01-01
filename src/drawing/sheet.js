@@ -15,13 +15,14 @@ export const RIM = 12;
 export function gistOf(text) {
   let all; try { all = JSON.parse(text); } catch { return null; }
   if (!all || all.type !== "excalidraw/clipboard" || !Array.isArray(all.elements)) return null;
-  const boxes = [], drawings = [], probes = [];
+  const boxes = [], drawings = [], probes = [], lots = [];
   for (const e of all.elements) {
     const note = e.customData && e.customData.jarvis;
     if (note && note.probe) { probes.push({ id: note.probe, x: e.x + e.width / 2, y: e.y + e.height / 2 }); continue; }
     let x0 = 0, y0 = 0, x1 = e.width || 0, y1 = e.height || 0;
     if (Array.isArray(e.points)) for (const p of e.points) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
     const b = { x: e.x + x0, y: e.y + y0, w: x1 - x0, h: y1 - y0 };
+    if (note && note.lot) lots.push({ id: note.lot, x: b.x, y: b.y });
     if (note && note.id) drawings.push({ id: note.id, x: b.x, y: b.y, w: b.w, h: b.h }); else boxes.push(b);
   }
   let other = null;
@@ -30,10 +31,13 @@ export function gistOf(text) {
     if (drawings.some((d) => mx >= d.x - 12 && mx <= d.x + d.w + 12 && my >= d.y - 12 && my <= d.y + d.h + 12)) continue; // a stroke of one of them
     other = other ? { x0: Math.min(other.x0, b.x), y0: Math.min(other.y0, b.y), x1: Math.max(other.x1, b.x + b.w), y1: Math.max(other.y1, b.y + b.h) } : { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
   }
-  return { count: all.elements.length, size: text.length, drawings, probes, other: other && { x: other.x0, y: other.y0, w: other.x1 - other.x0, h: other.y1 - other.y0 } };
+  return { count: all.elements.length, size: text.length, drawings, probes, lots, other: other && { x: other.x0, y: other.y0, w: other.x1 - other.x0, h: other.y1 - other.y0 } };
 }
 
 const meets = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** Is this place still free? */
+export const isFree = (there, slot) => ![...there.drawings, there.other].some((b) => b && meets(b, slot, 0));
 
 /** Jarvis's drawings in rows, as they stand: those whose tops are about level belong together. */
 function rowsOf(drawings) {

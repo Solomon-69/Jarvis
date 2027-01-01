@@ -112,4 +112,14 @@ test("the AI opens Freeform only when the user names it", () => {
   assert.equal(freeformUnasked("open_app", { app: "Free Form" }, ["open free form"]), false);
   assert.equal(freeformUnasked("type_text", { text: "Ideas: Freeform, Notes" }, ["write down apps for a mind map"]), false);
   assert.equal(freeformUnasked("open_app", { app: "Notes" }, said), false);
+  assert.equal(freeformUnasked("open_app", { app: "Freeform" }, ["Draw a tiger, not in Freeform"]), true);
+  assert.equal(freeformUnasked("open_app", { app: "Freeform" }, ["Open Freeform", "now draw a big cat for me"]), true, "named for something earlier");
+  assert.equal(freeformUnasked("open_app", { app: "Freeform" }, ["Open Freeform", "add a yellow note to it"]), false);
+  for (const command of ["open -a Freeform", "open -g -a 'Freeform'", "open /System/Applications/Freeform.app"]) assert.equal(freeformUnasked("run", { command }, said), true, command);
+});
+
+test("'not in Freeform' asks for the whiteboard, as any other drawing", () => {
+  for (const t of ["Draw a tiger, not in Freeform", "Draw a tiger but don't use Freeform", "Draw a tiger without Freeform please", "Don't open Freeform, draw a tiger", "Draw a tiger. Don't draw it in Free Form."]) {
+    const w = wantsDrawing(t); assert.equal(w?.subject, "a tiger", t); assert.equal(w.instead, undefined, t);
+  }
 });

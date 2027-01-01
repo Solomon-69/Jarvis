@@ -2,6 +2,7 @@
 // when given a loose one) and maps to one Engine plan, so every action keeps the engine's
 // background execution, local waits and step events. Invalid arguments come back to the model
 // as a tool error, never reach the executor.
+import { sansFreeform } from "../drawing/asked.js";
 import { platform } from "../platform/index.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
@@ -102,10 +103,13 @@ export const BOARD_NOTE = "\n\nThe user asked for a picture. Call draw_picture o
  * first step was to open Freeform). True for a step that would open it, or draw in it, while none of their words do.
  */
 export function freeformUnasked(name, args, said) {
-  if (!Array.isArray(said) || said.some((t) => /\bfree[- ]?forms?\b/i.test(String(t)))) return false;
+  if (!Array.isArray(said)) return false;
+  const names = (t) => /\bfree[- ]?forms?\b/i.test(sansFreeform(t)), asksDraw = (list) => wantsDraw(list.map((content) => ({ role: "user", content })));
+  // Named in an earlier request counts for what belongs to it ("now add a note"), not for a new picture.
+  if (names(said.at(-1)) || said.some(names) && !asksDraw(said.slice(-1))) return false;
   const told = JSON.stringify(args ?? {});
   if (!/\bfreeform\b/i.test(told)) return false;
-  return /^(?:open_app|activate_app|search_app)$/.test(name) || /"(?:open|app|url)":"[^"]*\bfreeform\b/i.test(told) && wantsDraw(said.map((content) => ({ role: "user", content })));
+  return /^(?:open_app|activate_app|search_app)$/.test(name) || (/"(?:open|app|url)":"[^"]*\bfreeform\b/i.test(told) || /\b(?:open\s+(?:-\w+\s+)*|(?:tell|activate) app(?:lication)?\s+)[\\"']*(?:\/[^"]*\/)?freeform\b/i.test(told)) && asksDraw(said);
 }
 export const NO_FREEFORM = "not run: Freeform opens only when the user names it. For a picture call draw_picture; for a diagram or shapes use Excalidraw in Safari.";
 

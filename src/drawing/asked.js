@@ -92,6 +92,9 @@ export const drawsElsewhere = (words) => { const t = HEARD.reduce((s, [re, to]) 
 
 const IN_FREEFORM = /[\s,]+(?:in|on|into|with|using|inside) (?:(?:the|a|an|my|a new) )*freeform(?: (?:app|board|document))?\b/gi;
 const OPEN_FREEFORM = /\b(?:(?:open(?: up)?|launch|start|use|go to|switch to|take|in|on|with|using)\s+(?:(?:the|my|a|an|new)\s+)*freeform(?: (?:app|board))?(?: for me| please)*[\s,.!]*(?:(?:and|then|to|so)\b[\s,]*)*)(?=\S)/i;
+const NOT_FREEFORM = /[\s,.]*\b(?:(?:but|and|please)\s+)*(?:not (?:in|on|into|with|using)|(?:do not|don['’]?t|never)(?: ever)? (?:use|open|take|start|launch|(?:draw|do|make|paint|put)(?: it| this| that)? (?:in|on|into|with))|without(?: (?:using|opening))?|instead of(?: using)?)\s+(?:(?:the|my|that)\s+)*freeform(?: app)?\b(?: please)?/gi;
+/** The words without "not in Freeform": that names it, but asks for the opposite. */
+export const sansFreeform = (words) => HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? "")).replace(NOT_FREEFORM, "").replace(/^[\s,.]+|\s+$/g, "");
 /** The same words without "in Freeform", or null when it is not named: Jarvis can't draw well there yet, so a picture goes on its own board. */
 export function withoutFreeform(words) {
   const t = HEARD.reduce((s, [re, to]) => s.replace(re, to), String(words ?? ""));

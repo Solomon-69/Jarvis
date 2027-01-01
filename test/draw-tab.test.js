@@ -5,13 +5,14 @@ import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import vm from "node:vm";
 import { PassThrough } from "node:stream";
 import { readLayout } from "../src/executor/layout.js";
 import { DrawingBoard } from "../src/drawing/board.js";
 import { runDraw } from "../src/agent/native-tools/draw.js";
 import { Live } from "../src/drawing/live.js";
-import { gistOf, onScreen, rolled, zoomed } from "../src/drawing/sheet.js";
-import { Sheet, boxOf, seenTab, showTab, tooFull } from "../src/drawing/tab.js";
+import { gistOf, isFree, onScreen, rolled, zoomed } from "../src/drawing/sheet.js";
+import { JXA, Sheet, boxOf, isBoard, seenTab, showTab, tooFull } from "../src/drawing/tab.js";
 
 const WIN = { x: 0, y: 33, w: 1470, h: 886 };
 const line = (id, x, y) => ({ id, type: "freedraw", x, y, width: 10, height: 20, points: [[0, 0], [10, 20]] });
@@ -19,27 +20,29 @@ const picture = (n = 6) => [{ id: "g", type: "rectangle", x: 100, y: 200, width:
 
 /** excalidraw.com in a tab, as far as Jarvis can touch it: keys, wheel, clipboard. Its sums were checked against the real page on 1 Jan 2027. */
 function page({ elements = [], front = () => "com.apple.Safari", view = { sx: 0, sy: 0, k: 1 } } = {}) {
-  const p = { elements, view, chosen: [], tool: "hand", pastes: 0, removed: [], at: { X: 0, Y: 0 } };
+  const p = { elements, view, chosen: [], tool: "hand", pastes: 0, slow: 0, removed: [], at: { X: 0, Y: 0 } };
   const text = (list) => JSON.stringify({ type: "excalidraw/clipboard", elements: list });
   const paste = (list) => {
     const m = boxOf(list), dx = p.at.X / p.view.k - p.view.sx - m.x, dy = p.at.Y / p.view.k - p.view.sy - m.y;
     p.chosen = list.map((e) => ({ ...e, id: `${e.id}-${++p.pastes}`, x: e.x + dx, y: e.y + dy })); p.elements.push(...p.chosen);
   };
-  const copy = () => (p.chosen.length ? gistOf(text(p.chosen)) : null);
+  const copy = () => (p.slow-- > 0 ? null : p.chosen.length ? gistOf(text(p.chosen)) : null);
   const keys = { pen: () => (p.tool = "pen"), hand: () => (p.tool = "hand"), all: () => (p.chosen = [...p.elements]), out: () => (p.chosen = []),
     remove: () => { p.removed.push(...p.chosen); p.elements = p.elements.filter((e) => !p.chosen.includes(e)); p.chosen = []; } };
-  p.post = async ({ steps = [], screen }) => {
+  p.post = async ({ steps = [], screen, idle }) => {
+    if (idle) return String(p.idle ?? 60);
     if (screen) return "[0,33,1470,919]";
     const out = [];
-    for (const [what, a, b, c] of steps) {
+    for (const [what, a, b, c, keep] of steps) {
       if (front() !== "com.apple.Safari") throw new Error(`front-lost:${front()}:`);
       if (what === "key") keys[a]();
       else if (what === "to") p.at = { X: a, Y: b };
       else if (what === "turn") p.view = c ? zoomed(p.view, b, p.at) : rolled(p.view, a, b);
       else if (what === "probe") {
         p.at = { X: a, Y: b }; paste([{ id: c, type: "rectangle", x: 0, y: 0, width: 1, height: 1, customData: { jarvis: { probe: c } } }]);
-        const g = copy().probes[0]; keys.remove(); out.push({ X: a, Y: b, x: g.x, y: g.y });
-      } else if (what === "copy") out.push(copy());
+        const g = copy().probes[0]; if (!keep) keys.remove(); out.push({ X: a, Y: b, x: g.x, y: g.y });
+      } else if (what === "drop") { const g = copy(), sure = g?.count === b && [...g.probes, ...g.lots].some((m) => m.id === a); if (sure) keys.remove(); out.push(sure); }
+      else if (what === "copy") out.push(copy());
       else if (what === "paste") { paste(JSON.parse(readFileSync(a, "utf8")).elements); p.onPaste?.(); }
     }
     return JSON.stringify(out);
@@ -144,4 +147,107 @@ test("painting into a drawing again: only what is new goes over, and a drawing t
   const ground = p.elements[0], hat = p.elements.at(-1);
   assert.ok(Math.abs(hat.x - ground.x - 200) < 2 && Math.abs(hat.y - ground.y - 40) < 2, "the hat sits where it belongs");
   p.elements.length = 0; assert.match(await live.again(), /not on the whiteboard any more/); live.rest();
+});
+
+const lotOf = (p) => p.elements.find((e) => e.customData?.jarvis?.lot);
+const placed = (p, live) => { const g = p.elements.find((e) => e.customData?.jarvis?.id); return Math.hypot(g.x - live.slot.x, g.y - live.slot.y); };
+async function painting(p, more) {
+  const h = hidden(), board = h.board(), sheet = sheetOn(p, more), live = new Live({ sheet, board, watch: 1e6 });
+  await live.ready(); const begun = live.begin(); board.tell({ picture: "x" }); await begun;
+  return { h, board, sheet, live };
+}
+
+test("a slow page is never taken for an empty whiteboard", async () => {
+  const p = page({ elements: [line("own", 0, 0), line("own2", 40, 40)] }), sheet = sheetOn(p); await sheet.open();
+  p.slow = 1; const g = await sheet.read();
+  assert.equal(g.count, 2); assert.ok(g.other); assert.equal(g.probes.length, 0);
+  sheet.post = async () => "[null]"; await assert.rejects(sheet.read(), /did not answer/);
+  const e = page(), empty = sheetOn(e); await empty.open();
+  assert.equal((await empty.read()).count, 0); assert.equal(e.elements.length, 0, "no mark is left behind");
+});
+
+test("the user clicks just as the drawing comes in: it is not laid there twice", async () => {
+  const p = page(), { live } = await painting(p);
+  p.onPaste = () => { p.chosen = []; };
+  await live.settle(); assert.equal(p.elements.length, 7); assert.ok(lotOf(p));
+});
+
+test("the page swallows the paste: it is laid again; it never comes: that is said", async () => {
+  const p = page(), { live } = await painting(p);
+  p.onPaste = () => { p.elements = []; p.chosen = []; p.onPaste = null; };
+  await live.settle(); assert.equal(p.elements.length, 7);
+  const q = page(), two = await painting(q); q.onPaste = () => { q.elements = []; q.chosen = []; };
+  await assert.rejects(two.live.settle(), /did not take the drawing/);
+});
+
+test("the user's hand moved the pointer just then: the drawing is taken away and laid in its place", async () => {
+  const p = page(), { live } = await painting(p);
+  p.onPaste = () => { for (const e of p.chosen) e.x += 90; p.onPaste = null; };
+  await live.settle(); assert.equal(p.elements.length, 7); assert.ok(placed(p, live) < 1);
+});
+
+test("the user scrolls while it is painted: the sheet goes away and lies down again in the right place", async () => {
+  const p = page(), h = hidden(), board = h.board(), live = new Live({ sheet: sheetOn(p), board, watch: 20 });
+  const until = async (ok) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(ok()); };
+  await live.ready(); const begun = live.begin(); board.tell({ picture: "x" }); await begun;
+  const places = h.told.filter((t) => t.place).length;
+  p.view = rolled(p.view, 0, 120); h.say({ event: "touched" });
+  await until(() => h.told.at(-1).cover === false);
+  await until(() => h.told.filter((t) => t.place).length > places);
+  const at = h.told.findLast((t) => t.place).place, due = onScreen(p.view, live.slot);
+  assert.ok(Math.hypot(at.x - due.X, at.y - due.Y) < 1); live.rest();
+});
+
+test("the user put something on the place meanwhile: the drawing gets another one", async () => {
+  const p = page(), { h, live } = await painting(p), was = { ...live.slot };
+  p.elements.push({ id: "note", type: "rectangle", x: was.x + 100, y: was.y + 100, width: 300, height: 200 });
+  h.say({ event: "touched" }); await new Promise((r) => setTimeout(r, 20));
+  await live.settle();
+  assert.equal(p.elements.length, 8); assert.ok(placed(p, live) < 1);
+  assert.ok(isFree({ drawings: [], other: { x: was.x + 100, y: was.y + 100, w: 300, h: 200 } }, live.slot));
+});
+
+test("only a whiteboard of the user's own counts, never a shared room or a page that only names it", () => {
+  for (const u of ["https://excalidraw.com", "https://excalidraw.com/", "https://excalidraw.com/?x=1"]) assert.ok(isBoard(u), u);
+  for (const u of ["https://excalidraw.com/#room=a,b", "https://excalidraw.com/#json=a,b", "https://plus.excalidraw.com/", "https://google.com/search?q=excalidraw.com", "https://excalidraw.com.evil.org/", "", null]) assert.ok(!isBoard(u), String(u));
+});
+
+test("Jarvis comes forward again only when nobody is typing", async () => {
+  const p = page(); let shown = 0, asked = 0;
+  const sheet = sheetOn(p, { seen: async () => null, show: async () => { shown++; return { win: WIN, opened: false }; } }), now = Date.now; let t = now();
+  sheet.wait = async (ms) => { t += ms; }; sheet.idle = async () => (++asked < 4 ? 0 : 5);
+  Date.now = () => t; try { await sheet.back(); } finally { Date.now = now; }
+  assert.equal(shown, 1); assert.equal(asked, 4);
+});
+
+/** The steps themselves, with a stand-in for the Mac: what is in front, which page, and the clipboard. */
+function mac({ url = "https://excalidraw.com/", app = "com.apple.Safari", mine = "the user's own words", onKey = () => {} } = {}) {
+  const m = { url, app, text: mine, count: 1, keys: [] };
+  const str = (t) => ({ isNil: () => t === null, length: t?.length, substringToIndex: (n) => t.slice(0, n), text: t });
+  const pb = { get changeCount() { return m.count; }, get clearContents() { m.count++; m.text = null; return 1; }, stringForType: () => str(m.text),
+    get pasteboardItems() { const now = m.text; return { isNil: () => false, count: now === null ? 0 : 1, objectAtIndex: () => ({ types: { count: 1, objectAtIndex: () => "text" }, dataForType: () => ({ isNil: () => false, text: now }) }) }; },
+    writeObjects: (list) => { m.text = list[0].text; } };
+  const fresh = () => ({ setStringForType(t, k) { if (k === "text") this.text = t; }, setDataForType(d) { this.text = d.text; } });
+  const $ = new Proxy(() => null, { get: (_, k) => ({ NSPasteboard: { generalPasteboard: pb }, NSPasteboardTypeString: "text", NSPasteboardItem: { alloc: { get init() { return fresh(); } } },
+    NSArray: { arrayWithObject: (o) => [o] }, NSMutableArray: { get array() { const a = []; a.addObject = (o) => a.push(o); return a; } }, NSDate: {}, NSRunLoop: { currentRunLoop: { runModeBeforeDate() {} } },
+    NSWorkspace: { sharedWorkspace: { frontmostApplication: { bundleIdentifier: m.app, localizedName: m.app } } }, NSString: { stringWithContentsOfFileEncodingError: () => str("big drawing") },
+    CGEventCreateKeyboardEvent: (_s, code, down) => ({ code, down }), CGEventPost: (_t, e) => { if (e?.down) { m.keys.push(e.code); onKey(e.code, m); } } })[k] ?? (() => null) });
+  const run = vm.runInNewContext(`${JXA};run`, { $, ObjC: { import() {}, unwrap: (v) => v?.text ?? v }, delay() {}, Application: () => ({ windows: [{ currentTab: { url: () => m.url } }] }) });
+  m.run = (...steps) => JSON.parse(run([JSON.stringify({ app: "com.apple.Safari", pace: 0, steps, keys: { copy: ["copy"], paste: ["paste"], all: ["all"], out: ["out"], remove: ["remove"] } })]));
+  return m;
+}
+
+test("the real steps: nothing is marked, brought or removed in another tab or app, and the user's clipboard comes back", () => {
+  const ok = mac(); ok.run(["key", "out"], ["paste", "/x"]); assert.deepEqual(ok.keys, ["out", "paste"]); assert.equal(ok.text, "the user's own words");
+  for (const [k, more] of [["another tab", { url: "https://mail.google.com/" }], ["com.apple.mail", { app: "com.apple.mail" }]]) for (const step of [["key", "all"], ["key", "remove"], ["paste", "/x"], ["copy", 1]]) {
+    const m = mac(more); assert.throws(() => m.run(step), new RegExp(`front-lost:${k}:`)); assert.deepEqual(m.keys, []); assert.equal(m.text, "the user's own words");
+  }
+  const busy = mac({ onKey: (c, m) => { if (c === "paste") { m.count++; m.text = "copied meanwhile"; } } });
+  busy.run(["paste", "/x"]); assert.equal(busy.text, "copied meanwhile", "what the user copied meanwhile stays");
+});
+
+test("the real steps: only what is exactly this lot is taken away", () => {
+  const gives = (elements) => mac({ onKey: (c, m) => { if (c === "copy") { m.count++; m.text = JSON.stringify({ type: "excalidraw/clipboard", elements }); } } });
+  const one = gives([{ ...line("a", 0, 0), customData: { jarvis: { lot: "L" } } }]); assert.deepEqual(one.run(["drop", "L", 1]), [true]); assert.deepEqual(one.keys, ["copy", "remove"]);
+  const more = gives([{ ...line("a", 0, 0), customData: { jarvis: { lot: "L" } } }, line("users", 0, 0)]); assert.deepEqual(more.run(["drop", "L", 1]), [false]); assert.deepEqual(more.keys, ["copy"]);
 });

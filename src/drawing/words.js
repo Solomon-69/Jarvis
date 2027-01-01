@@ -1,5 +1,5 @@
 // "Draw a tiger": what is to be drawn, and where on the screen. Charts, plans and shapes in a document are other work: the AI does those.
-import { asked, drawsElsewhere, withoutFreeform } from "./asked.js";
+import { asked, drawsElsewhere, sansFreeform, withoutFreeform } from "./asked.js";
 import { mannerIn } from "./style.js";
 const ASKS = /^\W*(?:(?:hey |ok(?:ay)? )?jarvis\W+)?(?:(?:no|nah|actually|wait|hold on|never ?mind|forget (?:it|that)|stop|ok(?:ay)?|so|well|and|but|al ?right|right|great|good|yes|yeah|yep|hey|hi|hello|oh|jarvis|please|now|then|just|try again|again|(?:once|one) more(?: time)?|go on|come on|listen)\b[\s,.!-]*)*(?:(?:please|now|then|just|can you|could you|will you|would you|can you please|could you please|go and|i want you to|i(?:'d| would) like you to|let's|let us)\s+)*(?:draw|paint|sketch)\b\s*(.*)$/i;
 const FORM = /^(?:me |us )?(?:(?:a|an|the|some) )?(?:(?:very |really |nice |beautiful |realistic |detailed |quick |big |good |new |digital |another )*)(?:picture|image|photo(?:graph)?|drawing|painting|sketch|portrait|illustration) of\s+/i;
@@ -23,6 +23,7 @@ const SURPRISE = ["a tiger", "a lighthouse on a cliff", "a red fox", "a sailing 
 
 /** { subject, place, style?, instead? } when the words ask for a picture of something, else null. */
 export function wantsDrawing(words, { pick = Math.random } = {}) {
+  if (/free[- ]?form/i.test(words)) words = sansFreeform(words);
   const outside = withoutFreeform(words);
   if (outside !== null) { const w = wantsDrawing(outside, { pick }); return w && { ...w, instead: "Freeform" }; }
   let t = asked(words), place = "full", shape, there;
