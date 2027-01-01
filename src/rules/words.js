@@ -71,6 +71,11 @@ export const SAID_SECURITY = any([
   "confidentialité", "sécurité", "autoris\\w+", "accès", "mot de passe", "partage", "privacidad", "seguridad", "permisos?", "acceso", "contraseña",
 ]);
 
+// The Accessibility page of seeing and hearing has the same title as the one under Privacy that lets apps steer the Mac. Its own rows are
+// known by name, and open when the person spoke of such a thing; every other row under that title stays guarded.
+export const EASE_PAGE = /^(?:accessibility|accessibilité|accesibilidad)$/i;
+export const EASE_ROW = /^(?:display|motion|zoom|hover text|read & speak|spoken content|audio descriptions|captions|voiceover|pointer control|keyboard|audio|affichage|animations?|contrôle du pointeur|clavier|pantalla|movimiento|control del puntero|teclado)$/i;
+export const SAID_EASE = any(["pointer", "cursor", "motion", "animations?", "contrast", "transparency", "zoom", "captions?", "subtitles?", "voiceover", "spoken", "hover text", "colou?r filters?", "sticky keys", "slow keys", "text size", "mono", "pointeur", "curseur", "contraste", "puntero"]);
 export const SAFE_IN_SETTINGS = /^(?:back|forward|search|close|done|précédent|suivant|rechercher|atrás|adelante|buscar)$/i;
 export const RUN = whole(["run(?: .{1,40})?", "accept(?: .{1,40})?", "yes.*", "proceed", "keep(?: all)?", "apply(?: .{1,20})?"]);
 

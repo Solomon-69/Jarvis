@@ -62,7 +62,7 @@ const ROWS = [
   [re(`(?:change|set|pick|choose) (?:my |the |a new |a )?(?:wallpaper|desktop (?:background|picture))|(?:the )?next wallpaper|(?:give me |i want )?(?:another|a new|a different) wallpaper`), () => pane("wallpaper")],
   [re(`(?:change |make |set )?(?:the |my )?(?:accent|highlight) colou?r (?:to )?(\\w+)|use the (\\w+) accent(?: colou?r)?`), (m) => mac("accent", { to: (m[1] ?? m[2]).toLowerCase() })],
   [re(`make the screen warmer`), () => cc("night shift", "on")], ...switched("night shift", (s) => cc("night shift", s)), ...switched("true tone", (s) => cc("true tone", s)), ...switched("stage manager", (s) => mac("stage_manager", { state: s })),
-  [re(`(?:turn (?:on|off) )?(?:reduce|less) (?:motion|transparency)|(?:turn|switch) off transparency|increase (?:the )?contrast|(?:make|open) the (?:pointer|cursor|mouse pointer) (?:bigger|smaller|settings)|(?:turn (?:on|off) )?screen zoom`), () => pane("accessibility")],
+  [re(`(?:open|show) (?:me )?(?:the |my )?(?:pointer|cursor|mouse pointer|accessibility) settings`), () => pane("accessibility")], // "make the pointer bigger" opened this page and was called done (1 Jan 2027)
   // Light.
   [re(`(?:set |put )?(?:the |my )?(?:screen )?brightness (?:to |at |up to |down to )?(?:${PERCENT}|(half|full|max|maximum))|(full|half) brightness`), (m) => mac("brightness", { to: amount(m[1] ?? m[2] ?? m[3]) })],
   [re(`(?:set |put |turn )?(?:the |my )?keyboard (?:back)?light(?:ing)? (?:to |at )?(?:${PERCENT}|(half|full|max|on|off))`), (m) => light(m[1] ?? m[2])], [re(`turn (on|off) (?:the |my )?keyboard (?:back)?light(?:ing)?`), (m) => light(m[1])],

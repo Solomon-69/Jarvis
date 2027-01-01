@@ -87,6 +87,7 @@ export function judgePress({ labels = [], role = "", bundle = "", window = "", d
     const anyway = /anyway|quand même|igualmente|de todos modos/i.test(yes), app = !anyway && (W.ABOUT_APP.test(dialog) || /download|télécharg|descarg/i.test(dialog));
     if (!(app && W.asked(said, W.SAID_OPEN))) { const no = need("allow", yes); if (no) return no; }
   }
+  if (id === SETTINGS && W.EASE_PAGE.test(String(window).trim()) && W.EASE_ROW.test(first) && !TICKS.has(role) && W.asked(said, W.SAID_EASE)) return null;
   if (id === SETTINGS && W.SECURITY_PAGE.test(window) && !CONTENT.has(role) && words.length && !W.SAFE_IN_SETTINGS.test(first)) return asked("security", `changing ${named} in ${window}`, said);
   if (TICKS.has(role)) return null; // "Send me the newsletter" is a box to tick: nothing goes out by it
   const send = hit(W.SEND) ?? (written ? hit(W.REPLY) : null);
