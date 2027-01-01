@@ -77,7 +77,8 @@ export function webPart(text, at = {}) {
   if ((m = /^(?:open|go to|show(?: me)?)\s+(?:the\s+|my\s+)?(downloads|documents|desktop|pictures|movies|music|applications)\s+folder$/i.exec(t))) return { calls: [call("show_place", { folder: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() })], at: { app: "Finder", site: null }, ends: false };
   if (at.app === "Maps" && (m = /^(?:search(?: for)?|find|look for|look up|show(?: me)?|go to|zoom (?:in )?(?:on|to))\s+(?:me\s+)?(.+)$/i.exec(t)) && !siteNamed(m[1]) && !A_WAY.test(m[1]) && !NO_NAME.test(m[1].trim())) return { calls: [call("show_place", { map: m[1] })], at: { app: "Maps", site: null }, ends: true };
   if (at.app === "Notes" && /^(?:make|create|start|open|add) (?:a |an? )?(?:new |empty |blank )?note$/i.test(t) || /^open (?:a )?new window$/i.test(t)) return { calls: [call("in_front", { action: "new_window" })], at: {}, ends: false };
-  if ((m = /^(?:show me|check|look up|what's|tell me) the weather(?: (?:in|for) (.+))?$/i.exec(t))) return { calls: [call("web_go", { url: SITES.google[1](`weather ${m[1] ?? ""}`.trim()), tab: at.site ? "same" : "new" })], at: { site: "google" }, ends: true };
+  // A question ("what's the weather in Porto on Sunday?") is answered, not left with a page of results (1 Jan 2027).
+  if ((m = /^(?:show me|look up) the weather(?: (?:in|for) (.+))?$/i.exec(t))) return { calls: [call("web_go", { url: SITES.google[1](`weather ${m[1] ?? ""}`.trim()), tab: at.site ? "same" : "new" })], at: { site: "google" }, ends: true };
   if (/^(?:go|take me) back(?: a page)?$/i.test(t) && at.site) return { calls: [call("in_front", { action: "back" })], at: { site: at.site }, ends: true };
   return null;
 }
