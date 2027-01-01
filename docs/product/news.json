@@ -1,5 +1,14 @@
 [
  {
+  "version": "5.9",
+  "line": "Questions about the weather are answered, also for where you are.",
+  "changes": [
+   "\"What's the weather in Porto on Sunday?\" is answered in about two seconds. Before, a page of search results was opened.",
+   "\"What's the weather here?\" works without naming your town.",
+   "\"Show the Dock all the time\" also works when Dock is heard as doc."
+  ]
+ },
+ {
   "version": "5.8",
   "line": "The size of the mouse pointer, reduce motion and more contrast are really changed.",
   "changes": [
