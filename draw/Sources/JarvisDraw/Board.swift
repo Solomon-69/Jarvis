@@ -206,6 +206,7 @@ final class Board: NSObject, NSWindowDelegate {
         turn.lock(); defer { turn.unlock() }
         guard !free else { return }
         _ = ask("(a=>{const s=a.state;window.__jarvis={currentItemStrokeColor:s.currentItemStrokeColor,currentItemBackgroundColor:s.currentItemBackgroundColor,currentItemRoundness:s.currentItemRoundness,currentItemRoughness:s.currentItemRoughness,currentItemOpacity:s.currentItemOpacity,};a.setState(p=>({currentItemStrokeColor:'#1e1e1e',currentItemBackgroundColor:'transparent',currentItemRoundness:'round',currentItemRoughness:1,currentItemOpacity:100,openMenu:null,openPopup:null,activeTool:{...p.activeTool,type:'selection',customType:null,lastActiveTool:null,locked:false}}));return 1})(\(Self.theApp))")
+        let still = cover()
         var wide = 0.0
         DispatchQueue.main.sync { free = true; stage.through = true; (window.contentView as? Cover)?.through = true; fit(); wide = Double(page.frame.width) }
         _ = until(1.5) { abs((Double(state("width")) ?? 0) - wide) < 2 }
@@ -216,6 +217,29 @@ final class Board: NSObject, NSWindowDelegate {
         // The whole drawing in view, under the row of tools.
         _ = ask("(a=>{const e=a.scene.getNonDeletedElements();if(!e.length)return 0;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of e){x0=Math.min(x0,t.x);y0=Math.min(y0,t.y);x1=Math.max(x1,t.x+t.width);y1=Math.max(y1,t.y+t.height)}const W=window.innerWidth,H=window.innerHeight,top=96,pad=24;window.__jarvisView={W,H};const w=x1-x0,h=y1-y0,z=Math.max(0.1,Math.min(1,(W-2*pad)/w,(H-top-pad)/h));a.setState({zoom:{value:z},scrollX:(W/z-w)/2-x0,scrollY:(top+(H-top-pad-h*z)/2)/z-y0});return 1})(\(Self.theApp))")
         tool = nil
+        Thread.sleep(forTimeInterval: 0.12) // the page has drawn itself in its new place
+        DispatchQueue.main.async {
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; still?.animator().alphaValue = 0 }, completionHandler: { still?.removeFromSuperview() })
+        }
+    }
+    /// A picture of the page as it is, over the page: while it is handed over the drawing would jump to the side for a moment.
+    private func cover() -> NSView? {
+        let done = DispatchSemaphore(value: 0)
+        var still: NSImageView?
+        DispatchQueue.main.async { [self] in
+            page.takeSnapshot(with: nil) { [self] image, _ in
+                defer { done.signal() }
+                guard let image else { return }
+                let v = NSImageView(frame: page.frame)
+                v.image = image
+                v.imageScaling = .scaleAxesIndependently
+                v.wantsLayer = true
+                stage.addSubview(v, positioned: .above, relativeTo: page)
+                still = v
+            }
+        }
+        _ = done.wait(timeout: .now() + 2)
+        return still
     }
     /// Takes the board back to draw on it: as it was while drawing, empty when a new picture comes.
     func tight(empty: Bool) {
