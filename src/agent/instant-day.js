@@ -9,6 +9,8 @@ const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 const HOUR = "(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?";
 
 /** "3", "3:30", "3 pm" -> "15:00", or null. */
+const POINTS = /^(?:this|that|these|those|it|he|she|they|one|everything|something)$/i; // something on the screen, not a word
+
 export function clock(h, m, half) {
   let hour = Number(h);
   if (!(hour >= 0 && hour < 24) || Number(m ?? 0) > 59 || (half && (hour < 1 || hour > 12))) return null;
@@ -51,7 +53,8 @@ export function dayPlan(t, now = new Date()) {
   if ((m = /^(?:make|create) a (?:reminders? )?list called (.+)$/i.exec(t))) return call("reminders", { action: "make_list", list: bare(m[1]) });
   const note = subject("note");
   if (note && (m = /^add (.+) to (?:it|the note|that note)$/i.exec(t))) return call("notes", { add_to: note, text: bare(m[1]) });
-  if ((m = /^(?:define|look up the word|what does) ([\p{L}'-]+)(?: mean)?$/iu.exec(t))) return call("mac", { do: "lookup", word: m[1] });
+  // "What does that" is the start of "what does that sign say" while it is still being spoken: only "mean" at the end makes it a word to look up.
+  if ((m = /^(?:define|look up the word) ([\p{L}'-]+)$/iu.exec(t) ?? /^what does ([\p{L}'-]+) mean$/iu.exec(t)) && !POINTS.test(m[1])) return call("mac", { do: "lookup", word: m[1] });
   if ((m = /^(?:get |show |give me )?(walking |driving |transit )?directions from (.+) to (.+)$/i.exec(t))) return call("mac", { do: "route", from: bare(m[2]), to: bare(m[3]), by: (m[1] ?? "").trim().toLowerCase() });
   if ((m = /^run my (.+?) shortcut$/i.exec(t))) return call("shortcuts", { action: "run", name: bare(m[1]) });
   if ((m = /^do i have (?:the font )?([\p{L} ]+?)(?: font)?(?: installed)?$/iu.exec(t)) && /^[A-Z]/.test(m[1])) return call("mac", { do: "font", name: bare(m[1]) });
